@@ -79,7 +79,7 @@ FOCUS2.FRA=()=>[
   {id:'fra_dewo',n:'新型戰鬥機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:F_MAINS,ai:19,d:'量產新型戰鬥機。',fx:[['stock','ftr',100],['rboost','air',.5]]},
   // 外交
   {id:'fra_little',n:'小協約國',branch:'dip',tier:'m',x:11,y:0,ai:2.5,d:'與東歐的小國維持同盟。',fx:[['guar','CZE'],['pp',50]]},
-  {id:'fra_sov',n:'法蘇互助條約',branch:'dip',tier:'s',x:11,y:1,req:['fra_little'],avail:CND.alive('SOV'),ai:6.5,d:'與蘇聯簽訂互助條約,牽制德國。',fx:[['pp',100],['fn','世界緊張度 −2%',()=>{S.wt=Math.max(0,S.wt-2)}]]},
+  {id:'fra_sov',n:'法蘇互助條約',branch:'dip',tier:'s',x:11,y:1,req:['fra_little'],avail:CND.alive('SOV'),ai:6.5,d:'與蘇聯簽訂互助條約,牽制德國。歷史上兩國沒有簽訂軍事協定。',fx:[['pp',100],['fn','世界緊張度 −2%',()=>{S.wt=Math.max(0,S.wt-2)}],['fn','不含保證獨立或參戰義務',()=>{}]]},
   {id:'fra_nonint',n:'不干涉西班牙',branch:'dip',tier:'s',x:12,y:0,avail:{f:()=>!!S.scw&&atWar('NSP','SPA'),t:'西班牙內戰進行中'},ai:3.5,d:'避免捲入西班牙內戰。',fx:[['stab',.05]]},
   {id:'fra_staff',n:'英法參謀會談',branch:'dip',tier:'m',x:13,y:0,avail:CND.tension(25),ai:9.5,d:'與英國協調作戰計畫。',
     fx:[['ws',.1],['fn','法國與英國都獲得精神「英法參謀會談」(攻擊 +5%,英法不再同陣營時移除)',N=>{addSpirit(N,'fra_staff');const E=N_('ENG');if(E&&E.alive&&allied('ENG',N.tag))addSpirit(E,'fra_staff')}]]},

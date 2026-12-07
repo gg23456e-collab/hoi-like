@@ -10,7 +10,7 @@ Object.assign(SPIRITS,{
   ger_totalwar:{n:'總體戰',d:'整個社會為戰爭服務。',m:{milOut:.2,mpm:.15,stab:-.1}},
   ger_autarky:{n:'自給自足',d:'以國內原料與代用品取代進口。',m:{resPen:.5,consumer:.05}},
   ger_schacht:{n:'沙赫特的財政',d:'以雙邊貿易與梅福券支撐進口與擴軍。',m:{impCost:-.3},
-    end:N=>atWar(N.tag,'ENG')||atWar(N.tag,'USA'),endTxt:'與英國或美國開戰,海上貿易被封鎖'},
+    end:N=>atWar(N.tag,'ENG')||atWar(N.tag,'USA'),endTxt:'與英國或美國開戰(海上貿易被封鎖)'},
   ger_trade:{n:'國際貿易協定',d:'與瑞典、羅馬尼亞等國的長期供貨合約。',m:{impCost:-.15}},
   ger_autobahn:{n:'帝國高速公路網',d:'大型公共工程帶動建設。',m:{cons:.1}},
   ger_leuna:{n:'洛伊納化工',d:'煤炭液化廠全力運轉。',m:{add_oil:5}},
@@ -28,7 +28,9 @@ START_SPIRITS.GER=['ger_forex','ger_versailles'];
 // ---------- 條件 ----------
 const SCW_ON={f:()=>!!S.scw&&atWar('NSP','SPA'),t:'西班牙內戰進行中'};
 // 東進的時機:法國已投降;或沒有與法國交戰、德蘇條約簽署滿一年且與蘇聯接壤(避免兩線作戰)
-const EAST_READY={f:N=>!alive('FRA')||(!atWar(N.tag,'FRA')&&S.firedD&&S.firedD.pact>0&&S.day-S.firedD.pact>=365&&neighborTags(N).includes('SOV')),t:'法國已投降;或未與法國交戰、德蘇條約簽署滿 365 天且與蘇聯接壤'};
+// 法國已退出戰局:投降,或巴黎被德國或其盟國佔領(法國遷往阿爾及爾繼續作戰時也算)
+const FRA_OUT={f:N=>{if(!alive('FRA'))return true;const p=provByCity('巴黎');return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))},t:'法國已投降,或巴黎被德國或盟國佔領'};
+const EAST_READY={f:N=>FRA_OUT.f(N)||(!atWar(N.tag,'FRA')&&S.firedD&&S.firedD.pact>0&&S.day-S.firedD.pact>=365&&neighborTags(N).includes('SOV')),t:'法國已投降或巴黎被德國或盟國佔領;或未與法國交戰、德蘇條約簽署滿 365 天且與蘇聯接壤'};
 
 // ---------- 國策 ----------
 FOCUS2.GER=()=>[
@@ -82,7 +84,7 @@ FOCUS2.GER=()=>[
     fx:[['claim','POL'],['event','weiss','觸發「白色方案」']]},
   {id:'ger_east',n:'東方生存空間',branch:'dip',tier:'m',x:9.5,y:6,req:['ger_danzig'],excl:['ger_west'],avail:EAST_READY,ai:28,d:'向東擴張,消滅布爾什維克。',
     fx:[['claim','SOV'],['ws',.1],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月)']]},
-  {id:'ger_west',n:'西方優先',branch:'dip',tier:'m',x:10.5,y:6,req:['ger_danzig'],excl:['ger_east'],avail:CND.gone('FRA'),hist:false,d:'先迫使英國退出戰爭,再考慮東方。',
+  {id:'ger_west',n:'西方優先',branch:'dip',tier:'m',x:10.5,y:6,req:['ger_danzig'],excl:['ger_east'],avail:FRA_OUT,hist:false,d:'先迫使英國退出戰爭,再考慮東方。',
     fx:[['decision','ger_sealion','解鎖決議「海獅計畫準備」:登陸艇與制空']]},
 ];
 

@@ -9,7 +9,7 @@ const TIER_DAYS={s:35,m:70,l:105},TIER_N={s:'短',m:'標準',l:'重大'};
 const BRANCH_N={pol:'政治',ind:'工業',mil:'軍事',dip:'外交'};
 // 效果庫:每種效果有說明文字 t 與執行 run。國策的 fx 是 [種類, 參數...] 的清單,說明由此自動產生。
 const EFX={
-  spirit:{t:(id,days)=>`獲得精神「${SPIRITS[id].n}」${days?`(${days} 天)`:''}:${spiritEffectText(id)}`,run:(N,id,days)=>addSpirit(N,id,days)},
+  spirit:{t:(id,days)=>`獲得精神「${SPIRITS[id].n}」${days?`(${days} 天)`:''}:${spiritEffectText(id)}${SPIRITS[id].endTxt?`;移除條件:${SPIRITS[id].endTxt}`:''}`,run:(N,id,days)=>addSpirit(N,id,days)},
   unspirit:{t:id=>`移除精神「${SPIRITS[id].n}」`,run:(N,id)=>removeSpirit(N,id,'國策')},
   spiritLv:{t:(id,d)=>`精神「${SPIRITS[id].n}」${d<0?'減輕':'加重'} ${Math.round(Math.abs(d)*100)}%(強度歸零即移除)`,run:(N,id,d)=>{const s=N.spirits&&N.spirits.find(x=>x.id===id);if(s)setSpiritLv(N,id,+((s.lv||1)+d).toFixed(2))}},
   build:{t:(k,n)=>`${{civ:'民用工廠',mil:'軍工廠',dock:'造船廠'}[k]} +${n}`,run:(N,k,n)=>FX.build(N,k,n)},

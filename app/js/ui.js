@@ -347,7 +347,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
    ${R.co.length?`<div class="small" style="margin-top:6px;color:${REL.co[0]}"><b>並肩作戰(有共同敵人)</b></div><div class="btns">${chips(R.co,REL.co[0])}</div>`:''}
    ${R.pot.length?`<div class="small" style="margin-top:6px;color:${REL.pot[0]}"><b>敵人的盟友(尚未交戰,可能參戰)</b></div><div class="btns">${chips(R.pot,REL.pot[0])}</div>`:''}`}
   {const F=N.focus||{cur:null,prog:0,done:[]};const cf=F.cur&&focusById(S.player,F.cur);
-  h+=`<h2>國策</h2><div class="row"><span class="grow">${cf?`<b>${esc(cf[1])}</b><div class="small mut">${esc(cf[2])} · 剩 ${Math.ceil(focusDays(cf,N)-F.prog)} 天</div>`:'<span style="color:#e8c27a">尚未選擇國策</span><div class="small mut">國策是國家的長期方針,每項需 35 或 70 天,完成後獲得工廠、科技、兵力或戰爭藉口。已完成 '+F.done.length+' / '+focusList(S.player).length+'。</div>'}</span>${cf?bar(F.prog/focusDays(cf,N)):''}<button class="sm${cf?'':' pri'}" data-act="focus">國策樹</button></div>`}
+  h+=`<h2>國策</h2><div class="row"><span class="grow">${cf?`<b>${esc(cf[1])}</b><div class="small mut">${esc(cf[2])} · 剩 ${Math.ceil(focusDays(cf,N)-F.prog)} 天</div>`:'<span style="color:#e8c27a">尚未選擇國策</span><div class="small mut">國策是國家的長期方針,每項需 '+(hasFocus2(S.player)?'35、70 或 105':'35 或 70')+' 天,完成後獲得工廠、科技、兵力或戰爭藉口。已完成 '+F.done.length+' / '+focusList(S.player).length+'。</div>'}</span>${cf?bar(F.prog/focusDays(cf,N)):''}<button class="sm${cf?'':' pri'}" data-act="focus">國策樹</button></div>`}
   {const sp=spyOf(N);h+=`<h2>情報機構</h2><div class="row"><span class="grow">特工 <b>${sp.ag}</b> / ${SPY_MAX}(空閒 ${spyFree(N)})· 反情報等級 <b>${sp.ci}</b> / 3<div class="small mut">特工可在外交分頁對選取的國家執行任務。反情報降低敵方間諜成功率。</div>${sp.ops.map(o=>`<div class="small">${flagHTML(o.t,'s')} ${SPY_OPS[o.k].n}:剩 ${o.d} 天</div>`).join('')}</span><span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="spyrec" ${(N.pp||0)<SPY_COST||sp.ag>=SPY_MAX?'disabled':''}>招募特工(${SPY_COST})</button><button class="sm" data-act="spyci" ${(N.pp||0)<CI_COST||sp.ci>=3?'disabled':''}>提升反情報(${CI_COST})</button></span></div>`;
   const occN=S.prov.reduce((a,q,i)=>a+(i<NL&&q.c===S.player&&occupiedForeign(i)?1:0),0);
   if(occN){const R=resArr();let avg=0;S.prov.forEach((q,i)=>{if(i<NL&&q.c===S.player&&occupiedForeign(i))avg+=R[i]});avg/=occN;
@@ -739,7 +739,7 @@ function showHelp(){showEvent(null,'操作說明','地圖:左鍵拖曳移動,滾
 function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S.player);const F=N.focus=N.focus||{cur:null,prog:0,done:[]};
   // 欄位可以是半格(例如 0.5,放在兩欄中間):有半格時每欄拆成兩小格
   const sc=L.some(f=>f[3]%1)?2:1,cols=(Math.max(...L.map(f=>f[3]))+1)*sc,rows=Math.max(...L.map(f=>f[4]))+1;
-  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2><span class="small mut">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天 · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</span>${tzHead('focus')}<button data-close="1">關閉</button></div>`;
+  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead('focus')}<button data-close="1">關閉</button></div><div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天 · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;
   for(const f of L){const st=F.done.includes(f[0])?'done':F.cur===f[0]?'doing':focusAvail(N,f)&&!F.cur?'':'lock';
     const o=focusOpt(f),fd=focusDays(f,N);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}</span>`:'';
@@ -806,7 +806,7 @@ const TUT=[
  [null,'歡迎','這是一場從 1936 年開始的世界大戰。遊戲現在是暫停的,教學會帶你看過主要的操作。隨時可以按「結束教學」離開。'],
  ['chips','國力','最上方是你的國力:政治點數、戰爭支持、穩定度、人力、工廠、師團與飛機。滑鼠移到地圖省份上,左下角會顯示省份資訊。'],
  ['spd','時間','用這裡(或鍵盤 1–5)調整速度,空白鍵暫停。遊戲是即時進行的,暫停時也可以下指令。'],
- ['[data-tab="overview"]','國策','總覽分頁的「國策樹」是國家的長期方針。先選一項國策,它會在 70 天後完成,帶來工廠、科技或戰爭藉口。這裡也能聘用顧問、招募特工。'],
+ ['[data-tab="overview"]','國策','總覽分頁的「國策樹」是國家的長期方針。先選一項國策,它會在 35~105 天後完成,帶來工廠、科技或戰爭藉口。這裡也能聘用顧問、招募特工。'],
  ['[data-tab="prod"]','生產','生產分頁把軍工廠分配到步兵裝備、火砲、戰車與飛機。電腦預設會自動分配,你可以手動調整,也能看資源與貿易。'],
  ['[data-tab="build"]','建造','建造分頁用民用工廠興建新的工廠、要塞與防空。早期多蓋民用工廠,戰前再轉向軍工廠。'],
  ['[data-tab="res"]','研究','研究分頁可以開啟科技樹。研究槽有限,提前研究未來年份的科技會比較慢。'],
