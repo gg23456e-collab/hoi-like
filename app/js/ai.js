@@ -98,7 +98,8 @@ function aiArmy(N){const tag=N.tag;
       for(const u of mine)if(u.path.length&&u.path[u.path.length-1]===b)fp+=unitPow(u,b,true);
       if(fp>ep*1.6+.5)continue;rb++;
       const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
-      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&u.org>.4).sort((x,y)=>dB[x.p]-dB[y.p]);
+      // 只從待命中的部隊挑選(不搶走已經在移動中的部隊,避免每天改派、來回走)
+      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4).sort((x,y)=>dB[x.p]-dB[y.p]);
       let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
       for(const u of cand){if(need<=0)break;const path=findPath(tag,u.p,b,u.type,false);if(path&&path.length){u.path=path;resp.add(u);need--}}}
     // 進攻
