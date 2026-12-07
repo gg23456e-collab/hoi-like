@@ -460,8 +460,7 @@ function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].s
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
 function joinFaction(t,fk){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
   if(N.fac)leaveFaction(t);S.fac[fk].m.push(t);N.fac=fk;
-  // 加入盟友的戰爭
-  for(const m of S.fac[fk].m)for(const e of N_(m).war)if(!atWar(t,e)&&!allied(t,e)){N.war.push(e);N_(e).war.push(t)}
+  // 防禦性同盟:加入陣營不會自動加入盟友進行中的戰爭(之後遭到攻擊時盟友才會參戰);要不要參戰由國策或事件決定
   log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');
   for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk)}
 function leaveFaction(t){const N=N_(t);if(!N.fac)return;const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null}

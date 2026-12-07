@@ -17,6 +17,8 @@ const FX={
   rb(N,line,mul){N.rboost=N.rboost||{};N.rboost[line]=mul||.5},
   lead(N,name,tr){N.leader=name;N.ltr=tr||null;N._m=null},
   ideo(N,i){N.ideo=i;N._m=null},
+  // 加入陣營盟友進行中的戰爭(陣營本身是防禦性的,需要國策明確參戰)
+  joinWars(N){const f=N.fac&&S.fac[N.fac];if(!f)return;for(const m of f.m)for(const e of N_(m).war.slice())if(!atWar(N.tag,e)&&!allied(N.tag,e)&&alive(e))declareWar(N.tag,e,{silent:true})},
   joinAllies(N){const fk=Object.keys(S.fac).find(k=>S.fac[k].m.some(m=>m==='ENG'||m==='FRA')&&!S.fac[k].m.some(m=>atWar(m,N.tag)));if(fk&&N.fac!==fk){joinFaction(N.tag,fk);log(`${nm(N.tag)}加入了${S.fac[fk].n}。`,'big')}},
   spy(N){const s=spyOf(N);if(s.ag<SPY_MAX)s.ag++},
   // 撤軍停戰:歸還佔領的領土並與這些國家簽和約
@@ -169,7 +171,7 @@ const FOCUS={
   ['i_regia','皇家空軍','戰鬥機 +120',2,3,['i_mas'],[],N=>FX.stock(N,'ftr',120)],
   ['i_sm79','SM.79 魚雷轟炸機','海軍轟炸機 +100,完成「魚雷轟炸機」',2,4,['i_regia'],[],N=>{FX.stock(N,'nav',100);FX.tech(N,'navb1')}],
   ['i_aquila','天鷹號航艦','完成「航空母艦」,獲得 1 艘航空母艦',2,5,['i_sm79'],[],N=>{FX.tech(N,'cv1');FX.ships(N,{cv:1})},O(fy(1941))],
-  ['i_axis','羅馬—柏林軸心','加入德國的陣營',3,1,['i_empire'],['i_stresa'],N=>{if(alive('GER')&&N_('GER').fac&&!atWar('ITA','GER'))joinFaction('ITA',N_('GER').fac)},{days:35}],
+  ['i_axis','羅馬—柏林軸心','加入德國的陣營(會立刻加入它的戰爭)',3,1,['i_empire'],['i_stresa'],N=>{if(alive('GER')&&N_('GER').fac&&!atWar('ITA','GER'))joinFaction('ITA',N_('GER').fac)},{days:35}],
   ['i_spain','援助佛朗哥','政治點數 +50,戰爭支持度 +5%',3,2,['i_axis'],[],N=>{FX.pp(N,50);FX.ws(N,.05)},{days:35}],
   ['i_alb','阿爾巴尼亞','獲得對阿爾巴尼亞的戰爭藉口',3,3,['i_spain'],[],N=>FX.claim(N,'ALB'),O(fy(1939),{days:35})],
   ['i_steel','鋼鐵條約','政治點數 +100,戰爭支持度 +5%',3,4,['i_alb'],[],N=>{FX.pp(N,100);FX.ws(N,.05)},{days:35}],
@@ -207,7 +209,7 @@ const FOCUS={
   ['u_inter','介入主義','戰爭支持度 +15%:美國可以提早參戰',4,2,['u_quar'],[],N=>{FX.ws(N,.15);N.altInter=1},{days:35,alt:1}],
   ['u_destroyer','驅逐艦換基地','英國獲得 1 座軍工廠的援助,美國獲得 4 艘驅逐艦',4,3,['u_inter'],[],N=>{FX.lend(N,'ENG',1);FX.ships(N,{dd:4})},O(fy(1940),{days:35,alt:1})],
   ['u_escort','大西洋護航','完成「聲納與反潛」,獲得 4 艘驅逐艦',4,4,['u_destroyer'],[],N=>{FX.tech(N,'asw1');FX.ships(N,{dd:4})},{alt:1}],
-  ['u_joinal','加入同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',4,5,['u_escort'],[],N=>FX.joinAllies(N),O(fy(1940),{days:35,alt:1})],
+  ['u_joinal','加入同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',4,5,['u_escort'],[],N=>{FX.joinAllies(N);FX.joinWars(N)},O(fy(1940),{days:35,alt:1})],
  ],
  JAP:[
   ['j_man','滿洲開發','民用工廠 +2,軍工廠 +1',0,0,[],[],N=>{FX.build(N,'civ',2);FX.build(N,'mil',1)}],
@@ -282,8 +284,8 @@ const FOCUS={
   ['n_fort','邊境要塞','與鄰國接壤的省份要塞 +1',2,2,['n_police'],[],N=>FX.fort(N,neighborTags(N),1)],
   ['n_neutral','武裝中立','邊境要塞再 +1,穩定度 +10%,戰爭支持度 +5%',3,3,['n_fort'],['n_ax','n_al','n_com'],N=>{FX.fort(N,neighborTags(N),1);FX.stab(N,.1);FX.ws(N,.05)},{days:35}],
   ['n_neutral2','中立外交','政治點數 +100,穩定度 +5%',3,4,['n_neutral'],[],N=>{FX.pp(N,100);FX.stab(N,.05)},{days:35}],
-  ['n_ax','靠攏軸心國','加入德國的陣營(會立刻加入它的戰爭)',4,3,['n_fort'],['n_neutral','n_al','n_com'],N=>{const f=alive('GER')&&N_('GER').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag)))joinFaction(N.tag,f);else FX.pp(N,100)},{days:35,alt:1}],
-  ['n_al','靠攏同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',5,3,['n_fort'],['n_neutral','n_ax','n_com'],N=>FX.joinAllies(N),{days:35,alt:1}],
+  ['n_ax','靠攏軸心國','加入德國的陣營(會立刻加入它的戰爭)',4,3,['n_fort'],['n_neutral','n_al','n_com'],N=>{const f=alive('GER')&&N_('GER').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag))){joinFaction(N.tag,f);FX.joinWars(N)}else FX.pp(N,100)},{days:35,alt:1}],
+  ['n_al','靠攏同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',5,3,['n_fort'],['n_neutral','n_ax','n_com'],N=>{FX.joinAllies(N);FX.joinWars(N)},{days:35,alt:1}],
   ['n_com','靠攏蘇聯','轉為共產政體,獲得蘇聯 2 座軍工廠的援助;蘇聯有陣營時加入',6,3,['n_fort'],['n_neutral','n_ax','n_al'],N=>{FX.ideo(N,'com');N.lend+=2;const f=alive('SOV')&&N_('SOV').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag)))joinFaction(N.tag,f)},{days:35,alt:1}],
   ['n_aid','盟國軍援','獲得 2 座軍工廠的援助,戰鬥機 +50',5,4,[['n_ax','n_al','n_com']],[],N=>{N.lend+=2;FX.stock(N,'ftr',50)},{alt:1}],
  ],

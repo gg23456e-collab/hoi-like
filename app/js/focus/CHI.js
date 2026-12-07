@@ -164,7 +164,7 @@ Object.assign(EVX,{
 });
 EXP_EVENTS.push(
   {id:'kmt_ccp',cond:()=>alive('PRC')&&alive('CHI')&&!atWar('CHI','PRC'),run(){
-    ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
+    ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
   {id:'nanjing',cond:()=>alive('CHI'),run(){const C=N_('CHI');const w=mods(C).will||0;
     if(w>=.3){FX.ws(C,.05);notify('南京失守','首都南京淪陷。舉國悲憤,抗戰意志反而更加堅定(戰爭支持 +5%)。')}
     else{FX.stab(C,-.1);notify('南京失守','首都南京淪陷,政府威信重挫(穩定度 −10%)。')}}},
