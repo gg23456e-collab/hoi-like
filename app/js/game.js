@@ -156,7 +156,9 @@ function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tra
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
 function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
   if(N.war.length){w.inf+=.1}
-  if(N.ai){if(N.stock.inf>2500)w.inf=.08;if(N.stock.art>400)w.art=.03;if(N.stock.tank>900)w.tank*=.4;if(N.stock.inf>2500&&w.tank)w.tank+=.1}
+  if(N.ai){// 庫存門檻依軍隊規模:每個師約 30 件步兵裝備、4 門火砲的儲備
+    const nd=S.units.filter(u=>u.tag===N.tag&&!u.sea).length,ti=Math.max(2500,nd*30),ta=Math.max(400,nd*4);
+    if(N.stock.inf>ti)w.inf=.08;if(N.stock.art>ta)w.art=.03;if(N.stock.tank>900)w.tank*=.4;if(N.stock.inf>ti&&w.tank)w.tank+=.1}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   for(const k of keys){let l=N.lines.find(x=>x.eq===k);if(!l){l={eq:k,f:0,eff:.15};N.lines.push(l)}l.f=want[k]}

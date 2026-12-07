@@ -83,7 +83,7 @@ FOCUS2.GER=()=>[
   {id:'ger_danzig',n:'但澤或戰爭',branch:'dip',tier:'m',x:10,y:5,req:['ger_pact'],bypass:CND.gone('POL'),ai:21,d:'要求收回但澤自由市與波蘭走廊。',
     fx:[['claim','POL'],['event','weiss','觸發「白色方案」']]},
   {id:'ger_east',n:'東方生存空間',branch:'dip',tier:'m',x:9.5,y:6,req:['ger_danzig'],excl:['ger_west'],avail:EAST_READY,ai:28,d:'向東擴張,消滅布爾什維克。',
-    fx:[['claim','SOV'],['ws',.1],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月)']]},
+    fx:[['claim','SOV'],['ws',.1],['fn','開始在蘇聯邊境集結部隊',N=>{N.plan={t:'SOV',d:S.day}}],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月;電腦操控時,要等邊境集結四成兵力或準備滿 150 天,且不在 11 月~3 月發動)']]},
   {id:'ger_west',n:'西方優先',branch:'dip',tier:'m',x:10.5,y:6,req:['ger_danzig'],excl:['ger_east'],avail:FRA_OUT,hist:false,d:'先迫使英國退出戰爭,再考慮東方。',
     fx:[['decision','ger_sealion','解鎖決議「海獅計畫準備」:登陸艇與制空']]},
 ];
@@ -134,7 +134,9 @@ Object.assign(EVX,{
     ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t)}],['不要',()=>{}]],0)}},
   yugo:{early:[1940,10,1],trig:mo=>mo>=6||(alive('GRE')&&atWar('ITA','GRE')&&mo>=3)},
   tripartite:{early:[1940,6,1],trig:mo=>!alive('FRA')||mo>=6},
-  barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV')},
+  // 電腦操控的德國:避開嚴冬,並等邊境集結到全軍四成(或準備滿 150 天)才發動
+  barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV'),trig:()=>{const G=N_('GER');if(!G||!G.ai)return true;const m=dateOf(S.day).m;if(m>=11||m<=3)return false;
+    return planReady(G)>=.4||!G.plan||S.day-G.plan.d>=150}},
 });
 EXP_EVENTS.push(
   {id:'anticom',cond:()=>alive('GER')&&alive('JAP'),run(){

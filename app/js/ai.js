@@ -54,17 +54,24 @@ function homeGarrison(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=
   if(!coast)return Math.min(2,Math.floor(n*.06));
   const en=navPowOf(t=>atWar(tag,t));if(en<=0)return Math.min(2,Math.floor(n*.06));
   const r=en/Math.max(1,navPowOf(t=>t===tag||allied(tag,t)));const f=r<=.5?.15:r>=1?.4:.15+(r-.5)/.5*.25;return Math.ceil(n*f)}
-function aiArmy(N){const tag=N.tag;
+// 進攻準備:N.plan={t:目標國,d:開始日}。電腦把與目標接壤的省份當成前線,事先集結部隊(還沒開戰,不會進攻)
+function planTarget(N){const P0=N.plan;if(!P0)return null;if(!alive(P0.t)||atWar(N.tag,P0.t)||allied(N.tag,P0.t)){N.plan=null;return null}return P0.t}
+function planPowAt(t,q){let s=0;for(const u of S.at[q]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,q,false);return s}
+// 邊境上的兵力占全國陸軍的比例
+function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(!L.length)return 0;
+  const near=new Set();for(let i=0;i<NL;i++)if(S.prov[i].c===t)for(const q of NB[i])if(friendly(N.tag,q))near.add(q);
+  return L.filter(u=>near.has(u.p)).length/L.length}
+function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);if(!mine.length)return;
   const idle=u=>!u.path.length&&u.att==null&&!u.sea;
   if(N.war.length){
-    const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>atWar(tag,S.prov[q].c)))front.push(i)}
+    const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>atWar(tag,S.prov[q].c)||(pt&&S.prov[q].c===pt)))front.push(i)}
     if(!front.length){aiPeacetime(N,mine,idle,true);return}
     // 附屬國(例如滿洲國)的省份也算成宗主國自己的前線
     let own=front.filter(p=>{const c=S.prov[p].c;return c===tag||(N_(c)&&N_(c).over===tag)});
     // 若己方沒有前線,協助盟友前線(只取一部分)
     const fr=own.length?front:front;
-    const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p])if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);if(S.prov[p].c!==tag)t*=own.length?.25:1;threat[p]=t;tt+=t}
+    const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p]){if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);else if(pt&&S.prov[q].c===pt)t+=1+planPowAt(pt,q)/15}if(S.prov[p].c!==tag)t*=own.length?.25:1;threat[p]=t;tt+=t}
     const assigned={};for(const p of fr)assigned[p]=0;
     // 目的地是敵方省份(進攻中)的部隊,算在它目前所在的省份
     for(const u of mine){let d=u.path.length?u.path[u.path.length-1]:u.p;if(!(d in assigned)&&(u.att!=null||!friendly(tag,d)))d=u.p;if(d in assigned)assigned[d]++}
@@ -144,7 +151,7 @@ function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<2
   const w={};let tw=0;
   // 日本把滿洲國邊境當自己的邊防(關東軍),避免開戰時大陸上沒有部隊
   const own=c=>c===tag||(tag==='JAP'&&c==='MAN');
-  for(let i=0;i<NL;i++){if(!own(S.prov[i].c))continue;let s=0;for(const q of NB[i]){const c=S.prov[q].c;if(own(c)||allied(tag,c))continue;const X=N_(c);if(!X)continue;s+=(X.major?3:1)*(X.ideo!==N.ideo?1.5:1)*(atWar(tag,c)?3:1)*(hasNap(tag,c)?.3:1)}
+  for(let i=0;i<NL;i++){if(!own(S.prov[i].c))continue;let s=0;for(const q of NB[i]){const c=S.prov[q].c;if(own(c)||allied(tag,c))continue;const X=N_(c);if(!X)continue;s+=(X.major?3:1)*(X.ideo!==N.ideo?1.5:1)*(atWar(tag,c)||c===N.plan?.t?3:1)*(hasNap(tag,c)&&c!==N.plan?.t?.3:1)}
     if(i===N.capital)s+=2;s=Math.min(s,5);if(s>0){w[i]=s;tw+=s}}
   if(!tw)return;const want={};for(const k in w)want[k]=mine.length*w[k]/tw;
   const have={};for(const u of mine){const d=u.path.length?u.path[u.path.length-1]:u.p;have[d]=(have[d]||0)+1}
@@ -283,7 +290,9 @@ const EVENTS=[
 const GER_EXPAND=new Set(['rhine','axis','anschluss','munich','prague','pact','weiss','weser','gelb','itawar','tripartite','yugo','barbarossa','usa','sovpol','baltic','bess']);
 function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');if(G&&G.altGov&&GER_EXPAND.has(id))return true;if(U&&U.altCS&&id==='pact')return true;if(E&&E.altEarly&&(id==='munich'||id==='prague'))return true;const I=N_('ITA'),J=N_('JAP');if(I&&I.altStresa&&ITA_HIST.has(id))return true;if(J&&J.altPeace&&JAP_HIST.has(id))return true;return false}
 const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','indo1','indo2','pearl','embargo','tojo']);
-function runEvents(){S.firedD=S.firedD||{};for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS,S.exp?EXP_EVENTS:[])){if(S.fired[ev.id])continue;
+function runEvents(){S.firedD=S.firedD||{};
+  // 舊版:巴巴羅薩的固定日期前 120 天,電腦操控的德國開始在蘇聯邊境集結
+  if(!S.exp&&!S.fired.barbarossa){const G=N_('GER');if(G&&G.alive&&G.ai&&!G.plan&&S.day>=dayOf(1941,6,22)-120&&alive('SOV')&&!atWar('GER','SOV')&&!eventBlocked('barbarossa'))G.plan={t:'SOV',d:S.day}}for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS,S.exp?EXP_EVENTS:[])){if(S.fired[ev.id])continue;
     const X=S.exp&&(EVX[ev.id]||ev.x);if(X){runEventX(ev,X);continue}
     if(S.day<dayOf(...ev.d))continue;S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;continue}if(ev.cond()){S.firedD[ev.id]=S.day;ev.run()}else S.firedD[ev.id]=-1}
   // 租借法案
