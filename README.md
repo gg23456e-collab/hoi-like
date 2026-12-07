@@ -11,3 +11,8 @@
 
 - `main`:目前的開發版。從線上版(基準線)開始,逐項修 bug、逐項加入機制。
 - `experimental-snapshot`:實驗版快照(戰鬥模型、支援率、堆疊懲罰等),不再更動,供日後移植參考。
+
+## 線上版本
+
+- **主要版本**:GitHub Pages(https://gg23456e-collab.github.io/hoi-like/),推送到 `main` 後自動更新。
+- **Claude 網頁版(artifact)**:停在舊版 `1796613160-5ab6`(基準線),不再更新,作為備份。
