@@ -73,7 +73,7 @@ FOCUS2.GER=()=>[
     fx:[['fn','中華民國獲得精神「德國軍事顧問團」(部隊素質 +8%、組織恢復 +10%)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'ger_advisors')}],['spirit','ger_tungsten']]},
   {id:'ger_japan',n:'親日路線(防共協定)',branch:'dip',tier:'m',x:9,y:2,req:['ger_axis'],excl:['ger_china'],ai:7,d:'與日本簽訂防共協定,放棄與中國的合作。',
     fx:[['event','anticom','事件:邀請日本簽訂防共協定']]},
-  {id:'ger_anschluss',n:'德奧合併',branch:'dip',tier:'m',x:10,y:2,req:['ger_axis'],avail:CND.tension(25),bypass:CND.gone('AUS'),ai:11,d:'實現大德意志的統一。',
+  {id:'ger_anschluss',n:'德奧合併',branch:'dip',tier:'m',x:10,y:2,req:['ger_axis'],bypass:CND.gone('AUS'),ai:11,d:'實現大德意志的統一。',
     fx:[['decision','ger_press_aus','解鎖決議「向奧地利施壓」:奧地利決定接受併入或武力抵抗']]},
   {id:'ger_sudeten',n:'蘇台德問題',branch:'dip',tier:'m',x:10,y:3,req:['ger_anschluss'],avail:CND.gone('AUS'),bypass:CND.gone('CZE'),ai:16,d:'以保護日耳曼少數民族為名,要求捷克斯洛伐克割讓蘇台德。',
     fx:[['decision','ger_sudeten','解鎖決議「要求蘇台德」:觸發慕尼黑會議']]},
@@ -90,7 +90,7 @@ FOCUS2.GER=()=>[
 Object.assign(DECISIONS,{
   ger_rally:{n:'群眾集會',d:'在紐倫堡舉行盛大的黨代會與閱兵。',cat:'pol',cost:30,cd:120,fx:[['ws',.08]],ai:N=>(N.ws||0)<.6},
   ger_press_aus:{n:'向奧地利施壓',d:'要求奧地利接受德國的條件,否則出兵。',cat:'dip',cost:25,once:true,
-    vis:CND.alive('AUS'),avail:CND.all(CND.tension(25),CND.alive('AUS')),fx:[['event','anschluss','事件:奧地利決定接受併入或武力抵抗(最早 1938 年 1 月)']],ai:()=>true},
+    vis:CND.alive('AUS'),avail:CND.alive('AUS'),fx:[['event','anschluss','事件:奧地利決定接受併入或武力抵抗(最早 1938 年 1 月)']],ai:()=>true},
   ger_sudeten:{n:'要求蘇台德',d:'要求捷克斯洛伐克割讓日耳曼人聚居的蘇台德地區。',cat:'dip',cost:25,once:true,
     vis:CND.alive('CZE'),avail:CND.all(CND.gone('AUS'),CND.alive('CZE')),fx:[['event','munich','觸發「慕尼黑會議」(最早 1938 年 6 月)']],ai:()=>true},
   ger_condor:{n:'派遣禿鷹軍團',d:'派遣志願部隊與空軍參加西班牙內戰。',cat:'war',cost:25,once:true,
