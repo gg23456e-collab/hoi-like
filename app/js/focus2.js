@@ -1,0 +1,53 @@
+// 新版國策(實驗模式):每國一個檔案 js/focus/XXX.js,以宣告式資料寫成,編譯成舊版國策格式後共用國策引擎與介面。
+'use strict';
+// 各國檔案登錄:FOCUS2.GER = () => [ {...}, ... ](用函式延遲建立,遊戲開始後才編譯)
+const FOCUS2={};
+// 天數三級
+const TIER_DAYS={s:35,m:70,l:105},TIER_N={s:'短',m:'標準',l:'重大'};
+const BRANCH_N={pol:'政治',ind:'工業',mil:'軍事',dip:'外交'};
+// 效果庫:每種效果有說明文字 t 與執行 run。國策的 fx 是 [種類, 參數...] 的清單,說明由此自動產生。
+const EFX={
+  spirit:{t:(id,days)=>`獲得精神「${SPIRITS[id].n}」${days?`(${days} 天)`:''}:${spiritEffectText(id)}`,run:(N,id,days)=>addSpirit(N,id,days)},
+  unspirit:{t:id=>`移除精神「${SPIRITS[id].n}」`,run:(N,id)=>removeSpirit(N,id,'國策')},
+  spiritLv:{t:(id,d)=>`精神「${SPIRITS[id].n}」強度 ${d>0?'+':''}${Math.round(d*100)}%`,run:(N,id,d)=>{const s=N.spirits&&N.spirits.find(x=>x.id===id);if(s)setSpiritLv(N,id,+((s.lv||1)+d).toFixed(2))}},
+  build:{t:(k,n)=>`${{civ:'民用工廠',mil:'軍工廠',dock:'造船廠'}[k]} +${n}`,run:(N,k,n)=>FX.build(N,k,n)},
+  tech:{t:id=>`完成研究「${TECH[id].n}」`,run:(N,id)=>FX.tech(N,id)},
+  rboost:{t:(l,mul)=>`下一項${{ind:'工業',inf:'步兵',arm:'裝甲',air:'空軍',nav:'海軍',doc:'學說'}[l]}研究時間 −${Math.round((1-(mul||.5))*100)}%`,run:(N,l,mul)=>FX.rb(N,l,mul)},
+  pp:{t:v=>`政治點數 +${v}`,run:(N,v)=>FX.pp(N,v)},
+  ws:{t:v=>`戰爭支持 ${v>0?'+':''}${Math.round(v*100)}%`,run:(N,v)=>FX.ws(N,v)},
+  stab:{t:v=>`穩定度 ${v>0?'+':''}${Math.round(v*100)}%`,run:(N,v)=>FX.stab(N,v)},
+  mp:{t:v=>`人力 +${v}k`,run:(N,v)=>FX.mp(N,v)},
+  stock:{t:(k,v)=>`${EQ[k]?EQ[k].n:k} +${v}`,run:(N,k,v)=>FX.stock(N,k,v)},
+  div:{t:(n,type)=>`${type==='arm'?'裝甲師':'步兵師'} +${n}`,run:(N,n,type)=>FX.div(N,n,type)},
+  ships:{t:o=>'艦艇:'+Object.entries(o).map(([k,v])=>`${SHIPS[k].n} ${v}`).join('、'),run:(N,o)=>FX.ships(N,o)},
+  slot:{t:()=>'研究槽 +1',run:N=>FX.slot(N)},
+  claim:{t:t=>`取得對${nm(t)}的戰爭藉口`,run:(N,t)=>FX.claim(N,t)},
+  guar:{t:t=>`保證${nm(t)}的獨立`,run:(N,t)=>FX.guar(N,t)},
+  fort:{t:(tags,lv)=>`與${tags.map(nm).join('、')}接壤的省份要塞 +${lv}`,run:(N,tags,lv)=>FX.fort(N,tags,lv)},
+  join:{t:fk=>`加入${S.fac[fk]?S.fac[fk].n:fk}`,run:(N,fk)=>FX.join(N,fk)},
+  // 之後的步驟會接上:觸發事件、解鎖決議
+  event:{t:(id,txt)=>txt||`觸發事件`,run:(N,id)=>{if(typeof fireEvent==='function')fireEvent(id,N)}},
+  decision:{t:(id,txt)=>txt||`解鎖決議`,run:(N,id)=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes(id))N.decUnl.push(id)}},
+  // 特殊效果:自行提供說明文字與函式
+  fn:{t:(txt)=>txt,run:(N,txt,f)=>f(N)},
+};
+function fxText(fx){return fx.map(([k,...a])=>EFX[k]?EFX[k].t(...a):k).join(';')}
+function fxRun(N,fx){for(const[k,...a]of fx){const E=EFX[k];if(!E)continue;try{E.run(N,...a)}catch(e){console.error('國策效果錯誤',k,e)}}}
+// 編譯:新格式 → 舊格式 [id, 名稱, 說明, 欄, 列, 前置, 互斥, 效果, 選項]
+// 新格式欄位:id n d(敘述) x y branch tier req(全部) reqAny(其一) excl avail(可開始的條件) bypass(條件達成即跳過) fx hist(false=非歷史,AI 不選) ai(AI 優先順序,小的先)
+const FOCUS2C={};
+function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
+  const L=src().map(f=>{const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
+    const o={days:TIER_DAYS[f.tier||'m'],tier:f.tier||'m',branch:f.branch,flavor:f.d||'',ai:f.ai};
+    if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));o.ct=f.avail.t}
+    if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
+    if(f.hist===false)o.alt=1;
+    return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
+  return FOCUS2C[tag]=L}
+function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])}
+// 每 7 天檢查:條件已達成的國策直接完成(不給效果,因為目的已經達到),進行中的也一樣
+function focusBypass(N){const L=focusList(N.tag);const F=N.focus;if(!F)return;
+  for(const f of L){const o=focusOpt(f);if(!o.bypass||F.done.includes(f[0]))continue;
+    if(!f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r)))continue;if(f[6].some(x=>F.done.includes(x)))continue;
+    if(!o.bypass())continue;F.done.push(f[0]);if(F.cur===f[0]){F.cur=null;F.prog=0}
+    if(N.tag===S.player)log(`國策「${f[1]}」的目標已經達成,直接略過(${o.bt})。`,'good')}}

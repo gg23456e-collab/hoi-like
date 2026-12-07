@@ -289,16 +289,18 @@ const FOCUS={
  ],
 };
 const FOCUS_DAYS=70;
-function focusList(t){return FOCUS[t]||FOCUS._gen}
+function focusList(t){if(typeof hasFocus2==='function'&&hasFocus2(t))return compileFocus2(t);return FOCUS[t]||FOCUS._gen}
 function focusById(t,id){return focusList(t).find(f=>f[0]===id)}
 function focusOpt(f){return f[8]||{}}
 function focusDays(f){return focusOpt(f).days||FOCUS_DAYS}
 function focusAvail(N,f){const F=N.focus||{done:[]};if(F.done.includes(f[0])||F.cur===f[0])return false;
   if(!f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r)))return false;if(f[6].some(x=>F.done.includes(x)||F.cur===x))return false;const o=focusOpt(f);if(o.cond&&!o.cond())return false;return true}
 function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f)||N.focus.cur)return false;N.focus.cur=id;N.focus.prog=0;return true}
-function focusDay(N){const F=N.focus;if(!F||!F.cur)return;F.prog++;const cf=focusById(N.tag,F.cur);if(F.prog>=(cf?focusDays(cf):FOCUS_DAYS)){const f=focusById(N.tag,F.cur);F.done.push(F.cur);F.cur=null;F.prog=0;
+function focusDay(N){if(S.exp&&S.day%7===0&&N.focus)focusBypass(N);const F=N.focus;if(!F||!F.cur)return;F.prog+=Math.max(.2,1+(mods(N).focusSpd||0));const cf=focusById(N.tag,F.cur);if(F.prog>=(cf?focusDays(cf):FOCUS_DAYS)){const f=focusById(N.tag,F.cur);F.done.push(F.cur);F.cur=null;F.prog=0;
     if(f){try{f[7](N)}catch(e){console.error(e)}if(N.tag===S.player)log(`國策完成:${f[1]}(${f[2]})`,'good')}}}
-function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const f=focusList(N.tag).filter(x=>!focusOpt(x).alt&&focusAvail(N,x)).sort((a,b)=>a[4]-b[4])[0];if(f)startFocus(N,f[0])}
+// AI 選國策的順序:新版國策可指定 ai 優先順序,否則由上往下
+function aiPri(f){const o=focusOpt(f);return o.ai!=null?o.ai:f[4]}
+function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const f=focusList(N.tag).filter(x=>!focusOpt(x).alt&&focusAvail(N,x)).sort((a,b)=>aiPri(a)-aiPri(b))[0];if(f)startFocus(N,f[0])}
 // ---------- 西班牙內戰 ----------
 function nationalistSide(i){const q=P[i];if(q.lat<36.1||q.lon<-9.5||q.lat<30)return true;// 摩洛哥、加那利等
   if(q.lon>.3)return false;// 加泰隆尼亞
