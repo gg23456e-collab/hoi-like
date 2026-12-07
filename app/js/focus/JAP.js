@@ -134,12 +134,12 @@ function jBorderPow(tag,foes){let p=0;for(let i=0;i<NL;i++){if(!NB[i].some(x=>x<
 Object.assign(EVX,{
   // 盧溝橋事變:日本完成「華北分離工作」;電腦約在 1937 年中動手,玩家可以提早
   marco:{early:[1937,1,1],trig:mo=>jFocusDone('jap_huabei')&&(!N_('JAP').ai||mo>=5.5),lapse:()=>!alive('JAP')||!alive('CHI')},
-  indo1:{byFocus:true,lapse:()=>!alive('VIC')||!alive('JAP'),run(){
+  indo1:{byFocus:true,lapse:()=>!alive('JAP')||(S.evReq&&S.evReq.indo1!=null&&!alive('VIC')),run(){
     const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat>17&&P[i].lat<24)l.push(i);if(!l.length)return;
     ask('VIC','日本的要求','日本要求進駐北部印度支那,切斷援華的滇越鐵路。維琪法國無力抵抗。',[
       ['接受',()=>{cede(l,'JAP');S.fired.indoN=true;const C=N_('CHI');if(C&&C.alive)addSpirit(C,'chi_indocut');log('日軍進駐北部法屬印度支那,滇越鐵路中斷。','big')}],
       ['拒絕',()=>{S.fired.indoN=true;declareWar('JAP','VIC')}]],0,'JAP')}},
-  indo2:{byFocus:true,lapse:()=>!alive('VIC')||!alive('JAP'),run(){
+  indo2:{byFocus:true,lapse:()=>!alive('JAP')||(S.evReq&&S.evReq.indo2!=null&&!alive('VIC')),run(){
     const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat<24&&P[i].lat>8)l.push(i);
     const go=()=>{cede(l,'JAP');S.fired.indoS=true;S.wt+=5;log('日軍進駐南部法屬印度支那。','big')};
     if(!l.length){S.fired.indoS=true;return}

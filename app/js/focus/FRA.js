@@ -1,0 +1,111 @@
+// 法國新版國策(實驗模式)。設計稿:docs/國策設計稿-法國.md。數值暫定。
+'use strict';
+// ---------- 國家精神 ----------
+Object.assign(SPIRITS,{
+  fra_unstable:{n:'政局動盪',d:'內閣頻繁更替,政府難以推動長期政策。',m:{stab:-.05,ppg:-.1}},
+  fra_40h:{n:'每週四十小時',d:'馬提尼翁協議縮短了工時,工業產能下降。',m:{cons:-.1,milOut:-.05}},
+  fra_army_first:{n:'陸軍優先',d:'資源優先投入陸軍與要塞。',m:{res_inf:.1,fortDef:.1}},
+  fra_navy_first:{n:'海軍優先',d:'維持強大的艦隊,確保與殖民地的聯繫。',m:{res_nav:.1,shipOut:.1}},
+  fra_air_first:{n:'空軍優先',d:'重建落後的空軍。',m:{res_air:.15,air:.05}},
+  fra_steel:{n:'洛林鋼鐵',d:'擴大洛林鐵礦與鋼廠的產量。',m:{add_steel:6}},
+  fra_colres:{n:'殖民地資源',d:'開發殖民地的橡膠與礦產。',m:{add_rubber:3,add_tungsten:2}},
+  fra_armament:{n:'軍備部',d:'由專責部會統籌軍需生產。',m:{prodCap:.05}},
+  fra_staff:{n:'英法參謀會談',d:'英法兩軍事先協調作戰計畫。',m:{allAtk:.05},end:N=>!(alive('ENG')&&alive('FRA')&&allied('ENG','FRA')),endTxt:'英法不再同陣營'},
+  fra_saar:{n:'薩爾攻勢',d:'趁德軍主力在東線,向薩爾地區發動攻勢。',m:{allAtk:.15}},
+  fra_empire:{n:'帝國的抵抗',d:'政府撤到北非,依託殖民地繼續作戰。',m:{will:.3,stab:-.1}},
+});
+START_SPIRITS.FRA=['fra_weary','fra_unstable'];
+
+// ---------- 條件與小工具 ----------
+const F_WAR_GER=CND.atWarWith('GER');
+const fraNAfrica=N=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].tag==='FRA'&&P[i].lat>30&&P[i].lat<37.5&&P[i].lon>-10&&P[i].lon<12)L.push(i);return L};
+function fraBuildIn(N,L,k,n){L=L.slice().sort((a,b)=>PV[b]-PV[a]);if(!L.length){FX.build(N,k,n);return}let j=0;for(let c=0;c<n;c++){const q=S.prov[L[j++%L.length]];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++}refreshAll()}
+// 工業分散:離敵軍 300 公里內的工廠(最多 4 座,軍工優先)搬到離敵軍最遠的本土省份;搬遷的軍工廠停工 60 天(與中國「工廠內遷」同一套做法)
+function fraRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i].c))en.push(i);
+  const dmin=i=>{let d=1e9;for(const e of en){const x=km(i,e);if(x<d)d=x}return d};
+  const own=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&q.o===N.tag&&P[i].tag===N.tag&&!colonial(N.tag,i))own.push([i,dmin(i)])}
+  const src=own.filter(x=>x[1]<300&&(S.prov[x[0]].mil+S.prov[x[0]].civ)).sort((a,b)=>a[1]-b[1]);const dst=own.filter(x=>x[1]>=600).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  if(!src.length||!dst.length){if(N.tag===S.player)log('工業分散:前線附近沒有需要搬遷的工廠,或沒有安全的後方。','warn');return}
+  let left=4,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
+  refreshAll();if(mil)addSpirit(N,'chi_reloc',60,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  if(N.tag===S.player)log(`工業分散:${mil} 座軍工廠、${civ} 座民用工廠搬到後方${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
+// 在北非部署部隊(阿爾及爾優先)
+function fraDivAfrica(N,n){const a=provByCity('阿爾及爾');const L=fraNAfrica(N);const p=(a>=0&&S.prov[a].c===N.tag)?a:L[0];if(p==null){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+// 德軍、法軍在法德邊境的兵力
+function fraBorderPow(tag,foe){let p=0;for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!NB[i].some(x=>x<NL&&S.prov[x].c===foe))continue;for(const u of S.at[i]||[])if(u.tag===tag)p+=unitPow(u,i,false)}return p}
+const F_SAAR={f:N=>atWar(N.tag,'GER')&&fraBorderPow('GER','FRA')<fraBorderPow(N.tag,'GER')*.5,t:'與德國交戰中,且德國在法德邊境的兵力少於法國的一半'};
+const F_CZE_GONE={f:()=>!alive('CZE')||(()=>{const p=provByCity('布拉格');return p>=0&&S.prov[p].c==='GER'})(),t:'德國佔領捷克'};
+const F_ANSCH={f:()=>!alive('AUS')||S.wt>=25,t:'德奧合併,或世界緊張度 25% 以上'};
+
+// ---------- 國策 ----------
+const FLH=(id,d)=>['spiritLv',id,d];
+const F_MAINS=['fra_army','fra_navy','fra_air'];
+FOCUS2.FRA=()=>[
+  // 政治
+  {id:'fra_front',n:'人民陣線政府',branch:'pol',tier:'s',x:0.5,y:0,ai:1,d:'左翼聯合政府上台,布魯姆出任總理。',fx:[FLH('fra_unstable',-.5),['pp',50],['event','blum','事件:布魯姆出任總理']]},
+  {id:'fra_matignon',n:'馬提尼翁協議',branch:'pol',tier:'m',x:0,y:1,req:['fra_front'],excl:['fra_austerity'],ai:3,d:'政府、資方與工會達成協議:加薪、帶薪休假、每週四十小時。',
+    fx:[['stab',.1],['spirit','fra_40h']]},
+  {id:'fra_austerity',n:'財政緊縮',branch:'pol',tier:'m',x:1,y:1,req:['fra_front'],excl:['fra_matignon'],hist:false,d:'優先平衡預算、穩定法郎,把資金留給工業。',fx:[['stab',-.05],['build','civ',2]]},
+  {id:'fra_daladier',n:'達拉第法令',branch:'pol',tier:'m',x:0.5,y:2,reqAny:['fra_matignon','fra_austerity'],avail:F_ANSCH,ai:7,d:'政府以行政命令推動重整軍備,放寬工時限制。',
+    fx:[['unspirit','fra_40h'],FLH('fra_unstable',-.5),['event','dala','事件:達拉第出任總理']]},
+  {id:'fra_defense',n:'國防與安全',branch:'pol',tier:'m',x:0.5,y:3,req:['fra_daladier'],ai:12,d:'凝聚國內對國防的共識。',fx:[['ws',.1]]},
+  {id:'fra_patrie',n:'祖國在危急中',branch:'pol',tier:'l',x:0.5,y:4,req:['fra_defense'],avail:F_WAR_GER,ai:16,d:'號召全國保衛祖國。',fx:[FLH('fra_weary',-.5),['ws',.1]]},
+  {id:'fra_resist',n:'帝國的抵抗',branch:'pol',tier:'m',x:2,y:0,avail:{f:()=>!!S.fired.fraFight,t:'停戰事件中選擇「遷往阿爾及爾,繼續作戰」'},ai:20,d:'以北非與殖民地為基地繼續作戰。',
+    fx:[['mp',300],['fn','步兵師 +4(部署在北非)',N=>fraDivAfrica(N,4)],['decision','fra_colconsc','解鎖決議「殖民地徵兵」']]},
+  {id:'fra_free',n:'自由法國',branch:'pol',tier:'s',x:2,y:1,req:['fra_resist'],avail:CND.allied('ENG'),ai:21,d:'與盟國並肩作戰,直到解放本土。',
+    fx:[['ws',.15],['pp',100],['fn','「殖民地徵兵」冷卻減半',N=>{N.fraFastConsc=1}]]},
+  // 工業
+  {id:'fra_nat',n:'軍工國有化',branch:'ind',tier:'m',x:4,y:0,ai:2,d:'把主要的兵工廠收歸國有。',fx:[['build','mil',1],['pp',50]]},
+  {id:'fra_4yp',n:'四年重整軍備計畫',branch:'ind',tier:'l',x:3,y:1,req:['fra_nat'],avail:CND.tension(15),ai:5,d:'撥出鉅額預算擴充軍備。',fx:[['build','mil',3]]},
+  {id:'fra_colind',n:'殖民地工業',branch:'ind',tier:'m',x:4,y:1,req:['fra_nat'],ai:9,d:'在北非建立工業。',fx:[['fn','北非 民用工廠 +2',N=>fraBuildIn(N,fraNAfrica(N),'civ',2)]]},
+  {id:'fra_steel',n:'洛林鋼鐵',branch:'ind',tier:'m',x:5,y:1,req:['fra_nat'],ai:8,d:'擴大洛林的鐵礦與鋼廠。',fx:[['spirit','fra_steel']]},
+  {id:'fra_usplanes',n:'向美國採購飛機',branch:'ind',tier:'m',x:2.5,y:2,req:['fra_4yp'],avail:CND.all(CND.alive('USA'),CND.tension(30)),ai:11,d:'向美國訂購戰鬥機,彌補國內產能的不足。',fx:[['stock','ftr',150]]},
+  {id:'fra_armmin',n:'軍備部',branch:'ind',tier:'m',x:3.5,y:2,req:['fra_4yp'],avail:F_WAR_GER,ai:14,d:'成立軍備部,統籌戰時生產。',fx:[['build','mil',3],['spirit','fra_armament']]},
+  {id:'fra_disperse',n:'工業分散',branch:'ind',tier:'m',x:3.5,y:3,req:['fra_armmin'],ai:17,d:'把前線附近的工廠搬到南部。',
+    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 4 座,軍工優先)搬到後方;搬遷的軍工廠停工 60 天',fraRelocate]]},
+  {id:'fra_colres',n:'殖民地資源',branch:'ind',tier:'m',x:4.5,y:2,req:['fra_colind'],ai:15,d:'開發印度支那的橡膠與非洲的礦產。',fx:[['spirit','fra_colres']]},
+  // 軍事:先選主力
+  {id:'fra_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['fra_navy','fra_air'],ai:4,d:'資源優先投入陸軍與要塞。',fx:[['spirit','fra_army_first'],['main','army']]},
+  {id:'fra_navy',n:'海軍優先',branch:'mil',tier:'s',x:8.5,y:0,excl:['fra_army','fra_air'],hist:false,d:'維持強大的艦隊。',fx:[['spirit','fra_navy_first'],['main','navy']]},
+  {id:'fra_air',n:'空軍優先',branch:'mil',tier:'s',x:9.5,y:0,excl:['fra_army','fra_navy'],hist:false,d:'重建落後的空軍。',fx:[['spirit','fra_air_first'],['main','air']]},
+  {id:'fra_maginot',n:'延伸馬奇諾防線',branch:'mil',line:'army',tier:'m',x:6.5,y:1,reqAny:F_MAINS,excl:['fra_mech'],ai:6,d:'把防線延伸到比利時邊境。',
+    fx:[['fort',['GER','BEL','LUX'],1],['tech','dfn1']]},
+  {id:'fra_mech',n:'機械化預備軍',branch:'mil',line:'army',tier:'m',x:7.5,y:1,reqAny:F_MAINS,excl:['fra_maginot'],hist:false,d:'建立機動的預備兵力,隨時堵住突破口。',
+    fx:[['tech','mot1'],['stock','mot',150],['rboost','arm',.5]]},
+  {id:'fra_dcr',n:'裝甲預備師',branch:'mil',line:'army',tier:'m',x:7,y:2,reqAny:['fra_maginot','fra_mech'],ai:10,d:'組建裝甲預備師。',fx:[['tech','arm1b'],['stock','tank',100]]},
+  {id:'fra_colmob',n:'殖民地動員',branch:'mil',line:'army',tier:'m',x:7,y:3,req:['fra_dcr'],avail:CND.atWar(),ai:13,d:'動員殖民地的兵力。',fx:[['mp',200],['div',2]]},
+  {id:'fra_rich',n:'黎塞留級戰艦',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:F_MAINS,ai:18,d:'建造新一代的快速戰艦。',fx:[['ships',{bb:1}],['tech','bb2']]},
+  {id:'fra_medfleet',n:'地中海艦隊',branch:'mil',line:'navy',tier:'m',x:8.5,y:2,req:['fra_rich'],ai:22,d:'加強地中海的艦隊,壓制義大利海軍。',fx:[['ships',{cl:2,dd:4}]]},
+  {id:'fra_dewo',n:'新型戰鬥機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:F_MAINS,ai:19,d:'量產新型戰鬥機。',fx:[['stock','ftr',100],['rboost','air',.5]]},
+  // 外交
+  {id:'fra_little',n:'小協約國',branch:'dip',tier:'m',x:11,y:0,ai:2.5,d:'與東歐的小國維持同盟。',fx:[['guar','CZE'],['pp',50]]},
+  {id:'fra_sov',n:'法蘇互助條約',branch:'dip',tier:'s',x:11,y:1,req:['fra_little'],avail:CND.alive('SOV'),ai:6.5,d:'與蘇聯簽訂互助條約,牽制德國。',fx:[['pp',100],['fn','世界緊張度 −2%',()=>{S.wt=Math.max(0,S.wt-2)}]]},
+  {id:'fra_nonint',n:'不干涉西班牙',branch:'dip',tier:'s',x:12,y:0,avail:{f:()=>!!S.scw&&atWar('NSP','SPA'),t:'西班牙內戰進行中'},ai:3.5,d:'避免捲入西班牙內戰。',fx:[['stab',.05]]},
+  {id:'fra_staff',n:'英法參謀會談',branch:'dip',tier:'m',x:13,y:0,avail:CND.tension(25),ai:9.5,d:'與英國協調作戰計畫。',
+    fx:[['ws',.1],['fn','法國與英國都獲得精神「英法參謀會談」(攻擊 +5%,英法不再同陣營時移除)',N=>{addSpirit(N,'fra_staff');const E=N_('ENG');if(E&&E.alive&&allied('ENG',N.tag))addSpirit(E,'fra_staff')}]]},
+  {id:'fra_poland',n:'保證波蘭',branch:'dip',tier:'s',x:12,y:1,avail:F_CZE_GONE,bypass:{f:N=>N.guar.includes('POL')||allied(N.tag,'POL')||!alive('POL'),t:'已經保證波蘭,或波蘭已不存在'},ai:10.5,d:'保證波蘭的獨立。',fx:[['guar','POL']]},
+  {id:'fra_bureau',n:'第二局',branch:'dip',tier:'s',x:13,y:1,req:['fra_staff'],ai:15.5,d:'加強情報工作。',fx:[['fn','特工 +1',N=>FX.spy(N)],['tech','crypto']]},
+  {id:'fra_saar',n:'薩爾攻勢',branch:'dip',tier:'m',x:12,y:2,avail:F_SAAR,hist:false,d:'趁德軍主力在東線,向薩爾地區發動攻勢。',fx:[['spirit','fra_saar',30]]},
+];
+
+// ---------- 決議 ----------
+Object.assign(DECISIONS,{
+  fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵。',cat:'war',cost:40,cd:120,
+    fx:[['mp',100],['fn','步兵師 +1(部署在北非)',N=>{fraDivAfrica(N,1);if(N.fraFastConsc&&N.decCd&&N.decCd.fra_colconsc)N.decCd.fra_colconsc-=60}]],ai:N=>N.mp<N.mpm*4},
+});
+
+// ---------- 事件 ----------
+// 停戰:與大國交戰、首都失守、投降進度達到門檻的 60%
+function fraArmisticeReady(){const F=N_('FRA');if(!F||!F.alive||!F.war.some(e=>N_(e)&&N_(e).major))return false;const si=surrenderInfo(F);return si.capLost&&si.total>=si.thr*.6}
+Object.assign(EVX,{
+  blum:{byFocus:true,lapse:()=>!alive('FRA')},
+  dala:{byFocus:true,lapse:()=>!alive('FRA')},
+  armistice:{trig:fraArmisticeReady,lapse:()=>!alive('FRA')},
+});
+EXP_EVENTS.push(
+  {id:'armistice',cond:()=>alive('FRA'),run(){const F=N_('FRA');const si=surrenderInfo(F);
+    ask('FRA','停戰',`首都失守,軍隊節節敗退(投降進度 ${Math.round(si.total)} / ${Math.round(si.thr)})。政府內部主張停戰的聲音越來越大。要怎麼做?`,[
+      ['請求停戰',()=>{log('法國政府請求停戰。','big');capitulate('FRA')}],
+      ['遷往阿爾及爾,繼續作戰',()=>{S.fired.fraFight=true;const a=provByCity('阿爾及爾');if(a>=0&&S.prov[a].c==='FRA'){F.capital=a;S.dirtyMap=true}
+        addSpirit(F,'fra_empire');log('法國政府遷往阿爾及爾,依託殖民地繼續作戰。','big')}]],0)}},
+);
