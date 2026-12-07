@@ -409,10 +409,13 @@ function warScore(t,other){// 正值代表 t 佔優
   return ol/Math.max(1,O.vpOwn)-tl/Math.max(1,T.vpOwn)}
 function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
   if(S.prov[N_(ai).capital].c!==ai)return true;return s<-.3||(len>365&&s<-.1)}
-function joinFaction(t,fk){const N=N_(t);if(N.fac)leaveFaction(t);S.fac[fk].m.push(t);N.fac=fk;
+// 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
+function joinFaction(t,fk){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
+  if(N.fac)leaveFaction(t);S.fac[fk].m.push(t);N.fac=fk;
   // 加入盟友的戰爭
   for(const m of S.fac[fk].m)for(const e of N_(m).war)if(!atWar(t,e)&&!allied(t,e)){N.war.push(e);N_(e).war.push(t)}
-  log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'')}
+  log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');
+  for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk)}
 function leaveFaction(t){const N=N_(t);if(!N.fac)return;const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null}
 function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
   if(N.ideo===L.ideo)return true;
