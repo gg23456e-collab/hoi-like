@@ -29,17 +29,22 @@ function tplInUse(N,id){return S.units.some(u=>u.tag===N.tag&&u.tp===id)||N.trai
 function tplCanUse(N,T){for(const k of Object.keys(T.b))if(T.b[k]&&BAT[k].tech&&!has(N,BAT[k].tech))return false;return true}
 // ---------- 作戰計畫 ----------
 // A.front={tgt:國家代碼或 null(所有交戰國)};A.obj=進攻目標省份(null 為只防守)
-function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const isEn=c=>atWar(tag,c)&&(!tgt||c===tgt);
+// 和平時期的邊境布防:A.front={tgt,border:true},沿著與 tgt 接壤的省份平均布防;開戰後自動轉為一般前線
+function borderNations(N){const s=new Set();for(let i=0;i<NL;i++){if(S.prov[i].c!==N.tag)continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(c&&c!==N.tag&&alive(c)&&!allied(N.tag,c))s.add(c)}}
+  return [...s].sort((x,y)=>(N_(y).cMil+N_(y).cCiv)-(N_(x).cMil+N_(x).cCiv))}
+function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)))F.push(i)}return F}
 function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return;
-  if(A.front&&A.front.tgt&&!(alive(A.front.tgt)&&atWar(tag,A.front.tgt))){A.front={tgt:null}}
+  if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
+    if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
+  else if(A.front&&A.front.tgt&&!(alive(A.front.tgt)&&atWar(tag,A.front.tgt))){A.front={tgt:null}}
   if(A.obj!=null&&friendly(tag,A.obj)){if(tag===S.player)log(`${A.n}已攻下目標${pname(A.obj)}。`,'good');A.obj=null}
   let F=planFront(N,A);if(!F.length)return;
-  const tgt=A.front&&A.front.tgt;const isEn=c=>atWar(tag,c)&&(!tgt||c===tgt);
+  const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));F=F.slice(0,Math.max(3,Math.ceil(us.length/4)))}
   const idle=u=>!u.path.length&&u.att==null;
   // 分配:按威脅分配到前線省份
-  const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=enemyPowerAt(tag,q)/12;thr[p]=t;tt+=t}
+  const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=(bd?foreignPowerAt(tgt,q):enemyPowerAt(tag,q))/12;thr[p]=t;tt+=t}
   const have={};for(const p of F)have[p]=0;for(const u of us){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in have)have[d]++}
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
   let moved=0;const Fs=new Set(F);
@@ -56,5 +61,6 @@ function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     const ds=widthPow(D,e,false,cap);const ap=widthPow(us2,e,true,cap*1.5)*zoneMod(tag,e,1);
     if(!D.length||ap>ds*zoneMod(S.prov[e].c,e,1)*.9)for(const u of us2){u.path=[e];used.add(u)}}}
+function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 function widthPow(us,e,att,cap){const l=us.map(u=>[u,unitPow(u,e,att)]).sort((x,y)=>y[1]-x[1]);let w=0,s=0;for(const[u,v]of l){const uw=UT(u).w;if(w&&w+uw>cap)continue;w+=uw;s+=v}return s}
 function plansTick(N){for(const A of N.armies||[])armyPlanTick(N,A)}

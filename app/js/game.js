@@ -300,8 +300,16 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
   // 被佔領省份的建造工程取消
   const ON=N_(old);if(ON)ON.cons=ON.cons.filter(c=>c.p!==p);
   refreshAll();
+  if(p!==N_(old)?.capital)cityNews(p,tag,old);
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');relocateCapital(old)}
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
+// 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的則限勝利點 10 以上
+function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
+  const mine=tag===pl||old===pl,ally=!mine&&(allied(pl,tag)||allied(pl,old));if(!(mine&&PV[p]>=5)&&!(ally&&PV[p]>=10))return;
+  const nowC=S.prov[p].c,own=S.prov[p].o,friendlyNow=nowC===pl||allied(pl,nowC);
+  if(friendlyNow)log(own===nowC&&own!==tag?`${nm(own)}收復了${pname(p)}。`:own===pl&&nowC===pl?`我軍收復了${pname(p)}!`:`${tag===pl?'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})。`,'good');
+  else if(own===nowC)log(`${nm(own)}奪回了${pname(p)}。`,'bad');
+  else log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔。`,'bad')}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
@@ -330,7 +338,7 @@ function battles(){S.battles=[];
     for(const a of A){const k=(.8+rnd()*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
-    S.battles.push({E,from:A.map(a=>a.p),r,at,dt});genXP(A);genXP(D);
+    S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
     for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
     for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
 }
@@ -365,17 +373,27 @@ function navalDay(){
   const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
   for(const[z,fl]of byZ){if(fl.length<2)continue;
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag));if(!en.length)continue;
-      if(!S._navLog||S._navLog[z]!==Math.floor(S.day/20)){S._navLog=S._navLog||{};S._navLog[z]=Math.floor(S.day/20);if(fl.some(x=>x.tag===S.player||allied(S.player,x.tag)))log(`${SEA(z).name}爆發海戰!`,'warn')}
+      S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};if(fl.some(x=>x.tag===S.player||allied(S.player,x.tag)))log(`${SEA(z).name}爆發海戰!`,'warn')}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag))nb.tags.push(x.tag);
       const fire=navStr(f)*.07*(.7+rnd()*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
   const before=S.fleets.length;
+  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w)log(`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!`,'bad')}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
+  navalNews();
   if(S.fleets.length!==before)S.dirtyMap=true;
   for(const f of S.fleets){if(P.length&&SEA(f.z).p.some(p=>S.prov[p].c===f.tag))for(const k of SHIP_KEYS)f.dmg[k]*=.97}
 }
+// 海戰結束(該海域當天沒有交火)時,發出雙方損失的總結
+function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const nb=S.navB[z];if(nb.seen===S.day)continue;delete S.navB[z];
+  const pl=S.player;if(!pl||!nb.tags.some(t=>t===pl||allied(pl,t)))continue;
+  const fr=t=>t===pl||allied(pl,t);const sum=f=>{const c={};for(const t of nb.tags)if(f(t))for(const[k,n]of Object.entries(nb.loss[t]||{}))c[k]=(c[k]||0)+n;return c};
+  const txt=c=>{const s=SHIP_KEYS.filter(k=>c[k]).map(k=>`${SHIPS[k].n} ${c[k]}`).join('、');return s||'無'};
+  const a=sum(fr),e=sum(t=>!fr(t));const va=SHIP_KEYS.reduce((s,k)=>s+(a[k]||0)*SHIPS[k].hp,0),ve=SHIP_KEYS.reduce((s,k)=>s+(e[k]||0)*SHIPS[k].hp,0);
+  if(!va&&!ve)continue;
+  log(`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天):${ve>va*1.3?'我方勝利':va>ve*1.3?'我方失利':'互有損傷'}。我方損失 ${txt(a)};敵方損失 ${txt(e)}。`,ve>va*1.3?'good':va>ve*1.3?'bad':'warn')}}
 function fleetHP(f){let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].hp;return s}
 function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;g.dmg[k]+=dmg*g.ships[k]*SHIPS[k].hp/tot;
-  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;if(g.tag===S.player&&(k==='bb'||k==='cv'))log(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
+  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))log(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
 function orderFleet(f,z){if(f.z===z){f.path=[];return true}const prev=new Map([[f.z,-1]]);const q=[f.z];
   for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of SEA(x).n)if(!prev.has(y)){prev.set(y,x);q.push(y)}}
   if(!prev.has(z))return false;const r=[];for(let x=z;x!==f.z;x=prev.get(x))r.push(x);f.path=r.reverse();f.prog=0;return true}

@@ -54,11 +54,14 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 #zoomb button{width:32px;height:32px;padding:0;font-size:18px}
 #pinfo{position:absolute;left:10px;top:10px;width:300px;background:rgba(22,26,20,.95);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #pinfo[hidden],#selbar[hidden]{display:none}
+#pinfo .battle{margin-top:8px;padding:6px 8px;border:1px solid #7a4a3a;border-radius:6px;background:rgba(80,30,20,.35)}
+#pinfo .battle>b{color:#f0b090}
 #pausebadge{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(120,40,28,.92);color:#fbe9d8;border:1px solid #d07a5c;border-radius:6px;padding:4px 14px;font-size:14px;font-weight:700;letter-spacing:.05em;pointer-events:none}
 #pausebadge[hidden],#todo[hidden]{display:none}
 #todo{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:260px}
 #todo button{background:rgba(70,56,24,.94);border:1px solid #c9a24e;color:#f3e3b8;font-size:12px;text-align:right}
 #todo button::before{content:'! ';color:#f0c060;font-weight:700}
+#todo button.alarm{background:rgba(110,34,24,.95);border-color:#e07a5a;color:#fde2d6}
 #pinfo h3{margin:0 0 4px;font:700 17px/1.2 "Noto Serif TC",serif;display:flex;justify-content:space-between;gap:8px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:13px}
 .kv span:nth-child(odd){color:var(--mute)}
