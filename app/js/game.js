@@ -330,7 +330,8 @@ function battles(){S.battles=[];
     for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
     for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
 }
-function retreat(d,by){const opts=NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined);
+// 一個師一天只撤退一次(撤退進另一個正在交戰的省份時,不會在同一回合又被逼著撤回來)
+function retreat(d,by){if(d.rtd===S.day)return;d.rtd=S.day;const opts=NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined);
   // 撤往遠離敵軍、有補給的省份;條件相近時選部隊較少的(避免全部擠進同一省被一次包圍)
   if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;return h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1};
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
