@@ -41,8 +41,8 @@ function colonial(tag,p){const q=P[p];
   return false}
 
 // ---------- 新遊戲 ----------
-function newGame(player){
-  S={v:5,day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};
+function newGame(player,opt){
+  S={v:5,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};
   const owned={};P.forEach(p=>{(owned[p.tag]=owned[p.tag]||[]).push(p.id)});
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
   for(const[tag,d]of Object.entries(NATION_DEF)){
@@ -97,6 +97,7 @@ function newGame(player){
   for(const N of Object.values(S.nations))if(N.over&&!S.nations[N.over])N.over=null;
   if(S.nations.ITA&&S.nations.ETH){S.nations.ITA.war.push('ETH');S.nations.ETH.war.push('ITA');S.warStart['ETH-ITA']=0}
   initGenerals();for(const N of Object.values(S.nations)){N.pp=50;N.adv=[];N.tpl=defaultTpls();N.trade=[];N.focus={cur:null,prog:0,done:[]};initMorale(N);organize(N)}
+  if(S.exp)initSpirits();
   refreshAll();resTick();
   log(`${dstr(0)}:你開始以${nm(player)}進行遊戲。`,'big');
 }
@@ -125,7 +126,7 @@ function mods(N){if(N._m&&N._mv===N.done.length)return N._m;N._m=null;const h=id
     allAtk:1+.08*(h('art2')+h('art3')+h('art4'))+.1*h('mob3')+.05*h('mob4'),allDef:1+.1*h('dfn1')+.1*h('dfn2')+.15*h('dfn3')+.1*h('dfn4'),armAtk:1+.1*h('mob1')+.15*h('mob2')+.15*h('mob4'),
     org:1+.1*h('mob2')+.1*h('dfn2'),prodCap:.5+.1*(h('ind1')+h('ind2')+h('ind3')+h('ind4')+h('ind5')),cons:1+.15*(h('con1')+h('con2')+h('con3')+h('con4')),
     res:1+.1*h('res1'),slots:Math.min(6,N.slots+h('res2')+h('res3')),air:1+.25*h('ftr2')+.4*h('ftr3')+.1*h('radar')+.1*(h('gci')+h('nf1')+h('ad1'))+.15*(h('ftr2b')+h('ad2')),bomb:1+.3*h('bmb2')+.4*h('bmb3')+.4*h('jetb')+.2*h('sb1')+.25*h('sb2'),cas:1+.3*h('cas2')+.3*h('cas3')+.2*h('cs1')+.25*h('cs2'),navb:1+.3*h('navb2')+.3*h('navb3')+.1*h('cv2')+.2*h('cvd1')+.25*h('cvd2'),nav:1+.2*h('nav2')+.15*h('radar')+.1*(h('bb2')+h('dd2')+h('cv2')+h('cv3')+h('fd1')+h('fd2')),sub:1+.4*h('ss2')+.3*h('ss3')+.2*h('trd1')+.25*h('trd2')};
-  peopleMods(N,m);
+  peopleMods(N,m);if(typeof spiritMods==='function')spiritMods(N,m);
   N._m=m;N._mv=N.done.length;return m}
 function techCost(N,id){const t=TECH[id];const y=dateOf(S.day).y;const ahead=Math.max(0,t.y-y);return Math.round(90*(1+.5*ahead)*(N.major?1:1.1)*(N.rboost&&N.rboost[t.l]||1))}
 const TECH_DONE={land1(N){S.prov.forEach((q,i)=>{if(q.o===N.tag&&P[i].tag===N.tag)q.sl++})}};
@@ -153,10 +154,13 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   for(const k of keys){let l=N.lines.find(x=>x.eq===k);if(!l){l={eq:k,f:0,eff:.15};N.lines.push(l)}l.f=want[k]}
   N.lines=N.lines.filter(l=>l.f>0||!N.ai)}
+// 裝備生產成本(重裝備受國家精神 heavyCost 影響)
+const HEAVY_EQ={art:1,tank:1,ftr:1,bmb:1,cas:1,nav:1,trp:1};
+function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.3,1+(m.heavyCost||0)):1)}
 function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFactories(N);
   if(tot>avail&&tot>0){const k=avail/tot;let s=0;for(const l of N.lines){l.f=Math.floor(l.f*k);s+=l.f}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N);
-  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq);N.stock[l.eq]+=ic/EQ[l.eq].cost;l.eff=Math.min(m.prodCap,l.eff+.004)}
+  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0));N.stock[l.eq]+=ic/eqCost(N,l.eq,m);l.eff=Math.min(m.prodCap,l.eff+.004)}
   // 造船
   let docks=N.cDock;
   for(const s of N.ships){if(docks<=0)break;const d=Math.min(docks,s.d||5);docks-=d;s.prog+=d*mult*dockResMult(N);
@@ -173,7 +177,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     t.days--;if(t.days<=0){const p=deployProv(N);if(p>=0){addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
   N.train=N.train.filter(t=>!t.done);
   // 研究
-  for(const r of N.res){r.prog+=m.res;if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player)log(`研究完成:${TECH[r.id].n}`,'good');if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
+  for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player)log(`研究完成:${TECH[r.id].n}`,'good');if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
   N.res=N.res.filter(r=>!r.done);
 }
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠
@@ -229,18 +233,19 @@ const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org);
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
   v*=attack?m.allAtk:m.allDef;
-  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0));if(P[E].tag===u.tag)v*=u.tag==='SOV'?1.15:1}
+  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1}
   if(!inSupply(u))v*=.55;
   if((PT[E]==='mountain'||PT[E]==='hills')&&has(N,'mtn1'))v*=1.15;
-  if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=.6;
+  if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
   if(attack)v*=wxAtk(E);if(u.type==='arm')v*=fuelMult(N);
   v*=genMod(u,E,attack);
   if(attack&&intelOn(u.tag,S.prov[E].c))v*=1.1;
-  if(attack&&S.blitz&&S.blitz[u.tag]>S.day)v*=u.type==='arm'?1.5:1.3;
-  if(S.surprise&&S.surprise[u.tag]>S.day)v*=.75;
-  if(u.tag==='SOV'&&S.day<PURGE_END)v*=N.unpurge?(attack?.85:.93):(attack?.7:.85);
-  return v*(QUAL[u.tag]||1)}
-function isWinter(p,tag){const m=dateOf(S.day).m;if(!(m===12||m<=2)||P[p].lat<=48||P[p].lon<=23)return false;if(tag==='FIN')return false;if(tag==='SOV')return S.prov[p].o==='FIN';return true}
+  if(!S.exp&&attack&&S.blitz&&S.blitz[u.tag]>S.day)v*=u.type==='arm'?1.5:1.3;
+  if(!S.exp&&S.surprise&&S.surprise[u.tag]>S.day)v*=.75;
+  if(!S.exp&&u.tag==='SOV'&&S.day<PURGE_END)v*=N.unpurge?(attack?.85:.93):(attack?.7:.85);
+  // 實驗模式:大國的素質差異改由國家精神表現(qual)
+  return v*(S.exp&&N.major?1:(QUAL[u.tag]||1))*(1+(m.qual||0))}
+function isWinter(p,tag){const m=dateOf(S.day).m;if(!(m===12||m<=2)||P[p].lat<=48||P[p].lon<=23)return false;if(!S.exp){if(tag==='FIN')return false;if(tag==='SOV')return S.prov[p].o==='FIN'}return true}
 function inSupply(u){const s=S.sup&&S.sup[u.tag];return !s||s[u.p]>0}
 
 // ---------- 每日推進 ----------
@@ -263,7 +268,7 @@ function step(){
   navalDay();
   if(S.day%2===0)computeSupply();
   for(const u of S.units){const m=mods(N_(u.tag));
-    if(u.att==null&&!u.sea){const rec=(u.path.length?.025:.05)*m.org*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*(isWinter(u.p,u.tag)?.5:1);u.org=Math.min(1,u.org+rec);if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
+    if(u.att==null&&!u.sea){const rec=(u.path.length?.025:.05)*m.org*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
     // 補充
     if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u);const need=Math.min(.03,1-u.str);
@@ -271,6 +276,7 @@ function step(){
   if(S.day%5===0)resTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));
+  if(S.exp)for(const N of NS)spiritDay(N);
   for(let i=0;i<NS.length;i++){const N=NS[i];focusDay(N);if(N.ai&&(S.day+i)%5===0)aiFocus(N)}
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
@@ -326,7 +332,7 @@ function battles(){S.battles=[];
     const at=A[0].tag,dt=D[0].tag;
     // 戰鬥寬度:地形決定每場戰鬥能投入的師團數,多方向進攻可增加寬度
     const wd=WIDTH[PT[E]]||8;const dirs=new Set(A.map(a=>a.p)).size;
-    const wA=Math.round(wd*Math.min(2,1+.5*(dirs-1))),wD=wd;
+    const wA=Math.round(wd*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N_(at)).flank||0)))),wD=wd;
     const fit=(arr,cap)=>{const r=[];let used=0;for(const x of arr){const w=UT(x[0]).w;if(r.length&&used+w>cap)continue;r.push(x);used+=w}return r};
     const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13),pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
     const apA=pa.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pa.length),apD=pd.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pd.length);
@@ -401,6 +407,7 @@ function orderFleet(f,z){if(f.z===z){f.path=[];return true}const prev=new Map([[
 // ---------- 外交 ----------
 function factionOf(t){const n=N_(t);return n&&n.fac?S.fac[n.fac]:null}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
+  if(S.exp&&mods(A).noDeclare&&!opt.force){if(a===S.player)log('國家精神限制:目前不能主動宣戰。','warn');return}
   const pair=(x,y)=>{if(atWar(x,y)||allied(x,y)||!alive(x)||!alive(y))return;N_(x).war.push(y);N_(y).war.push(x);S.warStart[[x,y].sort().join('-')]=S.day};
   pair(a,b);S.wt=Math.min(100,S.wt+(B.major?12:5));syncSubjects();
   // 奇襲:主要國家對大國或鄰國發動戰爭時,開戰初期進攻力提升;蘇聯遭奇襲時防禦下降

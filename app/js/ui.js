@@ -331,11 +331,12 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   h+=`<h2>國家首領</h2><div class="row"><span class="grow"><b>${esc(N.leader)}</b>${lt?` <span class="tag">${esc(N.ltr||LEADERS[N.tag])}</span><div class="small mut">${lt.d}</div>`:'<div class="small mut">沒有特殊效果</div>'}</span></div>`;
   h+=`<h2>民心</h2><div class="row"><span class="grow"><b>戰爭支持度</b> ${pct(N.ws||0)}<div class="small mut">影響人力增長與組織恢復。民主國家要靠世界緊張度與遭受攻擊來提高;低於 25% 時無法主動宣戰。</div></span>${bar(N.ws||0,'y')}</div>
     <div class="row"><span class="grow"><b>穩定度</b> ${pct(N.stab||0)}<div class="small mut">低於 50% 時工廠產出與建造變慢;低於 15% 太久可能發生政變。戰爭疲勞 ${pct(N.weary||0)}。</div></span>${bar(N.stab||0,(N.stab||0)<.3?'r':'')}</div>`;
+  if(S.exp)h+=spiritsHTML(N);
   h+=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。聘用一位顧問需要 ${ADV_COST} 點,每個職位一人,換人不退點數。</p>`;
   const hired=advHired(N);
   for(const[r,rn]of Object.entries(ADV_ROLE)){const cur=hired.find(a=>a.role===r);const cand=advList(S.player).filter(a=>a.role===r&&(!cur||a.id!==cur.id));
     h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?'disabled':''}>聘用</button></div>`).join('')}</span></div>`}
-  if(S.player==='SOV'&&S.day<PURGE_END)h+=`<p class="small" style="color:#e8c27a">大清洗後遺症:1942 年 6 月前,紅軍攻擊 −30%、防禦 −15%。</p>`;
+  if(!S.exp&&S.player==='SOV'&&S.day<PURGE_END)h+=`<p class="small" style="color:#e8c27a">大清洗後遺症:1942 年 6 月前,紅軍攻擊 −30%、防禦 −15%。</p>`;
   h+='<h2>戰爭</h2>';
   if(!N.war.length)h+='<p class="mut">目前和平。到「外交」分頁可以製造戰爭藉口、結盟或保證他國獨立。</p>';
   else h+=N.war.filter(alive).map(t=>{const ws=warScore(S.player,t);return`<div class="row">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="small mut">戰況</span>${bar(.5+ws/2,ws<0?'r':'')}<span class="num small">${ws>=0?'+':''}${Math.round(ws*100)}</span></div>`}).join('');
@@ -344,7 +345,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   return h}
 function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil(N);
   let h=`<h2>軍工廠生產線</h2><p class="small mut">已分配 ${used} / ${av} 座軍工廠。效率會隨時間提高(上限 ${pct(mods(N).prodCap)})。${N.raid+N.bombDmg>0?`目前因破交與轟炸減產 ${pct(1-(1-N.raid)*(1-N.bombDmg))}。`:''}</p>`;
-  for(const l of N.lines){const out=l.f*l.eff*(1-N.raid)*(1-N.bombDmg)/EQ[l.eq].cost;
+  for(const l of N.lines){const out=l.f*l.eff*(1-N.raid)*(1-N.bombDmg)*(1+(mods(N).milOut||0))/eqCost(N,l.eq);
     h+=`<div class="row"><span class="grow"><b>${EQ[l.eq].n}</b><div class="small mut">${perDay(out)} · 庫存 ${fmt(N.stock[l.eq])}</div></span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${l.eq}" data-v="-1">−</button><span class="num" style="width:2em">${l.f}</span><button class="sm" data-act="lf" data-k="${l.eq}" data-v="1">+</button></div>`}
   const can=Object.keys(EQ).filter(k=>!N.lines.some(l=>l.eq===k)&&(!EQ[k].tech||has(N,EQ[k].tech)));
   if(can.length)h+=`<div class="btns">${can.map(k=>`<button class="sm" data-act="addline" data-k="${k}">+ ${EQ[k].n}</button>`).join('')}</div>`;
@@ -541,7 +542,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       if(N.ideo==='dem'&&S.wt<40&&!ally){toast('民主國家需要世界緊張度達到 40% 以上(或目標正與盟友交戰)才能製造戰爭藉口。','warn');break}
       if(N.just){toast('已經有一個正在進行的戰爭藉口。','warn');break}
       N.just={tgt:t,days:ally?7:(N.ideo==='dem'?60:30)};S.wt=Math.min(100,S.wt+2);toast(`開始對${nm(t)}製造戰爭藉口。`,'');break}
-    case'war':{const t=UI.dipSel;if((N.ws||0)<.25&&!N.war.length){toast('戰爭支持度不足 25%,民眾不支持開戰。','warn');break}declareWar(S.player,t);N.justDone=null;UI.dirty=true;break}
+    case'war':{const t=UI.dipSel;if(S.exp&&mods(N).noDeclare){toast('國家精神限制(例如孤立主義):目前不能主動宣戰。','warn');break}if((N.ws||0)<.25&&!N.war.length){toast('戰爭支持度不足 25%,民眾不支持開戰。','warn');break}declareWar(S.player,t);N.justDone=null;UI.dirty=true;break}
     case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
@@ -592,6 +593,12 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   <span>優勢</span><span style="${col}">${b.r>=1?'攻方':'守方'} ${(b.r>=1?b.r:1/b.r).toFixed(2)} 倍${me?(adv>1.1?'(我方佔優)':adv<.9?'(我方劣勢)':'(勢均力敵)'):''}</span>
   <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>
   ${f.length?`<div class="small mut" style="margin-top:4px">${f.map(esc).join('<br>')}</div>`:''}</div>`}
+// 國家精神列表(實驗模式)
+function spiritsHTML(N){const L=N.spirits||[];let h='<h2>國家精神</h2>';if(!L.length)return h+'<p class="small mut">目前沒有國家精神。</p>';
+  for(const s of L){const D=SPIRITS[s.id];if(!D)continue;
+    const fx=Object.entries(D.m).map(([k,v])=>{const x=v*(s.lv||1);const t=spiritEffectText(s.id,s.lv).split(',')[Object.keys(D.m).indexOf(k)];return `<span style="color:${spiritIsBad(k,x)?'#e8866a':'#8fcf6f'}">${esc(t)}</span>`}).join(' · ');
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(D.n)}</b>${s.lv&&s.lv!==1?` <span class="tag">×${s.lv}</span>`:''}${s.until?` <span class="small mut">剩 ${s.until-S.day} 天</span>`:''}<div class="small mut">${esc(D.d)}</div><div class="small">${fx}</div>${D.endTxt?`<div class="small mut">移除條件:${esc(D.endTxt)}</div>`:''}</span></div>`}
+  return h}
 function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){el.hidden=true;return}const q=S.prov[p];
   const us=S.units.filter(u=>u.p===p&&!u.sea);const tags=[...new Set(us.map(u=>u.tag))];
   const sup=S.player&&S.sup&&S.sup[S.player]?(S.sup[S.player][p]?'有':'無'):'—';
@@ -613,13 +620,15 @@ function renderStart(){const el=$('start');if(UI.started){el.remove();return}
   ${T?`<div class="chosen"><div class="row" style="border:0">${flagHTML(t,'big')}<div class="grow"><b style="font:900 22px 'Noto Serif TC',serif">${esc(nm(t))}</b><div class="small mut">${esc(T.leader)} · ${IDEO[T.ideo]}${T.fac?' · '+esc(S.fac[T.fac].n):''}</div></div></div>
     <p class="small">${esc((PICKS.find(p=>p[0]===t)||[0,'小國:資源有限,外交與生存是關鍵'])[1])}</p>
     <div class="kv"><span>軍工 / 民用 / 船塢</span><span>${T.cMil} / ${T.cCiv} / ${T.cDock}</span><span>師團</span><span>${S.units.filter(u=>u.tag===t).length}</span><span>人力</span><span>${fmt(T.mp)}k</span></div>
-    <div class="btns" style="margin-top:12px"><button class="pri" data-go="1">以${esc(nm(t))}開始</button></div></div>`:''}
+    <label class="small" style="display:block;margin-top:10px"><input type="checkbox" data-exp="1" ${UI.exp?'checked':''}> 新版國策與科技(測試中):國家精神取代國家特例,內容仍在開發</label>
+    <div class="btns" style="margin-top:8px"><button class="pri" data-go="1">以${esc(nm(t))}開始${UI.exp?'(測試版)':''}</button></div></div>`:''}
   ${hasSave()?'<div class="btns" style="margin-top:12px"><button data-load="1">繼續上次的存檔</button></div>':''}
   <ul class="help"><li>左鍵拖曳移動地圖,滾輪縮放</li><li>點部隊標記選取,<span class="kbd">Shift</span>+拖曳框選</li><li>右鍵點省份:移動/進攻;右鍵點海域:艦隊移動</li><li><span class="kbd">空白鍵</span>暫停/繼續,<span class="kbd">1</span>–<span class="kbd">5</span>調整速度</li></ul>`;
   el.onclick=e=>{const p=e.target.closest('[data-pick]');if(p){UI.pick=p.dataset.pick;const c=N_(UI.pick).capital;UI.prov=c;centerOn(P[c].x,P[c].y,UI.k);renderStart();return}
+    {const x=e.target.closest('[data-exp]');if(x){UI.exp=x.checked;renderStart();return}}
     if(e.target.closest('[data-go]'))startGame(UI.pick);
     if(e.target.closest('[data-load]')){if(loadSave()){UI.started=true;afterStart()}else toast('讀取存檔失敗。','bad')}}}
-function startGame(t){newGame(t);UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
+function startGame(t){newGame(t,{exp:!!UI.exp});UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
   setTimeout(()=>showEvent(null,`${nm(t)},1936 年`,`你是${N_(t).leader}領導下的${nm(t)}。遊戲目前暫停:先看看右側的生產、研究與外交分頁,準備好後按空白鍵或右上角的速度按鈕開始。歷史上的重大事件會依時間發生,輪到你決定時會跳出選項。第一次玩的話,建議先看新手教學。`,[['新手教學',()=>setTimeout(()=>showTut(0),50)],['直接開始',()=>{}]]),200);histTick()}
 function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
 

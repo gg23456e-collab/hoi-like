@@ -1,0 +1,59 @@
+// 國家精神:持續生效的修正,來源為開局、國策、事件、決議。只在實驗模式(S.exp)使用。
+'use strict';
+// m 的鍵與 mods() 相同,數值為加減量(例如 allAtk:-.3 = 攻擊 −30%)。新增的鍵:
+//   ws / stab      戰爭支持、穩定度的目標值加減
+//   qual           部隊素質(戰力乘數)加減
+//   milOut         軍工產出加減
+//   heavyCost      火砲、戰車、飛機的生產成本加減
+//   res_ind 等     各類研究速度加減(ind 工業、inf 步兵、arm 裝甲、air 空軍、nav 海軍、doc 學說)
+//   orgMax         組織度上限加減
+//   flank          多方向夾擊加成的倍率加減
+//   winter         嚴冬懲罰減輕的比例(.5 = 懲罰減半)
+//   focusSpd       國策完成速度加減
+//   noDeclare      不能主動宣戰
+// end:自動移除的條件(每天檢查);數值都是暫定,之後統一調整
+const SPIRITS={
+  purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
+    end:N=>warDaysWithMajor(N)>=365,endTxt:'與大國交戰滿一年後,戰爭淘汰出新一代指揮官'},
+  winter_exp:{n:'寒地作戰經驗',d:'熟悉嚴寒氣候下的作戰與後勤。',m:{winter:.5}},
+  fra_weary:{n:'戰間期的厭戰',d:'一戰的創傷讓民眾和軍隊都不願再戰。',m:{ws:-.1,qual:-.08},
+    end:N=>N.war.length>0&&N.vpLost>0,endTxt:'本土遭到入侵時'},
+  chi_heavy:{n:'落後的重工業',d:'缺乏鋼鐵與機械工業,重裝備仰賴進口。',m:{milOut:-.15,heavyCost:.3,res_ind:-.15,qual:-.15}},
+  chi_faction:{n:'派系林立的軍隊',d:'中央軍與各地方軍系各自為政,協同作戰困難。',m:{orgMax:-.15,org:-.15,flank:-.5}},
+  usa_iso:{n:'孤立主義',d:'民意強烈反對捲入歐亞的戰爭。',m:{ws:-.1,noDeclare:1},
+    end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'遭到大國攻擊或與大國交戰時'},
+  eng_appease:{n:'綏靖政策',d:'政府傾向以讓步換取和平。',m:{ws:-.08},
+    end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'與大國交戰時'},
+  jap_rivalry:{n:'陸海軍對立',d:'陸軍與海軍爭奪資源,戰略各行其是。',m:{res:-.1,ppg:-.2}},
+  ita_unready:{n:'準備不足',d:'軍隊的裝備與訓練跟不上野心。',m:{prodCap:-.05,org:-.1}},
+};
+// 開局精神(取代原本寫死在程式裡的國家特例)
+const START_SPIRITS={SOV:['purge','winter_exp'],FIN:['winter_exp'],FRA:['fra_weary'],CHI:['chi_heavy','chi_faction'],USA:['usa_iso'],ENG:['eng_appease'],JAP:['jap_rivalry'],ITA:['ita_unready']};
+const SPIRIT_KEYS={allAtk:'攻擊',allDef:'防禦',infAD:'步兵攻防',armAD:'裝甲攻防',org:'組織恢復',prodCap:'生產效率上限',cons:'建造速度',res:'研究速度',air:'空軍品質',nav:'艦艇火力',
+  ppg:'政治點數(每日)',mpm:'每月人力',ws:'戰爭支持',stab:'穩定度',qual:'部隊素質',milOut:'軍工產出',heavyCost:'重裝備生產成本',res_ind:'工業研究',res_inf:'步兵研究',res_arm:'裝甲研究',
+  res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰'};
+// 數值越大越不利的鍵
+const SPIRIT_BAD={heavyCost:1,noDeclare:1};
+
+function hasSpirit(N,id){return !!(N.spirits&&N.spirits.some(s=>s.id===id))}
+// days:期限(省略為永久);lv:強度倍數(例如整編軍閥加重「派系林立」)
+function addSpirit(N,id,days,lv){if(!SPIRITS[id])return;N.spirits=N.spirits||[];const s=N.spirits.find(x=>x.id===id);
+  if(s){if(lv!=null)s.lv=lv;if(days)s.until=Math.max(s.until||0,S.day+days)}else N.spirits.push({id,until:days?S.day+days:0,lv:lv==null?1:lv});
+  N._m=null;if(N.tag===S.player)log(`獲得國家精神:${SPIRITS[id].n}`,'')}
+function removeSpirit(N,id,why){if(!hasSpirit(N,id))return;N.spirits=N.spirits.filter(s=>s.id!==id);N._m=null;
+  if(N.tag===S.player)log(`國家精神「${SPIRITS[id].n}」已移除${why?'('+why+')':''}。`,'good')}
+function setSpiritLv(N,id,lv){const s=N.spirits&&N.spirits.find(x=>x.id===id);if(!s)return;s.lv=Math.max(0,lv);N._m=null;if(s.lv<=0)removeSpirit(N,id)}
+// 併入 mods():加總各精神的修正
+function spiritMods(N,m){if(!N.spirits)return;for(const s of N.spirits){const D=SPIRITS[s.id];if(!D)continue;for(const[k,v]of Object.entries(D.m))m[k]=(m[k]||0)+v*(s.lv||1)}}
+// 每天:期限到或條件達成就移除
+function spiritDay(N){if(!N.spirits||!N.spirits.length)return;for(const s of N.spirits.slice()){const D=SPIRITS[s.id];
+  if(s.until&&S.day>=s.until)removeSpirit(N,s.id,'期限已到');else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt)}}
+function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];for(const id of START_SPIRITS[N.tag]||[])N.spirits.push({id,until:0,lv:1});N._m=null}}
+// 與大國交戰的天數(取最長的一場)
+function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}
+// 效果說明文字
+function spiritEffectText(id,lv){const D=SPIRITS[id];if(!D)return '';return Object.entries(D.m).map(([k,v])=>{const x=v*(lv||1);
+  if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter')return `${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;
+  if(k==='ppg')return `${SPIRIT_KEYS[k]} ${x>0?'+':''}${x.toFixed(1)}`;
+  return `${SPIRIT_KEYS[k]||k} ${x>0?'+':''}${Math.round(x*100)}%`}).join(',')}
+function spiritIsBad(k,v){return SPIRIT_BAD[k]?v>0:k==='winter'?false:v<0}
