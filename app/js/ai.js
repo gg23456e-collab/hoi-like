@@ -56,7 +56,8 @@ function aiArmy(N){const tag=N.tag;
     const fr=own.length?front:front;
     const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p])if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);if(S.prov[p].c!==tag)t*=own.length?.25:1;threat[p]=t;tt+=t}
     const assigned={};for(const p of fr)assigned[p]=0;
-    for(const u of mine){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in assigned)assigned[d]++}
+    // 目的地是敵方省份(進攻中)的部隊,算在它目前所在的省份
+    for(const u of mine){let d=u.path.length?u.path[u.path.length-1]:u.p;if(!(d in assigned)&&(u.att!=null||!friendly(tag,d)))d=u.p;if(d in assigned)assigned[d]++}
     const garrison=tag==='ENG'?Math.ceil(mine.length*.4):Math.min(2,Math.floor(mine.length*.06));
     let usable=mine.length-garrison;
     // 只協助盟友時,只派出遠征軍(約三成)
