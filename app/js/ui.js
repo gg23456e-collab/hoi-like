@@ -254,7 +254,7 @@ function buildChrome(){
   $('spd').innerHTML=['❚❚','1','2','3','4','5'].map((s,i)=>`<button data-s="${i}" title="${i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
   $('saveb').onclick=()=>{if(!UI.started)return;autosave();toast('已存檔(存在這個瀏覽器中)。','good')};
-  $('helpb').onclick=showHelp;
+  $('helpb').onclick=showHelp;$('verb').textContent='v'+VERSION;$('verb').onclick=showChanges;{const sv=$('startver');if(sv)sv.textContent='版本 v'+VERSION+' · 右上角版號按鈕可查看更新內容';}
   $('reportb').onclick=()=>{if(UI.started)showReport()};
   $('pane').addEventListener('pointerdown',()=>UI.down=true);addEventListener('pointerup',()=>setTimeout(()=>UI.down=false,50));
   $('pane').addEventListener('click',paneClick);$('pinfo').addEventListener('click',paneClick);$('selbar').addEventListener('click',paneClick);
@@ -559,6 +559,12 @@ window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,
 window.onLog=function(msg,kind){if(!UI.started)return;if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toast(msg,kind)};
 function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;const box=$('toasts');box.prepend(t);while(box.children.length>4)box.lastChild.remove();setTimeout(()=>t.remove(),4500)}
 window.toast=toast;window.centerOn=(x,y,k)=>centerOn(x,y,k);
+// 更新內容(資料在 version.js)
+function showChanges(){const m=$('modal');
+  let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">更新內容 <span class="small mut" style="font:400 13px sans-serif">目前版本 v${VERSION}</span></h2><button data-close="1">關閉</button></div>`;
+  for(const c of CHANGES)h+=`<h2 style="font-size:16px;margin-top:14px">v${esc(c.v)} <span class="small mut" style="font:400 12px sans-serif">${esc(c.d)}</span></h2>`+c.items.map(x=>`<div class="small">· ${esc(x)}</div>`).join('');
+  h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
+  m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){m.hidden=true;UI.evOpen=false;m.onclick=null;if(typeof renderPane==='function'&&S&&S.player)renderPane(true);if(UI.evq&&UI.evq.length)nextEvent()}}}
 function showHelp(){showEvent(null,'操作說明','地圖:左鍵拖曳移動,滾輪縮放。部隊:點地圖上的師團標記選取(Shift 可加選,Shift+拖曳框選),右鍵點目標省份移動或進攻;相鄰省份有敵軍時會自動發動攻擊。跨海:選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;敵方沿海省份需要先用艦隊取得附近海域的制海權才能登陸。艦隊:點選船艦圖示,右鍵點海域移動。經濟:生產分頁分配軍工廠,建造分頁用民用工廠蓋新工廠,研究分頁開啟科技樹。外交:製造戰爭藉口後才能宣戰,也可以結盟或保證他國獨立。空軍:在空軍分頁把飛機派到空域,戰鬥機爭奪制空權,近接支援機協助地面戰鬥,轟炸機轟炸工廠,海軍轟炸機攻擊艦隊;研究傘兵後,選取步兵師按「空降」再右鍵點目標。集團軍:陸軍分頁可以換將領與元帥、指派前線、設定進攻目標(按「設定進攻目標」後右鍵點地圖),集團軍會自動布防與推進。師團設計器:陸軍分頁可以自訂師團由哪些營組成。間諜:總覽分頁招募特工、提升反情報,外交分頁對選取的國家派遣特工(情報、破壞、竊取科技、支援抵抗、政變)。佔領區:佔領外國領土會產生抵抗運動,降低產出並可能起義,駐軍可以壓制;總覽分頁可以選擇佔領政策。國策:總覽分頁開啟國策樹,選擇國家的長期方針。志願軍:外交分頁可以向交戰中的國家派遣志願軍(例如西班牙內戰)。和平會議:你擊敗的國家投降時,可以選擇吞併、扶植傀儡或解放被佔領的民族。顧問:總覽分頁用政治點數聘用顧問。資源:生產分頁可以看資源供需並進口;缺資源會降低產量,缺石油會削弱裝甲與空軍。民心:戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。天氣:冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰,地圖可切換「天氣」模式查看。投降條件:首都失守且失去一半以上勝利點,或失去 80% 勝利點。時間:空白鍵暫停,1–5 調整速度。',[['了解',()=>{}]])}
 function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S.player);const F=N.focus=N.focus||{cur:null,prog:0,done:[]};
   const cols=Math.max(...L.map(f=>f[3]))+1,rows=Math.max(...L.map(f=>f[4]))+1;

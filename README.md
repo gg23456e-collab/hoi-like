@@ -16,3 +16,9 @@
 
 - **主要版本**:GitHub Pages(https://gg23456e-collab.github.io/hoi-like/),推送到 `main` 後自動更新。
 - **Claude 網頁版(artifact)**:停在舊版 `1796613160-5ab6`(基準線),不再更新,作為備份。
+
+## 版號
+
+- 版號與更新內容只寫在 `app/js/version.js`(遊戲右上角版號按鈕可查看)。
+- 每次推送改動都要更新版號,然後執行 `node tools/changelog.js` 重新產生 `CHANGELOG.md`。
+- 格式 大.中.小:中 = 新功能或規則改變;小 = 修正 bug、調整數值。
