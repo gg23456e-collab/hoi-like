@@ -1,0 +1,75 @@
+// 間諜與情報、佔領區與抵抗運動
+'use strict';
+// ---------- 佔領與抵抗 ----------
+const OCC_POL={soft:{n:'寬容',d:'抵抗增長 ×0.6,工廠產出 60%',g:.6,out:.6},std:{n:'標準',d:'抵抗增長 ×1,工廠產出 80%',g:1,out:.8},hard:{n:'高壓',d:'抵抗增長 ×1.6,工廠產出 100%,穩定度 −5%',g:1.6,out:1}};
+const OCC_SAME={SPA:'NSP',NSP:'SPA',FRA:'VIC',VIC:'FRA'};
+function resArr(){if(!S.resist||S.resist.length!==NL)S.resist=new Array(NL).fill(0);return S.resist}
+// 外國本土被佔領(含已併吞)的省份
+function occupiedForeign(i){const q=S.prov[i],core=P[i].tag;if(!NATION_DEF[core]||core===q.c)return false;if(allied(core,q.c))return false;const C=N_(q.c);if(C&&C.over===core)return false;if(colonial(core,i)&&!alive(core))return false;if(CHN_SET.has(core)&&CHN_SET.has(q.c))return false;if(core==='AUS'&&q.c==='GER')return false;if(OCC_SAME[core]===q.c)return false;return true}
+function occMult(i){if(i>=NL||!S.resist)return 1;if(!occupiedForeign(i))return 1;const C=N_(S.prov[i].c);const pol=OCC_POL[(C&&C.occPol)||'std'];return pol.out*(1-.7*(S.resist[i]||0))}
+function garrisonAt(tag,i){let g=0;for(const u of (S.at[i]||[]))if(u.tag===tag&&!u.sea)g+=u.str;return g}
+function occTick(){const R=resArr();const up={};
+  for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
+    const q=S.prov[i],core=P[i].tag,C=N_(q.c);if(!C)continue;const pol=OCC_POL[C.occPol||'std'];
+    const g=garrisonAt(q.c,i);const exile=alive(core)?(atWar(core,q.c)?.3:.8):1;const front=hostileAdj(q.c,i)?.5:1;
+    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front/(1+1.4*g)*(PV[i]>=3?1.2:1));
+    if(R[i]>.6)for(const u of (S.at[i]||[]))if(u.tag===q.c&&!u.sea)u.str=Math.max(.3,u.str-.004*(R[i]-.5)*10);
+    if(R[i]>.85&&g<.5&&!alive(core))(up[core]=up[core]||[]).push(i)}
+  for(const N of Object.values(S.nations))if(N.alive&&N.occPol==='hard'&&S.day%30===0&&S.prov.some((q,i)=>i<NL&&q.c===N.tag&&occupiedForeign(i)))N.stab=Math.max(0,(N.stab||0)-.05);
+  // 起義
+  for(const[core,ps]of Object.entries(up)){if(rnd()>.08)continue;const by={};for(const i of ps){const c=S.prov[i].c;(by[c]=by[c]||[]).push(i)}
+    const [occ,list]=Object.entries(by).sort((a,b)=>b[1].length-a[1].length)[0];
+    if(alive(core)){if(!atWar(core,occ))continue;const p=list[0];S.prov[p].c=core;R[p]=.4;addUnit(core,'inf',p,.5,.5);
+      if(core===S.player||occ===S.player)log(`${pname(p)}爆發起義,${nm(core)}的游擊隊奪回了這個省份!`,core===S.player?'good':'bad')}
+    else{const cores=[];S.prov.forEach((q,i)=>{if(i<NL&&P[i].tag===core)cores.push(i)});const hot=cores.filter(i=>R[i]>.8&&S.prov[i].c===occ);S.revived=S.revived||{};
+      if(S.revived[core]||!alive(occ)||!N_(occ).war.length||N_(occ).vpLost<N_(occ).vpOwn*.25||hot.length<Math.max(2,cores.length*.6))continue;S.revived[core]=1;
+      reviveNation(core,hot,null,null,null);const X=N_(core);X.ideo=N_(occ).ideo==='com'?'dem':N_(occ).ideo==='dem'?'neu':'dem';X.leader='抵抗運動';
+      for(const i of hot){R[i]=.2;addUnit(core,'inf',i,.7,.7)}
+      if(alive(occ)){const E=N_(occ);if(E.war.length)for(const e of E.war)if(alive(e)&&!atWar(core,e)){/* 敵人的敵人 */}
+        declareWar(core,occ)}
+      log(`${nm(core)}的抵抗運動起義成功,宣布復國並向${nm(occ)}開戰!`,'big')}}
+  refreshAll()}
+// ---------- 間諜 ----------
+const SPY_COST=50,SPY_MAX=4,CI_COST=75;
+const SPY_OPS={
+  intel:{n:'收集情報',d:'一年內進攻該國控制的省份時攻擊 +10%',days:30,base:.85},
+  sabot:{n:'破壞工業',d:'摧毀目標 1 座軍工廠或民用工廠',days:75,base:.55,hostile:1},
+  resist:{n:'支援抵抗運動',d:'該國佔領區的抵抗程度 +25%',days:40,base:.7,hostile:1},
+  steal:{n:'竊取科技',d:'獲得一項對方已完成、你還沒有的科技',days:60,base:.5},
+  coup:{n:'策動政變',d:'目標穩定度低於 40% 時,扶植與你意識形態相同的政府',days:90,base:.45,hostile:1},
+};
+function spyOf(N){N.spy=N.spy||{ag:0,ops:[],ci:0};return N.spy}
+function spyFree(N){const s=spyOf(N);return s.ag-s.ops.length}
+function recruitSpy(N){const s=spyOf(N);if(s.ag>=SPY_MAX)return `最多只能有 ${SPY_MAX} 名特工。`;if((N.pp||0)<SPY_COST)return `需要 ${SPY_COST} 政治點數。`;N.pp-=SPY_COST;s.ag++;return true}
+function upgradeCI(N){const s=spyOf(N);if(s.ci>=3)return '反情報已達最高等級。';if((N.pp||0)<CI_COST)return `需要 ${CI_COST} 政治點數。`;N.pp-=CI_COST;s.ci++;return true}
+function opAllowed(N,t,k){const O=SPY_OPS[k];if(!O||!alive(t)||t===N.tag)return '目標無效。';if(O.hostile&&allied(N.tag,t))return '不能對盟國進行破壞行動。';
+  if(k==='coup'&&(N_(t).stab||0)>=.4)return `${nm(t)}的穩定度太高(需低於 40%)。`;if(k==='coup'&&N_(t).major&&!atWar(N.tag,t))return '只能對交戰中的大國策動政變。';
+  if(k==='resist'&&!S.prov.some((q,i)=>i<NL&&q.c===t&&occupiedForeign(i)))return `${nm(t)}沒有佔領區。`;
+  if(k==='steal'&&!N_(t).done.some(x=>!has(N,x)))return `${nm(t)}沒有你缺少的科技。`;
+  if(spyOf(N).ops.some(o=>o.t===t&&o.k===k))return '已經有特工在執行這項任務。';if(spyFree(N)<1)return '沒有空閒的特工,先招募一名。';return true}
+function startOp(N,t,k){const r=opAllowed(N,t,k);if(r!==true)return r;spyOf(N).ops.push({t,k,d:SPY_OPS[k].days});return true}
+function intelOn(a,b){const N=N_(a);return !!(N&&N.intel&&N.intel[b]>S.day)}
+function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.ops)o.d--;
+  const done=s.ops.filter(o=>o.d<=0);s.ops=s.ops.filter(o=>o.d>0);
+  for(const o of done){const T=N_(o.t);if(!T||!T.alive)continue;const O=SPY_OPS[o.k];
+    const ch=Math.max(.1,O.base-.12*((T.spy&&T.spy.ci)||0)+(o.k==='coup'?(.4-(T.stab||0)):0));const me=N.tag===S.player,them=o.t===S.player;
+    if(rnd()>ch){s.ag=Math.max(0,s.ag-1);if(me)log(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them)log(`反情報單位破獲了${nm(N.tag)}的間諜行動「${O.n}」。`,'good');continue}
+    if(o.k==='intel'){N.intel=N.intel||{};N.intel[o.t]=S.day+365;if(me)log(`已取得${nm(o.t)}的軍事情報:一年內進攻其省份攻擊 +10%。`,'good')}
+    else if(o.k==='sabot'){let n=1;const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c===o.t&&S.prov[i].mil+S.prov[i].civ>0).sort((a,b)=>(S.prov[b].mil+S.prov[b].civ)-(S.prov[a].mil+S.prov[a].civ));
+      for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();
+      if(me)log(`破壞行動成功:${nm(o.t)}損失 1 座工廠。`,'good');if(them)log(`${nm(N.tag)}的特工炸毀了我們 1 座工廠!`,'bad')}
+    else if(o.k==='resist'){const R=resArr();S.prov.forEach((q,i)=>{if(i<NL&&q.c===o.t&&occupiedForeign(i))R[i]=Math.min(1,R[i]+.25)});if(me)log(`${nm(o.t)}佔領區的抵抗運動獲得了我們的武器與資金。`,'good');if(them)log(`敵方特工在我們的佔領區煽動抵抗。`,'bad')}
+    else if(o.k==='steal'){const c=T.done.filter(x=>!has(N,x)&&TECH[x]).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)log(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them)log(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。`,'bad')}}
+    else if(o.k==='coup'){if((T.stab||0)>=.5)continue;if(T.war.includes(N.tag))makePeace(N.tag,o.t);leaveFaction(o.t);T.ideo=N.ideo;T.leader='臨時政府';T.ltr=null;T.stab=.45;T.over=null;
+      if(N.fac&&S.fac[N.fac])joinFaction(o.t,N.fac);for(const e of T.war.slice()){if(allied(o.t,e))makePeace(o.t,e)}refreshAll();
+      log(`${nm(o.t)}發生政變!新政府倒向${nm(N.tag)}。`,'big')}}}
+function aiSpy(N){if(!N.major)return;const s=spyOf(N);const want=N.war.length?2:1;
+  if(s.ag<want&&(N.pp||0)>SPY_COST+120)recruitSpy(N);if(s.ci<1&&N.war.length&&(N.pp||0)>CI_COST+150)upgradeCI(N);
+  if(spyFree(N)<1)return;const ens=N.war.filter(alive).sort((a,b)=>N_(b).cMil-N_(a).cMil);
+  if(ens.length){const t=ens[0];for(const k of['intel','steal','resist','sabot'])if(opAllowed(N,t,k)===true){startOp(N,t,k);return}}
+  else{const tg=Object.values(S.nations).filter(X=>X.alive&&X.major&&X.ideo!==N.ideo&&X.done.some(x=>!has(N,x))).sort((a,b)=>b.cMil-a.cMil)[0];if(tg&&opAllowed(N,tg.tag,'steal')===true)startOp(N,tg.tag,'steal')}}
+// ---------- 戰爭統計 ----------
+const HIST_TAGS=['GER','ENG','FRA','SOV','USA','JAP','ITA','CHI'];
+function histTick(){S.hist=S.hist||[];const v={};for(const t of HIST_TAGS){const N=N_(t);if(!N||!N.alive){v[t]=null;continue}
+  v[t]=[N.cMil,S.units.filter(u=>u.tag===t).length,N.vp,N.stock.ftr+N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp]}
+  S.hist.push({d:S.day,v})}

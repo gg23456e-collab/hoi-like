@@ -1,0 +1,96 @@
+// 戰略資源與貿易、戰爭支持度與穩定度、天氣
+'use strict';
+const RES={oil:'石油',steel:'鋼鐵',rubber:'橡膠',tungsten:'鎢',chromium:'鉻'};
+const RES_KEYS=Object.keys(RES);
+// 產地:[資源, 經度, 緯度, 半徑(公里), 產量]
+const RES_SITES=[
+ ['oil',49.8,40.4,350,40],['oil',25.9,44.9,200,14],['oil',-97,32,700,55],['oil',-119,35.4,300,16],['oil',-66,9.5,450,24],['oil',-94,19,450,6],
+ ['oil',49,31,350,18],['oil',44.4,35.5,300,8],['oil',103,-2,600,10],['oil',116,1,500,6],['oil',95,21,350,3],['oil',50,26,300,3],['oil',-61.3,10.4,150,2],
+ ['oil',56,47,300,6],['oil',43,44,250,6],['oil',-63,-23,350,3],['oil',124,46,200,0],
+ ['steel',7.2,51.4,180,24],['steel',18.5,50.3,180,9],['steel',6.6,49.3,150,5],['steel',6,49.2,170,22],['steel',20.3,67.8,250,18],['steel',15,60,250,6],
+ ['steel',38,48,300,26],['steel',60,56,600,18],['steel',87,54,500,8],['steel',-1.8,53.5,300,18],['steel',-4,55.8,150,8],['steel',-81,41,600,55],
+ ['steel',-87,46,500,25],['steel',123,41.5,300,14],['steel',113,37.8,400,6],['steel',114,30.6,200,4],['steel',130.9,33.9,300,5],['steel',86,23,400,7],
+ ['steel',-3.5,43.3,200,5],['steel',14.4,50,250,7],['steel',4.5,50.5,150,6],['steel',21,48.5,200,3],['steel',-45,-20,500,6],['steel',115,-30,600,4],['steel',28,-26,400,5],
+ ['steel',10.5,45.5,200,3],['steel',19,47,250,2],['steel',36,10,400,0],
+ ['rubber',102,3.5,500,32],['rubber',104,-1,700,22],['rubber',111,-1,500,6],['rubber',106,11,350,5],['rubber',80.7,7,150,4],['rubber',100,14,350,3],['rubber',-60,-3,1200,3],['rubber',-10,6.5,250,4],['rubber',20,0,900,3],
+ ['tungsten',115,25.8,500,20],['tungsten',-7.5,40.2,250,5],['tungsten',-6,42.5,200,2],['tungsten',97.5,19,300,4],['tungsten',127.5,37,300,3],['tungsten',-117,38,500,3],['tungsten',149,-34,400,1],['tungsten',-65,-17,400,3],
+ ['chromium',32,39,500,14],['chromium',21,42,250,4],['chromium',30,-19,400,6],['chromium',120.5,15,300,3],['chromium',28,-25,400,6],['chromium',60,52,400,10],['chromium',22,39.5,200,2],['chromium',165.5,-21.3,200,4],['chromium',85,21,300,3],['chromium',-70,-28,400,1],
+];
+let PR=null;// 每省資源
+function buildResources(){PR=P.slice(0,NL).map(()=>({}));
+  for(const[r,lon,lat,rad,amt]of RES_SITES){if(!amt)continue;const ps=[];let tw=0;
+    for(let i=0;i<NL;i++){const d=kmLL(lat,lon,P[i].lat,P[i].lon);if(d<=rad){const w=1-d/(rad*1.2);ps.push([i,w]);tw+=w}}
+    if(!ps.length){let b=0,bd=1e9;for(let i=0;i<NL;i++){const d=kmLL(lat,lon,P[i].lat,P[i].lon);if(d<bd){bd=d;b=i}}ps.push([b,1]);tw=1}
+    for(const[i,w]of ps)PR[i][r]=(PR[i][r]||0)+amt*w/tw}
+  for(const o of PR)for(const k in o)o[k]=Math.round(o[k]*10)/10}
+// 生產線每座工廠需要的資源
+const RES_NEED={inf:{steel:.4},art:{steel:.5,tungsten:.15},tank:{steel:.6,chromium:.3,oil:.3},ftr:{steel:.2,rubber:.2,oil:.2},bmb:{steel:.25,rubber:.2,oil:.25},cas:{steel:.2,rubber:.2,oil:.2},nav:{steel:.2,rubber:.2,oil:.2},trp:{rubber:.2,oil:.1},mot:{steel:.3,rubber:.3,oil:.1}};
+const DOCK_NEED={steel:.5,chromium:.15};
+const TRADE_UNIT=4,CIV_PER=8;// 每 8 單位資源需要 1 座民用工廠
+function resProd(N){const o={};for(const k of RES_KEYS)o[k]=0;
+  for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag)continue;const f=q.o===N.tag||P[i].tag===N.tag?1:.5;for(const k in PR[i])o[k]+=PR[i][k]*f}
+  if(has(N,'steel1'))o.steel*=1.2;if(has(N,'oil1'))o.oil*=1.2;
+  if(has(N,'synth')){o.oil+=Math.min(12,N.cCiv*.12);o.rubber+=Math.min(6,N.cCiv*.06)}
+  return o}
+function fuelNeed(N){let arm=0;for(const u of S.units)if(u.tag===N.tag&&u.type==='arm')arm++;let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k);let nv=0;for(const f of S.fleets)if(f.tag===N.tag)nv+=navStr(f);
+  return arm*.12*(has(N,'rel1')?.8:1)+pl/300+nv/250}
+function resDemand(N){const o={};for(const k of RES_KEYS)o[k]=0;
+  for(const l of N.lines){const nd=RES_NEED[l.eq];if(!nd||!l.f)continue;for(const k in nd)o[k]+=nd[k]*l.f}
+  const docks=Math.min(N.cDock,N.ships.reduce((a,s)=>a+(s.d||5),0));for(const k in DOCK_NEED)o[k]+=DOCK_NEED[k]*docks;
+  o.oil+=fuelNeed(N);return o}
+// 每 5 天重算:資源平衡、滿足率
+function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
+  for(const N of NS){N.trade=(N.trade||[]).filter(t=>alive(t.from)&&!atWar(N.tag,t.from)&&!embargoed(t.from,N.tag)&&t.amt>0);N.rp=resProd(N);N.rd=resDemand(N)}
+  const exp={};for(const N of NS)for(const t of N.trade){exp[t.from]=exp[t.from]||{};exp[t.from][t.r]=(exp[t.from][t.r]||0)+t.amt}
+  for(const N of NS){const imp={};for(const t of N.trade)imp[t.r]=(imp[t.r]||0)+t.amt*(1-(N.raid||0));
+    N.rx=exp[N.tag]||{};N.ri=imp;N.rr={};
+    for(const k of RES_KEYS){const sup=N.rp[k]+(imp[k]||0)-(N.rx[k]||0);N.rr[k]=N.rd[k]>0?clamp(sup/N.rd[k],0,1):1}
+    N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt,0)/CIV_PER);
+    N.exportCiv=Math.floor(Object.values(N.rx).reduce((a,b)=>a+b,0)/CIV_PER/2)}}
+function lineResMult(N,eq){const nd=RES_NEED[eq];if(!nd||!N.rr)return 1;let r=1;for(const k in nd)r=Math.min(r,N.rr[k]);return .3+.7*r}
+function dockResMult(N){if(!N.rr)return 1;let r=1;for(const k in DOCK_NEED)r=Math.min(r,N.rr[k]);return .3+.7*r}
+function fuelMult(N){if(!N||!N.rr)return 1;return .75+.25*N.rr.oil}
+// 可出口量
+function surplus(N,k){if(!N.rp)return 0;return N.rp[k]-N.rd[k]-((N.rx&&N.rx[k])||0)}
+function bestSeller(N,k){let best=null,bv=TRADE_UNIT-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(s>bv){bv=s;best=X}}return best}
+function embargoed(seller,buyer){return !!(S.embargo&&S.embargo[seller]&&S.embargo[seller].includes(buyer))}
+function addImport(N,k){const X=bestSeller(N,k);if(!X)return `找不到有多餘${RES[k]}可以出口的國家。`;
+  if(N.cCiv-(N.tradeCiv||0)<2)return '民用工廠不足,無法再增加進口。';
+  let t=N.trade.find(x=>x.from===X.tag&&x.r===k);if(!t){t={from:X.tag,r:k,amt:0};N.trade.push(t)}t.amt+=TRADE_UNIT;
+  resTick();return true}
+function removeImport(N,k){const l=N.trade.filter(t=>t.r===k);if(!l.length)return;const t=l[l.length-1];t.amt-=TRADE_UNIT;if(t.amt<=0)N.trade=N.trade.filter(x=>x!==t);resTick()}
+function aiTrade(N){if(!N.rd)return;
+  // 取消多餘的進口
+  for(const k of RES_KEYS){const sup=N.rp[k]+((N.ri&&N.ri[k])||0);if(sup-N.rd[k]>TRADE_UNIT*2){const l=N.trade.filter(t=>t.r===k);if(l.length){const t=l[0];t.amt-=TRADE_UNIT;if(t.amt<=0)N.trade=N.trade.filter(x=>x!==t)}}}
+  for(const k of RES_KEYS){const sup=N.rp[k]+((N.ri&&N.ri[k])||0)-((N.rx&&N.rx[k])||0);if(N.rd[k]-sup<1)continue;
+    if((N.tradeCiv||0)>N.cCiv*.3)break;if(addImport(N,k)!==true)continue}}
+// ---------- 戰爭支持度與穩定度 ----------
+const WS0={fas:.65,com:.5,dem:.25,neu:.35},ST0={fas:.65,com:.6,dem:.7,neu:.55};
+const WS_OVR={GER:.6,ENG:.3,FRA:.22,USA:.12,JAP:.6,CHI:.55,SOV:.5,POL:.5,FIN:.5},ST_OVR={FRA:.5,SOV:.5,CHI:.4,SPA:.3,PRC:.6,ITA:.6,ROM:.5,YUG:.45,GRE:.5};
+function initMorale(N){N.ws=WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4;N.stab=ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55;N.weary=0;N._lost=0;N.lowStab=0}
+function moraleDay(N){if(N.ws==null)initMorale(N);
+  const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);
+  const war=N.war.length>0;const attacked=war&&N.war.some(e=>{const st=S.warStart[[e,N.tag].sort().join('-')];return st!=null&&N_(e)&&N_(e).just==null})&&N.vpLost>0;
+  const lostF=N.vpOwn>0?N.vpLost/N.vpOwn:0;
+  let tw=(WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4)+(N.ideo==='dem'?S.wt*.005:S.wt*.002)+(war?.12:0)+(attacked?.12:0)-N.weary*.5+(N.ltr==='堅持到底'?.15:0);
+  let ts=(ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55)+(advHired(N).some(a=>a.role==='pol')?.06:0)-N.weary*.4-lostF*.5-(war&&N.ws<.3?.1:0)+(war&&(N.ideo==='fas'||N.ideo==='com')?.04:0);
+  if(N.tag==='SOV'&&S.day<PURGE_END&&!N.unpurge)ts-=.08;
+  N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);
+  if(N.stab<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!','bad');
+    if(N.lowStab>90&&rnd()<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
+function coup(N){N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N._m=null;
+  const ws=N.war.slice();for(const e of ws)if(alive(e))makePeace(N.tag,e);if(N.fac)leaveFaction(N.tag);
+  log(`${nm(N.tag)}爆發政變!新政府退出戰爭${N.fac?'':'並保持中立'}。`,'big')}
+function stabMult(N){return N.stab==null?1:.75+.25*Math.min(1,N.stab/.5)}
+function wsOrg(N){return N.ws==null?1:.7+.3*Math.min(1,N.ws/.5)}
+function wsMP(N){return N.ws==null?1:.6+.8*N.ws}
+// ---------- 天氣 ----------
+function weather(p){const d=dateOf(S.day),m=d.m,dd=d.d,q=P[p];
+  if((m===12||m<=2)&&q.lat>48&&q.lon>23)return 'winter';
+  if(q.lat>46&&q.lon>20&&q.lon<70&&((m===3&&dd>=15)||m===4||(m===10&&dd>=15)||m===11))return 'mud';
+  if(m>=6&&m<=9&&q.lon>68&&q.lon<125&&q.lat>5&&q.lat<32)return 'monsoon';
+  if((m===7||m===8)&&PT[p]==='desert')return 'heat';
+  return null}
+const WX={winter:{n:'嚴冬',c:'#e8eef2',d:'進攻 −40%(冬季作戰將領除外),組織恢復減半'},mud:{n:'泥濘期',c:'#7a5a3a',d:'行軍速度 −50%,進攻 −20%'},monsoon:{n:'雨季',c:'#3c7f86',d:'行軍速度 −35%,進攻 −15%,空軍效果減半'},heat:{n:'酷暑',c:'#d88a3a',d:'進攻 −10%,組織恢復 −20%'}};
+function wxMove(p){const w=weather(p);return w==='mud'?.5:w==='monsoon'?.65:1}
+function wxAtk(p){const w=weather(p);return w==='mud'?.8:w==='monsoon'?.85:w==='heat'?.9:1}

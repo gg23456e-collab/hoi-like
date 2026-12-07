@@ -1,0 +1,142 @@
+// 空域、空軍部署與任務
+'use strict';
+const AIR_T={
+  ftr:{n:'戰鬥機',m:'爭奪制空權、攔截敵機'},
+  cas:{n:'近接支援機',m:'支援空域內的地面戰鬥'},
+  bmb:{n:'轟炸機',m:'轟炸空域內的敵方工廠'},
+  nav:{n:'海軍轟炸機',m:'攻擊空域外海的敵方艦隊'},
+  trp:{n:'運輸機',m:'空降作戰(需要「傘兵」科技)'},
+};
+const AIR_KEYS=Object.keys(AIR_T);
+let AZ=[],PAZ=null,SAZ=null;
+// ---------- 空域 ----------
+function buildAirZones(){
+  const cell=p=>{const eu=p.lon>-12&&p.lon<45&&p.lat>34&&p.lat<72;const cw=eu?7:13,ch=eu?5:9;return(eu?'e':'w')+Math.floor((p.lon+180)/cw)+'_'+Math.floor((p.lat+90)/ch)};
+  const key=[];for(let i=0;i<NL;i++)key[i]=cell(P[i]);
+  // 同格內再依連通性分開(避免一個空域橫跨海峽兩端過遠)
+  const id=new Int32Array(NL).fill(-1);let n=0;const groups=[];
+  for(let i=0;i<NL;i++){if(id[i]>=0)continue;const g=[i];id[i]=n;for(let k=0;k<g.length;k++)for(const q of NB[g[k]])if(q<NL&&id[q]<0&&key[q]===key[i]){id[q]=n;g.push(q)}groups.push(g);n++}
+  // 太小的區塊併入相鄰較大的空域
+  for(let gi=0;gi<groups.length;gi++){const g=groups[gi];if(g.length>2||!g.length)continue;
+    let best=-1,bs=0;for(const p of g)for(const q of NB[p]){if(q>=NL)continue;const o=id[q];if(o!==gi&&groups[o].length>bs){bs=groups[o].length;best=o}}
+    if(best>=0){for(const p of g){id[p]=best;groups[best].push(p)}groups[gi]=[]}}
+  const remap=new Map();AZ=[];PAZ=new Int16Array(NL);
+  for(let gi=0;gi<groups.length;gi++){const g=groups[gi];if(!g.length)continue;remap.set(gi,AZ.length);
+    let lon=0,lat=0;for(const p of g){lon+=P[p].lon;lat+=P[p].lat}lon/=g.length;lat/=g.length;
+    let c=g[0],cd=1e9;for(const p of g){const d=(P[p].lon-lon)**2+(P[p].lat-lat)**2;if(d<cd){cd=d;c=p}}
+    let big=g[0];for(const p of g)if(PV[p]>PV[big])big=p;
+    const nm0=(P[big].c[0]&&P[big].c[0][0])||P[big].name;
+    AZ.push({id:AZ.length,p:g,c,name:nm0+'空域',seas:[]})}
+  for(let i=0;i<NL;i++)PAZ[i]=remap.get(id[i]);
+  // 海域歸屬:沿岸省份最多的空域
+  SAZ=new Int16Array(Z.length).fill(-1);
+  for(const s of Z){const cnt={};for(const p of (s.p||[]))cnt[PAZ[p]]=(cnt[PAZ[p]]||0)+1;
+    let b=-1,bc=0;for(const[k,v]of Object.entries(cnt))if(v>bc){bc=v;b=+k}
+    if(b<0){// 外海:找 900 公里內最近的空域
+      let bd=900;for(const z of AZ){const d=kmLL(s.lat,s.lon,P[z.c].lat,P[z.c].lon);if(d<bd){bd=d;b=z.id}}}
+    SAZ[s.id-NL]=b;if(b>=0)AZ[b].seas.push(s.id)}
+  // 鄰接空域(供航程計算)
+  for(const z of AZ){const s=new Set();for(const p of z.p)for(const q of NB[p])if(q<NL&&PAZ[q]!==z.id)s.add(PAZ[q]);z.nb=[...s]}
+}
+function kmLL(la1,lo1,la2,lo2){const r=Math.PI/180;const dl=(la2-la1)*r,dn=(lo2-lo1)*r;const h=Math.sin(dl/2)**2+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.min(1,Math.sqrt(h)))}
+function zoneKm(a,b){return km(AZ[a].c,AZ[b].c)}
+// 可部署的空域:有己方或盟友控制的省份(機場),或距離機場空域 1000 公里內
+function airReach(tag){const base=new Set();for(const z of AZ)if(z.p.some(p=>friendly(tag,p)))base.add(z.id);
+  const r=new Set(base);for(const z of AZ){if(r.has(z.id))continue;for(const b of z.nb.concat([...base]).slice(0,400))if(base.has(b)&&zoneKm(z.id,b)<=1000){r.add(z.id);break}}
+  return r}
+function wingOf(N,z){N.wing=N.wing||{};return N.wing[z]||(N.wing[z]={ftr:0,cas:0,bmb:0,nav:0,trp:0})}
+function deployed(N,k){let s=0;for(const w of Object.values(N.wing||{}))s+=w[k]||0;return s}
+function clipWings(N){if(!N.wing)return;for(const k of AIR_KEYS){const d=deployed(N,k),st=Math.floor(N.stock[k]||0);if(d>st&&d>0){const f=st/d;for(const w of Object.values(N.wing))w[k]=Math.floor((w[k]||0)*f)}}
+  for(const[z,w]of Object.entries(N.wing))if(!AIR_KEYS.some(k=>w[k]>0))delete N.wing[z]}
+// ---------- 制空權 ----------
+function airQ(N){return mods(N).air}
+function supAt(tag,z){if(z==null||z<0)return .5;const r=S.zair&&S.zair[z];if(!r)return .5;let own=0,en=0;
+  for(const t in r.F){if(allied(tag,t))own+=r.F[t];else if(atWar(tag,t))en+=r.F[t]}
+  if(own+en<1)return .5;return (own+1)/(own+en+2)}
+function supProv(tag,p){return supAt(tag,PAZ[p])}
+// 地面戰鬥的空軍修正:制空權 + 近接支援
+function zoneMod(tag,p,nb){const z=PAZ[p];const sup=supAt(tag,z);let cas=0;const r=S.zair&&S.zair[z];
+  if(r)for(const t in r.C)if(allied(tag,t))cas+=r.C[t];
+  const aa=S.prov[p].c!==tag&&!allied(tag,S.prov[p].c)?(S.prov[p].aa||0):0;
+  const cb=Math.min(.25,cas*sup/((nb||1)*220+220))*(1-.1*aa);
+  const mon=weather(p)==='monsoon'?.5:1;
+  // 制空權:失去制空權的一方最多 −22.5%,握有制空權最多 +10%;近接支援另外最多 +25%
+  const base=sup<.5?-.45*(.5-sup):.2*(sup-.5);
+  return 1+(base+cb)*mon}
+// 艦砲支援:攻擊沿海省份時,相鄰海域有我方水面艦隊且握有制海權,攻方最多 +25%
+function shoreMod(tag,E){if(!P[E].s.length)return 1;let best=0;for(const z of P[E].s){let mine=0,en=0;for(const f of S.fleets){if(f.z!==z||f.path.length)continue;const s=surfStr(f);if(allied(tag,f.tag))mine+=s;else if(atWar(tag,f.tag))en+=s}
+    if(mine>en)best=Math.max(best,(mine-en)/150)}return 1+.25*Math.min(1,best)}
+// 舊介面相容:以對方首都所在空域估計
+function airMod(tag,other){const O=N_(other);return O?zoneMod(tag,O.capital,1):1}
+function computeAir(){S.air={};for(const N of Object.values(S.nations)){if(!N.alive)continue;S.air[N.tag]=(N.stock.ftr||0)*airQ(N)}
+  if(!S.zair)airDay(true)}
+function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.alive&&n.wing);
+  const loss=[];
+  for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z]||(S.zair[z]={F:{},C:{},T:[]});
+    const homeR=has(N,'radar')&&AZ[z]&&AZ[z].p.some(p=>S.prov[p].c===N.tag)?1.2:1;
+    r.F[N.tag]=(w.ftr||0)*airQ(N)*homeR*fuelMult(N);r.T.push(N.tag)}
+  for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z];const sup=supAt(N.tag,+z);
+    r.C[N.tag]=(w.cas||0)*mods(N).cas*(.35+.65*sup)}
+  if(noLoss)return;
+  // 空戰損失
+  for(const[z,r]of Object.entries(S.zair)){if(r.T.length<2)continue;
+    for(const t of r.T){const N=N_(t);let en=0,own=0;for(const u of r.T){if(atWar(t,u))en+=r.F[u];else if(allied(t,u))own+=r.F[u]}if(en<=0)continue;
+      const w=N.wing[z];const share=(own+en)>0?en/(own+en):0;
+      const lf=Math.min((w.ftr||0)*.012,en*.0011/Math.max(.5,airQ(N)));
+      loss.push([N,z,'ftr',lf]);
+      for(const k of['cas','bmb','nav','trp'])if(w[k])loss.push([N,z,k,w[k]*Math.min(.012,share*.009)])}}
+  // 任務:戰略轟炸、海軍轟炸
+  for(const N of NS){const bq=mods(N).bomb;
+    for(const[zs,w]of Object.entries(N.wing)){const z=+zs;const A=AZ[z];if(!A)continue;const sup=supAt(N.tag,z);
+      if(w.bmb>0&&N.war.length){const fac={};let aa=0,tot=0;
+        for(const p of A.p){const q=S.prov[p];if(!atWar(N.tag,q.c))continue;const f=q.civ+q.mil+q.dock;if(!f)continue;fac[q.c]=(fac[q.c]||0)+f;tot+=f;aa+=q.aa||0}
+        if(tot>0){for(const[t,f]of Object.entries(fac)){const B=N_(t);const all=Math.max(1,B.cCiv+B.cMil+B.cDock);
+            B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*bq*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1))}
+          loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)])}}
+      if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;
+          const dmg=w.nav*mods(N).navb*sup*.012/en.length;for(const g of en){applyNavDmg(g,dmg,N.tag);
+            const aaS=g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5;loss.push([N,zs,'nav',Math.min(w.nav*.02,aaS*.03)])}}}
+      if(w.cas>0&&N.war.length){// 近接支援只在有戰鬥時承受防空損失
+        let aa=0,bt=0;for(const b of (S.battles||[]))if(PAZ[b.E]===z&&(allied(N.tag,b.at)||allied(N.tag,b.dt))){bt++;aa+=S.prov[b.E].aa||0}
+        if(bt)loss.push([N,zs,'cas',w.cas*(.0012+.0005*aa/bt)])}}}
+  for(const[N,z,k,l]of loss){if(!(l>0))continue;const w=N.wing[z];if(!w)continue;const v=Math.min(w[k],l);w[k]-=v;if(w[k]<1)w[k]=0;N.stock[k]=Math.max(0,N.stock[k]-v);N.stat.lostAir=(N.stat.lostAir||0)+v}
+  S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
+}
+// ---------- 空降 ----------
+function paraCheck(u,dest){const N=N_(u.tag);
+  if(!has(N,'para1'))return '需要先研究「傘兵」科技。';
+  if(u.type!=='inf')return '只有步兵師可以空降。';
+  if(u.sea||u.att!=null)return '部隊正在行動中。';
+  if(dest>=NL)return '只能空降到陸地省份。';
+  const rng=has(N_(u.tag),'para2')?1000:700;if(km(u.p,dest)>rng)return `距離超過 ${rng} 公里,運輸機航程不足。`;
+  if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
+  const z=PAZ[dest];const w=N.wing&&N.wing[z];if(!w||w.trp<30)return `目標所在的${AZ[z].name}需要至少 30 架運輸機。`;
+  if(supAt(u.tag,z)<.5)return `${AZ[z].name}的制空權不足 50%。`;
+  if(u.org<.7)return '部隊組織度不足。';
+  return null}
+function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.tag);const w=N.wing[PAZ[dest]];
+  const lost=Math.min(w.trp,8);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
+  u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;return true}
+// ---------- 自動部署(AI 與玩家的自動模式) ----------
+function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
+  const tag=N.tag;const reach=airReach(tag);
+  const front={},home={},ind={},naval={};
+  for(let p=0;p<NL;p++){const q=S.prov[p];const z=PAZ[p];
+    if(q.c===tag){const f=q.civ+q.mil+q.dock;if(f)home[z]=(home[z]||0)+f;if(p===N.capital)home[z]=(home[z]||0)+3}
+    if(N.war.length&&friendly(tag,p)&&NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c)))front[z]=(front[z]||0)+(q.c===tag?1:.15);
+    if(N.war.length&&atWar(tag,q.c)&&reach.has(z)&&supAt(tag,z)>=.4){const f=q.civ+q.mil+q.dock;if(f)ind[z]=(ind[z]||0)+f}}
+  for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag)front[PAZ[b.E]]=(front[PAZ[b.E]]||0)+3;
+  for(const z in front)if(front[z]<1)delete front[z];
+  if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
+  const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0)r[k]=v;return r};
+  const top=(o,n)=>Object.entries(filt(o)).sort((a,b)=>b[1]-a[1]).slice(0,n);
+  const W={};const put=(z,k,v)=>{v=Math.floor(v);if(v<=0)return;W[z]=W[z]||{ftr:0,cas:0,bmb:0,nav:0,trp:0};W[z][k]+=v};
+  const spread=(list,k,amt)=>{const tw=list.reduce((a,x)=>a+x[1],0);if(!tw)return false;for(const[z,v]of list)put(z,k,amt*v/tw);return true};
+  const st=k=>Math.floor(N.stock[k]||0);
+  const fr=top(front,6),hm=top(home,3);
+  if(N.war.length&&fr.length){spread(fr,'ftr',st('ftr')*.72);spread(hm,'ftr',st('ftr')*.28)}else spread(hm,'ftr',st('ftr'));
+  if(!(fr.length&&spread(fr,'cas',st('cas'))))spread(hm,'cas',st('cas'));
+  const it=top(ind,3);if(!(it.length&&spread(it,'bmb',st('bmb'))))if(!(fr.length&&spread(fr,'bmb',st('bmb'))))spread(hm,'bmb',st('bmb'));
+  const nv=top(naval,3);if(!(nv.length&&spread(nv,'nav',st('nav'))))spread(hm,'nav',st('nav'));
+  if(fr.length)put(fr[0][0],'trp',st('trp'));else if(hm.length)put(hm[0][0],'trp',st('trp'));
+  N.wing=W}
