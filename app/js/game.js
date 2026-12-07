@@ -208,13 +208,13 @@ function seaRoute(from,to){const A=P[from].s,B=new Set(P[to].s);if(!A.length||!B
 function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow;return s*m.nav}
 function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow;return s*m.nav}
 function seaControl(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const s=surfStr(f)*w;if(allied(tag,f.tag))mine+=s;else if(atWar(tag,f.tag))en+=s}return{mine,en}}
-function orderUnits(units,dest){let ok=0,fail='';
+function orderUnits(units,dest){let ok=0,fail='';const bad=[];
   for(const u of units){if(u.sea)continue;
     if(u.p===dest){u.path=[];u.att=null;ok++;continue}
     const path=findPath(u.tag,u.p,dest,u.type);
     if(path){u.path=path;u.att=null;u.prog=0;ok++;continue}
-    const r=orderSea(u,dest);if(r===true)ok++;else fail=r}
-  return{ok,fail}}
+    const r=orderSea(u,dest);if(r===true)ok++;else{fail=r;bad.push(u)}}
+  return{ok,fail,bad}}
 function orderSea(u,dest){
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
@@ -338,7 +338,7 @@ function battles(){S.battles=[];
     for(const a of A){const k=(.8+rnd()*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
-    S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
+    S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
     for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
     for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
 }
@@ -493,7 +493,12 @@ function cede(list,to){for(const p of list){const q=S.prov[p];const was=q.o;q.o=
 function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function')showGameOver(msg)}
 
 // ---------- 紀錄 ----------
-function log(msg,kind){S.log.unshift({d:S.day,msg,kind:kind||''});if(S.log.length>200)S.log.length=200;if(typeof onLog==='function')onLog(msg,kind)}
+// 紀錄分類:mil 軍事、dip 外交政治、eco 建設研究、intel 情報(情報系統明確標記,其餘依內容判斷)
+const LOG_CATS=[['all','全部'],['mil','軍事'],['dip','外交政治'],['eco','建設研究'],['intel','情報']];
+function logCat(msg){if(/研究|完工|下水|完成部署|國策完成|研究槽|顧問|累積了實戰經驗/.test(msg))return 'eco';
+  if(/宣戰|和約|加入了|保證|投降|政變|條約|協定|藉口|陣營|內戰|援助|租借|獨立|傀儡|割讓|進駐|禁運|罷工|遷往維琪|退出|成立了|你開始以/.test(msg))return 'dip';return 'mil'}
+function log(msg,kind,cat){const c=cat||logCat(msg);S.log.unshift({d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c)}
+function logI(msg,kind){log(msg,kind,'intel')}
 
 // ---------- 存檔 ----------
 function serialize(){const o={...S};delete o.at;delete o.sup;delete o.air;delete o.zair;delete o.battles;delete o._navLog;
