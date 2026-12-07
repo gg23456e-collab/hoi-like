@@ -113,7 +113,9 @@ Object.assign(EVX,{
     ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?',[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0,'GER')}},
   munich:{early:[1938,6,1],byFocus:true,lapse:()=>!alive('CZE'),run(){
     const sud=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='CZE'&&S.prov[i].c==='CZE'&&P[i].lon<18.6&&NB[i].some(q=>S.prov[q].c==='GER'))sud.push(i);
-    const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;log('慕尼黑協定:蘇台德地區割讓給德國。','big')};
+    // 慕尼黑協定成立:同意割讓的列強等於放棄對捷克的承諾,取消所有對捷克的保證
+    const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;let g=0;for(const X of Object.values(S.nations))if(X.guar.includes('CZE')){X.guar=X.guar.filter(t=>t!=='CZE');g++}
+      log('慕尼黑協定:蘇台德地區割讓給德國。'+(g?'各國對捷克斯洛伐克的保證隨之失效。':''),'big')};
     const czeAsk=t=>{if(!N_('CZE').ai)ask('CZE','慕尼黑協定',t,[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);else doIt()};
     const ap=['ENG','FRA'].find(t=>alive(t)&&!N_(t).ai);
     if(ap)ask(ap,'慕尼黑會議','德國要求取得蘇台德地區。是否同意以換取和平?',[['同意',()=>czeAsk('列強決定把蘇台德割讓給德國。你要接受嗎?')],['拒絕',()=>{log('英法拒絕德國的要求,捷克斯洛伐克準備抵抗。','big');declareWar('GER','CZE')}]],0);
