@@ -53,7 +53,8 @@ function aiArmy(N){const tag=N.tag;
   if(N.war.length){
     const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>atWar(tag,S.prov[q].c)))front.push(i)}
     if(!front.length){aiPeacetime(N,mine,idle,true);return}
-    let own=front.filter(p=>S.prov[p].c===tag);
+    // 附屬國(例如滿洲國)的省份也算成宗主國自己的前線
+    let own=front.filter(p=>{const c=S.prov[p].c;return c===tag||(N_(c)&&N_(c).over===tag)});
     // 若己方沒有前線,協助盟友前線(只取一部分)
     const fr=own.length?front:front;
     const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p])if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);if(S.prov[p].c!==tag)t*=own.length?.25:1;threat[p]=t;tt+=t}
@@ -130,7 +131,7 @@ function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<2
   const w={};let tw=0;
   // 日本把滿洲國邊境當自己的邊防(關東軍),避免開戰時大陸上沒有部隊
   const own=c=>c===tag||(tag==='JAP'&&c==='MAN');
-  for(let i=0;i<NL;i++){if(!own(S.prov[i].c))continue;let s=0;for(const q of NB[i]){const c=S.prov[q].c;if(own(c)||allied(tag,c))continue;const X=N_(c);if(!X)continue;s+=(X.major?3:1)*(X.ideo!==N.ideo?1.5:1)*(atWar(tag,c)?3:1)}
+  for(let i=0;i<NL;i++){if(!own(S.prov[i].c))continue;let s=0;for(const q of NB[i]){const c=S.prov[q].c;if(own(c)||allied(tag,c))continue;const X=N_(c);if(!X)continue;s+=(X.major?3:1)*(X.ideo!==N.ideo?1.5:1)*(atWar(tag,c)?3:1)*(hasNap(tag,c)?.3:1)}
     if(i===N.capital)s+=2;s=Math.min(s,5);if(s>0){w[i]=s;tw+=s}}
   if(!tw)return;const want={};for(const k in w)want[k]=mine.length*w[k]/tw;
   const have={};for(const u of mine){const d=u.path.length?u.path[u.path.length-1]:u.p;have[d]=(have[d]||0)+1}

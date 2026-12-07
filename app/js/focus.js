@@ -293,7 +293,7 @@ function focusList(t){if(typeof hasFocus2==='function'&&hasFocus2(t))return comp
 function focusById(t,id){return focusList(t).find(f=>f[0]===id)}
 function focusOpt(f){return f[8]||{}}
 // 天數;新版國策的軍事方向(line)不是主力時 ×1.5
-function focusDays(f,N){const o=focusOpt(f);let d=o.days||FOCUS_DAYS;if(o.line&&N&&N.mainForce&&o.line!==N.mainForce)d=Math.round(d*1.5);return d}
+function focusDays(f,N){const o=focusOpt(f);let d=o.days||FOCUS_DAYS;if(o.line&&N&&N.mainForce&&o.line!==N.mainForce)d=Math.round(d*1.5);if(N&&N.fdm&&N.fdm[f[0]])d=Math.round(d*N.fdm[f[0]]);return d}
 function focusAvail(N,f){const F=N.focus||{done:[]};if(F.done.includes(f[0])||F.cur===f[0])return false;
   if(!f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r)))return false;if(f[6].some(x=>F.done.includes(x)||F.cur===x))return false;const o=focusOpt(f);if(o.cond&&!o.cond())return false;return true}
 function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f)||N.focus.cur)return false;N.focus.cur=id;

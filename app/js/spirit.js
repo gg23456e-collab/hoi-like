@@ -63,7 +63,7 @@ function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.c
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}
 // 效果說明文字
 function spiritEffectText(id,lv){const D=SPIRITS[id];if(!D)return '';return Object.entries(D.m).map(([k,v])=>{const x=v*(lv||1);
-  if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter'||k==='resPen')return `${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;if(k.startsWith('add_')||k==='lend')return `${SPIRIT_KEYS[k]} +${+x.toFixed(1)}`;
+  if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter'||k==='resPen')return x<0?`缺資源懲罰加重 ${Math.round(-x*100)}%`:`${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;if(k.startsWith('add_')||k==='lend')return `${SPIRIT_KEYS[k]} +${+x.toFixed(1)}`;
   if(k==='ppg')return `${SPIRIT_KEYS[k]} ${x>0?'+':''}${x.toFixed(1)}`;
   return `${SPIRIT_KEYS[k]||k} ${x>0?'+':''}${Math.round(x*100)}%`}).join(',')}
-function spiritIsBad(k,v){return SPIRIT_BAD[k]?v>0:(k==='winter'||k==='resPen')?false:v<0}
+function spiritIsBad(k,v){return SPIRIT_BAD[k]?v>0:v<0}

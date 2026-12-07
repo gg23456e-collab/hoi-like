@@ -414,8 +414,13 @@ function orderFleet(f,z){if(f.z===z){f.path=[];return true}const prev=new Map([[
 
 // ---------- 外交 ----------
 function factionOf(t){const n=N_(t);return n&&n.fac?S.fac[n.fac]:null}
+// 互不侵犯條約(實驗模式):S.nap=[{a,b,until}]
+function hasNap(a,b){return !!(S.nap&&S.nap.some(x=>(x.a===a&&x.b===b||x.a===b&&x.b===a)&&S.day<x.until))}
+function addNap(a,b,days){S.nap=(S.nap||[]).filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));S.nap.push({a,b,until:S.day+days})}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   if(S.exp&&mods(A).noDeclare&&!opt.force){if(a===S.player)log('國家精神限制:目前不能主動宣戰。','warn');return}
+  // 互不侵犯條約:電腦不會主動破壞;玩家宣戰則條約失效
+  if(hasNap(a,b)&&!opt.force){if(A.ai)return;S.nap=S.nap.filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));log(`${nm(a)}撕毀與${nm(b)}的互不侵犯條約。`,'big')}
   const pair=(x,y)=>{if(atWar(x,y)||allied(x,y)||!alive(x)||!alive(y))return;N_(x).war.push(y);N_(y).war.push(x);S.warStart[[x,y].sort().join('-')]=S.day};
   pair(a,b);S.wt=Math.min(100,S.wt+(B.major?12:5));syncSubjects();
   // 奇襲:主要國家對大國或鄰國發動戰爭時,開戰初期進攻力提升;蘇聯遭奇襲時防禦下降
