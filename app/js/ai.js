@@ -169,7 +169,8 @@ function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._in
   for(const x of N.war){if(!alive(x))continue;
     let contact=false;for(let i=0;i<NL&&!contact;i++){if(S.prov[i].c!==x)continue;for(const q of NB[i])if(friendly(tag,q)){contact=true;break}}
     if(contact)continue;
-    const coast=[];for(let i=0;i<NL;i++)if(S.prov[i].c===x&&P[i].s.length)coast.push(i);if(!coast.length)continue;
+    // 登陸目標必須是勝利點 ≥3 的城市(佔領後可成為補給來源),否則上岸的部隊永遠沒有補給
+    const coast=[];for(let i=0;i<NL;i++)if(S.prov[i].c===x&&P[i].s.length&&PV[i]>=3)coast.push(i);if(!coast.length)continue;
     const src=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!u.path.length&&u.att==null&&P[u.p].s.length&&!hostileAdj(tag,u.p)&&u.str>.7&&u.org>.7);
     if(src.length<3)continue;
     let best=null;
