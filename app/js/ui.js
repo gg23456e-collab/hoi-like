@@ -331,7 +331,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   h+=`<h2>國家首領</h2><div class="row"><span class="grow"><b>${esc(N.leader)}</b>${lt?` <span class="tag">${esc(N.ltr||LEADERS[N.tag])}</span><div class="small mut">${lt.d}</div>`:'<div class="small mut">沒有特殊效果</div>'}</span></div>`;
   h+=`<h2>民心</h2><div class="row"><span class="grow"><b>戰爭支持度</b> ${pct(N.ws||0)}<div class="small mut">影響人力增長與組織恢復。民主國家要靠世界緊張度與遭受攻擊來提高;低於 25% 時無法主動宣戰。</div></span>${bar(N.ws||0,'y')}</div>
     <div class="row"><span class="grow"><b>穩定度</b> ${pct(N.stab||0)}<div class="small mut">低於 50% 時工廠產出與建造變慢;低於 15% 太久可能發生政變。戰爭疲勞 ${pct(N.weary||0)}。</div></span>${bar(N.stab||0,(N.stab||0)<.3?'r':'')}</div>`;
-  if(S.exp)h+=spiritsHTML(N);
+  if(S.exp)h+=spiritsHTML(N)+decisionsHTML(N);
   h+=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。聘用一位顧問需要 ${ADV_COST} 點,每個職位一人,換人不退點數。</p>`;
   const hired=advHired(N);
   for(const[r,rn]of Object.entries(ADV_ROLE)){const cur=hired.find(a=>a.role===r);const cand=advList(S.player).filter(a=>a.role===r&&(!cur||a.id!==cur.id));
@@ -479,6 +479,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'sd':{const s=N.ships[i];if(s)s.d=clamp(s.d+v,1,10);break}
     case'sdel':N.ships.splice(i,1);break;
     case'logf':UI.logF=k;break;
+    case'dec':{const r=execDecision(N,k,b.dataset.t||null);if(r!==true)toast(r,'warn');break}
     case'rep':{const s=N.ships[i];if(s)s.rep=b.checked;break}/* 勾選框:點擊當下記錄(之後面板會重繪) */
     case'addship':N.ships.push({t:k,prog:0,d:Math.min(10,Math.max(1,N.cDock)),rep:false});break;
     case'build':playerBuild(k);break;
@@ -593,6 +594,12 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   <span>優勢</span><span style="${col}">${b.r>=1?'攻方':'守方'} ${(b.r>=1?b.r:1/b.r).toFixed(2)} 倍${me?(adv>1.1?'(我方佔優)':adv<.9?'(我方劣勢)':'(勢均力敵)'):''}</span>
   <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>
   ${f.length?`<div class="small mut" style="margin-top:4px">${f.map(esc).join('<br>')}</div>`:''}</div>`}
+// 決議列表(實驗模式):可執行的亮起,不能執行的灰掉並寫原因
+function decisionsHTML(N){const L=decList(N);let h=`<h2>決議</h2><p class="small mut">花政治點數執行的動作;國策會解鎖更多決議。目前政治點數 ${Math.floor(N.pp||0)}。</p>`;
+  if(!L.length)return h+'<p class="small mut">目前沒有可用的決議。</p>';
+  for(const{id,t,D}of L){const c=decCheck(N,id,t);
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,t))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div><div class="small">效果:${esc(fxText(decFx(D,t)))}${D.cd?` · 冷卻 ${D.cd} 天`:''}${D.once?' · 只能一次':''}</div>${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${t||''}" ${c.ok?'':'disabled'}>執行(${D.cost||0})</button></div>`}
+  return h}
 // 國家精神列表(實驗模式)
 function spiritsHTML(N){const L=N.spirits||[];let h='<h2>國家精神</h2>';if(!L.length)return h+'<p class="small mut">目前沒有國家精神。</p>';
   for(const s of L){const D=SPIRITS[s.id];if(!D)continue;

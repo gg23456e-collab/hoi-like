@@ -1,0 +1,41 @@
+// 決議:花政治點數執行的動作(實驗模式)。由國策解鎖(fx ['decision',id])或 open:true 時只看條件。
+'use strict';
+// 欄位:
+//   n 名稱(有目標時可為函式 t=>名稱)、d 說明、cat 分類
+//   cost 政治點數、cd 冷卻天數、once 只能執行一次
+//   open true = 不需要解鎖;否則要由國策解鎖
+//   vis 何時顯示(條件)、avail 何時可執行(條件)
+//   targets (N)=>[國家代碼...]:每個目標各一個決議(例如邀請各軍閥)
+//   fx 效果清單,或 (t)=>效果清單(有目標時)
+//   ai (N,t)=>是否執行(AI 用;省略則 AI 不用)
+const DEC_CAT={war:'戰爭',pol:'內政',dip:'外交',eco:'經濟'};
+const DECISIONS={
+  war_mob:{n:'戰時總動員',d:'徵召後備役,短期內大量增加人力,但民眾生活受到衝擊。',cat:'war',cost:50,cd:365,open:true,
+    vis:CND.atWar(),avail:CND.all(CND.atWar(),CND.ws(.4)),
+    fx:[['fn','人力 +3 個月的徵兵量',N=>{N.mp+=N.mpm*3}],['stab',-.03]],
+    ai:N=>N.mp<N.mpm*2},
+  war_prop:{n:'戰爭宣傳',d:'動員媒體,讓民眾為可能的戰爭做好準備。',cat:'pol',cost:40,cd:180,open:true,
+    vis:CND.tension(15),avail:CND.tension(15),
+    fx:[['ws',.05]],
+    ai:N=>(N.ws||0)<.4&&S.wt>=25},
+};
+function decKey(id,t){return t?id+':'+t:id}
+function decUnlocked(N,id){const D=DECISIONS[id];return D&&(D.open||(N.decUnl&&N.decUnl.includes(id)))}
+function decFx(D,t){return typeof D.fx==='function'?D.fx(t):D.fx||[]}
+function decName(D,t){return typeof D.n==='function'?D.n(t):D.n}
+// 回傳 {ok, why}
+function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不存在'};
+  if(!decUnlocked(N,id))return{ok:false,why:'尚未解鎖'};
+  if(D.once&&(N.decDone||[]).includes(decKey(id,t)))return{ok:false,why:'已經執行過'};
+  const cd=(N.decCd||{})[decKey(id,t)];if(cd&&S.day<cd)return{ok:false,why:`冷卻中,還要 ${cd-S.day} 天`};
+  if(D.avail&&!condOK(D.avail,N))return{ok:false,why:'條件未達成:'+D.avail.t};
+  if((N.pp||0)<(D.cost||0))return{ok:false,why:`政治點數不足(需要 ${D.cost})`};
+  return{ok:true}}
+function execDecision(N,id,t){const c=decCheck(N,id,t);if(!c.ok)return c.why;const D=DECISIONS[id];
+  N.pp-=D.cost||0;const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+D.cd}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k)}
+  fxRun(N,decFx(D,t));if(N.tag===S.player)log(`執行決議:${decName(D,t)}。`,'good');return true}
+// 目前要顯示的決議:[{id,t,D}]
+function decList(N){const out=[];for(const[id,D]of Object.entries(DECISIONS)){if(!decUnlocked(N,id))continue;if(D.vis&&!condOK(D.vis,N))continue;
+  const ts=D.targets?D.targets(N):[null];for(const t of ts){if(D.once&&(N.decDone||[]).includes(decKey(id,t)))continue;out.push({id,t,D})}}return out}
+// AI:每 10 天考慮一次
+function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!decCheck(N,id,t).ok)continue;try{if(D.ai(N,t))execDecision(N,id,t)}catch(e){console.error(e)}}}
