@@ -77,7 +77,8 @@ function aiArmy(N){const tag=N.tag;
       if(!own.length&&totA>=usable)break;
       if(moved>40)break;
       const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bs=-1e9;
-      for(const p of fr){if(dU[p]<0)continue;const sc=(desired[p]-assigned[p])-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
+      // 只送往還有空位的前線;全部滿了就留在後方當預備隊
+      for(const p of fr){if(dU[p]<0||desired[p]-assigned[p]<.5)continue;const sc=(desired[p]-assigned[p])-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
       if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;totA++;moved++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
       // 海運到最近前線的沿海省份
       if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4)continue;if(dU[i]>=0)continue;if(dF[i]<cd){cd=dF[i];c=i}}
