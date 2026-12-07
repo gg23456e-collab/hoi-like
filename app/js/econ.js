@@ -31,6 +31,7 @@ function resProd(N){const o={};for(const k of RES_KEYS)o[k]=0;
   for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag)continue;const f=q.o===N.tag||P[i].tag===N.tag?1:.5;for(const k in PR[i])o[k]+=PR[i][k]*f}
   if(has(N,'steel1'))o.steel*=1.2;if(has(N,'oil1'))o.oil*=1.2;
   if(has(N,'synth')){o.oil+=Math.min(12,N.cCiv*.12);o.rubber+=Math.min(6,N.cCiv*.06)}
+  {const m=mods(N);for(const k of RES_KEYS)if(m['add_'+k])o[k]+=m['add_'+k]}/* 國家精神給的資源 */
   return o}
 function fuelNeed(N){let arm=0;for(const u of S.units)if(u.tag===N.tag&&u.type==='arm')arm++;let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k);let nv=0;for(const f of S.fleets)if(f.tag===N.tag)nv+=navStr(f);
   return arm*.12*(has(N,'rel1')?.8:1)+pl/300+nv/250}
@@ -45,9 +46,9 @@ function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
   for(const N of NS){const imp={};for(const t of N.trade)imp[t.r]=(imp[t.r]||0)+t.amt*(1-(N.raid||0));
     N.rx=exp[N.tag]||{};N.ri=imp;N.rr={};
     for(const k of RES_KEYS){const sup=N.rp[k]+(imp[k]||0)-(N.rx[k]||0);N.rr[k]=N.rd[k]>0?clamp(sup/N.rd[k],0,1):1}
-    N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt,0)/CIV_PER);
+    N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt,0)/CIV_PER*Math.max(.3,1+(mods(N).impCost||0)));/* impCost:進口占用民用工廠的增減(國家精神) */
     N.exportCiv=Math.floor(Object.values(N.rx).reduce((a,b)=>a+b,0)/CIV_PER/2)}}
-function lineResMult(N,eq){const nd=RES_NEED[eq];if(!nd||!N.rr)return 1;let r=1;for(const k in nd)r=Math.min(r,N.rr[k]);return .3+.7*r}
+function lineResMult(N,eq){const nd=RES_NEED[eq];if(!nd||!N.rr)return 1;let r=1;for(const k in nd)r=Math.min(r,N.rr[k]);const rp=mods(N).resPen||0;if(rp)r=1-(1-r)*(1-Math.min(1,rp));/* resPen:缺資源懲罰減輕 */return .3+.7*r}
 function dockResMult(N){if(!N.rr)return 1;let r=1;for(const k in DOCK_NEED)r=Math.min(r,N.rr[k]);return .3+.7*r}
 function fuelMult(N){if(!N||!N.rr)return 1;return .75+.25*N.rr.oil}
 // 可出口量

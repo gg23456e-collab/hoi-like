@@ -1,0 +1,140 @@
+// 德國新版國策(實驗模式)。設計稿:docs/國策設計稿-德國.md。數值暫定。
+'use strict';
+// ---------- 國家精神 ----------
+Object.assign(SPIRITS,{
+  ger_forex:{n:'外匯短缺',d:'馬克無法自由兌換,進口原料處處受限。',m:{impCost:.5,res_ind:-.1}},
+  ger_versailles:{n:'凡爾賽條約的束縛',d:'軍備與兵力受到和約限制,重整軍備只能暗中進行。',m:{milOut:-.1,ws:-.05}},
+  ger_cult:{n:'領袖崇拜',d:'宣傳機器把領袖塑造成民族的救星。',m:{ppg:.3,stab:.05}},
+  ger_party:{n:'黨國一體',d:'黨的組織滲透到國家的每個角落。',m:{stab:.08,focusSpd:.1,qual:-.03}},
+  ger_officer:{n:'專業軍官團',d:'國防軍保有獨立的指揮傳統與專業訓練。',m:{allAtk:.05,org:.1,ppg:-.2}},
+  ger_totalwar:{n:'總體戰',d:'整個社會為戰爭服務。',m:{milOut:.2,mpm:.15,stab:-.1}},
+  ger_autarky:{n:'自給自足',d:'以國內原料與代用品取代進口。',m:{resPen:.5,consumer:.05}},
+  ger_schacht:{n:'沙赫特的財政',d:'以雙邊貿易與梅福券支撐進口與擴軍。',m:{impCost:-.3},
+    end:N=>atWar(N.tag,'ENG')||atWar(N.tag,'USA'),endTxt:'與英國或美國開戰,海上貿易被封鎖'},
+  ger_trade:{n:'國際貿易協定',d:'與瑞典、羅馬尼亞等國的長期供貨合約。',m:{impCost:-.15}},
+  ger_autobahn:{n:'帝國高速公路網',d:'大型公共工程帶動建設。',m:{cons:.1}},
+  ger_leuna:{n:'洛伊納化工',d:'煤炭液化廠全力運轉。',m:{add_oil:5}},
+  ger_wareco:{n:'戰時經濟',d:'民生物資配給,資源優先供應軍需。',m:{consumer:-.05}},
+  ger_armament:{n:'軍備部',d:'集中管理軍備生產,推行標準化與流水線。',m:{milOut:.15,prodCap:.1}},
+  ger_army_first:{n:'陸軍優先',d:'資源優先分配給陸軍。',m:{res_arm:.1,res_inf:.1}},
+  ger_navy_first:{n:'海軍優先',d:'資源優先分配給海軍。',m:{res_nav:.15,shipOut:.1}},
+  ger_air_first:{n:'空軍優先',d:'資源優先分配給空軍。',m:{res_air:.15,air:.05}},
+  ger_tungsten:{n:'中國鎢砂',d:'以軍火換取中國的鎢砂。',m:{add_tungsten:8}},
+  // 給中華民國的(親華路線)
+  ger_advisors:{n:'德國軍事顧問團',d:'德國顧問協助整訓中央軍與構築國防工事。',m:{qual:.08,org:.1}},
+});
+START_SPIRITS.GER=['ger_forex','ger_versailles'];
+
+// ---------- 條件 ----------
+const SCW_ON={f:()=>!!S.scw&&atWar('NSP','SPA'),t:'西班牙內戰進行中'};
+// 東進的時機:法國已投降;或沒有與法國交戰、德蘇條約簽署滿一年且與蘇聯接壤(避免兩線作戰)
+const EAST_READY={f:N=>!alive('FRA')||(!atWar(N.tag,'FRA')&&S.firedD&&S.firedD.pact>0&&S.day-S.firedD.pact>=365&&neighborTags(N).includes('SOV')),t:'法國已投降;或未與法國交戰、德蘇條約簽署滿 365 天且與蘇聯接壤'};
+
+// ---------- 國策 ----------
+FOCUS2.GER=()=>[
+  // 政治
+  {id:'ger_consol',n:'鞏固政權',branch:'pol',tier:'m',x:0,y:0,ai:3,d:'清除黨內外的反對勢力,把權力集中到領袖手中。',fx:[['spirit','ger_cult']]},
+  {id:'ger_propmin',n:'宣傳部',branch:'pol',tier:'s',x:0,y:1,req:['ger_consol'],ai:12,d:'由宣傳部統一管理報紙、廣播與電影。',
+    fx:[['decision','ger_rally','解鎖決議「群眾集會」:戰爭支持 +8%,冷卻 120 天']]},
+  {id:'ger_ss',n:'黨衛軍擴張',branch:'pol',tier:'m',x:0,y:2,req:['ger_propmin'],excl:['ger_wehr'],ai:17,d:'讓黨的武裝與情報機構凌駕於傳統體制之上。',fx:[['spirit','ger_party']]},
+  {id:'ger_wehr',n:'國防軍自主',branch:'pol',tier:'m',x:1,y:2,req:['ger_propmin'],excl:['ger_ss'],hist:false,d:'讓職業軍人保有指揮與人事的自主權。',fx:[['spirit','ger_officer']]},
+  {id:'ger_mobsoc',n:'動員社會',branch:'pol',tier:'m',x:0.5,y:3,reqAny:['ger_ss','ger_wehr'],avail:CND.tension(40),ai:22,d:'讓民眾為戰爭做好心理準備。',fx:[['ws',.1]]},
+  {id:'ger_totalwar',n:'總體戰',branch:'pol',tier:'l',x:0.5,y:4,req:['ger_mobsoc'],avail:CND.warMajor(180),ai:40,d:'把整個社會的人力與資源投入戰爭。',fx:[['spirit','ger_totalwar']]},
+  // 工業
+  {id:'ger_4yp',n:'四年計畫',branch:'ind',tier:'l',x:2,y:0,excl:['ger_schacht'],ai:2,d:'四年內讓經濟做好戰爭準備,減少對進口的依賴。',
+    fx:[['unspirit','ger_forex'],['spirit','ger_autarky']]},
+  {id:'ger_schacht',n:'沙赫特路線',branch:'ind',tier:'l',x:4,y:0,excl:['ger_4yp'],hist:false,d:'以穩健的財政和雙邊貿易換取擴軍所需的原料。',
+    fx:[['unspirit','ger_forex'],['build','civ',3],['spirit','ger_schacht']]},
+  {id:'ger_reichw',n:'帝國工程',branch:'ind',tier:'m',x:3,y:1,reqAny:['ger_4yp','ger_schacht'],ai:6,d:'高速公路與大型公共工程。',fx:[['build','civ',3],['spirit','ger_autobahn']]},
+  {id:'ger_synth',n:'合成燃料廠',branch:'ind',tier:'m',x:2,y:1,req:['ger_4yp'],ai:9,d:'以煤炭生產石油與橡膠。',fx:[['tech','synth'],['spirit','ger_leuna']]},
+  {id:'ger_trade',n:'國際貿易協定',branch:'ind',tier:'m',x:4,y:1,req:['ger_schacht'],hist:false,d:'與瑞典、羅馬尼亞簽訂長期的原料供應合約。',fx:[['spirit','ger_trade']]},
+  {id:'ger_hgw',n:'赫爾曼・戈林工廠',branch:'ind',tier:'m',x:3,y:2,req:['ger_reichw'],ai:13,d:'國營的鋼鐵與軍工聯合企業。',fx:[['tech','steel1'],['build','mil',2]]},
+  {id:'ger_rearm',n:'重整軍備',branch:'ind',tier:'l',x:3,y:3,req:['ger_hgw'],ai:15,d:'公開撕毀凡爾賽條約的軍備限制。',fx:[['unspirit','ger_versailles'],['build','mil',3]]},
+  {id:'ger_wareco',n:'戰時經濟',branch:'ind',tier:'m',x:3,y:4,req:['ger_rearm'],avail:CND.atWar(),ai:30,d:'實施配給,把民生產能轉向軍需。',fx:[['build','mil',3],['spirit','ger_wareco']]},
+  {id:'ger_speer',n:'軍備部改組',branch:'ind',tier:'l',x:3,y:5,req:['ger_wareco'],avail:CND.warMajor(365),ai:35,d:'由軍備部統一管理生產,推行標準化。',fx:[['spirit','ger_armament']]},
+  // 軍事:先選主力
+  {id:'ger_army',n:'陸軍優先',branch:'mil',tier:'s',x:5,y:0,excl:['ger_navy','ger_airf'],ai:5,d:'德國是陸權國家,決戰在歐陸。',fx:[['spirit','ger_army_first'],['main','army']]},
+  {id:'ger_airf',n:'空軍優先',branch:'mil',tier:'s',x:6,y:0,excl:['ger_army','ger_navy'],hist:false,d:'以強大的空軍震懾鄰國。',fx:[['spirit','ger_air_first'],['main','air']]},
+  {id:'ger_navy',n:'海軍優先',branch:'mil',tier:'s',x:7.5,y:0,excl:['ger_army','ger_airf'],hist:false,d:'重建公海艦隊,挑戰英國的海上霸權。',fx:[['spirit','ger_navy_first'],['main','navy']]},
+  {id:'ger_draft',n:'擴大徵兵',branch:'mil',line:'army',tier:'m',x:5,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:8,d:'恢復普遍義務兵役。',fx:[['mp',200],['div',2]]},
+  {id:'ger_panzer',n:'裝甲兵團',branch:'mil',line:'army',tier:'m',x:5,y:2,req:['ger_draft'],ai:18,d:'組建獨立的裝甲師。',fx:[['tech','arm2'],['rboost','arm',.5]]},
+  {id:'ger_mobwar',n:'機動戰的實踐',branch:'mil',line:'army',tier:'m',x:5,y:3,req:['ger_panzer'],ai:24,d:'在演習中驗證裝甲、步兵與空軍的協同。',fx:[['rboost','doc',.7]]},
+  {id:'ger_luft',n:'空軍擴張',branch:'mil',line:'air',tier:'m',x:6,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:20,d:'公開德國空軍的存在並大量擴編。',fx:[['stock','ftr',150],['stock','cas',80]]},
+  {id:'ger_condor',n:'禿鷹軍團',branch:'mil',line:'air',tier:'s',x:6,y:2,req:['ger_luft'],avail:SCW_ON,ai:14,d:'在西班牙測試新式飛機與戰術。',
+    fx:[['decision','ger_condor','解鎖決議「派遣禿鷹軍團」:志願軍與空軍經驗']]},
+  {id:'ger_z',n:'Z 計畫',branch:'mil',line:'navy',tier:'m',x:7,y:1,reqAny:['ger_army','ger_airf','ger_navy'],excl:['ger_u'],hist:false,d:'建造以戰艦為核心的大艦隊。',fx:[['ships',{bb:1,cl:2}]]},
+  {id:'ger_u',n:'潛艇戰',branch:'mil',line:'navy',tier:'m',x:8,y:1,reqAny:['ger_army','ger_airf','ger_navy'],excl:['ger_z'],ai:26,d:'以潛艇切斷英國的海上補給線。',fx:[['ships',{ss:8}],['tech','trd1']]},
+  {id:'ger_atl',n:'大西洋之戰',branch:'mil',line:'navy',tier:'m',x:7.5,y:2,reqAny:['ger_z','ger_u'],ai:32,d:'為長期的海上戰爭做準備。',fx:[['rboost','nav',.5],['build','dock',1]]},
+  // 外交:歷史事件鏈
+  {id:'ger_rhine',n:'萊茵蘭再軍事化',branch:'dip',tier:'s',x:10,y:0,ai:1,d:'派兵進駐萊茵蘭非軍事區,試探英法的底線。',
+    fx:[['event','rhine','事件:法國決定是否出兵干預。默認的話,德國戰爭支持 +5%,「凡爾賽條約的束縛」減半']]},
+  {id:'ger_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'s',x:10,y:1,req:['ger_rhine'],ai:4,d:'與義大利結盟。',fx:[['event','axis','事件:邀請義大利組成軸心']]},
+  {id:'ger_china',n:'親華路線',branch:'dip',tier:'m',x:11.5,y:1,excl:['ger_japan'],hist:false,d:'延續與中華民國的軍事合作,以軍火交換鎢砂。',
+    fx:[['fn','中華民國獲得精神「德國軍事顧問團」(部隊素質 +8%、組織恢復 +10%)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'ger_advisors')}],['spirit','ger_tungsten']]},
+  {id:'ger_japan',n:'親日路線(防共協定)',branch:'dip',tier:'m',x:9,y:2,req:['ger_axis'],excl:['ger_china'],ai:7,d:'與日本簽訂防共協定,放棄與中國的合作。',
+    fx:[['event','anticom','事件:邀請日本簽訂防共協定']]},
+  {id:'ger_anschluss',n:'德奧合併',branch:'dip',tier:'m',x:10,y:2,req:['ger_axis'],avail:CND.tension(25),bypass:CND.gone('AUS'),ai:11,d:'實現大德意志的統一。',
+    fx:[['decision','ger_press_aus','解鎖決議「向奧地利施壓」:奧地利決定接受併入或武力抵抗']]},
+  {id:'ger_sudeten',n:'蘇台德問題',branch:'dip',tier:'m',x:10,y:3,req:['ger_anschluss'],avail:CND.gone('AUS'),bypass:CND.gone('CZE'),ai:16,d:'以保護日耳曼少數民族為名,要求捷克斯洛伐克割讓蘇台德。',
+    fx:[['decision','ger_sudeten','解鎖決議「要求蘇台德」:觸發慕尼黑會議']]},
+  {id:'ger_pact',n:'德蘇互不侵犯',branch:'dip',tier:'s',x:10,y:4,req:['ger_sudeten'],avail:CND.borders('POL'),ai:19,d:'避免兩線作戰,與蘇聯瓜分東歐。',fx:[['event','pact','事件:蘇聯決定是否簽約、劃分勢力範圍']]},
+  {id:'ger_danzig',n:'但澤或戰爭',branch:'dip',tier:'m',x:10,y:5,req:['ger_pact'],bypass:CND.gone('POL'),ai:21,d:'要求收回但澤自由市與波蘭走廊。',
+    fx:[['claim','POL'],['event','weiss','觸發「白色方案」']]},
+  {id:'ger_east',n:'東方生存空間',branch:'dip',tier:'m',x:9.5,y:6,req:['ger_danzig'],excl:['ger_west'],avail:EAST_READY,ai:28,d:'向東擴張,消滅布爾什維克。',
+    fx:[['claim','SOV'],['ws',.1],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月)']]},
+  {id:'ger_west',n:'西方優先',branch:'dip',tier:'m',x:10.5,y:6,req:['ger_danzig'],excl:['ger_east'],avail:CND.gone('FRA'),hist:false,d:'先迫使英國退出戰爭,再考慮東方。',
+    fx:[['decision','ger_sealion','解鎖決議「海獅計畫準備」:登陸艇與制空']]},
+];
+
+// ---------- 決議 ----------
+Object.assign(DECISIONS,{
+  ger_rally:{n:'群眾集會',d:'在紐倫堡舉行盛大的黨代會與閱兵。',cat:'pol',cost:30,cd:120,fx:[['ws',.08]],ai:N=>(N.ws||0)<.6},
+  ger_press_aus:{n:'向奧地利施壓',d:'要求奧地利接受德國的條件,否則出兵。',cat:'dip',cost:25,once:true,
+    vis:CND.alive('AUS'),avail:CND.all(CND.tension(25),CND.alive('AUS')),fx:[['event','anschluss','事件:奧地利決定接受併入或武力抵抗(最早 1938 年 1 月)']],ai:()=>true},
+  ger_sudeten:{n:'要求蘇台德',d:'要求捷克斯洛伐克割讓日耳曼人聚居的蘇台德地區。',cat:'dip',cost:25,once:true,
+    vis:CND.alive('CZE'),avail:CND.all(CND.gone('AUS'),CND.alive('CZE')),fx:[['event','munich','觸發「慕尼黑會議」(最早 1938 年 6 月)']],ai:()=>true},
+  ger_condor:{n:'派遣禿鷹軍團',d:'派遣志願部隊與空軍參加西班牙內戰。',cat:'war',cost:25,once:true,
+    vis:SCW_ON,avail:SCW_ON,fx:[['fn','向國民軍派出 1 個師的志願軍',N=>volunteers(N.tag,'NSP',1)],['rboost','air',.6]],ai:()=>true},
+  ger_sealion:{n:'海獅計畫準備',d:'集結渡海船隻,爭取英吉利海峽的制空權。',cat:'war',cost:50,once:true,
+    avail:CND.gone('FRA'),fx:[['tech','lnd1'],['stock','ftr',150],['rboost','nav',.5]]},
+});
+
+// ---------- 事件(實驗模式:由國策或決議觸發,有最早日期) ----------
+const dw=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
+Object.assign(EVX,{
+  rhine:{early:[1936,3,7],byFocus:true,run(){
+    const G=N_('GER');
+    ask('FRA','萊茵蘭再軍事化','德軍開進萊茵蘭非軍事區。法國要出兵干預嗎?(干預會讓德國國內威信受挫,但法國必須承擔開戰的風險)',[
+      ['默認既成事實',()=>{S.wt+=4;FX.ws(G,.05);setSpiritLv(G,'ger_versailles',.5);log('萊茵蘭再軍事化:英法沒有作出軍事回應,德國的威信大增。','big')}],
+      ['出兵干預',()=>{S.wt+=6;FX.ws(G,-.05);FX.stab(G,-.05);const F=N_('FRA');FX.ws(F,.05);log('萊茵蘭再軍事化:法國調動部隊進行干預,德軍被迫後撤,德國國內威信受挫。','big')}]],0,'GER')}},
+  axis:{early:[1936,6,1],byFocus:true},
+  anticom:{early:[1936,9,1],byFocus:true},
+  anschluss:{early:[1938,1,1],byFocus:true,lapse:()=>!alive('AUS'),run(){
+    ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?',[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0,'GER')}},
+  munich:{early:[1938,6,1],byFocus:true,lapse:()=>!alive('CZE'),run(){
+    const sud=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='CZE'&&S.prov[i].c==='CZE'&&P[i].lon<18.6&&NB[i].some(q=>S.prov[q].c==='GER'))sud.push(i);
+    const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;log('慕尼黑協定:蘇台德地區割讓給德國。','big')};
+    const czeAsk=t=>{if(!N_('CZE').ai)ask('CZE','慕尼黑協定',t,[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);else doIt()};
+    const ap=['ENG','FRA'].find(t=>alive(t)&&!N_(t).ai);
+    if(ap)ask(ap,'慕尼黑會議','德國要求取得蘇台德地區。是否同意以換取和平?',[['同意',()=>czeAsk('列強決定把蘇台德割讓給德國。你要接受嗎?')],['拒絕',()=>{log('英法拒絕德國的要求,捷克斯洛伐克準備抵抗。','big');declareWar('GER','CZE')}]],0);
+    else czeAsk('英法同意把蘇台德割讓給德國。你要接受嗎?')}},
+  prague:{early:[1939,1,1],lapse:()=>!alive('CZE')},
+  guarPOL:{early:[1939,1,1],trig:mo=>!alive('CZE')||atWar('GER','CZE')||mo>=6,lapse:()=>!alive('POL')},
+  pact:{early:[1939,3,1],byFocus:true,run(){
+    const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};
+    ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>log('蘇聯拒絕了德國的提議。','big')]],0,'GER')}},
+  weiss:{early:[1939,6,1],byFocus:true,lapse:()=>!alive('POL')},
+  sovpol:{trig:()=>dw('GER','POL')>=14,lapse:()=>!alive('POL')},
+  weser:{trig:()=>Math.max(dw('GER','ENG'),dw('GER','FRA'))>=210,lapse:()=>!alive('NOR')},
+  gelb:{trig:()=>dw('GER','FRA')>=240,lapse:()=>!alive('FRA'),run(){
+    ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t)}],['不要',()=>{}]],0)}},
+  yugo:{early:[1940,10,1],trig:mo=>mo>=6||(alive('GRE')&&atWar('ITA','GRE')&&mo>=3)},
+  tripartite:{early:[1940,6,1],trig:mo=>!alive('FRA')||mo>=6},
+  barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV')},
+});
+EXP_EVENTS.push(
+  {id:'anticom',cond:()=>alive('GER')&&alive('JAP'),run(){
+    ask('JAP','防共協定','德國提議簽訂防共協定,共同對抗共產國際。要簽署嗎?',[
+      ['簽署',()=>{S.fired.anticomOK=true;S.wt+=2;FX.pp(N_('JAP'),25);const C=N_('CHI');if(C)removeSpirit(C,'ger_advisors','德國改與日本合作');log('德日簽訂防共協定,德國停止對中國的軍事援助。','big')}],
+      ['拒絕',()=>{}]],0,'GER')}},
+);

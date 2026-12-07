@@ -2,6 +2,8 @@
 'use strict';
 // 各國檔案登錄:FOCUS2.GER = () => [ {...}, ... ](用函式延遲建立,遊戲開始後才編譯)
 const FOCUS2={};
+// 實驗模式的事件設定:EVX[事件id]={early,trig,byFocus,lapse,run(可省略,省略則用原本的 run)};EXP_EVENTS:只在實驗模式出現的新事件
+const EVX={},EXP_EVENTS=[];
 // 天數三級
 const TIER_DAYS={s:35,m:70,l:105},TIER_N={s:'短',m:'標準',l:'重大'};
 const BRANCH_N={pol:'政治',ind:'工業',mil:'軍事',dip:'外交'};
@@ -25,7 +27,9 @@ const EFX={
   guar:{t:t=>`保證${nm(t)}的獨立`,run:(N,t)=>FX.guar(N,t)},
   fort:{t:(tags,lv)=>`與${tags.map(nm).join('、')}接壤的省份要塞 +${lv}`,run:(N,tags,lv)=>FX.fort(N,tags,lv)},
   join:{t:fk=>`加入${S.fac[fk]?S.fac[fk].n:fk}`,run:(N,fk)=>FX.join(N,fk)},
-  // 之後的步驟會接上:觸發事件、解鎖決議
+  // 軍事主力:其他方向(line)的國策天數 ×1.5
+  main:{t:l=>`軍事主力定為${{army:'陸軍',navy:'海軍',air:'空軍'}[l]};其他方向的國策天數 ×1.5`,run:(N,l)=>{N.mainForce=l}},
+  // 觸發事件、解鎖決議
   event:{t:(id,txt)=>txt||`觸發事件`,run:(N,id)=>{if(typeof fireEvent==='function')fireEvent(id,N)}},
   decision:{t:(id,txt)=>txt||`解鎖決議`,run:(N,id)=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes(id))N.decUnl.push(id)}},
   // 特殊效果:自行提供說明文字與函式
@@ -38,7 +42,7 @@ function fxRun(N,fx){for(const[k,...a]of fx){const E=EFX[k];if(!E)continue;try{E
 const FOCUS2C={};
 function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
   const L=src().map(f=>{const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
-    const o={days:TIER_DAYS[f.tier||'m'],tier:f.tier||'m',branch:f.branch,flavor:f.d||'',ai:f.ai};
+    const o={days:TIER_DAYS[f.tier||'m'],tier:f.tier||'m',branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line};
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));o.ct=f.avail.t}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(f.hist===false)o.alt=1;

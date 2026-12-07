@@ -24,6 +24,8 @@ function sim([Y,seed,exp]){
     const n0=(S.caps||[]).length;const r=_cap.apply(this,arguments);if(pre&&(S.caps||[]).length>n0){const c=S.caps[S.caps.length-1];pre.main=c.main;capInfo.push(pre)}return r};
   const deaths=[];const _ret=window.retreat;window.retreat=function(d,by){const p=d.p;const r=_ret.apply(this,arguments);if(d.dead)deaths.push([S.day,d.tag,p,by]);return r};
   const monthly={};
+  // 德國國策完成順序(實驗模式檢查用)
+  const gfoc=[];const _fd=window.focusDay;window.focusDay=function(N){const n0=N.focus?N.focus.done.length:0;const r=_fd.apply(this,arguments);if(N.tag==='GER'&&N.focus&&N.focus.done.length>n0)gfoc.push(N.focus.done[N.focus.done.length-1]+'@'+ym());return r};
   // 開局時各組的省份
   const own={};for(const[g,ts]of Object.entries(GROUPS)){own[g]=[];for(let i=0;i<NL;i++)if(ts.includes(S.prov[i].o))own[g].push(i)}
   const lostShare=g=>{const ts=GROUPS[g];let a=0,l=0;for(const i of own[g]){const v=Math.max(1,PV[i]||0);a+=v;if(!ts.includes(S.prov[i].c))l+=v}return a?Math.round(l/a*100):0};
@@ -44,7 +46,7 @@ function sim([Y,seed,exp]){
   const ev=new Map();for(const[day,tag,p,by]of deaths){const t=dateOf(day);const k=tag+'|'+t.y+'-'+t.m;if(!ev.has(k))ev.set(k,{tag,by,d:t.y+'-'+t.m,n:0,pv:{}});const e=ev.get(k);e.n++;const nmP=pname(p);e.pv[nmP]=(e.pv[nmP]||0)+1}
   const pockets=[...ev.values()].sort((a,b)=>b.n-a.n).slice(0,5).map(e=>({...e,pv:Object.entries(e.pv).sort((a,b)=>b[1]-a[1]).slice(0,4)}));
   const evs={};for(const[k,v]of Object.entries(S.firedD||{})){if(v<0){evs[k]=-1;continue}const t=dateOf(v);evs[k]=t.y+'-'+String(t.m).padStart(2,'0')}
-  return{cap,lost,fin,peak,divs,ev:evs,exp:!!S.exp,diag:{capInfo,wars,pockets,monthly}}}
+  return{cap,lost,fin,peak,divs,ev:evs,exp:!!S.exp,...(S.exp?{gfoc}:{}),diag:{capInfo,wars,pockets,monthly}}}
 
 (async()=>{const b=await chromium.launch();const seeds=process.env.SAME?Array(NR).fill(SEED):[...Array(NR)].map((_,i)=>SEED+i);const res=[];let next=0;
   async function worker(){while(next<seeds.length){const seed=seeds[next++];const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));

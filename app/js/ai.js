@@ -269,8 +269,8 @@ const EVENTS=[
 const GER_EXPAND=new Set(['rhine','axis','anschluss','munich','prague','pact','weiss','weser','gelb','itawar','tripartite','yugo','barbarossa','usa','sovpol','baltic','bess']);
 function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');if(G&&G.altGov&&GER_EXPAND.has(id))return true;if(U&&U.altCS&&id==='pact')return true;if(E&&E.altEarly&&(id==='munich'||id==='prague'))return true;const I=N_('ITA'),J=N_('JAP');if(I&&I.altStresa&&ITA_HIST.has(id))return true;if(J&&J.altPeace&&JAP_HIST.has(id))return true;return false}
 const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','indo1','indo2','pearl','embargo','tojo']);
-function runEvents(){S.firedD=S.firedD||{};for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS)){if(S.fired[ev.id])continue;
-    if(S.exp&&ev.x){runEventX(ev);continue}
+function runEvents(){S.firedD=S.firedD||{};for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS,S.exp?EXP_EVENTS:[])){if(S.fired[ev.id])continue;
+    const X=S.exp&&(EVX[ev.id]||ev.x);if(X){runEventX(ev,X);continue}
     if(S.day<dayOf(...ev.d))continue;S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;continue}if(ev.cond()){S.firedD[ev.id]=S.day;ev.run()}else S.firedD[ev.id]=-1}
   // 租借法案
   const d=dateOf(S.day);if(d.d===1&&alive('CHI')&&atWar('CHI','JAP')&&!N_('CHI')._aid){N_('CHI')._aid=1;N_('CHI').lend+=8;if(allied(S.player,'CHI'))log('蘇聯與美國開始援助中國抗戰(軍工產能增加)。','good')}
@@ -279,12 +279,12 @@ function runEvents(){S.firedD=S.firedD||{};for(const ev of EVENTS.concat(PEOPLE_
 // ev.x = {early:[年,月,日] 最早日期, trig:(mo)=>bool 觸發門檻(mo=過了最早日期幾個月,用來逐步放寬),
 //         byFocus:true 只由國策或決議觸發(fireEvent), lapse:()=>bool 前提永久消失時放棄}
 // ev.cond() 是前提:不成立就等待(不會像舊版一樣錯過日期就永遠不發生)
-function runEventX(ev){const x=ev.x;if(x.early&&S.day<dayOf(...x.early))return;
+function runEventX(ev,x){if(x.early&&S.day<dayOf(...x.early))return;
   if(x.lapse&&x.lapse()){S.fired[ev.id]=true;S.firedD[ev.id]=-1;return}
   if(x.byFocus&&!(S.evReq&&S.evReq[ev.id]!=null))return;
   if(!ev.cond())return;
   const mo=x.early?(S.day-dayOf(...x.early))/30:0;if(x.trig&&!x.trig(mo))return;
-  S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;return}S.firedD[ev.id]=S.day;ev.run()}
+  S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;return}S.firedD[ev.id]=S.day;(x.run||ev.run).call(ev)}
 // 由國策或決議要求觸發事件:未到最早日期或前提未成立時會等待
 function fireEvent(id){S.evReq=S.evReq||{};if(S.evReq[id]==null)S.evReq[id]=S.day}
 // ask:如果該國由玩家操控,彈出選擇;否則 AI 選擇預設選項 def
