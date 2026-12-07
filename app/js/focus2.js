@@ -11,7 +11,7 @@ const BRANCH_N={pol:'政治',ind:'工業',mil:'軍事',dip:'外交'};
 const EFX={
   spirit:{t:(id,days)=>`獲得精神「${SPIRITS[id].n}」${days?`(${days} 天)`:''}:${spiritEffectText(id)}`,run:(N,id,days)=>addSpirit(N,id,days)},
   unspirit:{t:id=>`移除精神「${SPIRITS[id].n}」`,run:(N,id)=>removeSpirit(N,id,'國策')},
-  spiritLv:{t:(id,d)=>`精神「${SPIRITS[id].n}」強度 ${d>0?'+':''}${Math.round(d*100)}%`,run:(N,id,d)=>{const s=N.spirits&&N.spirits.find(x=>x.id===id);if(s)setSpiritLv(N,id,+((s.lv||1)+d).toFixed(2))}},
+  spiritLv:{t:(id,d)=>`精神「${SPIRITS[id].n}」${d<0?'減輕':'加重'} ${Math.round(Math.abs(d)*100)}%(強度歸零即移除)`,run:(N,id,d)=>{const s=N.spirits&&N.spirits.find(x=>x.id===id);if(s)setSpiritLv(N,id,+((s.lv||1)+d).toFixed(2))}},
   build:{t:(k,n)=>`${{civ:'民用工廠',mil:'軍工廠',dock:'造船廠'}[k]} +${n}`,run:(N,k,n)=>FX.build(N,k,n)},
   tech:{t:id=>`完成研究「${TECH[id].n}」`,run:(N,id)=>FX.tech(N,id)},
   rboost:{t:(l,mul)=>`下一項${{ind:'工業',inf:'步兵',arm:'裝甲',air:'空軍',nav:'海軍',doc:'學說'}[l]}研究時間 −${Math.round((1-(mul||.5))*100)}%`,run:(N,l,mul)=>FX.rb(N,l,mul)},
@@ -28,7 +28,7 @@ const EFX={
   fort:{t:(tags,lv)=>`與${tags.map(nm).join('、')}接壤的省份要塞 +${lv}`,run:(N,tags,lv)=>FX.fort(N,tags,lv)},
   join:{t:fk=>`加入${S.fac[fk]?S.fac[fk].n:fk}`,run:(N,fk)=>FX.join(N,fk)},
   // 軍事主力:其他方向(line)的國策天數 ×1.5
-  main:{t:l=>`軍事主力定為${{army:'陸軍',navy:'海軍',air:'空軍'}[l]};其他方向的國策天數 ×1.5`,run:(N,l)=>{N.mainForce=l}},
+  main:{t:l=>`軍事主力定為${{army:'陸軍',navy:'海軍',air:'空軍',fort:'江防與要塞'}[l]};其他方向的國策天數 ×1.5`,run:(N,l)=>{N.mainForce=l}},
   // 觸發事件、解鎖決議
   event:{t:(id,txt)=>txt||`觸發事件`,run:(N,id)=>{if(typeof fireEvent==='function')fireEvent(id,N)}},
   decision:{t:(id,txt)=>txt||`解鎖決議`,run:(N,id)=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes(id))N.decUnl.push(id)}},

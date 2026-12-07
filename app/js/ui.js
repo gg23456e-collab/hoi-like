@@ -296,6 +296,7 @@ function todoItems(N){const L=[];
   const im=availMil(N)-lineFactories(N);if(im>0)L.push(['prod',`閒置軍工廠 ${im} 座`]);
   const ic=idleCiv(N);if(ic>=3)L.push(['build',`閒置民用工廠 ${ic} 座(沒有建造項目)`]);
   if(!N.train.length)L.push(['army','沒有師團在訓練']);
+  if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
   const g=unguarded(N);UI.garList=g;if(g.length)L.unshift(['gar',`${g.length} 座重要城市沒有守軍${g.length===1?':'+pname(g[0]):''}`]);
   return L}
 // 戰時沒有守軍的重要城市:緊鄰敵軍控制區的城市(勝利點 3 以上或首都),或敵方有艦隊時的沿海大城(勝利點 8 以上)
@@ -311,7 +312,7 @@ function renderTop(){if(!S.player){return}const N=N_(S.player);
   $('who').innerHTML=`${flagHTML(S.player)}<span>${esc(nm(S.player))}</span>`;
   const ships=S.fleets.filter(f=>f.tag===S.player).reduce((a,f)=>a+SHIP_KEYS.reduce((b,k)=>b+f.ships[k],0),0);
   const divs=S.units.filter(u=>u.tag===S.player).length;
-  const c=[['政治點數',Math.floor(N.pp||0)],['戰爭支持',pct(N.ws||0)],['穩定度',pct(N.stab||0)],['人力',fmt(N.mp)+'k'],['民用工廠',N.cCiv],['軍工廠',N.cMil+(N.lend?` +${N.lend} 租借`:'')],['造船廠',N.cDock],['師團',divs],['艦艇',ships],['飛機',fmt(AIR_KEYS.reduce((a,k)=>a+(N.stock[k]||0),0))],['步兵裝備',fmt(N.stock.inf)],['世界緊張度',Math.round(S.wt)+'%']];
+  const c=[['政治點數',Math.floor(N.pp||0)],['戰爭支持',pct(N.ws||0)],['穩定度',pct(N.stab||0)],['人力',fmt(N.mp)+'k'],['民用工廠',N.cCiv],['軍工廠',N.cMil+(lendOf(N)?` +${lendOf(N)} 外援`:'')],['造船廠',N.cDock],['師團',divs],['艦艇',ships],['飛機',fmt(AIR_KEYS.reduce((a,k)=>a+(N.stock[k]||0),0))],['步兵裝備',fmt(N.stock.inf)],['世界緊張度',Math.round(S.wt)+'%']];
   if(N.war.length)c.push(['交戰國',N.war.length]);
   $('chips').innerHTML=c.map(([a,b])=>`<div class="chip"><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
   $('date').textContent=dstr(S.day)}
@@ -321,10 +322,24 @@ function renderPane(force){if(!UI.started)return;renderTodo();if(!force&&documen
   const h=f();if(force||h!==UI._lastHtml){const st=$('pane').scrollTop;$('pane').innerHTML=h;$('pane').scrollTop=st;UI._lastHtml=h}
   // 外交分頁換了選取的國家:捲回上方的國家詳情
   if(UI.tab==='dip'&&UI.dipSel!==UI._dipShown){if(UI._dipShown!==undefined&&UI.dipSel)$('pane').scrollTo({top:0,behavior:'smooth'});UI._dipShown=UI.dipSel}}
+// 投降進度(測試版):四項來源 + 抗戰意志的來源,全部寫在畫面上
+function surrenderHTML(N){const si=surrenderInfo(N);const r=Math.min(1,si.total/si.thr);const col=r>=.8?'#e0664a':r>=.5?'#d9a441':'#8dbb72';
+  const row=(a,b,c)=>`<div class="row" style="padding:2px 0"><span class="grow small">${a}</span><span class="small mut">${b}</span><b class="small" style="width:44px;text-align:right">${c}</b></div>`;
+  const srcs=(N.spirits||[]).filter(s=>SPIRITS[s.id]&&SPIRITS[s.id].m.will).map(s=>{const x=SPIRITS[s.id].m.will*spiritLvEff(s);return `${SPIRITS[s.id].n} ${x>0?'+':''}${Math.round(x*100)}%`});
+  let h=`<h2>投降進度</h2><div class="row" style="border:0"><span class="grow"><b style="color:${col}">${Math.round(si.total)}</b> / 門檻 ${Math.round(si.thr)}</span></div>
+  <div style="height:8px;background:#2a2e27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${r*100}%;background:${col}"></div></div>
+  <p class="small mut" style="margin:6px 0">進度達到門檻就投降(所有國家同一套規則)。門檻 = 100 ×(1 + 抗戰意志)。</p>`;
+  h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,'+'+Math.round(si.parts.vp));
+  h+=row('首都失守',si.capLost?'是':'否','+'+Math.round(si.parts.cap));
+  h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${Math.round(si.army*100)}% × ${SURR_W.army}`,'+'+Math.round(si.parts.army));
+  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%`,'+'+Math.round(si.parts.pol));
+  h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`${si.will>=0?'+':''}${Math.round(si.will*100)}%`);
+  return h}
 function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   let h=`<div class="row" style="border:0;gap:12px">${flagHTML(S.player,'big')}<div class="grow"><b style="font:900 22px/1.1 'Noto Serif TC',serif">${esc(nm(S.player))}</b><div class="mut small">${esc(N.leader)} · ${IDEO[N.ideo]} · ${f?esc(f.n):'未加入陣營'}</div></div></div>`;
-  const st=[['勝利點',N.vp],['省份',N.provs],['民用工廠',N.cCiv],['軍工廠',N.cMil+(N.lend?`(另有租借 ${N.lend} 座)`:'')],['造船廠',N.cDock],['人力',fmt(N.mp)+'k(每月 +'+N.mpm+'k)'],['戰鬥機 / 其他飛機',fmt(N.stock.ftr)+' / '+fmt(N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp)],['研究槽',N.res.length+' / '+mods(N).slots],['破交損失',pct(N.raid)],['轟炸損失',pct(N.bombDmg)],['殲敵師團',N.stat.killDiv],['損失師團',N.stat.lostDiv]];
+  const st=[['勝利點',N.vp],['省份',N.provs],['民用工廠',N.cCiv],['軍工廠',N.cMil+(lendOf(N)?`(另有外援 ${lendOf(N)} 座)`:'')],['造船廠',N.cDock],['人力',fmt(N.mp)+'k(每月 +'+N.mpm+'k)'],['戰鬥機 / 其他飛機',fmt(N.stock.ftr)+' / '+fmt(N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp)],['研究槽',N.res.length+' / '+mods(N).slots],['破交損失',pct(N.raid)],['轟炸損失',pct(N.bombDmg)],['殲敵師團',N.stat.killDiv],['損失師團',N.stat.lostDiv]];
   h+=`<div class="grid2">${st.map(([a,b])=>`<div class="stat"><small>${a}</small><b>${b}</b></div>`).join('')}</div>`;
+  if(S.exp)h+=surrenderHTML(N);
   {const R=relations();const chips=(a,c)=>a.length?a.map(t=>`<button class="sm ghost" data-act="seldip" data-k="${t}" style="border-color:${c}">${flagHTML(t,'s')} ${esc(nm(t))}</button>`).join(''):'<span class="small mut">無</span>';
    h+=`<h2>敵我關係</h2><div class="small mut">點國名可到外交分頁查看;地圖下方的「敵我」模式會用顏色標出所有國家。</div>
    <div class="small" style="margin-top:6px;color:${REL.war[0]}"><b>交戰中</b></div><div class="btns">${chips(R.war,REL.war[0])}</div>
@@ -395,7 +410,7 @@ function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.pl
   let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`;
   if(!N.train.length)h+=`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px">目前沒有師團在訓練。在下方的師團範本旁按「訓練」就能增加部隊(需要人力與裝備)。</p>`;
   h+=paneTemplates(N);
-  N.train.forEach((t,i)=>{h+=`<div class="row"><span class="grow">${esc(tplStats(N,t.t).n)}<div class="small mut">${t.paid?`剩 ${t.days} 天`:'等待裝備或人力'}</div></span>${bar(t.paid?1-t.days/tplStats(N,t.t).days:0)}<button class="sm ghost" data-act="tdel" data-i="${i}" aria-label="取消">✕</button></div>`});
+  N.train.forEach((t,i)=>{h+=`<div class="row"><span class="grow">${esc(tplStats(N,t.t).n)}<div class="small mut">${t.paid?`剩 ${Math.ceil(t.days)} 天`:'等待裝備或人力'}</div></span>${bar(t.paid?1-t.days/tplStats(N,t.t).days:0)}<button class="sm ghost" data-act="tdel" data-i="${i}" aria-label="取消">✕</button></div>`});
   h+=paneArmies(N);
   h+=`<h2>部隊位置</h2><div class="btns"><button class="sm" data-act="selall">選取全部</button></div>`;
   const by={};for(const u of us){const k=u.sea?'sea':u.p;(by[k]=by[k]||[]).push(u)}
@@ -666,8 +681,8 @@ function decisionsHTML(N){const L=decList(N);let h=`<h2>決議</h2><p class="sma
 // 國家精神列表(實驗模式)
 function spiritsHTML(N){const L=N.spirits||[];let h='<h2>國家精神</h2>';if(!L.length)return h+'<p class="small mut">目前沒有國家精神。</p>';
   for(const s of L){const D=SPIRITS[s.id];if(!D)continue;
-    const fx=Object.entries(D.m).map(([k,v])=>{const x=v*(s.lv||1);const t=spiritEffectText(s.id,s.lv).split(',')[Object.keys(D.m).indexOf(k)];return `<span style="color:${spiritIsBad(k,x)?'#e8866a':'#8fcf6f'}">${esc(t)}</span>`}).join(' · ');
-    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(D.n)}</b>${s.lv&&s.lv!==1?` <span class="tag">×${s.lv}</span>`:''}${s.until?` <span class="small mut">剩 ${s.until-S.day} 天</span>`:''}<div class="small mut">${esc(D.d)}</div><div class="small">${fx}</div>${D.endTxt?`<div class="small mut">移除條件:${esc(D.endTxt)}</div>`:''}</span></div>`}
+    const lvE=spiritLvEff(s);const fx=Object.entries(D.m).map(([k,v])=>{const x=v*lvE;const t=spiritEffectText(s.id,lvE).split(',')[Object.keys(D.m).indexOf(k)];return `<span style="color:${spiritIsBad(k,x)?'#e8866a':'#8fcf6f'}">${esc(t)}</span>`}).join(' · ');
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(D.n)}</b>${lvE!==1?` <span class="tag">強度 ×${lvE}${s.tmp&&s.tmp.length?'(暫時加重,逐漸消退)':''}</span>`:''}${s.until?` <span class="small mut">剩 ${s.until-S.day} 天</span>`:''}<div class="small mut">${esc(D.d)}</div><div class="small">${fx}</div>${D.endTxt?`<div class="small mut">移除條件:${esc(D.endTxt)}</div>`:''}</span></div>`}
   return h}
 function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){el.hidden=true;return}const q=S.prov[p];
   const us=S.units.filter(u=>u.p===p&&!u.sea);const tags=[...new Set(us.map(u=>u.tag))];

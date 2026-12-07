@@ -1,0 +1,171 @@
+// 中華民國新版國策(實驗模式)。設計稿:docs/國策設計稿-中華民國.md。數值暫定。
+'use strict';
+// ---------- 國家精神 ----------
+Object.assign(SPIRITS,{
+  chi_tutelage:{n:'訓政',d:'國民黨以黨領政,集中權力推動建設。',m:{ppg:.2,stab:.05}},
+  chi_unitedfront:{n:'國共合作',d:'國共兩黨暫時放下內戰,共同抗日。',m:{will:.1}},
+  chi_survival:{n:'中華民族存亡之際',d:'全國上下決心抗戰到底。',m:{will:.3}},
+  chi_chongqing:{n:'戰時首都重慶',d:'政府遷往四川,依託大後方長期抗戰。',m:{will:.1,stab:.05}},
+  chi_army_first:{n:'陸軍優先',d:'有限的資源集中在陸軍。',m:{res_inf:.1,trainSpd:.1}},
+  chi_air_first:{n:'空軍優先',d:'以空軍彌補陸軍裝備的不足。',m:{res_air:.15,air:.05}},
+  chi_fort_first:{n:'江防與要塞',d:'沿長江與海岸構築工事,以陣地消耗敵軍。',m:{cons:.1,fortDef:.1}},
+  chi_guerrilla:{n:'游擊戰',d:'在敵後襲擾,伺機收復失地。',m:{retake:.05}},
+  chi_yumen:{n:'玉門油田',d:'西北的油田開始出油。',m:{add_oil:5}},
+  chi_burma:{n:'滇緬公路',d:'經由緬甸運入的援華物資。',m:{lend:3},
+    end:N=>{const p=provByCity('仰光');return p>=0&&atWar(N.tag,S.prov[p].c)},endTxt:'仰光被敵方控制,滇緬公路中斷'},
+  chi_hump:{n:'駝峰航線',d:'越過喜馬拉雅山的空運補給線。',m:{lend:2}},
+  chi_sov_aid:{n:'蘇聯援助',d:'蘇聯提供的飛機、火砲與顧問。',m:{lend:3},
+    end:()=>atWar('SOV','GER')||atWar('SOV','JAP')||allied('SOV','JAP'),endTxt:'蘇聯自顧不暇,援助停止'},
+  chi_us_aid:{n:'美國援助',d:'美國的貸款與物資。',m:{lend:3}},
+  chi_lendlease:{n:'租借法案',d:'美國以租借方式大量提供物資。',m:{lend:5}},
+  chi_reloc:{n:'工廠搬遷中',d:'內遷的工廠還在重新安裝機器。',m:{milOut:-1}},
+  chi_integ:{n:'地方軍整合期',d:'剛併入的工廠與部隊還在整合,產能逐步恢復。',m:{milOut:-.5}},
+  chi_encircle:{n:'圍剿',d:'集中兵力圍剿共軍。',m:{allAtk:.1}},
+});
+
+// ---------- 條件 ----------
+const C_XIAN_U={f:()=>!!S.fired.xianUnite,t:'西安事變中選擇「停止內戰、聯合抗日」'};
+const C_XIAN_F={f:()=>!!S.fired.xianFight,t:'西安事變中選擇「繼續剿共」'};
+const C_WAR_JAP=CND.atWarWith('JAP');
+const cWarDays=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
+const cEnemyCtrl=(N,city)=>{const p=provByCity(city);return p>=0&&atWar(N.tag,S.prov[p].c)};
+const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天'};
+const C_GER_OK={f:()=>alive('GER')&&!(N_('GER').focus&&N_('GER').focus.done.includes('ger_japan'))&&!S.fired.anticomOK,t:'德國存在,且沒有走「親日路線」'};
+const C_AID={f:N=>['chi_sov_aid','chi_us_aid','chi_lendlease'].some(id=>hasSpirit(N,id)),t:'有蘇聯或美國的援助'};
+const C_HUMP={f:N=>!hasSpirit(N,'chi_burma')&&(allied(N.tag,'USA')),t:'滇緬公路已中斷,且與美國同陣營'};
+const C_EXPED={f:N=>allied(N.tag,'ENG')&&atWar('JAP','ENG'),t:'與英國同陣營,且日本與英國交戰中'};
+const C_INTEG={f:N=>(N.integrated||0)>=2,t:'已整編 2 個以上的地方軍'};
+// 沿海與大後方:先選的一個不受限制;另一個要等很後面的條件
+const chiCoastProv=N=>{const L=[];for(let i=0;i<NL;i++)if(P[i].tag==='CHI'&&P[i].s.length)L.push(i);return L};
+const C_INLAND={f:N=>{if(!(N.focus&&N.focus.done.includes('chi_coast')))return true;const lost=chiCoastProv(N).filter(i=>S.prov[i].c!==N.tag&&!allied(N.tag,S.prov[i].c)).length;return lost>=3||cWarDays(N.tag,'JAP')>=365},
+  t:'若已選「沿海工業區」:沿海失去 3 個省份以上,或與日本交戰滿 365 天'};
+const C_COAST={f:N=>{if(!(N.focus&&N.focus.done.includes('chi_inland')))return true;if(atWar(N.tag,'JAP'))return false;
+  const cs=chiCoastProv(N);for(let i=0;i<NL;i++){if(!atWar(N.tag,S.prov[i].c))continue;for(const c of cs)if(km(i,c)<500)return false}return true},
+  t:'若已選「大後方建設」:沒有與日本交戰,且沿海 500 公里內沒有敵軍'};
+
+// ---------- 特殊效果 ----------
+// 在指定的省份清單裡建工廠(依勝利點排序,工廠格不夠時擴充)
+function chiBuildIn(N,L,k,n){L=L.filter(i=>S.prov[i].c===N.tag&&S.prov[i].o===N.tag).sort((a,b)=>PV[b]-PV[a]);if(!L.length)return 0;let left=n,j=0;
+  while(left>0&&j<n*4){const q=S.prov[L[j%L.length]];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++;left--;j++}refreshAll();return n-left}
+// 大後方:四川、雲南、貴州一帶
+const chiInlandProv=N=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].lon>=97&&P[i].lon<=110&&P[i].lat>=21&&P[i].lat<=33)L.push(i);return L};
+// 工廠內遷:距離敵軍 300 公里內的工廠(最多 6 座,軍工優先)搬到大後方;搬遷的軍工廠 60 天停工
+function chiRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i].c))en.push(i);
+  const dmin=i=>{let d=1e9;for(const e of en){const x=km(i,e);if(x<d)d=x}return d};
+  const src=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||q.o!==N.tag||!(q.mil+q.civ))continue;const d=dmin(i);if(d<300)src.push([i,d])}
+  src.sort((a,b)=>a[1]-b[1]);const dst=chiInlandProv(N).filter(i=>!src.some(s=>s[0]===i)).sort((a,b)=>PV[b]-PV[a]);
+  if(!dst.length||!src.length){if(N.tag===S.player)log('工廠內遷:前線附近沒有需要搬遷的工廠,或大後方已不在控制之下。','warn');return}
+  let left=6,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
+  refreshAll();if(mil)addSpirit(N,'chi_reloc',60,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  if(N.tag===S.player)log(`工廠內遷:${mil} 座軍工廠、${civ} 座民用工廠搬到大後方${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
+// 遷都重慶
+function chiMoveCapital(N){const p=provByCity('重慶');if(p>=0&&S.prov[p].c===N.tag&&N.capital!==p){N.capital=p;S.dirtyMap=true;if(N.tag===S.player)log('國民政府遷都重慶。','big')}}
+// 沿江、沿海要塞
+function chiRiverForts(N){let n=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||q.o!==N.tag)continue;const yz=P[i].lat>=28&&P[i].lat<=33&&P[i].lon>=104&&P[i].lon<=122;
+  if(yz||P[i].s.length){q.fort=Math.min(3,(q.fort||0)+2);n++}}if(N.tag===S.player)log(`長江要塞線:${n} 個沿江、沿海省份的要塞等級 +2。`,'good')}
+
+// ---------- 整編地方軍(設計決定第 2 條) ----------
+// 電腦軍閥是否接受:國民政府穩定、戰況不差較願意;自己快撐不住較願意;共產黨與非共產黨之間幾乎不接受
+function warlordScore(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0))*.5;
+  if((T.ideo==='com')!==(C.ideo==='com'))s-=.6;
+  const tl=T.vpLost/Math.max(1,T.vpOwn);if(tl>=.3)s+=.3;else if(T.war.length&&tl>0)s+=.15;
+  if(S.exp&&C.war.length){const si=surrenderInfo(C);if(si.total/si.thr>.6)s-=.2}
+  const dv=t=>S.units.filter(u=>u.tag===t).length;if(dv(C.tag)>=3*Math.max(1,dv(T.tag)))s+=.1;
+  return s}
+function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ok=warlordScore(C,T)>=.5;
+  ask(t,'國民政府的邀請',`${nm(C.tag)}邀請你併入國民政府:領土、部隊與工廠都將歸中央指揮。要接受嗎?`,
+    [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`,'warn')}]],ok?0:1,C.tag)}
+// 併入:只併入未被佔領的地盤(被佔領的省份歸屬改變,控制權不變);穩定度一次下降 5~10%;
+// 「派系林立」暫時加重 20%(180 天消退);併入的軍工廠 180 天內從 50% 恢復到 100%
+function integrateWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;refreshAll();const size=T.provs/Math.max(1,C.provs),gm=T.cMil;
+  annex(C.tag,t,`${nm(t)}併入國民政府。`);refreshAll();
+  FX.stab(C,-Math.min(.1,.05+.05*Math.min(1,size*4)));bumpSpirit(C,'chi_faction',.2,180);
+  if(gm>0)bumpSpirit(C,'chi_integ',+(gm/Math.max(1,C.cMil)).toFixed(3),180);
+  C.integrated=(C.integrated||0)+1;log(`${nm(t)}併入國民政府(領土、部隊、工廠歸中央;部隊磨合與工廠整合需要 180 天)。`,'big')}
+
+// ---------- 國策 ----------
+const LH=(id,d)=>['spiritLv',id,d];
+FOCUS2.CHI=()=>[
+  // 政治
+  {id:'chi_newlife',n:'新生活運動',branch:'pol',tier:'s',x:0,y:0,ai:1,d:'提倡禮義廉恥,整頓社會風氣。',fx:[['stab',.05],['pp',50]]},
+  {id:'chi_tutelage',n:'訓政體制',branch:'pol',tier:'m',x:0,y:1,req:['chi_newlife'],ai:5,d:'以黨領政,集中權力推動國家建設。',fx:[['spirit','chi_tutelage']]},
+  {id:'chi_warlords',n:'整編地方軍',branch:'dip',tier:'m',x:0,y:2,req:['chi_tutelage'],ai:12,d:'邀請各地軍系接受中央的指揮。',
+    fx:[['decision','chi_invite','解鎖決議「邀請○○加入國民政府」(山西、桂系、雲南、西北三馬、中共各一):對方以事件決定是否接受']]},
+  {id:'chi_unify',n:'軍政統一',branch:'dip',tier:'l',x:0,y:3,req:['chi_warlords'],avail:C_INTEG,ai:25,d:'軍令、政令統一於中央。',fx:[LH('chi_faction',-.3),['stab',.05]]},
+  {id:'chi_kmtccp',n:'第二次國共合作',branch:'pol',tier:'m',x:1,y:0,avail:C_XIAN_U,excl:['chi_anticom'],bypass:CND.gone('PRC'),ai:11,d:'停止內戰,國共兩黨共同抗日。',
+    fx:[['spirit','chi_unitedfront'],['event','kmt_ccp','事件:中共決定是否加入統一戰線']]},
+  {id:'chi_anticom',n:'攘外必先安內',branch:'pol',tier:'m',x:2,y:0,avail:C_XIAN_F,excl:['chi_kmtccp'],bypass:CND.gone('PRC'),hist:false,d:'先消滅共軍,再全力對外。',
+    fx:[['claim','PRC'],['decision','chi_encircle','解鎖決議「圍剿」:對中共宣戰,90 天內攻擊 +10%']]},
+  {id:'chi_survival',n:'中華民族存亡之際',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'全國動員,抗戰到底。',
+    fx:[['spirit','chi_survival'],['ws',.15],['decision','chi_conscript','解鎖決議「徵召壯丁」']]},
+  {id:'chi_council',n:'國民參政會',branch:'pol',tier:'m',x:1.5,y:2,req:['chi_survival'],ai:21,d:'各黨派參與國政,凝聚共識。',fx:[['stab',.08]]},
+  {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,ai:17,d:'政府遷往四川,長期抗戰。',
+    fx:[['fn','遷都重慶(重慶仍在我方控制時)',chiMoveCapital],['spirit','chi_chongqing']]},
+  {id:'chi_cairo',n:'開羅會議',branch:'pol',tier:'s',x:2,y:4,req:['chi_cq'],avail:CND.any(CND.allied('ENG'),CND.allied('USA')),ai:29,d:'與盟國領袖共商戰後安排。',fx:[['ws',.1],['stab',.1],['pp',100]]},
+  // 工業
+  {id:'chi_nrc',n:'資源委員會',branch:'ind',tier:'m',x:4,y:0,ai:3,d:'統籌重工業與礦產的開發。',fx:[['build','civ',2],LH('chi_heavy',-.25)]},
+  {id:'chi_steel',n:'中央鋼鐵廠',branch:'ind',tier:'m',x:3,y:1,req:['chi_nrc'],ai:8,d:'建立自己的鋼鐵工業。',fx:[['tech','steel1'],LH('chi_heavy',-.25)]},
+  {id:'chi_arsenal',n:'兵工署擴建',branch:'ind',tier:'m',x:5,y:1,req:['chi_nrc'],ai:7,d:'擴建各地兵工廠。',fx:[['build','mil',2],LH('chi_heavy',-.25)]},
+  {id:'chi_coast',n:'沿海工業區',branch:'ind',tier:'l',x:3,y:2,reqAny:['chi_steel','chi_arsenal'],avail:C_COAST,hist:false,d:'在交通便利的沿海地區集中建設,見效快,但離日本很近。',
+    fx:[['fn','沿海省份 民用工廠 +3、軍工廠 +2',N=>{const L=chiCoastProv(N);chiBuildIn(N,L,'civ',3);chiBuildIn(N,L,'mil',2)}]]},
+  {id:'chi_inland',n:'大後方建設',branch:'ind',tier:'l',x:5,y:2,reqAny:['chi_steel','chi_arsenal'],avail:C_INLAND,ai:10,d:'在四川、雲南、貴州建設工業,遠離戰火。',
+    fx:[['fn','四川、雲南、貴州一帶 民用工廠 +2、軍工廠 +1',N=>{const L=chiInlandProv(N);chiBuildIn(N,L,'civ',2);chiBuildIn(N,L,'mil',1)}],LH('chi_heavy',-.25)]},
+  {id:'chi_yumen',n:'玉門油田',branch:'ind',tier:'m',x:4,y:3,req:['chi_inland'],ai:18,d:'開發西北的油田。',fx:[['spirit','chi_yumen']]},
+  {id:'chi_reloc',n:'工廠內遷',branch:'ind',tier:'m',x:5,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:14,d:'把沿海與前線的工廠拆遷到大後方。',
+    fx:[['fn','距離敵軍 300 公里內的工廠(最多 6 座,軍工優先)搬到大後方;搬遷的軍工廠停工 60 天',chiRelocate]]},
+  {id:'chi_burma',n:'滇緬公路',branch:'ind',tier:'m',x:6,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:19,d:'修築經緬甸通往海外的運輸線。',fx:[['spirit','chi_burma']]},
+  {id:'chi_hump',n:'駝峰航線',branch:'ind',tier:'s',x:6,y:4,req:['chi_burma'],avail:C_HUMP,ai:28,d:'以空運越過喜馬拉雅山。',fx:[['spirit','chi_hump']]},
+  // 軍事:先選主力
+  {id:'chi_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['chi_air','chi_fort'],ai:4,d:'有限的資源集中在陸軍。',fx:[['spirit','chi_army_first'],['main','army']]},
+  {id:'chi_air',n:'空軍優先',branch:'mil',tier:'s',x:8,y:0,excl:['chi_army','chi_fort'],hist:false,d:'以空軍彌補陸軍裝備的不足。',fx:[['spirit','chi_air_first'],['main','air']]},
+  {id:'chi_fort',n:'江防與要塞',branch:'mil',tier:'s',x:9,y:0,excl:['chi_army','chi_air'],hist:false,d:'沿長江與海岸構築工事。',fx:[['spirit','chi_fort_first'],['main','fort']]},
+  {id:'chi_gerdiv',n:'德式師整編',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:6,d:'按德國顧問的建議整編中央軍。',
+    fx:[['fn','步兵師 +3(有德國軍事顧問團時 +5)',N=>FX.div(N,hasSpirit(N,'ger_advisors')?5:3)],LH('chi_faction',-.2)]},
+  {id:'chi_reorg',n:'整軍計畫',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['chi_gerdiv'],ai:9,d:'統一編制、訓練與補給。',fx:[['div',4],LH('chi_faction',-.2)]},
+  {id:'chi_guerrilla',n:'游擊戰',branch:'mil',line:'army',tier:'m',x:7,y:3,req:['chi_reorg'],avail:C_WAR_JAP,ai:20,d:'在敵後建立根據地。',
+    fx:[['fn','日本佔領區的抵抗 +30%',N=>FX.resist(N.tag,.3)],['spirit','chi_guerrilla']]},
+  {id:'chi_exped',n:'中國遠征軍',branch:'mil',line:'army',tier:'m',x:8,y:3,req:['chi_reorg'],avail:C_EXPED,ai:27,d:'出兵緬甸,與盟軍並肩作戰。',fx:[['div',3],['tech','mtn1']]},
+  {id:'chi_aviation',n:'中央航校',branch:'mil',line:'air',tier:'m',x:8,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:23,d:'培養自己的飛行員。',fx:[['stock','ftr',80],['rboost','air',.5]]},
+  {id:'chi_volair',n:'志願航空隊',branch:'mil',line:'air',tier:'s',x:8,y:2,req:['chi_aviation'],avail:C_AID,ai:24,d:'外國志願飛行員來華參戰。',fx:[['stock','ftr',150]]},
+  {id:'chi_yangtze',n:'長江要塞線',branch:'mil',line:'fort',tier:'m',x:9,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:30,d:'沿長江與海岸構築要塞。',
+    fx:[['fn','長江沿岸與沿海省份的要塞等級 +2(最高 3)',chiRiverForts]]},
+  // 外交
+  {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,avail:C_GER_OK,ai:2,d:'以鎢砂交換德國的軍火與顧問。',
+    fx:[['spirit','ger_advisors'],['tech','art2']]},
+  {id:'chi_sov',n:'中蘇互不侵犯條約',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:15,d:'換取蘇聯的軍事援助。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
+  {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'爭取國際同情。',fx:[['ws',.1],['pp',50]]},
+  {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:{f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天'},ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
+  {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助。',fx:[['spirit','chi_lendlease']]},
+];
+
+// ---------- 決議 ----------
+Object.assign(DECISIONS,{
+  chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,d:'對方以事件決定是否接受。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。',
+    cat:'pol',cost:50,cd:180,targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)),
+    fx:t=>[['fn',`事件:${nm(t)}決定是否接受`,N=>inviteWarlord(N,t)]],ai:(N,t)=>t!=='PRC'&&warlordScore(N,N_(t))>=.5},
+  chi_encircle:{n:'圍剿',d:'對中共宣戰,集中兵力圍剿。',cat:'war',cost:50,once:true,
+    vis:CND.alive('PRC'),avail:CND.all(CND.alive('PRC'),CND.not(CND.atWarWith('PRC'))),
+    fx:[['fn','對中共宣戰',N=>declareWar(N.tag,'PRC')],['spirit','chi_encircle',90]]},
+  chi_conscript:{n:'徵召壯丁',d:'擴大徵兵,補充前線兵力。',cat:'war',cost:30,cd:180,
+    fx:[['fn','人力 +3 個月的徵兵量',N=>{N.mp+=N.mpm*3}],['stab',-.03]],ai:N=>N.mp<N.mpm*2},
+});
+
+// ---------- 事件 ----------
+Object.assign(EVX,{
+  // 西安事變:改成中華民國的選擇
+  xian:{early:[1936,12,12],run(){
+    const form=()=>{if(!S.fac.CN)S.fac.CN={n:'中國統一戰線',leader:'CHI',m:[],c:'#5a7fc0'};const go=t=>{if(alive(t)&&!N_(t).fac)joinFaction(t,'CN')};go('CHI');
+      for(const t of['SHX','GXC','YUN','XSM'])if(alive(t)&&!N_(t).fac)ask(t,'西安事變','國民政府號召各地軍系組成統一戰線、一致抗日。要加入嗎?',[['加入統一戰線',()=>go(t)],['保持獨立',()=>{}]],0)};
+    ask('CHI','西安事變','張學良、楊虎城在西安扣押蔣中正,要求停止剿共、一致抗日。要怎麼回應?',[
+      ['停止內戰、聯合抗日',()=>{S.fired.xianUnite=true;form();log('西安事變和平落幕:國民政府停止剿共,號召組成抗日統一戰線。','big')}],
+      ['繼續剿共',()=>{S.fired.xianFight=true;form();log('西安事變後,國民政府決定繼續剿共。','big')}]],0)}},
+  kmt_ccp:{byFocus:true,lapse:()=>!alive('PRC')||!alive('CHI')},
+  nanjing:{early:[1937,1,1],trig:()=>{const C=N_('CHI');return C&&C.alive&&cEnemyCtrl(C,'南京')},lapse:()=>!alive('CHI')},
+});
+EXP_EVENTS.push(
+  {id:'kmt_ccp',cond:()=>alive('PRC')&&alive('CHI')&&!atWar('CHI','PRC'),run(){
+    ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
+  {id:'nanjing',cond:()=>alive('CHI'),run(){const C=N_('CHI');const w=mods(C).will||0;
+    if(w>=.3){FX.ws(C,.05);notify('南京失守','首都南京淪陷。舉國悲憤,抗戰意志反而更加堅定(戰爭支持 +5%)。')}
+    else{FX.stab(C,-.1);notify('南京失守','首都南京淪陷,政府威信重挫(穩定度 −10%)。')}}},
+);

@@ -147,7 +147,9 @@ function refreshAll(){
   S.dirtyMap=true;
 }
 function lineFactories(N){return N.lines.reduce((a,l)=>a+l.f,0)}
-function availMil(N){return N.cMil+N.lend}
+// 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
+function lendOf(N){return N.lend+(S.exp?Math.round(mods(N).lend||0):0)}
+function availMil(N){return N.cMil+lendOf(N)}
 // 可用於建造的民用工廠數(扣除貿易、消費品,受穩定度影響)
 function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N))}
 // 沒有分配到建造項目的民用工廠(每個項目最多 10 座)
@@ -179,7 +181,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   // 訓練
   for(const t of N.train){
     if(!t.paid){const tp=tplStats(N,t.t);if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1);t.paid=true}else continue}
-    t.days--;if(t.days<=0){const p=deployProv(N);if(p>=0){addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
+    t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
   N.train=N.train.filter(t=>!t.done);
   // 研究
   for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player)log(`研究完成:${TECH[r.id].n}`,'good');if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
@@ -238,8 +240,9 @@ const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org);
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
   v*=attack?m.allAtk:m.allDef;
-  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1}
+  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1}
   if(!inSupply(u))v*=.55;
+  if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
   if((PT[E]==='mountain'||PT[E]==='hills')&&has(N,'mtn1'))v*=1.15;
   if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
   if(attack)v*=wxAtk(E);if(u.type==='arm')v*=fuelMult(N);
@@ -281,7 +284,7 @@ function step(){
   if(S.day%5===0)resTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));
-  if(S.exp)for(let i=0;i<NS.length;i++){const N=NS[i];spiritDay(N);if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}
+  if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];spiritDay(N);if(!N.war.length)N._lw0=N.stat.lostDiv;if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
   for(let i=0;i<NS.length;i++){const N=NS[i];focusDay(N);if(N.ai&&(S.day+i)%5===0)aiFocus(N)}
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
@@ -464,11 +467,26 @@ function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some
   return S.wt>70&&N.ideo==='dem'&&L.ideo==='dem'}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
 function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();
+  if(S.exp){const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(t);return}
   const capLost=S.prov[N.capital].c!==t&&!allied(t,S.prov[N.capital].c);const ratio=N.vpLost/Math.max(1,N.vpOwn);
   const big=t==='SOV'||t==='CHI';const sb=N.stab!=null&&N.stab<.5&&t!=='CHI'?(.5-N.stab)*.3:0;
   // 中國:首都失守後遷都內陸繼續抗戰,只有幾乎全境淪陷才投降
   if(t==='CHI'){if(ratio>=.96||N.provs===0)capitulate(t);return}
   if((capLost&&ratio>=(t==='CHI'?.9:big?.72:t==='FRA'?.25:.5)-sb)||ratio>=(t==='CHI'?.96:big?.9:.8)-sb||N.provs===0)capitulate(t)}
+// ---------- 投降進度與抗戰意志(測試版,所有國家同一套規則) ----------
+// 進度 = 失去勝利點比例×90 + 首都失守 20 + 這場戰爭被殲滅的師團比例×30 + 穩定度低於 50% 時每少 1% 加 0.5(最多 25)
+// 門檻 = 100 ×(1 + 抗戰意志);抗戰意志平常為 0,只來自國家精神(國策、事件給予)
+const SURR_W={vp:90,cap:20,army:30,pol:25};
+function surrenderInfo(N){const vp=N.vpLost/Math.max(1,N.vpOwn);
+  const capOf=p=>p!=null&&S.prov[p]&&S.prov[p].c!==N.tag&&!allied(N.tag,S.prov[p].c);const capLost=capOf(N.capital)||capOf(N.cap0);
+  const dead=Math.max(0,N.stat.lostDiv-(N._lw0||0)),cur=S.units.filter(u=>u.tag===N.tag).length,army=dead/Math.max(1,dead+cur);
+  const st=N.stab!=null?N.stab:.5;
+  const parts={vp:vp*SURR_W.vp,cap:capLost?SURR_W.cap:0,army:army*SURR_W.army,pol:Math.min(SURR_W.pol,Math.max(0,.5-st)*50)};
+  const will=mods(N).will||0;const total=parts.vp+parts.cap+parts.army+parts.pol;
+  return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost}}
+// 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
+function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
+  for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length)continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
 function capitulate(t){const N=N_(t);if(!N.alive)return;returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];

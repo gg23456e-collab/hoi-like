@@ -11,6 +11,9 @@
 //   winter         嚴冬懲罰減輕的比例(.5 = 懲罰減半)
 //   focusSpd       國策完成速度加減
 //   noDeclare      不能主動宣戰
+//   will           抗戰意志(提高投降門檻,見 game.js surrenderInfo)
+//   trainSpd       師團訓練速度
+//   fortDef        要塞的防禦加成倍率
 // end:自動移除的條件(每天檢查);數值都是暫定,之後統一調整
 const SPIRITS={
   purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
@@ -32,7 +35,7 @@ const SPIRITS={
 const START_SPIRITS={SOV:['purge','winter_exp'],FIN:['winter_exp'],FRA:['fra_weary'],CHI:['chi_heavy','chi_faction'],USA:['usa_iso'],ENG:['eng_appease'],JAP:['jap_rivalry'],ITA:['ita_unready']};
 const SPIRIT_KEYS={allAtk:'攻擊',allDef:'防禦',infAD:'步兵攻防',armAD:'裝甲攻防',org:'組織恢復',prodCap:'生產效率上限',cons:'建造速度',res:'研究速度',air:'空軍品質',nav:'艦艇火力',
   ppg:'政治點數(每日)',mpm:'每月人力',ws:'戰爭支持',stab:'穩定度',qual:'部隊素質',milOut:'軍工產出',heavyCost:'重裝備生產成本',res_ind:'工業研究',res_inf:'步兵研究',res_arm:'裝甲研究',
-  res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰'};
+  res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰',will:'抗戰意志',lend:'外援(軍工廠)',retake:'收復本國領土時攻擊',trainSpd:'訓練速度',fortDef:'要塞防禦'};
 // 數值越大越不利的鍵
 const SPIRIT_BAD={heavyCost:1,noDeclare:1,impCost:1,consumer:1};
 
@@ -45,16 +48,22 @@ function removeSpirit(N,id,why){if(!hasSpirit(N,id))return;N.spirits=N.spirits.f
   if(N.tag===S.player)log(`國家精神「${SPIRITS[id].n}」已移除${why?'('+why+')':''}。`,'good')}
 function setSpiritLv(N,id,lv){const s=N.spirits&&N.spirits.find(x=>x.id===id);if(!s)return;s.lv=Math.max(0,lv);N._m=null;if(s.lv<=0)removeSpirit(N,id)}
 // 併入 mods():加總各精神的修正
-function spiritMods(N,m){if(!N.spirits)return;for(const s of N.spirits){const D=SPIRITS[s.id];if(!D)continue;for(const[k,v]of Object.entries(D.m))m[k]=(m[k]||0)+v*(s.lv||1)}}
+function spiritMods(N,m){if(!N.spirits)return;for(const s of N.spirits){const D=SPIRITS[s.id];if(!D)continue;const lv=spiritLvEff(s);for(const[k,v]of Object.entries(D.m))m[k]=(m[k]||0)+v*lv}}
+// 實際強度 = 基本強度 + 暫時加重(隨時間線性消退)
+function spiritLvEff(s){let lv=s.lv==null?1:s.lv;for(const b of s.tmp||[])lv+=b.a*Math.max(0,1-(S.day-b.t0)/b.d);return +lv.toFixed(3)}
+// 暫時加重:amt 在 days 天內逐步消退到 0(例如整編軍閥讓「派系林立」暫時加重)。精神不存在時以基本強度 0 建立。
+function bumpSpirit(N,id,amt,days){if(!SPIRITS[id])return;N.spirits=N.spirits||[];let s=N.spirits.find(x=>x.id===id);if(!s){s={id,until:0,lv:0};N.spirits.push(s)}
+  (s.tmp=s.tmp||[]).push({a:amt,t0:S.day,d:days});N._m=null}
 // 每天:期限到或條件達成就移除
 function spiritDay(N){if(!N.spirits||!N.spirits.length)return;for(const s of N.spirits.slice()){const D=SPIRITS[s.id];
+  if(s.tmp){s.tmp=s.tmp.filter(b=>S.day-b.t0<b.d);N._m=null;if(!s.tmp.length){delete s.tmp;if(s.lv===0){removeSpirit(N,s.id,'整合完成');continue}}}
   if(s.until&&S.day>=s.until)removeSpirit(N,s.id,'期限已到');else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt)}}
-function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];for(const id of START_SPIRITS[N.tag]||[])N.spirits.push({id,until:0,lv:1});N._m=null}}
+function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.cap0=N.capital;N._lw0=0;for(const id of START_SPIRITS[N.tag]||[])N.spirits.push({id,until:0,lv:1});N._m=null}}
 // 與大國交戰的天數(取最長的一場)
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}
 // 效果說明文字
 function spiritEffectText(id,lv){const D=SPIRITS[id];if(!D)return '';return Object.entries(D.m).map(([k,v])=>{const x=v*(lv||1);
-  if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter'||k==='resPen')return `${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;if(k.startsWith('add_'))return `${SPIRIT_KEYS[k]} +${x}`;
+  if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter'||k==='resPen')return `${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;if(k.startsWith('add_')||k==='lend')return `${SPIRIT_KEYS[k]} +${+x.toFixed(1)}`;
   if(k==='ppg')return `${SPIRIT_KEYS[k]} ${x>0?'+':''}${x.toFixed(1)}`;
   return `${SPIRIT_KEYS[k]||k} ${x>0?'+':''}${Math.round(x*100)}%`}).join(',')}
 function spiritIsBad(k,v){return SPIRIT_BAD[k]?v>0:(k==='winter'||k==='resPen')?false:v<0}

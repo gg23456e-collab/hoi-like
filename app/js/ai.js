@@ -273,7 +273,7 @@ function runEvents(){S.firedD=S.firedD||{};for(const ev of EVENTS.concat(PEOPLE_
     const X=S.exp&&(EVX[ev.id]||ev.x);if(X){runEventX(ev,X);continue}
     if(S.day<dayOf(...ev.d))continue;S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;continue}if(ev.cond()){S.firedD[ev.id]=S.day;ev.run()}else S.firedD[ev.id]=-1}
   // 租借法案
-  const d=dateOf(S.day);if(d.d===1&&alive('CHI')&&atWar('CHI','JAP')&&!N_('CHI')._aid){N_('CHI')._aid=1;N_('CHI').lend+=8;if(allied(S.player,'CHI'))log('蘇聯與美國開始援助中國抗戰(軍工產能增加)。','good')}
+  const d=dateOf(S.day);if(d.d===1&&!S.exp&&alive('CHI')&&atWar('CHI','JAP')&&!N_('CHI')._aid){N_('CHI')._aid=1;N_('CHI').lend+=8;if(allied(S.player,'CHI'))log('蘇聯與美國開始援助中國抗戰(軍工產能增加)。','good')}
   if(d.d===1&&S.day>=dayOf(1941,3,11)){for(const t of['ENG','SOV'])if(alive(t)&&atWar(t,'GER')&&!N_(t)._lendBase){N_(t)._lendBase=1;N_(t).lend+=t==='ENG'?6:8;if(t===S.player||allied(S.player,t))log(`租借法案:${nm(t)}獲得美國援助。`,'good')}}}
 // ---------- 實驗模式:條件觸發的歷史事件 ----------
 // ev.x = {early:[年,月,日] 最早日期, trig:(mo)=>bool 觸發門檻(mo=過了最早日期幾個月,用來逐步放寬),
