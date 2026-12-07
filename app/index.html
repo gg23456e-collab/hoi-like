@@ -54,6 +54,11 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 #zoomb button{width:32px;height:32px;padding:0;font-size:18px}
 #pinfo{position:absolute;left:10px;top:10px;width:300px;background:rgba(22,26,20,.95);border:1px solid var(--line);border-radius:8px;padding:10px 12px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
 #pinfo[hidden],#selbar[hidden]{display:none}
+#pausebadge{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:rgba(120,40,28,.92);color:#fbe9d8;border:1px solid #d07a5c;border-radius:6px;padding:4px 14px;font-size:14px;font-weight:700;letter-spacing:.05em;pointer-events:none}
+#pausebadge[hidden],#todo[hidden]{display:none}
+#todo{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;max-width:260px}
+#todo button{background:rgba(70,56,24,.94);border:1px solid #c9a24e;color:#f3e3b8;font-size:12px;text-align:right}
+#todo button::before{content:'! ';color:#f0c060;font-weight:700}
 #pinfo h3{margin:0 0 4px;font:700 17px/1.2 "Noto Serif TC",serif;display:flex;justify-content:space-between;gap:8px}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:13px}
 .kv span:nth-child(odd){color:var(--mute)}
@@ -84,7 +89,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .log{font-size:12px;padding:3px 0;border-bottom:1px solid #262b22}
 .log .d{color:var(--mute);margin-right:6px;white-space:nowrap}
 .log.big{color:#f3d9a8}.log.good{color:#b5d69d}.log.bad{color:#f09a83}.log.warn{color:#e8c27a}
-#toasts{position:fixed;top:64px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:50;pointer-events:none;width:min(520px,90vw)}
+#toasts{position:fixed;top:96px;left:calc((100% - 384px)/2);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:50;pointer-events:none;width:min(460px,60vw)}
 .toast{background:rgba(20,24,18,.96);border:1px solid var(--line);border-left:4px solid var(--warn);padding:7px 12px;border-radius:6px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5);animation:tin .25s ease-out}
 .toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--red)}.toast.big{border-left-color:#e6c98a}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
@@ -134,7 +139,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 .tech.alt{border-style:dashed;border-color:#8a6fb0}
 .tsvg{position:absolute;inset:0;pointer-events:none;z-index:1}
 .kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px}
-@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}#side{position:fixed;right:0;top:auto;bottom:0;height:45vh;width:100%;z-index:6}#pinfo{width:240px}}
+@media (max-width:900px){main{grid-template-columns:minmax(0,1fr)}#side{position:fixed;right:0;top:auto;bottom:0;height:45vh;width:100%;z-index:6}#pinfo{width:240px}#toasts{left:50%}}
 </style>
 </head>
 <body>
@@ -156,6 +161,8 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
       <canvas id="map"></canvas>
       <div id="pinfo" hidden></div>
       <div id="selbar" hidden></div>
+      <div id="pausebadge" hidden>❚❚ 已暫停 · 空白鍵繼續</div>
+      <div id="todo" hidden></div>
       <div id="modes"></div>
       <div id="zoomb"><button id="zin" aria-label="放大">+</button><button id="zout" aria-label="縮小">−</button></div>
       <div id="start">

@@ -142,6 +142,10 @@ function refreshAll(){
 }
 function lineFactories(N){return N.lines.reduce((a,l)=>a+l.f,0)}
 function availMil(N){return N.cMil+N.lend}
+// 可用於建造的民用工廠數(扣除貿易、消費品,受穩定度影響)
+function consCiv(N){return Math.floor((N.cCiv*.88-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N))}
+// 沒有分配到建造項目的民用工廠(每個項目最多 10 座)
+function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
 function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
   if(N.war.length){w.inf+=.1}
   if(N.ai){if(N.stock.inf>2500)w.inf=.08;if(N.stock.art>400)w.art=.03;if(N.stock.tank>900)w.tank*=.4;if(N.stock.inf>2500&&w.tank)w.tank+=.1}
@@ -159,7 +163,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     if(s.prog>=SHIPS[s.t].cost){s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}}}
   N.ships=N.ships.filter(s=>!s.done);
   // 建造
-  let civ=Math.floor((N.cCiv*.88-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N));
+  let civ=consCiv(N);
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11;
     if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player)log(`${BUILD[c.b].n}已在${pname(c.p)}完工。`,'good');}else c.done=true;refreshAll()}}
   N.cons=N.cons.filter(c=>!c.done);
