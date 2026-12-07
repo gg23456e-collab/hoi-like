@@ -42,7 +42,7 @@ function colonial(tag,p){const q=P[p];
 
 // ---------- 新遊戲 ----------
 function newGame(player,opt){
-  S={v:5,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};
+  S={v:5,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
   const owned={};P.forEach(p=>{(owned[p.tag]=owned[p.tag]||[]).push(p.id)});
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
   for(const[tag,d]of Object.entries(NATION_DEF)){
@@ -130,6 +130,11 @@ function mods(N){if(N._m&&N._mv===N.done.length)return N._m;N._m=null;const h=id
   N._m=m;N._mv=N.done.length;return m}
 function techCost(N,id){const t=TECH[id];const y=dateOf(S.day).y;const ahead=Math.max(0,t.y-y);return Math.round(90*(1+.5*ahead)*(N.major?1:1.1)*(N.rboost&&N.rboost[t.l]||1))}
 const TECH_DONE={land1(N){S.prov.forEach((q,i)=>{if(q.o===N.tag&&P[i].tag===N.tag)q.sl++})}};
+// 測試版的科技前置(整理過:每條路線只有開頭沒有前置;學說之後另做)。開新局或讀檔時依 S.exp 套用,舊版不變。
+const TECH_REQ_EXP={art1:['inf1'],bmb1:['ftr1'],cas1:['ftr1'],navb1:['bmb1'],para1:['bmb1'],bb1:['cl1'],ss1:['dd1'],cv1:['bb1','navb1'],bb2:['bb1','nav2'],
+  lnd1:['dd1'],con1:['ind1'],res1:['ind1'],aa1:['art1']};
+const TECH_REQ0=Object.fromEntries(TECHS.map(t=>[t.id,t.r.slice()]));
+function applyTechReq(){for(const t of TECHS)t.r=(S&&S.exp&&TECH_REQ_EXP[t.id]||TECH_REQ0[t.id]).slice()}
 function techAvail(N,id){const t=TECH[id];return !has(N,id)&&t.r.every(r=>has(N,r))&&!N.res.some(r=>r.id===id)}
 
 // ---------- 工業 ----------
@@ -513,5 +518,5 @@ function logI(msg,kind){log(msg,kind,'intel')}
 function serialize(){const o={...S};delete o.at;delete o.sup;delete o.air;delete o.zair;delete o.battles;delete o._navLog;
   o.nations={};for(const[k,N]of Object.entries(S.nations)){const n={...N};delete n._m;delete n._mv;o.nations[k]=n}return JSON.stringify(o)}
 function autosave(){try{localStorage.setItem('wf1936-save5',serialize())}catch(e){}}
-function loadSave(){try{const s=localStorage.getItem('wf1936-save5');if(!s)return false;const o=JSON.parse(s);if(o.v!==5)return false;S=o;S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();computeSupply();rebuildIndex();computeAir();return true}catch(e){return false}}
+function loadSave(){try{const s=localStorage.getItem('wf1936-save5');if(!s)return false;const o=JSON.parse(s);if(o.v!==5)return false;S=o;applyTechReq();S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();computeSupply();rebuildIndex();computeAir();return true}catch(e){return false}}
 function hasSave(){try{return !!localStorage.getItem('wf1936-save5')}catch(e){return false}}

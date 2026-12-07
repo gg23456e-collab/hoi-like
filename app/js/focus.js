@@ -296,7 +296,10 @@ function focusOpt(f){return f[8]||{}}
 function focusDays(f,N){const o=focusOpt(f);let d=o.days||FOCUS_DAYS;if(o.line&&N&&N.mainForce&&o.line!==N.mainForce)d=Math.round(d*1.5);return d}
 function focusAvail(N,f){const F=N.focus||{done:[]};if(F.done.includes(f[0])||F.cur===f[0])return false;
   if(!f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r)))return false;if(f[6].some(x=>F.done.includes(x)||F.cur===x))return false;const o=focusOpt(f);if(o.cond&&!o.cond())return false;return true}
-function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f)||N.focus.cur)return false;N.focus.cur=id;N.focus.prog=0;return true}
+function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f)||N.focus.cur)return false;N.focus.cur=id;
+  const sv=N.focus.saved;N.focus.prog=sv&&sv[id]||0;if(sv)delete sv[id];return true}
+// 取消目前的國策:進度保留在該國策上,之後再選會接著做
+function cancelFocus(N){const F=N.focus;if(!F||!F.cur)return false;if(F.prog>0){F.saved=F.saved||{};F.saved[F.cur]=F.prog}F.cur=null;F.prog=0;return true}
 function focusDay(N){if(S.exp&&S.day%7===0&&N.focus)focusBypass(N);const F=N.focus;if(!F||!F.cur)return;F.prog+=Math.max(.2,1+(mods(N).focusSpd||0));const cf=focusById(N.tag,F.cur);if(F.prog>=(cf?focusDays(cf,N):FOCUS_DAYS)){const f=focusById(N.tag,F.cur);F.done.push(F.cur);F.cur=null;F.prog=0;
     if(f){try{f[7](N)}catch(e){console.error(e)}if(N.tag===S.player)log(`國策完成:${f[1]}(${f[2]})`,'good')}}}
 // AI 選國策的順序:新版國策可指定 ai 優先順序,否則由上往下

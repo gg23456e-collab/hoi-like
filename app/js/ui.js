@@ -5,7 +5,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>{n=Math.round(n);return n>=10000?(n/1000).toFixed(0)+'k':n.toLocaleString('en-US')};
 const pct=v=>Math.round(v*100)+'%';
-const UI={tab:'overview',units:[],fleet:null,prov:-1,k:1,tx:0,ty:0,mode:'pol',started:false,pick:null,evq:[],evOpen:false,down:false,dipSel:null,counters:[],fleetHits:[],box:null,lastPane:0};
+const UI={stayPaused:(()=>{try{return !!localStorage.getItem('wf-stay')}catch(_){return false}})(),tab:'overview',units:[],fleet:null,prov:-1,k:1,tx:0,ty:0,mode:'pol',started:false,pick:null,evq:[],evOpen:false,down:false,dipSel:null,counters:[],fleetHits:[],box:null,lastPane:0};
 window.UI=UI;
 let cv,ctx,dpr=1,TOPO,OBJ,RP=[],RB=[],meshProv,meshCoast,meshSea,meshAir,borderP,labels=[],hitCtx;
 const SPEEDS=[0,.8,1.6,3.2,6.4,12];
@@ -154,6 +154,8 @@ function drawForts(){if(UI.k<.75)return;for(let i=0;i<NL;i++){const f=S.prov[i].
 // 兵種簡稱:裝(裝甲)、摩(摩托化/機械化)、步(步兵)
 const CAT_ORD='裝摩步';
 function ucat(u){const s=UT(u);return s.af>=.4?'裝':s.spd>=30?'摩':'步'}
+// 縮放倍率低於這個值時隱藏部隊標記
+const UNIT_HIDE_K=.6;
 function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:17,CW=k<.7?10:12;
   const byP=new Map();for(const u of S.units){if(u.sea)continue;let m=byP.get(u.p);if(!m){m=new Map();byP.set(u.p,m)}if(!m.has(u.tag))m.set(u.tag,[]);m.get(u.tag).push(u)}
   const selSet=new Set(UI.units);
@@ -161,6 +163,7 @@ function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:
     for(const[t,us]of m){const cats=[...new Set(us.map(ucat))].sort((a,b)=>CAT_ORD.indexOf(a)-CAT_ORD.indexOf(b));const W_=W0+(cats.length-1)*CW;const x=x0-W_/2,y=y0+6+off*(H_+3);off++;
       if(x<-40||y<-30||x>cv.width/dpr+40||y>cv.height/dpr+30)continue;
       const sel=us.some(u=>selSet.has(u));const mine=t===S.player;
+      if(k<UNIT_HIDE_K&&!sel){off--;continue}/* 縮得很小時不畫部隊(太擠又拖慢畫面),只保留選取中的 */
       ctx.fillStyle='rgba(10,10,8,.55)';ctx.fillRect(x+1.5,y+2,W_,H_);
       ctx.fillStyle=UI.mode==='rel'?REL[relOf(t)][0]:NCOL(t);ctx.fillRect(x,y,W_,H_);
       ctx.lineWidth=sel?2.4:1;ctx.strokeStyle=sel?'#fff4c8':mine?'#f0e6c8':'#151210';ctx.strokeRect(x+.5,y+.5,W_-1,H_-1);
@@ -213,7 +216,7 @@ function bindMap(){let st=null;
     if(s.box&&UI.box){const b=UI.box;UI.box=null;const x0=Math.min(b.x0,b.x1),x1=Math.max(b.x0,b.x1),y0=Math.min(b.y0,b.y1),y1=Math.max(b.y0,b.y1);
       UI.units=[];for(const c of UI.counters)if(c.t===S.player&&c.x+c.w/2>=x0&&c.x+c.w/2<=x1&&c.y>=y0&&c.y<=y1)UI.units.push(...c.us);UI.fleet=null;UI.dirty=true;renderSel();return}
     if(!s.moved)leftClick(e.offsetX,e.offsetY,e.shiftKey)});
-  cv.addEventListener('contextmenu',e=>{e.preventDefault();rightClick(e.offsetX,e.offsetY)});
+  cv.addEventListener('contextmenu',e=>{e.preventDefault();rightClick(e.offsetX,e.offsetY,e.shiftKey)});
   cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015))},{passive:false});
   $('zin').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1.35)};
   $('zout').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1/1.35)};
@@ -235,12 +238,13 @@ function leftClick(x,y,shift){
   UI.prov=r<NL?r:-1;renderSel();renderPinfo();UI.dirty=true;
   if(r>=0&&(UI.tab==='air'||UI.mode==='air')){const z=r<NL?PAZ[r]:SAZ[r-NL];if(z>=0){UI.az=z;UI.tab='air';renderPane(true)}}
   if(r>=0&&r<NL&&UI.tab==='dip'){UI.dipSel=S.prov[r].c;renderPane(true)}}
-function rightClick(x,y){if(!UI.started)return;const r=regionAt(x,y);if(r<0)return;
-  if(UI.fleet){let z=r>=NL?r:P[r].s[0];if(z==null){toast('那裡不靠海。','warn');return}if(!orderFleet(UI.fleet,z))toast('艦隊無法抵達該海域。','warn');UI.dirty=true;return}
+// keep:按住 Shift 下令時保留選取(方便連續下令);否則下令成功後自動取消選取
+function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);if(r<0)return;
+  if(UI.fleet){let z=r>=NL?r:P[r].s[0];if(z==null){toast('那裡不靠海。','warn');return}if(!orderFleet(UI.fleet,z))toast('艦隊無法抵達該海域。','warn');else if(!keep){UI.fleet=null;renderSel()}UI.dirty=true;return}
   if(UI.planArmy!=null&&r<NL){const N=N_(S.player);const A=(N.armies||[]).find(a=>a.id===UI.planArmy);UI.planArmy=null;
     if(A){if(!atWar(S.player,S.prov[r].c)){toast('進攻目標必須是交戰國控制的省份。','warn');return}A.obj=r;if(!A.front)A.front={tgt:S.prov[r].c};toast(`${A.n}的進攻目標:${pname(r)}`,'good');renderPane(true);UI.dirty=true}return}
-  if(UI.para&&UI.units.length&&r<NL){UI.para=false;let ok=0,err='';for(const u of UI.units){const e=orderPara(u,r);if(e===true)ok++;else err=e}if(ok)toast(`${ok} 個師團開始空降${pname(r)}。`,'good');else toast(err,'warn');UI.dirty=true;renderSel();return}
-  if(UI.units.length&&r<NL){const res=orderUnits(UI.units,r);if(!res.ok&&res.fail)toast(res.fail,'warn');else{orderFeedback(UI.units,r,res);if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}}UI.dirty=true;renderSel()}}
+  if(UI.para&&UI.units.length&&r<NL){UI.para=false;let ok=0,err='';for(const u of UI.units){const e=orderPara(u,r);if(e===true)ok++;else err=e}if(ok){toast(`${ok} 個師團開始空降${pname(r)}。`,'good');if(!keep)UI.units=[]}else toast(err,'warn');UI.dirty=true;renderSel();return}
+  if(UI.units.length&&r<NL){const res=orderUnits(UI.units,r);if(!res.ok&&res.fail)toast(res.fail,'warn');else{orderFeedback(UI.units,r,res);if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}else if(!keep)UI.units=[]}UI.dirty=true;renderSel()}}
 // 下令成功的回饋:提示訊息 + 目標省份閃爍標記
 function orderFeedback(us,r,res){if(!res.ok)return;
   const sea=us.filter(u=>u.sea&&u.sea.dst===r),land=res.ok-sea.length,enemy=atWar(S.player,S.prov[r].c);
@@ -256,7 +260,7 @@ function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)
 let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(UI.started&&S.speed&&!UI.evOpen&&!S.over){acc+=dt*SPEEDS[S.speed];let n=0;while(acc>=1&&n<4){acc-=1;step();n++;UI.dirty=true}if(n)UI.tick=true}else acc=0;
-  if(UI.dirty)draw();
+  pauseBadge();if(UI.dirty)draw();
   if(UI.tick&&now-UI.lastPane>600){UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down)renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
   requestAnimationFrame(loop)}
 
@@ -276,16 +280,22 @@ function buildChrome(){
   $('helpb').onclick=showHelp;$('verb').textContent='v'+VERSION;$('verb').onclick=showChanges;{const sv=$('startver');if(sv)sv.textContent='版本 v'+VERSION+' · 右上角版號按鈕可查看更新內容';}
   $('reportb').onclick=()=>{if(UI.started)showReport()};
   $('pane').addEventListener('pointerdown',()=>UI.down=true);addEventListener('pointerup',()=>setTimeout(()=>UI.down=false,50));
-  $('pane').addEventListener('click',paneClick);$('pinfo').addEventListener('click',paneClick);$('selbar').addEventListener('click',paneClick);
+  $('pane').addEventListener('click',paneClick);
+  $('pane').addEventListener('input',e=>{if(e.target.id!=='dipq')return;UI.dipQ=e.target.value;const r=$('dipres');if(r)r.innerHTML=dipSearchHTML(UI.dipQ)});
+  $('pane').addEventListener('keydown',e=>{if(e.target.id!=='dipq'||e.key!=='Enter')return;const L=dipMatches(UI.dipQ);if(L[0]){UI.dipSel=L[0].tag;UI.dipQ='';e.target.blur();renderPane(true);const p=N_(L[0].tag).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}});$('pinfo').addEventListener('click',paneClick);$('selbar').addEventListener('click',paneClick);
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
-function setSpeed(s){if(S.over)return;S.speed=s;if(s)UI.lastSpd=s;for(const b of $('spd').children)b.classList.toggle('on',+b.dataset.s===s);const pb=$('pausebadge');if(pb)pb.hidden=!!s||!UI.started}
+function setSpeed(s){if(S.over)return;S.speed=s;if(s)UI.lastSpd=s;for(const b of $('spd').children)b.classList.toggle('on',+b.dataset.s===s);pauseBadge()}
+// 暫停提示:手動暫停,或開著視窗(國策、科技樹、事件)時時間也不走
+function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen&&S&&S.speed;const key=!UI.started?'':!S.speed?'p':win?'w':'';
+  if(key===UI._pb)return;UI._pb=key;pb.hidden=!key;pb.textContent=key==='w'?'❚❚ 視窗開啟中,時間暫停':'❚❚ 已暫停 · 空白鍵繼續'}
 // 待辦提醒:常駐在地圖右上角,點一下開啟對應分頁
 function todoItems(N){const L=[];
   const F=N.focus||{cur:null,done:[]};if(!F.cur&&focusList(S.player).some(f=>focusAvail(N,f)))L.push(['focus','尚未選擇國策']);
   const sl=mods(N).slots-N.res.length;if(sl>0&&Object.keys(TECH).some(id=>techAvail(N,id)))L.push(['res',`研究槽空著 ${sl} 個`]);
   const im=availMil(N)-lineFactories(N);if(im>0)L.push(['prod',`閒置軍工廠 ${im} 座`]);
   const ic=idleCiv(N);if(ic>=3)L.push(['build',`閒置民用工廠 ${ic} 座(沒有建造項目)`]);
+  if(!N.train.length)L.push(['army','沒有師團在訓練']);
   const g=unguarded(N);UI.garList=g;if(g.length)L.unshift(['gar',`${g.length} 座重要城市沒有守軍${g.length===1?':'+pname(g[0]):''}`]);
   return L}
 // 戰時沒有守軍的重要城市:緊鄰敵軍控制區的城市(勝利點 3 以上或首都),或敵方有艦隊時的沿海大城(勝利點 8 以上)
@@ -383,6 +393,7 @@ function paneRes(){const N=N_(S.player);const m=mods(N);
 function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.player);
   const inf=us.filter(u=>u.type==='inf').length,arm=us.length-inf;
   let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`;
+  if(!N.train.length)h+=`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px">目前沒有師團在訓練。在下方的師團範本旁按「訓練」就能增加部隊(需要人力與裝備)。</p>`;
   h+=paneTemplates(N);
   N.train.forEach((t,i)=>{h+=`<div class="row"><span class="grow">${esc(tplStats(N,t.t).n)}<div class="small mut">${t.paid?`剩 ${t.days} 天`:'等待裝備或人力'}</div></span>${bar(t.paid?1-t.days/tplStats(N,t.t).days:0)}<button class="sm ghost" data-act="tdel" data-i="${i}" aria-label="取消">✕</button></div>`});
   h+=paneArmies(N);
@@ -409,6 +420,7 @@ function paneAir(){const N=N_(S.player);
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
 function genLine(g){if(!g)return '<span class="mut">無</span>';return `<b>${esc(g.n)}</b> <span class="small" style="color:#e8c27a">${stars(g.sk)}</span>${g.tr.length?' <span class="small mut">'+g.tr.map(t=>GTRAIT[t].n).join('、')+'</span>':''}`}
 function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集團軍最多 ${ARMY_MAX} 個師,由一位將領指揮(能力每級 +3% 戰力,外加特長);元帥最多統領 ${MAR_MAX} 個集團軍(每級 +2%)。新訓練的師團會自動編入附近的集團軍。</p>`;
+  h+=`<div class="btns"><button class="sm pri" data-act="autodef" title="依照威脅,自動把集團軍分配到各條前線或邊境(已設定進攻目標的集團軍不變)">自動防禦</button></div>`;
   if(UI.units.length)h+=`<div class="btns"><button class="sm pri" data-act="mkarmy">用選取的 ${UI.units.length} 個師團組成新集團軍</button></div>`;
   for(const A of N.armies||[]){const us=armyUnits(N,A);if(!us.length)continue;const g=S.gens[A.gen],M=A.mar&&S.gens[A.mar];
     h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(A.n)}</b> <span class="small mut">${us.length} 個師${us.some(u=>u.att!=null)?' · 進攻中':''}</span>${A.front?`<span class="tag">${A.front.border?esc(nm(A.front.tgt))+'邊境布防':A.front.tgt?'對'+esc(nm(A.front.tgt))+'前線':'全部前線'}</span>`:''}${A.obj!=null?`<span class="tag war">目標:${esc(pname(A.obj))}</span>`:''}
@@ -420,6 +432,31 @@ function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集�
   h+=`<h2>將領名冊</h2>`+all.map(g=>`<div class="row"><span class="grow">${g.mar?'<span class="tag">元帥</span> ':''}${genLine(g)}<div class="small mut">${used.has(g.id)?'指揮:'+esc(used.get(g.id)):'待命'}${g.tr.length?' · '+g.tr.map(t=>GTRAIT[t].d).join(';'):''}</div></span></div>`).join('');
   return h}
 // 前線選項:全部交戰前線、各交戰國、各接壤國家的邊境布防
+// 自動防禦:依威脅把集團軍分配到前線。交戰中 = 接壤的交戰國;和平時 = 威脅最大的鄰國(最多 3 個)。
+// 兵力多時留一個離首都最近的集團軍當預備隊。已設定進攻目標的集團軍不動。
+function autoDefense(N){organize(N);const tag=N.tag;
+  // 只看本土(首都 1500 公里內的核心省份)的邊界;本土沒有陸地邊界時才看全部
+  const cap=N.capital;const home=i=>S.prov[i].c===tag&&P[i].tag===tag&&(cap==null||km(i,cap)<1500);
+  const bmap=only=>{const m={};for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||(only&&!home(i)))continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(c&&c!==tag&&alive(c)&&!allied(tag,c))(m[c]=m[c]||new Set()).add(i)}}return m};
+  let bm=bmap(true);if(!Object.keys(bm).length)bm=bmap(false);
+  // 威脅:對方在邊界 600 公里內的師團數 + 全國師團數 ×0.3(大國、意識形態不同、正在對我製造藉口時加重)
+  const near=(t,set)=>{const L=[...set];let n=0;for(const u of S.units){if(u.tag!==t||u.sea)continue;for(const b of L)if(km(u.p,b)<600){n++;break}}return n};
+  let fr=Object.entries(bm).map(([t,set])=>{const T=N_(t);const war=atWar(tag,t);let w=near(t,set)+.3*S.units.filter(u=>u.tag===t).length+1;if(!war){w*=(T.major?1.5:1)*(T.ideo!==N.ideo?1.5:1);if(T.just&&T.just.tgt===tag)w*=3}return{tgt:t,border:!war,war,w}});
+  if(N.war.length)fr=fr.filter(f=>f.war);
+  fr.sort((a,b)=>b.w-a.w);if(!N.war.length){const top=fr.length?fr[0].w:0;fr=fr.filter(x=>x.w>=top*.25&&x.w>1).slice(0,3)}
+  if(!fr.length)return{ok:false,msg:N.war.length?'沒有與交戰國陸地接壤的前線(可能需要經海路作戰),部隊維持原位。':'沒有接壤的潛在威脅,部隊維持原位。'};
+  const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null);if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標的不會變動)。'};
+  const ctr=A=>{const us=armyUnits(N,A).filter(u=>!u.sea);return us.length?us[0].p:N.capital};
+  const dist=(A,t)=>{const p=ctr(A);let d=1e9;for(const q of bm[t]){const x=km(p,q);if(x<d)d=x}return d};
+  const pool=Ar.slice();let reserve=null;
+  if(pool.length>=fr.length+2&&N.capital!=null){pool.sort((a,b)=>km(ctr(a),N.capital)-km(ctr(b),N.capital));reserve=pool.shift();reserve.front=null}
+  const got={};for(const f of fr)got[f.tgt]=0;const plan={};
+  const give=f=>{if(!pool.length)return;pool.sort((a,b)=>dist(a,f.tgt)-dist(b,f.tgt));const A=pool.shift();A.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};got[f.tgt]+=armyUnits(N,A).length;(plan[f.tgt]=plan[f.tgt]||[]).push(A.n)};
+  for(const f of fr)give(f);
+  while(pool.length){const f=fr.slice().sort((a,b)=>got[a.tgt]/a.w-got[b.tgt]/b.w)[0];give(f)}
+  const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
+  const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向 ${plan[f.tgt].join('、')}(${got[f.tgt]} 師)`).join(';');
+  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
 function frontOpts(N){return [...(N.war.length?[{tgt:null},...N.war.filter(alive).map(t=>({tgt:t}))]:[]),...borderNations(N).filter(t=>!atWar(N.tag,t)).map(t=>({tgt:t,border:true}))]}
 function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   if(!O.length)return '<div class="small mut" style="margin-top:4px">沒有交戰國,也沒有接壤的國家可以布防。</div>';
@@ -437,17 +474,25 @@ function paneTemplates(N){let h='<h2>師團範本與訓練</h2>';
     h+=`<p class="small mut">一場戰鬥能投入的寬度有限(平原約 130):大師團單位強,但同樣寬度能放的師團較少。裝甲化高的師團較難被打傷,穿甲可以抵消敵方的裝甲化。戰車營占戰鬥營 40% 以上時算裝甲師(移動較快)。</p>`;
     h+=`<div class="btns"><button class="sm pri" data-act="tsave">儲存範本</button><button class="sm ghost" data-act="tcancel">取消</button></div>`;
     return h}
+  h+=`<div class="btns"><button class="sm pri" data-act="tnew">+ 設計新師團</button>${TPL_PRESETS.filter(p=>!(N.tpl||{})[p.id]).map(p=>{const ok=!p.tech||has(N,p.tech);return `<button class="sm" data-act="tpreset" data-k="${p.id}" ${ok?'':'disabled'} title="${esc(p.d)}${ok?'':'(需要科技「'+TECH[p.tech].n+'」)'}">+ ${esc(p.n)}</button>`}).join('')}</div><p class="small mut">範本數量不限;常用範本可以一鍵加入,加入後也能再編輯。</p>`;
   for(const[k,T]of Object.entries(N.tpl||{})){if(!tplCanUse(N,T))continue;const t=tplStats(N,k);const cost=Object.entries(t.eq).map(([e,v])=>`${EQ[e].n} ${v}`).join('、');const nu=S.units.filter(x=>x.tag===S.player&&x.tp===k).length;
     h+=`<div class="row"><span class="grow"><b>${esc(t.n)}</b> <span class="small mut">${nu} 個師</span><div class="small mut">${Object.entries(T.b).map(([b,n])=>BAT[b].n+'×'+n).join('、')}</div><div class="small mut">攻 ${t.atk} 防 ${t.def} 寬 ${t.w} · 人力 ${t.mp}k、${cost} · ${t.days} 天</div></span><span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="train" data-k="${k}">訓練</button><button class="sm ghost" data-act="tedit" data-k="${k}">編輯</button>${k!=='inf'&&k!=='arm'&&!nu?`<button class="sm ghost" data-act="tdelt" data-k="${k}">刪除</button>`:''}</span></div>`}
-  h+=`<div class="btns"><button class="sm" data-act="tnew">+ 設計新師團</button></div>`;
   return h}
+// 常用範本(玩家一鍵加入;電腦不使用)
+const TPL_PRESETS=[
+  {id:'p_gar',n:'守備師',b:{inf:4},d:'便宜、訓練快,適合守城市和海岸'},
+  {id:'p_hinf',n:'重步兵師',b:{inf:6,art:2,eng:1},d:'火砲較多,攻防都比較強,但寬度大、成本高'},
+  {id:'p_at',n:'反戰車步兵師',b:{inf:6,art:1,at:1},d:'有穿甲能力,用來對付裝甲師',tech:'at1'},
+  {id:'p_mot',n:'摩托化師',b:{mot:6,art:1},d:'移動快,適合追擊與快速補防',tech:'mot1'},
+  {id:'p_mech',n:'機械化師',b:{mech:6,arm:2},d:'快速又有一定的裝甲',tech:'mech1'},
+];
 function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.player);
   let h=`<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
   if(!fl.length)h+='<p class="mut">沒有艦隊。</p>';
   for(const f of fl){const comp=SHIP_KEYS.filter(k=>f.ships[k]).map(k=>`${SHIPS[k].n} ${f.ships[k]}`).join('、');const hp=fleetHP(f),dm=SHIP_KEYS.reduce((a,k)=>a+f.dmg[k],0);
     h+=`<div class="row"><span class="grow"><b>${esc(SEA(f.z).name)}</b>${f.path.length?' <span class="tag">航行中</span>':''}<div class="small mut">${comp} · 戰力 ${Math.round(navStr(f))}</div></span>${bar(1-dm/Math.max(1,hp))}<button class="sm" data-act="selfleet" data-k="${f.id}">選取</button></div>`}
   return h}
-function paneDip(){const N=N_(S.player);let h='';
+function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"><input id="dipq" type="search" placeholder="搜尋國家…(輸入名稱,Enter 選第一個)" value="${esc(UI.dipQ||'')}" autocomplete="off" style="flex:1;padding:6px 8px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"></div><div id="dipres">${dipSearchHTML(UI.dipQ)}</div>`;
   const t=UI.dipSel&&alive(UI.dipSel)&&UI.dipSel!==S.player?UI.dipSel:null;
   if(t){const T=N_(t);const f=T.fac?S.fac[T.fac]:null;
     h+=`<div class="row" style="border:0;gap:10px">${flagHTML(t,'big')}<div class="grow"><b style="font:900 20px 'Noto Serif TC',serif">${esc(nm(t))}</b><div class="small mut">${esc(T.leader)} · ${IDEO[T.ideo]} · ${f?esc(f.n):'無陣營'} · 軍工 ${T.cMil} · 師團 ${S.units.filter(u=>u.tag===t).length}</div></div></div><div class="btns">`;
@@ -471,6 +516,10 @@ function paneDip(){const N=N_(S.player);let h='';
   for(const X of list){const st=atWar(S.player,X.tag)?'<span class="tag war">交戰中</span>':allied(S.player,X.tag)?'<span class="tag ally">盟友</span>':N.guar.includes(X.tag)?'<span class="tag">受保證</span>':'';
     h+=`<div class="row" data-act="dipsel" data-k="${X.tag}" style="cursor:pointer">${flagHTML(X.tag,'s')}<span class="grow">${esc(nm(X.tag))} <span class="small mut">${IDEO[X.ideo]}${X.fac?' · '+esc(S.fac[X.fac].n):''}</span></span>${st}</div>`}
   return h}
+// 外交頁搜尋:名稱或代碼包含輸入文字的國家(最多 10 個)
+function dipMatches(q){q=(q||'').trim().toLowerCase();if(!q)return [];return Object.values(S.nations).filter(n=>n.alive&&n.tag!==S.player&&(nm(n.tag).toLowerCase().includes(q)||n.tag.toLowerCase()===q)).sort((a,b)=>b.major-a.major||b.cMil+b.cCiv-a.cMil-a.cCiv).slice(0,10)}
+function dipSearchHTML(q){if(!(q||'').trim())return '';const L=dipMatches(q);if(!L.length)return '<p class="small mut">找不到符合的國家。</p>';
+  return L.map(X=>`<div class="row" data-act="dipsel" data-k="${X.tag}" style="cursor:pointer">${flagHTML(X.tag,'s')}<span class="grow">${esc(nm(X.tag))}</span>${atWar(S.player,X.tag)?'<span class="tag war">交戰中</span>':allied(S.player,X.tag)?'<span class="tag ally">盟友</span>':''}</div>`).join('')}
 function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
   switch(a){
     case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;if(v>0&&lineFactories(N)>=availMil(N)){toast('沒有閒置的軍工廠。','warn');break}l.f=Math.max(0,l.f+v);if(!l.f)N.lines=N.lines.filter(x=>x!==l);break}
@@ -485,10 +534,11 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'build':playerBuild(k);break;
     case'cdel':N.cons.splice(i,1);break;
     case'tree':showTree();break;
-    case'research':if(N.res.length<mods(N).slots&&techAvail(N,k))N.res.push({id:k,prog:0});break;
-    case'rdel':N.res.splice(i,1);break;
+    case'research':if(N.res.length<mods(N).slots&&techAvail(N,k))startRes(N,k);break;
+    case'rdel':cancelRes(N,i);break;
     case'train':N.train.push({t:k,days:tplStats(N,k).days,paid:false});break;
     case'tedit':{const T=tplOf(N,k);UI.ted={id:k,n:T.n,b:{...T.b}};break}
+    case'tpreset':{const p=TPL_PRESETS.find(x=>x.id===k);if(!p)break;if(p.tech&&!has(N,p.tech)){toast(`需要科技「${TECH[p.tech].n}」。`,'warn');break}N.tpl=N.tpl||defaultTpls();N.tpl[p.id]={n:p.n,b:{...p.b}};toast(`已加入範本:${p.n}`,'good');break}
     case'tnew':UI.ted={id:null,n:'自訂師',b:{inf:4,art:1}};break;
     case'tbat':{const e=UI.ted;if(!e)break;const B=BAT[k];const line=Object.entries(e.b).filter(([x])=>!BAT[x].sup).reduce((s,[,n])=>s+n,0);const sup=Object.entries(e.b).filter(([x])=>BAT[x].sup).reduce((s,[,n])=>s+n,0);
       if(v>0){if(B.sup?(sup>=MAX_SUP||e.b[k]):line>=MAX_LINE){toast(B.sup?`支援連最多 ${MAX_SUP} 種,每種 1 個。`:`戰鬥營最多 ${MAX_LINE} 個。`,'warn');break}e.b[k]=(e.b[k]||0)+1}else e.b[k]=Math.max(0,(e.b[k]||0)-1);if(!e.b[k])delete e.b[k];break}
@@ -509,6 +559,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
     case'selfleet':{const f=S.fleets.find(x=>x.id===+k);if(f){UI.fleet=f;UI.units=[];centerOn(SEA(f.z).x,SEA(f.z).y,Math.max(UI.k,.9));renderSel()}break}
     case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
+    case'autodef':{if(!confirm('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?'))break;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');break}
     case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;const A=newArmy(N,us);A.keep=true;organize(N);toast(`已組成${A.n}。`,'good');break}
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;if(UI.units[0]){const q=P[UI.units[0].p];centerOn(q.x,q.y,Math.max(UI.k,1))}renderSel();break}
     case'agen':case'amar':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const mar=a==='amar';const cur=mar?A.mar:A.gen;
@@ -530,6 +581,10 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'wing':{const z=UI.az;if(z==null)break;const w=wingOf(N,z);const free=Math.max(0,Math.floor(N.stock[k])-deployed(N,k));const step=Math.max(10,Math.round(N.stock[k]*.1/10)*10);
       if(v===1)w[k]+=Math.min(step,free);else if(v===-1)w[k]=Math.max(0,w[k]-step);else if(v===2)w[k]+=free;else if(v===-2)w[k]=0;N.airAuto=false;clipWings(N);break}
     case'airzone':{UI.az=+k;const c=P[AZ[+k].c];centerOn(c.x,c.y,Math.max(UI.k,.9));break}
+    case'selcat':UI.units=UI.units.filter(u=>ucat(u)===k);UI.dirty=true;renderSel();break;
+    case'selhalf':UI.units=UI.units.slice(0,Math.ceil(UI.units.length/2));UI.dirty=true;renderSel();break;
+    case'sellist':UI.selList=!UI.selList;renderSel();break;
+    case'seldrop':UI.units.splice(i,1);UI.dirty=true;renderSel();break;
     case'stop':for(const u of UI.units){u.path=[];u.att=null}UI.dirty=true;break;
     case'desel':UI.units=[];UI.fleet=null;renderSel();UI.dirty=true;break;
     case'fhome':{const f=UI.fleet;if(!f)break;if(N.homeZone==null){toast('沒有可用的母港。','warn');break}const hz=SEA(N.homeZone).name;
@@ -537,7 +592,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       if(orderFleet(f,N.homeZone))toast(`艦隊返回母港(${hz}),約 ${Math.ceil(f.path.length*(isSubFleet(f)?1.6:1.3))} 天。`,'good');else toast(`艦隊無法抵達母港(${hz})。`,'warn');UI.dirty=true;break}
     case'fsplit':{const f=UI.fleet;if(!f)break;const nf=addFleet(f.tag,f.z,{dd:0,cl:0,bb:0,cv:0,ss:0});for(const s of SHIP_KEYS){const h=Math.floor(f.ships[s]/2);f.ships[s]-=h;nf.ships[s]=h}if(!SHIP_KEYS.some(s=>nf.ships[s]))S.fleets=S.fleets.filter(x=>x!==nf);UI.dirty=true;break}
     case'fmerge':{const f=UI.fleet;if(!f)break;for(const g of S.fleets.filter(g=>g!==f&&g.tag===f.tag&&g.z===f.z&&!g.path.length)){for(const s of SHIP_KEYS){f.ships[s]+=g.ships[s];f.dmg[s]+=g.dmg[s]}g.ships={dd:0,cl:0,bb:0,cv:0,ss:0}}S.fleets=S.fleets.filter(g=>SHIP_KEYS.some(s=>g.ships[s]));UI.dirty=true;break}
-    case'dipsel':UI.dipSel=k;UI.tab='dip';break;
+    case'dipsel':UI.dipSel=k;UI.tab='dip';if(b.closest('#dipres')){UI.dipQ='';const p=N_(k).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}break;
     case'dipgo':UI.dipSel=k;UI.tab='dip';break;
     case'justify':{const t=UI.dipSel;const T=N_(t);const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
       if(N.ideo==='dem'&&S.wt<40&&!ally){toast('民主國家需要世界緊張度達到 40% 以上(或目標正與盟友交戰)才能製造戰爭藉口。','warn');break}
@@ -569,7 +624,15 @@ function renderSel(soft){const el=$('selbar');
   if(!UI.units.length){el.hidden=true;return}
   const n=UI.units.length,inf=UI.units.filter(u=>u.type==='inf').length;const tc={};for(const u of UI.units){const t=UT(u).n;tc[t]=(tc[t]||0)+1}
   const comp=Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([t,c])=>`${esc(t)} ×${c}`).join('、');const str=UI.units.reduce((a,u)=>a+u.str,0)/n,org=UI.units.reduce((a,u)=>a+u.org,0)/n;
-  el.innerHTML=`${flagHTML(S.player)}<b>已選取 ${n} 個師團</b><span class="small">${comp}</span><span class="small mut">兵力</span>${bar(str)}<span class="small mut">組織</span>${bar(org,'y')}<button class="sm" data-act="stop">停止</button>${has(N_(S.player),'para1')&&inf?`<button class="sm${UI.para?' pri':''}" data-act="para">空降</button>`:''}<button class="sm ghost" data-act="desel">取消選取</button><div class="hint">${UI.para?'空降模式:右鍵點 700 公里內的省份(該空域需有 30 架以上運輸機,且制空權 50% 以上)。':'右鍵點省份:移動或進攻。'}目的地無法走陸路時,會自動從沿海經海路運輸或登陸。</div>`;el.hidden=false}
+  el.innerHTML=`${flagHTML(S.player)}<b>已選取 ${n} 個師團</b><span class="small">${comp}</span><span class="small mut">兵力</span>${bar(str)}<span class="small mut">組織</span>${bar(org,'y')}<button class="sm" data-act="stop">停止</button>${has(N_(S.player),'para1')&&inf?`<button class="sm${UI.para?' pri':''}" data-act="para">空降</button>`:''}<button class="sm ghost" data-act="desel">取消選取</button>${selSplitHTML()}<div class="hint">${UI.para?'空降模式:右鍵點 700 公里內的省份(該空域需有 30 架以上運輸機,且制空權 50% 以上)。':'右鍵點省份:移動或進攻(下令後自動取消選取;按住 Shift 再右鍵可保留選取)。'}目的地無法走陸路時,會自動從沿海經海路運輸或登陸。</div>`;el.hidden=false}
+// 拆開選取:依兵種篩選、分成兩半、逐一移除
+function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};for(const u of us){const c=ucat(u);cc[c]=(cc[c]||0)+1}
+  const CN={步:'步兵',摩:'摩托化',裝:'裝甲'};let h='<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="small mut">拆開:</span>';
+  if(Object.keys(cc).length>1)for(const c of CAT_ORD.split('').reverse())if(cc[c])h+=`<button class="sm" data-act="selcat" data-k="${c}">只留${CN[c]}(${cc[c]})</button>`;
+  h+=`<button class="sm" data-act="selhalf">分成兩半(留 ${Math.ceil(us.length/2)})</button><button class="sm${UI.selList?' pri':''}" data-act="sellist">${UI.selList?'收起清單':'逐一挑選'}</button></div>`;
+  if(UI.selList){h+='<div style="flex-basis:100%;max-height:180px;overflow:auto;border-top:1px solid #3a4234">';
+    us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)} · ${esc(pname(u.p))}</span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
+  return h}
 // 戰鬥資訊:雙方兵力、組織、優勢與各項因素(數值取自今天的戰鬥結算)
 function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   // 參戰部隊取自戰鬥結算時的名單(結算後組織過低的攻方會停止進攻,不能再用「正在進攻」篩選)
@@ -657,25 +720,30 @@ function showChanges(){const m=$('modal');
   for(const c of CHANGES)h+=`<h2 style="font-size:16px;margin-top:14px">v${esc(c.v)} <span class="small mut" style="font:400 12px sans-serif">${esc(c.d)}</span></h2>`+c.items.map(x=>`<div class="small">· ${esc(x)}</div>`).join('');
   h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){m.hidden=true;UI.evOpen=false;m.onclick=null;if(typeof renderPane==='function'&&S&&S.player)renderPane(true);if(UI.evq&&UI.evq.length)nextEvent()}}}
-function showHelp(){showEvent(null,'操作說明','地圖:左鍵拖曳移動,滾輪縮放。部隊:點地圖上的師團標記選取(Shift 可加選,Shift+拖曳框選),右鍵點目標省份移動或進攻;相鄰省份有敵軍時會自動發動攻擊。點地圖上的交戰標記(圓形 ✕)可以查看戰鬥資訊:雙方兵力、組織、優勢與地形、要塞、空軍等因素。跨海:選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;敵方沿海省份需要先用艦隊取得附近海域的制海權才能登陸。艦隊:點選船艦圖示,右鍵點海域移動。經濟:生產分頁分配軍工廠,建造分頁用民用工廠蓋新工廠,研究分頁開啟科技樹。外交:製造戰爭藉口後才能宣戰,也可以結盟或保證他國獨立。空軍:在空軍分頁把飛機派到空域,戰鬥機爭奪制空權,近接支援機協助地面戰鬥,轟炸機轟炸工廠,海軍轟炸機攻擊艦隊;研究傘兵後,選取步兵師按「空降」再右鍵點目標。集團軍:陸軍分頁可以換將領與元帥、指派前線(和平時期可以沿接壤國家的邊境布防,開戰後自動轉為作戰前線)、設定進攻目標(按「設定進攻目標」後右鍵點地圖),集團軍會自動布防與推進。師團設計器:陸軍分頁可以自訂師團由哪些營組成。間諜:總覽分頁招募特工、提升反情報,外交分頁對選取的國家派遣特工(情報、破壞、竊取科技、支援抵抗、政變)。佔領區:佔領外國領土會產生抵抗運動,降低產出並可能起義,駐軍可以壓制;總覽分頁可以選擇佔領政策。國策:總覽分頁開啟國策樹,選擇國家的長期方針。志願軍:外交分頁可以向交戰中的國家派遣志願軍(例如西班牙內戰)。和平會議:你擊敗的國家投降時,可以選擇吞併、扶植傀儡或解放被佔領的民族。顧問:總覽分頁用政治點數聘用顧問。資源:生產分頁可以看資源供需並進口;缺資源會降低產量,缺石油會削弱裝甲與空軍。民心:戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。天氣:冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰,地圖可切換「天氣」模式查看。投降條件:首都失守且失去一半以上勝利點,或失去 80% 勝利點。時間:空白鍵暫停,1–5 調整速度。',[['了解',()=>{}]])}
+function showHelp(){showEvent(null,'操作說明','地圖:左鍵拖曳移動,滾輪縮放。部隊:點地圖上的師團標記選取(Shift 可加選,Shift+拖曳框選),右鍵點目標省份移動或進攻(下令後自動取消選取,按住 Shift 再右鍵可保留選取);相鄰省份有敵軍時會自動發動攻擊。一疊部隊太多時,選取後可以在下方「拆開」:只留某兵種、分成兩半或逐一挑選。地圖縮得很小時不顯示部隊標記。國策樹、科技樹:滾輪縮放、拖曳移動,再點一次進行中的項目可以取消(進度保留);開著這些視窗時時間暫停。陸軍頁的「自動防禦」會依威脅把集團軍分配到各條前線。點地圖上的交戰標記(圓形 ✕)可以查看戰鬥資訊:雙方兵力、組織、優勢與地形、要塞、空軍等因素。跨海:選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;敵方沿海省份需要先用艦隊取得附近海域的制海權才能登陸。艦隊:點選船艦圖示,右鍵點海域移動。經濟:生產分頁分配軍工廠,建造分頁用民用工廠蓋新工廠,研究分頁開啟科技樹。外交:製造戰爭藉口後才能宣戰,也可以結盟或保證他國獨立。空軍:在空軍分頁把飛機派到空域,戰鬥機爭奪制空權,近接支援機協助地面戰鬥,轟炸機轟炸工廠,海軍轟炸機攻擊艦隊;研究傘兵後,選取步兵師按「空降」再右鍵點目標。集團軍:陸軍分頁可以換將領與元帥、指派前線(和平時期可以沿接壤國家的邊境布防,開戰後自動轉為作戰前線)、設定進攻目標(按「設定進攻目標」後右鍵點地圖),集團軍會自動布防與推進。師團設計器:陸軍分頁可以自訂師團由哪些營組成。間諜:總覽分頁招募特工、提升反情報,外交分頁對選取的國家派遣特工(情報、破壞、竊取科技、支援抵抗、政變)。佔領區:佔領外國領土會產生抵抗運動,降低產出並可能起義,駐軍可以壓制;總覽分頁可以選擇佔領政策。國策:總覽分頁開啟國策樹,選擇國家的長期方針。志願軍:外交分頁可以向交戰中的國家派遣志願軍(例如西班牙內戰)。和平會議:你擊敗的國家投降時,可以選擇吞併、扶植傀儡或解放被佔領的民族。顧問:總覽分頁用政治點數聘用顧問。資源:生產分頁可以看資源供需並進口;缺資源會降低產量,缺石油會削弱裝甲與空軍。民心:戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。天氣:冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰,地圖可切換「天氣」模式查看。投降條件:首都失守且失去一半以上勝利點,或失去 80% 勝利點。時間:空白鍵暫停,1–5 調整速度。',[['了解',()=>{}]])}
 function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S.player);const F=N.focus=N.focus||{cur:null,prog:0,done:[]};
   // 欄位可以是半格(例如 0.5,放在兩欄中間):有半格時每欄拆成兩小格
   const sc=L.some(f=>f[3]%1)?2:1,cols=(Math.max(...L.map(f=>f[3]))+1)*sc,rows=Math.max(...L.map(f=>f[4]))+1;
-  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2><span class="small mut">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天 · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</span><button data-close="1">關閉</button></div>`;
+  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2><span class="small mut">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天 · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</span>${tzHead('focus')}<button data-close="1">關閉</button></div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;
   for(const f of L){const st=F.done.includes(f[0])?'done':F.cur===f[0]?'doing':focusAvail(N,f)&&!F.cur?'':'lock';
     const o=focusOpt(f),fd=focusDays(f,N);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}</span>`:'';
     const pre=f[5].some(Array.isArray)?`<br><span class="mut">前置:${f[5].map(r=>Array.isArray(r)?r.map(x=>(focusById(S.player,x)||[0,x])[1]).join(' 或 '):(focusById(S.player,r)||[0,r])[1]).join('、')}</span>`:'';
     const cnd=(o.ct?`<br><span style="color:${o.cond&&!o.cond()?'#e8a07a':'#a7d38c'}">條件:${esc(o.ct)}</span>`:'')+(o.bt?`<br><span style="color:#9fc3e0">已達成即略過:${esc(o.bt)}</span>`:'');
     const tier=o.tier?`<div style="margin-bottom:3px"><span class="tag">${BRANCH_N[o.branch]?BRANCH_N[o.branch]+' · ':''}${TIER_N[o.tier]} ${fd} 天</span>${o.alt?' <span class="tag">非歷史</span>':''}</div>`:'';
-    const why=st==='done'?'已完成':st==='doing'?`進行中 ${Math.floor(F.prog)}/${fd} 天`:focusAvail(N,f)?(F.cur?'等待目前國策完成':`點擊開始 · ${fd} 天`):(o.cond&&!o.cond()&&f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r))?'條件未達成':f[6].some(x=>F.done.includes(x)||F.cur===x)?'已選了互斥的國策':'需要前置國策');
+    const sv=F.saved&&F.saved[f[0]]?`(已有進度 ${Math.floor(F.saved[f[0]])} 天)`:'';
+    const why=st==='done'?'已完成':st==='doing'?`進行中 ${Math.floor(F.prog)}/${fd} 天 · 再點一次可取消`:focusAvail(N,f)?(F.cur?'等待目前國策完成'+sv:`點擊開始 · ${fd} 天`+sv):(o.cond&&!o.cond()&&f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r))?'條件未達成':f[6].some(x=>F.done.includes(x)||F.cur===x)?'已選了互斥的國策':'需要前置國策');
     h+=`<button class="tech ${st}${o.alt?' alt':''}${o.branch?' br-'+o.branch:''}" data-f="${f[0]}" id="f_${f[0]}" title="${esc(o.flavor||'')}" style="grid-row:${f[4]+1};grid-column:${f[3]*sc+1} / span ${sc}">${tier}${o.alt&&!o.tier?'<span class="tag" style="float:right">非歷史</span>':''}<b>${esc(f[1])}</b>${o.flavor?`<span class="mut" style="display:block;font-style:italic">${esc(o.flavor)}</span>`:''}${esc(f[2])}${ex}${pre}${cnd}<br><span class="mut">${why}</span></button>`}
-  h+='</div></div></div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
-  requestAnimationFrame(()=>{const g=$('fg'),sv=$('fsvg');if(!g)return;const gr=g.getBoundingClientRect();sv.setAttribute('width',g.scrollWidth);sv.setAttribute('height',g.scrollHeight);let p='';
-    for(const f of L)for(const r of f[5].flat()){const a=$('f_'+r).getBoundingClientRect(),b=$('f_'+f[0]).getBoundingClientRect();const x0=a.left+a.width/2-gr.left,y0=a.bottom-gr.top,x1=b.left+b.width/2-gr.left,y1=b.top-gr.top,ym=y1-12;p+=`<path data-a="${r}" data-b="${f[0]}" d="M${x0},${y0} V${ym} H${x1} V${y1}" stroke="#6b7560" stroke-width="2" fill="none"/>`}sv.innerHTML=p});
+  const sc0=m.querySelector('.tscroll');const keep=sc0&&m.querySelector('#fg')?[sc0.scrollLeft,sc0.scrollTop]:null;
+  h+='</div></div></div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;treeZoomInit(m,'focus',$('fg'));
+  if(keep){const s2=m.querySelector('.tscroll');s2.scrollLeft=keep[0];s2.scrollTop=keep[1]}
+  requestAnimationFrame(()=>{const g=$('fg'),sv=$('fsvg');if(!g)return;const z=tzGet('focus');const g0=g.getBoundingClientRect();const R=el=>{const r=el.getBoundingClientRect();return{left:(r.left-g0.left)/z,right:(r.right-g0.left)/z,top:(r.top-g0.top)/z,bottom:(r.bottom-g0.top)/z,width:r.width/z,height:r.height/z}};const gr={left:0,top:0};sv.setAttribute('width',g.scrollWidth);sv.setAttribute('height',g.scrollHeight);let p='';
+    for(const f of L)for(const r of f[5].flat()){const a=R($('f_'+r)),b=R($('f_'+f[0]));const x0=a.left+a.width/2-gr.left,y0=a.bottom-gr.top,x1=b.left+b.width/2-gr.left,y1=b.top-gr.top,ym=y1-12;p+=`<path data-a="${r}" data-b="${f[0]}" d="M${x0},${y0} V${ym} H${x1} V${y1}" stroke="#6b7560" stroke-width="2" fill="none"/>`}sv.innerHTML=p});
   treeHover(m,'f',id=>{const f=focusById(S.player,id);return f?f[5].flat():[]});
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){closeTree(m);return}
-    const b=e.target.closest('[data-f]');if(!b)return;if(F.cur){toast('一次只能推行一項國策。','warn');return}if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}}}
+    if(treeDragged())return;const b=e.target.closest('[data-f]');if(!b)return;
+    if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);if(confirm(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`)){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus()}return}
+    if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}}}
 
 // ---------- 戰爭報告 ----------
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
@@ -741,13 +809,13 @@ function showTut(i){document.querySelectorAll('.tut-hl').forEach(e=>e.classList.
   if(!box){box=document.createElement('div');box.id='tut';box.setAttribute('role','dialog');box.setAttribute('aria-label','新手教學');document.body.appendChild(box)}
   box.innerHTML=`<div class="small mut">新手教學 ${i+1} / ${TUT.length}</div><b style="font:900 18px 'Noto Serif TC',serif">${t}</b><p style="margin:6px 0 10px">${x}</p><div class="btns">${i>0?'<button class="sm" data-tut="prev">上一步</button>':''}<button class="sm pri" data-tut="next">${i===TUT.length-1?'完成':'下一步'}</button><button class="sm ghost" data-tut="end">結束教學</button></div>`;
   box.onclick=e=>{const b=e.target.closest('[data-tut]');if(!b)return;const a=b.dataset.tut;showTut(a==='end'?null:a==='prev'?i-1:i+1)};box.querySelector('.pri').focus()}
-function closeTree(m){m.hidden=true;UI.evOpen=false;m.onclick=null;m.onmouseover=null;renderPane(true);if(UI.evq.length)nextEvent()}
+function closeTree(m){m.hidden=true;UI.evOpen=false;if(UI.stayPaused&&S.speed)setSpeed(0);m.onclick=null;m.onmouseover=null;renderPane(true);if(UI.evq.length)nextEvent()}
 // 滑鼠移到國策/科技上:標出它的所有前置
 function treeHover(m,pre,reqOf){m.onmouseover=e=>{const b=e.target.closest('.tech');m.querySelectorAll('.hl,.hl0').forEach(x=>x.classList.remove('hl','hl0'));if(!b)return;
   const id=b.id.slice(2);const seen=new Set([id]),st=[id];while(st.length){for(const r of reqOf(st.pop()))if(!seen.has(r)){seen.add(r);st.push(r)}}
   for(const x of seen){const el=$(pre+'_'+x);if(el)el.classList.add(x===id?'hl0':'hl')}
   m.querySelectorAll('.tsvg path').forEach(p=>{if(seen.has(p.dataset.a)&&seen.has(p.dataset.b))p.classList.add('hl')})}}
-function techRows(){if(UI._trow)return UI._trow;const R={},used={};
+function techRows(){if(UI._trow&&UI._trowX===!!S.exp)return UI._trow;UI._trowX=!!S.exp;const R={},used={};
   for(const t of TECHS){const k=t.l;used[k]=used[k]||{};const pre=t.r.map(r=>R[r]).filter(x=>x!=null&&TECH[t.r[0]]&&TECH[t.r[0]].l===k);let row=pre.length?pre[0]:0;
     const free=r=>!(used[k][r]&&used[k][r].has(t.y));if(!free(row)){row=0;while(!free(row))row++}
     (used[k][row]=used[k][row]||new Set()).add(t.y);R[t.id]=row}
@@ -755,22 +823,50 @@ function techRows(){if(UI._trow)return UI._trow;const R={},used={};
 function showTree(){const N=N_(S.player);const m=$('modal');const years=[1936,1937,1938,1939,1940,1941,1942,1943,1944,1945];const TR=techRows();
   const rowsPer={};for(const t of TECHS){const k=t.l;rowsPer[k]=Math.max(rowsPer[k]||1,TR[t.id]+1)}
   let rowStart={};let r=2;for(const[l]of TECH_LINES){rowStart[l]=r;r+=rowsPer[l]}
-  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">科技樹</h2><span class="small mut">研究槽 ${N.res.length}/${mods(N).slots} · 提前研究未來年份的科技會比較慢</span><button data-close="1">關閉</button></div><div class="small mut">同一條科技線內以連線表示前後關係;需要其他科技線的前置,會在格子裡標「需要」。滑鼠移到科技上可以看到完整的前置路線。</div><div class="tscroll"><div class="tgrid" id="tg"><svg class="tsvg" id="tsvg"></svg>`;
+  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">科技樹</h2><span class="small mut">研究槽 ${N.res.length}/${mods(N).slots} · 提前研究未來年份的科技會比較慢</span>${tzHead('tech')}<button data-close="1">關閉</button></div><div class="small mut">同一條科技線內以連線表示前後關係;需要其他科技線的前置,會在格子裡標「需要」。滑鼠移到科技上可以看到完整的前置路線。滾輪縮放、拖曳移動;再點一次研究中的科技可以取消(進度會保留)。</div><div class="tscroll"><div class="tgrid" id="tg"><svg class="tsvg" id="tsvg"></svg>`;
   h+=`<div style="grid-row:1;grid-column:1"></div>`+years.map((y,i)=>`<div class="tyear" style="grid-row:1;grid-column:${i+2}">${y}</div>`).join('');
   TECH_LINES.forEach(([l,n],i)=>{h+=`<div class="tband${i%2?' odd':''}" style="grid-row:${rowStart[l]}/span ${rowsPer[l]};grid-column:1/-1"></div><div class="tline" style="grid-row:${rowStart[l]}/span ${rowsPer[l]}">${n}</div>`});
   const LN=Object.fromEntries(TECH_LINES);
   for(const t of TECHS){const st=has(N,t.id)?'done':N.res.some(r=>r.id===t.id)?'doing':techAvail(N,t.id)?'':'lock';
-    h+=`<button class="tech ${st}" data-t="${t.id}" id="t_${t.id}" style="grid-row:${rowStart[t.l]+TR[t.id]};grid-column:${years.indexOf(t.y)+2}"><b>${t.n}</b>${t.d}${t.r.filter(r=>TECH[r]&&TECH[r].l!==t.l).map(r=>`<br><span class="xreq">需要:${TECH[r].n}(${LN[TECH[r].l]})</span>`).join('')}<br><span class="mut">${st==='done'?'已完成':st==='doing'?'研究中':st==='lock'?'需要前置科技':techCost(N,t.id)+' 天'+(N.rboost&&N.rboost[t.l]?' <span style="color:#a7d38c">(國策加成)</span>':'')}</span></button>`}
+    h+=`<button class="tech ${st}" data-t="${t.id}" id="t_${t.id}" style="grid-row:${rowStart[t.l]+TR[t.id]};grid-column:${years.indexOf(t.y)+2}"><b>${t.n}</b>${t.d}${t.r.filter(r=>TECH[r]&&TECH[r].l!==t.l).map(r=>`<br><span class="xreq">需要:${TECH[r].n}(${LN[TECH[r].l]})</span>`).join('')}<br><span class="mut">${st==='done'?'已完成':st==='doing'?'研究中(點擊取消)':st==='lock'?'需要前置科技':techCost(N,t.id)+' 天'+(N.resKeep&&N.resKeep[t.id]?`(已有進度 ${Math.floor(N.resKeep[t.id])} 天)`:'')+(N.rboost&&N.rboost[t.l]?' <span style="color:#a7d38c">(國策加成)</span>':'')}</span></button>`}
   h+='</div></div></div>';const sc=m.querySelector('.tscroll');const keep=sc?[sc.scrollLeft,sc.scrollTop]:null;m.innerHTML=h;m.hidden=false;UI.evOpen=true;
+  treeZoomInit(m,'tech',$('tg'));
   if(keep){const s2=m.querySelector('.tscroll');s2.scrollLeft=keep[0];s2.scrollTop=keep[1]}
-  // 連線:只畫同一條科技線內的前後關係,用直角折線
-  requestAnimationFrame(()=>{const g=$('tg'),sv=$('tsvg');if(!g)return;const gr=g.getBoundingClientRect();sv.setAttribute('width',g.scrollWidth);sv.setAttribute('height',g.scrollHeight);let p='';
-    for(const t of TECHS)for(const r of t.r){if(!TECH[r]||TECH[r].l!==t.l)continue;const a=$('t_'+r).getBoundingClientRect(),b=$('t_'+t.id).getBoundingClientRect();const x0=a.right-gr.left,y0=a.top+a.height/2-gr.top,x1=b.left-gr.left,y1=b.top+b.height/2-gr.top,xm=x1-11;
+  // 連線:只畫同一條科技線內的前後關係,用直角折線(座標換回縮放前)
+  requestAnimationFrame(()=>{const g=$('tg'),sv=$('tsvg');if(!g)return;const z=tzGet('tech');const g0=g.getBoundingClientRect();const R=el=>{const r=el.getBoundingClientRect();return{left:(r.left-g0.left)/z,right:(r.right-g0.left)/z,top:(r.top-g0.top)/z,bottom:(r.bottom-g0.top)/z,width:r.width/z,height:r.height/z}};const gr={left:0,top:0};sv.setAttribute('width',g.scrollWidth);sv.setAttribute('height',g.scrollHeight);let p='';
+    for(const t of TECHS)for(const r of t.r){if(!TECH[r]||TECH[r].l!==t.l)continue;const a=R($('t_'+r)),b=R($('t_'+t.id));const x0=a.right-gr.left,y0=a.top+a.height/2-gr.top,x1=b.left-gr.left,y1=b.top+b.height/2-gr.top,xm=x1-11;
       p+=`<path data-a="${r}" data-b="${t.id}" d="M${x0},${y0} H${xm} V${y1} H${x1}" stroke="#6b7560" stroke-width="2" fill="none"/>`}sv.innerHTML=p});
   treeHover(m,'t',id=>TECH[id]?TECH[id].r:[]);
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){closeTree(m);return}
-    const b=e.target.closest('[data-t]');if(!b)return;const id=b.dataset.t;
-    if(techAvail(N,id)){if(N.res.length>=mods(N).slots){toast('研究槽已滿,請先取消一項研究。','warn');return}N.res.push({id,prog:0});showTree()}}}
+    if(treeDragged())return;const b=e.target.closest('[data-t]');if(!b)return;const id=b.dataset.t;
+    const ri=N.res.findIndex(r=>r.id===id);if(ri>=0){if(confirm(`取消研究「${TECH[id].n}」?目前的進度會保留,之後再研究會接著做。`)){cancelRes(N,ri);toast('已取消研究:'+TECH[id].n,'');showTree()}return}
+    if(techAvail(N,id)){if(N.res.length>=mods(N).slots){toast('研究槽已滿,請先取消一項研究。','warn');return}startRes(N,id);showTree()}}}
+// 研究:取消時進度保留在該科技上(N.resKeep),之後再研究會接著做
+function startRes(N,id){const kp=N.resKeep||{};N.res.push({id,prog:kp[id]||0});delete kp[id]}
+function cancelRes(N,i){const r=N.res[i];if(!r)return;if(r.prog>0){N.resKeep=N.resKeep||{};N.resKeep[r.id]=r.prog}N.res.splice(i,1)}
+// ---------- 國策/科技樹:滾輪縮放、拖曳移動 ----------
+// 結構:.tscroll(捲動)> .tzoom(依縮放後尺寸撐開)> .tgrid(transform: scale)
+const TZ_DEF=1.15;
+function tzGet(k){UI.tz=UI.tz||{};return UI.tz[k]||(UI.tz[k]=TZ_DEF)}
+function tzHead(k){return `<span class="small" style="color:#e8a07a;font-weight:700">❚❚ 時間暫停中</span><span class="small mut" style="display:flex;gap:4px;align-items:center">縮放 <b data-zlab>${Math.round(tzGet(k)*100)}%</b><button class="sm" data-zoom="0.85" aria-label="縮小">−</button><button class="sm" data-zoom="1.18" aria-label="放大">+</button><button class="sm ghost" data-zoom="0">重設</button></span>`+
+  `<label class="small mut" style="display:flex;gap:4px;align-items:center"><input type="checkbox" data-stay${UI.stayPaused?' checked':''}> 關閉後維持暫停</label>`}
+function treeZoomInit(m,k,g){const sc=m.querySelector('.tscroll');if(!sc||!g)return;const sz=document.createElement('div');sz.className='tzoom';g.parentNode.insertBefore(sz,g);sz.appendChild(g);
+  g.style.margin='0';g.style.width='max-content';g.style.transformOrigin='0 0';sz.style.margin='0 auto';
+  const apply=()=>{const z=tzGet(k);g.style.transform=`scale(${z})`;sz.style.width=g.offsetWidth*z+'px';sz.style.height=g.offsetHeight*z+'px';const lab=m.querySelector('[data-zlab]');if(lab)lab.textContent=Math.round(z*100)+'%'};
+  apply();
+  const zoomBy=(f,cx,cy)=>{const z0=tzGet(k),z1=clamp(z0*f,.4,2.2);if(Math.abs(z1-z0)<1e-3)return;const r=sc.getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2}
+    // 讓游標下的那一點縮放後仍在游標下(樹比視窗窄時會置中,所以用實際位置計算)
+    const a=sz.getBoundingClientRect(),ux=(cx-(a.left-r.left))/z0,uy=(cy-(a.top-r.top))/z0;UI.tz[k]=z1;apply();
+    const b=sz.getBoundingClientRect();sc.scrollLeft+=(b.left-r.left)-(cx-ux*z1);sc.scrollTop+=(b.top-r.top)-(cy-uy*z1)};
+  sc.onwheel=e=>{e.preventDefault();const r=sc.getBoundingClientRect();zoomBy(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top)};
+  sc.onpointerdown=e=>{if(e.button!==0)return;const s={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop,mv:false};
+    const mv=ev=>{const dx=ev.clientX-s.x,dy=ev.clientY-s.y;if(!s.mv&&Math.hypot(dx,dy)>6){s.mv=true;sc.style.cursor='grabbing'}if(s.mv){sc.scrollLeft=s.l-dx;sc.scrollTop=s.t-dy}};
+    const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);sc.style.cursor='';if(s.mv)UI.treeDrag=performance.now()};
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up)};
+  m.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=e=>{e.stopPropagation();const v=+b.dataset.zoom;if(!v){UI.tz[k]=TZ_DEF;apply()}else zoomBy(v)});
+  const st=m.querySelector('[data-stay]');if(st)st.onchange=e=>{e.stopPropagation();UI.stayPaused=st.checked;try{localStorage.setItem('wf-stay',st.checked?'1':'')}catch(_){}}}
+// 拖曳後放開時不要觸發點擊
+function treeDragged(){return performance.now()-(UI.treeDrag||0)<250}
 // 測試用:讓自動化測試能操作介面(不影響遊戲)
 window.__ui={UI,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay};
 boot();
