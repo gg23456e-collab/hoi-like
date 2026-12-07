@@ -25,6 +25,7 @@ const SPIRITS={
   eng_appease:{n:'綏靖政策',d:'政府傾向以讓步換取和平。',m:{ws:-.08},
     end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'與大國交戰時'},
   jap_rivalry:{n:'陸海軍對立',d:'陸軍與海軍爭奪資源,戰略各行其是。',m:{res:-.1,ppg:-.2}},
+  surprised:{n:'遭到突襲',d:'在尚未動員時遭到攻擊,指揮與部署一片混亂。',m:{allDef:-.15,allAtk:-.15,org:-.2}},
   ita_unready:{n:'準備不足',d:'軍隊的裝備與訓練跟不上野心。',m:{prodCap:-.05,org:-.1}},
 };
 // 開局精神(取代原本寫死在程式裡的國家特例)

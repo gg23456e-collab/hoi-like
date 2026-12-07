@@ -414,6 +414,8 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   {S.blitz=S.blitz||{};if(a==='GER'&&(b==='POL'||b==='SOV'))S.blitz.GER=Math.max(S.blitz.GER||0,S.day+(b==='SOV'?150:60));
   }
   if(b==='SOV'&&a==='GER'){S.surprise=S.surprise||{};S.surprise.SOV=S.day+180}
+  // 實驗模式:突襲是通用規則——被和平時期、戰爭支持不足 50%(尚未動員)的國家遭宣戰時,短期承受懲罰
+  if(S.exp&&!B.war.filter(e=>e!==a).length&&(B.ws||0)<.5&&typeof addSpirit==='function'){addSpirit(B,'surprised',90)}
   log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');
   if(opt.silent)return;
   // 防守方陣營與保證國
