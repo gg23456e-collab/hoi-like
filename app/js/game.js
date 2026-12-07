@@ -331,7 +331,9 @@ function battles(){S.battles=[];
     for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
 }
 function retreat(d,by){const opts=NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined);
-  if(opts.length){opts.sort((a,b)=>(S.at[b]||[]).length-(S.at[a]||[]).length);const q=opts[0];
+  // 撤往遠離敵軍、有補給的省份;條件相近時選部隊較少的(避免全部擠進同一省被一次包圍)
+  if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;return h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1};
+    opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
     S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0}
   else{d.dead=true;S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player)log(`一個${UT(d).n}在${pname(d.p)}被包圍殲滅!`,'bad');else if(by===S.player)log(`我軍在${pname(d.p)}殲滅了${nm(d.tag)}的一個${TPL[d.type].n}。`,'good')}}
