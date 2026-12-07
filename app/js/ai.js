@@ -5,44 +5,18 @@ function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(has
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
   aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
-  aiHomeGuard(N);aiArmy(N);aiNavy(N);aiInvade(N);aiDiplo(N);aiAid(N);
+  aiHomeGuard(N);aiArmy(N);aiNavy(N);aiInvade(N);aiDiplo(N);
 }
-// 裝備援助(每月):
-//  歷史:德國援華(中德合作,至 1938 年中或德日結盟)、蘇聯援華(至 1941 年 4 月日蘇中立條約)、美國援華與租借法案(1940 年起)
-//  通用:裝備充足的國家援助正在打仗、裝備短缺的盟友
-const HIST_AID=[['GER','CHI',[1936,1,1],[1938,6,1],()=>!allied('GER','JAP')],['SOV','CHI',[1937,8,1],[1941,4,13],()=>!atWar('SOV','JAP')],
-  ['USA','CHI',[1940,9,1],[1946,1,1],()=>true],['USA','ENG',[1940,9,1],[1946,1,1],()=>atWar('ENG','GER')],['USA','SOV',[1941,10,1],[1946,1,1],()=>atWar('SOV','GER')],['ENG','SOV',[1941,8,1],[1946,1,1],()=>atWar('SOV','GER')]];
-function aiAid(N){const dm=dateOf(S.day),mk=dm.y*12+dm.m;if(!N.ai||N._aidM===mk)return;N._aidM=mk;const tag=N.tag;const keep=N.war.length?3000:1200;if((N.stock.inf||0)<keep+300)return;
-  const cand=new Set();
-  for(const[a,b,s0,s1,ok]of HIST_AID)if(a===tag&&alive(b)&&N_(b).war.length&&S.day>=dayOf(...s0)&&S.day<dayOf(...s1)&&!atWar(a,b)&&ok())cand.add(b);
-  for(const X of Object.values(S.nations))if(X.alive&&X.tag!==tag&&X.war.length&&allied(tag,X.tag))cand.add(X.tag);
-  for(const t of cand){const T=N_(t);if(atWar(tag,t))continue;const def=eqDeficit(T);if(def.inf<(T.stock.inf||0)*1.5+100)continue;
-    const share=Math.min(.25,((N.stock.inf||0)-keep)/(N.stock.inf||1));if(share<=.02)break;sendEquip(tag,t,share)}}
-// 本土與海岸守備:
-//  1. 交戰中的大國在首都與重要沿海省份保留守軍
-//  2. 敵國有登陸能力(艦隊 + 登陸艇)時,所有勝利點 ≥3 的沿海本土省份至少留 1 個師
-//  3. 收到登陸情報時,依敵方兵力派兵增援目標省份(任何國家)
+// 本土守備:交戰中的大國在首都與重要沿海省份保留守軍,避免本土被敵軍登陸後長驅直入
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);
+  if(!N.war.length||!N.major||us.length<12){for(const u of us)u.hg=null;return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag)u.hg=null;
-  const want=[];
-  if(N.war.length&&N.major&&us.length>=12){
-    const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
-    if(cores.includes(N.capital))want.push([N.capital,2,1]);
-    const amph=N.war.some(x=>alive(x)&&has(N_(x),'lnd1')&&S.fleets.some(f=>f.tag===x&&!isSubFleet(f)));
-    const coast=cores.filter(i=>P[i].s.length&&i!==N.capital).sort((a,b)=>PV[b]-PV[a]);
-    const nCoast=amph?Math.min(coast.filter(i=>PV[i]>=3).length,Math.max(3,Math.floor(us.length*.15))):3;
-    for(const p of coast.slice(0,Math.max(3,nCoast)))want.push([p,1,0])}
-  // 登陸情報
-  if(S.thr)for(const[k,t]of Object.entries(S.thr)){const p=+k;if(t.until<S.day){delete S.thr[k];continue}
-    if(S.prov[p].c!==tag||!atWar(tag,t.by)||us.length<4)continue;
-    const ref=us.find(u=>u.type==='inf')||us[0];const ud=Math.max(1,unitPow(ref,p,false));
-    const n=Math.min(8,Math.max(1,Math.ceil(t.ap*(t.err||1)/ud)));const w=want.find(x=>x[0]===p);if(w)w[1]=Math.max(w[1],n);else want.push([p,n,0])}
-  if(!want.length){for(const u of us)u.hg=null;return}
-  const wantN=new Map(want.map(w=>[w[0],w[1]]));for(const u of us)if(u.hg!=null&&!wantN.has(u.hg))u.hg=null;
-  // 只有首都可以從前線抽兵;海岸與登陸警戒只用後方預備隊
-  for(const[p,n,front]of want){let have=us.filter(u=>u.hg===p).length;
-    while(have>n){const u=us.find(u=>u.hg===p);u.hg=null;have--}
-    while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||(front?free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0]:null);
+  const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
+  const want=[];if(cores.includes(N.capital))want.push([N.capital,2]);
+  for(const p of cores.filter(i=>P[i].s.length&&i!==N.capital).sort((a,b)=>PV[b]-PV[a]).slice(0,3))want.push([p,1]);
+  const wantSet=new Set(want.map(w=>w[0]));for(const u of us)if(u.hg!=null&&!wantSet.has(u.hg))u.hg=null;
+  for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;
+    while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0];
       if(!c)break;c.hg=p;c.path=c.p===p?[]:(findPath(tag,c.p,p,c.type,true)||[]);have++}}
   for(const u of us)if(u.hg!=null&&u.p!==u.hg&&!u.path.length&&u.att==null){const path=findPath(tag,u.p,u.hg,u.type,true);if(path)u.path=path}}
 const AI_LINE_PRI={inf:0,ind:1,arm:2,air:3,doc:4,nav:5};
@@ -70,23 +44,7 @@ function aiTrain(N){const war=N.war.length>0;const maxQ=war?6:3;let guard=0;
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
 // 和實際戰鬥一樣套用戰鬥寬度:只有排得進寬度的師團會上場
 function capPow(list,cap){list.sort((x,y)=>y[1]-x[1]);let used=0,s=0,n=0;for(const[u,v]of list){const w=UT(u).w;if(n&&used+w>cap)continue;used+=w;s+=v;n++}return s}
-// 敵軍從 x 進攻 q 的攻擊力(留守判斷用,要用敵方的攻擊數值而不是防禦數值)
-function enemyAtkPow(tag,x,q){const l=[];for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,q,true)]);return capPow(l,(WIDTH[PT[q]]||8)*13)}
 function enemyFrontPow(tag,p){const l=[];for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,p,false)]);return capPow(l,(WIDTH[PT[p]]||8)*13)}
-function homeGarrison(N,n){return N.tag==='ENG'?Math.ceil(n*.4):Math.min(2,Math.floor(n*.06))}
-const ATK_ODDS=1.15;
-function aiFocus_(N,fr,desired,capv,usable){const tag=N.tag;const frs=new Set(fr);
-  N._foc=(N._foc||[]).filter(f=>f.until>S.day&&atWar(tag,S.prov[f.e].c)&&NB[f.e].some(q=>frs.has(q)));
-  const nF=Math.max(1,Math.min(4,Math.floor(usable/25)));
-  if(N._foc.length<nF){const cand=new Map();for(const p of fr)for(const q of NB[p])if(q<NL&&atWar(tag,S.prov[q].c)&&!N._foc.some(f=>f.e===q)){
-      if(cand.has(q))continue;let m=0;for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))m+=u.org*(UT(u).w/13);
-      const v=(1+PV[q]*.4+(S.prov[q].o===tag?3:0))/((1+m)*Math.sqrt(TERRAIN[PT[q]].def*(1+.22*(S.prov[q].fort||0))));cand.set(q,v)}
-    const best=[...cand.entries()].sort((x,y)=>y[1]-x[1]);for(const[q]of best){if(N._foc.length>=nF)break;if(N._foc.some(f=>NB[f.e].some(x=>NB[q].includes(x)&&frs.has(x))))continue;N._foc.push({e:q,until:S.day+45})}}
-  // 每個主攻目標:相鄰我方省份合計放到能填滿兩倍寬度的師團數
-  let budget=usable*.5;
-  for(const f of N._foc){const adj=NB[f.e].filter(q=>frs.has(q)&&S.prov[q].c===tag);if(!adj.length)continue;
-    const need=Math.min(budget,Math.round((WIDTH[PT[f.e]]||8)*2*13/13));budget-=need;const per=need/adj.length;
-    for(const q of adj){const lim=stackLim(q)/13;const pq=Math.min(per,lim);if(desired[q]<pq){desired[q]=pq}capv[q]=Math.min(lim,Math.max(capv[q],Math.ceil(pq)+2))}}}// 我方每師承受的傷害要比敵方少 15% 以上才進攻
 function aiArmy(N){const tag=N.tag;
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);if(!mine.length)return;
   const idle=u=>!u.path.length&&u.att==null&&!u.sea;
@@ -98,33 +56,19 @@ function aiArmy(N){const tag=N.tag;
     const fr=own.length?front:front;
     const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p])if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);if(S.prov[p].c!==tag)t*=own.length?.25:1;threat[p]=t;tt+=t}
     const assigned={};for(const p of fr)assigned[p]=0;
-    // 進攻中的部隊(目的地是敵方省份)算在它目前所在的省份
-    for(const u of mine){let d=u.path.length?u.path[u.path.length-1]:u.p;if(u.att!=null||!friendly(tag,d))d=u.p;if(d in assigned)assigned[d]++}
-    const garrison=homeGarrison(N,mine.length);
+    for(const u of mine){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in assigned)assigned[d]++}
+    const garrison=tag==='ENG'?Math.ceil(mine.length*.4):Math.min(2,Math.floor(mine.length*.06));
     let usable=mine.length-garrison;
-    // 只協助盟友時派出遠征軍:本土守備以外約六成(例如英國派往法國的遠征軍)
-    if(!own.length)usable=Math.max(2,Math.floor(usable*(OVERLORD[tag]?.7:.6)));
+    // 只協助盟友時,只派出遠征軍(約三成)
+    if(!own.length)usable=Math.max(2,Math.floor(usable*(OVERLORD[tag]?.35:.25)));
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
-    // 死胡同:只有不到兩條路連回後方(不靠前線的己方省份)的前線省份,只放少量部隊,避免被包圍全滅
-    const rearExits=p=>{let n=0;for(const q of NB[p])if(q<NL&&friendly(tag,q)&&!NB[q].some(x=>x<NL&&atWar(tag,S.prov[x].c)))n++;return n};
-    const capF=p=>rearExits(p)<2&&S.prov[p].c===tag&&p!==N.capital?3:Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));const capv={};for(const p of fr)capv[p]=capF(p);
-    {let ex=0;for(let it=0;it<3;it++){ex=0;let tw=0;for(const p of fr){const c=capv[p];if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
-      if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<capv[p])desired[p]+=ex*threat[p]/tw}
-     // 所有前線都滿了:多出來的依各省寬度平均分攤(寬的平原多放),而不是全部塞進最近的一省
-     // 所有前線都滿了:多出來的不再擠到前線,改當第二線預備隊(見下方)
-     }
-    // 主攻方向:挑價值高、守軍(含預備隊)組織度總量低的敵方省份,把兵力集中到相鄰省份湊滿進攻寬度
-    if(own.length&&usable>=8)aiFocus_(N,fr,desired,capv,usable);
-    const dF=bfsHops(tag,fr,y=>friendly(tag,y));const frSet=new Set(fr);
-    const pnC=new Map();const portNear=p=>{if(pnC.has(p))return pnC.get(p);let res=-1;const seen=new Set([p]);let f=[p];for(let k=0;k<=3&&res<0;k++){const nx=[];for(const x of f){if(S.prov[x].c===tag&&P[x].s.length&&!hostileAt(tag,x)){res=x;break}for(const y of NB[x])if(y<NL&&!seen.has(y)&&friendly(tag,y)){seen.add(y);nx.push(y)}}f=nx}pnC.set(p,res);return res};
+    {const cap=p=>Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
+      if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
+    const dF=bfsHops(tag,fr,y=>friendly(tag,y));
     let moved=0;
     // 後方閒置部隊上前線
     const back=mine.filter(u=>idle(u)&&!(u.p in assigned));
-    // 第二線:緊鄰前線的己方省份,放前線放不下的預備隊(每省不超過堆疊上限)
-    const rear1=[];for(let i=0;i<NL;i++)if(dF[i]===1&&S.prov[i].c===tag&&!frSet.has(i))rear1.push(i);
-    const rCnt={};for(const p of rear1)rCnt[p]=0;for(const u of mine){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in rCnt)rCnt[d]+=UT(u).w/13}
-    const rearPick=u=>{let b=-1,bs=1e9;for(const p of rear1){const lim=stackLim(p)/13*.8;if(rCnt[p]>=lim)continue;const sc=rCnt[p]/lim+km(u.p,p)/800;if(sc<bs){bs=sc;b=p}}return b};
     // 本土:與首都相連的己方省份
     const homeD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let homeN=mine.filter(u=>homeD[u.p]>=0).length;
     let totA=0;for(const p in assigned)totA+=assigned[p];
@@ -132,11 +76,7 @@ function aiArmy(N){const tag=N.tag;
       if(!own.length&&totA>=usable)break;
       if(moved>40)break;
       const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bs=-1e9;
-      for(const p of fr){if(dU[p]<0)continue;const gap=desired[p]-assigned[p];const sc=(gap>0?gap:gap/Math.max(1,capv[p])*4)-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
-      // 陸路到不了的前線:找附近我方港口海運過去(海運多算一些成本)
-      if(P[u.p].s.length&&(N._seaT||0)<S.day){let sb=-1,ss=-1e9,sp=-1;for(const p of fr){if(dU[p]>=0)continue;const port=portNear(p);if(port<0||port===u.p)continue;const sc=(desired[p]-assigned[p])-1;if(sc>ss){ss=sc;sb=p;sp=port}}
-        if(sb>=0&&ss>bs&&ss>0&&orderSea(u,sp)===true){assigned[sb]++;totA++;moved++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+10;continue}}
-      if(best>=0&&desired[best]-assigned[best]<=0){if(u.p in rCnt)continue;const rp=rearPick(u);if(rp>=0){const path=findPath(tag,u.p,rp,u.type,true);if(path){u.path=path;rCnt[rp]+=UT(u).w/13;moved++;continue}}}
+      for(const p of fr){if(dU[p]<0)continue;const sc=(desired[p]-assigned[p])-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
       if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;totA++;moved++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
       // 海運到最近前線的沿海省份
       if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4)continue;if(dU[i]>=0)continue;if(dF[i]<cd){cd=dF[i];c=i}}
@@ -144,10 +84,9 @@ function aiArmy(N){const tag=N.tag;
     // 前線過剩調整(可跨戰區)
     let shifts=0;
     const deficit=()=>fr.filter(q=>desired[q]-assigned[q]>1).sort((x,y)=>(desired[y]-assigned[y])-(desired[x]-assigned[x]));
-    for(const p of fr){if(shifts>80)break;if(assigned[p]<=Math.max(desired[p]*1.3+1,stackLim(p)/13))continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u));let k=Math.floor(assigned[p]-desired[p]);
-      for(const u of here){if(k<=0||shifts>80)break;const dl=deficit();if(!dl.length){if(assigned[p]*13<=stackLim(p))break;const rp=rearPick(u);if(rp<0)break;const path=findPath(tag,u.p,rp,u.type,true);if(path){u.path=path;rCnt[rp]+=UT(u).w/13;assigned[p]--;k--;shifts++}continue}let best=-1,bs=-1e9;for(const q of dl.slice(0,8)){const sc=(desired[q]-assigned[q])-dist(p,q)/400;if(sc>bs){bs=sc;best=q}}
-        if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;assigned[p]--;k--;shifts++}
-        else if(assigned[p]*13>stackLim(p)){const rp=rearPick(u);const p2=rp>=0?findPath(tag,u.p,rp,u.type,true):null;if(p2){u.path=p2;rCnt[rp]+=UT(u).w/13;assigned[p]--;k--;shifts++}}}}
+    for(const p of fr){if(shifts>30)break;if(assigned[p]<=desired[p]*1.3+1)continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u));let k=Math.floor(assigned[p]-desired[p]);
+      for(const u of here){if(k<=0||shifts>30)break;const dl=deficit();if(!dl.length)break;let best=-1,bs=-1e9;for(const q of dl.slice(0,8)){const sc=(desired[q]-assigned[q])-dist(p,q)/400;if(sc>bs){bs=sc;best=q}}
+        if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;assigned[p]--;k--;shifts++}}}
     // 後方被突破:就近調兵收復本土
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
     breach.sort((a,b)=>PV[b]-PV[a]+(b===N.capital)*99-(a===N.capital)*99);
@@ -158,7 +97,7 @@ function aiArmy(N){const tag=N.tag;
       if(fp>ep*1.6+.5)continue;rb++;
       const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
       const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&u.org>.4).sort((x,y)=>dB[x.p]-dB[y.p]);
-      const up=cand.length?unitPow(cand[0],b,true):3;let need=Math.min(12,Math.max(1,Math.ceil((ep*1.6+.5-fp)/Math.max(1,up))));
+      let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
       for(const u of cand){if(need<=0)break;const path=findPath(tag,u.p,b,u.type,false);if(path&&path.length){u.path=path;resp.add(u);need--}}}
     // 進攻
     const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c))targets.add(q);
@@ -166,7 +105,7 @@ function aiArmy(N){const tag=N.tag;
     for(const e of targets){const ds=enemyFrontPow(tag,e);let ap=0;const us=[];
       for(const q of NB[e]){if(!friendly(tag,q))continue;const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle(u)&&!resp.has(u)&&u.org>.55&&u.str>.45);
         // 留守:足以擋住其他相鄰敵軍的兵力
-        let thr=0;for(const x of NB[q])if(x!==e&&atWar(tag,S.prov[x].c))thr=Math.max(thr,enemyAtkPow(tag,x,q));
+        let thr=0;for(const x of NB[q])if(x!==e&&atWar(tag,S.prov[x].c))thr=Math.max(thr,enemyFrontPow(tag,x));
         here.sort((a,b)=>unitPow(a,q,false)/unitPow(a,e,true)-unitPow(b,q,false)/unitPow(b,e,true));
         let dk=0,keep=0;const others=(S.at[q]||[]).filter(u=>u.tag===tag&&!here.includes(u));for(const u of others)dk+=unitPow(u,q,false);
         while(keep<here.length&&thr>0&&dk<thr*.7){dk+=unitPow(here[here.length-1-keep],q,false);keep++}
@@ -177,10 +116,9 @@ function aiArmy(N){const tag=N.tag;
     for(const pl of plans){const us=pl.us.filter(u=>!used.has(u));if(!us.length)continue;
       if(!N.major&&S.prov[pl.e].o!==tag&&!NB[pl.e].some(q=>P[q].tag===tag))continue;
       if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];u.path=[pl.e];used.add(u);if(DG)DG.emptyT++;continue}
-      const odds=attackOdds(tag,us,pl.e);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(odds);
-      if(odds>ATK_ODDS){const wd=WIDTH[PT[pl.e]]||8,dirs=new Set(us.map(u=>u.p)).size;let room=Math.round(wd*Math.min(2,1+.5*(dirs-1))*13*1.25);
-        // 已經在攻打這省的部隊佔掉的寬度要扣掉,避免一波波加派、全堆在出發省份
-        for(const u of mine)if(u.att===pl.e||(u.path.length===1&&u.path[0]===pl.e))room-=UT(u).w;if(room<=0)continue;const go=fitW(us,pl.e,true,room);for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
+      const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const ap=capPow(us.map(u=>[u,unitPow(u,pl.e,true)*zm]),Math.round((WIDTH[PT[pl.e]]||8)*Math.min(2,1+.5*(dirs-1)))*13);
+      const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*1.25;if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
+      if(ap>need){for(const u of us){u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
   }else aiPeacetime(N,mine,idle,false);
 }
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
@@ -213,10 +151,6 @@ function aiNavy(N){const tag=N.tag;const fl=S.fleets.filter(f=>f.tag===tag);if(!
       let best=-1,bs=0;
       for(const z of cand){let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);if(en>0&&my>en*1.3&&en>bs){bs=en;best=z}}
       if(best>=0&&best!==f.z){orderFleet(f,best);continue}
-      // 沒有敵艦可打時:到我方正在進攻(或準備登陸)的沿海省份外海提供艦砲支援
-      if(best<0&&!isSubFleet(f)){let sz=-1,sv=0;const cnt=new Map();for(const b of S.battles||[])if((b.at===tag||allied(tag,b.at))&&P[b.E].s.length)for(const z of P[b.E].s)cnt.set(z,(cnt.get(z)||0)+b.nA);
-        for(const[z,v]of cnt){let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);if(my>en*1.3&&v>sv){sv=v;sz=z}}
-        if(sz>=0){if(sz!==f.z)orderFleet(f,sz);continue}}
       const here=seaControl(tag,f.z);if(here.en>here.mine*1.2&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone)}
     else if(N.homeZone!=null&&f.z!==N.homeZone&&!isSubFleet(f)){/* 和平時留在原地 */}}}
 function aiDiplo(N){if(!N.fac)return;const f=S.fac[N.fac];if(!f||f.leader!==N.tag)return;
@@ -226,32 +160,25 @@ function aiDiplo(N){if(!N.fac)return;const f=S.fac[N.fac];if(!f||f.leader!==N.ta
 }
 
 function enemyNear(tag,z){const w=new Map([[z,1]]);for(const y of SEA(z).n){w.set(y,1);for(const x of SEA(y).n)if(!w.has(x))w.set(x,.5)}let s=0;for(const f of S.fleets)if(w.has(f.z)&&atWar(tag,f.tag))s+=surfStr(f)*w.get(f.z);return s}
-// 兩棲登陸:
-//  1. 與敵國沒有陸地接觸時,找任何守備薄弱的沿岸省份登陸
-//  2. 有陸地接觸時(開闢第二戰場,需要「兩棲登陸艇」科技):只找遠離現有戰線、守備薄弱的重要沿海城市(勝利點 ≥3)
-function landHops(tag,t,max){const seen=new Set([t]);let fr=[t];for(let d=0;d<=max;d++){const nx=[];for(const p of fr){if(friendly(tag,p))return d;for(const q of NB[p])if(q<NL&&!seen.has(q)){seen.add(q);nx.push(q)}}fr=nx}return max+1}
-function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+30;const tag=N.tag;
+// 兩棲登陸:與敵國沒有陸地接觸時嘗試
+function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
   const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;
   for(const x of N.war){if(!alive(x))continue;
-    const contact=landContact(tag,x);
-    if(contact&&!has(N,'lnd1'))continue;// 開闢第二戰場需要專門的登陸艇
-    const coast=[];for(let i=0;i<NL;i++)if(S.prov[i].c===x&&P[i].s.length&&(!contact||(PV[i]>=3&&landHops(tag,i,4)>=4)))coast.push(i);if(!coast.length)continue;
+    let contact=false;for(let i=0;i<NL&&!contact;i++){if(S.prov[i].c!==x)continue;for(const q of NB[i])if(friendly(tag,q)){contact=true;break}}
+    if(contact)continue;
+    const coast=[];for(let i=0;i<NL;i++)if(S.prov[i].c===x&&P[i].s.length)coast.push(i);if(!coast.length)continue;
     const src=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!u.path.length&&u.att==null&&P[u.p].s.length&&!hostileAdj(tag,u.p)&&u.str>.7&&u.org>.7);
-    {const homeD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);const all=S.units.filter(u=>u.tag===tag&&!u.sea);const atHome=all.filter(u=>homeD[u.p]>=0).length;
-     let spare=atHome-homeGarrison(N,all.length);for(let i=src.length-1;i>=0;i--)if(homeD[src[i].p]>=0){if(spare>0)spare--;else src.splice(i,1)}}
     if(src.length<3)continue;
-    const val=t=>enemyPowerAt(tag,t)-PV[t]*(contact?4:.5);
     let best=null;
     for(const t of coast){const ds=enemyPowerAt(tag,t);const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
-      if(z==null)continue;const rt=seaRoute(src[0].p,t);if(!rt||rt.length>(contact?12:9))continue;const sc=val(t);if(!best||sc<best.sc)best={t,ds,sc}}
-    if(!best){// 派主力艦隊去目標附近海域(艦隊足以壓制當地敵艦時)
+      if(z==null)continue;const rt=seaRoute(src[0].p,t);if(!rt||rt.length>9)continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc}}
+    if(!best){// 派主力艦隊去目標附近海域
       const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)continue;
-      const t=coast.sort((a,b)=>val(a)-val(b))[0];const z=P[t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
-      if(navStr(f)>en*1.3&&orderFleet(f,z))N._invT=S.day+12;continue}
+      const t=coast.sort((a,b)=>enemyPowerAt(tag,a)-enemyPowerAt(tag,b))[0];const z=P[t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
+      if(navStr(f)>en*1.3){orderFleet(f,z);N._invT=S.day+12}continue}
     src.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
-    const maxGo=contact?10:8;for(const u of src){if(go.length>=maxGo)break;go.push(u);ap+=unitPow(u,best.t,true)*(has(N,'lnd1')?.75:.5)}
-    if(ap>best.ds*(contact?1.5:1.1)||best.ds===0){let n=0;for(const u of go)if(orderSea(u,best.t)===true)n++;
-      if(n){const sent=go.filter(u=>u.sea);const mx=Math.max(...sent.map(u=>u.sea.days));for(const u of sent)u.sea.days=mx;if(window.DIAG)(S.invLog=S.invLog||[]).push(`${tag}→${pname(best.t)}(${n}師,守${best.ds.toFixed(0)}/攻${ap.toFixed(0)},${contact?'第二戰場':'無接壤'})@${dateOf(S.day).y}-${dateOf(S.day).m}`);if(contact)N._invT=S.day+90}}
+    for(const u of src){if(go.length>=8)break;go.push(u);ap+=unitPow(u,best.t,true)*.5}
+    if(ap>best.ds*1.1||best.ds===0){for(const u of go)orderSea(u,best.t);if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x)))log(`偵察報告:${nm(tag)}正在準備登陸${pname(best.t)}!`,'warn')}
     break}}
 // ---------- 歷史事件 ----------
 const EVENTS=[

@@ -85,9 +85,8 @@ const NATION_DEF = {
 };
 // 附庸國:自動跟隨宗主國參戰
 const OVERLORD = {CAN:'ENG',AST:'ENG',NZL:'ENG',SAF:'ENG',RAJ:'ENG',MAN:'JAP',MON:'SOV',PHI:'USA'};
-// 部隊素質(訓練與戰術;裝備差距已由戰鬥模型與滿編率表現,所以這裡只保留約 1/3 的差距)
-const QUAL0 = {FRA:.92,CHI:.7,PRC:.7,SHX:.6,GXC:.65,YUN:.6,XSM:.6,SIK:.55,TIB:.45,MON:.7,ETH:.5,MAN:.75,RAJ:.85,SIA:.75,PHI:.7,NEP:.8,AFG:.6,SAU:.6,YEM:.5,LIB:.4,GUA:.6,HON:.6,ELS:.6,NIC:.6,COS:.6,PAN:.6,CUB:.65,HAI:.5,DOM:.6,COL:.7,VEN:.7,ECU:.65,PER:.7,BOL:.65,PAR:.75,URU:.75,BRA:.75,ARG:.8,CHL:.8,MEX:.75,JAP:1,GER:1.12};
-const QUAL={};for(const[k,v]of Object.entries(QUAL0))QUAL[k]=v<1?+(1-(1-v)*.35).toFixed(3):v;QUAL.JAP=1.05;QUAL.GER=1.05;
+// 部隊素質
+const QUAL = {FRA:.92,CHI:.7,PRC:.7,SHX:.6,GXC:.65,YUN:.6,XSM:.6,SIK:.55,TIB:.45,MON:.7,ETH:.5,MAN:.75,RAJ:.85,SIA:.75,PHI:.7,NEP:.8,AFG:.6,SAU:.6,YEM:.5,LIB:.4,GUA:.6,HON:.6,ELS:.6,NIC:.6,COS:.6,PAN:.6,CUB:.65,HAI:.5,DOM:.6,COL:.7,VEN:.7,ECU:.65,PER:.7,BOL:.65,PAR:.75,URU:.75,BRA:.75,ARG:.8,CHL:.8,MEX:.75,JAP:1,GER:1.12};
 const IDEO = {fas:'法西斯',dem:'民主',com:'共產',neu:'中立/威權'};
 const FACTIONS0 = {
   AL:{n:'同盟國',leader:'ENG',m:['ENG','FRA','CAN','AST','NZL','SAF','RAJ'],c:'#4f7fc8'},
@@ -221,7 +220,7 @@ const TECHS = [
   {id:'navb3',l:'air',y:1944,n:'魚雷轟炸機 III',d:'海軍轟炸效果 +30%',r:['navb2']},
   {id:'jetb',l:'air',y:1945,n:'噴射轟炸機',d:'轟炸效果 +40%',r:['bmb3','ftr3']},
   {id:'asw1',l:'nav',y:1939,n:'聲納與反潛',d:'我國遭受的破交損失 −25%',r:['dd1']},
-  {id:'lnd1',l:'nav',y:1941,n:'兩棲登陸艇',d:'兩棲登陸的戰力懲罰減半;可以在已有陸地戰線時,另外登陸開闢第二戰場',r:['nav2']},
+  {id:'lnd1',l:'nav',y:1940,n:'兩棲登陸艇',d:'兩棲登陸的戰力懲罰減半',r:[]},
   {id:'bb2',l:'nav',y:1940,n:'快速戰艦',d:'艦艇火力 +10%',r:['bb1']},
   {id:'dd2',l:'nav',y:1940,n:'驅逐艦 II',d:'艦艇火力 +10%',r:['asw1']},
   {id:'cv2',l:'nav',y:1941,n:'航空母艦 II',d:'艦艇火力 +10%,海軍轟炸 +10%',r:['cv1']},
@@ -256,5 +255,5 @@ const START_TECH = {
   _all:['inf1','dd1','ss1'],
   _major:['art1','ftr1','bmb1','ind1','con1','bb1','cl1'],
   GER:['arm1','mob1','cas1','at1'], SOV:['arm1','dfn1'], FRA:['arm1','dfn1'], ENG:['arm1','cv1','dfn1','navb1'], ITA:['arm1'],
-  POL:['art1','ftr1'], JAP:['arm1','cv1','cl1','bb1','navb1','lnd1'], USA:['arm1','cv1','navb1'], CHI:['art1'], CZE:['art1','arm1','ftr1'], SWE:['art1','ftr1','cl1'], SPA:['art1','ftr1','bb1','cl1'], TUR:['bb1','cl1'],
+  POL:['art1','ftr1'], JAP:['arm1','cv1','cl1','bb1','navb1'], USA:['arm1','cv1','navb1'], CHI:['art1'], CZE:['art1','arm1','ftr1'], SWE:['art1','ftr1','cl1'], SPA:['art1','ftr1','bb1','cl1'], TUR:['bb1','cl1'],
 };
