@@ -6,6 +6,7 @@ Object.assign(SPIRITS,{
   ger_versailles:{n:'凡爾賽條約的束縛',d:'軍備與兵力受到和約限制,重整軍備只能暗中進行。',m:{milOut:-.1,ws:-.05}},
   ger_cult:{n:'領袖崇拜',d:'宣傳機器把領袖塑造成民族的救星。',m:{ppg:.3,stab:.05}},
   ger_party:{n:'黨國一體',d:'黨的組織滲透到國家的每個角落。',m:{stab:.08,focusSpd:.1,qual:-.03}},
+  ger_tradition:{n:'國防軍的戰術傳統',d:'任務式指揮與嚴格的士官訓練,讓德軍在戰場上的應變與協同優於對手。',m:{qual:.1}},
   ger_officer:{n:'專業軍官團',d:'國防軍保有獨立的指揮傳統與專業訓練。',m:{allAtk:.05,org:.1,ppg:-.2}},
   ger_totalwar:{n:'總體戰',d:'整個社會為戰爭服務。',m:{milOut:.2,mpm:.15,stab:-.1}},
   ger_autarky:{n:'自給自足',d:'以國內原料與代用品取代進口。',m:{resPen:.5,consumer:.05}},
@@ -23,7 +24,7 @@ Object.assign(SPIRITS,{
   // 給中華民國的(親華路線)
   ger_advisors:{n:'德國軍事顧問團',d:'德國顧問協助整訓中央軍與構築國防工事。',m:{qual:.08,org:.1}},
 });
-START_SPIRITS.GER=['ger_forex','ger_versailles'];
+START_SPIRITS.GER=['ger_forex','ger_versailles','ger_tradition'];
 
 // ---------- 條件 ----------
 const SCW_ON={f:()=>!!S.scw&&atWar('NSP','SPA'),t:'西班牙內戰進行中'};

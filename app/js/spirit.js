@@ -28,12 +28,13 @@ const SPIRITS={
   eng_appease:{n:'綏靖政策',d:'政府傾向以讓步換取和平。',m:{ws:-.08},
     end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'與大國交戰'},
   jap_rivalry:{n:'陸海軍對立',d:'陸軍與海軍爭奪資源,戰略各行其是。',m:{res:-.1,ppg:-.2}},
+  blitz_off:{n:'閃擊攻勢',d:'集中裝甲與空軍,在開戰初期迅速突破敵軍防線(研究「閃擊戰」學說後,對陸地接壤、陸軍 10 個師以上的國家宣戰時取得;再次取得時刷新天數,不疊加)。',m:{allAtk:.2,armAtk:.4}},
   surprised:{n:'遭到突襲',d:'在尚未動員時遭到攻擊,指揮與部署一片混亂。',m:{allDef:-.15,allAtk:-.15,org:-.2}},
   ita_unready:{n:'準備不足',d:'軍隊的裝備與訓練跟不上野心。',m:{prodCap:-.05,org:-.1}},
 };
 // 開局精神(取代原本寫死在程式裡的國家特例)
 const START_SPIRITS={SOV:['purge','winter_exp'],FIN:['winter_exp'],FRA:['fra_weary'],CHI:['chi_heavy','chi_faction'],USA:['usa_iso'],ENG:['eng_appease'],JAP:['jap_rivalry'],ITA:['ita_unready']};
-const SPIRIT_KEYS={allAtk:'攻擊',allDef:'防禦',infAD:'步兵攻防',armAD:'裝甲攻防',org:'組織恢復',prodCap:'生產效率上限',cons:'建造速度',res:'研究速度',air:'空軍品質',nav:'艦艇火力',
+const SPIRIT_KEYS={allAtk:'攻擊',armAtk:'裝甲攻擊',allDef:'防禦',infAD:'步兵攻防',armAD:'裝甲攻防',org:'組織恢復',prodCap:'生產效率上限',cons:'建造速度',res:'研究速度',air:'空軍品質',nav:'艦艇火力',
   ppg:'政治點數(每日)',mpm:'每月人力',ws:'戰爭支持',stab:'穩定度',qual:'部隊素質',milOut:'軍工產出',heavyCost:'重裝備生產成本',res_ind:'工業研究',res_inf:'步兵研究',res_arm:'裝甲研究',
   res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰',will:'抗戰意志',lend:'外援(軍工廠)',retake:'收復本國領土時攻擊',trainSpd:'訓練速度',fortDef:'要塞防禦'};
 // 數值越大越不利的鍵
