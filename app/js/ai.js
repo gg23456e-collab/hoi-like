@@ -288,7 +288,10 @@ function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._in
     if(src.length<3)continue;
     let best=null;
     for(const t of coast){const ds=enemyPowerAt(tag,t);const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
-      if(z==null)continue;const rt=seaRoute(src[0].p,t);if(!rt||rt.length>9)continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc}}
+      if(z==null)continue;const rt=seaRoute(src[0].p,t);
+      // 測試版:航線最多 6 個海域(原本 9,可以繞過半個非洲登陸開普敦);沿途每個海域敵方艦隊都不能比我方強(原本只看登陸海域)
+      const maxR=S.exp&&window.CAPT!=='noinvrange'&&window.CAPT!=='noinvboth'?6:9;if(!rt||rt.length>maxR)continue;
+      if(S.exp&&window.CAPT!=='noinvsafe'&&window.CAPT!=='noinvboth'&&rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc}}
     if(!best){// 派主力艦隊去目標附近海域
       const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)continue;
       const t=coast.sort((a,b)=>enemyPowerAt(tag,a)-enemyPowerAt(tag,b))[0];const z=P[t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
