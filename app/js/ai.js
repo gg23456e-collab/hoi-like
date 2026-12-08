@@ -113,6 +113,15 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     {const cap=p=>Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
       if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
+    // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵
+    const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length;
+    const neck=new Set(),pocket=new Set();if(S.exp)for(const p of fr){const n=fnb(p);if(n===0)pocket.add(p);else if(n===1)neck.add(p)}
+    const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
+    for(const p of neck)desired[p]=Math.min(desired[p],keepN(p));for(const p of pocket)desired[p]=0;
+    if(neck.size){let out=0;for(const p of neck){let k=Math.floor(assigned[p]-keepN(p));if(k<=0)continue;const exit=NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
+      const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);
+      for(const u of here){if(k<=0||out>40)break;let dest=exit;let bd=-1e9;for(const q of fr){if(neck.has(q)||pocket.has(q)||desired[q]-assigned[q]<=0)continue;const sc=(desired[q]-assigned[q])-km(p,q)/400;if(sc>bd){bd=sc;dest=q}}
+        const path=findPath(tag,u.p,dest,u.type,true);if(path&&path.length){u.path=path;assigned[p]--;if(dest in assigned)assigned[dest]++;k--;out++}}}}
     const dF=bfsHops(tag,fr,y=>friendly(tag,y));
     // 遠方戰場:和自己的前線不經陸路相連的盟友前線。有自己的前線時,派去的兵力最多佔全軍 15%
     const dO=own.length?bfsHops(tag,own,y=>friendly(tag,y)):null;const remote=p=>!!dO&&dO[p]<0;
@@ -133,7 +142,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;totA++;moved++;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
       // 海運到最近前線的沿海省份
       // 先選 3000 公里內的港口(離前線步數少的優先,再看距離);近處沒有才往遠處送。遠方戰場受 15% 上限限制
-      if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4)continue;if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
+      if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4||neck.has(i)||pocket.has(i))continue;if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
           const isR=!!dO&&(dN[i]<0||dN[i]>4);if(isR&&rA>=rCap)continue;const k=km(u.p,i);const sc=dF[i]+(k>3000?100:0)+k/1e5;if(sc<cd){cd=sc;c=i;cR=isR}}
         if(c>=0&&orderSea(u,c)===true){moved++;totA++;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
     // 島國本土增援:本土守軍低於需要時,從後方或威脅最小的前線抽調待命部隊,經海路運回本土港口
@@ -163,6 +172,13 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4).sort((x,y)=>dB[x.p]-dB[y.p]);
       let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
       for(const u of cand){if(need<=0)break;const path=findPath(tag,u.p,b,u.type,false);if(path&&path.length){u.path=path;resp.add(u);need--}}}
+    // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
+    if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
+      for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&u.org>.3);if(!here.length)continue;
+        const ex=NB[p].filter(q=>q<NL&&atWar(tag,S.prov[q].c)&&canStrike(tag,p,q));if(!ex.length)continue;
+        ex.sort((a,b)=>((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));const q=ex[0];
+        const cap=(WIDTH[PT[q]]||8)*13;const ap=widthPow(here,q,true,cap*1.5),dp=widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap);
+        if(ap>dp*.8)for(const u of here)u.path=[q]}}
     // 進攻
     const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c)&&canStrike(tag,p,q))targets.add(q);
     const used=new Set();const plans=[];
