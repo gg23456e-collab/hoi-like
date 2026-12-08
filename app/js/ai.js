@@ -98,7 +98,7 @@ function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filte
   const near=new Set();for(let i=0;i<NL;i++)if(S.prov[i].c===t)for(const q of NB[i])if(friendly(N.tag,q))near.add(q);
   return L.filter(u=>near.has(u.p)).length/L.length}
 // 測試版:超出省份補給上限時,把多出來的閒置師移到附近還有空位的己方或盟軍省份(交戰時優先移到非前線省份當預備隊)
-function aiDecongest(N){if(!S.exp)return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null;let moved=0;
+function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null;let moved=0;
   const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
   const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&sideCount(tag,u.p)>provCap(u.p))over.add(u.p);
   for(const p of over){let k=sideCount(tag,p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
@@ -127,7 +127,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
     const oth={};if(S.exp)for(const p of fr){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag))n++;oth[p]=n}
-    {const cap=p=>S.exp?Math.max(1,provCap(p)-oth[p]):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
+    {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,provCap(p)-oth[p]):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
       if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
     // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length;

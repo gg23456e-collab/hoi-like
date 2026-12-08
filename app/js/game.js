@@ -263,7 +263,7 @@ function navSup(u,E){if(!S.exp||u.tag!=='JAP'||!P[E].s.length)return false;const
 // 超過時,這一省同陣營所有師的戰力與組織度恢復 × 上限/實際師數(最低 ×0.5)。所有國家一樣
 function provCap(p){return (WIDTH[PT[p]]||8)*2+Math.floor(PV[p]/2)}
 function sideCount(tag,p){let n=0;for(const u of S.at[p]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))n++;return n}
-function stackF(u){if(!S.exp||u.sea)return 1;if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.5,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
+function stackF(u){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nopen'))return 1;/* CAPT:測試用開關 */if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.5,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org);
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
   v*=attack?m.allAtk:m.allDef;
