@@ -971,6 +971,7 @@ function p2FocusCard(N,f,fd,st){const o={tag:'',html:'',tip:''};if(!p2On(N))retu
     if(im.later.length)p.push(`<span style="color:${P2B}">之後失去:${esc(im.later.join('、'))}</span>`);
     if(im.gain.length)p.push(`<span style="color:${P2G}">登場:${esc(im.gain.join('、'))}</span>`);
     if(im.back.length)p.push(`<span style="color:#9fc3e0">救回:${esc(im.back.join('、'))}</span>`);
+    if(im.keep.length)p.push(`<span style="color:#9fc3e0">保住:${esc(im.keep.join('、'))}</span>`);
     o.html=`<br><span class="small"><b>人物影響</b> ${p.join(';')}</span>`}
   return o}
 function p2GenStatus(g){if(g.hide){const X=p2G(g);const r=X&&X.rules&&X.rules.find(r=>r.act==='show');return `<span style="color:#9fc3e0">尚未登場${r?':'+esc(r.t):''}</span>`}

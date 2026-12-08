@@ -146,13 +146,13 @@ function p2AI(N){const order=N.war.length?['army','ind','air','res','nav','pol']
 // 從各人物的 in/out/back 規則中的 f(國策 id)整理
 const p2Fin=(f,id)=>f!=null&&[].concat(f).includes(id);
 const p2Dly=x=>typeof x==='number'?`${x} 天後`:x;
-function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[],later=[],gain=[],back=[];
+function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[],later=[],gain=[],back=[],keep=[];
   for(const a of D.adv||[]){if(a.out&&p2Fin(a.out.f,fid))(a.out.delay?later:lose).push(a.out.delay?`${a.n}(${p2Dly(a.out.delay)}${a.out.save?';'+a.out.save:''})`:a.n);
-    if(a.in&&p2Fin(a.in.f,fid))gain.push(a.n);if(a.back&&p2Fin(a.back.f,fid))back.push(a.n)}
+    if(a.in&&p2Fin(a.in.f,fid))gain.push(a.n);if(a.back&&p2Fin(a.back.f,fid))back.push(a.n);if(a.out&&p2Fin(a.out.keep,fid))keep.push(a.n)}
   for(const[k,X]of Object.entries(GSP)){if(!k.startsWith(t+':')&&!k.startsWith('*:'))continue;const n=k.slice(k.indexOf(':')+1);
-    for(const r of X.rules||[]){if(!p2Fin(r.f,fid))continue;if(r.act==='gone'||r.act==='away')(r.delay?later:lose).push(r.delay?`${n}(${p2Dly(r.delay)}${r.save?';'+r.save:''})`:n+(r.act==='away'&&r.days?`(暫時,${r.days} 天)`:''));
+    for(const r of X.rules||[]){if(p2Fin(r.keep,fid))keep.push(n);if(!p2Fin(r.f,fid))continue;if(r.act==='gone'||r.act==='away')(r.delay?later:lose).push(r.delay?`${n}(${p2Dly(r.delay)}${r.save?';'+r.save:''})`:n+(r.act==='away'&&r.days?`(暫時,${r.days} 天)`:''));
       else if(r.act==='show'||r.act==='mar')gain.push(n);else if(r.act==='back')back.push(n)}}
-  if(!lose.length&&!later.length&&!gain.length&&!back.length)return null;return{lose,later,gain,back}}
+  if(!lose.length&&!later.length&&!gain.length&&!back.length&&!keep.length)return null;return{lose,later,gain,back,keep}}
 // 攻下省份:佔領政策寬厚的將領(今村均)降低抵抗成長
 function p2Captured(u,p){if(!S.exp)return;u.brk=S.day+7;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.occ){S.prov[p].occK=X.occ;return}}}
 // 登陸戰:麥克阿瑟等
