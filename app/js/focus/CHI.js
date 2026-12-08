@@ -32,8 +32,10 @@ const cEnemyCtrl=(N,city)=>{const p=provByCity(city);return p>=0&&atWar(N.tag,S.
 const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天'};
 const C_GER_OK={f:()=>alive('GER')&&!(N_('GER').focus&&N_('GER').focus.done.includes('ger_japan'))&&!S.fired.anticomOK,t:'德國存在,且沒有走「親日路線」'};
 const C_AID={f:N=>['chi_sov_aid','chi_us_aid','chi_lendlease'].some(id=>hasSpirit(N,id)),t:'有蘇聯或美國的援助'};
-const C_HUMP={f:N=>!hasSpirit(N,'chi_burma')&&(allied(N.tag,'USA')),t:'滇緬公路已中斷,且與美國同陣營'};
-const C_EXPED={f:N=>allied(N.tag,'ENG')&&atWar('JAP','ENG'),t:'與英國同陣營,且日本與英國交戰中'};
+// 抗日盟友:同陣營,或雙方都在和日本交戰(中國留在自己的陣營時,仍算並肩作戰)
+const chiPartner=(N,t)=>alive(t)&&(allied(N.tag,t)||atWar(N.tag,'JAP')&&atWar(t,'JAP'));
+const C_HUMP={f:N=>!hasSpirit(N,'chi_burma')&&chiPartner(N,'USA'),t:'滇緬公路已中斷,且與美國同陣營或一起對日作戰'};
+const C_EXPED={f:N=>chiPartner(N,'ENG')&&atWar('JAP','ENG'),t:'日本與英國交戰中,且與英國同陣營或一起對日作戰'};
 const C_INTEG={f:N=>(N.integrated||0)>=2,t:'已整編 2 個以上的地方軍'};
 // 沿海與大後方:先選的一個不受限制;另一個要等很後面的條件
 const chiCoastProv=N=>{const L=[];for(let i=0;i<NL;i++)if(P[i].tag==='CHI'&&P[i].s.length)L.push(i);return L};
@@ -105,7 +107,7 @@ FOCUS2.CHI=()=>[
   {id:'chi_council',n:'國民參政會',branch:'pol',tier:'m',x:1.5,y:2,req:['chi_survival'],ai:21,d:'各黨派參與國政,凝聚共識。',fx:[['stab',.08]]},
   {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,ai:17,d:'政府遷往四川,長期抗戰。',
     fx:[['fn','遷都重慶(重慶仍在我方控制時)',chiMoveCapital],['spirit','chi_chongqing']]},
-  {id:'chi_cairo',n:'開羅會議',branch:'pol',tier:'s',x:2,y:4,req:['chi_cq'],avail:CND.any(CND.allied('ENG'),CND.allied('USA')),ai:29,d:'與盟國領袖共商戰後安排。',fx:[['ws',.1],['stab',.1],['pp',100]]},
+  {id:'chi_cairo',n:'開羅會議',branch:'pol',tier:'s',x:2,y:4,req:['chi_cq'],avail:{f:N=>chiPartner(N,'ENG')||chiPartner(N,'USA'),t:'與英國或美國同陣營,或一起對日作戰'},ai:29,d:'與盟國領袖共商戰後安排。',fx:[['ws',.1],['stab',.1],['pp',100]]},
   // 工業
   {id:'chi_nrc',n:'資源委員會',branch:'ind',tier:'m',x:4,y:0,ai:3,d:'統籌重工業與礦產的開發。',fx:[['build','civ',2],LH('chi_heavy',-.25)]},
   {id:'chi_steel',n:'中央鋼鐵廠',branch:'ind',tier:'m',x:3,y:1,req:['chi_nrc'],ai:8,d:'建立自己的鋼鐵工業。',fx:[['tech','steel1'],LH('chi_heavy',-.25)]},
