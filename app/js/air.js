@@ -101,6 +101,7 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
         let aa=0,bt=0;for(const b of (S.battles||[]))if(PAZ[b.E]===z&&(allied(N.tag,b.at)||allied(N.tag,b.dt))){bt++;aa+=S.prov[b.E].aa||0}
         if(bt)loss.push([N,zs,'cas',w.cas*(.0012+.0005*aa/bt)])}}}
   for(const[N,z,k,l]of loss){if(!(l>0))continue;const w=N.wing[z];if(!w)continue;const v=Math.min(w[k],l);w[k]-=v;if(w[k]<1)w[k]=0;N.stock[k]=Math.max(0,N.stock[k]-v);N.stat.lostAir=(N.stat.lostAir||0)+v}
+  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w)log(`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}遭敵機擊沉,全軍覆沒!`,'bad')}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
 }
 // ---------- 空降 ----------

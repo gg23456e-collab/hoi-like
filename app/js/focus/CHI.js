@@ -139,7 +139,7 @@ FOCUS2.CHI=()=>[
   // 外交
   {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,avail:C_GER_OK,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
     fx:[['spirit','ger_advisors'],['tech','art2']]},
-  {id:'chi_sov',n:'中蘇互不侵犯條約',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'換取蘇聯的軍事援助。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
+  {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,效果可以疊加。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
   {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'爭取國際同情。',fx:[['ws',.1],['pp',50]]},
   {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:{f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天'},ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
   {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助。',fx:[['spirit','chi_lendlease']]},
