@@ -40,9 +40,9 @@ FOCUS2.SOV=()=>[
   // 政治
   {id:'sov_const',n:'1936 年憲法',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'史達林憲法確立了蘇維埃國家的制度。',fx:[['stab',.05],['pp',50]]},
   {id:'sov_yezhov',n:'葉若夫主義',branch:'pol',tier:'m',x:0,y:1,req:['sov_const'],excl:['sov_halt'],ai:3,d:'擴大對黨內與軍中「人民公敵」的清洗,鞏固領袖的權力。',fx:[['stab',.1],['pp',100]]},
-  {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹。',fx:[SLH('purge',-.5),['stab',-.1]]},
+  {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹。',fx:[SLH('purge',-.5),['stab',-.1],['fn','剩下的「大清洗」可再靠「平反軍官」減輕,或在與大國交戰滿一年時移除',()=>{}]]},
   {id:'sov_beria',n:'貝利亞接掌內務部',branch:'pol',tier:'m',x:0,y:2,req:['sov_yezhov'],ai:8,d:'清洗趨緩,內務部由貝利亞接手。',fx:[SLH('purge',-.25),['fn','特工 +1',N=>FX.spy(N)]]},
-  {id:'sov_rehab',n:'平反軍官',branch:'pol',tier:'s',x:0,y:3,req:['sov_beria'],avail:CND.atWar(),ai:16,d:'釋放被捕的軍官,讓他們回到指揮崗位。',fx:[SLH('purge',-.25)]},
+  {id:'sov_rehab',n:'平反軍官',branch:'pol',tier:'s',x:0,y:3,reqAny:['sov_beria','sov_halt'],avail:CND.atWar(),ai:16,d:'釋放被捕的軍官,讓他們回到指揮崗位。',fx:[SLH('purge',-.25)]},
   {id:'sov_patrie',n:'偉大的衛國戰爭',branch:'pol',tier:'l',x:1,y:4,avail:S_WAR_GER,ai:17,d:'號召全體人民投入衛國戰爭。',
     fx:[['ws',.15],['mp',300],['decision','sov_militia','解鎖決議「人民民兵」']]},
   {id:'sov_227',n:'不後退一步',branch:'pol',tier:'s',x:0,y:5,req:['sov_patrie'],avail:CND.lostVP(.1),ai:19,d:'第 227 號命令:不許再後退一步。',fx:[['spirit','sov_227']]},
@@ -57,7 +57,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_sibrail',n:'西伯利亞鐵路複線',branch:'ind',tier:'m',x:3,y:4,req:['sov_ural'],ai:21,d:'鐵路複線化,把西伯利亞的資源送往西方。',fx:[['fn','西伯利亞 民用工廠 +1、軍工廠 +1',N=>{const L=sovEast(N,68);fraBuildIn(N,L,'civ',1);fraBuildIn(N,L,'mil',1)}]]},
   {id:'sov_evac',n:'工業東遷',branch:'ind',tier:'m',x:5,y:3,req:['sov_5y3'],avail:S_WAR_GER,ai:18,d:'把前線附近的工廠整廠拆遷到烏拉爾以東。',
     fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天',sovRelocate]]},
-  {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(CND.allied('ENG'),S_WAR_GER),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
+  {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(CND.any(CND.allied('ENG'),{f:()=>atWar('ENG','GER'),t:'英國與德國交戰中'}),S_WAR_GER),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
   // 軍事:先選主力
   {id:'sov_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['sov_navy','sov_air'],ai:5,d:'資源優先投入陸軍的步兵與裝甲。',fx:[['spirit','sov_army_first'],['main','army']]},
   {id:'sov_navy',n:'海軍優先',branch:'mil',tier:'s',x:8.5,y:0,excl:['sov_army','sov_air'],hist:false,d:'建設遠洋艦隊。',fx:[['spirit','sov_navy_first'],['main','navy']]},
@@ -74,7 +74,7 @@ FOCUS2.SOV=()=>[
   // 外交
   {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5]]},
   {id:'sov_molotov',n:'莫洛托夫外交',branch:'dip',tier:'m',x:12,y:1,excl:['sov_cs'],avail:CND.gone('AUS'),ai:11,d:'與德國談判,用條約換取時間與勢力範圍。',
-    fx:[['pp',100],['fn','德國提出互不侵犯條約時一定接受',N=>{N.molotov=1}]]},
+    fx:[['pp',100],['fn','德國提出互不侵犯條約時,蘇聯(玩家也一樣)自動簽署,不會再詢問',N=>{N.molotov=1}]]},
   {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
     fx:[['event','winter','事件:冬季戰爭(列寧格勒安全)'],['event','baltic','事件:兼併波羅的海三國(法國首都失守,或德國與英法開戰滿 180 天後)'],['event','bess','事件:比薩拉比亞(同上)']]},
   {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科)',N=>sovDivAt(N,6,'莫斯科')]]},
