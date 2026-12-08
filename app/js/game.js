@@ -488,9 +488,9 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 防守方陣營與保證國
   const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>callers.add(t));
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
-  for(const t of callers){if(t===b||t===a||allied(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`)}}
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`)}}
   // 攻方盟友是否加入
-  if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(!atWar(t,e)&&!allied(t,e))pair(t,e)}
+  if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e))pair(t,e)}
   syncSubjects();
   for(const N of Object.values(S.nations))if(N.alive&&N.ai)autoLines(N);
 }

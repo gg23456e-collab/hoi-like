@@ -32,8 +32,8 @@ function sovRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   const dst=own.filter(x=>x[1]>=600&&P[x[0]].lon>=56).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   if(!src.length||!dst.length){if(N.tag===S.player)log('工業東遷:前線附近沒有需要搬遷的工廠,或烏拉爾以東沒有安全的後方。','warn');return}
   let left=(mods(N).relocN||0)+8,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
-  refreshAll();if(mil)addSpirit(N,'chi_reloc',Math.round(60*(1-(mods(N).relocFast||0))),+(mil/Math.max(1,N.cMil)).toFixed(3));
-  if(N.tag===S.player)log(`工業東遷:${mil} 座軍工廠、${civ} 座民用工廠搬到烏拉爾以東${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
+  refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  if(N.tag===S.player)log(`工業東遷:${mil} 座軍工廠、${civ} 座民用工廠搬到烏拉爾以東${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 
 // ---------- 國策 ----------
 FOCUS2.SOV=()=>[
@@ -56,7 +56,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_ural',n:'烏拉爾工業區',branch:'ind',tier:'m',x:3,y:3,req:['sov_5y3'],ai:15,d:'在烏拉爾山區建立第二個工業基地。',fx:[['fn','烏拉爾山以東 軍工廠 +2',N=>fraBuildIn(N,sovEast(N,56),'mil',2)]]},
   {id:'sov_sibrail',n:'西伯利亞鐵路複線',branch:'ind',tier:'m',x:3,y:4,req:['sov_ural'],ai:21,d:'鐵路複線化,把西伯利亞的資源送往西方。',fx:[['fn','西伯利亞 民用工廠 +1、軍工廠 +1',N=>{const L=sovEast(N,68);fraBuildIn(N,L,'civ',1);fraBuildIn(N,L,'mil',1)}]]},
   {id:'sov_evac',n:'工業東遷',branch:'ind',tier:'m',x:5,y:3,req:['sov_5y3'],avail:S_WAR_GER,ai:18,d:'把前線附近的工廠整廠拆遷到烏拉爾以東。',
-    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天',sovRelocate]]},
+    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',sovRelocate]]},
   {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(CND.any(CND.allied('ENG'),{f:()=>atWar('ENG','GER'),t:'英國與德國交戰中'}),S_WAR_GER),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
   // 軍事:先選主力
   {id:'sov_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['sov_navy','sov_air'],ai:5,d:'資源優先投入陸軍的步兵與裝甲。',fx:[['spirit','sov_army_first'],['main','army']]},

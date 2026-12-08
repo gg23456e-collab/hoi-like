@@ -47,7 +47,10 @@ function autosave(){if(_autoBusy||!S||!S.player)return;_autoBusy=true;saveTo(SAV
 // 舊版只有一格(localStorage),第一次開啟時搬到自動存檔格;確認寫入後才刪掉舊的
 async function saveMigrate(){let s=null;try{s=localStorage.getItem('wf1936-save5')}catch(e){}if(!s)return;
   // 自動存檔格已經有東西時,放到第一個空的手動格;都滿了就先不搬(舊檔留在原處)
-  try{const L=await saveList();const slot=!L[SAVE_AUTO]?SAVE_AUTO:SAVE_SLOTS.find(k=>!L[k]);if(!slot)return;const o=JSON.parse(s);
+  try{const L=await saveList();
+    // 已經搬過(同國家、同日期的「舊版存檔」)就不再搬,直接刪掉舊資料,避免同時開好幾次頁面時重複搬
+    {let o0=null;try{o0=JSON.parse(s)}catch(e){}if(o0&&Object.values(L).some(m=>m&&m.name==='舊版存檔'&&m.tag===o0.player&&m.day===o0.day)){localStorage.removeItem('wf1936-save5');return}}
+    const slot=!L[SAVE_AUTO]?SAVE_AUTO:SAVE_SLOTS.find(k=>!L[k]);if(!slot)return;const o=JSON.parse(s);
     const meta={name:'舊版存檔',tag:o.player,day:o.day,ver:'0.23.0 以前',exp:!!o.exp,fmt:o.v===SAVE_FMT?SAVE_FMT:-1,t:Date.now()};
     await sdbTx('readwrite',(m,d)=>{d.put(s,slot);m.put(meta,slot)});const back=await sdbGet('data',slot);const bm=await sdbGet('meta',slot);
     if(back===s&&bm&&bm.name===meta.name)localStorage.removeItem('wf1936-save5')}catch(e){console.error(e)}}

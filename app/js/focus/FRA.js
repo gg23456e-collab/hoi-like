@@ -26,9 +26,9 @@ function fraRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   const own=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&q.o===N.tag&&P[i].tag===N.tag&&!colonial(N.tag,i))own.push([i,dmin(i)])}
   const src=own.filter(x=>x[1]<300&&(S.prov[x[0]].mil+S.prov[x[0]].civ)).sort((a,b)=>a[1]-b[1]);const dst=own.filter(x=>x[1]>=600).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   if(!src.length||!dst.length){if(N.tag===S.player)log('工業分散:前線附近沒有需要搬遷的工廠,或沒有安全的後方。','warn');return}
-  let left=4,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
-  refreshAll();if(mil)addSpirit(N,'chi_reloc',60,+(mil/Math.max(1,N.cMil)).toFixed(3));
-  if(N.tag===S.player)log(`工業分散:${mil} 座軍工廠、${civ} 座民用工廠搬到後方${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
+  let left=(mods(N).relocN||0)+4,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
+  refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  if(N.tag===S.player)log(`工業分散:${mil} 座軍工廠、${civ} 座民用工廠搬到後方${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 // 在北非部署部隊(阿爾及爾優先)
 function fraDivAfrica(N,n){const a=provByCity('阿爾及爾');const L=fraNAfrica(N);const p=(a>=0&&S.prov[a].c===N.tag)?a:L[0];if(p==null){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
 // 德軍、法軍在法德邊境的兵力
@@ -62,7 +62,7 @@ FOCUS2.FRA=()=>[
   {id:'fra_usplanes',n:'向美國採購飛機',branch:'ind',tier:'m',x:2.5,y:2,req:['fra_4yp'],avail:CND.all(CND.alive('USA'),CND.tension(30)),ai:11,d:'向美國訂購戰鬥機,彌補國內產能的不足。',fx:[['stock','ftr',150]]},
   {id:'fra_armmin',n:'軍備部',branch:'ind',tier:'m',x:3.5,y:2,req:['fra_4yp'],avail:F_WAR_GER,ai:14,d:'成立軍備部,統籌戰時生產。',fx:[['build','mil',3],['spirit','fra_armament']]},
   {id:'fra_disperse',n:'工業分散',branch:'ind',tier:'m',x:3.5,y:3,req:['fra_armmin'],ai:17,d:'把前線附近的工廠搬到南部。',
-    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 4 座,軍工優先)搬到後方;搬遷的軍工廠停工 60 天',fraRelocate]]},
+    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 4 座,軍工優先)搬到後方;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',fraRelocate]]},
   {id:'fra_colres',n:'殖民地資源',branch:'ind',tier:'m',x:4.5,y:2,req:['fra_colind'],ai:15,d:'開發印度支那的橡膠與非洲的礦產。',fx:[['spirit','fra_colres']]},
   // 軍事:先選主力
   {id:'fra_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['fra_navy','fra_air'],ai:4,d:'資源優先投入陸軍與要塞。',fx:[['spirit','fra_army_first'],['main','army']]},

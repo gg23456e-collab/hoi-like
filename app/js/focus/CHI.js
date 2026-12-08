@@ -56,8 +56,8 @@ function chiRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   src.sort((a,b)=>a[1]-b[1]);const dst=chiInlandProv(N).filter(i=>!src.some(s=>s[0]===i)).sort((a,b)=>PV[b]-PV[a]);
   if(!dst.length||!src.length){if(N.tag===S.player)log('工廠內遷:前線附近沒有需要搬遷的工廠,或大後方已不在控制之下。','warn');return}
   let left=(mods(N).relocN||0)+6,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
-  refreshAll();if(mil)addSpirit(N,'chi_reloc',Math.round(60*(1-(mods(N).relocFast||0))),+(mil/Math.max(1,N.cMil)).toFixed(3));
-  if(N.tag===S.player)log(`工廠內遷:${mil} 座軍工廠、${civ} 座民用工廠搬到大後方${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
+  refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  if(N.tag===S.player)log(`工廠內遷:${mil} 座軍工廠、${civ} 座民用工廠搬到大後方${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 // 遷都重慶
 function chiMoveCapital(N){const p=provByCity('重慶');if(p>=0&&S.prov[p].c===N.tag&&N.capital!==p){N.capital=p;S.dirtyMap=true;if(N.tag===S.player)log('國民政府遷都重慶。','big')}}
 // 沿江、沿海要塞
@@ -116,7 +116,7 @@ FOCUS2.CHI=()=>[
     fx:[['fn','四川、雲南、貴州一帶 民用工廠 +2、軍工廠 +1',N=>{const L=chiInlandProv(N);chiBuildIn(N,L,'civ',2);chiBuildIn(N,L,'mil',1)}],LH('chi_heavy',-.25)]},
   {id:'chi_yumen',n:'玉門油田',branch:'ind',tier:'m',x:4,y:3,req:['chi_inland'],ai:18,d:'開發西北的油田。',fx:[['spirit','chi_yumen']]},
   {id:'chi_reloc',n:'工廠內遷',branch:'ind',tier:'m',x:5,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:14,d:'把沿海與前線的工廠拆遷到大後方。',
-    fx:[['fn','距離敵軍 300 公里內的工廠(最多 6 座,軍工優先)搬到大後方;搬遷的軍工廠停工 60 天',chiRelocate]]},
+    fx:[['fn','距離敵軍 300 公里內的工廠(最多 6 座,軍工優先)搬到大後方;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',chiRelocate]]},
   {id:'chi_burma',n:'滇緬公路',branch:'ind',tier:'m',x:6,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:19,d:'修築經緬甸通往海外的運輸線。',fx:[['spirit','chi_burma']]},
   {id:'chi_hump',n:'駝峰航線',branch:'ind',tier:'s',x:6,y:4,req:['chi_burma'],avail:C_HUMP,ai:28,d:'以空運越過喜馬拉雅山。',fx:[['spirit','chi_hump']]},
   // 軍事:先選主力
