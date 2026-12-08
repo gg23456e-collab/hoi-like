@@ -219,10 +219,18 @@ function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<2
       // 沒有陸路(例如日本本土到滿洲):從港口海運到離目標最近的己方港口
       else if(P[cur].s.length&&(N._pseaT||0)<=S.day){let port=-1,pd=1e9;for(let i=0;i<NL;i++){if(!own(S.prov[i].c)||!P[i].s.length)continue;const d=dist(i,best);if(d<pd){pd=d;port=i}}
         if(port>=0&&port!==cur&&pd<1500&&orderSea(u,port)===true){have[best]=(have[best]||0)+1;have[cur]--;moved++;if(moved%4===0)N._pseaT=S.day+15}}}}}
-function aiNavy(N){const tag=N.tag;const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
+// 電腦的艦隊:同一海域、沒有在航行的同類艦隊(潛艇 / 水面)合併成一支,避免地圖上滿是單艘船的艦隊
+function aiMergeFleets(tag){const by=new Map();let mg=false;
+  for(const f of S.fleets){if(f.tag!==tag||f.path.length)continue;const k=f.z+(isSubFleet(f)?'s':'f');const g=by.get(k);if(!g){by.set(k,f);continue}
+    for(const s of SHIP_KEYS){g.ships[s]+=f.ships[s];g.dmg[s]=(g.dmg[s]||0)+(f.dmg[s]||0)}f.ships={dd:0,cl:0,bb:0,cv:0,ss:0};mg=true}
+  if(mg)S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0))}
+const AI_SUB_GROUP=4,AI_SUB_WAIT=60;
+function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
   for(const f of fl){if(f.path.length)continue;
     if(N.war.length){
       if(isSubFleet(f)){// 潛艇破交:找敵方沿海海域
+        // 新潛艇先在母港集結:湊滿 4 艘,或等滿 60 天才出港
+        if(f.z===N.homeZone&&f.ships.ss<AI_SUB_GROUP){if(f.hold==null)f.hold=S.day;if(S.day-f.hold<AI_SUB_WAIT)continue}f.hold=null;
         const tz=new Set();S.prov.forEach((q,i)=>{if(atWar(tag,q.c))for(const z of P[i].s)tz.add(z)});
         if(tz.has(f.z))continue;const prev=new Map([[f.z,-1]]);const q=[f.z];let hit=-1;
         for(let i=0;i<q.length&&hit<0;i++){for(const y of SEA(q[i]).n)if(!prev.has(y)){prev.set(y,q[i]);q.push(y);if(tz.has(y)){hit=y;break}}}
