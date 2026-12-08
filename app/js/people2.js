@@ -105,14 +105,14 @@ const p2Island=E=>NB[E].filter(q=>q<NL).length===0;
 // 撤退成功:撤職判定、撤退後組織恢復
 function p2Retreated(d){if(!S.exp)return;for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
     if(X.rtb)d.rtb={until:S.day+10,v:X.rtb};
-    if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rnd()<p)p2GenAway(g,X.dis.days,'戰敗撤退,被撤職')}}}
+    if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rh('dis',g.id,S.day)<p)p2GenAway(g,X.dis.days,'戰敗撤退,被撤職')}}}
 // 撤退無路:敦克爾克式撤出
-function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2ArmyGens(d)){const X=p2G(g);if(X&&X.dunk&&rnd()<X.dunk){const N=N_(d.tag);const p=deployProv(N);if(p<0)return false;
+function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2ArmyGens(d)){const X=p2G(g);if(X&&X.dunk&&rh('dk',d.id,S.day,g.id)<X.dunk){const N=N_(d.tag);const p=deployProv(N);if(p<0)return false;
     S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.6;if(d.tag===S.player)log(`${g.n}指揮部隊從海上撤出,一個師團逃過被殲滅的命運。`,'good');return true}}return false}
 // 師團被殲滅後:集團軍全滅時將領被俘(一般 20%)
 function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!N.armies)return;const A=N.armies.find(a=>a.id===d.army);if(!A||!A.gen)return;
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
-  if(rnd()<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
+  if(rh('cap',g.id,S.day)<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
 function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;if(g.tag===S.player)notify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`);p2Handover(N,g,why)}
 function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(g.tag===S.player)log(`${g.n}${why},${days} 天後回來。`,'warn');if(N)p2Handover(N,g,why)}
 // 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領

@@ -52,13 +52,13 @@ function aiResearch(N){const slots=mods(N).slots;let guard=0;
     if(!c.length)break;N.res.push({id:c[0].id,prog:0})}}
 function aiBuild(N){if(N.cCiv<3)return;let guard=0;
   while(N.cons.length<Math.min(3,Math.ceil(N.cCiv/10))&&guard++<4){
-    const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rnd()<.6?'civ':'mil'):'mil';
-    if(N.major&&N.cDock>=6&&rnd()<.18)b='dock';
+    const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rh('bt',N.tag,S.day,guard)<.6?'civ':'mil'):'mil';
+    if(N.major&&N.cDock>=6&&rh('bdk',N.tag,S.day,guard)<.18)b='dock';
     const cand=[];S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===i).length<q.sl&&!hostileAdj(N.tag,i)&&(b!=='dock'||P[i].s.length))cand.push(i)});
-    if(!cand.length)break;cand.sort((a,b)=>PV[b]-PV[a]+(rnd()-.5)*6);N.cons.push({b,p:cand[0],prog:0,f:0})}}
+    if(!cand.length)break;{const sc=i=>PV[i]+(rh('bp',N.tag,S.day,guard,i)-.5)*6;cand.sort((a,b)=>sc(b)-sc(a))}N.cons.push({b,p:cand[0],prog:0,f:0})}}
 function aiShips(N){if(N.cDock<=0||N.ships.length)return;const can=k=>has(N,SHIPS[k].tech);
   const opts=N.major?['dd','ss','cl','dd',N.cDock>=12?'bb':'cl',N.tag==='ENG'?'cv':'ss']:['dd','ss'];
-  const k=opts.filter(can);if(!k.length)return;N.ships.push({t:k[(rnd()*k.length)|0],prog:0,d:Math.min(10,N.cDock),rep:true})}
+  const k=opts.filter(can);if(!k.length)return;N.ships.push({t:k[(rh('sh',N.tag,S.day,N.ships.length)*k.length)|0],prog:0,d:Math.min(10,N.cDock),rep:true})}
 function aiTrain(N){const war=N.war.length>0;const maxQ=war?6:3;let guard=0;
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);

@@ -4,6 +4,11 @@ let MAP, NL, P, Z, NB, PV, PT, S;
 const DAY0 = Date.UTC(1936,0,1);
 const PURGE_END = Math.round((Date.UTC(1942,5,1)-Date.UTC(1936,0,1))/864e5);
 const rnd = ()=>Math.random();
+// 依情境決定的隨機數:同一局(同一個 S.seed)裡,同樣的情境(例如「某天、某個師、某場戰鬥」)永遠得到同樣的數字,
+// 不受其他地方多抽或少抽隨機數影響。改了某個系統,其他系統的隨機結果不會跟著錯開(方便比較不同版本)
+function rh(...k){let s=(S&&S.seed||0)+'|'+k.join('|'),h1=0xdeadbeef,h2=0x41c6ce57;for(let i=0;i<s.length;i++){const c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}
+  h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
+  return((2097151&h2)*4294967296+(h1>>>0))/9007199254740992}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 function dateOf(d){const t=new Date(DAY0+d*864e5);return{y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}}
 function dstr(d){const t=dateOf(d);return`${t.y}年${t.m}月${t.d}日`}
@@ -42,7 +47,7 @@ function colonial(tag,p){const q=P[p];
 
 // ---------- 新遊戲 ----------
 function newGame(player,opt){
-  S={v:5,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
+  S={v:5,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
   const owned={};P.forEach(p=>{(owned[p.tag]=owned[p.tag]||[]).push(p.id)});
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
   for(const[tag,d]of Object.entries(NATION_DEF)){
@@ -76,7 +81,7 @@ function newGame(player,opt){
     const pl=owned[N.tag];
     const w=pl.map(p=>{let b=0;for(const q of NB[p])if(P[q].tag!==N.tag)b+=S.nations[P[q].tag]&&S.nations[P[q].tag].major?3:1.2;return (PV[p]*.4+b+.3)*(colonial(N.tag,p)?.35:1)});
     const tw=w.reduce((a,b)=>a+b,0);
-    const place=(n,type)=>{for(let k=0;k<n;k++){let r=rnd()*tw,i=0;while(r>w[i]&&i<w.length-1){r-=w[i];i++}addUnit(N.tag,type,pl[i])}};
+    const place=(n,type)=>{for(let k=0;k<n;k++){let r=rh('pl',N.tag,type,k)*tw,i=0;while(r>w[i]&&i<w.length-1){r-=w[i];i++}addUnit(N.tag,type,pl[i])}};
     place(d[9],'inf');place(d[10],'arm');
     // 1936 年:日本中國駐屯軍與關東軍前進部隊,駐紮在熱河(承德)一帶
     if(N.tag==='JAP'){const c=provByCity('承德');if(c>=0&&S.prov[c].o==='MAN'){const us=S.units.filter(u=>u.tag==='JAP'&&u.type==='inf').slice(0,3);for(const u of us)u.p=c}}
@@ -386,8 +391,8 @@ function battles(){S.battles=[];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
     btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
-    for(const d of D){const k=(.8+rnd()*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
-    for(const a of A){const k=p2GenLoss(a)*(.8+rnd()*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
+    for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
+    for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
@@ -437,7 +442,7 @@ function navalDay(){
   for(const[z,fl]of byZ){if(fl.length<2)continue;
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag));if(!en.length)continue;
       S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};if(fl.some(x=>x.tag===S.player||allied(S.player,x.tag)))log(`${SEA(z).name}爆發海戰!`,'warn')}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag))nb.tags.push(x.tag);
-      const fire=navStr(f)*.07*(.7+rnd()*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
+      const fire=navStr(f)*.07*(.7+rh('nv',S.day,f.id)*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
   const before=S.fleets.length;
   {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w)log(`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!`,'bad')}

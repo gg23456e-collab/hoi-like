@@ -323,12 +323,12 @@ function spanishCivilWar(){if(!alive('SPA')||N_('SPA').war.length)return;const R
   S.prov.forEach((q,i)=>{if(q.o==='SPA'&&q.c==='SPA'&&nationalistSide(i)){q.o='NSP';q.c='NSP'}});
   let k=0;for(const u of S.units)if(u.tag==='SPA'&&S.prov[u.p].c==='NSP'){u.tag='NSP';u.army=null;k++}
   // 國民軍至少要有一半兵力
-  const rep=S.units.filter(u=>u.tag==='SPA');while(k<rep.length/1.2&&rep.length){const u=rep.pop();const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c==='NSP');u.tag='NSP';u.army=null;u.p=ps[Math.floor(rnd()*ps.length)];k++}
+  const rep=S.units.filter(u=>u.tag==='SPA');while(k<rep.length/1.2&&rep.length){const u=rep.pop();const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c==='NSP');u.tag='NSP';u.army=null;u.p=ps[Math.floor(rh('scw',u.id)*ps.length)];k++}
   for(const N of[R,NS]){const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].o===N.tag).sort((a,b)=>PV[b]-PV[a]);N.capital=ps.includes(MAP.caps[N.tag])?MAP.caps[N.tag]:ps[0]}
   const sev=provByCity('塞維亞');if(sev>=0&&S.prov[sev].o==='NSP')NS.capital=sev;
   {const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c==='NSP'&&!colonial('SPA',i));for(let j=0;j<4;j++)addUnit('NSP','inf',ps[j%ps.length],1,.9)}
   NS.stock.inf=600;NS.stock.art=60;NS.stock.ftr=40;R.stock.ftr=Math.max(R.stock.ftr,40);
-  for(const f of S.fleets)if(f.tag==='SPA'&&rnd()<.4)f.tag='NSP';
+  for(const f of S.fleets)if(f.tag==='SPA'&&rh('scwf',f.id)<.4)f.tag='NSP';
   refreshAll();declareWar('NSP','SPA');S.scw=true;
   log('西班牙內戰爆發!佛朗哥領導的國民軍起兵反抗共和政府。各國可以派遣志願軍。','big')}
 const VOL_MAX=4;

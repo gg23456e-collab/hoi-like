@@ -83,7 +83,7 @@ function moraleDay(N){if(N.ws==null)initMorale(N);
   {const m=mods(N);tw+=m.ws||0;ts+=m.stab||0}
   N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);
   if(N.stab<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!','bad');
-    if(N.lowStab>90&&rnd()<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
+    if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
 function coup(N){N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N._m=null;
   const ws=N.war.slice();for(const e of ws)if(alive(e))makePeace(N.tag,e);if(N.fac)leaveFaction(N.tag);
   log(`${nm(N.tag)}爆發政變!新政府退出戰爭${N.fac?'':'並保持中立'}。`,'big')}

@@ -17,7 +17,7 @@ function occTick(){const R=resArr();const up={};
     if(R[i]>.85&&g<.5&&!alive(core))(up[core]=up[core]||[]).push(i)}
   for(const N of Object.values(S.nations))if(N.alive&&N.occPol==='hard'&&S.day%30===0&&S.prov.some((q,i)=>i<NL&&q.c===N.tag&&occupiedForeign(i)))N.stab=Math.max(0,(N.stab||0)-.05);
   // 起義
-  for(const[core,ps]of Object.entries(up)){if(rnd()>.08)continue;const by={};for(const i of ps){const c=S.prov[i].c;(by[c]=by[c]||[]).push(i)}
+  for(const[core,ps]of Object.entries(up)){if(rh('up',S.day,core)>.08)continue;const by={};for(const i of ps){const c=S.prov[i].c;(by[c]=by[c]||[]).push(i)}
     const [occ,list]=Object.entries(by).sort((a,b)=>b[1].length-a[1].length)[0];
     if(alive(core)){if(!atWar(core,occ))continue;const p=list[0];S.prov[p].c=core;R[p]=.4;addUnit(core,'inf',p,.5,.5);
       if(core===S.player||occ===S.player)logI(`${pname(p)}爆發起義,${nm(core)}的游擊隊奪回了這個省份!`,core===S.player?'good':'bad')}
@@ -53,7 +53,7 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.op
   const done=s.ops.filter(o=>o.d<=0);s.ops=s.ops.filter(o=>o.d>0);
   for(const o of done){const T=N_(o.t);if(!T||!T.alive)continue;const O=SPY_OPS[o.k];
     const ch=Math.max(.1,O.base-.12*((T.spy&&T.spy.ci)||0)+(o.k==='coup'?(.4-(T.stab||0)):0));const me=N.tag===S.player,them=o.t===S.player;
-    if(rnd()>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them)logI(`反情報單位破獲了${nm(N.tag)}的間諜行動「${O.n}」。`,'good');continue}
+    if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them)logI(`反情報單位破獲了${nm(N.tag)}的間諜行動「${O.n}」。`,'good');continue}
     if(o.k==='intel'){N.intel=N.intel||{};N.intel[o.t]=S.day+365;if(me)logI(`已取得${nm(o.t)}的軍事情報:一年內進攻其省份攻擊 +10%。`,'good')}
     else if(o.k==='sabot'){let n=1;const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c===o.t&&S.prov[i].mil+S.prov[i].civ>0).sort((a,b)=>(S.prov[b].mil+S.prov[b].civ)-(S.prov[a].mil+S.prov[a].civ));
       for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();
