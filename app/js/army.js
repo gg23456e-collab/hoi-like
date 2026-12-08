@@ -55,11 +55,14 @@ function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const
   for(const k in sm)if(!F.includes(+k))delete sm[k];
   const have={};for(const p of F)have[p]=0;for(const u of us){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in have)have[d]++}
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
+  // 測試版:每省不超過補給上限(扣掉其他集團軍與盟軍已在或正前往該省的師),多出來的分到其他省份
+  if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
+    const cp=p=>Math.max(0,provCap(p)-oth[p]);for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
   let moved=0;const Fs=new Set(F);
   // 已在前線上的師:原地多出 1 師以上、目的地缺 1 師以上才調動,且調動後 10 天內不再調(不在前線上的師照常補位)
   for(const u of us){if(!idle(u)||moved>12)continue;const on=Fs.has(u.p);if(on&&(have[u.p]<=want[u.p]+1||(u.reT!=null&&S.day-u.reT<10)))continue;
     let best=-1,bs=-1e9;for(const p of F){const sc=(want[p]-have[p])-km(u.p,p)/600;if(sc>bs){bs=sc;best=p}}
-    if(best<0||best===u.p||(on&&want[best]-have[best]<1))continue;
+    if(best<0||best===u.p||(on&&want[best]-have[best]<1)||(S.exp&&want[best]-have[best]<.5))continue;/* 前線全滿時留在後方當預備隊 */
     const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;u.reT=S.day;if(on)have[u.p]--;have[best]++;moved++}}
   if(A.obj==null)return;
   // 進攻:選最接近目標的敵方省份,集中所有相鄰的部隊
