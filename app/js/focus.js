@@ -282,7 +282,7 @@ const FOCUS={
   ['n_unity','民族團結','穩定度 +10%',2,0,[],[],N=>FX.stab(N,.1),{days:35}],
   ['n_police','情報機構','特工 +1',2,1,['n_unity'],[],N=>FX.spy(N),{days:35}],
   ['n_fort','邊境要塞','與鄰國接壤的省份要塞 +1',2,2,['n_police'],[],N=>FX.fort(N,neighborTags(N),1)],
-  ['n_neutral','武裝中立','邊境要塞再 +1,穩定度 +10%,戰爭支持度 +5%',3,3,['n_fort'],['n_ax','n_al','n_com'],N=>{FX.fort(N,neighborTags(N),1);FX.stab(N,.1);FX.ws(N,.05)},{days:35}],
+  ['n_neutral','武裝中立','穩定度 +10%,戰爭支持度 +5%',3,3,['n_fort'],['n_ax','n_al','n_com'],N=>{FX.stab(N,.1);FX.ws(N,.05)},{days:35}],
   ['n_neutral2','中立外交','政治點數 +100,穩定度 +5%',3,4,['n_neutral'],[],N=>{FX.pp(N,100);FX.stab(N,.05)},{days:35}],
   ['n_ax','靠攏軸心國','加入德國的陣營(會立刻加入它的戰爭)',4,3,['n_fort'],['n_neutral','n_al','n_com'],N=>{const f=alive('GER')&&N_('GER').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag))){joinFaction(N.tag,f);FX.joinWars(N)}else FX.pp(N,100)},{days:35,alt:1}],
   ['n_al','靠攏同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',5,3,['n_fort'],['n_neutral','n_ax','n_com'],N=>{FX.joinAllies(N);FX.joinWars(N)},{days:35,alt:1}],
