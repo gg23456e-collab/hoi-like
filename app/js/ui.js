@@ -447,6 +447,7 @@ function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集�
   h+=`<div class="btns"><button class="sm pri" data-act="autodef" title="依照威脅,自動把集團軍分配到各條前線或邊境(已設定進攻目標的集團軍不變)">自動防禦</button></div>`;
   {const nb=borderNations(N).filter(t=>!allied(N.tag,t));const pf=N.defPref||{};
     if(nb.length)h+=`<details class="small"${UI.defOpen?' open':''}><summary data-act="defopen">自動防禦的方向(優先 / 排除)</summary><p class="mut">自動防禦依威脅分配:鄰國在邊界附近的兵力、是否正在對你製造戰爭藉口、是否與你的盟友交戰;附庸國與宗主國一起計算;和平的民主國家威脅較低。「優先」威脅 ×4,「排除」不布防。</p>`+nb.map(t=>{const v=pf[t]||'';const b=(k,l)=>`<button class="sm ${v===k?'pri':'ghost'}" data-act="defpref" data-k="${t}" data-v="${k}">${l}</button>`;return `<div class="row"><span class="grow">${flagHTML(t,'s')} ${esc(nm(t))}${OVERLORD[t]&&alive(OVERLORD[t])?` <span class="mut">(${esc(nm(OVERLORD[t]))}的附庸)</span>`:''}</span>${b('','一般')}${b('pri','優先')}${b('ex','排除')}</div>`}).join('')+'</details>'}
+  {const L=(S.btLog||[]).filter(r=>r.at===N.tag||r.dt===N.tag||allied(N.tag,r.at)||allied(N.tag,r.dt)).slice(-8).reverse();if(L.length)h+=`<details class="small"${UI.btOpen?' open':''}><summary data-act="btopen">最近結束的戰鬥(${L.length})</summary>${L.map(r=>`<div class="row"><span class="grow">${esc(btLine(r))}</span></div>`).join('')}</details>`}
   {const gs=S.units.filter(u=>u.tag===N.tag&&u.gar);if(gs.length){const by={};for(const u of gs)by[u.p]=(by[u.p]||0)+1;
     h+=`<div class="row"><span class="grow"><b>駐守部隊</b> <span class="small mut">${gs.length} 個師 · 不屬於集團軍,不會被調走</span><div class="small">${Object.entries(by).map(([p,n])=>`${esc(pname(+p))} ${n}`).join('、')}</div></span></div>`}}
   if(UI.units.length)h+=`<div class="btns"><button class="sm pri" data-act="mkarmy">用選取的 ${UI.units.length} 個師團組成新集團軍</button></div>`;
@@ -623,6 +624,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selhalf':UI.units=UI.units.slice(0,Math.ceil(UI.units.length/2));UI.dirty=true;renderSel();break;
     case'sellist':UI.selList=!UI.selList;renderSel();break;
     case'seldrop':UI.units.splice(i,1);UI.dirty=true;renderSel();break;
+    case'btopen':e.preventDefault();UI.btOpen=!UI.btOpen;renderPane(true);break;
     case'stop':for(const u of UI.units){u.path=[];u.att=null}UI.dirty=true;break;
     case'garr':{const mine=UI.units.filter(u=>u.tag===S.player);const on=!mine.every(u=>u.gar);for(const u of mine){if(on){u.gar=true;u.army=null;u.path=[];u.att=null}else{u.gar=false}}if(!on)organize(N);toast(on?`${mine.length} 個師團改為駐守:留在原地,不會被集團軍調走。`:`${mine.length} 個師團解除駐守,已編回集團軍。`,'good');renderSel();renderPane(true);UI.dirty=true;break}
     case'desel':UI.units=[];UI.fleet=null;renderSel();UI.dirty=true;break;
@@ -656,6 +658,19 @@ function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0
     if(UI.prov>=0&&S.prov[UI.prov].c===S.player&&p>=0)toast(`選取的省份無法建造,改建在${pname(p)}。`,'warn')}
   if(p<0){toast(b==='dock'?'沒有可建造的沿海省份。':'沒有可建造的省份。','warn');return}
   const c={b,p,prog:0,f:0};if(want>=0&&want!==p)c.want=want;N.cons.push(c);toast(`已排入建造:${BUILD[b].n}(${pname(p)})`,'')}
+// 選取部隊的準備狀況:兵力補充、組織恢復、補給、戰場寬度,集中在一行
+function readyHTML(us){const N=N_(S.player);us=us.filter(u=>u.tag===S.player&&!u.sea);if(!us.length||!N)return '';const parts=[];
+  const reinf=us.filter(u=>u.str<.995);if(reinf.length){const miss=new Set();let blocked=0,nosup=0;
+    for(const u of reinf){if(!inSupply(u)){nosup++;continue}const tp=UT(u),need=Math.min(.03,1-u.str);let bad=false;
+      for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v*need){miss.add(EQ[k].n);bad=true}if(N.mp<tp.mp*need){miss.add('人力');bad=true}if(bad)blocked++}
+    parts.push(`兵力 ${pct(us.reduce((a,u)=>a+u.str,0)/us.length)}:${reinf.length} 師待補充`+(blocked?`,<span style="color:#e8a07a">${blocked} 師補充受阻(缺${[...miss].join('、')})</span>`:'')+(nosup?`,<span style="color:#e8a07a">${nosup} 師沒有補給無法補充</span>`:''))}
+  else parts.push('兵力滿編');
+  const m=mods(N),mx=1+(m.orgMax||0);const low=us.filter(u=>u.org<mx-.01);
+  if(low.length){const att=low.filter(u=>u.att!=null).length;const rest=low.filter(u=>u.att==null);const days=rest.length?Math.max(...rest.map(u=>(mx-u.org)/Math.max(.001,orgRec(u,m)))):0;
+    parts.push(`組織 ${pct(us.reduce((a,u)=>a+u.org,0)/us.length)}`+(rest.length?`,最慢約 ${Math.ceil(days)} 天回滿`:'')+(att?`(${att} 師正在進攻,不恢復)`:''))}else parts.push('組織已滿');
+  const ns=us.filter(u=>!inSupply(u)).length;if(ns)parts.push(`<span style="color:#e8a07a">${ns} 師缺補給(戰力 ×0.55)</span>`);
+  for(const b of S.battles||[]){if(!(b.us||[]).some(u=>us.includes(u))&&!us.some(u=>u.att===b.E))continue;if(b.nAall>b.nA)parts.push(`<span style="color:#e8a07a">進攻${esc(pname(b.E))}:${b.nAall-b.nA} 師超出戰場寬度</span>`)}
+  return `<div class="small" style="width:100%">準備狀況:${parts.join(' · ')}</div>`}
 function renderSel(soft){const el=$('selbar');
   if(UI.fleet&&S.fleets.includes(UI.fleet)){const f=UI.fleet;const comp=SHIP_KEYS.filter(k=>f.ships[k]).map(k=>`${SHIPS[k].n} ${f.ships[k]}`).join('、');
     el.innerHTML=`${flagHTML(f.tag)}<b>艦隊 · ${esc(SEA(f.z).name)}</b><span class="small">${comp} · 戰力 ${Math.round(navStr(f))}</span><button class="sm" data-act="fhome">回母港</button><button class="sm" data-act="fsplit">分割</button><button class="sm" data-act="fmerge">合併同海域艦隊</button><button class="sm ghost" data-act="desel">取消選取</button><div class="hint">右鍵點海域(或沿海省份)移動艦隊。</div>`;el.hidden=false;return}
@@ -663,7 +678,7 @@ function renderSel(soft){const el=$('selbar');
   if(!UI.units.length){el.hidden=true;return}
   const n=UI.units.length,inf=UI.units.filter(u=>u.type==='inf').length;const tc={};for(const u of UI.units){const t=UT(u).n;tc[t]=(tc[t]||0)+1}
   const comp=Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([t,c])=>`${esc(t)} ×${c}`).join('、');const str=UI.units.reduce((a,u)=>a+u.str,0)/n,org=UI.units.reduce((a,u)=>a+u.org,0)/n;
-  el.innerHTML=`${flagHTML(S.player)}<b>已選取 ${n} 個師團</b><span class="small">${comp}</span><span class="small mut">兵力</span>${bar(str)}<span class="small mut">組織</span>${bar(org,'y')}<button class="sm" data-act="stop">停止</button>${(()=>{const mine=UI.units.filter(u=>u.tag===S.player);if(!mine.length)return'';const all=mine.every(u=>u.gar);return`<button class="sm${all?' pri':''}" data-act="garr" title="駐守的師團留在原地:不編入集團軍,不會被前線、進攻目標或自動防禦調走。仍可以手動下令移動。">${all?'解除駐守':'駐守'}</button>`})()}${has(N_(S.player),'para1')&&inf?`<button class="sm${UI.para?' pri':''}" data-act="para">空降</button>`:''}<button class="sm ghost" data-act="desel">取消選取</button>${selSplitHTML()}<div class="hint">${UI.para?'空降模式:右鍵點 700 公里內的省份(該空域需有 30 架以上運輸機,且制空權 50% 以上)。':'右鍵點省份:移動或進攻(下令後自動取消選取;按住 Shift 再右鍵可保留選取)。'}目的地無法走陸路時,會自動從沿海經海路運輸或登陸。</div>`;el.hidden=false}
+  el.innerHTML=`${flagHTML(S.player)}<b>已選取 ${n} 個師團</b><span class="small">${comp}</span><span class="small mut">兵力</span>${bar(str)}<span class="small mut">組織</span>${bar(org,'y')}<button class="sm" data-act="stop">停止</button>${(()=>{const mine=UI.units.filter(u=>u.tag===S.player);if(!mine.length)return'';const all=mine.every(u=>u.gar);return`<button class="sm${all?' pri':''}" data-act="garr" title="駐守的師團留在原地:不編入集團軍,不會被前線、進攻目標或自動防禦調走。仍可以手動下令移動。">${all?'解除駐守':'駐守'}</button>`})()}${has(N_(S.player),'para1')&&inf?`<button class="sm${UI.para?' pri':''}" data-act="para">空降</button>`:''}<button class="sm ghost" data-act="desel">取消選取</button>${selSplitHTML()}${readyHTML(UI.units)}<div class="hint">${UI.para?'空降模式:右鍵點 700 公里內的省份(該空域需有 30 架以上運輸機,且制空權 50% 以上)。':'右鍵點省份:移動或進攻(下令後自動取消選取;按住 Shift 再右鍵可保留選取)。'}目的地無法走陸路時,會自動從沿海經海路運輸或登陸。</div>`;el.hidden=false}
 // 拆開選取:依兵種篩選、分成兩半、逐一移除
 function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};for(const u of us){const c=ucat(u);cc[c]=(cc[c]||0)+1}
   const CN={步:'步兵',摩:'摩托化',裝:'裝甲'};let h='<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="small mut">拆開:</span>';
@@ -673,6 +688,8 @@ function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};f
     us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)} · ${esc(pname(u.p))}</span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
   return h}
 // 戰鬥資訊:雙方兵力、組織、優勢與各項因素(數值取自今天的戰鬥結算)
+function lastBattle(p,at){const L=S.btLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].E===p&&(!at||L[i].at===at||allied(L[i].at,at)))return L[i];return null}
+function lastBattleHTML(p){const r=lastBattle(p);if(!r)return '';return `<div class="battle"><b>上次在此的戰鬥</b><div class="small">${esc(btLine(r))}</div></div>`}
 function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   // 參戰部隊取自戰鬥結算時的名單(結算後組織過低的攻方會停止進攻,不能再用「正在進攻」篩選)
   const A=(b.us||[]).filter(u=>!u.dead),D=(b.ds||[]).filter(d=>!d.dead&&d.p===p);const stopped=!A.some(u=>u.att===p);
@@ -682,20 +699,13 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   const adv=me==='d'?1/b.r:b.r;const col=!me?'':adv>1.1?'color:#8fcf6f':adv<.9?'color:#e8866a':'color:#e6c070';
   const lossD=.055*Math.min(6,b.r),lossA=.055*Math.min(6,1/b.r);
   const dDays=lossD>0?avg(D,u=>u.org)/lossD:99,aDays=lossA>0?avg(A,u=>u.org)/lossA:99;const dd=x=>x<1?'不到 1 天':`約 ${Math.ceil(x)} 天`;
-  const f=[];const q=S.prov[p];const T=TERRAIN[PT[p]];
-  if(T.def!==1)f.push(`地形 ${T.n}:守方 ×${T.def}`);
-  if(q.fort)f.push(`要塞 ${q.fort} 級:守方 +${Math.round(q.fort*22)}%`);
-  const en=avg(D,u=>u.entr);if(en>.05)f.push(`塹壕:守方 +${Math.round(en*25)}%`);
-  if(b.dirs>1)f.push(`${b.dirs} 個方向夾擊:攻方寬度 ${b.wA}(守方 ${b.wD})`);
-  const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);
-  const nsA=A.filter(u=>!inSupply(u)).length,nsD=D.filter(u=>!inSupply(u)).length;if(nsA)f.push(`攻方 ${nsA} 師缺補給(×0.55)`);if(nsD)f.push(`守方 ${nsD} 師缺補給(×0.55)`);
-  if(wxAtk(p)<1)f.push(`天氣:攻方 ×${wxAtk(p)}`);if(A.some(u=>isWinter(p,u.tag)))f.push('嚴冬:攻方 ×0.6');
+  const f=battleFactors(b,A,D);
   return `<div class="battle"><b>戰鬥進行中</b>
   <div class="kv"><span>攻方</span><span>${side(A,b.at,b.nA,b.nAall)}</span><span>守方</span><span>${side(D,b.dt,b.nD,b.nDall)}</span>
   <span>戰力</span><span>攻 ${Math.round(b.ap)} : 守 ${Math.round(b.dp)}</span>
   <span>優勢</span><span style="${col}">${b.r>=1?'攻方':'守方'} ${(b.r>=1?b.r:1/b.r).toFixed(2)} 倍${me?(adv>1.1?'(我方佔優)':adv<.9?'(我方劣勢)':'(勢均力敵)'):''}</span>
   <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>
-  ${f.length?`<div class="small mut" style="margin-top:4px">${f.map(esc).join('<br>')}</div>`:''}</div>`}
+  ${f.length?`<div class="small mut" style="margin-top:4px">${f.map(esc).join('<br>')}</div>`:''}${(()=>{const L=lastBattle(p,b.at);if(!L)return'';const r=L.r,c=b.r;const d=c-r;return `<div class="small" style="margin-top:4px;color:#e0c070">上次在此(${dateOf(L.d0).y}/${dateOf(L.d0).m}):攻防比 ${r} → 這次 ${c.toFixed(2)}(${d>=0?'+':''}${d.toFixed(2)})。上次${L.won?'攻下':'停頓原因:'+esc(L.why)}${L.f.length?';當時因素:'+L.f.map(esc).join('、'):''}</div>`})()}</div>`}
 // 決議列表(實驗模式):可執行的亮起,不能執行的灰掉並寫原因
 function decisionsHTML(N){const L=decList(N);let h=`<h2>決議</h2><p class="small mut">花政治點數執行的動作;國策會解鎖更多決議。目前政治點數 ${Math.floor(N.pp||0)}。</p>`;
   if(!L.length)return h+'<p class="small mut">目前沒有可用的決議。</p>';
@@ -716,7 +726,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   <span>地形</span><span>${TERRAIN[PT[p]].n}(防禦 ×${TERRAIN[PT[p]].def})${S.player&&isWinter(p,S.player)?' · 嚴冬':''}</span><span>勝利點</span><span>${PV[p]}${P[p].c.length?' · '+P[p].c.map(c=>esc(c[0])).join('、'):''}</span>
   <span>要塞</span><span>${q.fort?'等級 '+q.fort+'(防禦 +'+Math.round(q.fort*22)+'%)':'無'}</span><span>工業</span><span>民用 ${q.civ} · 軍工 ${q.mil} · 船塢 ${q.dock}(${q.civ+q.mil+q.dock}/${q.sl} 格)</span><span>沿海</span><span>${P[p].s.length?'是':'否'}</span><span>資源</span><span>${Object.keys(PR[p]).length?Object.entries(PR[p]).filter(([,v])=>v>=.1).map(([k,v])=>RES[k]+' '+v.toFixed(1)).join('、'):'無'}</span><span>天氣</span><span>${weather(p)?WX[weather(p)].n+'('+WX[weather(p)].d+')':'良好'}</span><span>空域</span><span>${esc(AZ[PAZ[p]].name)}${S.player?' · 制空權 '+Math.round(supProv(S.player,p)*100)+'%':''}${q.aa?' · 防空砲 '+q.aa+' 級':''}</span><span>我方補給</span><span>${sup}</span>
   <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}</span></div>
-  ${battleHTML(p)}
+  ${battleHTML(p)||lastBattleHTML(p)}
   ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}`;el.hidden=false}
 
 // ---------- 開始畫面 ----------

@@ -278,7 +278,7 @@ function step(){
   navalDay();
   if(S.day%2===0)computeSupply();
   for(const u of S.units){const m=mods(N_(u.tag));
-    if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=(u.path.length?.025:.05)*m.org*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
+    if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
     // 補充
     if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u);const need=Math.min(.03,1-u.str);
@@ -334,6 +334,40 @@ function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const
   if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);own.sort((a,b)=>(PV[b]+Math.min(8,d[b]))-(PV[a]+Math.min(8,d[a])));c=own[0]}
   if(c===N.capital)return;N.capital=c;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
 const WIDTH={plains:10,desert:10,forest:8,hills:8,urban:8,mountain:6,marsh:6,jungle:6};
+// 每日組織度恢復量(選取部隊的「準備狀況」也用這個估算回滿天數)
+function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*m.org*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
+// 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
+function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
+  const f=[];const q=S.prov[p];const T=TERRAIN[PT[p]];
+  if(T.def!==1)f.push(`地形 ${T.n}:守方 ×${T.def}`);
+  if(q.fort)f.push(`要塞 ${q.fort} 級:守方 +${Math.round(q.fort*22)}%`);
+  const en=avg(D,u=>u.entr);if(en>.05)f.push(`塹壕:守方 +${Math.round(en*25)}%`);
+  if(b.dirs>1)f.push(`${b.dirs} 個方向夾擊:攻方寬度 ${b.wA}(守方 ${b.wD})`);
+  if(b.nAall>b.nA)f.push(`攻方 ${b.nAall-b.nA} 師超出戰場寬度,沒有投入`);
+  const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);
+  const nsA=A.filter(u=>!inSupply(u)).length,nsD=D.filter(u=>!inSupply(u)).length;if(nsA)f.push(`攻方 ${nsA} 師缺補給(×0.55)`);if(nsD)f.push(`守方 ${nsD} 師缺補給(×0.55)`);
+  if(wxAtk(p)<1)f.push(`天氣:攻方 ×${wxAtk(p)}`);if(A.some(u=>isWinter(p,u.tag)))f.push('嚴冬:攻方 ×0.6');
+  return f}
+// ---------- 戰鬥追蹤:戰鬥結束時留下摘要(S.btLog) ----------
+// 追蹤資料不存檔(含部隊參照);摘要是純資料,會存檔。只記錄玩家或盟友參與、持續 2 天以上的戰鬥
+const BT=new Map();
+function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t)}
+  for(const u of A)if(!t.a.has(u.id))t.a.set(u.id,u.str);for(const u of D)if(!t.d.has(u.id))t.d.set(u.id,u.str);
+  t.maxA=Math.max(t.maxA,b.nAall);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
+function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E);
+    const pl=S.player;if(!pl)continue;const mineA=t.at===pl||allied(pl,t.at),mineD=t.dt===pl||allied(pl,t.dt);if(!mineA&&!mineD)continue;
+    const days=S.day-t.d0;if(days<2)continue;
+    const byId=new Map();for(const u of S.units)byId.set(u.id,u);
+    const loss=m=>{let l=0,k=0;for(const[id,s0]of m){const u=byId.get(id);if(!u){l+=s0;k++}else l+=Math.max(0,s0-u.str)}return{l,k}};
+    const la=loss(t.a),ld=loss(t.d);const c=S.prov[E].c;const left=!(S.at[E]||[]).some(d=>!d.sea&&atWar(t.at,d.tag));const won=c===t.at||allied(t.at,c)||left;
+    const alive=[...t.a.keys()].map(id=>byId.get(id)).filter(Boolean);const orgA=alive.length?alive.reduce((s,u)=>s+u.org,0)/alive.length:0;
+    let why;if(won)why=left&&!(c===t.at||allied(t.at,c))?'守方撤退':'攻下';else if(!alive.length)why='攻方部隊全數被殲滅';else if(orgA<.15||t.orgA<.15)why='攻方組織耗盡';
+    else if(t.nD>t.nD0)why='守方增援後,攻方停止進攻';else why='攻方停止進攻或被調走';
+    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,won,why,f:(t.f||[]).slice(0,4)};
+    S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
+    if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
+function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
+  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻 ${nm(r.dt)} ${r.nD} 師,${r.won?'攻下':'失敗'}(${r.d1-r.d0} 天)。攻防比 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
@@ -350,6 +384,7 @@ function battles(){S.battles=[];
     let ap=0,dp=0;for(const x of pa)ap+=x[1];for(const x of pd)dp+=x[1];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
+    btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
     for(const d of D){const k=(.8+rnd()*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
     for(const a of A){const k=(.8+rnd()*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     // 預備隊也承受部分壓力(避免無限堆疊)
@@ -359,7 +394,7 @@ function battles(){S.battles=[];
     for(const d of Dall)d._bt=S.day;
     for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
     for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
-}
+  btFinish()}
 // 一個師一天只撤退一次(撤退進另一個正在交戰的省份時,不會在同一回合又被逼著撤回來)
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
 function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;
