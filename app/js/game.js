@@ -183,20 +183,20 @@ function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.
 function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFactories(N);
   if(tot>avail&&tot>0){const k=avail/tot;let s=0;for(const l of N.lines){l.f=Math.floor(l.f*k);s+=l.f}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N);
-  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));N.stock[l.eq]+=ic/eqCost(N,l.eq,m);l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
+  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m);N.stock[l.eq]+=g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   // 造船
   let docks=N.cDock;
   for(const s of N.ships){if(docks<=0)break;const d=Math.min(docks,s.d||5);docks-=d;s.prog+=d*mult*dockResMult(N)*(1+(m.shipOut||0));
     if(s.prog>=SHIPS[s.t].cost){s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}}}
   N.ships=N.ships.filter(s=>!s.done);
   // 建造
-  let civ=consCiv(N);
+  let civ=consCiv(N);for(const c of N.cons)c.f=0;
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11;
     if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player)log(`${BUILD[c.b].n}已在${pname(c.p)}完工。`,'good');}else c.done=true;refreshAll()}}
   N.cons=N.cons.filter(c=>!c.done);
   // 訓練
   for(const t of N.train){
-    if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1);t.paid=true}else continue}
+    if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1,'tr');t.paid=true}else continue}
     t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
   N.train=N.train.filter(t=>!t.done);
   // 研究
@@ -206,7 +206,9 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠
 const OPT_EQ={art:1,mot:1};
 function canPay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v*f)return false;return true}
-function pay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))N.stock[k]=Math.max(0,N.stock[k]-v*f)}
+function pay(N,tp,f,kind){for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);N.stock[k]=Math.max(0,N.stock[k]-v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}}
+// 玩家的裝備流向:每 30 天一期,顯示上一期(生產/補充/訓練)
+function eqFlow(N,kind,k,x){let F=N.eqF;if(!F||S.day-F.d0>=30){if(F)N.eqFL={d:S.day-F.d0,pr:F.pr,re:F.re,tr:F.tr};F=N.eqF={d0:S.day,pr:{},re:{},tr:{}}}F[kind][k]=(F[kind][k]||0)+x}
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
 // 只能從自己的領土,或與目標交戰中的國家的領土發動進攻(不能借道沒有參戰的盟國,例如參戰前的義大利)
 function canStrike(tag,from,to){const h=S.prov[from].c;return h===tag||atWar(h,S.prov[to].c)}
@@ -310,7 +312,7 @@ function step(){
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
     // 補充
     if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u);const need=Math.min(.03,1-u.str);
-      if(N.mp>=tp.mp*need&&canPay(N,tp,need)){N.mp-=tp.mp*need;pay(N,tp,need);u.str+=need}}}
+      if(N.mp>=tp.mp*need&&canPay(N,tp,need)){N.mp-=tp.mp*need;pay(N,tp,need,'re');u.str+=need}}}
   if(S.day%5===0)resTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));

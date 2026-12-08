@@ -76,12 +76,20 @@ function initMorale(N){N.ws=WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4;N.
 // 戰爭支持與穩定度的「目標值」組成(每天往目標移動差距的 1.2% / 1%);介面上的明細也用這裡
 function moraleParts(N){const war=N.war.length>0;const attacked=war&&N.war.some(e=>{const st=S.warStart[[e,N.tag].sort().join('-')];return st!=null&&N_(e)&&N_(e).just==null})&&N.vpLost>0;
   const lostF=N.vpOwn>0?N.vpLost/N.vpOwn:0;const m=mods(N);const tw=[],ts=[];
-  tw.push(['基礎值',WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4]);tw.push(['世界緊張度',N.ideo==='dem'?S.wt*.005:S.wt*.002]);
-  if(war)tw.push(['交戰中',.12]);if(attacked)tw.push(['遭到攻擊、失去領土',.12]);tw.push(['戰爭疲勞',-N.weary*.5]);if(!S.exp&&N.ltr==='堅持到底')tw.push(['領袖:堅持到底',.15]);tw.push(['精神、顧問等',m.ws||0]);
-  ts.push(['基礎值',ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55]);if(!S.exp&&advHired(N).some(a=>a.role==='pol'))ts.push(['政治顧問',.06]);
+  tw.push([`基礎值(${WS_OVR[N.tag]!=null?nm(N.tag)+'的國家設定':'依政體'})`,WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4]);tw.push(['世界緊張度',N.ideo==='dem'?S.wt*.005:S.wt*.002]);
+  if(war)tw.push(['交戰中',.12]);if(attacked)tw.push(['遭到攻擊、失去領土',.12]);tw.push(['戰爭疲勞',-N.weary*.5]);if(!S.exp&&N.ltr==='堅持到底')tw.push(['領袖:堅持到底',.15]);for(const x of modSources(N,'ws'))tw.push(x);
+  ts.push([`基礎值(${ST_OVR[N.tag]!=null?nm(N.tag)+'的國家設定':'依政體'})`,ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55]);if(!S.exp&&advHired(N).some(a=>a.role==='pol'))ts.push(['政治顧問',.06]);
   ts.push(['戰爭疲勞',-N.weary*.4]);ts.push([`失去勝利點(${Math.round(lostF*100)}%)`,-lostF*.5]);if(war&&N.ws<.3)ts.push(['戰時戰爭支持低於 30%',-.1]);if(war&&(N.ideo==='fas'||N.ideo==='com'))ts.push(['威權政體戰時團結',.04]);
-  if(!S.exp&&N.tag==='SOV'&&S.day<PURGE_END&&!N.unpurge)ts.push(['大清洗',-.08]);ts.push(['精神、顧問等',m.stab||0]);
+  if(!S.exp&&N.tag==='SOV'&&S.day<PURGE_END&&!N.unpurge)ts.push(['大清洗',-.08]);for(const x of modSources(N,'stab'))ts.push(x);
   return {tw,ts}}
+// 修正值的來源(穩定度、戰爭支持等):逐項列出精神、領袖、顧問各加減多少,總和與 mods(N) 一致
+function modSources(N,key){const out=[];const add=(n,v)=>{if(v&&Math.abs(v)>=.0005)out.push([n,v])};
+  if(p2On(N)){const lt=LTRAIT2[N.ltr];if(lt){let v=(lt.m&&lt.m[key])||0;if(lt.mf){const x=lt.mf(N);v+=(x&&x[key])||0}add('領袖 '+N.leader+(N.ltr?'('+N.ltr+')':''),v)}
+    for(const a of p2Hired(N)){let v=(a.m&&a.m[key])||0;if(a.mf){const x=a.mf(N);v+=(x&&x[key])||0}
+      if(a.sp)for(const[id,dv]of Object.entries(a.sp)){const D=SPIRITS[id];if(D&&hasSpirit(N,id)&&typeof D.m[key]==='number')v+=D.m[key]*dv}add('顧問 '+a.n,v)}}
+  else{const lt=leaderTrait(N);if(lt)add('領袖 '+N.leader,lt.m[key]||0);for(const a of advHired(N))add('顧問 '+a.n,ADV_TRAIT[a.tr].m[key]||0)}
+  for(const s of N.spirits||[]){const D=SPIRITS[s.id];if(D&&typeof D.m[key]==='number')add('精神「'+D.n+'」',D.m[key]*spiritLvEff(s))}
+  const tot=out.reduce((a,x)=>a+x[1],0),all=mods(N)[key]||0;if(Math.abs(all-tot)>=.0005)add('其他',all-tot);return out}
 function moraleDay(N){if(N.ws==null)initMorale(N);
   const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);
   const mp=moraleParts(N);let tw=0,ts=0;for(const x of mp.tw)tw+=x[1];for(const x of mp.ts)ts+=x[1];

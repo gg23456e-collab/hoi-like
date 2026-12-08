@@ -132,7 +132,7 @@ FOCUS2.CHI=()=>[
   {id:'chi_aviation',n:'中央航校',branch:'mil',line:'air',tier:'m',x:8,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:23,d:'培養自己的飛行員。',fx:[['stock','ftr',80],['rboost','air',.5]]},
   {id:'chi_volair',n:'志願航空隊',branch:'mil',line:'air',tier:'s',x:8,y:2,req:['chi_aviation'],avail:C_AID,ai:24,d:'外國志願飛行員來華參戰。',fx:[['stock','ftr',150]]},
   {id:'chi_yangtze',n:'長江要塞線',branch:'mil',line:'fort',tier:'m',x:9,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:30,d:'沿長江與海岸構築要塞。',
-    fx:[['fn','長江沿岸與沿海省份的要塞等級 +2(最高 3)',chiRiverForts]]},
+    fx:[['fn','長江流域(四川到上海)與沿海省份的要塞等級 +2(最高 3)',chiRiverForts]]},
   // 外交
   {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,avail:C_GER_OK,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
     fx:[['spirit','ger_advisors'],['tech','art2']]},
@@ -145,7 +145,7 @@ FOCUS2.CHI=()=>[
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
   chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,note:(t,N)=>{const T=N_(t);if(!T)return'';const e=warlordEval(N,T);return e.ok?'目前的意願:會接受':`目前的意願:不會接受(${e.why.join('、')||'整體條件不足'})`},
-    d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。',
+    d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。\n和「盟友」的差別:加入統一戰線的地方軍是你的盟友,會自動一起對日作戰,但部隊由電腦指揮、工廠也不歸你;併入後領土、部隊、工廠都由你直接指揮,代價是穩定度與派系懲罰。',
     cat:'pol',cost:50,cd:180,targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)),
     fx:t=>[['fn',`事件:${nm(t)}決定是否接受`,N=>inviteWarlord(N,t)]],ai:(N,t)=>t!=='PRC'&&warlordScore(N,N_(t))>=.5},
   chi_encircle:{n:'圍剿',d:'對中共宣戰,集中兵力圍剿。',cat:'war',cost:50,once:true,
