@@ -247,7 +247,7 @@ function leftClick(x,y,shift){
 function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);if(r<0)return;
   if(UI.fleet){let z=r>=NL?r:P[r].s[0];if(z==null){toast('那裡不靠海。','warn');return}if(!orderFleet(UI.fleet,z))toast('艦隊無法抵達該海域。','warn');else if(!keep){UI.fleet=null;renderSel()}UI.dirty=true;return}
   if(UI.planArmy!=null&&r<NL){const N=N_(S.player);const A=(N.armies||[]).find(a=>a.id===UI.planArmy);if(!A){UI.planArmy=null;planHint();return}
-    if(A){if(!atWar(S.player,S.prov[r].c)){toast('進攻目標必須是交戰國控制的省份。請再右鍵點一次,或按 Esc 取消。','warn');return}UI.planArmy=null;planHint();A.obj=r;if(!A.front)A.front={tgt:S.prov[r].c};toast(`${A.n}的進攻目標:${pname(r)}`,'good');renderPane(true);UI.dirty=true}return}
+    if(A){if(!atWar(S.player,S.prov[r].c)){toast('進攻目標必須是交戰國控制的省份。請再右鍵點一次,或按 Esc 取消。','warn');return}UI.planArmy=null;planHint();A.obj=r;if(!A.front)A.front={tgt:S.prov[r].c};toast(`${A.n}的進攻目標:${pname(r)}`,'good');if(armyOverseas(N,A))toast(OVERSEAS_TXT,'warn');renderPane(true);UI.dirty=true}return}
   if(UI.para&&UI.units.length&&r<NL){UI.para=false;let ok=0,err='';for(const u of UI.units){const e=orderPara(u,r);if(e===true)ok++;else err=e}if(ok){toast(`${ok} 個師團開始空降${pname(r)}。`,'good');if(!keep)UI.units=[]}else toast(err,'warn');UI.dirty=true;renderSel();return}
   if(UI.units.length&&r<NL){const res=orderUnits(UI.units,r);if(!res.ok&&res.fail)toast(res.fail,'warn');else{orderFeedback(UI.units,r,res);if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}else if(!keep)UI.units=[]}UI.dirty=true;renderSel()}}
 // 下令成功的回饋:提示訊息 + 目標省份閃爍標記
@@ -514,7 +514,16 @@ function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   const btn=(o,i)=>`<button class="sm${cur(o)?' pri':''}" data-act="afset" data-k="${A.id}" data-i="${i}">${o.tgt?flagHTML(o.tgt,'s')+' '+esc(nm(o.tgt)):'全部交戰前線'}</button>`;
   const W=O.map((o,i)=>[o,i]).filter(([o])=>!o.border),B=O.map((o,i)=>[o,i]).filter(([o])=>o.border);
   return `<div style="margin-top:4px;padding:6px;border:1px solid var(--line);border-radius:6px">${W.length?`<div class="small mut">作戰前線</div><div class="btns">${W.map(([o,i])=>btn(o,i)).join('')}</div>`:''}${B.length?`<div class="small mut">邊境布防(和平時期)</div><div class="btns">${B.map(([o,i])=>btn(o,i)).join('')}</div>`:''}</div>`}
-function armyPlanButtons(N,A){return `<div class="btns" style="margin-top:4px"><button class="sm${UI.frontPick===A.id?' pri':''}" data-act="afront" data-k="${A.id}">${A.front?'切換前線':'指派前線'}</button><button class="sm${UI.planArmy===A.id?' pri':''}" data-act="aobj" data-k="${A.id}">設定進攻目標</button>${A.front||A.obj!=null?`<button class="sm ghost" data-act="astop" data-k="${A.id}">取消計畫</button>`:''}</div>`+frontPicker(N,A)}
+// 陸地分塊(以陸路相連的省份為一塊),用來判斷進攻目標是否只能經海路到達
+let LANDC=null;
+function landComp(){if(LANDC)return LANDC;LANDC=new Int32Array(NL).fill(-1);let c=0;for(let i=0;i<NL;i++){if(LANDC[i]>=0)continue;const q=[i];LANDC[i]=c;
+  for(let k=0;k<q.length;k++)for(const y of NB[q[k]])if(y<NL&&LANDC[y]<0){LANDC[y]=c;q.push(y)}c++}return LANDC}
+// 回傳不在目標那塊陸地上的師數(0 = 沒問題)
+function armyOffshore(N,A){if(A.obj==null)return 0;const L=landComp();return armyUnits(N,A).filter(u=>!u.sea&&L[u.p]!==L[A.obj]).length}
+function armyOverseas(N,A){const us=armyUnits(N,A).filter(u=>!u.sea);return us.length>0&&armyOffshore(N,A)===us.length}
+const OVERSEAS_TXT='目標在海外:集團軍只會走陸路,不會自動渡海。請先派艦隊取得登陸海域的制海權,再選取部隊右鍵點目標所在陸地的沿海省份登陸;上岸的部隊會由集團軍接手繼續進攻。';
+function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyOverseas(N,A)?OVERSEAS_TXT:`有 ${off} 個師不在目標所在的陸地上,集團軍不會自動把它們運過海。請選取它們,右鍵點我方已佔領的灘頭省份運過去。`;
+  return (wt?`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px;margin:4px 0">${wt}</p>`:'')+`<div class="btns" style="margin-top:4px"><button class="sm${UI.frontPick===A.id?' pri':''}" data-act="afront" data-k="${A.id}">${A.front?'切換前線':'指派前線'}</button><button class="sm${UI.planArmy===A.id?' pri':''}" data-act="aobj" data-k="${A.id}">設定進攻目標</button>${A.front||A.obj!=null?`<button class="sm ghost" data-act="astop" data-k="${A.id}">取消計畫</button>`:''}</div>`+frontPicker(N,A)}
 function paneTemplates(N){let h='<h2>師團範本與訓練</h2>';
   if(UI.ted){const e=UI.ted;const s=calcTpl(e);
     if(e.id!=null&&tplInUse(N,e.id))h+=`<p class="small" style="color:#e0c070">「${esc(N.tpl[e.id]?N.tpl[e.id].n:e.n)}」已有師團在使用:修改後會另存成新範本,現有的師團維持原本的編制。之後訓練時選新範本即可。</p>`;
