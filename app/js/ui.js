@@ -255,7 +255,7 @@ function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);if(r<0
 function markManual(us){const N=N_(S.player);for(const u of us){if(u.tag!==S.player||u.army==null||!u.path.length&&u.att==null)continue;const A=(N.armies||[]).find(a=>a.id===u.army);if(!A)continue;u.man=true;u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj}}
 // 下令成功的回饋:提示訊息 + 目標省份閃爍標記
 function orderFeedback(us,r,res){if(!res.ok)return;
-  if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||allied(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c)toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師(超出部分會讓全省部隊戰力下降)。`,'warn')}
+  if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||allied(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c)toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師(超出時全省部隊的組織度恢復變慢)。`,'warn')}
   const sea=us.filter(u=>u.sea&&u.sea.dst===r),land=res.ok-sea.length,enemy=atWar(S.player,S.prov[r].c);
   let m=`${res.ok} 個師團${enemy?'進攻':'前往'}${pname(r)}`;
   if(sea.length){const d=Math.max(...sea.map(u=>u.sea.days));m+=sea.length===res.ok?`,經海路${sea[0].sea.inv?'登陸':'運輸'},約 ${d} 天`:`(其中 ${sea.length} 個經海路,約 ${d} 天)`;if(sea.some(u=>u.sea.danger))m+='。注意:航線經過敵方控制的海域'}
@@ -330,7 +330,7 @@ function todoItems(N){const L=[];
   else if(!N.train.some(t=>t.paid)){const w=trainWait(N,N.train[0]);L.push(['army',`沒有師團在訓練(${N.train.length} 個在等待:${w})`])}
   {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',`閒置造船廠 ${idleD} 座`])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
-  if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(戰力下降)`])}
+  if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
   const g=unguarded(N);UI.garList=g;if(g.length)L.unshift(['gar',`${g.length} 座重要城市沒有守軍${g.length===1?':'+pname(g[0]):''}`]);
   return L}
 // 戰時沒有守軍的重要城市:緊鄰敵軍控制區的城市(勝利點 3 以上或首都),或敵方有艦隊時的沿海大城(勝利點 8 以上)
@@ -776,7 +776,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   <div class="kv"><span>擁有者</span><span>${flagHTML(q.o,'s')} ${esc(nm(q.o))}</span>${q.c!==q.o?`<span>控制者</span><span>${flagHTML(q.c,'s')} ${esc(nm(q.c))}</span>`:''}
   <span>地形</span><span>${TERRAIN[PT[p]].n}(防禦 ×${TERRAIN[PT[p]].def})${S.player&&isWinter(p,S.player)?' · 嚴冬':''}</span><span>勝利點</span><span>${PV[p]}${P[p].c.length?' · '+P[p].c.map(c=>esc(c[0])).join('、'):''}</span>
   <span>要塞</span><span>${q.fort?'等級 '+q.fort+'(防禦 +'+Math.round(q.fort*22)+'%)':'無'}</span><span>工業</span><span>民用 ${q.civ} · 軍工 ${q.mil} · 船塢 ${q.dock}(${q.civ+q.mil+q.dock}/${q.sl} 格)</span><span>沿海</span><span>${P[p].s.length?'是':'否'}</span><span>資源</span><span>${Object.keys(PR[p]).length?Object.entries(PR[p]).filter(([,v])=>v>=.1).map(([k,v])=>RES[k]+' '+v.toFixed(1)).join('、'):'無'}</span><span>天氣</span><span>${weather(p)?WX[weather(p)].n+'('+WX[weather(p)].d+')':'良好'}</span><span>空域</span><span>${esc(AZ[PAZ[p]].name)}${S.player?' · 制空權 '+Math.round(supProv(S.player,p)*100)+'%':''}${q.aa?' · 防空砲 '+q.aa+' 級':''}</span><span>我方補給</span><span>${sup}</span>
-  <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:戰力與組織度恢復 ×${Math.max(.5,c/n).toFixed(2)}`:''})</span>`})():''}</div>
+  <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
   ${battleHTML(p)||lastBattleHTML(p)}
   ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}`;el.hidden=false}
 

@@ -260,7 +260,7 @@ let NAVSUP_P=null;
 function navSup(u,E){if(!S.exp||u.tag!=='JAP'||!P[E].s.length)return false;const J=N_('JAP');if(!J||!hasSpirit(J,'jap_navsup'))return false;
   if(NAVSUP_P==null)NAVSUP_P=provByCity('上海');return NAVSUP_P>=0&&km(E,NAVSUP_P)<=300}
 // 測試版:省份補給上限。一省最多補給「戰場寬度 × 2.5 + 勝利點的一半」個師(同一陣營合計,盟軍一起算);
-// 超過時,這一省同陣營所有師的戰力與組織度恢復 × 上限/實際師數(最低 ×0.7)。所有國家一樣
+// 超過時,這一省同陣營所有師的組織度恢復 × 上限/實際師數(最低 ×0.7),戰力不受影響:堆兵的好處是輪替,補給不足就輪替不起來。所有國家一樣
 function provCap(p){return Math.floor((WIDTH[PT[p]]||8)*2.5)+Math.floor(PV[p]/2)}
 function sideCount(tag,p){let n=0;for(const u of S.at[p]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))n++;return n}
 function stackF(u){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nopen'))return 1;/* CAPT:測試用開關 */if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.7,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
@@ -269,7 +269,6 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   v*=attack?m.allAtk:m.allDef;
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
   if(!inSupply(u))v*=p2NoSup(u);else v*=supMult(u);
-  v*=stackF(u);
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
   if((PT[E]==='mountain'||PT[E]==='hills')&&has(N,'mtn1'))v*=1.15;
   if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
@@ -376,7 +375,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
   const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);
   const nsA=A.filter(u=>!inSupply(u)).length,nsD=D.filter(u=>!inSupply(u)).length;if(nsA)f.push(`攻方 ${nsA} 師缺補給(×0.55)`);if(nsD)f.push(`守方 ${nsD} 師缺補給(×0.55)`);
   {const sa=avg(A.filter(inSupply),supMult),sd=avg(D.filter(inSupply),supMult);if(sa&&sa<.995)f.push(`補給線延伸:攻方 ×${sa.toFixed(2)}`);if(sd&&sd<.995)f.push(`補給線延伸:守方 ×${sd.toFixed(2)}`)}
-  {const sa=avg(A,stackF),sd=avg(D,stackF);if(sa&&sa<.995)f.push(`超出補給上限:攻方 ×${sa.toFixed(2)}`);if(sd&&sd<.995)f.push(`超出補給上限:守方 ×${sd.toFixed(2)}`)}
+  {const sa=avg(A,stackF),sd=avg(D,stackF);if(sa&&sa<.995)f.push(`超出補給上限:攻方組織度恢復 ×${sa.toFixed(2)}`);if(sd&&sd<.995)f.push(`超出補給上限:守方組織度恢復 ×${sd.toFixed(2)}`)}
   if(wxAtk(p)<1)f.push(`天氣:攻方 ×${wxAtk(p)}`);if(A.some(u=>isWinter(p,u.tag)))f.push('嚴冬:攻方 ×0.6');
   if(A.some(u=>navSup(u,p)))f.push('日本海軍支援:攻方日軍 +20%,組織度損失 −25%');if(D.some(u=>navSup(u,p)))f.push('日本海軍支援:守方日軍 +20%,組織度損失 −25%');
   return f}
