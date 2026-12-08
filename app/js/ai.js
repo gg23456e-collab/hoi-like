@@ -194,7 +194,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
       for(const u of cand){if(need<=0)break;let path=findPath(tag,u.p,b,u.type,false);
         // 測試版:援軍先在目標旁的己方省份集結,由下面的進攻規劃在兵力足夠時一起進攻(原本抵達就各自進攻,常常一個師打一整個軍)
-        if(path&&S.exp&&window.CAPT!=='noastop'&&window.CAPT!=='nostage'){const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need--;continue}}
+        if(path&&S.exp&&window.CAPT==='stage'){/* 預設關閉:24 局測試中讓中國幾乎不會被打倒(見修正紀錄 AG 組) */const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need--;continue}}
         if(path&&path.length){u.path=path;resp.add(u);need--}}}
     // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
     if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
