@@ -100,7 +100,7 @@ FOCUS2.CHI=()=>[
     fx:[['spirit','chi_unitedfront'],['event','kmt_ccp','事件:中共決定是否加入統一戰線']]},
   {id:'chi_anticom',n:'攘外必先安內',branch:'pol',tier:'m',x:2,y:0,avail:C_XIAN_F,excl:['chi_kmtccp'],bypass:CND.gone('PRC'),hist:false,d:'先消滅共軍,再全力對外。',
     fx:[['claim','PRC'],['decision','chi_encircle','解鎖決議「圍剿」:對中共宣戰,90 天內攻擊 +10%']]},
-  {id:'chi_survival',n:'中華民族存亡之際',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'全國動員,補充兵員(「抗戰到底」的意志改由事件「廬山談話」給予)。',
+  {id:'chi_survival',n:'抗戰建國綱領',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'臨時全國代表大會通過《抗戰建國綱領》:全國動員、充實兵員、發展戰時經濟(「抗戰到底」的意志由事件「廬山談話」給予)。',
     fx:[['ws',.15],['fn','人力 +2 個月的徵兵量',N=>{N.mp+=N.mpm*2}],['decision','chi_conscript','解鎖決議「徵召壯丁」']]},
   {id:'chi_council',n:'國民參政會',branch:'pol',tier:'m',x:1.5,y:2,req:['chi_survival'],ai:21,d:'各黨派參與國政,凝聚共識。',fx:[['stab',.08]]},
   {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,ai:17,d:'政府遷往四川,長期抗戰。',
