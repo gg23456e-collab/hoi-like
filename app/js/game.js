@@ -196,7 +196,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   N.cons=N.cons.filter(c=>!c.done);
   // 訓練
   for(const t of N.train){
-    if(!t.paid){const tp=tplStats(N,t.t);if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1);t.paid=true}else continue}
+    if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1);t.paid=true}else continue}
     t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
   N.train=N.train.filter(t=>!t.done);
   // 研究

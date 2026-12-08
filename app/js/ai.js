@@ -59,7 +59,12 @@ function aiBuild(N){if(N.cCiv<3)return;let guard=0;
 function aiShips(N){if(N.cDock<=0||N.ships.length)return;const can=k=>has(N,SHIPS[k].tech);
   const opts=N.major?['dd','ss','cl','dd',N.cDock>=12?'bb':'cl',N.tag==='ENG'?'cv':'ss']:['dd','ss'];
   const k=opts.filter(can);if(!k.length)return;N.ships.push({t:k[(rh('sh',N.tag,S.day,N.ships.length)*k.length)|0],prog:0,d:Math.min(10,N.cDock),rep:true})}
-function aiTrain(N){const war=N.war.length>0;const maxQ=war?6:3;let guard=0;
+// 戰時缺員:全軍平均兵力低於 85%,而且庫存補不滿現有部隊時,AI 先補現有師團、不訓練新師團(所有 AI 國家適用)
+const AI_REFILL_STR=.85;
+function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0;const need={};
+  for(const u of S.units){if(u.tag!==N.tag||u.sea)continue;n++;sum+=u.str;if(u.str<1){const tp=UT(u),f=1-u.str;for(const k in tp.eq)if(!OPT_EQ[k])need[k]=(need[k]||0)+tp.eq[k]*f}}
+  if(!n||sum/n>=AI_REFILL_STR)return false;for(const k in need)if((N.stock[k]||0)<need[k])return true;return false}
+function aiTrain(N){const war=N.war.length>0;const maxQ=war?6:3;let guard=0;if(aiUnderstrength(N))return;
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
   while(N.train.filter(t=>!t.paid).length<1&&N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0)&&guard++<3){
