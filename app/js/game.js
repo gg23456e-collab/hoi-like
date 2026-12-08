@@ -164,6 +164,9 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
   if(N.ai){// 庫存門檻依軍隊規模:每個師約 30 件步兵裝備、4 門火砲的儲備
     const nd=S.units.filter(u=>u.tag===N.tag&&!u.sea).length,ti=Math.max(2500,nd*30),ta=Math.max(400,nd*4);
     if(N.stock.inf>ti)w.inf=.08;if(N.stock.art>ta)w.art=.03;if(N.stock.tank>900)w.tank*=.4;if(N.stock.inf>ti&&w.tank)w.tank+=.1}
+  // 補充優先:戰時部隊平均兵力不足、步兵裝備庫存又補不滿缺額時,生產線往步兵裝備集中(兵力 85% 以下開始,50% 以下全力)
+  if(N.war.length){const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(us.length){const gap=us.reduce((a,u)=>a+(1-u.str),0),avg=1-gap/us.length;
+    const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   for(const k of keys){let l=N.lines.find(x=>x.eq===k);if(!l){l={eq:k,f:0,eff:.15};N.lines.push(l)}l.f=want[k]}
