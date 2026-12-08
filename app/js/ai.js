@@ -301,7 +301,7 @@ const EVENTS=[
 ];
 const GER_EXPAND=new Set(['rhine','axis','anschluss','munich','prague','pact','weiss','weser','gelb','itawar','tripartite','yugo','barbarossa','usa','sovpol','baltic','bess']);
 function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');if(G&&G.altGov&&GER_EXPAND.has(id))return true;if(U&&U.altCS&&id==='pact')return true;if(E&&E.altEarly&&(id==='munich'||id==='prague'))return true;const I=N_('ITA'),J=N_('JAP');if(I&&I.altStresa&&ITA_HIST.has(id))return true;if(J&&J.altPeace&&JAP_HIST.has(id))return true;return false}
-const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','indo1','indo2','pearl','embargo','tojo']);
+const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','shanghai','indo1','indo2','pearl','embargo','tojo']);
 function runEvents(){S.firedD=S.firedD||{};
   // 舊版:巴巴羅薩的固定日期前 120 天,電腦操控的德國開始在蘇聯邊境集結
   if(!S.exp&&!S.fired.barbarossa){const G=N_('GER');if(G&&G.alive&&G.ai&&!G.plan&&S.day>=dayOf(1941,6,22)-120&&alive('SOV')&&!atWar('GER','SOV')&&!eventBlocked('barbarossa'))G.plan={t:'SOV',d:S.day}}for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS,S.exp?EXP_EVENTS:[])){if(S.fired[ev.id])continue;

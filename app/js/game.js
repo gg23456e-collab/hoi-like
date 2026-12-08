@@ -409,15 +409,17 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   else if(p2Dunkirk(d)){}
   else{d.dead=true;p2UnitDead(d);S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player)log(`一個${UT(d).n}在${pname(d.p)}被包圍殲滅!`,'bad');else if(by===S.player)log(`我軍在${pname(d.p)}殲滅了${nm(d.tag)}的一個${TPL[d.type].n}。`,'good')}}
-function seaMoves(){for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;const dst=u.sea.dst,inv=u.sea.inv,para=u.sea.para;
-  if(u.sea.danger){u.str*=1-.25*Math.max(0,1+(mods(N_(u.tag)).convoy||0));if(u.tag===S.player)log('運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}
-  u.sea=null;
-  if(!canEnter(u.tag,dst)){u.p=u.p;continue}
-  const D=hostileUnits(u.tag,dst);
-  if(D.length){let ap=unitPow(u,dst,true)*(has(N_(u.tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1),dp=0;for(const d of D)dp+=unitPow(d,dst,false);
-    if(ap>dp*.8){for(const d of D)retreat(d,u.tag);u.p=dst;u.org*=.5;capture(dst,u.tag);if(u.tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
-    else{u.str*=.5;u.org=0;if(u.tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回。`,'bad')}}
-  else{u.p=dst;if(inv)u.org*=has(N_(u.tag),'lnd1')?.85:.7;capture(dst,u.tag);if(inv&&u.tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}
+function seaMoves(){const arr=[];for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
+  if(u.sea.danger){u.str*=1-.25*Math.max(0,1+(mods(N_(u.tag)).convoy||0));if(u.tag===S.player)log('運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}arr.push(u)}
+  // 同一天抵達同一省份的同一國部隊一起登陸(合計攻擊力),不再一個師一個師分別判定
+  const grp=new Map();for(const u of arr){const k=u.tag+'|'+u.sea.dst;if(!grp.has(k))grp.set(k,[]);grp.get(k).push(u)}
+  for(const us of grp.values()){const u0=us[0],dst=u0.sea.dst,tag=u0.tag;const inv=us.some(u=>u.sea.inv),para=us.some(u=>u.sea.para),keep=us.every(u=>u.sea.keepOrg);for(const u of us)u.sea=null;
+    if(!canEnter(tag,dst))continue;
+    const D=hostileUnits(tag,dst);
+    if(D.length){let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);let dp=0;for(const d of D)dp+=unitPow(d,dst,false);
+      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=.5}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
+      else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回。`,'bad')}}
+    else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
   const hubs=[];S.prov.forEach((q,i)=>{if((q.c===tag||allied(tag,q.c))&&(PV[i]>=3||i===N_(q.c)?.capital))hubs.push(i)});
   const d=bfsHops(tag,hubs,y=>friendly(tag,y));const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?1:0;

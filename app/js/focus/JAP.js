@@ -134,6 +134,8 @@ function jBorderPow(tag,foes){let p=0;for(let i=0;i<NL;i++){if(!NB[i].some(x=>x<
 Object.assign(EVX,{
   // 盧溝橋事變:日本完成「華北分離工作」;電腦約在 1937 年中動手,玩家可以提早
   marco:{early:[1937,1,1],trig:mo=>jFocusDone('jap_huabei')&&(!N_('JAP').ai||mo>=5.5),lapse:()=>!alive('JAP')||!alive('CHI')},
+  // 第二次上海事變:中日開戰約 40 天後(史實 1937/8/13),日本可以在上海一帶登陸,開闢第二戰場
+  shanghai:{early:[1937,1,1],trig:()=>jWarDays('CHI')>=40,lapse:()=>{const p=provByCity('上海');return !alive('JAP')||!alive('CHI')||p<0||S.prov[p].c!=='CHI'||jWarDays('CHI')>365}},
   indo1:{byFocus:true,lapse:()=>!alive('JAP')||(S.evReq&&S.evReq.indo1!=null&&!alive('VIC')),run(){
     const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat>17&&P[i].lat<24)l.push(i);if(!l.length)return;
     ask('VIC','日本的要求','日本要求進駐北部印度支那,切斷援華的滇越鐵路。維琪法國無力抵抗。',[
@@ -162,7 +164,34 @@ Object.assign(EVX,{
       notify('珍珠港事件',kido?'日本機動部隊偷襲珍珠港,美國太平洋艦隊損失慘重。太平洋戰爭爆發。':'日本對美國宣戰,但偷襲珍珠港的效果有限(沒有完成「機動部隊」)。太平洋戰爭爆發。')}],['不要',()=>{}]],0,'USA')}},
   nomonhan:{byFocus:true,lapse:()=>!alive('JAP')||!alive('SOV')||atWar('JAP','SOV')},
 });
+// 上海登陸:選 8 個不在前線、在沿海的日本師(本土優先),由海軍護航直接登陸上海或附近沒有守軍的沿海省份
+// 上海登陸:動員 6 個後備師團(史實的上海派遣軍、第十軍,扣人力與裝備),加上最多 4 個不在前線的沿海師(本土只派超過守備需要的部分),
+// 由海軍護航同一天登陸上海(租界內已有海軍陸戰隊接應,登陸不減組織度);上海守軍太強時改在附近守軍最少的沿海省份上岸
+function jShanghaiLand(){const sh=provByCity('上海');if(sh<0)return 0;const J=N_('JAP');
+  const home=bfsHops('JAP',[J.capital],y=>S.prov[y].c==='JAP');
+  const land=S.units.filter(u=>u.tag==='JAP'&&!u.sea);let spare=land.filter(u=>home[u.p]>=0).length-homeGarrison(J,land.length);
+  const src=S.units.filter(u=>u.tag==='JAP'&&!u.sea&&u.hg==null&&u.att==null&&P[u.p].s.length&&!hostileAdj('JAP',u.p)&&u.str>.7)
+    .sort((a,b)=>(home[b.p]>=0)-(home[a.p]>=0)||km(a.p,sh)-km(b.p,sh));
+  const us=[];for(const u of src){if(us.length>=4)break;if(home[u.p]>=0){if(spare<=0)continue;spare--}if(seaRoute(u.p,sh))us.push(u)}
+  // 動員:在本土港口新增步兵師
+  let port=J.capital;if(!P[port].s.length){port=-1;for(let i=0;i<NL;i++)if(home[i]>=0&&P[i].s.length&&(port<0||PV[i]>PV[port]))port=i}
+  if(port>=0){const tp=tplStats(J,'inf');for(let k=0;k<6;k++){if(J.mp<tp.mp)break;J.mp-=tp.mp;pay(J,tp,1);us.push(addUnit('JAP','inf',port,1,1))}}
+  if(!us.length)return 0;
+  const dp=i=>{let s=0;for(const u of hostileUnits('JAP',i))s+=unitPow(u,i,false);return s};
+  const ap=i=>us.reduce((s,u)=>s+unitPow(u,i,true),0)*(has(J,'lnd1')?.75:.5);
+  let dst=S.prov[sh].c==='CHI'&&ap(sh)>dp(sh)*1.2?sh:-1;
+  if(dst<0){const tg=[];for(let i=0;i<NL;i++)if(S.prov[i].c==='CHI'&&P[i].s.length&&km(i,sh)<300)tg.push(i);tg.sort((a,b)=>dp(a)-dp(b));dst=tg.length?tg[0]:-1}
+  if(dst<0)return 0;
+  const go=us.map(u=>[u,seaRoute(u.p,dst)]).filter(x=>x[1]);
+  // 全部同一天抵達(以最遠的為準),一起登陸
+  const days=Math.max(0,...go.map(([u,r])=>Math.round(3+r.length*1.4+3)));
+  for(const[u,route]of go){u.sea={dst,days,inv:true,danger:false,from:u.p,route,keepOrg:true};u.path=[];u.att=null}
+  return go.length}
 EXP_EVENTS.push(
+  {id:'shanghai',cond:()=>alive('JAP')&&alive('CHI')&&atWar('JAP','CHI'),run(){
+    ask('JAP','第二次上海事變','上海的日本海軍陸戰隊與中國軍隊爆發衝突。要動員後備師團登陸上海,開闢第二戰場嗎?(新動員 6 個步兵師,扣人力與裝備;另派最多 4 個不在前線的師;由海軍護航)',[
+      ['登陸上海',()=>{const n=jShanghaiLand();if(n)log(`第二次上海事變:日軍 ${n} 個師從海上登陸${pname(provByCity('上海'))}一帶,淞滬會戰爆發。`,'big');else log('第二次上海事變:日本沒有可以派出的部隊,登陸取消。','warn')}],
+      ['就地解決',()=>{}]],0,'CHI')}},
   {id:'nomonhan',cond:()=>alive('JAP')&&alive('SOV')&&!atWar('JAP','SOV'),run(){const J=N_('JAP');
     const jp=jBorderPow('JAP',new Set(['SOV','MON']))+1,sp=jBorderPow('SOV',new Set(['JAP','MAN']))+jBorderPow('MON',new Set(['JAP','MAN']))+1;
     if(jp>sp*1.2){jFdm(J,'jap_north',.75);FX.ws(J,.05);notify('諾門罕事件',`日軍在滿蒙邊境的衝突中佔了上風(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 −25%、日本戰爭支持 +5%。`)}
