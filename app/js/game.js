@@ -563,11 +563,16 @@ function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].s
   if(S.prov[N_(ai).capital].c!==ai)return true;return s<-.3||(len>365&&s<-.1)}
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
 function joinFaction(t,fk){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
-  if(N.fac)leaveFaction(t);S.fac[fk].m.push(t);N.fac=fk;
+  if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
   // 防禦性同盟:加入陣營不會自動加入盟友進行中的戰爭(之後遭到攻擊時盟友才會參戰);要不要參戰由國策或事件決定
   log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');
-  for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk)}
-function leaveFaction(t){const N=N_(t);if(!N.fac)return;const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null}
+  for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk);
+  evictStranded()}
+function leaveFaction(t,keep){const N=N_(t);if(!N.fac)return;const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep)evictStranded()}
+// 陣營改變後,停在「已經不是盟友、也沒有交戰」的領土上的部隊撤回本國(和約後的處理相同),所有國家一樣
+function evictStranded(){const n={};for(const u of S.units){if(u.sea||!N_(u.tag))continue;const c=S.prov[u.p].c;if(c===u.tag||allied(u.tag,c)||atWar(u.tag,c))continue;
+    const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
+  if(Object.keys(n).length){rebuildIndex();if(n[S.player])log(`陣營改變:${n[S.player]} 個師團停在已不是盟友的領土上,已撤回${pname(deployProv(N_(S.player)))}。`,'warn')}}
 function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
   if(N.ideo===L.ideo)return true;
   // 共同敵人
