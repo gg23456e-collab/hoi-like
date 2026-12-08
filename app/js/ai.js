@@ -102,6 +102,10 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     // 若己方沒有前線,協助盟友前線(只取一部分)
     const fr=own.length?front:front;
     const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p]){if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);else if(pt&&S.prov[q].c===pt)t+=1+planPowAt(pt,q)/15}if(S.prov[p].c!==tag)t*=own.length?.25:1;threat[p]=t;tt+=t}
+    // 進攻集中(測試版):找出敵方防線最弱、最有價值的 2 處(防禦力低、要塞低、勝利點高),把對面己方省份的威脅值加重,讓兵力往那裡集中
+    if(S.exp&&own.length){const opp=[];for(const p of fr){if(S.prov[p].c!==tag&&!allied(tag,S.prov[p].c))continue;let o=0;
+        for(const q of NB[p]){if(q>=NL||!atWar(tag,S.prov[q].c)||!canStrike(tag,p,q))continue;o=Math.max(o,(1+PV[q]*.15)/(enemyFrontPow(tag,q)+3))}if(o>0)opp.push([p,o])}
+      opp.sort((a,b)=>b[1]-a[1]);const base=tt;for(const[p]of opp.slice(0,2)){threat[p]+=base*.2;tt+=base*.2}}
     const assigned={};for(const p of fr)assigned[p]=0;
     // 目的地是敵方省份(進攻中)的部隊,算在它目前所在的省份
     for(const u of mine){let d=u.path.length?u.path[u.path.length-1]:u.p;if(!(d in assigned)&&(u.att!=null||!friendly(tag,d)))d=u.p;if(d in assigned)assigned[d]++}
@@ -190,7 +194,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
         let dk=0,keep=0;const others=(S.at[q]||[]).filter(u=>u.tag===tag&&!here.includes(u));for(const u of others)dk+=unitPow(u,q,false);
         while(keep<here.length&&thr>0&&dk<thr*.7){dk+=unitPow(here[here.length-1-keep],q,false);keep++}
         for(let k=0;k<here.length-keep;k++){us.push(here[k]);ap+=unitPow(here[k],e,true)}}
-      if(!us.length)continue;plans.push({e,ds,ap,us,score:(ap+.1)/(ds+.1)/(1+.35*(S.prov[e].fort||0))+PV[e]*.02+(S.prov[e].o===tag?4:0)})}
+      if(!us.length)continue;plans.push({e,ds,ap,us,score:(ap+.1)/(ds+.1)/(1+(S.exp?.7:.35)*(S.prov[e].fort||0))+PV[e]*.02+(S.prov[e].o===tag?4:0)})}
     plans.sort((a,b)=>b.score-a.score);
     const DG=window.DIAG&&tag==='JAP'?(S.dg=S.dg||{n:0,tg:0,pl:0,sent:0,rat:[],emptyT:0}):null;if(DG){DG.n++;DG.tg+=targets.size;DG.pl+=plans.length}
     for(const pl of plans){const us=pl.us.filter(u=>!used.has(u));if(!us.length)continue;
