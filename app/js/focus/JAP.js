@@ -156,7 +156,7 @@ Object.assign(EVX,{
     ask('JAP','偷襲珍珠港','聯合艦隊已就位。要同時偷襲珍珠港並進攻英美荷在東南亞的屬地嗎?',[['發動攻擊',()=>{
       declareWar('JAP','USA');for(const t of['ENG','NET'])if(alive(t)&&!atWar('JAP',t))declareWar('JAP',t);
       const kido=jFocusDone('jap_kido');
-      if(kido){const pz=provByCity('珍珠港');if(pz>=0)for(const f of S.fleets)if(f.tag==='USA'&&P[pz].s.includes(f.z)){f.ships.bb=Math.floor(f.ships.bb*.3);f.ships.cl=Math.floor(f.ships.cl*.7);f.ships.dd=Math.floor(f.ships.dd*.8)}}
+      if(kido){const pz=provByCity('珍珠港');if(pz>=0)for(const f of S.fleets)if(f.tag==='USA'&&P[pz].s.includes(f.z)){const y=p2Has('JAP','JAP_yamamoto')?.1:0;/* 山本五十六:奇襲效果加強 */f.ships.bb=Math.floor(f.ships.bb*(.3-y));f.ships.cl=Math.floor(f.ships.cl*(.7-y));f.ships.dd=Math.floor(f.ships.dd*(.8-y))}}
       if(S.fac.AL&&!N_('USA').fac)joinFaction('USA','AL');
       if(alive('GER')&&!atWar('GER','USA')&&allied('GER','JAP'))ask('GER','對美宣戰','日本已經攻擊美國。德國要履行盟約對美國宣戰嗎?',[['宣戰',()=>declareWar('GER','USA')],['不要',()=>{}]],0);
       notify('珍珠港事件',kido?'日本機動部隊偷襲珍珠港,美國太平洋艦隊損失慘重。太平洋戰爭爆發。':'日本對美國宣戰,但偷襲珍珠港的效果有限(沒有完成「機動部隊」)。太平洋戰爭爆發。')}],['不要',()=>{}]],0,'USA')}},
@@ -166,5 +166,5 @@ EXP_EVENTS.push(
   {id:'nomonhan',cond:()=>alive('JAP')&&alive('SOV')&&!atWar('JAP','SOV'),run(){const J=N_('JAP');
     const jp=jBorderPow('JAP',new Set(['SOV','MON']))+1,sp=jBorderPow('SOV',new Set(['JAP','MAN']))+jBorderPow('MON',new Set(['JAP','MAN']))+1;
     if(jp>sp*1.2){jFdm(J,'jap_north',.75);FX.ws(J,.05);notify('諾門罕事件',`日軍在滿蒙邊境的衝突中佔了上風(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 −25%、日本戰爭支持 +5%。`)}
-    else{jFdm(J,'jap_north',1.5);FX.stab(J,-.05);addSpirit(J,'jap_nomon',365);notify('諾門罕事件',`紅軍在滿蒙邊境重創日軍(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 +50%、日本穩定度 −5%,一年內攻擊 −5%。`)}}},
+    else{S.fired.nomonSov=true;jFdm(J,'jap_north',1.5);FX.stab(J,-.05);addSpirit(J,'jap_nomon',365);notify('諾門罕事件',`紅軍在滿蒙邊境重創日軍(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 +50%、日本穩定度 −5%,一年內攻擊 −5%。`)}}},
 );

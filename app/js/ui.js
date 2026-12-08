@@ -361,14 +361,15 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   if(occN){const R=resArr();let avg=0;S.prov.forEach((q,i)=>{if(i<NL&&q.c===S.player&&occupiedForeign(i))avg+=R[i]});avg/=occN;
     h+=`<h2>佔領區</h2><p class="small mut">你控制 ${occN} 個外國省份,平均抵抗程度 ${pct(avg)}。抵抗會降低當地工廠產出、消耗駐軍;被征服國家的抵抗超過 85%、當地沒有駐軍,而且你在戰爭中失利時,可能起義復國。在省份駐紮部隊可以壓制抵抗(地圖「抵抗」模式可查看)。</p><div class="btns">${Object.entries(OCC_POL).map(([k,o])=>`<button class="sm${(N.occPol||'std')===k?' pri':''}" data-act="occpol" data-k="${k}" title="${o.d}">${o.n}</button>`).join('')}</div><p class="small mut">${OCC_POL[N.occPol||'std'].d}</p>`}}
   const lt=leaderTrait(N);
-  h+=`<h2>國家首領</h2><div class="row"><span class="grow"><b>${esc(N.leader)}</b>${lt?` <span class="tag">${esc(N.ltr||LEADERS[N.tag])}</span><div class="small mut">${lt.d}</div>`:'<div class="small mut">沒有特殊效果</div>'}</span></div>`;
+  h+=`<h2>${S.exp&&N.tag==='JAP'?'首相 <span class="small mut">(裕仁天皇在位)</span>':'國家首領'}</h2><div class="row"><span class="grow"><b>${esc(N.leader)}</b>${lt?` <span class="tag">${esc(N.ltr||LEADERS[N.tag])}</span><div class="small mut">${lt.d}</div>`:'<div class="small mut">沒有特殊效果</div>'}</span></div>`;
   h+=`<h2>民心</h2><div class="row"><span class="grow"><b>戰爭支持度</b> ${pct(N.ws||0)}<div class="small mut">影響人力增長與組織恢復。民主國家要靠世界緊張度與遭受攻擊來提高;低於 25% 時無法主動宣戰。</div></span>${bar(N.ws||0,'y')}</div>
     <div class="row"><span class="grow"><b>穩定度</b> ${pct(N.stab||0)}<div class="small mut">低於 50% 時工廠產出與建造變慢;低於 15% 太久可能發生政變。戰爭疲勞 ${pct(N.weary||0)}。</div></span>${bar(N.stab||0,(N.stab||0)<.3?'r':'')}</div>`;
   if(S.exp)h+=spiritsHTML(N)+decisionsHTML(N);
+  if(p2On(N))h+=p2AdvPane(N);else{
   h+=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。聘用一位顧問需要 ${ADV_COST} 點,每個職位一人,換人不退點數。</p>`;
   const hired=advHired(N);
   for(const[r,rn]of Object.entries(ADV_ROLE)){const cur=hired.find(a=>a.role===r);const cand=advList(S.player).filter(a=>a.role===r&&(!cur||a.id!==cur.id));
-    h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?'disabled':''}>聘用</button></div>`).join('')}</span></div>`}
+    h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?'disabled':''}>聘用</button></div>`).join('')}</span></div>`}}
   if(!S.exp&&S.player==='SOV'&&S.day<PURGE_END)h+=`<p class="small" style="color:#e8c27a">大清洗後遺症:1942 年 6 月前,紅軍攻擊 −30%、防禦 −15%。</p>`;
   h+='<h2>戰爭</h2>';
   if(!N.war.length)h+='<p class="mut">目前和平。到「外交」分頁可以製造戰爭藉口、結盟或保證他國獨立。</p>';
@@ -458,7 +459,7 @@ function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集�
       <span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="asel" data-k="${A.id}">選取</button><button class="sm" data-act="agen" data-k="${A.id}">換將領</button><button class="sm" data-act="amar" data-k="${A.id}">換元帥</button></span></div>`}
   const all=gensOf(S.player).sort((a,b)=>b.mar-a.mar||b.sk-a.sk);
   const used=new Map();for(const A of N.armies||[]){if(A.gen)used.set(A.gen,A.n);if(A.mar)used.set(A.mar,(used.get(A.mar)?used.get(A.mar)+'、':'')+A.n)}
-  h+=`<h2>將領名冊</h2>`+all.map(g=>`<div class="row"><span class="grow">${g.mar?'<span class="tag">元帥</span> ':''}${genLine(g)}<div class="small mut">${used.has(g.id)?'指揮:'+esc(used.get(g.id)):'待命'}${g.tr.length?' · '+g.tr.map(t=>GTRAIT[t].d).join(';'):''}</div></span></div>`).join('');
+  h+=`<h2>將領名冊</h2>`+all.map(g=>`<div class="row"${S.exp&&!p2GenUsable(g)?' style="opacity:.6"':''}><span class="grow">${g.mar?'<span class="tag">元帥</span> ':''}${genLine(g)}<div class="small mut">${S.exp&&!p2GenUsable(g)?p2GenStatus(g):used.has(g.id)?'指揮:'+esc(used.get(g.id)):'待命'}${g.tr.length?' · '+g.tr.map(t=>GTRAIT[t].d).join(';'):''}</div>${S.exp?p2GenHTML(g):''}</span></div>`).join('');
   return h}
 // 前線選項:全部交戰前線、各交戰國、各接壤國家的邊境布防
 // 自動防禦:依威脅把集團軍分配到前線。交戰中 = 接壤的交戰國;和平時 = 威脅最大的鄰國(最多 3 個)。
@@ -595,6 +596,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selall':UI.units=S.units.filter(u=>u.tag===S.player&&!u.sea);UI.fleet=null;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
     case'selfleet':{const f=S.fleets.find(x=>x.id===+k);if(f){UI.fleet=f;UI.units=[];centerOn(SEA(f.z).x,SEA(f.z).y,Math.max(UI.k,.9));renderSel()}break}
+    case'p2dis':{if(p2Dismiss(N,k))toast('已解聘。同職位 30 天內不能再聘。','');break}
     case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
     case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
@@ -790,10 +792,11 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
     const o=focusOpt(f),fd=focusDays(f,N);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}</span>`:'';
     const pre=f[5].some(Array.isArray)?`<br><span class="mut">前置:${f[5].map(r=>Array.isArray(r)?r.map(x=>(focusById(S.player,x)||[0,x])[1]).join(' 或 '):(focusById(S.player,r)||[0,r])[1]).join('、')}</span>`:'';
     const cnd=(o.ct?`<br><span style="color:${o.cond&&!o.cond()?'#e8a07a':'#a7d38c'}">條件:${esc(o.ct)}</span>`:'')+(o.bt?`<br><span style="color:#9fc3e0">已達成即略過:${esc(o.bt)}</span>`:'');
-    const tier=o.tier?`<div style="margin-bottom:3px"><span class="tag">${BRANCH_N[o.branch]?BRANCH_N[o.branch]+' · ':''}${TIER_N[o.tier]} ${fd} 天</span>${o.alt?' <span class="tag">非歷史</span>':''}</div>`:'';
+    const p2d=S.exp?p2FocusCard(N,f,fd,st):{tag:'',html:'',tip:''};
+    const tier=o.tier?`<div style="margin-bottom:3px"><span class="tag"${p2d.tip?` title="${esc(p2d.tip)}"`:''}>${BRANCH_N[o.branch]?BRANCH_N[o.branch]+' · ':''}${TIER_N[o.tier]} ${p2d.tag||fd+' 天'}</span>${o.alt?' <span class="tag">非歷史</span>':''}</div>`:'';
     const sv=F.saved&&F.saved[f[0]]?`(已有進度 ${Math.floor(F.saved[f[0]])} 天)`:'';
     const why=st==='done'?'已完成':st==='doing'?`進行中 ${Math.floor(F.prog)}/${fd} 天 · 再點一次可取消`:focusAvail(N,f)?(F.cur?'等待目前國策完成'+sv:`點擊開始 · ${fd} 天`+sv):(o.cond&&!o.cond()&&f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r))?'條件未達成':f[6].some(x=>F.done.includes(x)||F.cur===x)?'已選了互斥的國策':'需要前置國策');
-    h+=`<button class="tech ${st}${o.alt?' alt':''}${o.branch?' br-'+o.branch:''}" data-f="${f[0]}" id="f_${f[0]}" title="${esc(o.flavor||'')}" style="grid-row:${f[4]+1};grid-column:${f[3]*sc+1} / span ${sc}">${tier}${o.alt&&!o.tier?'<span class="tag" style="float:right">非歷史</span>':''}<b>${esc(f[1])}</b>${o.flavor?`<span class="mut" style="display:block;font-style:italic">${esc(o.flavor)}</span>`:''}${esc(f[2])}${ex}${pre}${cnd}<br><span class="mut">${why}</span></button>`}
+    h+=`<button class="tech ${st}${o.alt?' alt':''}${o.branch?' br-'+o.branch:''}" data-f="${f[0]}" id="f_${f[0]}" title="${esc(o.flavor||'')}" style="grid-row:${f[4]+1};grid-column:${f[3]*sc+1} / span ${sc}">${tier}${o.alt&&!o.tier?'<span class="tag" style="float:right">非歷史</span>':''}<b>${esc(f[1])}</b>${o.flavor?`<span class="mut" style="display:block;font-style:italic">${esc(o.flavor)}</span>`:''}${esc(f[2])}${ex}${pre}${cnd}${p2d.html}<br><span class="mut">${why}</span></button>`}
   const sc0=m.querySelector('.tscroll');const keep=sc0&&m.querySelector('#fg')?[sc0.scrollLeft,sc0.scrollTop]:null;
   h+='</div></div></div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;treeZoomInit(m,'focus',$('fg'));
   if(keep){const s2=m.querySelector('.tscroll');s2.scrollLeft=keep[0];s2.scrollTop=keep[1]}
@@ -928,6 +931,53 @@ function treeZoomInit(m,k,g){const sc=m.querySelector('.tscroll');if(!sc||!g)ret
 // 拖曳後放開時不要觸發點擊
 function treeDragged(){return performance.now()-(UI.treeDrag||0)<250}
 // 測試用:讓自動化測試能操作介面(不影響遊戲)
+// ---------- 人物系統(測試版)介面 ----------
+const P2G='#a7d38c',P2B='#e8a07a',P2R='#ff8a7a';
+function p2Col(t,bad){return `<span style="color:${bad?P2B:P2G}">${esc(t)}</span>`}
+// 一位顧問的效果:每項標明「在職期間」或「聘用時一次」
+function p2EffHTML(N,a){const L=[];const pc=v=>`${v>0?'+':''}${Math.round(v*100)}%`;
+  for(const[k,v]of Object.entries(a.m||{}))L.push(p2Col(p2ModText({[k]:v}),spiritIsBad(k,v)));
+  if(a.fd){for(const s of p2FdText(N.tag,a.fd))L.push(p2Col(s,/天數 \+/.test(s)))}
+  for(const[id,v]of Object.entries(a.sp||{}))L.push(p2Col(`精神「${SPIRITS[id]?SPIRITS[id].n:id}」${v<0?'減輕':'加重'} ${Math.round(Math.abs(v)*100)}%`,v>0));
+  if(a.x)L.push(`<span style="color:#9fc3e0">${esc(a.x)}</span>`);
+  if(a.mft)L.push(p2Col(a.mft,true));
+  let h=L.length?`<div class="small">在職期間:${L.join(',')}</div>`:'';
+  if(a.once)h+=`<div class="small">聘用時一次:${p2Col(a.once.t,false)}${p2St(N).once[a.id]?' <span class="mut">(已給過,重新聘用不再給)</span>':''}</div>`;
+  return h}
+function p2OutHTML(N,a){const st=p2St(N);
+  if(st.gone[a.id])return `<div class="small" style="color:${P2R}">已離開:${esc(st.gone[a.id].why)}${a.back?`(${esc(a.back.t)}後可以再聘)`:''}</div>`;
+  if(st.warn[a.id]&&(N.adv||[]).includes(a.id))return `<div class="small" style="color:${P2R}"><b>即將離開</b>${st.warn[a.id]>0?`(剩 ${Math.max(0,st.warn[a.id]-S.day)} 天)`:''}:${esc(a.out.t)}</div>`;
+  return a.out?`<div class="small" style="color:${P2R}">離開:${esc(a.out.t)}${a.back?`;${esc(a.back.t)}後可以再聘`:''}</div>`:'<div class="small mut">不會離開</div>'}
+function p2AdvPane(N){const D=PEOPLE2[N.tag];const st=p2St(N);
+  let h=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。每個職位一人;同職位換人直接取代。自己解聘不花點數,但同職位 30 天內不能再聘;顧問被迫離開時,職位可以立刻再聘,下一位半價。紅字是離開的條件。</p>`;
+  for(const[r,rn]of Object.entries(ADV_ROLE2)){const L=p2Adv(N.tag).filter(a=>a.role===r);if(!L.length)continue;const cur=p2Role(N,r);
+    const title=r==='pol'&&D.polTitle?D.polTitle:rn;const lock=st.lock[r]>S.day?st.lock[r]-S.day:0;
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><small class="mut">${esc(title)}${st.half[r]?' · <span style="color:#a7d38c">下一位半價</span>':''}${lock?` · <span style="color:${P2B}">${lock} 天後才能再聘</span>`:''}</small>`;
+    if(cur)h+=`<div><b>${esc(cur.n)}</b>${cur.sub?` <span class="tag">${esc(cur.sub)}</span>`:''} <button class="sm ghost" data-act="p2dis" data-k="${cur.id}">解聘</button></div>${p2EffHTML(N,cur)}${p2OutHTML(N,cur)}`;
+    else h+=`<div class="mut">空缺</div>`;
+    for(const a of L){if(cur&&a.id===cur.id)continue;const s=p2AdvState(N,a);const c=p2Cost(N,a);
+      h+=`<div style="margin-top:4px;padding-left:8px;border-left:2px solid #445${s!=='avail'?';opacity:.55':''}"><span class="small"><b>${esc(a.n)}</b>${a.sub?` <span class="tag">${esc(a.sub)}</span>`:''}</span> `+
+        (s==='avail'?`<button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<c||lock?'disabled':''}>聘用(${c})</button>`:s==='hidden'?`<span class="small mut">尚未登場:${esc(a.in.t)}</span>`:'')+
+        p2EffHTML(N,a)+(s==='gone'?p2OutHTML(N,a):a.out?`<div class="small" style="color:${P2R}">離開:${esc(a.out.t)}</div>`:'')+`</div>`}
+    h+=`</span></div>`}
+  return h}
+// 國策卡:即時天數、來源、鎖定、人物影響
+function p2FocusCard(N,f,fd,st){const o={tag:'',html:'',tip:''};if(!p2On(N))return o;
+  if(st==='doing'&&N.focus.lockD){o.tag=`${fd} 天(天數已鎖定)`;o.tip='國策開始時天數就鎖定,中途換顧問不影響。'}
+  else if(st!=='done'){const pm=p2FocusMod(N,f);if(pm.src.length){const base=focusDays(f,N,true);o.tag=`<s class="mut">${base}</s> → ${fd} 天`;
+    o.tip='天數增減(相加,最多 −50%):'+pm.src.map(([n,v])=>`${n} ${v>0?'+':''}${Math.round(v*100)}%`).join(';')}}
+  const im=p2FocusImpact(N.tag,f[0]);if(im){const p=[];if(im.lose.length)p.push(`<span style="color:${P2R}">立即失去:${esc(im.lose.join('、'))}</span>`);
+    if(im.later.length)p.push(`<span style="color:${P2B}">之後失去:${esc(im.later.join('、'))}</span>`);
+    if(im.gain.length)p.push(`<span style="color:${P2G}">登場:${esc(im.gain.join('、'))}</span>`);
+    if(im.back.length)p.push(`<span style="color:#9fc3e0">救回:${esc(im.back.join('、'))}</span>`);
+    o.html=`<br><span class="small"><b>人物影響</b> ${p.join(';')}</span>`}
+  return o}
+function p2GenStatus(g){if(g.hide){const X=p2G(g);const r=X&&X.rules&&X.rules.find(r=>r.act==='show');return `<span style="color:#9fc3e0">尚未登場${r?':'+esc(r.t):''}</span>`}
+  if(g.gone)return `<span style="color:${P2R}">已離開:${esc(String(g.gone).replace(/^:/,''))}</span>`;
+  if(g.away>S.day)return `<span style="color:${P2B}">暫時離開,${g.away-S.day} 天後回來</span>`;return ''}
+function p2GenHTML(g){const X=p2G(g);if(!X)return '';let h='';
+  if(X.sp)h+=`<div class="small">專屬能力:${p2Col(X.sp,false)}</div>`;if(X.bad)h+=`<div class="small">缺點:${p2Col(X.bad,true)}</div>`;
+  if(X.out)h+=`<div class="small" style="color:${P2R}">離開:${esc(X.out)}</div>`;return h}
 window.__ui={UI,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay,autoDefense,toastQ,renderSel,playerBuild,showHelp};
 boot();
 }

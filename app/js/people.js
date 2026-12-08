@@ -21,7 +21,7 @@ const LEADER_TRAIT={
   '軍部內閣':{d:'所有師團攻擊 +5%,每月人力 +5%',m:{allAtk:.05,mpm:.05}},
 };
 const LEADERS={GER:'元首原則',ITA:'領袖',SOV:'鋼鐵意志',ENG:'穩健保守',FRA:'第三共和',USA:'新政',JAP:'現人神',CHI:'委員長',TUR:'國父',PRC:'游擊戰略',GXC:'地方軍閥',SHX:'地方軍閥',YUN:'地方軍閥',XSM:'地方軍閥',FIN:'民族英雄',POL:'民族英雄'};
-function leaderTrait(N){const k=N.ltr!==undefined?N.ltr:LEADERS[N.tag];return k?LEADER_TRAIT[k]:null}
+function leaderTrait(N){if(S&&S.exp&&LTRAIT2[N.ltr])return LTRAIT2[N.ltr];const k=N.ltr!==undefined?N.ltr:LEADERS[N.tag];return k?LEADER_TRAIT[k]:null}
 function setLeader(t,name,trait,msg){const N=N_(t);if(!N||!N.alive)return;N.leader=name;N.ltr=trait;N._m=null;if(msg&&(t===S.player||allied(S.player,t)))log(msg,'big');else if(msg)log(msg)}
 // ---------- 顧問 ----------
 const ADV_ROLE={pol:'政治顧問',ind:'工業部長',res:'科學顧問',army:'參謀總長',air:'空軍司令',nav:'海軍司令'};
@@ -50,14 +50,14 @@ const GENERIC_ADV=[['pol','pol'],['ind','ind'],['res','res'],['army','army2'],['
 function advList(t){if(ADVISORS[t])return ADVISORS[t].map((a,i)=>({id:t+'_a'+i,n:a[0],role:a[1],tr:a[2]}));
   return GENERIC_ADV.map((a,i)=>({id:t+'_g'+i,n:ADV_ROLE[a[0]],role:a[0],tr:a[1],generic:true}))}
 const ADV_COST=150;
-function advHired(N){return(N.adv||[]).map(id=>advList(N.tag).find(a=>a.id===id)).filter(Boolean)}
-function hireAdv(N,id){const a=advList(N.tag).find(x=>x.id===id);if(!a)return '找不到這位顧問。';
+function advHired(N){if(p2On(N))return p2Hired(N);return(N.adv||[]).map(id=>advList(N.tag).find(a=>a.id===id)).filter(Boolean)}
+function hireAdv(N,id){if(p2On(N))return p2Hire(N,id);const a=advList(N.tag).find(x=>x.id===id);if(!a)return '找不到這位顧問。';
   if((N.pp||0)<ADV_COST)return `政治點數不足(需要 ${ADV_COST})。`;
   N.adv=(N.adv||[]).filter(x=>{const b=advList(N.tag).find(y=>y.id===x);return b&&b.role!==a.role});
   N.adv.push(id);N.pp-=ADV_COST;N._m=null;return true}
 // 首領與顧問的修正加總(由 mods 呼叫)
 function peopleMods(N,m){const add=o=>{for(const[k,v]of Object.entries(o))m[k]=(m[k]||0)+v};
-  m.ppg=0;m.mpm=0;const lt=leaderTrait(N);if(lt)add(lt.m);
+  m.ppg=0;m.mpm=0;if(p2On(N)){p2Mods(N,m);return}const lt=leaderTrait(N);if(lt)add(lt.m);
   for(const a of advHired(N))add(ADV_TRAIT[a.tr].m)}
 function ppDay(N){const m=mods(N);N.pp=Math.min(999,(N.pp||0)+(N.major?1:.6)+(m.ppg||0))}
 // ---------- 將領 ----------
@@ -117,15 +117,15 @@ function genMod(u,E,attack){const A=armyOfU(u);if(!A)return 1;let v=1;
     if(t.includes('desert')&&tr==='desert')v*=1.2;if(t.includes('urban')&&tr==='urban')v*=1.2;
     if(t.includes('fort')&&attack&&S.prov[E].fort)v*=1.15}
   const M=A.mar&&S.gens[A.mar];if(M)v*=1+.02*M.sk;
-  return v}
+  return v*p2GenPow(u,E,attack)}
 function genIgnoresWinter(u){const A=armyOfU(u);const g=A&&A.gen&&S.gens[A.gen];return !!(g&&g.tr.includes('winter'))}
-function genOrg(u){const A=armyOfU(u);const g=A&&A.gen&&S.gens[A.gen];return g&&g.tr.includes('logi')?1.2:1}
+function genOrg(u){const A=armyOfU(u);const g=A&&A.gen&&S.gens[A.gen];return (g&&g.tr.includes('logi')?1.2:1)*p2GenOrg(u)}
 function genXP(groups){const seen=new Set();for(const u of groups){const A=armyOfU(u);if(!A||!A.gen||seen.has(A.gen))continue;seen.add(A.gen);const g=S.gens[A.gen];if(!g)continue;g.xp+=1;
     if(g.sk<5&&g.xp>=140*g.sk){g.xp=0;g.sk++;if(g.tag===S.player)log(`${g.n}累積了實戰經驗,能力提升到 ${g.sk} 級。`,'good')}}}
 // ---------- 集團軍 ----------
 function newArmy(N,units,name){N.armies=N.armies||[];S.aid=(S.aid||0)+1;N.aid=(N.aid||0)+1;const A={id:S.aid,n:name||`第${N.aid}集團軍`,gen:null,mar:null,mode:'auto',front:null,obj:null};N.armies.push(A);for(const u of units)u.army=A.id;return A}
 function armyUnits(N,A){return S.units.filter(u=>u.tag===N.tag&&u.army===A.id)}
-function freeGens(N,mar){const used=new Set();for(const A of N.armies||[]){if(A.gen)used.add(A.gen);if(A.mar)used.add(A.mar)}return gensOf(N.tag).filter(g=>!used.has(g.id)&&(mar===undefined||g.mar===mar))}
+function freeGens(N,mar){const used=new Set();for(const A of N.armies||[]){if(A.gen)used.add(A.gen);if(A.mar)used.add(A.mar)}return gensOf(N.tag).filter(g=>!used.has(g.id)&&(!S.exp||p2GenUsable(g))&&(mar===undefined||g.mar===mar))}
 // 整編:把沒有編制的師團編入附近的集團軍,為沒有將領的集團軍指派將領
 function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===N.tag);
   for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep);
@@ -136,21 +136,23 @@ function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===
     if(!best)best=newArmy(N,[]);u.army=best.id}
   // 將領:先把最好的將領給最大的集團軍
   const arms=N.armies.slice().sort((a,b)=>armyUnits(N,b).length-armyUnits(N,a).length);
-  for(const A of arms){if(A.gen&&S.gens[A.gen])continue;const f=freeGens(N).sort((a,b)=>b.sk-a.sk);let g=f.find(x=>!x.mar)||f[0];if(!g)g=genericGen(N.tag,false);A.gen=g.id}
+  for(const A of arms){if(A.gen&&S.gens[A.gen]&&(!S.exp||p2GenUsable(S.gens[A.gen])))continue;const f=freeGens(N).sort((a,b)=>b.sk-a.sk);let g=f.find(x=>!x.mar)||f[0];if(!g)g=genericGen(N.tag,false);A.gen=g.id}
   // 元帥:每 MAR_MAX 個集團軍一位(只有集團軍數 ≥ 2 時)
-  if(N.armies.length>=2){const mars=gensOf(N.tag).filter(g=>g.mar&&!N.armies.some(A=>A.gen===g.id)).sort((a,b)=>b.sk-a.sk);
-    const need=Math.ceil(N.armies.length/MAR_MAX);for(let i=0;i<arms.length;i++){const M=mars[Math.floor(i/MAR_MAX)];if(i/MAR_MAX<need&&M)arms[i].mar=M.id;else arms[i].mar=null}}}
+  // 測試版:每位元帥可統領的集團軍數可以不同(例如艾森豪 7 個)
+  if(N.armies.length>=2){const mars=gensOf(N.tag).filter(g=>g.mar&&!N.armies.some(A=>A.gen===g.id)&&(!S.exp||p2GenUsable(g))).sort((a,b)=>b.sk-a.sk);
+    let i=0;for(const M of mars){const cap=S.exp&&p2G(M)&&p2G(M).marMax||MAR_MAX;for(let k=0;k<cap&&i<arms.length;k++)arms[i++].mar=M.id}for(;i<arms.length;i++)arms[i].mar=null}
+  else for(const A of N.armies)if(A.mar&&S.exp&&!p2GenUsable(S.gens[A.mar]))A.mar=null}
 // ---------- AI 顧問 ----------
-function aiPeople(N){if((N.pp||0)<ADV_COST)return;const have=new Set(advHired(N).map(a=>a.role));
+function aiPeople(N){if(p2On(N))return p2AI(N);if((N.pp||0)<ADV_COST)return;const have=new Set(advHired(N).map(a=>a.role));
   const order=N.war.length?['army','ind','air','res','nav','pol']:['ind','res','army','air','pol','nav'];
   for(const r of order){if(have.has(r))continue;if(r==='nav'&&!N.cDock)continue;const c=advList(N.tag).filter(a=>a.role===r);if(c.length){hireAdv(N,c[0].id);return}}}
 // ---------- 首領更替事件 ----------
 const PEOPLE_EVENTS=[
- {id:'chamb',d:[1937,5,28],cond:()=>alive('ENG')&&!(S.exp&&N_('ENG').focus&&N_('ENG').focus.done.includes('e_early')),run(){setLeader('ENG','張伯倫','綏靖政策','張伯倫接任英國首相,推行綏靖政策。')}},
- {id:'blum',d:[1936,6,4],cond:()=>alive('FRA')&&N_('FRA').ideo==='dem',run(){setLeader('FRA','布魯姆','第三共和','布魯姆的人民陣線政府在法國上台。')}},
- {id:'dala',d:[1938,4,10],cond:()=>alive('FRA')&&N_('FRA').ideo==='dem',run(){setLeader('FRA','達拉第','重整軍備','達拉第出任法國總理,開始重整軍備。')}},
+ {id:'chamb',d:[1937,5,28],cond:()=>!S.exp&&alive('ENG'),run(){setLeader('ENG','張伯倫','綏靖政策','張伯倫接任英國首相,推行綏靖政策。')}},
+ {id:'blum',d:[1936,6,4],cond:()=>!S.exp&&alive('FRA')&&N_('FRA').ideo==='dem',run(){setLeader('FRA','布魯姆','第三共和','布魯姆的人民陣線政府在法國上台。')}},
+ {id:'dala',d:[1938,4,10],cond:()=>!S.exp&&alive('FRA')&&N_('FRA').ideo==='dem',run(){setLeader('FRA','達拉第','重整軍備','達拉第出任法國總理,開始重整軍備。')}},
  {id:'church',d:[1940,5,10],cond:()=>!S.exp&&alive('ENG')&&N_('ENG').war.length>0,run(){setLeader('ENG','邱吉爾','堅持到底','邱吉爾出任英國首相:「我們絕不投降。」')}},
- {id:'reyn',d:[1940,3,21],cond:()=>alive('FRA')&&N_('FRA').war.length>0,run(){setLeader('FRA','雷諾','重整軍備','雷諾接任法國總理。')}},
+ {id:'reyn',d:[1940,3,21],cond:()=>!S.exp&&alive('FRA')&&N_('FRA').war.length>0,run(){setLeader('FRA','雷諾','重整軍備','雷諾接任法國總理。')}},
  {id:'embargo',d:[1941,7,26],cond:()=>alive('JAP')&&alive('USA')&&!allied('USA','JAP')&&N_('JAP').war.length>0,run(){S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();log('美國、英國與荷蘭宣布對日本實施石油禁運!',(S.player==='JAP'||S.player==='USA')?'big':'warn')}},
- {id:'tojo',d:[1941,10,18],cond:()=>alive('JAP'),run(){setLeader('JAP','東條英機','軍部內閣','東條英機出任日本首相,軍部全面掌權。')}},
+ {id:'tojo',d:[1941,10,18],cond:()=>!S.exp&&alive('JAP'),run(){setLeader('JAP','東條英機','軍部內閣','東條英機出任日本首相,軍部全面掌權。')}},
 ];

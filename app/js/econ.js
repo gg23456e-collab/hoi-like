@@ -77,8 +77,8 @@ function moraleDay(N){if(N.ws==null)initMorale(N);
   const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);
   const war=N.war.length>0;const attacked=war&&N.war.some(e=>{const st=S.warStart[[e,N.tag].sort().join('-')];return st!=null&&N_(e)&&N_(e).just==null})&&N.vpLost>0;
   const lostF=N.vpOwn>0?N.vpLost/N.vpOwn:0;
-  let tw=(WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4)+(N.ideo==='dem'?S.wt*.005:S.wt*.002)+(war?.12:0)+(attacked?.12:0)-N.weary*.5+(N.ltr==='堅持到底'?.15:0);
-  let ts=(ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55)+(advHired(N).some(a=>a.role==='pol')?.06:0)-N.weary*.4-lostF*.5-(war&&N.ws<.3?.1:0)+(war&&(N.ideo==='fas'||N.ideo==='com')?.04:0);
+  let tw=(WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4)+(N.ideo==='dem'?S.wt*.005:S.wt*.002)+(war?.12:0)+(attacked?.12:0)-N.weary*.5+(!S.exp&&N.ltr==='堅持到底'?.15:0);
+  let ts=(ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55)+(!S.exp&&advHired(N).some(a=>a.role==='pol')?.06:0)-N.weary*.4-lostF*.5-(war&&N.ws<.3?.1:0)+(war&&(N.ideo==='fas'||N.ideo==='com')?.04:0);
   if(!S.exp&&N.tag==='SOV'&&S.day<PURGE_END&&!N.unpurge)ts-=.08;
   {const m=mods(N);tw+=m.ws||0;ts+=m.stab||0}
   N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);

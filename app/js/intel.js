@@ -12,7 +12,7 @@ function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
     const q=S.prov[i],core=P[i].tag,C=N_(q.c);if(!C)continue;const pol=OCC_POL[C.occPol||'std'];
     const g=garrisonAt(q.c,i);const exile=alive(core)?(atWar(core,q.c)?.3:.8):1;const front=hostileAdj(q.c,i)?.5:1;
-    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front/(1+1.4*g)*(PV[i]>=3?1.2:1));
+    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0))*(q.occK||1):1));/* 測試版:人物的佔領區抵抗修正 */
     if(R[i]>.6)for(const u of (S.at[i]||[]))if(u.tag===q.c&&!u.sea)u.str=Math.max(.3,u.str-.004*(R[i]-.5)*10);
     if(R[i]>.85&&g<.5&&!alive(core))(up[core]=up[core]||[]).push(i)}
   for(const N of Object.values(S.nations))if(N.alive&&N.occPol==='hard'&&S.day%30===0&&S.prov.some((q,i)=>i<NL&&q.c===N.tag&&occupiedForeign(i)))N.stab=Math.max(0,(N.stab||0)-.05);

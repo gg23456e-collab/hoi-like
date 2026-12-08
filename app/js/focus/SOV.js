@@ -31,8 +31,8 @@ function sovRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   const src=own.filter(x=>x[1]<300&&(S.prov[x[0]].mil+S.prov[x[0]].civ)).sort((a,b)=>a[1]-b[1]);
   const dst=own.filter(x=>x[1]>=600&&P[x[0]].lon>=56).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   if(!src.length||!dst.length){if(N.tag===S.player)log('工業東遷:前線附近沒有需要搬遷的工廠,或烏拉爾以東沒有安全的後方。','warn');return}
-  let left=8,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
-  refreshAll();if(mil)addSpirit(N,'chi_reloc',60,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  let left=(mods(N).relocN||0)+8,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
+  refreshAll();if(mil)addSpirit(N,'chi_reloc',Math.round(60*(1-(mods(N).relocFast||0))),+(mil/Math.max(1,N.cMil)).toFixed(3));
   if(N.tag===S.player)log(`工業東遷:${mil} 座軍工廠、${civ} 座民用工廠搬到烏拉爾以東${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
 
 // ---------- 國策 ----------

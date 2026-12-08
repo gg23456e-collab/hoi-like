@@ -96,7 +96,7 @@ function newGame(player,opt){
   }
   for(const N of Object.values(S.nations))if(N.over&&!S.nations[N.over])N.over=null;
   if(S.nations.ITA&&S.nations.ETH){S.nations.ITA.war.push('ETH');S.nations.ETH.war.push('ITA');S.warStart['ETH-ITA']=0}
-  initGenerals();for(const N of Object.values(S.nations)){N.pp=50;N.adv=[];N.tpl=defaultTpls();N.trade=[];N.focus={cur:null,prog:0,done:[]};initMorale(N);organize(N)}
+  initGenerals();if(S.exp)initPeople2();for(const N of Object.values(S.nations)){N.pp=50;N.adv=[];N.tpl=defaultTpls();N.trade=[];N.focus={cur:null,prog:0,done:[]};initMorale(N);organize(N)}
   if(S.exp)initSpirits();
   refreshAll();resTick();
   log(`${dstr(0)}:你開始以${nm(player)}進行遊戲。`,'big');
@@ -148,7 +148,7 @@ function refreshAll(){
 }
 function lineFactories(N){return N.lines.reduce((a,l)=>a+l.f,0)}
 // 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
-function lendOf(N){return N.lend+(S.exp?Math.round(mods(N).lend||0):0)}
+function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)}
 function availMil(N){return N.cMil+lendOf(N)}
 // 可用於建造的民用工廠數(扣除貿易、消費品,受穩定度影響)
 function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N))}
@@ -165,11 +165,11 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
   N.lines=N.lines.filter(l=>l.f>0||!N.ai)}
 // 裝備生產成本(重裝備受國家精神 heavyCost 影響)
 const HEAVY_EQ={art:1,tank:1,ftr:1,bmb:1,cas:1,nav:1,trp:1};
-function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.3,1+(m.heavyCost||0)):1)}
+function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.3,1+(m.heavyCost||0)):1)*(eq==='tank'?1+(m.armCost||0):1)}
 function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFactories(N);
   if(tot>avail&&tot>0){const k=avail/tot;let s=0;for(const l of N.lines){l.f=Math.floor(l.f*k);s+=l.f}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N);
-  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0));N.stock[l.eq]+=ic/eqCost(N,l.eq,m);l.eff=Math.min(m.prodCap,l.eff+.004)}
+  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));N.stock[l.eq]+=ic/eqCost(N,l.eq,m);l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   // 造船
   let docks=N.cDock;
   for(const s of N.ships){if(docks<=0)break;const d=Math.min(docks,s.d||5);docks-=d;s.prog+=d*mult*dockResMult(N)*(1+(m.shipOut||0));
@@ -218,8 +218,8 @@ function seaRoute(from,to){const A=P[from].s,B=new Set(P[to].s);if(!A.length||!B
   const prev=new Map();const q=[];for(const z of A){prev.set(z,-1);q.push(z)}
   for(let i=0;i<q.length;i++){const z=q[i];if(B.has(z)){const r=[];for(let x=z;x!==-1;x=prev.get(x))r.push(x);return r.reverse()}
     for(const y of SEA(z).n)if(!prev.has(y)){prev.set(y,z);q.push(y)}}return null}
-function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow;return s*m.nav}
-function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow;return s*m.nav}
+function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow;return s*m.nav*p2MedNav(f)}
+function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow;return s*m.nav*p2MedNav(f)}
 function seaControl(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const s=surfStr(f)*w;if(allied(tag,f.tag))mine+=s;else if(atWar(tag,f.tag))en+=s}return{mine,en}}
 function orderUnits(units,dest){let ok=0,fail='';const bad=[];
   for(const u of units){if(u.sea)continue;
@@ -242,8 +242,8 @@ const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org);
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
   v*=attack?m.allAtk:m.allDef;
-  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1}
-  if(!inSupply(u))v*=.55;
+  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
+  if(!inSupply(u))v*=p2NoSup(u);
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
   if((PT[E]==='mountain'||PT[E]==='hills')&&has(N,'mtn1'))v*=1.15;
   if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
@@ -286,7 +286,7 @@ function step(){
   if(S.day%5===0)resTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));
-  if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];spiritDay(N);if(!N.war.length)N._lw0=N.stat.lostDiv;if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
+  if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];spiritDay(N);p2Day(N);if(!N.war.length)N._lw0=N.stat.lostDiv;if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
   for(let i=0;i<NS.length;i++){const N=NS[i];focusDay(N);if(N.ai&&(S.day+i)%5===0)aiFocus(N)}
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
@@ -305,14 +305,14 @@ function moveUnits(){
     if(!NB[u.p].includes(nx)){u.path=[];continue}
     if(hostileAt(u.tag,nx)){u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
-    u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx);u.entr=0;
+    u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*p2GenSpd(u);u.entr=0;
     const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
-    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();capture(nx,u.tag)}}
+    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
-  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;
+  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;q.lost=old;
   // 被佔領省份的建造工程取消
   const ON=N_(old);if(ON)ON.cons=ON.cons.filter(c=>c.p!==p);
   refreshAll();
@@ -355,6 +355,7 @@ function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,d
   for(const u of A)if(!t.a.has(u.id))t.a.set(u.id,u.str);for(const u of D)if(!t.d.has(u.id))t.d.set(u.id,u.str);
   t.maxA=Math.max(t.maxA,b.nAall);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
 function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E);
+    {const c=S.prov[E].c;if(c===t.dt||allied(t.dt,c)){const held=(S.at[E]||[]).some(d=>!d.sea&&(d.tag===t.dt||allied(t.dt,d.tag)));if(held)(S.defWin=S.defWin||{})[E]=S.day}}/* 守住:薛岳的反擊 */
     const pl=S.player;if(!pl)continue;const mineA=t.at===pl||allied(pl,t.at),mineD=t.dt===pl||allied(pl,t.dt);if(!mineA&&!mineD)continue;
     const days=S.day-t.d0;if(days<2)continue;
     const byId=new Map();for(const u of S.units)byId.set(u.id,u);
@@ -386,7 +387,7 @@ function battles(){S.battles=[];
     const r=ap/Math.max(.1,dp);
     btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
     for(const d of D){const k=(.8+rnd()*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
-    for(const a of A){const k=(.8+rnd()*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
+    for(const a of A){const k=p2GenLoss(a)*(.8+rnd()*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
@@ -404,15 +405,16 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   // 撤往遠離敵軍、有補給的省份;條件相近時選部隊較少的(避免全部擠進同一省被一次包圍)
   if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;return h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1};
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
-    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0}
-  else{d.dead=true;S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;if(N_(by))N_(by).stat.killDiv++;
+    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;p2Retreated(d)}
+  else if(p2Dunkirk(d)){}
+  else{d.dead=true;p2UnitDead(d);S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player)log(`一個${UT(d).n}在${pname(d.p)}被包圍殲滅!`,'bad');else if(by===S.player)log(`我軍在${pname(d.p)}殲滅了${nm(d.tag)}的一個${TPL[d.type].n}。`,'good')}}
 function seaMoves(){for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;const dst=u.sea.dst,inv=u.sea.inv,para=u.sea.para;
-  if(u.sea.danger){u.str*=.75;if(u.tag===S.player)log('運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}
+  if(u.sea.danger){u.str*=1-.25*Math.max(0,1+(mods(N_(u.tag)).convoy||0));if(u.tag===S.player)log('運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}
   u.sea=null;
   if(!canEnter(u.tag,dst)){u.p=u.p;continue}
   const D=hostileUnits(u.tag,dst);
-  if(D.length){let ap=unitPow(u,dst,true)*(has(N_(u.tag),'lnd1')?.75:.5),dp=0;for(const d of D)dp+=unitPow(d,dst,false);
+  if(D.length){let ap=unitPow(u,dst,true)*(has(N_(u.tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1),dp=0;for(const d of D)dp+=unitPow(d,dst,false);
     if(ap>dp*.8){for(const d of D)retreat(d,u.tag);u.p=dst;u.org*=.5;capture(dst,u.tag);if(u.tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
     else{u.str*=.5;u.org=0;if(u.tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回。`,'bad')}}
   else{u.p=dst;if(inv)u.org*=has(N_(u.tag),'lnd1')?.85:.7;capture(dst,u.tag);if(inv&&u.tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}

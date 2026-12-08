@@ -1,0 +1,178 @@
+// 人物系統(測試版,S.exp):各國的領袖、顧問、元帥與將軍。設計稿:docs/人物系統設計稿.md 與 docs/人物設計稿-*.md。
+// 舊版(非測試版)仍用 people.js 的通用顧問與固定日期的換領袖事件。
+// 各國資料在 people_data.js:PEOPLE2[tag]={leaders,adv,gens,newGens,delGens}
+'use strict';
+const PEOPLE2={};
+// ---------- 領袖特質(測試版,只有小效果) ----------
+// m:固定修正;mf(N):依情況的修正;fd:國策天數(all 全部、branch、line、focus)
+const LTRAIT2={};
+// ---------- 新增的修正鍵(說明文字) ----------
+Object.assign(SPIRIT_KEYS,{airOut:'飛機產出',nonAirOut:'其他生產線產出',armCost:'戰車生產成本',effGrow:'生產效率成長',occRes:'佔領區抵抗',
+  relocN:'搬遷工廠數',relocFast:'搬遷停工時間縮短',convoy:'運輸船隊受攻擊的損失',tension:'世界緊張度(每月)',lendGive:'租借給他國的裝備',dismiss:'將領被撤職的機率',sub:'潛艇攻擊',homeAir:'本土空域的戰鬥機',medNav:'地中海海域的海戰',bomb:'戰略轟炸效果',cas:'近接支援效果'});
+Object.assign(SPIRIT_BAD,{armCost:1,occRes:1,convoy:1,tension:1,dismiss:1});
+const AIR_EQ={ftr:1,bmb:1,cas:1,nav:1,trp:1};
+function p2On(N){return !!(S&&S.exp&&N&&PEOPLE2[N.tag])}
+function p2St(N){return N.p2||(N.p2={gone:{},warn:{},lock:{},half:{},once:{},ld:{}})}
+function p2Adv(t){const D=PEOPLE2[t];return D&&D.adv||[]}
+function p2AdvById(t,id){return p2Adv(t).find(a=>a.id===id)}
+function p2Focus(N,id){return !!(N&&N.focus&&N.focus.done.includes(id))}
+function p2FocusName(t,id){const f=focusById(t,id);return f?f[1]:id}
+function p2Date(y,m,d){return S.day>=dayOf(y,m||1,d||1)}
+// ---------- 效果文字 ----------
+function p2ModText(m){if(!m)return '';return Object.entries(m).map(([k,v])=>{if(k==='tension')return `${SPIRIT_KEYS[k]} +${v}%`;if(k==='relocN')return `${SPIRIT_KEYS[k]} +${v}`;
+  if(k.startsWith('add_')||k==='lend')return `${SPIRIT_KEYS[k]} ${v>0?'+':''}${v}`;if(k==='ppg')return `${SPIRIT_KEYS[k]} ${v>0?'+':''}${v}`;
+  return `${SPIRIT_KEYS[k]||k} ${v>0?'+':''}${Math.round(v*100)}%`}).join(',')}
+function p2FdText(t,fd){if(!fd)return [];const out=[];const pc=v=>`${v>0?'+':''}${Math.round(v*100)}%`;
+  if(fd.all)out.push(`所有國策天數 ${pc(fd.all)}`);
+  for(const[b,v]of Object.entries(fd.branch||{}))out.push(`${BRANCH_N[b]||b}分支國策天數 ${pc(v)}`);
+  for(const[l,v]of Object.entries(fd.line||{}))out.push(`「${{army:'陸軍',navy:'海軍',air:'空軍'}[l]||l}優先」線的國策天數 ${pc(v)}`);
+  for(const[f,v]of Object.entries(fd.focus||{}))out.push(`「${p2FocusName(t,f)}」天數 ${pc(v)}`);
+  return out}
+function p2SpText(sp){if(!sp)return [];return Object.entries(sp).map(([id,v])=>`精神「${SPIRITS[id]?SPIRITS[id].n:id}」${v<0?'減輕':'加重'} ${Math.round(Math.abs(v)*100)}%`)}
+// 一位顧問的完整效果說明(陣列;每項標明在職或一次)
+function p2AdvEffects(t,a){const L=[];const m=p2ModText(a.m);if(m)L.push(m);if(a.x)L.push(a.x);L.push(...p2FdText(t,a.fd));L.push(...p2SpText(a.sp));return L}
+// ---------- 狀態 ----------
+// 'hired' 在職、'gone' 已離開、'hidden' 尚未登場、'avail' 可聘用
+function p2AdvState(N,a){const st=p2St(N);if(st.gone[a.id])return 'gone';if((N.adv||[]).includes(a.id))return 'hired';if(a.in&&!a.in.c(N))return 'hidden';return 'avail'}
+function p2Hired(N){return (N.adv||[]).map(id=>p2AdvById(N.tag,id)).filter(Boolean)}
+function p2Has(t,id){const N=N_(t);return !!(N&&N.alive&&(N.adv||[]).includes(id))}
+function p2Cost(N,a){return Math.round((a.cost||150)*(p2St(N).half[a.role]?.5:1))}
+function p2Role(N,role){return p2Hired(N).find(a=>a.role===role)}
+// 聘用:同職位已有人時直接換人(不鎖定);被迫離開後的下一位半價
+function p2Hire(N,id){const a=p2AdvById(N.tag,id);if(!a)return '找不到這位顧問。';const s=p2AdvState(N,a);
+  if(s==='hired')return '已經在職。';if(s==='gone')return `${a.n}已經離開。`;if(s==='hidden')return `${a.n}尚未登場(${a.in.t})。`;
+  const st=p2St(N);if(st.lock[a.role]>S.day)return `這個職位剛解聘,${st.lock[a.role]-S.day} 天後才能再聘。`;
+  const c=p2Cost(N,a);if((N.pp||0)<c)return `政治點數不足(需要 ${c})。`;
+  N.adv=(N.adv||[]).filter(x=>{const b=p2AdvById(N.tag,x);return b&&b.role!==a.role});N.adv.push(id);N.pp-=c;delete st.half[a.role];N._m=null;
+  if(a.once&&!st.once[a.id]){st.once[a.id]=1;try{a.once.run(N)}catch(e){console.error(e)}}
+  if(N.tag===S.player)log(`聘用${a.n}(${ADV_ROLE2[a.role]})。`,'good');return true}
+// 解聘:不花點數,同職位 30 天內不能再聘
+function p2Dismiss(N,id){if(!(N.adv||[]).includes(id))return false;const a=p2AdvById(N.tag,id);N.adv=N.adv.filter(x=>x!==id);N._m=null;
+  if(a){p2St(N).lock[a.role]=S.day+30;if(N.tag===S.player)log(`解聘${a.n}。${ADV_ROLE2[a.role]}的職位 30 天內不能再聘。`,'')}return true}
+const ADV_ROLE2={pol:'政治',ind:'工業',res:'科學',army:'陸軍參謀',air:'空軍',nav:'海軍'};
+// 被迫離開(辭職、撤換、召回、清洗…):職位立刻可以再聘,下一位半價
+function p2Leave(N,a,why,quiet){const st=p2St(N);if(st.gone[a.id])return;st.gone[a.id]={why,d:S.day};delete st.warn[a.id];
+  const was=(N.adv||[]).includes(a.id);if(was){N.adv=N.adv.filter(x=>x!==a.id);st.half[a.role]=true;N._m=null}
+  if(quiet)return;if(N.tag===S.player&&was){notify(`${a.n}離開`,`${a.n}(${ADV_ROLE2[a.role]})離開了:${why}。這個職位可以立刻再聘,下一位半價。`);}
+  else if(N.tag===S.player)log(`${a.n}已無法聘用:${why}。`,'')}
+// ---------- 修正加總(由 peopleMods 呼叫) ----------
+function p2Mods(N,m){const add=o=>{if(o)for(const[k,v]of Object.entries(o))m[k]=(m[k]||0)+v};
+  const lt=LTRAIT2[N.ltr];if(lt){add(lt.m);if(lt.mf)add(lt.mf(N))}
+  for(const a of p2Hired(N)){add(a.m);if(a.mf)add(a.mf(N));
+    if(a.sp)for(const[id,dv]of Object.entries(a.sp)){const D=SPIRITS[id];if(D&&hasSpirit(N,id))for(const[k,v]of Object.entries(D.m))if(typeof v==='number')m[k]=(m[k]||0)+v*dv}}}
+// ---------- 國策天數:相加,最多 −50%;開始時鎖定 ----------
+function p2FdOf(fd,f,tag){if(!fd)return 0;const o=focusOpt(f);let v=fd.all||0;if(fd.branch&&o.branch&&fd.branch[o.branch])v+=fd.branch[o.branch];if(fd.line&&o.line&&fd.line[o.line])v+=fd.line[o.line];if(fd.focus&&fd.focus[f[0]])v+=fd.focus[f[0]];return v}
+function p2FocusMod(N,f){const src=[];if(!p2On(N))return{pct:0,src};const lt=LTRAIT2[N.ltr];
+  if(lt){const v=p2FdOf(lt.fd,f);if(v)src.push([N.leader,v])}
+  for(const a of p2Hired(N)){const v=p2FdOf(a.fd,f);if(v)src.push([a.n,v])}
+  let pct=src.reduce((s,x)=>s+x[1],0);pct=Math.max(-.5,pct);return{pct,src}}
+// ---------- 領袖 ----------
+// leaders:[{n,tr,c(N),msg}],由後往前找第一個條件成立的人
+function p2LeaderCheck(N){const D=PEOPLE2[N.tag];if(!D||!D.leaders)return;let L=null;for(let i=D.leaders.length-1;i>=0;i--){const x=D.leaders[i];if(!x.c||x.c(N)){L=x;break}}
+  if(!L||(N.leader===L.n&&N.ltr===L.tr))return;const first=N._p2l==null;N.leader=L.n;N.ltr=L.tr;N._p2l=1;N._m=null;const st=p2St(N);(st.ld=st.ld||{})[L.n]=S.day;
+  if(!first&&L.msg){if(N.tag===S.player||allied(S.player,N.tag))log(L.msg,'big');else log(L.msg)}}
+// ---------- 每日 ----------
+function p2Day(N){if(!p2On(N))return;const st=p2St(N);p2LeaderCheck(N);
+  for(const a of p2Adv(N.tag)){
+    if(st.gone[a.id]){if(a.back&&a.back.c(N)){delete st.gone[a.id];if(N.tag===S.player)log(`${a.n}可以再次聘用(${a.back.t})。`,'good')}continue}
+    if(!a.out||!a.out.c)continue;const hit=a.out.c(N);
+    if(!hit){if(st.warn[a.id]&&a.out.notice){delete st.warn[a.id]}continue}
+    const hired=(N.adv||[]).includes(a.id);
+    if(a.out.notice&&hired){if(!st.warn[a.id]){st.warn[a.id]=a.out.at?-1:S.day+30;if(N.tag===S.player)notify(`${a.n}即將離開`,`${a.n}(${ADV_ROLE2[a.role]})${a.out.at?'即將':'將在 30 天後'}離開:${a.out.t}。可以先準備接任人選。`);continue}}
+    if(a.out.at?!a.out.at(N):(a.out.notice&&hired&&S.day<st.warn[a.id]))continue;
+    if(a.out.msg&&N.tag===S.player)notify(a.n,a.out.msg);
+    p2Leave(N,a,a.out.t,!hired)}
+  const m=mods(N);if(m.tension)S.wt=Math.min(100,S.wt+m.tension/30);
+  p2GenDay(N)}
+// ---------- 將領 ----------
+// GSP[名字]:{sp 專屬文字, bad 缺點文字, out 離開文字, pow(u,E,att) 戰力倍率, orgR(u) 組織恢復倍率, spd(u) 移動倍率, loss 攻方損失倍率,
+//   dis:{p,days,c} 撤退時撤職, cap:{p,why,back} 部隊全滅時被俘/殉國, pp:[點數,天數], nosup 缺補給懲罰倍率(0.5=減半), dunk 撤退無路時從海上撤出的機率,
+//   amph 登陸戰攻擊, marMax 當元帥時可統領的集團軍數, rtb 撤退後 10 天組織恢復倍率, occ 佔領省份的抵抗成長倍率, rules:[{c,act,t}] 登場/離開/升遷}
+const GSP={};
+function p2G(g){return g&&(GSP[g.tag+':'+g.n]||GSP['*:'+g.n])}
+function p2GenUsable(g){return g&&!g.hide&&!g.gone&&!(g.away&&g.away>S.day)}
+function p2ArmyGens(u){const A=armyOfU(u);if(!A)return [];const L=[];const g=A.gen&&S.gens[A.gen];if(g)L.push(g);const M=A.mar&&S.gens[A.mar];if(M)L.push(M);return L}
+function p2GenPow(u,E,att){if(!S.exp)return 1;let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.pow)v*=X.pow(u,E,att,g)}return v}
+function p2GenOrg(u){if(!S.exp)return 1;let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.orgR)v*=X.orgR(u,g)}if(u.rtb&&u.rtb.until>S.day)v*=u.rtb.v;return v}
+function p2GenSpd(u){if(!S.exp)return 1;let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.spd)v*=X.spd(u,g)}return v}
+function p2GenLoss(u){if(!S.exp)return 1;let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.loss)v*=X.loss}return v}
+function p2NoSup(u){if(!S.exp)return .55;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.nosup)return 1-.45*X.nosup}return .55}
+// 輔助判斷
+const p2Encircling=(att,E)=>{const dt=S.prov[E].c;return NB[E].filter(q=>q<NL&&friendly(dt,q)).length===0||new Set(S.units.filter(x=>x.att===E&&allied(x.tag,att)).map(x=>x.p)).size>=3};
+const p2Encircled=(u,E)=>NB[E].filter(q=>q<NL&&friendly(u.tag,q)).length===0||!inSupply(u);
+const p2Abroad=(u,E)=>P[E].tag!==u.tag&&!(u.tag==='CHI'&&['CHI','SHX','GXC','YUN','XSM','PRC'].includes(P[E].tag));
+const p2Island=E=>NB[E].filter(q=>q<NL).length===0;
+// 撤退成功:撤職判定、撤退後組織恢復
+function p2Retreated(d){if(!S.exp)return;for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
+    if(X.rtb)d.rtb={until:S.day+10,v:X.rtb};
+    if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rnd()<p)p2GenAway(g,X.dis.days,'戰敗撤退,被撤職')}}}
+// 撤退無路:敦克爾克式撤出
+function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2ArmyGens(d)){const X=p2G(g);if(X&&X.dunk&&rnd()<X.dunk){const N=N_(d.tag);const p=deployProv(N);if(p<0)return false;
+    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.6;if(d.tag===S.player)log(`${g.n}指揮部隊從海上撤出,一個師團逃過被殲滅的命運。`,'good');return true}}return false}
+// 師團被殲滅後:集團軍全滅時將領被俘(一般 20%)
+function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!N.armies)return;const A=N.armies.find(a=>a.id===d.army);if(!A||!A.gen)return;
+  if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
+  if(rnd()<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
+function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;if(g.tag===S.player)notify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`);p2Handover(N,g,why)}
+function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(g.tag===S.player)log(`${g.n}${why},${days} 天後回來。`,'warn');if(N)p2Handover(N,g,why)}
+// 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領
+function p2Handover(N,g,why){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return;
+  for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id)A.mar=null}organize(N);
+  if(N.tag===S.player)for(const A of arms){const ng=A.gen&&S.gens[A.gen];log(`${g.n}${why}:${A.n}改由${ng?ng.n:'(無人)'}指揮。`,'warn')}}
+function p2GenDay(N){const D=PEOPLE2[N.tag];
+  for(const g of gensOf(N.tag)){if(g.away&&g.away<=S.day){g.away=0;if(g.tag===S.player)log(`${g.n}回到部隊,可以再指派。`,'good')}
+    const X=p2G(g);if(!X)continue;
+    const pp=X.ppf?X.ppf(g):X.pp;if(pp&&S.day%pp[1]===0&&(N.armies||[]).some(A=>A.gen===g.id||A.mar===g.id))N.pp=Math.max(0,(N.pp||0)-pp[0]);
+    for(const r of X.rules||[]){const k=r.id||r.act;if((g.done||{})[k])continue;if(!r.c(N,g))continue;(g.done=g.done||{})[k]=1;
+      if(r.act==='show'){g.hide=false;if(N.tag===S.player)log(`${g.n}登場,可以指派:${r.t}。`,'good')}
+      else if(r.act==='gone'){g.gone=r.t;p2GenGone(g,`:${r.t}`,(X.rules||[]).some(b=>b.act==='back'))}
+      else if(r.act==='away')p2GenAway(g,r.days,r.t);
+      else if(r.act==='back'){g.gone=null;g.away=0;if(N.tag===S.player)log(`${g.n}${r.t},可以再指派。`,'good')}
+      else if(r.act==='mar'){g.mar=true;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(N.tag===S.player)log(`${g.n}晉升元帥(${r.t})。`,'good');organize(N)}
+      else if(r.act==='move'){const T=N_(r.to);if(T&&T.alive){p2Handover(N,g,'調往'+nm(r.to));g.tag=r.to;g.hide=false;g.mar=false;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(r.tr)g.tr=r.tr.slice();if(r.to===S.player||N.tag===S.player)log(`${g.n}${r.t}。`,'good')}}}}}
+// 開局:套用各國資料(新增、移除將領;領袖;隱藏未登場的人)
+function initPeople2(){for(const[t,D]of Object.entries(PEOPLE2)){const N=N_(t);if(!N)continue;
+    for(const nmx of D.delGens||[])for(const g of gensOf(t))if(g.n===nmx)delete S.gens[g.id];
+    let n=0;for(const x of D.newGens||[]){const id='p2_'+t+'_'+(n++);S.gens[id]={id,tag:t,n:x[0],mar:!!x[1],sk:x[2],tr:x.slice(3),xp:0}}
+    for(const g of gensOf(t)){const X=p2G(g);if(!X)continue;if(X.set){if(X.set.mar!=null)g.mar=X.set.mar;if(X.set.sk)g.sk=X.set.sk;if(X.set.tr)g.tr=X.set.tr.slice()}if(X.hide)g.hide=true}
+    N.adv=[];p2St(N);p2LeaderCheck(N)}}
+// ---------- AI ----------
+// 每個職位選 ai 數字最小、可聘用的人;已在職的人 ai 數字比可聘用的大時換人
+function p2AI(N){const order=N.war.length?['army','ind','air','res','nav','pol']:['ind','res','army','air','pol','nav'];
+  for(const r of order){if(r==='nav'&&!N.cDock)continue;const cur=p2Role(N,r);
+    const c=p2Adv(N.tag).filter(a=>a.role===r&&a.ai!=null&&p2AdvState(N,a)==='avail').sort((a,b)=>a.ai-b.ai)[0];
+    if(!c)continue;if(cur&&(cur.ai==null?99:cur.ai)<=c.ai)continue;if((N.pp||0)<p2Cost(N,c)+(cur?40:0))continue;if(p2Hire(N,c.id)===true)return}}
+// ---------- 人物對國策的影響(國策卡顯示) ----------
+// 從各人物的 in/out/back 規則中的 f(國策 id)整理
+const p2Fin=(f,id)=>f!=null&&[].concat(f).includes(id);
+const p2Dly=x=>typeof x==='number'?`${x} 天後`:x;
+function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[],later=[],gain=[],back=[];
+  for(const a of D.adv||[]){if(a.out&&p2Fin(a.out.f,fid))(a.out.delay?later:lose).push(a.out.delay?`${a.n}(${p2Dly(a.out.delay)}${a.out.save?';'+a.out.save:''})`:a.n);
+    if(a.in&&p2Fin(a.in.f,fid))gain.push(a.n);if(a.back&&p2Fin(a.back.f,fid))back.push(a.n)}
+  for(const[k,X]of Object.entries(GSP)){if(!k.startsWith(t+':')&&!k.startsWith('*:'))continue;const n=k.slice(k.indexOf(':')+1);
+    for(const r of X.rules||[]){if(!p2Fin(r.f,fid))continue;if(r.act==='gone'||r.act==='away')(r.delay?later:lose).push(r.delay?`${n}(${p2Dly(r.delay)}${r.save?';'+r.save:''})`:n+(r.act==='away'&&r.days?`(暫時,${r.days} 天)`:''));
+      else if(r.act==='show'||r.act==='mar')gain.push(n);else if(r.act==='back')back.push(n)}}
+  if(!lose.length&&!later.length&&!gain.length&&!back.length)return null;return{lose,later,gain,back}}
+// 攻下省份:佔領政策寬厚的將領(今村均)降低抵抗成長
+function p2Captured(u,p){if(!S.exp)return;u.brk=S.day+7;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.occ){S.prov[p].occK=X.occ;return}}}
+// 登陸戰:麥克阿瑟等
+function p2Amph(u){let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.amph)v*=1+X.amph}return v}
+// ---------- 戰鬥情況的判斷 ----------
+// 所在空域有我方飛機(巴爾博)
+function p2AirHere(tag,E){const r=S.zair&&S.zair[PAZ[E]];if(!r)return false;return Object.keys(r.F).some(t=>allied(tag,t)&&(r.F[t]>0||r.C[t]>0))}
+// 離首都 km 公里內(朱可夫)
+function p2NearCap(tag,E,k){const N=N_(tag);return !!N&&N.capital!=null&&km(N.capital,E)<=k}
+// 兵力較少時進攻(韋維爾):攻方師團數少於守方
+function p2Fewer(u,E){const a=S.units.filter(x=>x.att===E&&allied(x.tag,u.tag)).length;const d=(S.at[E]||[]).filter(x=>!x.sea&&atWar(u.tag,x.tag)).length;return a<d}
+// 與盟軍同一場戰鬥(亞歷山大)
+function p2WithAlly(u,E,att){return att?S.units.some(x=>x.att===E&&x.tag!==u.tag&&allied(x.tag,u.tag)):(S.at[E]||[]).some(x=>!x.sea&&x.tag!==u.tag&&allied(x.tag,u.tag))}
+// 國家層級的省份防禦加成(日丹諾夫:列寧格勒)
+let P2_LEN=null;
+function p2ProvDef(u,E){if(!S.exp||!p2Has('SOV','SOV_zhdanov')||u.tag!=='SOV')return 1;if(P2_LEN==null)P2_LEN=provByCity('列寧格勒');return E===P2_LEN?1.15:1}
+// 地中海海域(坎寧安)
+let P2_MED=null;
+function p2MedNav(f){const N=N_(f.tag);if(!S.exp||!N||!N.alive)return 1;const v=mods(N).medNav;if(!v)return 1;
+  if(!P2_MED){P2_MED=new Set();Z.forEach((z,i)=>{if(/地中海|阿爾沃蘭|第勒尼安|利古里亞|利比亞海|愛琴|愛奧尼亞|亞得里亞/.test(z.name||''))P2_MED.add(i+NL)})}
+  return P2_MED.has(f.z)?1+v:1}
+// 本土空域的戰鬥機(道丁):空域內有本國原有的省份
+function p2HomeAir(N,z){if(!S.exp)return 1;const v=mods(N).homeAir;if(!v)return 1;return AZ[z]&&AZ[z].p.some(p=>P[p].tag===N.tag&&S.prov[p].c===N.tag)?1+v:1}

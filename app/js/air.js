@@ -69,7 +69,7 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
   const loss=[];
   for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z]||(S.zair[z]={F:{},C:{},T:[]});
     const homeR=has(N,'radar')&&AZ[z]&&AZ[z].p.some(p=>S.prov[p].c===N.tag)?1.2:1;
-    r.F[N.tag]=(w.ftr||0)*airQ(N)*homeR*fuelMult(N);r.T.push(N.tag)}
+    r.F[N.tag]=(w.ftr||0)*airQ(N)*homeR*fuelMult(N)*p2HomeAir(N,+z);r.T.push(N.tag)}
   for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z];const sup=supAt(N.tag,+z);
     r.C[N.tag]=(w.cas||0)*mods(N).cas*(.35+.65*sup)}
   if(noLoss)return;

@@ -55,8 +55,8 @@ function chiRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   const src=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||q.o!==N.tag||!(q.mil+q.civ))continue;const d=dmin(i);if(d<300)src.push([i,d])}
   src.sort((a,b)=>a[1]-b[1]);const dst=chiInlandProv(N).filter(i=>!src.some(s=>s[0]===i)).sort((a,b)=>PV[b]-PV[a]);
   if(!dst.length||!src.length){if(N.tag===S.player)log('工廠內遷:前線附近沒有需要搬遷的工廠,或大後方已不在控制之下。','warn');return}
-  let left=6,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
-  refreshAll();if(mil)addSpirit(N,'chi_reloc',60,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  let left=(mods(N).relocN||0)+6,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
+  refreshAll();if(mil)addSpirit(N,'chi_reloc',Math.round(60*(1-(mods(N).relocFast||0))),+(mil/Math.max(1,N.cMil)).toFixed(3));
   if(N.tag===S.player)log(`工廠內遷:${mil} 座軍工廠、${civ} 座民用工廠搬到大後方${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
 // 遷都重慶
 function chiMoveCapital(N){const p=provByCity('重慶');if(p>=0&&S.prov[p].c===N.tag&&N.capital!==p){N.capital=p;S.dirtyMap=true;if(N.tag===S.player)log('國民政府遷都重慶。','big')}}
@@ -82,6 +82,7 @@ function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ev=warlor
 // 「派系林立」暫時加重 20%(180 天消退);併入的軍工廠 180 天內從 50% 恢復到 100%
 function integrateWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;refreshAll();const size=T.provs/Math.max(1,C.provs),gm=T.cMil;
   annex(C.tag,t,`${nm(t)}併入國民政府。`);refreshAll();
+  if(S.exp)for(const g of gensOf(t)){g.tag=C.tag;if(C.tag===S.player)log(`${g.n}加入國民政府的將領名冊。`,'good')}/* 測試版:地方軍的將領併入 */
   FX.stab(C,-Math.min(.1,.05+.05*Math.min(1,size*4)));bumpSpirit(C,'chi_faction',.2,180);
   if(gm>0)bumpSpirit(C,'chi_integ',+(gm/Math.max(1,C.cMil)).toFixed(3),180);
   C.integrated=(C.integrated||0)+1;log(`${nm(t)}併入國民政府(領土、部隊、工廠歸中央;部隊磨合與工廠整合需要 180 天)。`,'big')}
