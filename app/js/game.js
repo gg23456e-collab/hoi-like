@@ -386,7 +386,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
 const BT=new Map();
 function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t)}
   for(const u of A)if(!t.a.has(u.id))t.a.set(u.id,u.str);for(const u of D)if(!t.d.has(u.id))t.d.set(u.id,u.str);
-  t.maxA=Math.max(t.maxA,b.nAall);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
+  t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
 function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E);
     {const c=S.prov[E].c;if(c===t.dt||allied(t.dt,c)){const held=(S.at[E]||[]).some(d=>!d.sea&&(d.tag===t.dt||allied(t.dt,d.tag)));if(held)(S.defWin=S.defWin||{})[E]=S.day}}/* 守住:薛岳的反擊 */
     const pl=S.player;if(!pl)continue;const mineA=t.at===pl||allied(pl,t.at),mineD=t.dt===pl||allied(pl,t.dt);if(!mineA&&!mineD)continue;
@@ -397,11 +397,11 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     const alive=[...t.a.keys()].map(id=>byId.get(id)).filter(Boolean);const orgA=alive.length?alive.reduce((s,u)=>s+u.org,0)/alive.length:0;
     let why;if(won)why=left&&!(c===t.at||allied(t.at,c))?'守方撤退':'攻下';else if(!alive.length)why='攻方部隊全數被殲滅';else if(orgA<.15||t.orgA<.15)why='攻方組織耗盡';
     else if(t.nD>t.nD0)why='守方增援後,攻方停止進攻';else why='攻方停止進攻或被調走';
-    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,won,why,f:(t.f||[]).slice(0,4)};
+    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,won,why,f:(t.f||[]).slice(0,4)};
     S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
-  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻 ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。攻防比 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。攻防比 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);

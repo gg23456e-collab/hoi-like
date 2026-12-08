@@ -212,6 +212,7 @@ function drawBattles(){UI.battleHits=[];for(const b of S.battles||[]){const f=b.
     ctx.strokeStyle='#f6eedb';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x-5,y-5);ctx.lineTo(x+5,y+5);ctx.moveTo(x+5,y-5);ctx.lineTo(x-5,y+5);ctx.stroke()}}
 
 // ---------- 地圖互動 ----------
+function attackTip(){let t=document.getElementById('atip');if(!t){t=document.createElement('div');t.id='atip';t.hidden=true;t.style.cssText='position:fixed;z-index:50;pointer-events:none;max-width:310px;background:rgba(20,24,20,.94);border:1px solid #6a8a5a;border-radius:6px;padding:6px 9px;font-size:12px;line-height:1.5;white-space:pre-line;color:#e8e4d8';document.body.appendChild(t)}return t}
 function regionAt(mx,my){let[x,y]=toM(mx,my);x=((x%MAP.W)+MAP.W)%MAP.W;for(let i=0;i<RP.length;i++){const b=RB[i];if(!b||x<b[0]||x>b[2]||y<b[1]||y>b[3])continue;if(hitCtx.isPointInPath(RP[i],x,y,'evenodd'))return i}return -1}
 function bindMap(){let st=null;
   cv.addEventListener('pointerdown',e=>{if(e.button!==0)return;st={x:e.offsetX,y:e.offsetY,tx:UI.tx,ty:UI.ty,moved:false,box:e.shiftKey};cv.setPointerCapture(e.pointerId)});
@@ -222,6 +223,14 @@ function bindMap(){let st=null;
       UI.units=[];for(const c of UI.counters)if(c.t===S.player&&c.x+c.w/2>=x0&&c.x+c.w/2<=x1&&c.y>=y0&&c.y<=y1)UI.units.push(...c.us);UI.fleet=null;UI.dirty=true;renderSel();return}
     if(!s.moved)leftClick(e.offsetX,e.offsetY,e.shiftKey)});
   cv.addEventListener('contextmenu',e=>{e.preventDefault();rightClick(e.offsetX,e.offsetY,e.shiftKey)});
+  // 勝算預估:選了師團後,滑鼠移到交戰國的省份上,顯示預估戰力比與可上場師數
+  cv.addEventListener('pointermove',e=>{if(st)return;const now=performance.now();if(now-(UI._pvT||0)<120)return;UI._pvT=now;
+    const tip=attackTip();const us=UI.units.filter(u=>u.tag===S.player&&!u.sea);if(!UI.started||!us.length||UI.fleet||UI.planArmy!=null){tip.hidden=true;return}
+    const r=regionAt(e.offsetX,e.offsetY);if(r<0||r>=NL||!atWar(S.player,S.prov[r].c)){tip.hidden=true;return}
+    if(UI._pvR!==r||UI._pvD!==S.day||UI._pvN!==us.length){UI._pvR=r;UI._pvD=S.day;UI._pvN=us.length;const v=attackPreview(S.player,us,r);
+      tip.innerHTML=v?`<b>進攻${esc(pname(r))}</b>\n`+esc(previewTxt(v)):`<b>${esc(pname(r))}</b>\n目前沒有敵軍,可以直接佔領`;tip.style.borderColor=!v?'#6a8a5a':v.r>=1?'#6a8a5a':v.r>=.6?'#8a7a44':'#a0503c'}
+    const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+e.offsetX+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+e.offsetY+16,innerHeight-140)+'px';tip.hidden=false});
+  cv.addEventListener('pointerleave',()=>{attackTip().hidden=true});
   cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015))},{passive:false});
   $('zin').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1.35)};
   $('zout').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1/1.35)};
@@ -260,7 +269,8 @@ function orderFeedback(us,r,res){if(!res.ok)return;
   let m=`${res.ok} 個師團${enemy?'進攻':'前往'}${pname(r)}`;
   if(sea.length){const d=Math.max(...sea.map(u=>u.sea.days));m+=sea.length===res.ok?`,經海路${sea[0].sea.inv?'登陸':'運輸'},約 ${d} 天`:`(其中 ${sea.length} 個經海路,約 ${d} 天)`;if(sea.some(u=>u.sea.danger))m+='。注意:航線經過敵方控制的海域'}
   else if(land){const L=us.filter(u=>!u.sea).map(u=>u.path.length);const mx=Math.max(0,...L);if(mx)m+=`,最遠的需走 ${mx} 個省份`}
-  toast(m+'。','good');UI.ping={p:r,t:performance.now(),enemy}}
+  let pv=null;if(enemy&&S.exp){pv=attackPreview(S.player,us.filter(u=>!u.sea),r);if(pv)m+=`。預估戰力比 ${pv.r.toFixed(2)},可上場 ${pv.nA} / ${pv.nAll} 師`}
+  toast(m+'。',pv&&pv.r<.6?'warn':'good');if(pv&&pv.r<.6)toast(`勝算偏低:${previewTxt(pv).split('\n').slice(1).join(';')}`,'warn');attackTip().hidden=true;UI.ping={p:r,t:performance.now(),enemy}}
 function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)/1400;if(a>=1){UI.ping=null;return}
   const[x,y]=toS(P[g.p].x,P[g.p].y);ctx.strokeStyle=g.enemy?`rgba(235,90,60,${1-a})`:`rgba(255,241,194,${1-a})`;ctx.lineWidth=3;
   for(const o of[0,.35]){const b=(a+o)%1;ctx.beginPath();ctx.arc(x,y,8+b*26,0,7);ctx.stroke()}UI.dirty=true}

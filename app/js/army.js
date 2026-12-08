@@ -81,5 +81,26 @@ function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const
     const ds=widthPow(D,e,false,cap);const ap=widthPow(us2,e,true,cap*1.5)*zoneMod(tag,e,1);
     if(!D.length||ap>ds*zoneMod(S.prov[e].c,e,1)*.9)for(const u of us2){u.path=[e];used.add(u)}else if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
+// 下令前的勝算預估:和 battles() 同一套算法(戰場寬度、多方向加成、空優),但不改變任何狀態。
+// 已經在進攻同一省份的我方與盟軍師團也算進去;還在路上的師團假設抵達時狀態不變
+function attackPreview(tag,us,E){const land=us.filter(u=>!u.sea&&u.tag===tag);if(!land.length||E>=NL)return null;
+  const D=(S.at[E]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));if(!D.length)return null;
+  const ex=S.units.filter(u=>u.att===E&&!u.sea&&!land.includes(u)&&(u.tag===tag||allied(tag,u.tag)));const A=land.concat(ex);
+  const near=land.filter(u=>NB[u.p].includes(E)).length;
+  const dirs=Math.max(1,new Set(A.filter(u=>NB[u.p].includes(E)).map(u=>u.p)).size);
+  const wd=WIDTH[PT[E]]||8;const wA=Math.round(wd*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N_(tag)).flank||0)))),wD=wd;
+  const fit=(arr,cap)=>{const r=[];let used=0;for(const x of arr){const w=UT(x[0]).w;if(r.length&&used+w>cap)continue;r.push(x);used+=w}return r};
+  const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13),pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
+  let ap=0,dp=0;for(const x of pa)ap+=x[1];for(const x of pd)dp+=x[1];ap*=zoneMod(tag,E,1);dp*=zoneMod(D[0].tag,E,1);
+  return {r:ap/Math.max(.1,dp),nA:pa.length,nAll:A.length,nD:pd.length,nDall:D.length,fort:S.prov[E].fort||0,near,far:land.length-near,dirs,ex:ex.length}}
+function previewTxt(v){if(!v)return '';const r=v.r;const verdict=r>=1.5?'有利':r>=1?'略有利':r>=.6?'不利':r>=.35?'很可能失敗':'幾乎不可能成功';
+  const L=[`預估戰力比 ${r.toFixed(2)}(${verdict})`];
+  L.push(`可上場 ${v.nA} / ${v.nAll} 師${v.nAll>v.nA?'(超出戰場寬度的師團當預備,不會一起上場)':''};守軍 ${v.nDall} 師${v.nDall>v.nD?`(上場 ${v.nD})`:''}`);
+  if(v.far)L.push(`其中 ${v.far} 師還不在相鄰省份,要先走過去,會陸續加入`);
+  if(v.ex)L.push(`已計入正在進攻這裡的 ${v.ex} 師`);
+  if(v.dirs>1)L.push(`從 ${v.dirs} 個方向進攻,寬度加大`);
+  if(v.fort)L.push(`目標有要塞 ${v.fort} 級,守軍防禦 +${v.fort*22}%`);
+  if(r<.6)L.push('建議:集中更多部隊、從多個方向進攻,或先取得制空權');
+  return L.join('\n')}
 function widthPow(us,e,att,cap){const l=us.map(u=>[u,unitPow(u,e,att)]).sort((x,y)=>y[1]-x[1]);let w=0,s=0;for(const[u,v]of l){const uw=UT(u).w;if(w&&w+uw>cap)continue;w+=uw;s+=v}return s}
 function plansTick(N){for(const A of N.armies||[])armyPlanTick(N,A)}
