@@ -105,10 +105,15 @@ function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;c
     const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];const fp=N.war.length&&hostileAdj(tag,p);/* 前線省份(進攻集結):只往旁邊 2 格內、有空位的前線省份疏散,不往後方拉 */for(let i=0;i<NL;i++){if(!(d[i]>0))continue;if(fp){if(d[i]<=2&&hostileAdj(tag,i))cand.push(i)}else if(d[i]<=5&&(!hostileAdj(tag,i)||N.war.length===0))cand.push(i)}
     for(const u of here){if(k<=0||moved>=25)break;let best=-1,bs=-1e9;for(const q of cand){if(room(q)<1)continue;const sc=-d[q]-(N.war.length&&front(q)?3:0)+Math.min(3,room(q))*.2;if(sc>bs){bs=sc;best=q}}
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;inc[best]=(inc[best]||0)+1;k--;moved++}}}}
+// 每天:電腦國家戰力比低於 0.35 的進攻停止(檢查在 aiArmy 每 4 天一次的規劃之外,每天做)
+function aiStopBattles(){if(!S.exp||window.CAPT==='noastop')return;for(const b of S.battles||[]){if(b.r>=.35)continue;const N=N_(b.at);if(!N||!N.ai)continue;
+  let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&inSupply(u)){u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);if(!mine.length)return;
   const idle=u=>!u.path.length&&u.att==null&&!u.sea;
   if(N.war.length){
+    // 攻勢受挫:戰力比低於 0.35 的進攻停止,20 天內不再進攻該省(與玩家集團軍同一規則;斷補給的部隊在突圍,不受限)
+    const stopOn=S.exp&&window.CAPT!=='noastop';N._stop=N._stop||{};const stopped=e=>stopOn&&N._stop[e]!=null&&S.day-N._stop[e]<20;
     const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>(atWar(tag,S.prov[q].c)&&canStrike(tag,i,q))||(pt&&S.prov[q].c===pt)))front.push(i)}
     if(!front.length){aiPeacetime(N,mine,idle,true);return}
     // 附屬國(例如滿洲國)的省份也算成宗主國自己的前線
@@ -179,7 +184,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
     breach.sort((a,b)=>PV[b]-PV[a]+(b===N.capital)*99-(a===N.capital)*99);
     const resp=new Set();let rb=0;
-    for(const b of breach){if(rb>=6)break;const ep=enemyPowerAt(tag,b);
+    for(const b of breach){if(rb>=6)break;if(stopped(b))continue;const ep=enemyPowerAt(tag,b);
       let fp=0;for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag)fp+=unitPow(u,b,true);
       for(const u of mine)if(u.path.length&&u.path[u.path.length-1]===b)fp+=unitPow(u,b,true);
       if(fp>ep*1.6+.5)continue;rb++;
@@ -187,7 +192,10 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       // 只從待命中的部隊挑選(不搶走已經在移動中的部隊,避免每天改派、來回走)
       const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4).sort((x,y)=>dB[x.p]-dB[y.p]);
       let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
-      for(const u of cand){if(need<=0)break;const path=findPath(tag,u.p,b,u.type,false);if(path&&path.length){u.path=path;resp.add(u);need--}}}
+      for(const u of cand){if(need<=0)break;let path=findPath(tag,u.p,b,u.type,false);
+        // 測試版:援軍先在目標旁的己方省份集結,由下面的進攻規劃在兵力足夠時一起進攻(原本抵達就各自進攻,常常一個師打一整個軍)
+        if(path&&S.exp&&window.CAPT!=='noastop'){const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need--;continue}}
+        if(path&&path.length){u.path=path;resp.add(u);need--}}}
     // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
     if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&u.org>.3);if(!here.length)continue;
@@ -196,7 +204,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
         const cap=(WIDTH[PT[q]]||8)*13;const ap=widthPow(here,q,true,cap*1.5),dp=widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap);
         if(ap>dp*.8)for(const u of here)u.path=[q]}}
     // 進攻
-    const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c)&&canStrike(tag,p,q))targets.add(q);
+    const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c)&&canStrike(tag,p,q)&&!stopped(q))targets.add(q);
     const used=new Set();const plans=[];
     for(const e of targets){const ds=enemyFrontPow(tag,e);let ap=0;const us=[];
       for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle(u)&&!resp.has(u)&&u.org>.55&&u.str>.45);

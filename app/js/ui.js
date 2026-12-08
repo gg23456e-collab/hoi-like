@@ -312,7 +312,7 @@ window.autoPauseHit=autoPauseHit;
 // 遊戲內確認視窗(取代瀏覽器原生 confirm):回傳 Promise<boolean>;開著時遊戲暫停推進
 function askYes(msg,yes='確定',no='取消'){if(window.__autoYes)return Promise.resolve(true);return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
   const bg=document.createElement('div');bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
-  bg.innerHTML=`<div role="dialog" aria-modal="true" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.5)"><p style="margin:0 0 14px;line-height:1.6">${esc(msg)}</p><div class="btns" style="justify-content:flex-end"><button class="ghost" data-yn="0">${esc(no)}</button><button class="pri" data-yn="1">${esc(yes)}</button></div></div>`;
+  bg.innerHTML=`<div role="dialog" aria-modal="true" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.5)"><p style="margin:0 0 14px;line-height:1.6;white-space:pre-line">${esc(msg)}</p><div class="btns" style="justify-content:flex-end"><button class="ghost" data-yn="0">${esc(no)}</button><button class="pri" data-yn="1">${esc(yes)}</button></div></div>`;
   const done=v=>{UI.evOpen=prev;bg.remove();removeEventListener('keydown',kd,true);res(v)};
   const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false)}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done(true)}else if(e.key===' ')e.stopPropagation()};
   bg.onclick=e=>{const b=e.target.closest('[data-yn]');if(b)done(b.dataset.yn==='1');else if(e.target===bg)done(false)};
@@ -799,10 +799,31 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
     return n.length?`<div class="small" style="margin-top:4px;color:#e0c070">${n.map(esc).join('<br>')}</div>`:''})()}
   ${f.length?`<div class="small mut" style="margin-top:4px">${f.map(esc).join('<br>')}</div>`:''}${(()=>{const L=lastBattle(p,b.at);if(!L)return'';const r=L.r,c=b.r;const d=c-r;return `<div class="small" style="margin-top:4px;color:#e0c070">上次在此(${dateOf(L.d0).y}/${dateOf(L.d0).m}):攻防比 ${r} → 這次 ${c.toFixed(2)}(${d>=0?'+':''}${d.toFixed(2)})。上次${L.won?(L.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'停頓原因:'+esc(L.why)}${L.f.length?';當時因素:'+L.f.map(esc).join('、'):''}</div>`})()}</div>`}
 // 決議列表(實驗模式):可執行的亮起,不能執行的灰掉並寫原因
+// 決議預覽:把效果換算成「目前 → 執行後」的具體數字
+// 互斥:選了 f 之後新增無法選擇的國策(互斥的國策,以及只能經由它們到達的後續國策)
+function focusLockOut(N,L,f){const F=N.focus||{done:[]};const done=new Set(F.done);if(F.cur)done.add(F.cur);
+  const blocked=E=>{const bl=new Set(E);for(const g of L)if(!done.has(g[0])&&g[6].some(x=>done.has(x)))bl.add(g[0]);
+    for(let ch=true;ch;){ch=false;for(const g of L){if(done.has(g[0])||bl.has(g[0]))continue;if(g[5].some(r=>Array.isArray(r)?r.every(x=>bl.has(x)):bl.has(r))){bl.add(g[0]);ch=true}}}return bl};
+  const E=new Set(f[6].filter(x=>!done.has(x)));for(const g of L)if(g[6].includes(f[0])&&!done.has(g[0]))E.add(g[0]);E.delete(f[0]);
+  if(!E.size)return[];const before=blocked([]),after=blocked([...E]);
+  return L.filter(g=>g[0]!==f[0]&&after.has(g[0])&&!before.has(g[0]))}
+function decPreview(N,D,t){const o=[];const P_=v=>Math.round(v*100)+'%';let pp=(N.pp||0)-(D.cost||0);
+  const mp=moraleParts(N);const sm=a=>a.reduce((x,y)=>x+y[1],0);
+  for(const[k,...a]of decFx(D,t)){
+    if(k==='pp')pp=Math.min(999,pp+a[0]);
+    else if(k==='stab'){const v=clamp((N.stab||0)+a[0],0,1);o.push(`穩定度 ${P_(N.stab||0)} → ${P_(v)}(目標值 ${P_(clamp(sm(mp.ts),0,1))},之後會慢慢回到目標值)`)}
+    else if(k==='ws'){const v=clamp((N.ws||0)+a[0],0,1);o.push(`戰爭支持 ${P_(N.ws||0)} → ${P_(v)}(目標值 ${P_(clamp(sm(mp.tw),.02,1))},之後會慢慢回到目標值)`)}
+    else if(k==='mp')o.push(`人力 ${fmt(N.mp)}k → ${fmt(N.mp+a[0])}k`);
+    else if(k==='stock'&&EQ[a[0]])o.push(`${EQ[a[0]].n} ${fmt(N.stock[a[0]]||0)} → ${fmt((N.stock[a[0]]||0)+a[1])}`);
+    else if(k==='spiritLv'){const s=N.spirits&&N.spirits.find(x=>x.id===a[0]);if(s){const cur=spiritLvEff(s),base=+Math.max(0,(s.lv||1)+a[1]).toFixed(2),lv=+Math.max(0,cur+a[1]).toFixed(2);o.push(base<=0?`「${SPIRITS[a[0]].n}」移除(目前:${spiritEffectText(a[0],cur)})`:`「${SPIRITS[a[0]].n}」強度 ×${+cur.toFixed(2)} → ×${lv}(${spiritEffectText(a[0],lv)})`)}}
+    else if(k==='unspirit'){const s=N.spirits&&N.spirits.find(x=>x.id===a[0]);if(s)o.push(`失去「${SPIRITS[a[0]].n}」的效果:${spiritEffectText(a[0],spiritLvEff(s))}`)}
+    else if(k==='spirit'&&hasSpirit(N,a[0]))o.push(`已經有「${SPIRITS[a[0]].n}」`)}
+  if(D.cost||pp!==(N.pp||0))o.unshift(`政治點數 ${Math.floor(N.pp||0)} → ${Math.floor(pp)}`);
+  return o.join(';')}
 function decisionsHTML(N){const L=decList(N);let h=`<h2>決議</h2><p class="small mut">花政治點數執行的動作;國策會解鎖更多決議。目前政治點數 ${Math.floor(N.pp||0)}。</p>`;
   if(!L.length)return h+'<p class="small mut">目前沒有可用的決議。</p>';
   for(const{id,t,D}of L){const c=decCheck(N,id,t);
-    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,t))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div>${D.note?`<div class="small" style="color:#e0c070">${esc(D.note(t,N))}</div>`:''}<div class="small">效果:${esc(fxText(decFx(D,t)))}${D.cd?` · 冷卻 ${D.cd} 天`:''}${D.once?' · 只能一次':''}</div>${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${t||''}" ${c.ok?'':'disabled'}>執行(${D.cost||0})</button></div>`}
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,t))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div>${D.note?`<div class="small" style="color:#e0c070">${esc(D.note(t,N))}</div>`:''}<div class="small">效果:${esc(fxText(decFx(D,t)))}${D.cd?` · 冷卻 ${D.cd} 天`:''}${D.once?' · 只能一次':''}</div>${(()=>{const pv=decPreview(N,D,t);return pv?`<div class="small" style="color:#9fc3e0">執行後:${esc(pv)}</div>`:''})()}${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${t||''}" ${c.ok?'':'disabled'}>執行(${D.cost||0})</button></div>`}
   return h}
 // 國家精神列表(實驗模式)
 function spiritsHTML(N){const L=N.spirits||[];let h='<h2>國家精神</h2>';if(!L.length)return h+'<p class="small mut">目前沒有國家精神。</p>';
@@ -891,7 +912,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead('focus')}<button data-close="1">關閉</button></div><div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天 · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;
   for(const f of L){const st=F.done.includes(f[0])?'done':F.cur===f[0]?'doing':focusAvail(N,f)&&!F.cur?'':'lock';
-    const o=focusOpt(f),fd=focusDays(f,N);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}</span>`:'';
+    const o=focusOpt(f),fd=focusDays(f,N);const lost=st==='done'||st==='doing'?[]:focusLockOut(N,L,f);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}${lost.length?`(選了這項,連同後續共 ${lost.length} 項國策將無法選擇)`:''}</span>`:'';
     const pre=f[5].some(Array.isArray)?`<br><span class="mut">前置:${f[5].map(r=>Array.isArray(r)?r.map(x=>(focusById(S.player,x)||[0,x])[1]).join(' 或 '):(focusById(S.player,r)||[0,r])[1]).join('、')}</span>`:'';
     const cnd=(o.ct?`<br><span style="color:${o.cond&&!o.cond()?'#e8a07a':'#a7d38c'}">條件:${esc(o.ct)}</span>`:'')+(o.bt?`<br><span style="color:#9fc3e0">已達成即略過:${esc(o.bt)}</span>`:'');
     // 前置國策本身的條件(還沒完成的前置,往上找到最多 3 層):避免只看到「前置:X」卻不知道 X 要等交戰
@@ -911,7 +932,10 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){closeTree(m);return}
     if(treeDragged())return;const b=e.target.closest('[data-f]');if(!b)return;
     if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);askYes(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`).then(ok=>{if(ok){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus()}});return}
-    if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}}}
+    if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}
+    const go=()=>{if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}};
+    const ff=focusById(S.player,b.dataset.f);const lost=ff&&focusAvail(N,ff)?focusLockOut(N,focusList(S.player),ff):[];
+    if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,以下 ${lost.length} 項國策將無法再選:\n${lost.map(x=>x[1]).join('、')}\n確定要開始嗎?`).then(ok=>{if(ok)go()});else go()}}
 
 // ---------- 戰爭報告 ----------
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];

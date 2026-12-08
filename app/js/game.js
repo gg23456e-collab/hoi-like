@@ -294,7 +294,7 @@ function step(){
   rebuildIndex();
   moveUnits();
   rebuildIndex();
-  battles();
+  battles();if(typeof aiStopBattles==='function')aiStopBattles();
   seaMoves();
   rebuildIndex();
   const NS=Object.values(S.nations).filter(n=>n.alive);
