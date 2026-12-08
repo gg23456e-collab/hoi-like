@@ -298,12 +298,20 @@ function setSpeed(s){if(S.over)return;S.speed=s;if(s)UI.lastSpd=s;for(const b of
 function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen&&S&&S.speed;const key=!UI.started?'':!S.speed?'p':win?'w':'';
   if(key===UI._pb)return;UI._pb=key;pb.hidden=!key;pb.textContent=key==='w'?'❚❚ 視窗開啟中,時間暫停':'❚❚ 已暫停 · 空白鍵繼續'}
 // 待辦提醒:常駐在地圖右上角,點一下開啟對應分頁
+// 訓練佇列卡住的原因:缺人力或缺哪些裝備
+function trainWait(N,t){const tp=tplStats(N,t.t);const miss=[];if(N.mp<tp.mp)miss.push('人力');for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v)miss.push(EQ[k].n);return miss.length?'缺'+miss.join('、'):'即將開始'}
+function autoShips(N){const used=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);let free=N.cDock-used;if(free<=0)return 0;
+  const mix=['dd','ss','cl','dd'].filter(k=>has(N,SHIPS[k].tech));if(!mix.length)return -1;let i=N.ships.length,n=0;
+  while(free>0){const d=Math.min(10,free);N.ships.push({t:mix[i%mix.length],prog:0,d,rep:true});free-=d;i++;n++}return n}
+window.todoItems=(...a)=>todoItems(...a);/* 測試用 */
 function todoItems(N){const L=[];
   const F=N.focus||{cur:null,done:[]};if(!F.cur&&focusList(S.player).some(f=>focusAvail(N,f)))L.push(['focus','尚未選擇國策']);
   const sl=mods(N).slots-N.res.length;if(sl>0&&Object.keys(TECH).some(id=>techAvail(N,id)))L.push(['res',`研究槽空著 ${sl} 個`]);
   const im=availMil(N)-lineFactories(N);if(im>0)L.push(['prod',`閒置軍工廠 ${im} 座`]);
   const ic=idleCiv(N);if(ic>=3)L.push(['build',`閒置民用工廠 ${ic} 座(沒有建造項目)`]);
   if(!N.train.length)L.push(['army','沒有師團在訓練']);
+  else if(!N.train.some(t=>t.paid)){const w=trainWait(N,N.train[0]);L.push(['army',`沒有師團在訓練(${N.train.length} 個在等待:${w})`])}
+  {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',`閒置造船廠 ${idleD} 座`])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
   const g=unguarded(N);UI.garList=g;if(g.length)L.unshift(['gar',`${g.length} 座重要城市沒有守軍${g.length===1?':'+pname(g[0]):''}`]);
   return L}
@@ -389,7 +397,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
   h+=`<h2>造船廠</h2><p class="small mut">共 ${N.cDock} 座造船廠,每艘船最多使用 10 座。</p>`;
   N.ships.forEach((s,i)=>{h+=`<div class="row"><span class="grow"><b>${SHIPS[s.t].n}</b><div class="small mut">${Math.round(s.prog)} / ${SHIPS[s.t].cost}</div></span>${bar(s.prog/SHIPS[s.t].cost)}<label class="small"><input type="checkbox" data-act="rep" data-i="${i}" ${s.rep?'checked':''}> 重複</label><button class="sm" data-act="sd" data-i="${i}" data-v="-1">−</button><span class="num" style="width:1.6em">${s.d}</span><button class="sm" data-act="sd" data-i="${i}" data-v="1">+</button><button class="sm ghost" data-act="sdel" data-i="${i}" aria-label="移除">✕</button></div>`});
   const sc=SHIP_KEYS.filter(k=>has(N,SHIPS[k].tech));
-  h+=N.cDock?`<div class="btns">${sc.map(k=>`<button class="sm" data-act="addship" data-k="${k}">+ ${SHIPS[k].n}</button>`).join('')}</div>`:'<p class="mut small">沒有造船廠。可以在「建造」分頁的沿海省份建造。</p>';
+  h+=N.cDock?`<div class="btns">${sc.map(k=>`<button class="sm" data-act="addship" data-k="${k}">+ ${SHIPS[k].n}</button>`).join('')}</div><div class="btns"><button class="sm" data-act="autoship" title="把閒置的造船廠排滿驅逐艦、潛艇、巡洋艦(勾選重複);戰艦與航艦請自行安排">自動分配</button></div>`:'<p class="mut small">沒有造船廠。可以在「建造」分頁的沿海省份建造。</p>';
   return h}
 function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p class="small mut">生產線需要資源,不足時產出最多降到 30%;石油也是裝甲師、飛機與艦隊的燃料,缺油會降低它們的戰力。每進口 ${CIV_PER} 單位資源占用 1 座民用工廠(目前 ${N.tradeCiv||0} 座);出口則讓你多得民用工廠(目前 ${N.exportCiv||0} 座)。</p>`;
   h+=`<div class="row" style="font-size:12px"><span style="width:3.5em"></span><span class="grow mut">產量 / 需求 · 進口 · 出口</span><span class="mut" style="width:3em">滿足</span><span style="width:5.2em"></span></div>`;
@@ -420,7 +428,7 @@ function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.pl
   let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`;
   if(!N.train.length)h+=`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px">目前沒有師團在訓練。在下方的師團範本旁按「訓練」就能增加部隊(需要人力與裝備)。</p>`;
   h+=paneTemplates(N);
-  N.train.forEach((t,i)=>{h+=`<div class="row"><span class="grow">${esc(tplStats(N,t.t).n)}<div class="small mut">${t.paid?`剩 ${Math.ceil(t.days)} 天`:'等待裝備或人力'}</div></span>${bar(t.paid?1-t.days/tplStats(N,t.t).days:0)}<button class="sm ghost" data-act="tdel" data-i="${i}" aria-label="取消">✕</button></div>`});
+  N.train.forEach((t,i)=>{h+=`<div class="row"><span class="grow">${esc(tplStats(N,t.t).n)}<div class="small mut">${t.paid?`剩 ${Math.ceil(t.days)} 天`:'等待中:'+trainWait(N,t)}</div></span>${bar(t.paid?1-t.days/tplStats(N,t.t).days:0)}<button class="sm ghost" data-act="tdel" data-i="${i}" aria-label="取消">✕</button></div>`});
   h+=paneArmies(N);
   h+=`<h2>部隊位置</h2><div class="btns"><button class="sm" data-act="selall">選取全部</button></div>`;
   const by={};for(const u of us){const k=u.sea?'sea':u.p;(by[k]=by[k]||[]).push(u)}
@@ -563,6 +571,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;if(v>0&&lineFactories(N)>=availMil(N)){toast('沒有閒置的軍工廠。','warn');break}l.f=Math.max(0,l.f+v);if(!l.f)N.lines=N.lines.filter(x=>x!==l);break}
     case'addline':N.lines.push({eq:k,f:0,eff:.15});break;
     case'autoline':autoLines(N);break;
+    case'autoship':{const n=autoShips(N);toast(n>0?`已排入 ${n} 艘艦艇(重複建造)。`:n<0?'還沒有研究任何可建造的艦種。':'沒有閒置的造船廠。',n>0?'good':'warn');break}
     case'sd':{const s=N.ships[i];if(s)s.d=clamp(s.d+v,1,10);break}
     case'sdel':N.ships.splice(i,1);break;
     case'logf':UI.logF=k;break;
