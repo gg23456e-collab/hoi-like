@@ -362,7 +362,10 @@ function battles(){S.battles=[];
 }
 // 一個師一天只撤退一次(撤退進另一個正在交戰的省份時,不會在同一回合又被逼著撤回來)
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
-function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5&&!inSupply(d);d.rtd=S.day;const opts=again?[]:NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined);
+function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;
+  // 5 天內第二次撤退:斷了補給就殲滅;有補給也不能撤進正在被攻擊的省份(避免在兩個被圍的省份之間來回撤退)
+  let atk=null;if(again){atk=new Set();for(const u of S.units)if(u.att!=null&&atWar(d.tag,u.tag))atk.add(u.att)}
+  const opts=again&&!inSupply(d)?[]:NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined&&!(atk&&atk.has(q)));
   // 撤往遠離敵軍、有補給的省份;條件相近時選部隊較少的(避免全部擠進同一省被一次包圍)
   if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;return h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1};
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
