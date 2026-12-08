@@ -464,6 +464,7 @@ function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集�
 // 前線選項:全部交戰前線、各交戰國、各接壤國家的邊境布防
 // 自動防禦:依威脅把集團軍分配到前線。交戰中 = 接壤的交戰國;和平時 = 威脅最大的鄰國(最多 3 個)。
 // 兵力多時留一個離首都最近的集團軍當預備隊。已設定進攻目標的集團軍不動。
+window.autoDefense=(...a)=>autoDefense(...a);/* 測試用 */
 function autoDefense(N){organize(N);const tag=N.tag;
   // 只看本土(首都 1500 公里內的核心省份)的邊界;本土沒有陸地邊界時才看全部
   const cap=N.capital;const home=i=>S.prov[i].c===tag&&P[i].tag===tag&&(cap==null||km(i,cap)<1500);

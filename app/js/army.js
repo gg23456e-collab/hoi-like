@@ -44,14 +44,18 @@ function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const
   if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));F=F.slice(0,Math.max(3,Math.ceil(us.length/4)))}
   const idle=u=>!u.path.length&&u.att==null;
   // 分配:按威脅分配到前線省份
-  const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=(bd?foreignPowerAt(tgt,q):enemyPowerAt(tag,q))/12;thr[p]=t;tt+=t}
+  // 威脅取約一週的平均(指數平滑),避免敵軍短暫調動就讓部隊來回跑
+  const sm=A.thr||(A.thr={});const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=(bd?foreignPowerAt(tgt,q):enemyPowerAt(tag,q))/12;
+    t=sm[p]==null?t:sm[p]*.85+t*.15;sm[p]=t;thr[p]=t;tt+=t}
+  for(const k in sm)if(!F.includes(+k))delete sm[k];
   const have={};for(const p of F)have[p]=0;for(const u of us){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in have)have[d]++}
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
   let moved=0;const Fs=new Set(F);
-  for(const u of us){if(!idle(u)||moved>12)continue;if(Fs.has(u.p)&&have[u.p]<=want[u.p]+.5)continue;
+  // 已在前線上的師:原地多出 1 師以上、目的地缺 1 師以上才調動,且調動後 10 天內不再調(不在前線上的師照常補位)
+  for(const u of us){if(!idle(u)||moved>12)continue;const on=Fs.has(u.p);if(on&&(have[u.p]<=want[u.p]+1||(u.reT!=null&&S.day-u.reT<10)))continue;
     let best=-1,bs=-1e9;for(const p of F){const sc=(want[p]-have[p])-km(u.p,p)/600;if(sc>bs){bs=sc;best=p}}
-    if(best<0||best===u.p||want[best]-have[best]<=0&&Fs.has(u.p))continue;
-    const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;if(Fs.has(u.p))have[u.p]--;have[best]++;moved++}}
+    if(best<0||best===u.p||(on&&want[best]-have[best]<1))continue;
+    const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;u.reT=S.day;if(on)have[u.p]--;have[best]++;moved++}}
   if(A.obj==null)return;
   // 進攻:選最接近目標的敵方省份,集中所有相鄰的部隊
   const T=new Set();for(const p of F)for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))T.add(q);
