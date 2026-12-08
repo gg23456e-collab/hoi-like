@@ -534,7 +534,9 @@ function orderFleet(f,z){if(f.z===z){f.path=[];return true}const prev=new Map([[
 // ---------- 外交 ----------
 function factionOf(t){const n=N_(t);return n&&n.fac?S.fac[n.fac]:null}
 // 互不侵犯條約(實驗模式):S.nap=[{a,b,until}]
-function hasNap(a,b){return !!(S.nap&&S.nap.some(x=>(x.a===a&&x.b===b||x.a===b&&x.b===a)&&S.day<x.until))}
+// 互不侵犯條約也涵蓋附庸(例如日蘇中立條約期間,滿洲國不會被軸心陣營拉進對蘇戰爭)
+function napRoot(t){const o=OVERLORD[t];return o&&alive(o)&&alive(t)&&allied(t,o)?o:t}
+function hasNap(a,b){if(!S.nap||!S.nap.length)return false;const f=(a,b)=>S.nap.some(x=>(x.a===a&&x.b===b||x.a===b&&x.b===a)&&S.day<x.until);return f(a,b)||f(napRoot(a),napRoot(b))}
 function addNap(a,b,days){S.nap=(S.nap||[]).filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));S.nap.push({a,b,until:S.day+days})}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   if(S.exp&&mods(A).noDeclare&&!opt.force){if(a===S.player)log('國家精神限制:目前不能主動宣戰。','warn');return}
