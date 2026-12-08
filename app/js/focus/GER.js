@@ -104,6 +104,10 @@ Object.assign(DECISIONS,{
 });
 
 // ---------- 事件(實驗模式:由國策或決議觸發,有最早日期) ----------
+// 電腦操控的德國:擴張事件照史實日期前後觸發(最早在史實日期前 30 天);玩家操控時照原本的最早日期,可以提早
+const gHist=(y,m,d)=>{const G=N_('GER');return !G||!G.ai||S.day>=dayOf(y,m,d)-30};
+// 電腦操控的德國:發動攻勢前先在目標邊境集結(N.plan),集結到全軍的一定比例或準備滿一定天數才發動
+const gPlan=(t,ready,days)=>{const G=N_('GER');if(!G||!G.ai)return true;if(!G.plan||G.plan.t!==t)G.plan={t,d:S.day};return planReady(G)>=ready||S.day-G.plan.d>=days};
 const dw=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 Object.assign(EVX,{
   rhine:{early:[1936,3,7],byFocus:true,run(){
@@ -113,9 +117,9 @@ Object.assign(EVX,{
       ['出兵干預',()=>{S.wt+=6;FX.ws(G,-.05);FX.stab(G,-.05);const F=N_('FRA');FX.ws(F,.05);log('萊茵蘭再軍事化:法國調動部隊進行干預,德軍被迫後撤,德國國內威信受挫。','big')}]],0,'GER')}},
   axis:{early:[1936,6,1],byFocus:true},
   anticom:{early:[1936,9,1],byFocus:true},
-  anschluss:{early:[1938,1,1],byFocus:true,lapse:()=>!alive('AUS'),run(){
+  anschluss:{early:[1938,1,1],byFocus:true,trig:()=>gHist(1938,3,12),lapse:()=>!alive('AUS'),run(){
     ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?',[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0,'GER')}},
-  munich:{early:[1938,6,1],byFocus:true,lapse:()=>!alive('CZE'),run(){
+  munich:{early:[1938,6,1],byFocus:true,trig:()=>gHist(1938,9,30),lapse:()=>!alive('CZE'),run(){
     const sud=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='CZE'&&S.prov[i].c==='CZE'&&P[i].lon<18.6&&NB[i].some(q=>S.prov[q].c==='GER'))sud.push(i);
     // 慕尼黑協定成立:同意割讓的列強等於放棄對捷克的承諾,取消所有對捷克的保證
     const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;let g=0;for(const X of Object.values(S.nations))if(X.guar.includes('CZE')){X.guar=X.guar.filter(t=>t!=='CZE');g++}
@@ -124,17 +128,19 @@ Object.assign(EVX,{
     const ap=['ENG','FRA'].find(t=>alive(t)&&!N_(t).ai);
     if(ap)ask(ap,'慕尼黑會議','德國要求取得蘇台德地區。是否同意以換取和平?',[['同意',()=>czeAsk('列強決定把蘇台德割讓給德國。你要接受嗎?')],['拒絕',()=>{log('英法拒絕德國的要求,捷克斯洛伐克準備抵抗。','big');declareWar('GER','CZE')}]],0);
     else czeAsk('英法同意把蘇台德割讓給德國。你要接受嗎?')}},
-  prague:{early:[1939,1,1],lapse:()=>!alive('CZE')},
+  prague:{early:[1939,1,1],trig:()=>gHist(1939,3,15),lapse:()=>!alive('CZE')},
   guarPOL:{early:[1939,1,1],trig:mo=>!alive('CZE')||atWar('GER','CZE')||mo>=6,lapse:()=>!alive('POL')},
-  pact:{early:[1939,3,1],byFocus:true,run(){
+  pact:{early:[1939,3,1],byFocus:true,trig:()=>gHist(1939,8,23),run(){
     const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};
     // 完成「莫洛托夫外交」的蘇聯一定簽署
     if(N_('SOV').molotov){go();return}
     ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>log('蘇聯拒絕了德國的提議。','big')]],0,'GER')}},
-  weiss:{early:[1939,6,1],byFocus:true,lapse:()=>!alive('POL')},
+  // 白色方案:電腦操控的德國先在波蘭邊境集結(全軍四成或準備滿 60 天),最早 1939/8/25
+  weiss:{early:[1939,6,1],byFocus:true,trig:()=>{const r=gPlan('POL',.4,60);return gHist(1939,9,24)&&r},lapse:()=>!alive('POL')},
   sovpol:{trig:()=>dw('GER','POL')>=14,lapse:()=>!alive('POL')},
   weser:{trig:()=>Math.max(dw('GER','ENG'),dw('GER','FRA'))>=210,lapse:()=>!alive('NOR')},
-  gelb:{trig:()=>dw('GER','FRA')>=240,lapse:()=>!alive('FRA'),run(){
+  // 黃色方案:對法開戰滿 180 天。電腦操控的德國只在 4~9 月發動(避開冬季),並先在比利時邊境集結至少 30 天
+  gelb:{trig:()=>{const w=dw('GER','FRA');if(w<180)return false;const G=N_('GER');if(!G||!G.ai)return true;const m=dateOf(S.day).m;if(m<4||m>9)return false;return gPlan('BEL',1,30)},lapse:()=>!alive('FRA'),run(){
     ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t)}],['不要',()=>{}]],0)}},
   yugo:{early:[1940,10,1],trig:mo=>mo>=6||(alive('GRE')&&atWar('ITA','GRE')&&mo>=3)},
   tripartite:{early:[1940,6,1],trig:mo=>!alive('FRA')||mo>=6},
