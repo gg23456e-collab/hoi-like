@@ -167,6 +167,9 @@ Object.assign(EVX,{
   kmt_ccp:{byFocus:true,lapse:()=>!alive('PRC')||!alive('CHI')},
   // 廬山談話:史實 1937/7/17,盧溝橋事變後 10 天,蔣中正宣布「最後關頭」、全面抗戰
   lushan:{early:[1937,1,1],trig:()=>{const st=S.warStart&&S.warStart['CHI-JAP'];return alive('CHI')&&atWar('CHI','JAP')&&st!=null&&S.day-st>=10},lapse:()=>!alive('CHI')||!alive('JAP')},
+  // 中蘇互不侵犯條約:史實 1937/8/21,開戰約 40 天後。蘇聯接著以貸款提供武器、派遣志願航空隊
+  sinosov:{early:[1937,1,1],trig:()=>{const st=S.warStart&&S.warStart['CHI-JAP'];return alive('CHI')&&alive('SOV')&&atWar('CHI','JAP')&&!atWar('SOV','JAP')&&st!=null&&S.day-st>=40},lapse:()=>!alive('CHI')||!alive('SOV')},
+  sinosov_end:{early:[1937,1,1],trig:()=>!!S.sovAid&&sovAidOver(),lapse:()=>false},
   nanjing:{early:[1937,1,1],trig:()=>{const C=N_('CHI');return C&&C.alive&&cEnemyCtrl(C,'南京')},lapse:()=>!alive('CHI')},
 });
 EXP_EVENTS.push(
@@ -174,7 +177,18 @@ EXP_EVENTS.push(
     ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
   {id:'lushan',cond:()=>alive('CHI'),run(){const C=N_('CHI');addSpirit(C,'chi_survival');
     notify('廬山談話','蔣中正在廬山發表談話:「地無分南北,人無分老幼,無論何人,皆有守土抗戰之責任。」中華民國獲得精神「中華民族存亡之際」(抗戰意志 +30%)。')}},
+  {id:'sinosov',cond:()=>alive('CHI')&&alive('SOV'),run(){
+    ask('SOV','中蘇互不侵犯條約','中華民國提議簽訂互不侵犯條約,並請求蘇聯提供武器援助對抗日本。要援助中國嗎?(蘇聯每月讓出 6 座軍工廠的產能給中國,另一次撥出 100 架戰鬥機;蘇日簽訂中立條約、蘇聯參戰或中國停止抗戰時結束)',[
+      ['援助中國',()=>{const C=N_('CHI'),V=N_('SOV');if(!C||!C.alive)return;S.sovAid=SOV_AID_F;C.lend+=SOV_AID_F;V.lend-=SOV_AID_F;const f=Math.min(100,V.stock.ftr||0);V.stock.ftr-=f;C.stock.ftr+=f;
+        notify('中蘇互不侵犯條約',`中蘇簽訂互不侵犯條約。蘇聯以貸款提供武器:中國獲得 ${SOV_AID_F} 座軍工廠的援助${f?`,以及 ${f} 架戰鬥機(蘇聯志願航空隊)`:''}。`)}],
+      ['拒絕',()=>{log('蘇聯拒絕援助中國。','')}]],0,'CHI')}},
+  {id:'sinosov_end',cond:()=>!!S.sovAid,run(){const C=N_('CHI'),V=N_('SOV');const k=S.sovAid;S.sovAid=0;if(C)C.lend-=k;if(V)V.lend+=k;
+    if(C&&C.alive)notify('蘇聯援助結束',`蘇聯停止援助中國(${hasNap('JAP','SOV')?'蘇日簽訂中立條約':N_('SOV')&&N_('SOV').alive&&N_('SOV').war.length?'蘇聯自己參戰':'中國已停止抗戰'}),中國失去 ${k} 座軍工廠的援助。`)}},
   {id:'nanjing',cond:()=>alive('CHI'),run(){const C=N_('CHI');const w=mods(C).will||0;
     if(w>=.3){FX.ws(C,.05);notify('南京失守','首都南京淪陷。舉國悲憤,抗戰意志反而更加堅定(戰爭支持 +5%)。')}
     else{FX.stab(C,-.1);notify('南京失守','首都南京淪陷,政府威信重挫(穩定度 −10%)。')}}},
 );
+
+// 蘇聯援助中國
+const SOV_AID_F=6;
+function sovAidOver(){const C=N_('CHI'),V=N_('SOV');return !C||!C.alive||!V||!V.alive||!atWar('CHI','JAP')||hasNap('JAP','SOV')||V.war.some(t=>N_(t)&&N_(t).major)}
