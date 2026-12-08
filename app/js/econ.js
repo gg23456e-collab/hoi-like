@@ -63,8 +63,12 @@ function removeImport(N,k){const l=N.trade.filter(t=>t.r===k);if(!l.length)retur
 function aiTrade(N){if(!N.rd)return;
   // 取消多餘的進口
   for(const k of RES_KEYS){const sup=N.rp[k]+((N.ri&&N.ri[k])||0);if(sup-N.rd[k]>TRADE_UNIT*2){const l=N.trade.filter(t=>t.r===k);if(l.length){const t=l[0];t.amt-=TRADE_UNIT;if(t.amt<=0)N.trade=N.trade.filter(x=>x!==t)}}}
-  for(const k of RES_KEYS){const sup=N.rp[k]+((N.ri&&N.ri[k])||0)-((N.rx&&N.rx[k])||0);if(N.rd[k]-sup<1)continue;
-    if((N.tradeCiv||0)>N.cCiv*.3)break;if(addImport(N,k)!==true)continue}}
+  // 補足短缺:缺口 0.25 以上就進口;每種資源每次最多加 5 筆;貿易占用的民用工廠不超過 30%
+  // 沒補足的原因記在 N.tradeWhy,貿易頁顯示
+  N.tradeWhy={};
+  for(const k of RES_KEYS){for(let n=0;n<5;n++){const sup=N.rp[k]+((N.ri&&N.ri[k])||0)-((N.rx&&N.rx[k])||0);if(N.rd[k]-sup<.25)break;
+    if((N.tradeCiv||0)>N.cCiv*.3){N.tradeWhy[k]=`貿易已占用 ${Math.round(N.tradeCiv||0)} 座民用工廠,達到自動貿易的上限(30%)。可以手動增加進口。`;break}
+    const r=addImport(N,k);if(r!==true){N.tradeWhy[k]=r;break}}}}
 // ---------- 戰爭支持度與穩定度 ----------
 const WS0={fas:.65,com:.5,dem:.25,neu:.35},ST0={fas:.65,com:.6,dem:.7,neu:.55};
 const WS_OVR={GER:.6,ENG:.3,FRA:.22,USA:.12,JAP:.6,CHI:.55,SOV:.5,POL:.5,FIN:.5},ST_OVR={FRA:.5,SOV:.5,CHI:.4,SPA:.3,PRC:.6,ITA:.6,ROM:.5,YUG:.45,GRE:.5};

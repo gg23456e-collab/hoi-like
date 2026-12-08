@@ -128,9 +128,9 @@ function armyUnits(N,A){return S.units.filter(u=>u.tag===N.tag&&u.army===A.id)}
 function freeGens(N,mar){const used=new Set();for(const A of N.armies||[]){if(A.gen)used.add(A.gen);if(A.mar)used.add(A.mar)}return gensOf(N.tag).filter(g=>!used.has(g.id)&&(mar===undefined||g.mar===mar))}
 // 整編:把沒有編制的師團編入附近的集團軍,為沒有將領的集團軍指派將領
 function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===N.tag);
-  const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep);
+  for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep);
   const ids=new Set(N.armies.map(a=>a.id));
-  const loose=mine.filter(u=>u.army==null||!ids.has(u.army));
+  const loose=mine.filter(u=>!u.gar&&(u.army==null||!ids.has(u.army)));/* 駐守的師團不編入集團軍 */
   for(const u of loose){let best=null,bd=1e9;
     for(const A of N.armies){const us=armyUnits(N,A);if(us.length>=ARMY_MAX)continue;const c=us[0];if(!c){best=A;bd=0;break}const d=km(c.sea?c.sea.from:c.p,u.sea?u.sea.from:u.p);if(d<bd&&d<1500){bd=d;best=A}}
     if(!best)best=newArmy(N,[]);u.army=best.id}
@@ -146,10 +146,10 @@ function aiPeople(N){if((N.pp||0)<ADV_COST)return;const have=new Set(advHired(N)
   for(const r of order){if(have.has(r))continue;if(r==='nav'&&!N.cDock)continue;const c=advList(N.tag).filter(a=>a.role===r);if(c.length){hireAdv(N,c[0].id);return}}}
 // ---------- 首領更替事件 ----------
 const PEOPLE_EVENTS=[
- {id:'chamb',d:[1937,5,28],cond:()=>alive('ENG'),run(){setLeader('ENG','張伯倫','綏靖政策','張伯倫接任英國首相,推行綏靖政策。')}},
+ {id:'chamb',d:[1937,5,28],cond:()=>alive('ENG')&&!(S.exp&&N_('ENG').focus&&N_('ENG').focus.done.includes('e_early')),run(){setLeader('ENG','張伯倫','綏靖政策','張伯倫接任英國首相,推行綏靖政策。')}},
  {id:'blum',d:[1936,6,4],cond:()=>alive('FRA')&&N_('FRA').ideo==='dem',run(){setLeader('FRA','布魯姆','第三共和','布魯姆的人民陣線政府在法國上台。')}},
  {id:'dala',d:[1938,4,10],cond:()=>alive('FRA')&&N_('FRA').ideo==='dem',run(){setLeader('FRA','達拉第','重整軍備','達拉第出任法國總理,開始重整軍備。')}},
- {id:'church',d:[1940,5,10],cond:()=>alive('ENG')&&N_('ENG').war.length>0,run(){setLeader('ENG','邱吉爾','堅持到底','邱吉爾出任英國首相:「我們絕不投降。」')}},
+ {id:'church',d:[1940,5,10],cond:()=>!S.exp&&alive('ENG')&&N_('ENG').war.length>0,run(){setLeader('ENG','邱吉爾','堅持到底','邱吉爾出任英國首相:「我們絕不投降。」')}},
  {id:'reyn',d:[1940,3,21],cond:()=>alive('FRA')&&N_('FRA').war.length>0,run(){setLeader('FRA','雷諾','重整軍備','雷諾接任法國總理。')}},
  {id:'embargo',d:[1941,7,26],cond:()=>alive('JAP')&&alive('USA')&&!allied('USA','JAP')&&N_('JAP').war.length>0,run(){S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();log('美國、英國與荷蘭宣布對日本實施石油禁運!',(S.player==='JAP'||S.player==='USA')?'big':'warn')}},
  {id:'tojo',d:[1941,10,18],cond:()=>alive('JAP'),run(){setLeader('JAP','東條英機','軍部內閣','東條英機出任日本首相,軍部全面掌權。')}},

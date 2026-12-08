@@ -66,15 +66,18 @@ function chiRiverForts(N){let n=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c
 
 // ---------- 整編地方軍(設計決定第 2 條) ----------
 // 電腦軍閥是否接受:國民政府穩定、戰況不差較願意;自己快撐不住較願意;共產黨與非共產黨之間幾乎不接受
-function warlordScore(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0))*.5;
-  if((T.ideo==='com')!==(C.ideo==='com'))s-=.6;
-  const tl=T.vpLost/Math.max(1,T.vpOwn);if(tl>=.3)s+=.3;else if(T.war.length&&tl>0)s+=.15;
-  if(S.exp&&C.war.length){const si=surrenderInfo(C);if(si.total/si.thr>.6)s-=.2}
-  const dv=t=>S.units.filter(u=>u.tag===t).length;if(dv(C.tag)>=3*Math.max(1,dv(T.tag)))s+=.1;
-  return s}
-function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ok=warlordScore(C,T)>=.5;
+function warlordEval(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0))*.5;const why=[];
+  if((C.stab||0)<.5)why.push(`我方穩定度偏低(${Math.round((C.stab||0)*100)}%)`);
+  if(T.stab!=null&&T.stab>.5)why.push(`對方內部穩定(${Math.round(T.stab*100)}%)`);
+  if((T.ideo==='com')!==(C.ideo==='com')){s-=.6;why.push('意識形態對立')}
+  const tl=T.vpLost/Math.max(1,T.vpOwn);if(tl>=.3)s+=.3;else if(T.war.length&&tl>0)s+=.15;else why.push('對方沒有受到戰火威脅');
+  if(S.exp&&C.war.length){const si=surrenderInfo(C);if(si.total/si.thr>.6){s-=.2;why.push('我方戰況危急')}}
+  const dv=t=>S.units.filter(u=>u.tag===t).length;if(dv(C.tag)>=3*Math.max(1,dv(T.tag)))s+=.1;else why.push('我方師團不到對方的 3 倍');
+  return{s,ok:s>=.5,why}}
+function warlordScore(C,T){return warlordEval(C,T).s}
+function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ev=warlordEval(C,T),ok=ev.ok;
   ask(t,'國民政府的邀請',`${nm(C.tag)}邀請你併入國民政府:領土、部隊與工廠都將歸中央指揮。要接受嗎?`,
-    [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`,'warn')}]],ok?0:1,C.tag)}
+    [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`+(C.tag===S.player&&ev.why.length?`主要原因:${ev.why.join('、')}。條件沒有改變前,再次邀請也會被婉拒。`:''),'warn')}]],ok?0:1,C.tag)}
 // 併入:只併入未被佔領的地盤(被佔領的省份歸屬改變,控制權不變);穩定度一次下降 5~10%;
 // 「派系林立」暫時加重 20%(180 天消退);併入的軍工廠 180 天內從 50% 恢復到 100%
 function integrateWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;refreshAll();const size=T.provs/Math.max(1,C.provs),gm=T.cMil;
@@ -140,7 +143,8 @@ FOCUS2.CHI=()=>[
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
-  chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,d:'對方以事件決定是否接受。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。',
+  chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,note:(t,N)=>{const T=N_(t);if(!T)return'';const e=warlordEval(N,T);return e.ok?'目前的意願:會接受':`目前的意願:不會接受(${e.why.join('、')||'整體條件不足'})`},
+    d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。',
     cat:'pol',cost:50,cd:180,targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)),
     fx:t=>[['fn',`事件:${nm(t)}決定是否接受`,N=>inviteWarlord(N,t)]],ai:(N,t)=>t!=='PRC'&&warlordScore(N,N_(t))>=.5},
   chi_encircle:{n:'圍剿',d:'對中共宣戰,集中兵力圍剿。',cat:'war',cost:50,once:true,
