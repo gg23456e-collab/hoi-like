@@ -476,9 +476,10 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   if(b==='SOV'&&a==='GER'){S.surprise=S.surprise||{};S.surprise.SOV=S.day+180}
   // 實驗模式:突襲是通用規則——被和平時期、戰爭支持不足 50%(尚未動員)的國家遭宣戰時,短期承受懲罰
   if(S.exp&&!B.war.filter(e=>e!==a).length&&(B.ws||0)<.5&&typeof addSpirit==='function'){addSpirit(B,'surprised',90,B.deepDef?.5:1)}
-  // 實驗模式:閃擊攻勢是通用規則——研究完「閃擊戰」學說的國家,對陸地接壤(含經由盟友、附庸國的領土)、陸軍 10 個師以上的國家宣戰時,
-  // 取得 120 天的攻擊加成;已經有的話刷新天數(不疊加)
-  if(S.exp&&has(A,'mob2')&&typeof addSpirit==='function'&&S.units.filter(u=>u.tag===b&&!u.sea).length>=10){let touch=false;for(let i=0;i<NL&&!touch;i++){if(S.prov[i].c!==b)continue;for(const q of NB[i])if(q<NL&&friendly(a,q)){touch=true;break}}
+  // 實驗模式:閃擊攻勢——擁有可發動閃擊的國家精神(SPIRITS 裡標記 blitz,目前只有德國國策「機動戰的實踐」給的「閃擊戰」)的國家,
+  // 對陸地接壤(只算自己與附庸國的領土)、陸軍 10 個師以上的國家宣戰時,取得 120 天的攻擊加成;已經有的話刷新天數(不疊加)
+  if(S.exp&&typeof addSpirit==='function'&&(A.spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)&&S.units.filter(u=>u.tag===b&&!u.sea).length>=10){
+    const mine=c=>c===a||(N_(c)&&N_(c).over===a);let touch=false;for(let i=0;i<NL&&!touch;i++){if(S.prov[i].c!==b)continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c)){touch=true;break}}
     if(touch){addSpirit(A,'blitz_off',120);if(a===S.player||b===S.player)log(`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
   log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');
   if(opt.silent)return;
