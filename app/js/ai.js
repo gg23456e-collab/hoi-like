@@ -106,14 +106,14 @@ function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;c
     for(const u of here){if(k<=0||moved>=25)break;let best=-1,bs=-1e9;for(const q of cand){if(room(q)<1)continue;const sc=-d[q]-(N.war.length&&front(q)?3:0)+Math.min(3,room(q))*.2;if(sc>bs){bs=sc;best=q}}
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;inc[best]=(inc[best]||0)+1;k--;moved++}}}}
 // 每天:電腦國家戰力比低於 0.35 的進攻停止(檢查在 aiArmy 每 4 天一次的規劃之外,每天做)
-function aiStopBattles(){if(!S.exp||window.CAPT==='noastop')return;for(const b of S.battles||[]){if(b.r>=.35)continue;const N=N_(b.at);if(!N||!N.ai)continue;
+function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nostop')return;for(const b of S.battles||[]){if(b.r>=.35)continue;const N=N_(b.at);if(!N||!N.ai)continue;
   let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&inSupply(u)){u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);if(!mine.length)return;
   const idle=u=>!u.path.length&&u.att==null&&!u.sea;
   if(N.war.length){
     // 攻勢受挫:戰力比低於 0.35 的進攻停止,20 天內不再進攻該省(與玩家集團軍同一規則;斷補給的部隊在突圍,不受限)
-    const stopOn=S.exp&&window.CAPT!=='noastop';N._stop=N._stop||{};const stopped=e=>stopOn&&N._stop[e]!=null&&S.day-N._stop[e]<20;
+    const stopOn=S.exp&&window.CAPT!=='noastop'&&window.CAPT!=='nostop';N._stop=N._stop||{};const stopped=e=>stopOn&&N._stop[e]!=null&&S.day-N._stop[e]<20;
     const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>(atWar(tag,S.prov[q].c)&&canStrike(tag,i,q))||(pt&&S.prov[q].c===pt)))front.push(i)}
     if(!front.length){aiPeacetime(N,mine,idle,true);return}
     // 附屬國(例如滿洲國)的省份也算成宗主國自己的前線
@@ -194,7 +194,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
       for(const u of cand){if(need<=0)break;let path=findPath(tag,u.p,b,u.type,false);
         // 測試版:援軍先在目標旁的己方省份集結,由下面的進攻規劃在兵力足夠時一起進攻(原本抵達就各自進攻,常常一個師打一整個軍)
-        if(path&&S.exp&&window.CAPT!=='noastop'){const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need--;continue}}
+        if(path&&S.exp&&window.CAPT!=='noastop'&&window.CAPT!=='nostage'){const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need--;continue}}
         if(path&&path.length){u.path=path;resp.add(u);need--}}}
     // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
     if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
