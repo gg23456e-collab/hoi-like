@@ -102,7 +102,7 @@ function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;c
   const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
   const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&sideCount(tag,u.p)>provCap(u.p))over.add(u.p);
   for(const p of over){let k=sideCount(tag,p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
-    const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];for(let i=0;i<NL;i++)if(d[i]>0&&d[i]<=5&&!hostileAdj(tag,i)||d[i]>0&&d[i]<=5&&N.war.length===0)cand.push(i);
+    const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];const fp=N.war.length&&hostileAdj(tag,p);/* 前線省份(進攻集結):只往旁邊 2 格內、有空位的前線省份疏散,不往後方拉 */for(let i=0;i<NL;i++){if(!(d[i]>0))continue;if(fp){if(d[i]<=2&&hostileAdj(tag,i))cand.push(i)}else if(d[i]<=5&&(!hostileAdj(tag,i)||N.war.length===0))cand.push(i)}
     for(const u of here){if(k<=0||moved>=25)break;let best=-1,bs=-1e9;for(const q of cand){if(room(q)<1)continue;const sc=-d[q]-(N.war.length&&front(q)?3:0)+Math.min(3,room(q))*.2;if(sc>bs){bs=sc;best=q}}
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;inc[best]=(inc[best]||0)+1;k--;moved++}}}}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
