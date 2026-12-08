@@ -46,6 +46,10 @@ function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const
   if(A.obj!=null&&!atWar(tag,S.prov[A.obj].c)){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已不屬於交戰國(現由${nm(S.prov[A.obj].c)}控制),目標已清除。`,'warn');A.obj=null}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到集團軍的前線或目標改變,或按「交還集團軍」
   const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk){u.man=false;u.manK=null}
+  // 攻勢受挫:集團軍自己發動(非手動)的進攻,戰力比低於 0.35 就停止,免得把組織度耗光才退下來;20 天內不再打同一省
+  {const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;const hit=new Set();
+    for(const u of us)if(u.att!=null&&!u.man&&br[u.att]!=null&&br[u.att]<.35){hit.add(u.att);u.att=null;u.path=[]}
+    A._stop=A._stop||{};for(const e of hit){A._stop[e]=S.day;if(tag===S.player)log(`${A.n}在${pname(e)}的進攻受挫(戰力比 ${br[e].toFixed(2)}),已停止進攻、原地休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);if(!F.length)return;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));F=F.slice(0,Math.max(3,Math.ceil(us.length/4)))}
@@ -70,11 +74,12 @@ function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const
   // 進攻:選最接近目標的敵方省份,集中所有相鄰的部隊
   const T=new Set();for(const p of F)for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))T.add(q);
   const used=new Set();
-  for(const e of [...T].sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
-    const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4)us2.push(u);
+  const keep=A.keep||0;const left={};if(keep)for(const u of us)if(idle(u))left[u.p]=(left[u.p]||0)+1;/* 每個省份至少留守 keep 個師不參加進攻 */
+  for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
+    const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     const ds=widthPow(D,e,false,cap);const ap=widthPow(us2,e,true,cap*1.5)*zoneMod(tag,e,1);
-    if(!D.length||ap>ds*zoneMod(S.prov[e].c,e,1)*.9)for(const u of us2){u.path=[e];used.add(u)}}}
+    if(!D.length||ap>ds*zoneMod(S.prov[e].c,e,1)*.9)for(const u of us2){u.path=[e];used.add(u)}else if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 function widthPow(us,e,att,cap){const l=us.map(u=>[u,unitPow(u,e,att)]).sort((x,y)=>y[1]-x[1]);let w=0,s=0;for(const[u,v]of l){const uw=UT(u).w;if(w&&w+uw>cap)continue;w+=uw;s+=v}return s}
 function plansTick(N){for(const A of N.armies||[])armyPlanTick(N,A)}

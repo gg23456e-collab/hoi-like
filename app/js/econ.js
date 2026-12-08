@@ -73,14 +73,18 @@ function aiTrade(N){if(!N.rd)return;
 const WS0={fas:.65,com:.5,dem:.25,neu:.35},ST0={fas:.65,com:.6,dem:.7,neu:.55};
 const WS_OVR={GER:.6,ENG:.3,FRA:.22,USA:.12,JAP:.6,CHI:.55,SOV:.5,POL:.5,FIN:.5},ST_OVR={FRA:.5,SOV:.5,CHI:.4,SPA:.3,PRC:.6,ITA:.6,ROM:.5,YUG:.45,GRE:.5};
 function initMorale(N){N.ws=WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4;N.stab=ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55;N.weary=0;N._lost=0;N.lowStab=0}
+// 戰爭支持與穩定度的「目標值」組成(每天往目標移動差距的 1.2% / 1%);介面上的明細也用這裡
+function moraleParts(N){const war=N.war.length>0;const attacked=war&&N.war.some(e=>{const st=S.warStart[[e,N.tag].sort().join('-')];return st!=null&&N_(e)&&N_(e).just==null})&&N.vpLost>0;
+  const lostF=N.vpOwn>0?N.vpLost/N.vpOwn:0;const m=mods(N);const tw=[],ts=[];
+  tw.push(['基礎值',WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4]);tw.push(['世界緊張度',N.ideo==='dem'?S.wt*.005:S.wt*.002]);
+  if(war)tw.push(['交戰中',.12]);if(attacked)tw.push(['遭到攻擊、失去領土',.12]);tw.push(['戰爭疲勞',-N.weary*.5]);if(!S.exp&&N.ltr==='堅持到底')tw.push(['領袖:堅持到底',.15]);tw.push(['精神、顧問等',m.ws||0]);
+  ts.push(['基礎值',ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55]);if(!S.exp&&advHired(N).some(a=>a.role==='pol'))ts.push(['政治顧問',.06]);
+  ts.push(['戰爭疲勞',-N.weary*.4]);ts.push([`失去勝利點(${Math.round(lostF*100)}%)`,-lostF*.5]);if(war&&N.ws<.3)ts.push(['戰時戰爭支持低於 30%',-.1]);if(war&&(N.ideo==='fas'||N.ideo==='com'))ts.push(['威權政體戰時團結',.04]);
+  if(!S.exp&&N.tag==='SOV'&&S.day<PURGE_END&&!N.unpurge)ts.push(['大清洗',-.08]);ts.push(['精神、顧問等',m.stab||0]);
+  return {tw,ts}}
 function moraleDay(N){if(N.ws==null)initMorale(N);
   const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);
-  const war=N.war.length>0;const attacked=war&&N.war.some(e=>{const st=S.warStart[[e,N.tag].sort().join('-')];return st!=null&&N_(e)&&N_(e).just==null})&&N.vpLost>0;
-  const lostF=N.vpOwn>0?N.vpLost/N.vpOwn:0;
-  let tw=(WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4)+(N.ideo==='dem'?S.wt*.005:S.wt*.002)+(war?.12:0)+(attacked?.12:0)-N.weary*.5+(!S.exp&&N.ltr==='堅持到底'?.15:0);
-  let ts=(ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55)+(!S.exp&&advHired(N).some(a=>a.role==='pol')?.06:0)-N.weary*.4-lostF*.5-(war&&N.ws<.3?.1:0)+(war&&(N.ideo==='fas'||N.ideo==='com')?.04:0);
-  if(!S.exp&&N.tag==='SOV'&&S.day<PURGE_END&&!N.unpurge)ts-=.08;
-  {const m=mods(N);tw+=m.ws||0;ts+=m.stab||0}
+  const mp=moraleParts(N);let tw=0,ts=0;for(const x of mp.tw)tw+=x[1];for(const x of mp.ts)ts+=x[1];
   N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);
   if(N.stab<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!','bad');
     if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
