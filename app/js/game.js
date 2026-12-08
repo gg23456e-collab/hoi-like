@@ -259,11 +259,11 @@ const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
 let NAVSUP_P=null;
 function navSup(u,E){if(!S.exp||u.tag!=='JAP'||!P[E].s.length)return false;const J=N_('JAP');if(!J||!hasSpirit(J,'jap_navsup'))return false;
   if(NAVSUP_P==null)NAVSUP_P=provByCity('上海');return NAVSUP_P>=0&&km(E,NAVSUP_P)<=300}
-// 測試版:省份補給上限。一省最多補給「戰場寬度 × 2 + 勝利點的一半」個師(同一陣營合計,盟軍一起算);
-// 超過時,這一省同陣營所有師的戰力與組織度恢復 × 上限/實際師數(最低 ×0.5)。所有國家一樣
-function provCap(p){return (WIDTH[PT[p]]||8)*2+Math.floor(PV[p]/2)}
+// 測試版:省份補給上限。一省最多補給「戰場寬度 × 2.5 + 勝利點的一半」個師(同一陣營合計,盟軍一起算);
+// 超過時,這一省同陣營所有師的戰力與組織度恢復 × 上限/實際師數(最低 ×0.7)。所有國家一樣
+function provCap(p){return Math.floor((WIDTH[PT[p]]||8)*2.5)+Math.floor(PV[p]/2)}
 function sideCount(tag,p){let n=0;for(const u of S.at[p]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))n++;return n}
-function stackF(u){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nopen'))return 1;/* CAPT:測試用開關 */if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.5,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
+function stackF(u){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nopen'))return 1;/* CAPT:測試用開關 */if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.7,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org);
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
   v*=attack?m.allAtk:m.allDef;
