@@ -12,11 +12,13 @@ const {chromium}=require('playwright');const fs=require('fs');
 const SEED=+(process.argv[2]||1),NR=+(process.argv[3]||6),Y=+(process.argv[4]||1943),PAR=+(process.argv[5]||3),OUT=process.argv[6]||'';
 const URL='http://localhost:8765/';
 
-function sim([Y,seed,exp]){
+function sim([Y,seed,exp,alt]){
   __reseed(seed);// 模擬開始時重設種子(載入期間可能已用掉亂數)
   const CN=['CHI','PRC','SHX','GXC','YUN','XSM'];
   const GROUPS={CHI:CN,FRA:['FRA'],SOV:['SOV'],GER:['GER'],ENG:['ENG'],ITA:['ITA'],JAP:['JAP'],POL:['POL']};
   newGame('SWI',{exp:!!exp});UI.started=true;computeSupply();rebuildIndex();computeAir();N_('SWI').ai=true;
+  // ALT=1:電腦優先選非歷史國策(測試非歷史路線用)
+  if(alt){window.aiFocus=function(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const f=focusList(N.tag).filter(x=>focusAvail(N,x)).sort((a,b)=>(focusOpt(a).alt?0:1)-(focusOpt(b).alt?0:1)||aiPri(a)-aiPri(b))[0];if(f)startFocus(N,f[0])}}
   // ---- 診斷資料收集:只包住遊戲函式做記錄,不改變行為、不使用亂數 ----
   const MAJ=['CHI','JAP','GER','SOV','FRA','ENG','ITA','POL','USA'];const ym=()=>{const d=dateOf(S.day);return d.y+'-'+d.m};
   const capInfo=[];const _cap=window.capitulate;window.capitulate=function(t){const N=N_(t);const was=N&&N.alive;
@@ -49,10 +51,10 @@ function sim([Y,seed,exp]){
   return{cap,lost,fin,peak,divs,ev:evs,exp:!!S.exp,...(S.exp?{gfoc,cfoc,jfoc,ffoc,ifoc,sfoc,efoc,ufoc,usa:{spirits:(N_("USA").spirits||[]).map(s=>s.id+":"+spiritLvEff(s)),war:N_("USA").war.join(","),fac:N_("USA").fac||"-",lend:["ENG","SOV","CHI"].map(t=>alive(t)?N_(t).lend:"-").join("/")},eng:{spirits:(N_("ENG").spirits||[]).map(s=>s.id+":"+spiritLvEff(s)),alive:alive("ENG"),surr:alive("ENG")?Math.round(surrenderInfo(N_("ENG")).total)+"/"+Math.round(surrenderInfo(N_("ENG")).thr):"-"},sov:{spirits:(N_('SOV').spirits||[]).map(s=>s.id+':'+spiritLvEff(s)),cap:S.prov[N_('SOV').capital].c,vp:N_('SOV').vpLost+'/'+N_('SOV').vpOwn},ita:{alive:alive('ITA'),fac:alive('ITA')&&N_('ITA').fac,war:alive('ITA')?N_('ITA').war.join(','):'-',spirits:alive('ITA')?(N_('ITA').spirits||[]).map(s=>s.id+':'+spiritLvEff(s)):[],surr:alive('ITA')?Math.round(surrenderInfo(N_('ITA')).total)+'/'+Math.round(surrenderInfo(N_('ITA')).thr):'-'},fra:{alive:alive('FRA'),vic:alive('VIC'),fight:!!S.fired.fraFight,surr:alive('FRA')?Math.round(surrenderInfo(N_('FRA')).total)+'/'+Math.round(surrenderInfo(N_('FRA')).thr):'-'},jap:{spirits:(N_('JAP').spirits||[]).map(s=>s.id+':'+spiritLvEff(s)),occ:typeof jChinaOcc==='function'?jChinaOcc():0,emb:embargoed('USA','JAP'),fac:N_('JAP').fac||'-',dec:N_('JAP').decDone||[]},chi:{integ:N_('CHI').integrated||0,spirits:(N_('CHI').spirits||[]).map(s=>s.id+':'+spiritLvEff(s)),alive:['SHX','GXC','YUN','XSM','PRC'].filter(alive),fac:(S.fac.CN||{m:[]}).m.join(','),surr:N_('CHI').alive?Math.round(surrenderInfo(N_('CHI')).total)+'/'+Math.round(surrenderInfo(N_('CHI')).thr):'-'}}:{}),diag:{capInfo,wars,pockets,monthly}}}
 
 (async()=>{const b=await chromium.launch();const seeds=process.env.SAME?Array(NR).fill(SEED):[...Array(NR)].map((_,i)=>SEED+i);const res=[];let next=0;
-  async function worker(){while(next<seeds.length){const seed=seeds[next++];const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));
+  async function worker(){while(next<seeds.length){const seed=seeds[next++];const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text())});
     await p.addInitScript(s=>{let a=s>>>0;window.__reseed=x=>{a=x>>>0};Math.random=function(){a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}},seed);
     await p.goto(URL);await p.waitForFunction(()=>typeof newGame==='function'&&typeof P!=='undefined'&&P&&P.length,null,{timeout:60000});
-    const t0=Date.now();let r;try{r=await p.evaluate(sim,[Y,seed,!!process.env.EXP])}catch(e){r={error:String(e.message||e).slice(0,300)}}
+    const t0=Date.now();let r;try{r=await p.evaluate(sim,[Y,seed,!!process.env.EXP,!!process.env.ALT])}catch(e){r={error:String(e.message||e).slice(0,300)}}
     r.seed=seed;r.sec=Math.round((Date.now()-t0)/1000);if(errs.length)r.errs=errs.slice(0,3);res.push(r);
     console.log(`種子 ${seed} (${r.sec}s): `+(r.error?'錯誤 '+r.error:`投降 ${JSON.stringify(r.cap)} | 最終失地% ${JSON.stringify(r.fin)}`));
     if(OUT)fs.appendFileSync(OUT,JSON.stringify(r)+'\n');await p.close()}}
