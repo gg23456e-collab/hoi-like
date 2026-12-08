@@ -405,6 +405,8 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   // 撤往遠離敵軍、有補給的省份;條件相近時選部隊較少的(避免全部擠進同一省被一次包圍)
   if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;return h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1};
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
+    // 測試版:撤退的代價(丟裝備、掉隊)。只算在撤退的這個師身上,按目前兵力比例扣
+    if(S.exp){const enemyAdj=x=>NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));let l=.08;if(opts.every(enemyAdj))l+=.07;if(again)l+=.1;d.str=Math.max(.05,d.str*(1-l))}
     S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;p2Retreated(d)}
   else if(p2Dunkirk(d)){}
   else{d.dead=true;p2UnitDead(d);S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;if(N_(by))N_(by).stat.killDiv++;
