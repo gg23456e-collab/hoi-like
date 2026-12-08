@@ -992,7 +992,7 @@ async function showSaves(){const m=$('modal');let L;
   const inGame=UI.started&&S&&S.player;const defName=inGame?`${nm(S.player)} ${dateOf(S.day).y}/${dateOf(S.day).m}`:'';
   const row=(k)=>{const meta=L[k];const auto=k===SAVE_AUTO;const c=meta?saveCompat(meta):null;
     return `<div class="row" style="align-items:flex-start"><span class="grow"><small class="mut">${auto?'自動存檔(每 30 天,只寫這一格)':'存檔 '+k.slice(1)}</small><div>${saveDesc(meta)}</div>
-      ${!auto&&inGame?`<div style="margin-top:4px"><input data-nm="${k}" value="${esc(meta?meta.name:defName)}" maxlength="30" style="width:14em" aria-label="存檔名稱"></div>`:''}</span>
+      ${!auto&&inGame?`<div style="margin-top:4px"><input data-nm="${k}" value="${esc(meta&&meta.tag===S.player&&meta.name!=='舊版存檔'?meta.name:defName)}" maxlength="30" style="width:14em" aria-label="存檔名稱"></div>`:''}</span>
       <span style="display:flex;flex-direction:column;gap:4px;min-width:6.5em">
         ${!auto&&inGame?`<button class="sm pri" data-sv="${k}">${meta?'覆蓋這格':'存到這格'}</button>`:''}
         ${meta&&c.ok?`<button class="sm" data-ld="${k}">載入</button>`:''}
