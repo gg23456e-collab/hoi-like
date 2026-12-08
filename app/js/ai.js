@@ -95,7 +95,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);if(!mine.length)return;
   const idle=u=>!u.path.length&&u.att==null&&!u.sea;
   if(N.war.length){
-    const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>atWar(tag,S.prov[q].c)||(pt&&S.prov[q].c===pt)))front.push(i)}
+    const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>(atWar(tag,S.prov[q].c)&&canStrike(tag,i,q))||(pt&&S.prov[q].c===pt)))front.push(i)}
     if(!front.length){aiPeacetime(N,mine,idle,true);return}
     // 附屬國(例如滿洲國)的省份也算成宗主國自己的前線
     let own=front.filter(p=>{const c=S.prov[p].c;return c===tag||(N_(c)&&N_(c).over===tag)});
@@ -164,10 +164,10 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
       for(const u of cand){if(need<=0)break;const path=findPath(tag,u.p,b,u.type,false);if(path&&path.length){u.path=path;resp.add(u);need--}}}
     // 進攻
-    const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c))targets.add(q);
+    const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c)&&canStrike(tag,p,q))targets.add(q);
     const used=new Set();const plans=[];
     for(const e of targets){const ds=enemyFrontPow(tag,e);let ap=0;const us=[];
-      for(const q of NB[e]){if(!friendly(tag,q))continue;const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle(u)&&!resp.has(u)&&u.org>.55&&u.str>.45);
+      for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle(u)&&!resp.has(u)&&u.org>.55&&u.str>.45);
         // 留守:足以擋住其他相鄰敵軍的兵力
         let thr=0;for(const x of NB[q])if(x!==e&&atWar(tag,S.prov[x].c))thr=Math.max(thr,enemyAtkPow(tag,x,q));
         here.sort((a,b)=>unitPow(a,q,false)/unitPow(a,e,true)-unitPow(b,q,false)/unitPow(b,e,true));

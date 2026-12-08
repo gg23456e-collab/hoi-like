@@ -199,6 +199,8 @@ const OPT_EQ={art:1,mot:1};
 function canPay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v*f)return false;return true}
 function pay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))N.stock[k]=Math.max(0,N.stock[k]-v*f)}
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
+// 只能從自己的領土,或與目標交戰中的國家的領土發動進攻(不能借道沒有參戰的盟國,例如參戰前的義大利)
+function canStrike(tag,from,to){const h=S.prov[from].c;return h===tag||atWar(h,S.prov[to].c)}
 function hostileAdj(tag,p){for(const q of NB[p])if(atWar(tag,S.prov[q].c))return true;return false}
 function launchShip(N,t){let z=N.homeZone;if(z==null)return;
   const sub=t==='ss';let f=S.fleets.find(f=>f.tag===N.tag&&f.z===z&&!f.path.length&&(sub?isSubFleet(f):!isSubFleet(f)));
@@ -313,7 +315,7 @@ function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
     if(!NB[u.p].includes(nx)){u.path=[];continue}
-    if(hostileAt(u.tag,nx)){u.att=nx;u.prog=0;continue}
+    if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
     u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*p2GenSpd(u);u.entr=0;
     const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
@@ -381,7 +383,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻 ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。攻防比 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 function battles(){S.battles=[];
-  const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
+  const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
   for(let[E,A]of groups){let D=(S.at[E]||[]).filter(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag)));
     if(!D.length){for(const a of A){a.att=null;if(a.path[0]!==E)a.path=[E]}continue}
