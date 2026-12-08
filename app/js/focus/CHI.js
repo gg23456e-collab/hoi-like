@@ -3,6 +3,7 @@
 // ---------- 國家精神 ----------
 Object.assign(SPIRITS,{
   chi_tutelage:{n:'訓政',d:'國民黨以黨領政,集中權力推動建設。',m:{ppg:.2,stab:.05}},
+  prc_base:{n:'敵後根據地',d:'中共依託農村根據地打游擊、持久作戰,即使失去城市也不輕易屈服(史實上中共從未向日本投降)。',m:{will:.6}},
   chi_unitedfront:{n:'國共合作',d:'國共兩黨暫時放下內戰,共同抗日。',m:{will:.1}},
   chi_survival:{n:'中華民族存亡之際',d:'全國上下決心抗戰到底。',m:{will:.3}},
   chi_chongqing:{n:'戰時首都重慶',d:'政府遷往四川,依託大後方長期抗戰。',m:{will:.1,stab:.05}},
@@ -192,3 +193,4 @@ EXP_EVENTS.push(
 // 蘇聯援助中國
 const SOV_AID_F=6;
 function sovAidOver(){const C=N_('CHI'),V=N_('SOV');return !C||!C.alive||!V||!V.alive||!atWar('CHI','JAP')||hasNap('JAP','SOV')||V.war.some(t=>N_(t)&&N_(t).major)}
+START_SPIRITS.PRC=['prc_base'];
