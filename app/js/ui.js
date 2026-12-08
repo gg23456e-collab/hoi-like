@@ -395,7 +395,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
     h+=`<div class="row"><span class="grow"><b>${EQ[l.eq].n}</b><div class="small mut">${perDay(out)} · 庫存 ${fmt(N.stock[l.eq])}</div></span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${l.eq}" data-v="-1">−</button><span class="num" style="width:2em">${l.f}</span><button class="sm" data-act="lf" data-k="${l.eq}" data-v="1">+</button></div>`}
   const can=Object.keys(EQ).filter(k=>!N.lines.some(l=>l.eq===k)&&(!EQ[k].tech||has(N,EQ[k].tech)));
   if(can.length)h+=`<div class="btns">${can.map(k=>`<button class="sm" data-act="addline" data-k="${k}">+ ${EQ[k].n}</button>`).join('')}</div>`;
-  h+=`<div class="btns"><button class="sm" data-act="autoline">自動分配</button></div>`;
+  h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autofac"${N.autoFac?' checked':''}> <b>新工廠自動補進生產線</b><div class="small mut">有閒置的軍工廠時,依照現有生產線的比例補進去,不改動已經排好的部分。</div></label><button class="sm" data-act="autoline" title="依照目前的需求重新分配全部生產線(會改動已排好的部分)">全部重新分配</button></div>`;
   h+=paneResources(N);
   h+=`<h2>庫存</h2><div class="grid2">${Object.keys(EQ).map(k=>`<div class="stat"><small>${EQ[k].n}</small><b>${fmt(N.stock[k])}</b></div>`).join('')}</div>`;
   h+=`<h2>造船廠</h2><p class="small mut">共 ${N.cDock} 座造船廠,每艘船最多使用 10 座。</p>`;
@@ -624,6 +624,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
     case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
+    case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){const n=fillIdleLines(N);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
     case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}break;
     case'selmore':UI.selMore=!UI.selMore;renderSel();break;
     case'autodef':{if(!confirm('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?'))break;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');break}

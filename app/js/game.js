@@ -154,6 +154,10 @@ function refreshAll(){
   S.dirtyMap=true;
 }
 function lineFactories(N){return N.lines.reduce((a,l)=>a+l.f,0)}
+// 玩家勾選「新工廠自動補進生產線」:閒置的軍工廠依現有生產線的比例補進去,不改動已排好的部分;沒有任何生產線時才用自動分配
+function fillIdleLines(N){const used=lineFactories(N),idle=availMil(N)-used;if(idle<=0)return 0;const L=N.lines.filter(l=>l.f>0);
+  if(!L.length){autoLines(N);return idle}const tot=used+idle;
+  const share=new Map(L.map(l=>[l,l.f/used]));for(let k=0;k<idle;k++){let best=null,bd=-1e9;for(const l of L){const d=share.get(l)*tot-l.f;if(d>bd){bd=d;best=l}}best.f++}return idle}
 // 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
 function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)}
 function availMil(N){return N.cMil+lendOf(N)}
@@ -291,7 +295,7 @@ function step(){
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0)computeSupply();
