@@ -170,7 +170,7 @@ Object.assign(EVX,{
 function jShanghaiLand(){const sh=provByCity('上海');if(sh<0)return 0;const J=N_('JAP');
   const home=bfsHops('JAP',[J.capital],y=>S.prov[y].c==='JAP');
   const land=S.units.filter(u=>u.tag==='JAP'&&!u.sea);let spare=land.filter(u=>home[u.p]>=0).length-homeGarrison(J,land.length);
-  const src=S.units.filter(u=>u.tag==='JAP'&&!u.sea&&u.hg==null&&u.att==null&&P[u.p].s.length&&!hostileAdj('JAP',u.p)&&u.str>.7)
+  const src=S.units.filter(u=>u.tag==='JAP'&&!u.sea&&u.hg==null&&!u.gar&&!u.man&&u.att==null&&P[u.p].s.length&&!hostileAdj('JAP',u.p)&&u.str>.7)
     .sort((a,b)=>(home[b.p]>=0)-(home[a.p]>=0)||km(a.p,sh)-km(b.p,sh));
   const us=[];for(const u of src){if(us.length>=4)break;if(home[u.p]>=0){if(spare<=0)continue;spare--}if(seaRoute(u.p,sh))us.push(u)}
   // 動員:在本土港口新增步兵師

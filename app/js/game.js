@@ -304,7 +304,8 @@ function step(){
   {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
-  if(S.day%2===0)computeSupply();
+  if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
+    if(cut.length&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');window.autoPauseHit('enc',`${cut.length} 個師斷了補給(可能被包圍):${w}`)}}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
@@ -353,7 +354,7 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
   const nowC=S.prov[p].c,own=S.prov[p].o,friendlyNow=nowC===pl||allied(pl,nowC);
   if(friendlyNow)log(own===nowC&&own!==tag?`${nm(own)}收復了${pname(p)}。`:own===pl&&nowC===pl?`我軍收復了${pname(p)}!`:`${tag===pl?'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})。`,'good');
   else if(own===nowC)log(`${nm(own)}奪回了${pname(p)}。`,'bad');
-  else log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔。`,'bad')}
+  else{log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔。`,true)}}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
@@ -552,11 +553,12 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
     const mine=c=>c===a||(N_(c)&&N_(c).over===a);let touch=false;for(let i=0;i<NL&&!touch;i++){if(S.prov[i].c!==b)continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c)){touch=true;break}}
     if(touch){addSpirit(A,'blitz_off',120);if(a===S.player||b===S.player)log(`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
   log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');
+  if(b===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向我國宣戰!`,true);else if(S.player&&a!==S.player&&allied(S.player,b)&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向盟國${nm(b)}宣戰。`,true);
   if(opt.silent)return;
   // 防守方陣營與保證國
   const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>callers.add(t));
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
-  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`)}}
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,t===S.player?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。`,true)}}
   // 攻方盟友是否加入
   if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e))pair(t,e)}
   syncSubjects();

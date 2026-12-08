@@ -121,13 +121,16 @@ function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);
-  const front={},home={},ind={},naval={};
+  const front={},home={},ind={},naval={};const why={};const enSeen=new Set();
+  // 前線空域的權重:實際交戰(按參戰師數)為主,其次是緊鄰的敵軍師數;只和盟軍相鄰、沒有自己部隊參與的空域權重很低
   for(let p=0;p<NL;p++){const q=S.prov[p];const z=PAZ[p];
     if(q.c===tag){const f=q.civ+q.mil+q.dock;if(f)home[z]=(home[z]||0)+f;if(p===N.capital)home[z]=(home[z]||0)+3}
-    if(N.war.length&&friendly(tag,p)&&NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c)))front[z]=(front[z]||0)+(q.c===tag?1:.15);
+    if(N.war.length&&friendly(tag,p)){let en=0,adj=false;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c)){adj=true;if(!enSeen.has(x)){enSeen.add(x);for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))en++}}
+      if(adj){const own=q.c===tag;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.en+=en;if(own)w.own=true;front[z]=(front[z]||0)+(own?.3:.05)+en*.4}}
     if(N.war.length&&atWar(tag,q.c)&&reach.has(z)&&supAt(tag,z)>=.4){const f=q.civ+q.mil+q.dock;if(f)ind[z]=(ind[z]||0)+f}}
-  for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag)front[PAZ[b.E]]=(front[PAZ[b.E]]||0)+3;
-  for(const z in front)if(front[z]<1)delete front[z];
+  for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
+  for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat)delete front[z]}
+  N.airWhy=why;
   if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
   const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0)r[k]=v;return r};
   const top=(o,n)=>Object.entries(filt(o)).sort((a,b)=>b[1]-a[1]).slice(0,n);
