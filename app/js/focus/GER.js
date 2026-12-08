@@ -74,7 +74,7 @@ FOCUS2.GER=()=>[
     fx:[['event','rhine','事件:法國決定是否出兵干預。默認的話,德國戰爭支持 +5%,「凡爾賽條約的束縛」減半']]},
   {id:'ger_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'s',x:10,y:1,req:['ger_rhine'],ai:4,d:'與義大利結盟。',fx:[['event','axis','事件:邀請義大利組成軸心']]},
   {id:'ger_china',n:'親華路線',branch:'dip',tier:'m',x:11.5,y:1,excl:['ger_japan'],avail:{f:()=>!S.fired.anticomOK,t:'尚未與日本簽訂防共協定'},hist:false,d:'延續與中華民國的軍事合作,以軍火交換鎢砂。',
-    fx:[['fn','中華民國獲得精神「德國軍事顧問團」(部隊素質 +8%、組織恢復 +10%)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'ger_advisors')}],['spirit','ger_tungsten']]},
+    fx:[['fn','中華民國獲得精神「德國軍事顧問團」(部隊素質 +8%、組織恢復 +10%;中國「中德合作」給的是同一個精神,不會疊加)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'ger_advisors')}],['spirit','ger_tungsten']]},
   {id:'ger_japan',n:'親日路線(防共協定)',branch:'dip',tier:'m',x:9,y:2,req:['ger_axis'],excl:['ger_china'],ai:7,d:'與日本簽訂防共協定,放棄與中國的合作。',
     fx:[['event','anticom','事件:邀請日本簽訂防共協定']]},
   {id:'ger_anschluss',n:'德奧合併',branch:'dip',tier:'m',x:10,y:2,req:['ger_axis'],bypass:CND.gone('AUS'),ai:11,d:'實現大德意志的統一。',

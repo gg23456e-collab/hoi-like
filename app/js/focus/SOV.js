@@ -80,7 +80,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科)',N=>sovDivAt(N,6,'莫斯科')]]},
   {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
     fx:[['fn','加入英法所在的陣營;不再與德國簽訂互不侵犯條約',N=>{FX.joinAllies(N);N.altCS=1}]]},
-  {id:'sov_czech',n:'保衛捷克',branch:'dip',tier:'s',x:10,y:2,req:['sov_cs'],hist:false,d:'保證捷克斯洛伐克與波蘭的獨立。',fx:[['guar','CZE'],['guar','POL']]},
+  {id:'sov_czech',n:'保衛捷克與波蘭',branch:'dip',tier:'s',x:10,y:2,req:['sov_cs'],hist:false,d:'保證捷克斯洛伐克與波蘭的獨立。',fx:[['guar','CZE'],['guar','POL']]},
 ];
 
 // ---------- 決議 ----------

@@ -134,7 +134,7 @@ FOCUS2.CHI=()=>[
   {id:'chi_yangtze',n:'長江要塞線',branch:'mil',line:'fort',tier:'m',x:9,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:30,d:'沿長江與海岸構築要塞。',
     fx:[['fn','長江沿岸與沿海省份的要塞等級 +2(最高 3)',chiRiverForts]]},
   // 外交
-  {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,avail:C_GER_OK,ai:2,d:'以鎢砂交換德國的軍火與顧問。',
+  {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,avail:C_GER_OK,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
     fx:[['spirit','ger_advisors'],['tech','art2']]},
   {id:'chi_sov',n:'中蘇互不侵犯條約',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'換取蘇聯的軍事援助。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
   {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'爭取國際同情。',fx:[['ws',.1],['pp',50]]},

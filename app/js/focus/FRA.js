@@ -34,7 +34,7 @@ function fraDivAfrica(N,n){const a=provByCity('阿爾及爾');const L=fraNAfrica
 // 德軍、法軍在法德邊境的兵力
 function fraBorderPow(tag,foe){let p=0;for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!NB[i].some(x=>x<NL&&S.prov[x].c===foe))continue;for(const u of S.at[i]||[])if(u.tag===tag)p+=unitPow(u,i,false)}return p}
 const F_SAAR={f:N=>atWar(N.tag,'GER')&&fraBorderPow('GER','FRA')<fraBorderPow(N.tag,'GER')*.5,t:'與德國交戰中,且德國在法德邊境的兵力少於法國的一半'};
-const F_CZE_GONE={f:()=>!alive('CZE')||(()=>{const p=provByCity('布拉格');return p>=0&&S.prov[p].c==='GER'})(),t:'德國佔領捷克'};
+const F_CZE_GONE={f:()=>!alive('CZE')||(()=>{const p=provByCity('布拉格');return p>=0&&S.prov[p].c==='GER'})()||S.day>=dayOf(1939,4,1),t:'德國佔領捷克,或 1939 年 4 月起'};
 const F_ANSCH={f:()=>!alive('AUS')||S.wt>=25,t:'德奧合併,或世界緊張度 25% 以上'};
 
 // ---------- 國策 ----------
@@ -50,9 +50,9 @@ FOCUS2.FRA=()=>[
     fx:[['unspirit','fra_40h'],FLH('fra_unstable',-.5),['event','dala','事件:達拉第出任總理']]},
   {id:'fra_defense',n:'國防與安全',branch:'pol',tier:'m',x:0.5,y:3,req:['fra_daladier'],ai:12,d:'凝聚國內對國防的共識。',fx:[['ws',.1]]},
   {id:'fra_patrie',n:'祖國在危急中',branch:'pol',tier:'l',x:0.5,y:4,req:['fra_defense'],avail:F_WAR_GER,ai:16,d:'號召全國保衛祖國。',fx:[FLH('fra_weary',-.5),['ws',.1]]},
-  {id:'fra_resist',n:'帝國的抵抗',branch:'pol',tier:'m',x:2,y:0,avail:{f:()=>!!S.fired.fraFight,t:'停戰事件中選擇「遷往阿爾及爾,繼續作戰」'},ai:20,d:'以北非與殖民地為基地繼續作戰。',
+  {id:'fra_resist',n:'帝國的抵抗',branch:'pol',tier:'m',x:2,y:3,avail:{f:()=>!!S.fired.fraFight,t:'停戰事件中選擇「遷往阿爾及爾,繼續作戰」'},ai:20,d:'以北非與殖民地為基地繼續作戰。',
     fx:[['mp',300],['fn','步兵師 +4(部署在北非)',N=>fraDivAfrica(N,4)],['decision','fra_colconsc','解鎖決議「殖民地徵兵」']]},
-  {id:'fra_free',n:'自由法國',branch:'pol',tier:'s',x:2,y:1,req:['fra_resist'],avail:CND.allied('ENG'),ai:21,d:'與盟國並肩作戰,直到解放本土。',
+  {id:'fra_free',n:'自由法國',branch:'pol',tier:'s',x:2,y:4,req:['fra_resist'],avail:CND.allied('ENG'),ai:21,d:'與盟國並肩作戰,直到解放本土。',
     fx:[['ws',.15],['pp',100],['fn','「殖民地徵兵」冷卻減半',N=>{N.fraFastConsc=1}]]},
   // 工業
   {id:'fra_nat',n:'軍工國有化',branch:'ind',tier:'m',x:4,y:0,ai:2,d:'把主要的兵工廠收歸國有。',fx:[['build','mil',1],['pp',50]]},

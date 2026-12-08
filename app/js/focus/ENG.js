@@ -17,6 +17,7 @@ Object.assign(SPIRITS,{
 START_SPIRITS.ENG=['eng_appease','eng_smallarmy'];
 
 // ---------- 條件與小工具 ----------
+const E_CZE_GONE={f:()=>!alive('CZE')||(()=>{const p=provByCity('布拉格');return p>=0&&S.prov[p].c==='GER'})()||S.day>=dayOf(1939,4,1),t:'德國佔領捷克,或 1939 年 4 月起'};
 const E_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年起`});
 const E_SOVGER={f:()=>alive('SOV')&&atWar('SOV','GER')&&!atWar('SOV','ENG'),t:'蘇聯與德國交戰中,且蘇聯不與英國交戰'};
 // 指定城市所在省份與相鄰的本國省份,要塞 +lv
@@ -29,8 +30,8 @@ FOCUS2.ENG=()=>[
   {id:'e_appease',n:'綏靖政策',branch:'pol',tier:'m',x:1,y:1,req:['e_white'],excl:['e_early'],ai:3,d:'以讓步換取和平,避免再一次大戰。',fx:[['stab',.05],['pp',50]]},
   {id:'e_early',n:'提早對抗',branch:'pol',tier:'m',x:3,y:1,req:['e_white'],excl:['e_appease'],hist:false,d:'不再姑息,邱吉爾提早出任首相。',
     fx:[['fn','邱吉爾提早出任首相,戰爭支持 +15%;移除「綏靖政策」',N=>{FX.lead(N,'邱吉爾','堅持到底');FX.ws(N,.15);removeSpirit(N,'eng_appease','國策')}],['spirit','eng_earlycost']]},
-  {id:'e_czech',n:'保證捷克',branch:'pol',tier:'m',x:3,y:2,req:['e_early'],hist:false,d:'保證捷克斯洛伐克的獨立。',fx:[['guar','CZE'],['fn','德國無法用慕尼黑會議取得蘇台德',N=>{N.altEarly=1}]]},
-  {id:'e_guar',n:'保證波蘭',branch:'pol',tier:'s',x:1,y:2,req:['e_appease'],avail:E_YEAR(1939),ai:9,d:'德國的下一個目標是波蘭。',fx:[['guar','POL'],['ws',.05]]},
+  {id:'e_czech',n:'保證捷克',branch:'pol',tier:'m',x:3,y:2,req:['e_early'],hist:false,d:'在慕尼黑會議之前就表態保證捷克斯洛伐克,德國無法再用談判取得蘇台德(與綏靖路線不相容;歷史上英國是先綏靖,慕尼黑會議後才口頭保證剩下的捷克,半年後德國就佔領了布拉格)。',fx:[['guar','CZE'],['fn','德國無法用慕尼黑會議取得蘇台德',N=>{N.altEarly=1}]]},
+  {id:'e_guar',n:'保證波蘭',branch:'pol',tier:'s',x:1,y:2,req:['e_appease'],avail:E_CZE_GONE,ai:9,d:'德國的下一個目標是波蘭。',fx:[['guar','POL'],['ws',.05]]},
   {id:'e_conscr',n:'國民兵役法',branch:'pol',tier:'m',x:2,y:2,req:['e_white'],avail:E_YEAR(1939),ai:8,d:'和平時期首次實施徵兵。',
     fx:[['mp',100],['stab',-.03],['unspirit','eng_smallarmy']]},
   {id:'e_cabinet',n:'戰時內閣',branch:'pol',tier:'m',x:2,y:3,reqAny:['e_guar','e_czech'],avail:CND.atWar(),ai:12,d:'精簡決策,集中權力指揮戰爭。',fx:[['ws',.1],['pp',100]]},
