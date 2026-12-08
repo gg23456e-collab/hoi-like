@@ -177,7 +177,11 @@ function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:
       UI.counters.push({x,y,w:W_,h:H_+4,p,t,us})}}
   // 海運中的部隊
   for(const u of S.units){if(!u.sea)continue;const a=P[u.sea.from],b=P[u.sea.dst];const f=1-u.sea.days/Math.max(1,(u.sea.tot||(u.sea.tot=u.sea.days)));
-    const bx=wrel(b.x,a.x);const[x,y]=toS(a.x+(bx-a.x)*f,a.y+(b.y-a.y)*f);drawBoat(x,y,NCOL(u.tag),.8)}}
+    // 沿著航線(經過的海域中心)畫,不再直線穿過陸地
+    const pts=[[a.x,a.y]];let rx=a.x;for(const z of u.sea.route||[]){const s=SEA(z);const sx=wrel(s.x,rx);pts.push([sx,s.y]);rx=sx}pts.push([wrel(b.x,rx),b.y]);
+    const L=[];let tot=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(d);tot+=d}
+    let goal=tot*Math.max(0,Math.min(1,f)),i=0;while(i<L.length-1&&goal>L[i]){goal-=L[i];i++}const t=L[i]?goal/L[i]:0;
+    const[x,y]=toS(pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t);drawBoat(x,y,NCOL(u.tag),.8)}}
 function drawBoat(x,y,col,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle=col;ctx.strokeStyle='#0d0c0a';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-12,-1);ctx.lineTo(12,-1);ctx.lineTo(8,5);ctx.lineTo(-9,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillRect(-4,-6,7,5);ctx.strokeRect(-4,-6,7,5);ctx.restore()}
 function drawFleets(){UI.fleetHits=[];const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
   for(const[z,fl]of byZ){const s=SEA(z);const[x0,y0]=toS(s.x,s.y);fl.forEach((f,i)=>{const x=x0+(i%3)*30-((Math.min(fl.length,3)-1)*15),y=y0+Math.floor(i/3)*20;
