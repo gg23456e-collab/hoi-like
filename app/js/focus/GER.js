@@ -73,7 +73,7 @@ FOCUS2.GER=()=>[
   {id:'ger_rhine',n:'萊茵蘭再軍事化',branch:'dip',tier:'s',x:10,y:0,ai:1,d:'派兵進駐萊茵蘭非軍事區,試探英法的底線。',
     fx:[['event','rhine','事件:法國決定是否出兵干預。默認的話,德國戰爭支持 +5%,「凡爾賽條約的束縛」減半']]},
   {id:'ger_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'s',x:10,y:1,req:['ger_rhine'],ai:4,d:'與義大利結盟。',fx:[['event','axis','事件:邀請義大利組成軸心']]},
-  {id:'ger_china',n:'親華路線',branch:'dip',tier:'m',x:11.5,y:1,excl:['ger_japan'],hist:false,d:'延續與中華民國的軍事合作,以軍火交換鎢砂。',
+  {id:'ger_china',n:'親華路線',branch:'dip',tier:'m',x:11.5,y:1,excl:['ger_japan'],avail:{f:()=>!S.fired.anticomOK,t:'尚未與日本簽訂防共協定'},hist:false,d:'延續與中華民國的軍事合作,以軍火交換鎢砂。',
     fx:[['fn','中華民國獲得精神「德國軍事顧問團」(部隊素質 +8%、組織恢復 +10%)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'ger_advisors')}],['spirit','ger_tungsten']]},
   {id:'ger_japan',n:'親日路線(防共協定)',branch:'dip',tier:'m',x:9,y:2,req:['ger_axis'],excl:['ger_china'],ai:7,d:'與日本簽訂防共協定,放棄與中國的合作。',
     fx:[['event','anticom','事件:邀請日本簽訂防共協定']]},
@@ -149,8 +149,13 @@ Object.assign(EVX,{
     return planReady(G)>=.4||!G.plan||S.day-G.plan.d>=150}},
 });
 EXP_EVENTS.push(
+  // 誰發起就問另一方:德國走親日路線 → 問日本;日本國策發起 → 問德國(德國正在或已經走親華路線時,AI 德國會拒絕)
   {id:'anticom',cond:()=>alive('GER')&&alive('JAP'),run(){
-    ask('JAP','防共協定','德國提議簽訂防共協定,共同對抗共產國際。要簽署嗎?',[
-      ['簽署',()=>{S.fired.anticomOK=true;S.wt+=2;FX.pp(N_('JAP'),25);const C=N_('CHI');if(C)removeSpirit(C,'ger_advisors','德國改與日本合作');log('德日簽訂防共協定,德國停止對中國的軍事援助。','big')}],
-      ['拒絕',()=>{}]],0,'GER')}},
+    const sign=()=>{S.fired.anticomOK=true;S.wt+=2;FX.pp(N_('JAP'),25);const C=N_('CHI');if(C)removeSpirit(C,'ger_advisors','德國改與日本合作');log('德日簽訂防共協定,德國停止對中國的軍事援助。','big')};
+    const G=N_('GER'),gf=G.focus||{done:[]};
+    if(gf.done.includes('ger_japan')){ask('JAP','防共協定','德國提議簽訂防共協定,共同對抗共產國際。要簽署嗎?',[['簽署',sign],['拒絕',()=>{}]],0,'GER');return}
+    const pro=gf.done.includes('ger_china')||gf.cur==='ger_china';
+    ask('GER','防共協定','日本提議簽訂防共協定,共同對抗共產國際。簽署後德國會停止對中國的軍事援助(德國顧問團撤出),也無法再走「親華路線」。要簽署嗎?',[
+      ['簽署',()=>{sign();if(gf.cur==='ger_china'){gf.cur=null;gf.prog=0}}],
+      ['拒絕(維持與中國的合作)',()=>{log('德國拒絕了日本的防共協定提議。','')}]],pro?1:0,'JAP')}},
 );

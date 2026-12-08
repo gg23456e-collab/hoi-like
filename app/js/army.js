@@ -42,6 +42,8 @@ function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
   else if(A.front&&A.front.tgt&&!(alive(A.front.tgt)&&atWar(tag,A.front.tgt))){A.front={tgt:null}}
   if(A.obj!=null&&friendly(tag,A.obj)){if(tag===S.player)log(`${A.n}已攻下目標${pname(A.obj)}。`,'good');A.obj=null}
+  // 目標已不屬於交戰國(對方投降、改由第三國控制等):清除,不留下看似還在執行的舊目標
+  if(A.obj!=null&&!atWar(tag,S.prov[A.obj].c)){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已不屬於交戰國(現由${nm(S.prov[A.obj].c)}控制),目標已清除。`,'warn');A.obj=null}
   let F=planFront(N,A);if(!F.length)return;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));F=F.slice(0,Math.max(3,Math.ceil(us.length/4)))}

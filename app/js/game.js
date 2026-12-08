@@ -452,7 +452,11 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d)){}
   else{d.dead=true;p2UnitDead(d);S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;if(N_(by))N_(by).stat.killDiv++;
-    if(d.tag===S.player)log(`一個${UT(d).n}在${pname(d.p)}被包圍殲滅!`,'bad');else if(by===S.player)log(`我軍在${pname(d.p)}殲滅了${nm(d.tag)}的一個${TPL[d.type].n}。`,'good')}}
+    if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
+// 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
+function flushAnnih(){if(!S.annQ)return;for(const q of Object.values(S.annQ)){const tot=Object.values(q.n).reduce((a,b)=>a+b,0);const det=Object.entries(q.n).map(([k,v])=>v>1?`${k} ×${v}`:k).join('、');
+    if(q.mine)log(tot===1?`一個${det}在${pname(q.p)}被包圍殲滅!`:`${tot} 個師在${pname(q.p)}被包圍殲滅!(${det})`,'bad');
+    else log(tot===1?`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
 function seaMoves(){const arr=[];for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
   if(u.sea.danger){u.str*=1-.25*Math.max(0,1+(mods(N_(u.tag)).convoy||0));if(u.tag===S.player)log('運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}arr.push(u)}
   // 同一天抵達同一省份的同一國部隊一起登陸(合計攻擊力),不再一個師一個師分別判定
@@ -491,13 +495,13 @@ function navalDay(){
   const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
   for(const[z,fl]of byZ){if(fl.length<2)continue;
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag));if(!en.length)continue;
-      S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};if(fl.some(x=>x.tag===S.player||allied(S.player,x.tag)))log(`${SEA(z).name}爆發海戰!`,'warn')}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag))nb.tags.push(x.tag);
+      S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};if(fl.some(x=>x.tag===S.player))log(`${SEA(z).name}爆發海戰!`,'warn');else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'')}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag))nb.tags.push(x.tag);
       const fire=navStr(f)*.07*(.7+rh('nv',S.day,f.id)*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
   const before=S.fleets.length;
   {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w)log(`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!`,'bad')}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
-  navalNews();
+  navalNews();flushAnnih();
   if(S.fleets.length!==before)S.dirtyMap=true;
   for(const f of S.fleets){if(P.length&&SEA(f.z).p.some(p=>S.prov[p].c===f.tag))for(const k of SHIP_KEYS)f.dmg[k]*=.97}
 }
@@ -508,7 +512,9 @@ function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const
   const txt=c=>{const s=SHIP_KEYS.filter(k=>c[k]).map(k=>`${SHIPS[k].n} ${c[k]}`).join('、');return s||'無'};
   const a=sum(fr),e=sum(t=>!fr(t));const va=SHIP_KEYS.reduce((s,k)=>s+(a[k]||0)*SHIPS[k].hp,0),ve=SHIP_KEYS.reduce((s,k)=>s+(e[k]||0)*SHIPS[k].hp,0);
   if(!va&&!ve)continue;
-  log(`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天):${ve>va*1.3?'我方勝利':va>ve*1.3?'我方失利':'互有損傷'}。我方損失 ${txt(a)};敵方損失 ${txt(e)}。`,ve>va*1.3?'good':va>ve*1.3?'bad':'warn')}}
+  // 玩家自己沒參戰時寫成「盟軍」並列出實際交戰國,避免誤認為自己的損失
+  const own=nb.tags.includes(pl);const who=f=>nb.tags.filter(f).map(nm).join('、');const side=own?'我方':'盟軍';
+  log(`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天)${own?'':`:${who(fr)} 對 ${who(t=>!fr(t))}(我國艦隊未參戰)`}:${ve>va*1.3?side+'勝利':va>ve*1.3?side+'失利':'互有損傷'}。${side}損失 ${txt(a)};敵方損失 ${txt(e)}。`,own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):'')}}
 function fleetHP(f){let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].hp;return s}
 function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;g.dmg[k]+=dmg*g.ships[k]*SHIPS[k].hp/tot;
   while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))log(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
