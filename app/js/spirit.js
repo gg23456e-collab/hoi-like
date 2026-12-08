@@ -16,6 +16,7 @@
 //   fortDef        要塞的防禦加成倍率
 // end:自動移除的條件(每天檢查);數值都是暫定,之後統一調整
 const SPIRITS={
+  calm:{n:'安撫民心',d:'政府花費資源安定民心。',m:{stab:.05}},
   purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
     end:N=>warDaysWithMajor(N)>=365,endTxt:'與大國交戰滿一年(戰爭淘汰出新一代指揮官)'},
   winter_exp:{n:'寒地作戰經驗',d:'熟悉嚴寒氣候下的作戰與後勤。',m:{winter:.5}},

@@ -53,22 +53,25 @@ function dockResMult(N){if(!N.rr)return 1;let r=1;for(const k in DOCK_NEED)r=Mat
 function fuelMult(N){if(!N||!N.rr)return 1;return .75+.25*N.rr.oil}
 // 可出口量
 function surplus(N,k){if(!N.rp)return 0;return N.rp[k]-N.rd[k]-((N.rx&&N.rx[k])||0)}
-function bestSeller(N,k){let best=null,bv=TRADE_UNIT-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(s>bv){bv=s;best=X}}return best}
+function bestSeller(N,k,amt){let best=null,bv=(amt||TRADE_UNIT)-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(s>bv){bv=s;best=X}}return best}
 function embargoed(seller,buyer){return !!(S.embargo&&S.embargo[seller]&&S.embargo[seller].includes(buyer))}
-function addImport(N,k){const X=bestSeller(N,k);if(!X)return `找不到有多餘${RES[k]}可以出口的國家。`;
+function addImport(N,k,amt){amt=amt||TRADE_UNIT;const X=bestSeller(N,k,amt);if(!X)return `找不到有多餘${RES[k]}可以出口的國家。`;
   if(N.cCiv-(N.tradeCiv||0)<2)return '民用工廠不足,無法再增加進口。';
-  let t=N.trade.find(x=>x.from===X.tag&&x.r===k);if(!t){t={from:X.tag,r:k,amt:0};N.trade.push(t)}t.amt+=TRADE_UNIT;
+  let t=N.trade.find(x=>x.from===X.tag&&x.r===k);if(!t){t={from:X.tag,r:k,amt:0};N.trade.push(t)}t.amt+=amt;
   resTick();return true}
 function removeImport(N,k){const l=N.trade.filter(t=>t.r===k);if(!l.length)return;const t=l[l.length-1];t.amt-=TRADE_UNIT;if(t.amt<=0)N.trade=N.trade.filter(x=>x!==t);resTick()}
 function aiTrade(N){if(!N.rd)return;
   // 取消多餘的進口
-  for(const k of RES_KEYS){const sup=N.rp[k]+((N.ri&&N.ri[k])||0);if(sup-N.rd[k]>TRADE_UNIT*2){const l=N.trade.filter(t=>t.r===k);if(l.length){const t=l[0];t.amt-=TRADE_UNIT;if(t.amt<=0)N.trade=N.trade.filter(x=>x!==t)}}}
+  // 測試版:多出 1 單位就減量(原本要多出 8 單位才取消,沒用到的進口一直佔著世界市場)
+  const newT=S.exp&&window.CAPT!=='oldtrade';
+  for(const k of RES_KEYS){const sup=N.rp[k]+((N.ri&&N.ri[k])||0);const ex=sup-N.rd[k];if(newT?ex>=1:ex>TRADE_UNIT*2){const l=N.trade.filter(t=>t.r===k);if(l.length){const t=l[0];t.amt-=newT?Math.min(t.amt,Math.floor(ex)):TRADE_UNIT;if(t.amt<=0)N.trade=N.trade.filter(x=>x!==t)}}}
   // 補足短缺:缺口 0.25 以上就進口;每種資源每次最多加 5 筆;貿易占用的民用工廠不超過 30%
   // 沒補足的原因記在 N.tradeWhy,貿易頁顯示
   N.tradeWhy={};
   for(const k of RES_KEYS){for(let n=0;n<5;n++){const sup=N.rp[k]+((N.ri&&N.ri[k])||0)-((N.rx&&N.rx[k])||0);if(N.rd[k]-sup<.25)break;
     if((N.tradeCiv||0)>N.cCiv*.3){N.tradeWhy[k]=`貿易已占用 ${Math.round(N.tradeCiv||0)} 座民用工廠,達到自動貿易的上限(30%)。可以手動增加進口。`;break}
-    const r=addImport(N,k);if(r!==true){N.tradeWhy[k]=r;break}}}}
+    // 測試版:依缺口大小下單(缺 1 買 1,最多 4);原本一律 4 單位,小國缺 1 也買 4,把世界市場鎖住
+    const r=addImport(N,k,newT?Math.min(TRADE_UNIT,Math.max(1,Math.ceil(N.rd[k]-sup))):TRADE_UNIT);if(r!==true){N.tradeWhy[k]=r;break}}}}
 // ---------- 戰爭支持度與穩定度 ----------
 const WS0={fas:.65,com:.5,dem:.25,neu:.35},ST0={fas:.65,com:.6,dem:.7,neu:.55};
 const WS_OVR={GER:.6,ENG:.3,FRA:.22,USA:.12,JAP:.6,CHI:.55,SOV:.5,POL:.5,FIN:.5},ST_OVR={FRA:.5,SOV:.5,CHI:.4,SPA:.3,PRC:.6,ITA:.6,ROM:.5,YUG:.45,GRE:.5};

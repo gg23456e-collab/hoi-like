@@ -817,7 +817,10 @@ function decPreview(N,D,t){const o=[];const P_=v=>Math.round(v*100)+'%';let pp=(
     else if(k==='stock'&&EQ[a[0]])o.push(`${EQ[a[0]].n} ${fmt(N.stock[a[0]]||0)} → ${fmt((N.stock[a[0]]||0)+a[1])}`);
     else if(k==='spiritLv'){const s=N.spirits&&N.spirits.find(x=>x.id===a[0]);if(s){const cur=spiritLvEff(s),base=+Math.max(0,(s.lv||1)+a[1]).toFixed(2),lv=+Math.max(0,cur+a[1]).toFixed(2);o.push(base<=0?`「${SPIRITS[a[0]].n}」移除(目前:${spiritEffectText(a[0],cur)})`:`「${SPIRITS[a[0]].n}」強度 ×${+cur.toFixed(2)} → ×${lv}(${spiritEffectText(a[0],lv)})`)}}
     else if(k==='unspirit'){const s=N.spirits&&N.spirits.find(x=>x.id===a[0]);if(s)o.push(`失去「${SPIRITS[a[0]].n}」的效果:${spiritEffectText(a[0],spiritLvEff(s))}`)}
-    else if(k==='spirit'&&hasSpirit(N,a[0]))o.push(`已經有「${SPIRITS[a[0]].n}」`)}
+    else if(k==='spirit'){const SD=SPIRITS[a[0]];if(!SD)continue;if(hasSpirit(N,a[0])){o.push(`已經有「${SD.n}」,${a[1]?`期限重設為 ${a[1]} 天`:'效果不疊加'}`);continue}
+      const m=SD.m||{};if(m.stab){const t=clamp(sm(mp.ts),0,1);o.push(`穩定度目標值 ${P_(t)} → ${P_(clamp(t+m.stab,0,1))}(目前 ${P_(N.stab||0)},會慢慢往新目標移動)`)}
+      if(m.ws){const t=clamp(sm(mp.tw),.02,1);o.push(`戰爭支持目標值 ${P_(t)} → ${P_(clamp(t+m.ws,.02,1))}`)}
+      if(m.consumer){const c0=Math.max(0,consCiv(N));const c1=Math.max(0,Math.floor((N.cCiv*(.88-(mods(N).consumer||0)-m.consumer)-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N)));o.push(`可用於建造的民用工廠 ${c0} → ${c1}`)}}}
   if(D.cost||pp!==(N.pp||0))o.unshift(`政治點數 ${Math.floor(N.pp||0)} → ${Math.floor(pp)}`);
   return o.join(';')}
 function decisionsHTML(N){const L=decList(N);let h=`<h2>決議</h2><p class="small mut">花政治點數執行的動作;國策會解鎖更多決議。目前政治點數 ${Math.floor(N.pp||0)}。</p>`;
