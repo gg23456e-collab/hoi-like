@@ -303,7 +303,7 @@ function trainWait(N,t){const tp=tplStats(N,t.t);const miss=[];if(N.mp<tp.mp)mis
 function autoShips(N){const used=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);let free=N.cDock-used;if(free<=0)return 0;
   const mix=['dd','ss','cl','dd'].filter(k=>has(N,SHIPS[k].tech));if(!mix.length)return -1;let i=N.ships.length,n=0;
   while(free>0){const d=Math.min(10,free);N.ships.push({t:mix[i%mix.length],prog:0,d,rep:true});free-=d;i++;n++}return n}
-window.todoItems=(...a)=>todoItems(...a);/* 測試用 */
+window.todoItems=(...a)=>todoItems(...a);/* 測試用 */window.renderSel=(...a)=>renderSel(...a);/* 測試用 */
 function todoItems(N){const L=[];
   const F=N.focus||{cur:null,done:[]};if(!F.cur&&focusList(S.player).some(f=>focusAvail(N,f)))L.push(['focus','尚未選擇國策']);
   const sl=mods(N).slots-N.res.length;if(sl>0&&Object.keys(TECH).some(id=>techAvail(N,id)))L.push(['res',`研究槽空著 ${sl} 個`]);
@@ -426,6 +426,7 @@ function paneRes(){const N=N_(S.player);const m=mods(N);
 function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.player);
   const inf=us.filter(u=>u.type==='inf').length,arm=us.length-inf;
   let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`;
+  h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autodeft"${N.autoDef?' checked':''}> <b>持續自動防禦</b><div class="small mut">每 15 天依威脅重新分配集團軍到各條前線(已設定進攻目標或駐守的不變)。</div></label><button class="sm" data-act="autodef">立刻分配</button></div>`;
   if(!N.train.length)h+=`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px">目前沒有師團在訓練。在下方的師團範本旁按「訓練」就能增加部隊(需要人力與裝備)。</p>`;
   h+=paneTemplates(N);
   N.train.forEach((t,i)=>{h+=`<div class="row"><span class="grow">${esc(tplStats(N,t.t).n)}<div class="small mut">${t.paid?`剩 ${Math.ceil(t.days)} 天`:'等待中:'+trainWait(N,t)}</div></span>${bar(t.paid?1-t.days/tplStats(N,t.t).days:0)}<button class="sm ghost" data-act="tdel" data-i="${i}" aria-label="取消">✕</button></div>`});
@@ -610,6 +611,8 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
     case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
+    case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}break;
+    case'selmore':UI.selMore=!UI.selMore;renderSel();break;
     case'autodef':{if(!confirm('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?'))break;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');break}
     case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;for(const u of us)u.gar=false;const A=newArmy(N,us);A.keep=true;organize(N);toast(`已組成${A.n}。`,'good');break}
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;if(UI.units[0]){const q=P[UI.units[0].p];centerOn(q.x,q.y,Math.max(UI.k,1))}renderSel();break}
@@ -689,8 +692,8 @@ function renderSel(soft){const el=$('selbar');
   UI.fleet=null;UI.units=UI.units.filter(u=>S.units.includes(u));
   if(!UI.units.length){el.hidden=true;return}
   const n=UI.units.length,inf=UI.units.filter(u=>u.type==='inf').length;const tc={};for(const u of UI.units){const t=UT(u).n;tc[t]=(tc[t]||0)+1}
-  const comp=Object.entries(tc).sort((a,b)=>b[1]-a[1]).map(([t,c])=>`${esc(t)} ×${c}`).join('、');const str=UI.units.reduce((a,u)=>a+u.str,0)/n,org=UI.units.reduce((a,u)=>a+u.org,0)/n;
-  el.innerHTML=`${flagHTML(S.player)}<b>已選取 ${n} 個師團</b><span class="small">${comp}</span><span class="small mut">兵力</span>${bar(str)}<span class="small mut">組織</span>${bar(org,'y')}<button class="sm" data-act="stop">停止</button>${(()=>{const mine=UI.units.filter(u=>u.tag===S.player);if(!mine.length)return'';const all=mine.every(u=>u.gar);return`<button class="sm${all?' pri':''}" data-act="garr" title="駐守的師團留在原地:不編入集團軍,不會被前線、進攻目標或自動防禦調走。仍可以手動下令移動。">${all?'解除駐守':'駐守'}</button>`})()}${has(N_(S.player),'para1')&&inf?`<button class="sm${UI.para?' pri':''}" data-act="para">空降</button>`:''}<button class="sm ghost" data-act="desel">取消選取</button>${selSplitHTML()}${readyHTML(UI.units)}<div class="hint">${UI.para?'空降模式:右鍵點 700 公里內的省份(該空域需有 30 架以上運輸機,且制空權 50% 以上)。':'右鍵點省份:移動或進攻(下令後自動取消選取;按住 Shift 再右鍵可保留選取)。'}目的地無法走陸路時,會自動從沿海經海路運輸或登陸。</div>`;el.hidden=false}
+  const ce=Object.entries(tc).sort((a,b)=>b[1]-a[1]);const comp=(UI.selMore?ce:ce.slice(0,2)).map(([t,c])=>`${esc(t)} ×${c}`).join('、')+(!UI.selMore&&ce.length>2?` 等 ${ce.length} 種`:'');const str=UI.units.reduce((a,u)=>a+u.str,0)/n,org=UI.units.reduce((a,u)=>a+u.org,0)/n;
+  el.innerHTML=`${flagHTML(S.player)}<b>已選取 ${n} 個師團</b><span class="small">${comp}</span><span class="small mut">兵力</span>${bar(str)}<span class="small mut">組織</span>${bar(org,'y')}<button class="sm" data-act="stop">停止</button>${(()=>{const mine=UI.units.filter(u=>u.tag===S.player);if(!mine.length)return'';const all=mine.every(u=>u.gar);return`<button class="sm${all?' pri':''}" data-act="garr" title="駐守的師團留在原地:不編入集團軍,不會被前線、進攻目標或自動防禦調走。仍可以手動下令移動。">${all?'解除駐守':'駐守'}</button>`})()}${has(N_(S.player),'para1')&&inf?`<button class="sm${UI.para?' pri':''}" data-act="para">空降</button>`:''}<button class="sm ghost" data-act="desel">取消選取</button><button class="sm ghost" data-act="selmore" aria-expanded="${!!UI.selMore}">${UI.selMore?'收起 ▴':'更多 ▾'}</button>${UI.selMore?selSplitHTML()+readyHTML(UI.units)+'<div class="hint">':'<div class="hint" hidden>'}${UI.para?'空降模式:右鍵點 700 公里內的省份(該空域需有 30 架以上運輸機,且制空權 50% 以上)。':'右鍵點省份:移動或進攻(下令後自動取消選取;按住 Shift 再右鍵可保留選取)。'}目的地無法走陸路時,會自動從沿海經海路運輸或登陸。</div>`;el.hidden=false}
 // 拆開選取:依兵種篩選、分成兩半、逐一移除
 function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};for(const u of us){const c=ucat(u);cc[c]=(cc[c]||0)+1}
   const CN={步:'步兵',摩:'摩托化',裝:'裝甲'};let h='<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="small mut">拆開:</span>';
@@ -771,18 +774,27 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
   m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}重新整理頁面可以再玩一次。`,[['確定',()=>{}]])};
-window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind)};
-// 同一批(同一次推進)產生的多則通知合併成一則,詳細內容仍在戰報
-function toastQ(msg,kind){UI.tq=UI.tq||[];UI.tq.push([msg,kind]);if(!UI.tqT)UI.tqT=setTimeout(flushToasts,0)}
-function flushToasts(){UI.tqT=null;const L=UI.tq||[];UI.tq=[];if(!L.length)return;if(L.length===1){toast(L[0][0],L[0][1]);return}
+window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c)};
+// 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
+// 例行訊息(部署、研究、下水等)共用一張卡片,原地更新,不再一張張疊上去。詳細內容仍在戰報
+const TOAST_MAX=2;
+function toastQ(msg,kind,c){if(c==='eco'&&kind==='good'){routineToast(msg);return}
+  UI.tq=UI.tq||[];UI.tq.push([msg,kind]);if(!UI.tqT)UI.tqT=setTimeout(flushToasts,0)}
+function countLines(L){const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].map(([x,n])=>n>1?`${x} ×${n}`:x)}
+function toastBox(t,ms){const box=$('toasts');box.prepend(t);while(box.children.length>TOAST_MAX)box.lastChild.remove();t._tm=setTimeout(()=>t.remove(),ms)}
+function fillToast(t,head,lines){t.textContent='';const hd=document.createElement('b');hd.textContent=head;t.appendChild(hd);
+  for(const m of lines.slice(0,5)){const d=document.createElement('div');d.textContent='・'+m;t.appendChild(d)}
+  if(lines.length>5){const d=document.createElement('div');d.className='mut';d.textContent=`…另外 ${lines.length-5} 項,請看戰報`;t.appendChild(d)}}
+function flushToasts(){UI.tqT=null;const L=UI.tq||[];UI.tq=[];if(!L.length)return;
+  const lines=countLines(L.map(x=>x[0]));if(lines.length===1&&L.length===1){toast(L[0][0],L[0][1]);return}
   const rank={bad:4,warn:3,big:2,good:1};const k=L.reduce((a,[,x])=>(rank[x]||0)>(rank[a]||0)?x:a,'');
-  const t=document.createElement('div');t.className='toast '+k;const hd=document.createElement('b');hd.textContent=`${L.length} 則消息`;t.appendChild(hd);
-  for(const[m]of L.slice(0,6)){const d=document.createElement('div');d.textContent='・'+m;t.appendChild(d)}
-  if(L.length>6){const d=document.createElement('div');d.className='mut';d.textContent=`…另外 ${L.length-6} 則,請看戰報`;t.appendChild(d)}
-  const box=$('toasts');box.prepend(t);while(box.children.length>4)box.lastChild.remove();setTimeout(()=>t.remove(),7000)}
+  const t=document.createElement('div');t.className='toast '+k;fillToast(t,`${L.length} 則消息`,lines);toastBox(t,7000)}
+function routineToast(msg){let t=UI.rt;if(!t||!t.isConnected){t=UI.rt=document.createElement('div');t.className='toast good';t._L=[];toastBox(t,6000)}
+  else{clearTimeout(t._tm);t._tm=setTimeout(()=>t.remove(),6000)}
+  t._L.push(msg);if(t._L.length>300)t._L.shift();fillToast(t,`例行消息 ${t._L.length} 則`,countLines(t._L).reverse())}
 // 產量顯示:每日不到 1 時改用「約每 X 天 1」
 function perDay(v){if(!(v>0))return '每日 0';if(v>=1)return '每日 '+v.toFixed(1);const d=1/v;return '約每 '+(d<10?d.toFixed(1):Math.round(d))+' 天 1'}
-function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;const box=$('toasts');box.prepend(t);while(box.children.length>4)box.lastChild.remove();setTimeout(()=>t.remove(),4500)}
+function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;toastBox(t,4500)}
 window.toast=toast;window.centerOn=(x,y,k)=>centerOn(x,y,k);
 // 更新內容(資料在 version.js)
 function showChanges(){const m=$('modal');
