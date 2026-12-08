@@ -1,0 +1,114 @@
+// 蘇聯新版國策(實驗模式)。設計稿:docs/國策設計稿-蘇聯.md。數值暫定。
+'use strict';
+// ---------- 國家精神 ----------
+Object.assign(SPIRITS,{
+  sov_overind:{n:'冒進的工業化',d:'五年計畫的指標定得太高,輕工業與民生物資短缺,民怨累積。',m:{consumer:.05,stab:-.05}},
+  sov_army_first:{n:'陸軍優先',d:'資源優先投入陸軍的步兵與裝甲。',m:{res_inf:.1,res_arm:.1}},
+  sov_navy_first:{n:'海軍優先',d:'建設遠洋艦隊,爭取海上的發言權。',m:{res_nav:.1,shipOut:.1}},
+  sov_air_first:{n:'空軍優先',d:'重建紅軍空軍。',m:{res_air:.15,air:.05}},
+  sov_baku:{n:'巴庫油田',d:'擴大高加索的石油開採與煉製。',m:{add_oil:6}},
+  sov_227:{n:'不後退一步',d:'第 227 號命令:擅自後撤者以軍法論處。',m:{allDef:.1,stab:-.05}},
+  sov_winter:{n:'冬季戰備',d:'配發禦寒裝備,訓練部隊在嚴寒中作戰。',m:{winter:.25,orgMax:.05}},
+  sov_persia:{n:'波斯走廊',d:'經伊朗運入的英美援助物資。',m:{lend:3}},
+  sov_moscow:{n:'莫斯科保衛戰',d:'史達林留守莫斯科,全軍死守首都。',m:{allDef:.1}},
+});
+START_SPIRITS.SOV=['purge','winter_exp','sov_overind'];
+
+// ---------- 條件與小工具 ----------
+const SLH=(id,d)=>['spiritLv',id,d];
+const S_MAINS=['sov_army','sov_navy','sov_air'];
+const S_WAR_GER=CND.atWarWith('GER');
+const S_PACT={f:()=>!!S.fired.pactOK,t:'德蘇條約已簽署'};
+const S_SIB={f:N=>hasNap(N.tag,'JAP')&&atWar(N.tag,'GER'),t:'與日本有互不侵犯條約,且與德國交戰中'};
+// 烏拉爾山以東的本土省份
+const sovEast=(N,lon)=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].tag===N.tag&&P[i].lon>=lon)L.push(i);return L};
+// 在指定城市部署步兵師
+function sovDivAt(N,n,city){const p=provByCity(city);if(p<0||S.prov[p].c!==N.tag){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+// 工業東遷:離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東離敵軍最遠的省份;搬遷的軍工廠停工 60 天(與中國「工廠內遷」同一套做法)
+function sovRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i].c))en.push(i);
+  const dmin=i=>{let d=1e9;for(const e of en){const x=km(i,e);if(x<d)d=x}return d};
+  const own=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&q.o===N.tag&&P[i].tag===N.tag)own.push([i,dmin(i)])}
+  const src=own.filter(x=>x[1]<300&&(S.prov[x[0]].mil+S.prov[x[0]].civ)).sort((a,b)=>a[1]-b[1]);
+  const dst=own.filter(x=>x[1]>=600&&P[x[0]].lon>=56).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
+  if(!src.length||!dst.length){if(N.tag===S.player)log('工業東遷:前線附近沒有需要搬遷的工廠,或烏拉爾以東沒有安全的後方。','warn');return}
+  let left=8,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
+  refreshAll();if(mil)addSpirit(N,'chi_reloc',60,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  if(N.tag===S.player)log(`工業東遷:${mil} 座軍工廠、${civ} 座民用工廠搬到烏拉爾以東${mil?',搬遷的軍工廠停工 60 天':''}。`,'good')}
+
+// ---------- 國策 ----------
+FOCUS2.SOV=()=>[
+  // 政治
+  {id:'sov_const',n:'1936 年憲法',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'史達林憲法確立了蘇維埃國家的制度。',fx:[['stab',.05],['pp',50]]},
+  {id:'sov_yezhov',n:'葉若夫主義',branch:'pol',tier:'m',x:0,y:1,req:['sov_const'],excl:['sov_halt'],ai:3,d:'擴大對黨內與軍中「人民公敵」的清洗,鞏固領袖的權力。',fx:[['stab',.1],['pp',100]]},
+  {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹。',fx:[SLH('purge',-.5),['stab',-.1]]},
+  {id:'sov_beria',n:'貝利亞接掌內務部',branch:'pol',tier:'m',x:0,y:2,req:['sov_yezhov'],ai:8,d:'清洗趨緩,內務部由貝利亞接手。',fx:[SLH('purge',-.25),['fn','特工 +1',N=>FX.spy(N)]]},
+  {id:'sov_rehab',n:'平反軍官',branch:'pol',tier:'s',x:0,y:3,req:['sov_beria'],avail:CND.atWar(),ai:16,d:'釋放被捕的軍官,讓他們回到指揮崗位。',fx:[SLH('purge',-.25)]},
+  {id:'sov_patrie',n:'偉大的衛國戰爭',branch:'pol',tier:'l',x:1,y:4,avail:S_WAR_GER,ai:17,d:'號召全體人民投入衛國戰爭。',
+    fx:[['ws',.15],['mp',300],['decision','sov_militia','解鎖決議「人民民兵」']]},
+  {id:'sov_227',n:'不後退一步',branch:'pol',tier:'s',x:0,y:5,req:['sov_patrie'],avail:CND.lostVP(.1),ai:19,d:'第 227 號命令:不許再後退一步。',fx:[['spirit','sov_227']]},
+  {id:'sov_partisan',n:'游擊運動',branch:'pol',tier:'m',x:1,y:5,req:['sov_patrie'],avail:CND.lostVP(.01),ai:20,d:'在敵後組織游擊隊。',fx:[['fn','被佔領的蘇聯領土抵抗 +30%',N=>FX.resist(N.tag,.3)]]},
+  {id:'sov_church',n:'宗教寬容',branch:'pol',tier:'m',x:2,y:5,req:['sov_patrie'],avail:CND.warMajor(365),ai:23,d:'緩和對東正教會的壓制,凝聚民心。',fx:[['stab',.1],['ws',.05]]},
+  // 工業
+  {id:'sov_5y2',n:'第二個五年計畫',branch:'ind',tier:'l',x:4,y:0,ai:2,d:'以重工業與交通為重點的第二個五年計畫。',fx:[['build','civ',3]]},
+  {id:'sov_stakh',n:'斯達漢諾夫運動',branch:'ind',tier:'s',x:4,y:1,req:['sov_5y2'],ai:4,d:'樹立勞動模範,推動生產競賽。',fx:[['pp',50],['rboost','ind',.5]]},
+  {id:'sov_5y3',n:'第三個五年計畫',branch:'ind',tier:'l',x:4,y:2,req:['sov_stakh'],avail:CND.tension(15),ai:10,d:'把資源轉向國防工業,修正前兩期計畫的失衡。',fx:[['build','mil',3],['unspirit','sov_overind']]},
+  {id:'sov_baku',n:'巴庫油田',branch:'ind',tier:'m',x:3,y:1,req:['sov_5y2'],ai:9,d:'擴大高加索的石油開採與煉製。',fx:[['spirit','sov_baku']]},
+  {id:'sov_ural',n:'烏拉爾工業區',branch:'ind',tier:'m',x:3,y:3,req:['sov_5y3'],ai:15,d:'在烏拉爾山區建立第二個工業基地。',fx:[['fn','烏拉爾山以東 軍工廠 +2',N=>fraBuildIn(N,sovEast(N,56),'mil',2)]]},
+  {id:'sov_sibrail',n:'西伯利亞鐵路複線',branch:'ind',tier:'m',x:3,y:4,req:['sov_ural'],ai:21,d:'鐵路複線化,把西伯利亞的資源送往西方。',fx:[['fn','西伯利亞 民用工廠 +1、軍工廠 +1',N=>{const L=sovEast(N,68);fraBuildIn(N,L,'civ',1);fraBuildIn(N,L,'mil',1)}]]},
+  {id:'sov_evac',n:'工業東遷',branch:'ind',tier:'m',x:5,y:3,req:['sov_5y3'],avail:S_WAR_GER,ai:18,d:'把前線附近的工廠整廠拆遷到烏拉爾以東。',
+    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天',sovRelocate]]},
+  {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(CND.allied('ENG'),S_WAR_GER),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
+  // 軍事:先選主力
+  {id:'sov_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['sov_navy','sov_air'],ai:5,d:'資源優先投入陸軍的步兵與裝甲。',fx:[['spirit','sov_army_first'],['main','army']]},
+  {id:'sov_navy',n:'海軍優先',branch:'mil',tier:'s',x:8.5,y:0,excl:['sov_army','sov_air'],hist:false,d:'建設遠洋艦隊。',fx:[['spirit','sov_navy_first'],['main','navy']]},
+  {id:'sov_air',n:'空軍優先',branch:'mil',tier:'s',x:9.5,y:0,excl:['sov_army','sov_navy'],hist:false,d:'重建紅軍空軍。',fx:[['spirit','sov_air_first'],['main','air']]},
+  {id:'sov_mech',n:'機械化軍團',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:S_MAINS,ai:6,d:'組建機械化軍團。',fx:[['tech','mot1'],['stock','mot',200]]},
+  {id:'sov_t34',n:'T-34 計畫',branch:'mil',line:'army',tier:'l',x:6,y:2,req:['sov_mech'],avail:CND.tension(25),ai:13,d:'研製中型戰車 T-34。',fx:[['tech','arm2'],['rboost','arm',.5]]},
+  {id:'sov_fwd',n:'前沿部署',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['sov_mech'],excl:['sov_deep'],ai:7,d:'把兵力與要塞推到新的邊界上。',
+    fx:[['fort',['GER','POL','ROM','FIN','EST','LAT','LIT'],1],['div',4],['fn','巴巴羅薩發生時,邊境部隊的組織度 −50%(事件「邊境的潰敗」)',N=>{N.fwd=1}]]},
+  {id:'sov_deep',n:'縱深防禦',branch:'mil',line:'army',tier:'m',x:8,y:2,req:['sov_mech'],excl:['sov_fwd'],hist:false,d:'不在邊境決戰,以縱深換取時間。',
+    fx:[['tech','dfn2'],['fn','遭到突襲時的懲罰減半;不會發生「邊境的潰敗」',N=>{N.deepDef=1}]]},
+  {id:'sov_wprep',n:'冬季戰備',branch:'mil',line:'army',tier:'m',x:7,y:3,reqAny:['sov_fwd','sov_deep'],ai:14,d:'配發禦寒裝備。',fx:[['spirit','sov_winter']]},
+  {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'建造戰艦與巡洋艦。',fx:[['build','dock',2],['ships',{cl:2}]]},
+  {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',150],['tech','cas2']]},
+  // 外交
+  {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5]]},
+  {id:'sov_molotov',n:'莫洛托夫外交',branch:'dip',tier:'m',x:12,y:1,excl:['sov_cs'],avail:CND.gone('AUS'),ai:11,d:'與德國談判,用條約換取時間與勢力範圍。',
+    fx:[['pp',100],['fn','德國提出互不侵犯條約時一定接受',N=>{N.molotov=1}]]},
+  {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
+    fx:[['event','winter','事件:冬季戰爭(列寧格勒安全)'],['event','baltic','事件:兼併波羅的海三國(法國首都失守,或德國與英法開戰滿 180 天後)'],['event','bess','事件:比薩拉比亞(同上)']]},
+  {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科)',N=>sovDivAt(N,6,'莫斯科')]]},
+  {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
+    fx:[['fn','加入英法所在的陣營;不再與德國簽訂互不侵犯條約',N=>{FX.joinAllies(N);N.altCS=1}]]},
+  {id:'sov_czech',n:'保衛捷克',branch:'dip',tier:'s',x:10,y:2,req:['sov_cs'],hist:false,d:'保證捷克斯洛伐克與波蘭的獨立。',fx:[['guar','CZE'],['guar','POL']]},
+];
+
+// ---------- 決議 ----------
+Object.assign(DECISIONS,{
+  sov_militia:{n:'人民民兵',d:'把工人與市民編成民兵師,投入防禦。',cat:'war',cost:40,cd:90,
+    fx:[['mp',100],['div',2],['stab',-.02]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<N.mpm*4},
+});
+
+// ---------- 事件 ----------
+// 勢力範圍:由國策觸發;兼併波羅的海與比薩拉比亞要等法國戰敗,或德國與英法開戰滿 180 天
+const sovWestReady=()=>{const F=N_('FRA');return !alive('FRA')||(F&&surrenderInfo(F).capLost)||Math.max(dw('GER','ENG'),dw('GER','FRA'))>=180};
+// 敵軍佔領距離莫斯科 300 公里內的省份
+const sovMoscowThreat=()=>{if(!atWar('SOV','GER')||S.day%5)return false;const m=provByCity('莫斯科');if(m<0)return false;
+  for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!=='SOV'&&atWar('SOV',c)&&km(i,m)<300)return true}return false};
+Object.assign(EVX,{
+  winter:{early:[1939,11,30],byFocus:true,lapse:()=>!alive('FIN')||!alive('SOV')||atWar('SOV','FIN')},
+  winterpeace:{trig:()=>{const k=dw('SOV','FIN');if(k<0)return false;const Fi=N_('FIN');return k>=90||(Fi&&Fi.vpLost/Math.max(1,Fi.vpOwn)>=.2)},lapse:()=>!alive('FIN')||!alive('SOV')},
+  baltic:{early:[1940,6,1],byFocus:true,trig:sovWestReady,lapse:()=>!alive('SOV')},
+  bess:{early:[1940,6,15],byFocus:true,trig:sovWestReady,lapse:()=>!alive('SOV')||!alive('ROM')},
+  sov_border:{trig:()=>!!S.fired.barbarossa&&S.firedD&&S.firedD.barbarossa>0&&atWar('GER','SOV'),lapse:()=>!alive('SOV')},
+  sov_moscow:{trig:sovMoscowThreat,lapse:()=>!alive('SOV')},
+});
+EXP_EVENTS.push(
+  {id:'sov_border',cond:()=>alive('SOV'),run(){const U=N_('SOV');if(!U.fwd)return;let n=0;
+    for(const u of S.units){if(u.tag!=='SOV'||u.sea)continue;if(NB[u.p].some(q=>q<NL&&atWar('SOV',S.prov[q].c))){u.org*=.5;n++}}
+    if(n)notify('邊境的潰敗','德軍突然發動進攻,部署在新邊界上的紅軍來不及展開,'+n+' 個師的組織度大減。')}},
+  {id:'sov_moscow',cond:()=>alive('SOV'),run(){const U=N_('SOV');
+    ask('SOV','莫斯科危急','德軍已經逼近莫斯科。要怎麼做?',[
+      ['史達林留守莫斯科',()=>{FX.ws(U,.1);addSpirit(U,'sov_moscow',60);log('史達林宣布留在莫斯科,全軍死守首都。','big')}],
+      ['遷都古比雪夫',()=>{const k=provByCity('古比雪夫');if(k>=0&&S.prov[k].c==='SOV'){U.capital=k;S.dirtyMap=true}FX.stab(U,-.05);log('政府撤往古比雪夫。','big')}]],0)}},
+);
