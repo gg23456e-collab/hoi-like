@@ -100,8 +100,8 @@ FOCUS2.CHI=()=>[
     fx:[['spirit','chi_unitedfront'],['event','kmt_ccp','事件:中共決定是否加入統一戰線']]},
   {id:'chi_anticom',n:'攘外必先安內',branch:'pol',tier:'m',x:2,y:0,avail:C_XIAN_F,excl:['chi_kmtccp'],bypass:CND.gone('PRC'),hist:false,d:'先消滅共軍,再全力對外。',
     fx:[['claim','PRC'],['decision','chi_encircle','解鎖決議「圍剿」:對中共宣戰,90 天內攻擊 +10%']]},
-  {id:'chi_survival',n:'中華民族存亡之際',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'全國動員,抗戰到底。',
-    fx:[['spirit','chi_survival'],['ws',.15],['decision','chi_conscript','解鎖決議「徵召壯丁」']]},
+  {id:'chi_survival',n:'中華民族存亡之際',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'全國動員,補充兵員(「抗戰到底」的意志改由事件「廬山談話」給予)。',
+    fx:[['ws',.15],['fn','人力 +2 個月的徵兵量',N=>{N.mp+=N.mpm*2}],['decision','chi_conscript','解鎖決議「徵召壯丁」']]},
   {id:'chi_council',n:'國民參政會',branch:'pol',tier:'m',x:1.5,y:2,req:['chi_survival'],ai:21,d:'各黨派參與國政,凝聚共識。',fx:[['stab',.08]]},
   {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,ai:17,d:'政府遷往四川,長期抗戰。',
     fx:[['fn','遷都重慶(重慶仍在我方控制時)',chiMoveCapital],['spirit','chi_chongqing']]},
@@ -165,11 +165,15 @@ Object.assign(EVX,{
       ['停止內戰、聯合抗日',()=>{S.fired.xianUnite=true;form();log('西安事變和平落幕:國民政府停止剿共,號召組成抗日統一戰線。','big')}],
       ['繼續剿共',()=>{S.fired.xianFight=true;form();log('西安事變後,國民政府決定繼續剿共。','big')}]],0)}},
   kmt_ccp:{byFocus:true,lapse:()=>!alive('PRC')||!alive('CHI')},
+  // 廬山談話:史實 1937/7/17,盧溝橋事變後 10 天,蔣中正宣布「最後關頭」、全面抗戰
+  lushan:{early:[1937,1,1],trig:()=>{const st=S.warStart&&S.warStart['CHI-JAP'];return alive('CHI')&&atWar('CHI','JAP')&&st!=null&&S.day-st>=10},lapse:()=>!alive('CHI')||!alive('JAP')},
   nanjing:{early:[1937,1,1],trig:()=>{const C=N_('CHI');return C&&C.alive&&cEnemyCtrl(C,'南京')},lapse:()=>!alive('CHI')},
 });
 EXP_EVENTS.push(
   {id:'kmt_ccp',cond:()=>alive('PRC')&&alive('CHI')&&!atWar('CHI','PRC'),run(){
     ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
+  {id:'lushan',cond:()=>alive('CHI'),run(){const C=N_('CHI');addSpirit(C,'chi_survival');
+    notify('廬山談話','蔣中正在廬山發表談話:「地無分南北,人無分老幼,無論何人,皆有守土抗戰之責任。」中華民國獲得精神「中華民族存亡之際」(抗戰意志 +30%)。')}},
   {id:'nanjing',cond:()=>alive('CHI'),run(){const C=N_('CHI');const w=mods(C).will||0;
     if(w>=.3){FX.ws(C,.05);notify('南京失守','首都南京淪陷。舉國悲憤,抗戰意志反而更加堅定(戰爭支持 +5%)。')}
     else{FX.stab(C,-.1);notify('南京失守','首都南京淪陷,政府威信重挫(穩定度 −10%)。')}}},
