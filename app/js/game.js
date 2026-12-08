@@ -405,15 +405,15 @@ function battles(){S.battles=[];
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;
     for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
-    // 測試版:守軍全部撤走時,打贏的部隊(組織度 10% 以上)直接跟進佔領,不必再從原地走一趟(否則增援常常先到,打贏也拿不到地)
+    // 測試版:守軍全部撤走時,打贏的部隊(組織度 30% 以上)直接跟進佔領,追擊消耗組織度 20%,不必再從原地走一趟(否則增援常常先到,打贏也拿不到地)
     if(S.exp&&!(S.at[E]||[]).some(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag))))advanceInto(E,groups.get(E));
     for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
   btFinish()}
 // 一個師一天只撤退一次(撤退進另一個正在交戰的省份時,不會在同一回合又被逼著撤回來)
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
 function advanceInto(E,us){let cap=false;
-  for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.1||!NB[u.p].includes(E)||!canEnter(u.tag,E))continue;
-    S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=0;if(u.path[0]===E)u.path.shift();else u.path=[];
+  for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E))continue;
+    S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=0;u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
     const c0=S.prov[E].c;capture(E,u.tag);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E)}}
   return cap}
 function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;
