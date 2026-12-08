@@ -1,0 +1,90 @@
+// 英國新版國策(實驗模式)。設計稿:docs/國策設計稿-英國.md。數值暫定。
+'use strict';
+// ---------- 國家精神 ----------
+Object.assign(SPIRITS,{
+  eng_smallarmy:{n:'小型職業陸軍',d:'英國陸軍規模小、徵兵制度尚未建立,擴軍需要時間。',m:{trainSpd:-.1,infAD:-.05},
+    end:N=>warDaysWithMajor(N)>=180,endTxt:'與大國交戰滿 180 天(或完成「國民兵役法」)'},
+  eng_earlycost:{n:'備戰的財政壓力',d:'提早備戰擠壓了民生支出。',m:{consumer:.03},
+    end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'與大國交戰'},
+  eng_air_first:{n:'空軍優先',d:'資源優先投入戰鬥機與雷達預警。',m:{air:.05,milOut:.05}},
+  eng_navy_first:{n:'海軍優先',d:'擴大造艦與護航能力。',m:{shipOut:.15}},
+  eng_army_first:{n:'陸軍優先',d:'重建遠征陸軍,補足裝甲與訓練。',m:{trainSpd:.1,infAD:.05}},
+  eng_stand:{n:'屹立不搖',d:'歐洲大陸淪陷後,英國孤軍奮戰,民心更加團結。',m:{ws:.1,stab:.05},
+    end:N=>atWar('SOV','GER')||atWar('USA','GER'),endTxt:'蘇聯或美國與德國交戰'},
+  eng_oil:{n:'波斯石油',d:'擴大英伊石油公司的開採。',m:{add_oil:4}},
+  eng_pref:{n:'帝國特惠制',d:'從帝國屬地優先取得橡膠與礦產。',m:{add_rubber:3,add_steel:2}},
+});
+START_SPIRITS.ENG=['eng_appease','eng_smallarmy'];
+
+// ---------- 條件與小工具 ----------
+const E_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年起`});
+const E_SOVGER={f:()=>alive('SOV')&&atWar('SOV','GER')&&!atWar('SOV','ENG'),t:'蘇聯與德國交戰中,且蘇聯不與英國交戰'};
+// 指定城市所在省份與相鄰的本國省份,要塞 +lv
+function engFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;for(const i of[p,...NB[p]])if(i<NL&&S.prov[i].c===N.tag)S.prov[i].fort=Math.min(3,(S.prov[i].fort||0)+lv)}
+
+// ---------- 國策 ----------
+FOCUS2.ENG=()=>[
+  // 政治
+  {id:'e_white',n:'防務白皮書',branch:'pol',tier:'s',x:2,y:0,ai:1,d:'十年規則廢止後,政府公布重整軍備的計畫。',fx:[['build','mil',1],['pp',50]]},
+  {id:'e_appease',n:'綏靖政策',branch:'pol',tier:'m',x:1,y:1,req:['e_white'],excl:['e_early'],ai:3,d:'以讓步換取和平,避免再一次大戰。',fx:[['stab',.05],['pp',50]]},
+  {id:'e_early',n:'提早對抗',branch:'pol',tier:'m',x:3,y:1,req:['e_white'],excl:['e_appease'],hist:false,d:'不再姑息,邱吉爾提早出任首相。',
+    fx:[['fn','邱吉爾提早出任首相,戰爭支持 +15%;移除「綏靖政策」',N=>{FX.lead(N,'邱吉爾','堅持到底');FX.ws(N,.15);removeSpirit(N,'eng_appease','國策')}],['spirit','eng_earlycost']]},
+  {id:'e_czech',n:'保證捷克',branch:'pol',tier:'m',x:3,y:2,req:['e_early'],hist:false,d:'保證捷克斯洛伐克的獨立。',fx:[['guar','CZE'],['fn','德國無法用慕尼黑會議取得蘇台德',N=>{N.altEarly=1}]]},
+  {id:'e_guar',n:'保證波蘭',branch:'pol',tier:'s',x:1,y:2,req:['e_appease'],avail:E_YEAR(1939),ai:9,d:'德國的下一個目標是波蘭。',fx:[['guar','POL'],['ws',.05]]},
+  {id:'e_conscr',n:'國民兵役法',branch:'pol',tier:'m',x:2,y:2,req:['e_white'],avail:E_YEAR(1939),ai:8,d:'和平時期首次實施徵兵。',
+    fx:[['mp',100],['stab',-.03],['unspirit','eng_smallarmy']]},
+  {id:'e_cabinet',n:'戰時內閣',branch:'pol',tier:'m',x:2,y:3,reqAny:['e_guar','e_czech'],avail:CND.atWar(),ai:12,d:'精簡決策,集中權力指揮戰爭。',fx:[['ws',.1],['pp',100]]},
+  {id:'e_special',n:'英美特殊關係',branch:'pol',tier:'m',x:1,y:4,req:['e_cabinet'],ai:14,d:'與美國建立緊密的軍事與情報合作。',fx:[['fn','獲得 3 座軍工廠的美國援助',N=>{N.lend+=3}]]},
+  {id:'e_ansov',n:'英蘇協定',branch:'pol',tier:'s',x:2,y:4,req:['e_cabinet'],avail:E_SOVGER,ai:13,d:'德國進攻蘇聯後,英蘇共同對抗德國。',
+    fx:[['ws',.05],['fn','蘇聯獲得 2 座軍工廠的英國援助',N=>FX.lend(N,'SOV',2)]]},
+  {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,d:'拉攏蘇聯,組成對抗德國的聯盟。',
+    fx:[['fn','邀請蘇聯加入同盟國',N=>{if(alive('SOV')&&N.fac&&!atWar('SOV',N.tag)){if(N_('SOV').fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')}}]]},
+  // 工業
+  {id:'e_shadow',n:'影子工廠',branch:'ind',tier:'m',x:5,y:0,ai:2,d:'在平時建立可轉為軍用的影子工廠。',fx:[['build','mil',2]]},
+  {id:'e_ind',n:'帝國工業',branch:'ind',tier:'m',x:5,y:1,req:['e_shadow'],ai:4,d:'整合本土與帝國的工業。',fx:[['build','civ',2]]},
+  {id:'e_oil',n:'波斯石油',branch:'ind',tier:'m',x:4,y:2,req:['e_ind'],ai:10,d:'擴大中東的石油開採。',fx:[['spirit','eng_oil']]},
+  {id:'e_pref',n:'帝國特惠制',branch:'ind',tier:'m',x:5,y:2,req:['e_ind'],ai:11,d:'從帝國屬地優先取得原料。',fx:[['spirit','eng_pref']]},
+  {id:'e_arsenal',n:'戰時生產部',branch:'ind',tier:'l',x:6,y:2,req:['e_ind'],avail:CND.atWar(),ai:15,d:'把全國工業轉為戰時生產。',fx:[['build','mil',3]]},
+  {id:'e_tizard',n:'蒂澤德科研代表團',branch:'ind',tier:'s',x:5,y:3,avail:E_YEAR(1940),ai:16,d:'把英國的科技成果交給美國,換取工業支援。',fx:[['slot']]},
+  {id:'e_ultra',n:'超級機密',branch:'ind',tier:'m',x:5,y:4,req:['e_tizard'],ai:17,d:'布萊切利園破解敵方密碼。',fx:[['tech','crypto'],['fn','特工 +1',N=>FX.spy(N)]]},
+  // 軍事:先選主力
+  {id:'e_air',n:'空軍優先',branch:'mil',tier:'m',x:8,y:0,excl:['e_navy','e_army'],ai:5,d:'優先擴張戰鬥機部隊與雷達預警。',fx:[['spirit','eng_air_first'],['main','air']]},
+  {id:'e_navy',n:'海軍優先',branch:'mil',tier:'m',x:10,y:0,excl:['e_air','e_army'],hist:false,d:'優先擴大艦隊與護航。',fx:[['spirit','eng_navy_first'],['build','dock',2],['ships',{dd:4}],['main','navy']]},
+  {id:'e_army',n:'陸軍優先',branch:'mil',tier:'m',x:12,y:0,excl:['e_air','e_navy'],hist:false,d:'優先重建遠征陸軍。',fx:[['spirit','eng_army_first'],['main','army']]},
+  {id:'e_radar',n:'本土雷達網',branch:'mil',line:'air',tier:'m',x:7,y:1,req:['e_air'],ai:6,d:'沿海岸建立預警雷達鏈。',fx:[['tech','gci'],['rboost','air',.5]]},
+  {id:'e_fighter',n:'戰鬥機司令部',branch:'mil',line:'air',tier:'m',x:8,y:1,req:['e_air'],ai:7,d:'擴編戰鬥機部隊。',fx:[['stock','ftr',200]]},
+  {id:'e_bomber',n:'轟炸機司令部',branch:'mil',line:'air',tier:'m',x:7,y:2,req:['e_radar'],ai:18,d:'發展戰略轟炸。',fx:[['stock','bmb',100],['tech','sb1']]},
+  {id:'e_asw',n:'反潛戰',branch:'mil',line:'navy',tier:'m',x:10,y:1,req:['e_navy'],d:'發展聲納與反潛戰術。',fx:[['tech','asw1']]},
+  {id:'e_convoy',n:'護航體系',branch:'mil',line:'navy',tier:'m',x:10,y:2,req:['e_asw'],d:'建立大西洋護航體系。',fx:[['tech','convoy'],['rboost','nav',.5]]},
+  {id:'e_faa',n:'艦隊航空隊',branch:'mil',line:'navy',tier:'m',x:10,y:3,req:['e_convoy'],d:'發展航艦打擊。',fx:[['stock','nav',100],['tech','cvd1']]},
+  {id:'e_tank',n:'戰車研發',branch:'mil',line:'army',tier:'m',x:12,y:1,req:['e_army'],d:'研發新式戰車。',fx:[['rboost','arm',.5],['tech','arm1b']]},
+  {id:'e_commando',n:'突擊隊',branch:'mil',line:'army',tier:'m',x:12,y:2,req:['e_tank'],d:'組建特種部隊。',fx:[['tech','mtn1']]},
+  {id:'e_mulberry',n:'人工港',branch:'mil',line:'army',tier:'l',x:12,y:3,req:['e_commando'],avail:E_YEAR(1941),d:'預製的人工港讓登陸部隊不必先佔領港口。',fx:[['tech','lnd1']]},
+  // 外交 / 帝國
+  {id:'e_empire',n:'帝國防務會議',branch:'dip',tier:'s',x:15,y:0,ai:3.5,d:'協調帝國各地的防務。',fx:[['stab',.05],['mp',100]]},
+  {id:'e_dom',n:'自治領動員',branch:'dip',tier:'m',x:14,y:1,req:['e_empire'],ai:19,d:'動員加拿大、澳大利亞、紐西蘭與南非。',
+    fx:[['fn','加拿大、澳大利亞、紐西蘭、南非各獲得 2 個步兵師',N=>{for(const t of['CAN','AST','NZL','SAF'])if(alive(t))FX.div(N_(t),2)}],['decision','e_levy','解鎖決議「帝國徵兵」']]},
+  {id:'e_india',n:'印度軍擴編',branch:'dip',tier:'m',x:14,y:2,req:['e_dom'],ai:20,d:'擴編英屬印度軍。',fx:[['fn','英屬印度獲得 4 個步兵師',N=>{if(alive('RAJ'))FX.div(N_('RAJ'),4)}]]},
+  {id:'e_singapore',n:'新加坡戰略',branch:'dip',tier:'m',x:15,y:1,req:['e_empire'],ai:21,d:'把新加坡建成遠東的海軍要塞。',
+    fx:[['fn','新加坡與周邊省份要塞 +1,造船廠 +1',N=>{engFortAt(N,'新加坡',1);FX.build(N,'dock',1)}]]},
+  {id:'e_suez',n:'蘇伊士防務',branch:'dip',tier:'m',x:16,y:1,req:['e_empire'],ai:22,d:'保衛通往印度的帝國動脈。',
+    fx:[['fn','亞歷山大港與周邊省份要塞 +1',N=>engFortAt(N,'亞歷山大港',1)]]},
+];
+
+// ---------- 決議 ----------
+Object.assign(DECISIONS,{
+  e_levy:{n:'帝國徵兵',d:'向自治領與印度徵召新兵。',cat:'war',cost:40,cd:90,
+    fx:[['mp',80],['fn','自治領穩定度 −2%',N=>{for(const t of['CAN','AST','NZL','SAF','RAJ'])if(alive(t))FX.stab(N_(t),-.02)}]],
+    ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<N.mpm*4},
+});
+
+// ---------- 事件 ----------
+Object.assign(EVX,{
+  eng_churchill:{trig:()=>atWar('ENG','GER')&&(S.fired.weser||S.fired.gelb),lapse:()=>!alive('ENG')||(N_('ENG').focus&&N_('ENG').focus.done.includes('e_early'))},
+  eng_stand:{trig:()=>{const F=N_('FRA');return atWar('ENG','GER')&&(!alive('FRA')||(F&&surrenderInfo(F).capLost))},
+    lapse:()=>!alive('ENG')||atWar('SOV','GER')||atWar('USA','GER')},
+});
+EXP_EVENTS.push(
+  {id:'eng_churchill',cond:()=>alive('ENG'),run(){const E=N_('ENG');FX.lead(E,'邱吉爾','堅持到底');FX.ws(E,.1);notify('邱吉爾出任首相','挪威戰役失利,張伯倫內閣倒台,邱吉爾出任首相並組成聯合政府。')}},
+  {id:'eng_stand',cond:()=>alive('ENG'),run(){addSpirit(N_('ENG'),'eng_stand');log('歐洲大陸淪陷,英國孤軍奮戰。','big')}},
+);
