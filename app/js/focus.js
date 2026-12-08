@@ -347,7 +347,7 @@ const SCW_EVENTS=[
  {id:'vol_co',d:[1936,10,15],cond:()=>S.scw&&alive('SPA')&&atWar('NSP','SPA'),run(){if(alive('SOV')&&N_('SOV').ai)volunteers('SOV','SPA',2)}},
 ];
 // ---------- 和平會議 ----------
-function reviveNation(t,provs,over,ideo,fac){const N=makeNation(t);N.alive=true;N.war=[];N.guar=[];N.over=over||null;if(ideo)N.ideo=ideo;N.leader=over?'臨時政府':N.leader;N.ltr=null;N._m=null;
+function reviveNation(t,provs,over,ideo,fac){const N=makeNation(t);N.alive=true;N.war=[];N.guar=[];N.over=over||null;if(ideo)N.ideo=ideo;N.leader=over?'臨時政府':N.leader;N.ltr=null;N._m=null;if(over)N.p2rev=true;
   N.pp=N.pp||0;N.adv=[];N.lines=[];N.cons=[];N.train=[];N.ships=[];N.just=null;N.justDone=null;N.tpl=N.tpl||defaultTpls();N.trade=[];N.armies=[];N.wing={};N.focus=N.focus||{cur:null,prog:0,done:[]};initMorale(N);
   for(const i of provs){S.prov[i].o=t;S.prov[i].c=t}
   const ps=provs.slice().sort((a,b)=>PV[b]-PV[a]);N.capital=ps.includes(MAP.caps[t])?MAP.caps[t]:ps[0];

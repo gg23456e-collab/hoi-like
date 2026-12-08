@@ -11,7 +11,7 @@ Object.assign(SPIRIT_KEYS,{airOut:'飛機產出',nonAirOut:'其他生產線產�
   relocN:'搬遷工廠數',relocFast:'搬遷停工時間縮短',convoy:'運輸船隊受攻擊的損失',tension:'世界緊張度(每月)',lendGive:'租借給他國的裝備',dismiss:'將領被撤職的機率',sub:'潛艇攻擊',homeAir:'本土空域的戰鬥機',medNav:'地中海海域的海戰',bomb:'戰略轟炸效果',cas:'近接支援效果'});
 Object.assign(SPIRIT_BAD,{armCost:1,occRes:1,convoy:1,tension:1,dismiss:1});
 const AIR_EQ={ftr:1,bmb:1,cas:1,nav:1,trp:1};
-function p2On(N){return !!(S&&S.exp&&N&&PEOPLE2[N.tag])}
+function p2On(N){return !!(S&&S.exp&&N&&PEOPLE2[N.tag]&&!N.p2rev)}/* 戰敗後重建的臨時政府不用人物系統 */
 function p2St(N){return N.p2||(N.p2={gone:{},warn:{},lock:{},half:{},once:{},ld:{}})}
 function p2Adv(t){const D=PEOPLE2[t];return D&&D.adv||[]}
 function p2AdvById(t,id){return p2Adv(t).find(a=>a.id===id)}
