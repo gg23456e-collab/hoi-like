@@ -413,6 +413,16 @@ function battles(){S.battles=[];
   btFinish()}
 // 一個師一天只撤退一次(撤退進另一個正在交戰的省份時,不會在同一回合又被逼著撤回來)
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
+// 測試版:突圍。被包圍、沒有退路時,若兩格內有己方或盟軍的省份,可以嘗試穿過中間的敵方省份突圍。
+// 中間的敵軍兵力越多(相對於口袋裡的己方兵力)越難;成功時兵力 −50%、組織度歸零,失敗則被殲滅
+function breakout(d){const own=(S.at[d.p]||[]).filter(u=>!u.sea&&u.tag===d.tag).reduce((s,u)=>s+u.str,0)||d.str;
+  let best=null,bp=0;for(const q of NB[d.p]){if(q>=NL||!atWar(d.tag,S.prov[q].c))continue;
+    const r=NB[q].find(x=>x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x));if(r==null)continue;
+    const en=(S.at[q]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).reduce((s,u)=>s+u.str,0);const pr=Math.max(0,.8-.25*en/Math.max(.5,own));
+    if(pr>bp){bp=pr;best=[q,r]}}
+  if(!best||rh('bo',d.id,S.day)>=bp)return false;
+  const r=best[1];S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d);
+  (N_(d.tag).stat.brk=(N_(d.tag).stat.brk||0)+1);if(d.tag===S.player)log(`一個${UT(d).n}從${pname(best[0])}突圍,退到${pname(r)}(兵力折損一半)。`,'warn');return true}
 function advanceInto(E,us){let cap=false;
   for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E))continue;
     S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=0;u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
@@ -429,6 +439,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
     if(S.exp){const enemyAdj=x=>NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));let l=.08;if(opts.every(enemyAdj))l+=.07;if(again)l+=.1;d.str=Math.max(.05,d.str*(1-l))}
     S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;p2Retreated(d)}
   else if(p2Dunkirk(d)){}
+  else if(S.exp&&breakout(d)){}
   else{d.dead=true;p2UnitDead(d);S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player)log(`一個${UT(d).n}在${pname(d.p)}被包圍殲滅!`,'bad');else if(by===S.player)log(`我軍在${pname(d.p)}殲滅了${nm(d.tag)}的一個${TPL[d.type].n}。`,'good')}}
 function seaMoves(){const arr=[];for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
