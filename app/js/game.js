@@ -584,6 +584,4 @@ function logI(msg,kind){log(msg,kind,'intel')}
 // ---------- 存檔 ----------
 function serialize(){const o={...S};delete o.at;delete o.sup;delete o.air;delete o.zair;delete o.battles;delete o._navLog;
   o.nations={};for(const[k,N]of Object.entries(S.nations)){const n={...N};delete n._m;delete n._mv;o.nations[k]=n}return JSON.stringify(o)}
-function autosave(){try{localStorage.setItem('wf1936-save5',serialize())}catch(e){}}
-function loadSave(){try{const s=localStorage.getItem('wf1936-save5');if(!s)return false;const o=JSON.parse(s);if(o.v!==5)return false;S=o;applyTechReq();S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();computeSupply();rebuildIndex();computeAir();return true}catch(e){return false}}
-function hasSave(){try{return !!localStorage.getItem('wf1936-save5')}catch(e){return false}}
+// 存檔格、自動存檔、載入:見 save.js

@@ -1,0 +1,56 @@
+// 存檔:5 格手動 + 1 格自動,存在瀏覽器的 IndexedDB(容量比 localStorage 大很多)。
+// SAVE_FMT 是「存檔格式版本」,和遊戲版號分開:只有底層資料結構改變、舊檔讀不了時才調高。
+'use strict';
+const SAVE_FMT=5,SAVE_SLOTS=['m1','m2','m3','m4','m5'],SAVE_AUTO='auto';
+const SAVE_NOTE='目前為實驗版本,更新可能使舊存檔無法載入,或無法正確套用新規則。';
+let _sdb=null;
+function sdbOpen(){if(_sdb)return _sdb;_sdb=new Promise((ok,bad)=>{if(!window.indexedDB){bad(new Error('這個瀏覽器不支援 IndexedDB'));return}
+  const r=indexedDB.open('wf1936',1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(!db.objectStoreNames.contains('data'))db.createObjectStore('data')};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error||new Error('無法開啟存檔資料庫'));r.onblocked=()=>bad(new Error('存檔資料庫被其他分頁占用,請關掉其他分頁再試'))});
+  _sdb.catch(()=>{_sdb=null});return _sdb}
+// 一次交易:mode 'readonly' / 'readwrite';fn(meta,data) 回傳要等的結果
+async function sdbTx(mode,fn){const db=await sdbOpen();return new Promise((ok,bad)=>{const tx=db.transaction(['meta','data'],mode);let out;
+  try{out=fn(tx.objectStore('meta'),tx.objectStore('data'))}catch(e){bad(e);return}
+  tx.oncomplete=()=>ok(out instanceof IDBRequest?out.result:out);tx.onerror=()=>bad(tx.error||new Error('存檔失敗'));tx.onabort=()=>bad(tx.error||new Error('存檔被中止(可能是空間不足)'))})}
+const sdbGet=(store,k)=>sdbTx('readonly',(m,d)=>(store==='meta'?m:d).get(k));
+// 存檔的摘要:國家、遊戲日期、版號、模式、實際時間
+function saveMeta(name){return{name:name||'',tag:S.player,day:S.day,ver:typeof VERSION!=='undefined'?VERSION:'',exp:!!S.exp,fmt:SAVE_FMT,t:Date.now()}}
+// 寫入一格,寫完再讀回來比對長度,確定真的存進去
+async function saveTo(slot,name){const data=serialize();const meta=saveMeta(name);
+  await sdbTx('readwrite',(m,d)=>{d.put(data,slot);m.put(meta,slot)});
+  const back=await sdbGet('data',slot);if(typeof back!=='string'||back.length!==data.length)throw new Error('寫入後讀回的資料不一致');
+  return meta}
+async function saveList(){const out={};await sdbTx('readonly',m=>{for(const k of [SAVE_AUTO,...SAVE_SLOTS]){const r=m.get(k);r.onsuccess=()=>{if(r.result)out[k]=r.result}}});return out}
+async function saveDelete(slot){await sdbTx('readwrite',(m,d)=>{m.delete(slot);d.delete(slot)})}
+async function saveRename(slot,name){const meta=await sdbGet('meta',slot);if(!meta)return;meta.name=name;await sdbTx('readwrite',m=>{m.put(meta,slot)})}
+// 檢查能不能載入:格式不同就要重新開局
+function saveCompat(meta){if(!meta)return{ok:false,why:'這格是空的。'};if(meta.fmt!==SAVE_FMT)return{ok:false,why:'這份存檔的格式和目前版本不相容,需要重新開局。存檔會保留,不會被刪除。'};
+  const cur=typeof VERSION!=='undefined'?VERSION:'';return{ok:true,warn:meta.ver&&meta.ver!==cur?`這份存檔是 v${meta.ver} 存的,目前是 v${cur}。國策與規則照新版;如果出現異常,請重新開局。`:''}}
+// 載入:成功回傳 {ok:true,warn}
+async function loadFrom(slot){const meta=await sdbGet('meta',slot);const c=saveCompat(meta);if(!c.ok)return c;
+  const s=await sdbGet('data',slot);if(typeof s!=='string')return{ok:false,why:'讀不到存檔資料。'};
+  if(!applySaveText(s))return{ok:false,why:'存檔內容無法讀取,可能已損壞或需要重新開局。'};return c}
+function applySaveText(s){try{const o=JSON.parse(s);if(o.v!==SAVE_FMT)return false;S=o;applyTechReq();S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();computeSupply();rebuildIndex();computeAir();return true}catch(e){console.error(e);return false}}
+// 匯出成檔案
+async function saveExport(slot){const meta=await sdbGet('meta',slot);const data=await sdbGet('data',slot);if(!meta||typeof data!=='string')throw new Error('這格是空的');
+  const blob=new Blob([JSON.stringify({kind:'wf1936-save',meta,data})],{type:'application/json'});const a=document.createElement('a');
+  const dt=dateOf(meta.day);a.href=URL.createObjectURL(blob);a.download=`烽火大地1936_${(meta.name||nm(meta.tag)).replace(/[\\/:*?"<>|]/g,'_')}_${dt.y}-${dt.m}-${dt.d}_v${meta.ver}.json`;
+  document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+// 匯入檔案到某一格(先檢查內容,再寫入並讀回確認)
+async function saveImport(slot,text){let o;try{o=JSON.parse(text)}catch(e){throw new Error('不是這個遊戲的存檔檔案')}
+  if(!o||o.kind!=='wf1936-save'||!o.meta||typeof o.data!=='string')throw new Error('不是這個遊戲的存檔檔案');
+  const meta={...o.meta};await sdbTx('readwrite',(m,d)=>{d.put(o.data,slot);m.put(meta,slot)});
+  const back=await sdbGet('data',slot);if(typeof back!=='string'||back.length!==o.data.length)throw new Error('寫入後讀回的資料不一致');return meta}
+// 每 30 天的自動存檔(只寫自動存檔格)
+let _autoBusy=false;
+function autosave(){if(_autoBusy||!S||!S.player)return;_autoBusy=true;saveTo(SAVE_AUTO,'自動存檔').catch(e=>{console.error(e);if(typeof log==='function')log('自動存檔失敗:'+(e&&e.message||e),'warn')}).finally(()=>{_autoBusy=false})}
+// 舊版只有一格(localStorage),第一次開啟時搬到自動存檔格;確認寫入後才刪掉舊的
+async function saveMigrate(){let s=null;try{s=localStorage.getItem('wf1936-save5')}catch(e){}if(!s)return;
+  // 自動存檔格已經有東西時,放到第一個空的手動格;都滿了就先不搬(舊檔留在原處)
+  try{const L=await saveList();const slot=!L[SAVE_AUTO]?SAVE_AUTO:SAVE_SLOTS.find(k=>!L[k]);if(!slot)return;const o=JSON.parse(s);
+    const meta={name:'舊版存檔',tag:o.player,day:o.day,ver:'0.23.0 以前',exp:!!o.exp,fmt:o.v===SAVE_FMT?SAVE_FMT:-1,t:Date.now()};
+    await sdbTx('readwrite',(m,d)=>{d.put(s,slot);m.put(meta,slot)});const back=await sdbGet('data',slot);const bm=await sdbGet('meta',slot);
+    if(back===s&&bm&&bm.name===meta.name)localStorage.removeItem('wf1936-save5')}catch(e){console.error(e)}}
+async function hasAnySave(){try{return Object.keys(await saveList()).length>0}catch(e){return false}}
+// 請瀏覽器不要在空間不足時自動清掉存檔
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}

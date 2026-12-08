@@ -281,7 +281,7 @@ function buildChrome(){
   try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'{}')}catch(_){UI.ap={}}
   for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
   $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
-  $('saveb').onclick=()=>{if(!UI.started)return;autosave();toast('已存檔(存在這個瀏覽器中)。','good')};
+  $('saveb').onclick=()=>{if(!UI.started)return;showSaves()};
   $('helpb').onclick=showHelp;$('verb').textContent='v'+VERSION;$('verb').onclick=showChanges;{const sv=$('startver');if(sv)sv.textContent='版本 v'+VERSION+' · 右上角版號按鈕可查看更新內容';}
   $('reportb').onclick=()=>{if(UI.started)showReport()};
   $('pane').addEventListener('pointerdown',()=>UI.down=true);addEventListener('pointerup',()=>setTimeout(()=>UI.down=false,50));
@@ -743,12 +743,13 @@ function renderStart(){const el=$('start');if(UI.started){el.remove();return}
     <div class="kv"><span>軍工 / 民用 / 船塢</span><span>${T.cMil} / ${T.cCiv} / ${T.cDock}</span><span>師團</span><span>${S.units.filter(u=>u.tag===t).length}</span><span>人力</span><span>${fmt(T.mp)}k</span></div>
     <label class="small" style="display:block;margin-top:10px"><input type="checkbox" data-exp="1" ${UI.exp?'checked':''}> 新版國策與科技(測試中):國家精神取代國家特例,內容仍在開發</label>
     <div class="btns" style="margin-top:8px"><button class="pri" data-go="1">以${esc(nm(t))}開始${UI.exp?'(測試版)':''}</button></div></div>`:''}
-  ${hasSave()?'<div class="btns" style="margin-top:12px"><button data-load="1">繼續上次的存檔</button></div>':''}
+  <div id="loadbox" hidden><div class="btns" style="margin-top:12px"><button data-load="1">載入存檔</button></div><p class="small mut" style="margin:4px 0 0">${esc(SAVE_NOTE)}</p></div>
   <ul class="help"><li>左鍵拖曳移動地圖,滾輪縮放</li><li>點部隊標記選取,<span class="kbd">Shift</span>+拖曳框選</li><li>右鍵點省份:移動/進攻;右鍵點海域:艦隊移動</li><li><span class="kbd">空白鍵</span>暫停/繼續,<span class="kbd">1</span>–<span class="kbd">5</span>調整速度</li></ul>`;
   el.onclick=e=>{const p=e.target.closest('[data-pick]');if(p){UI.pick=p.dataset.pick;const c=N_(UI.pick).capital;UI.prov=c;centerOn(P[c].x,P[c].y,UI.k);renderStart();return}
     {const x=e.target.closest('[data-exp]');if(x){UI.exp=x.checked;renderStart();return}}
     if(e.target.closest('[data-go]'))startGame(UI.pick);
-    if(e.target.closest('[data-load]')){if(loadSave()){UI.started=true;afterStart()}else toast('讀取存檔失敗。','bad')}}}
+    if(e.target.closest('[data-load]'))showSaves()}
+  if(UI._hasSave==null){UI._hasSave=false;saveMigrate().then(hasAnySave).then(v=>{UI._hasSave=v;const b=$('loadbox');if(b)b.hidden=!v})}else{const b=$('loadbox');if(b)b.hidden=!UI._hasSave}}
 function startGame(t){newGame(t,{exp:!!UI.exp});UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
   setTimeout(()=>showEvent(null,`${nm(t)},1936 年`,`你是${N_(t).leader}領導下的${nm(t)}。遊戲目前暫停:先看看右側的生產、研究與外交分頁,準備好後按空白鍵或右上角的速度按鈕開始。歷史上的重大事件會依時間發生,輪到你決定時會跳出選項。第一次玩的話,建議先看新手教學。`,[['新手教學',()=>setTimeout(()=>showTut(0),50)],['直接開始',()=>{}]]),200);histTick()}
 function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
@@ -978,6 +979,49 @@ function p2GenStatus(g){if(g.hide){const X=p2G(g);const r=X&&X.rules&&X.rules.fi
 function p2GenHTML(g){const X=p2G(g);if(!X)return '';let h='';
   if(X.sp)h+=`<div class="small">專屬能力:${p2Col(X.sp,false)}</div>`;if(X.bad)h+=`<div class="small">缺點:${p2Col(X.bad,true)}</div>`;
   if(X.out)h+=`<div class="small" style="color:${P2R}">離開:${esc(X.out)}</div>`;return h}
-window.__ui={UI,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay,autoDefense,toastQ,renderSel,playerBuild,showHelp};
+// ---------- 存檔視窗 ----------
+function saveDesc(meta){if(!meta)return '<span class="mut">空的</span>';const tm=new Date(meta.t);const two=n=>String(n).padStart(2,'0');
+  const real=`${tm.getFullYear()}/${tm.getMonth()+1}/${tm.getDate()} ${two(tm.getHours())}:${two(tm.getMinutes())}`;
+  const c=saveCompat(meta);
+  return `${meta.tag&&NATION_DEF[meta.tag]?flagHTML(meta.tag,'s')+' ':''}<b>${esc(meta.name||nm(meta.tag))}</b><div class="small mut">${esc(nm(meta.tag))} · ${dstr(meta.day)} · v${esc(meta.ver)} · ${meta.exp?'新版(測試版)':'舊版'} · 存於 ${real}</div>`+
+    (!c.ok?`<div class="small" style="color:#ff8a7a">${esc(c.why)}</div>`:c.warn?`<div class="small" style="color:#e8c27a">版號不同:載入後國策與規則照目前版本</div>`:'')}
+function saveShort(meta){return `「${meta.name||nm(meta.tag)}」(${nm(meta.tag)},${dateOf(meta.day).y}/${dateOf(meta.day).m},v${meta.ver})`}
+async function showSaves(){const m=$('modal');let L;
+  try{L=await saveList()}catch(e){toast('無法開啟存檔:'+(e&&e.message||e),'bad');return}
+  const inGame=UI.started&&S&&S.player;const defName=inGame?`${nm(S.player)} ${dateOf(S.day).y}/${dateOf(S.day).m}`:'';
+  const row=(k)=>{const meta=L[k];const auto=k===SAVE_AUTO;const c=meta?saveCompat(meta):null;
+    return `<div class="row" style="align-items:flex-start"><span class="grow"><small class="mut">${auto?'自動存檔(每 30 天,只寫這一格)':'存檔 '+k.slice(1)}</small><div>${saveDesc(meta)}</div>
+      ${!auto&&inGame?`<div style="margin-top:4px"><input data-nm="${k}" value="${esc(meta?meta.name:defName)}" maxlength="30" style="width:14em" aria-label="存檔名稱"></div>`:''}</span>
+      <span style="display:flex;flex-direction:column;gap:4px;min-width:6.5em">
+        ${!auto&&inGame?`<button class="sm pri" data-sv="${k}">${meta?'覆蓋這格':'存到這格'}</button>`:''}
+        ${meta&&c.ok?`<button class="sm" data-ld="${k}">載入</button>`:''}
+        ${meta&&!auto&&inGame?`<button class="sm" data-rn="${k}">改名</button>`:''}
+        ${meta?`<button class="sm" data-ex="${k}">匯出檔案</button>`:''}
+        ${!auto?`<button class="sm" data-im="${k}">匯入檔案</button>`:''}
+        ${meta?`<button class="sm ghost" data-del="${k}">刪除</button>`:''}</span></div>`};
+  m.innerHTML=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">存檔</h2><button data-close="1">關閉</button></div>
+    <p class="small" style="color:#e8c27a">${esc(SAVE_NOTE)}</p><p class="small mut">存檔放在這台電腦的這個瀏覽器裡;清除網站資料或使用無痕視窗時會消失。想長期保留,請用「匯出檔案」另存一份。</p>
+    ${row(SAVE_AUTO)}${SAVE_SLOTS.map(row).join('')}<input type="file" id="saveimp" accept=".json,application/json" hidden></div>`;
+  m.hidden=false;UI.evOpen=true;
+  const close=()=>{m.hidden=true;UI.evOpen=false;m.onclick=null;if(UI.started){renderPane(true);renderTop()}};
+  const label=k=>k===SAVE_AUTO?'自動存檔':'存檔 '+k.slice(1);
+  m.onclick=async e=>{if(e.target.closest('[data-close]')||e.target===m){close();return}
+    const g=a=>{const b=e.target.closest('['+a+']');return b?b.getAttribute(a):null};let k;
+    try{
+      if((k=g('data-sv'))){const nmv=(m.querySelector(`[data-nm="${k}"]`)||{}).value||defName;
+        if(L[k]&&!confirm(`將取代${label(k)}的${saveShort(L[k])},確定嗎?`))return;
+        const meta=await saveTo(k,nmv.trim()||defName);toast(`已存到${label(k)}:${meta.name}(已確認寫入)。`,'good');showSaves()}
+      else if((k=g('data-ld'))){if(inGame&&!confirm(`載入${saveShort(L[k])}?目前這局沒存的進度會消失。`))return;
+        const r=await loadFrom(k);if(!r.ok){toast(r.why,'bad');return}close();UI.started=true;afterStart();toast('已載入存檔。','good');
+        if(r.warn)showEvent(null,'版本不同',r.warn+'\n\n'+SAVE_NOTE,[['了解',()=>{}]])}
+      else if((k=g('data-rn'))){const v=((m.querySelector(`[data-nm="${k}"]`)||{}).value||'').trim();if(!v){toast('請先輸入名稱。','warn');return}await saveRename(k,v);toast('已改名。','good');showSaves()}
+      else if((k=g('data-ex'))){await saveExport(k);toast('已匯出存檔檔案。','good')}
+      else if((k=g('data-del'))){if(!confirm(`刪除${label(k)}的${saveShort(L[k])}?刪除後無法復原。`))return;await saveDelete(k);toast('已刪除。','');showSaves()}
+      else if((k=g('data-im'))){const inp=$('saveimp');inp.value='';inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
+          try{const txt=await f.text();if(L[k]&&!confirm(`匯入的檔案將取代${label(k)}的${saveShort(L[k])},確定嗎?`))return;
+            const meta=await saveImport(k,txt);toast(`已匯入到${label(k)}:${meta.name||nm(meta.tag)}(已確認寫入)。`,'good');showSaves()}
+          catch(err){toast('匯入失敗:'+(err&&err.message||err),'bad')}};inp.click()}
+    }catch(err){console.error(err);toast('失敗:'+(err&&err.message||err),'bad')}}}
+window.__ui={UI,showSaves,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay,autoDefense,toastQ,renderSel,playerBuild,showHelp};
 boot();
 }
