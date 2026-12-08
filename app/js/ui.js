@@ -239,7 +239,7 @@ function leftClick(x,y,shift){
   for(const h of UI.battleHits||[]){if(Math.hypot(x-h.x,y-h.y)<=12){UI.prov=h.E;renderPinfo();UI.dirty=true;return}}
   for(const h of UI.fleetHits){if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){if(h.f.tag===S.player&&UI.started){UI.fleet=h.f;UI.units=[];renderSel();UI.dirty=true;return}}}
   const r=regionAt(x,y);
-  if(!UI.started){if(r>=0&&r<NL){UI.pick=S.prov[r].c;renderStart();UI.prov=r;UI.dirty=true}return}
+  if(!UI.started){if(r>=0&&r<NL){UI.pick=S.prov[r].c;renderStart();{const ch=document.querySelector('#start .chosen');if(ch)ch.scrollIntoView({block:'nearest',behavior:'smooth'})}UI.prov=r;UI.dirty=true}return}
   if(!shift){UI.units=[];UI.fleet=null}
   UI.prov=r<NL?r:-1;renderSel();renderPinfo();UI.dirty=true;
   if(r>=0&&(UI.tab==='air'||UI.mode==='air')){const z=r<NL?PAZ[r]:SAZ[r-NL];if(z>=0){UI.az=z;UI.tab='air';renderPane(true)}}
@@ -301,6 +301,15 @@ function markModes(){for(const b of $('modes').children)b.classList.toggle('on',
 function apLabel(){const on=UI.ap&&(UI.ap.focus||UI.ap.res);$('apb').textContent=on?'自動暫停:開':'自動暫停';$('apb').classList.toggle('ghost',!on)}
 function autoPauseHit(k,msg,modal){if(!UI.started||!UI.ap||!UI.ap[k])return;if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}if(!S.speed)return;setSpeed(0);toastQ(`自動暫停:${msg}`,'warn')}
 window.autoPauseHit=autoPauseHit;
+// 遊戲內確認視窗(取代瀏覽器原生 confirm):回傳 Promise<boolean>;開著時遊戲暫停推進
+function askYes(msg,yes='確定',no='取消'){if(window.__autoYes)return Promise.resolve(true);return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
+  const bg=document.createElement('div');bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
+  bg.innerHTML=`<div role="dialog" aria-modal="true" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.5)"><p style="margin:0 0 14px;line-height:1.6">${esc(msg)}</p><div class="btns" style="justify-content:flex-end"><button class="ghost" data-yn="0">${esc(no)}</button><button class="pri" data-yn="1">${esc(yes)}</button></div></div>`;
+  const done=v=>{UI.evOpen=prev;bg.remove();removeEventListener('keydown',kd,true);res(v)};
+  const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false)}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done(true)}else if(e.key===' ')e.stopPropagation()};
+  bg.onclick=e=>{const b=e.target.closest('[data-yn]');if(b)done(b.dataset.yn==='1');else if(e.target===bg)done(false)};
+  addEventListener('keydown',kd,true);document.body.appendChild(bg);bg.querySelector('[data-yn="1"]').focus()})}
+window.askYes=askYes;
 function setSpeed(s){if(S.over)return;S.speed=s;if(s)UI.lastSpd=s;for(const b of $('spd').children)b.classList.toggle('on',+b.dataset.s===s);pauseBadge()}
 // 暫停提示:手動暫停,或開著視窗(國策、科技樹、事件)時時間也不走
 function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen&&S&&S.speed;const key=!UI.started?'':!S.speed?'p':win?'w':'';
@@ -461,7 +470,7 @@ function paneAir(){const N=N_(S.player);
   h+='<h2>部署中的空域</h2>'+(mine.length?mine.map(([zz,w])=>`<div class="row" data-act="airzone" data-k="${zz}" style="cursor:pointer"><span class="grow"><b>${esc(AZ[zz].name)}</b><div class="small mut">${AIR_KEYS.filter(k=>w[k]>=1).map(k=>AIR_T[k].n+' '+Math.round(w[k])).join('、')}</div>${N.airAuto?airWhyTxt(N,zz):''}</span>${bar(supAt(S.player,+zz))}<span class="num small">${Math.round(supAt(S.player,+zz)*100)}%</span><button class="sm ghost" data-act="azloc" data-k="${zz}" title="把地圖移到這個空域">定位</button></div>`).join(''):'<p class="mut">沒有部署中的飛機。</p>');
   return h}
 // 自動部署選這個空域的理由(上次分配時的戰鬥與鄰近敵軍)
-function airWhyTxt(N,z){const w=N.airWhy&&N.airWhy[z];if(!w)return'';const a=[];if(w.bat)a.push(`${w.bat} 場戰鬥(${w.div} 個師交戰)`);if(w.en)a.push(`鄰近敵軍 ${w.en} 個師`);if(!a.length&&!w.own)a.push('只有盟軍在此作戰');return a.length?`<div class="small mut">選擇理由:${a.join('、')}</div>`:''}
+function airWhyTxt(N,z){const w=N.airWhy&&N.airWhy[z];if(!w)return'';const a=[];if(w.bat)a.push(`${w.bat} 場戰鬥(${w.div} 個師交戰)`);if(w.en)a.push(`鄰近敵軍 ${w.en} 個師`);if(!a.length&&w.home)a.push(`本土防空(這個空域裡有我國${w.cap?'首都、':''}工廠 ${w.fac} 座)`);if(!a.length&&!w.own)a.push('只有盟軍在此作戰');return a.length?`<div class="small mut">選擇理由:${a.join('、')}</div>`:''}
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
 function genLine(g){if(!g)return '<span class="mut">無</span>';return `<b>${esc(g.n)}</b> <span class="small" style="color:#e8c27a">${stars(g.sk)}</span>${g.tr.length?' <span class="small mut">'+g.tr.map(t=>GTRAIT[t].n).join('、')+'</span>':''}`}
 function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集團軍最多 ${ARMY_MAX} 個師,由一位將領指揮(能力每級 +3% 戰力,外加特長);元帥最多統領 ${MAR_MAX} 個集團軍(每級 +2%)。新訓練的師團會自動編入附近的集團軍;選取師團後按「駐守」可以讓它們留在原地,不被集團軍調走。</p>`;
@@ -635,7 +644,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){const n=fillIdleLines(N);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
     case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}break;
     case'selmore':UI.selMore=!UI.selMore;renderSel();break;
-    case'autodef':{if(!confirm('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?'))break;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');break}
+    case'autodef':{askYes('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?').then(ok=>{if(!ok)return;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');renderPane(true)});break}
     case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;for(const u of us)u.gar=false;const A=newArmy(N,us);A.keep=true;organize(N);toast(`已組成${A.n}。`,'good');break}
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;renderSel();break}
     case'agen':case'amar':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const mar=a==='amar';const cur=mar?A.mar:A.gen;
@@ -686,7 +695,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
     case'invite':{const t=UI.dipSel;if(aiAcceptInvite(t,N.fac))joinFaction(t,N.fac);else toast(`${nm(t)}拒絕加入。`,'warn');break}
     case'join':{const t=UI.dipSel;const T=N_(t);if(aiAcceptInvite(S.player,T.fac))joinFaction(S.player,T.fac);else toast(`${nm(t)}拒絕了你的申請。`,'warn');break}
-    case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;if(!confirm(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`))break;leaveFaction(S.player);log('你退出了陣營。');break}
+    case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;askYes(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`).then(ok=>{if(!ok)return;leaveFaction(S.player);log('你退出了陣營。');renderPane(true);UI.dirty=true});break}
     case'mkfac':{const key='P'+S.player;S.fac[key]={n:nm(S.player)+'同盟',leader:S.player,m:[S.player],c:NCOL(S.player)};N.fac=key;log(`你成立了${S.fac[key].n}。`,'big');break}
     case'pclose':UI.prov=-1;$('pinfo').hidden=true;UI.dirty=true;return;
     case'evopt':return;
@@ -785,7 +794,7 @@ function renderStart(){const el=$('start');if(UI.started){el.remove();return}
     <div class="btns" style="margin-top:8px"><button class="pri" data-go="1">以${esc(nm(t))}開始${UI.exp?'':'(舊版規則)'}</button></div></div>`:''}
   <div id="loadbox" hidden><div class="btns" style="margin-top:12px"><button data-load="1">載入存檔</button></div><p class="small mut" style="margin:4px 0 0">${esc(SAVE_NOTE)}</p></div>
   <ul class="help"><li>左鍵拖曳移動地圖,滾輪縮放</li><li>點部隊標記選取,<span class="kbd">Shift</span>+拖曳框選</li><li>右鍵點省份:移動/進攻;右鍵點海域:艦隊移動</li><li><span class="kbd">空白鍵</span>暫停/繼續,<span class="kbd">1</span>–<span class="kbd">5</span>調整速度</li></ul>`;
-  el.onclick=e=>{const p=e.target.closest('[data-pick]');if(p){UI.pick=p.dataset.pick;const c=N_(UI.pick).capital;UI.prov=c;centerOn(P[c].x,P[c].y,UI.k);renderStart();return}
+  el.onclick=e=>{const p=e.target.closest('[data-pick]');if(p){UI.pick=p.dataset.pick;const c=N_(UI.pick).capital;UI.prov=c;centerOn(P[c].x,P[c].y,UI.k);renderStart();const ch=el.querySelector('.chosen');if(ch)ch.scrollIntoView({block:'nearest',behavior:'smooth'});return}
     {const x=e.target.closest('[data-exp]');if(x){UI.exp=x.checked;renderStart();return}}
     if(e.target.closest('[data-go]'))startGame(UI.pick);
     if(e.target.closest('[data-load]'))showSaves()}
@@ -855,7 +864,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   treeHover(m,'f',id=>{const f=focusById(S.player,id);return f?f[5].flat():[]});
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){closeTree(m);return}
     if(treeDragged())return;const b=e.target.closest('[data-f]');if(!b)return;
-    if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);if(confirm(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`)){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus()}return}
+    if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);askYes(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`).then(ok=>{if(ok){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus()}});return}
     if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}}}
 
 // ---------- 戰爭報告 ----------
@@ -952,7 +961,7 @@ function showTree(){const N=N_(S.player);const m=$('modal');const years=[1936,19
   treeHover(m,'t',id=>TECH[id]?TECH[id].r:[]);
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){closeTree(m);return}
     if(treeDragged())return;const b=e.target.closest('[data-t]');if(!b)return;const id=b.dataset.t;
-    const ri=N.res.findIndex(r=>r.id===id);if(ri>=0){if(confirm(`取消研究「${TECH[id].n}」?目前的進度會保留,之後再研究會接著做。`)){cancelRes(N,ri);toast('已取消研究:'+TECH[id].n,'');showTree()}return}
+    const ri=N.res.findIndex(r=>r.id===id);if(ri>=0){askYes(`取消研究「${TECH[id].n}」?目前的進度會保留,之後再研究會接著做。`).then(ok=>{if(ok){cancelRes(N,ri);toast('已取消研究:'+TECH[id].n,'');showTree()}});return}
     if(techAvail(N,id)){if(N.res.length>=mods(N).slots){toast('研究槽已滿,請先取消一項研究。','warn');return}startRes(N,id);showTree()}}}
 // 研究:取消時進度保留在該科技上(N.resKeep),之後再研究會接著做
 function startRes(N,id){const kp=N.resKeep||{};N.res.push({id,prog:kp[id]||0});delete kp[id]}
@@ -1059,16 +1068,16 @@ async function showSaves(){const m=$('modal');let L;
     const g=a=>{const b=e.target.closest('['+a+']');return b?b.getAttribute(a):null};let k;
     try{
       if((k=g('data-sv'))){const nmv=(m.querySelector(`[data-nm="${k}"]`)||{}).value||defName;
-        if(L[k]&&!confirm(`將取代${label(k)}的${saveShort(L[k])},確定嗎?`))return;
+        if(L[k]&&!await askYes(`將取代${label(k)}的${saveShort(L[k])},確定嗎?`))return;
         const meta=await saveTo(k,nmv.trim()||defName);toast(`已存到${label(k)}:${meta.name}(已確認寫入)。`,'good');showSaves()}
-      else if((k=g('data-ld'))){if(inGame&&!confirm(`載入${saveShort(L[k])}?目前這局沒存的進度會消失。`))return;
+      else if((k=g('data-ld'))){if(inGame&&!await askYes(`載入${saveShort(L[k])}?目前這局沒存的進度會消失。`))return;
         const r=await loadFrom(k);if(!r.ok){toast(r.why,'bad');return}close();UI.started=true;afterStart();toast('已載入存檔。','good');
         if(r.warn)showEvent(null,'版本不同',r.warn+'\n\n'+SAVE_NOTE,[['了解',()=>{}]])}
       else if((k=g('data-rn'))){const v=((m.querySelector(`[data-nm="${k}"]`)||{}).value||'').trim();if(!v){toast('請先輸入名稱。','warn');return}await saveRename(k,v);toast('已改名。','good');showSaves()}
       else if((k=g('data-ex'))){await saveExport(k);toast('已匯出存檔檔案。','good')}
-      else if((k=g('data-del'))){if(!confirm(`刪除${label(k)}的${saveShort(L[k])}?刪除後無法復原。`))return;await saveDelete(k);toast('已刪除。','');showSaves()}
+      else if((k=g('data-del'))){if(!await askYes(`刪除${label(k)}的${saveShort(L[k])}?刪除後無法復原。`))return;await saveDelete(k);toast('已刪除。','');showSaves()}
       else if((k=g('data-im'))){const inp=$('saveimp');inp.value='';inp.onchange=async()=>{const f=inp.files&&inp.files[0];if(!f)return;
-          try{const txt=await f.text();if(L[k]&&!confirm(`匯入的檔案將取代${label(k)}的${saveShort(L[k])},確定嗎?`))return;
+          try{const txt=await f.text();if(L[k]&&!await askYes(`匯入的檔案將取代${label(k)}的${saveShort(L[k])},確定嗎?`))return;
             const meta=await saveImport(k,txt);toast(`已匯入到${label(k)}:${meta.name||nm(meta.tag)}(已確認寫入)。`,'good');showSaves()}
           catch(err){toast('匯入失敗:'+(err&&err.message||err),'bad')}};inp.click()}
     }catch(err){console.error(err);toast('失敗:'+(err&&err.message||err),'bad')}}}

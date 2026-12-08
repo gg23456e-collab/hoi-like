@@ -130,6 +130,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
     if(N.war.length&&atWar(tag,q.c)&&reach.has(z)&&supAt(tag,z)>=.4){const f=q.civ+q.mil+q.dock;if(f)ind[z]=(ind[z]||0)+f}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
   for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat)delete front[z]}
+  for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
   N.airWhy=why;
   if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
   const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0)r[k]=v;return r};
