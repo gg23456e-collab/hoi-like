@@ -7,14 +7,40 @@ function aiTick(N){aiTpl(N);
   aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
   aiHomeGuard(N);aiArmy(N);aiNavy(N);aiInvade(N);aiDiplo(N);
 }
-// 本土守備:交戰中的大國在首都與重要沿海省份保留守軍,避免本土被敵軍登陸後長驅直入
+// 本土守備:交戰中、陸軍 12 個師以上的電腦國家保留守軍(守軍不參與前線分配)
+// 島國(日本、英國等)的大國:照舊在首都與前 3 大沿海城市留守軍(本土另有依海軍強弱的守備)
+// 其他國家(縱深防守):約全軍 10%,守首都與離敵境 2~6 步(第二道防線)的勝利點 ≥3 城市,依勝利點分配、每城至少 1 個師;
+// 大國另外守前 3 大沿海城市(防登陸)。守軍所在城市變成前線後,守軍就地防守,不會被調走
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);
-  if(!N.war.length||!N.major||us.length<12){for(const u of us)u.hg=null;return}
+  if(!N.war.length||us.length<12||(isIsland(N)&&!N.major)){for(const u of us)u.hg=null;return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag)u.hg=null;
-  const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
-  const want=[];if(cores.includes(N.capital))want.push([N.capital,2]);
-  for(const p of cores.filter(i=>P[i].s.length&&i!==N.capital).sort((a,b)=>PV[b]-PV[a]).slice(0,3))want.push([p,1]);
+  const want=[];
+  if(isIsland(N)){const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
+    if(cores.includes(N.capital))want.push([N.capital,2]);
+    for(const p of cores.filter(i=>P[i].s.length&&i!==N.capital).sort((a,b)=>PV[b]-PV[a]).slice(0,3))want.push([p,1])}
+  else{let budget=Math.round(us.length*.1);
+    const front=[];for(let i=0;i<NL;i++)if(friendly(tag,i)&&hostileAdj(tag,i))front.push(i);
+    const dF=front.length?bfsHops(tag,front,y=>friendly(tag,y)):null;
+    const held=new Set();for(const u of us)if(u.hg!=null)held.add(u.hg);
+    const own=i=>P[i].tag===tag&&S.prov[i].c===tag;
+    const cand=new Set();
+    for(let i=0;i<NL;i++){if(!own(i)||PV[i]<3)continue;
+      if(held.has(i))cand.add(i);// 已經有守軍的城市(包括剛變成前線的)
+      else if(!hostileAdj(tag,i)&&dF&&dF[i]>=1&&dF[i]<=5)cand.add(i)}
+    if(N.major)for(let i=0;i<NL;i++)if(own(i)&&P[i].s.length&&!hostileAdj(tag,i)&&PV[i]>=3)cand.add(i);
+    const capOK=own(N.capital)&&(held.has(N.capital)||!hostileAdj(tag,N.capital));
+    if(capOK){want.push([N.capital,Math.min(2,budget)]);budget-=Math.min(2,budget);cand.delete(N.capital)}
+    // 沿海前 3 大(大國)只取前 3 個;其他照勝利點排序,預算不夠時取勝利點高的
+    let list=[...cand].sort((a,b)=>PV[b]-PV[a]);
+    if(N.major){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
+    list=list.slice(0,Math.max(0,budget));
+    if(list.length){const tv=list.reduce((a,i)=>a+PV[i],0);let left=budget-list.length;const n={};for(const i of list)n[i]=1;
+      for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
+      for(const i of list){if(used>=budget)break;n[i]++;used++}
+      for(const i of list)want.push([i,n[i]])}}
   const wantSet=new Set(want.map(w=>w[0]));for(const u of us)if(u.hg!=null&&!wantSet.has(u.hg))u.hg=null;
+  // 每城多出來的守軍釋放
+  for(const[p,n]of want){const h=us.filter(u=>u.hg===p);for(let k=n;k<h.length;k++)h[k].hg=null}
   for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;
     while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0];
       if(!c)break;c.hg=p;c.path=c.p===p?[]:(findPath(tag,c.p,p,c.type,true)||[]);have++}}
