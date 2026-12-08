@@ -37,7 +37,7 @@ function borderNations(N){const s=new Set();for(let i=0;i<NL;i++){if(S.prov[i].c
   return [...s].sort((x,y)=>(N_(y).cMil+N_(y).cCiv)-(N_(x).cMil+N_(x).cCiv))}
 function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)))F.push(i)}return F}
-function armyPlanTick(N,A){if(!A.front&&A.obj==null)return;const tag=N.tag;const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return;
+function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保留編制與將領,不執行前線與進攻計畫 */const tag=N.tag;const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return;
   if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
   else if(A.front&&A.front.tgt&&!(alive(A.front.tgt)&&atWar(tag,A.front.tgt))){A.front={tgt:null}}

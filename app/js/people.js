@@ -132,7 +132,7 @@ function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===
   const ids=new Set(N.armies.map(a=>a.id));
   const loose=mine.filter(u=>!u.gar&&(u.army==null||!ids.has(u.army)));/* 駐守的師團不編入集團軍 */
   for(const u of loose){let best=null,bd=1e9;
-    for(const A of N.armies){const us=armyUnits(N,A);if(us.length>=ARMY_MAX)continue;const c=us[0];if(!c){best=A;bd=0;break}const d=km(c.sea?c.sea.from:c.p,u.sea?u.sea.from:u.p);if(d<bd&&d<1500){bd=d;best=A}}
+    for(const A of N.armies){if(A.hold)continue;/* 固守的集團軍不收新兵 */const us=armyUnits(N,A);if(us.length>=ARMY_MAX)continue;const c=us[0];if(!c){best=A;bd=0;break}const d=km(c.sea?c.sea.from:c.p,u.sea?u.sea.from:u.p);if(d<bd&&d<1500){bd=d;best=A}}
     if(!best)best=newArmy(N,[]);u.army=best.id}
   // 將領:先把最好的將領給最大的集團軍
   const arms=N.armies.slice().sort((a,b)=>armyUnits(N,b).length-armyUnits(N,a).length);
