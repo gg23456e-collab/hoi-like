@@ -22,7 +22,10 @@ function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,m
   if(b.eng){def*=1.08}if(b.rec){atk*=1+.05*(N&&has(N,'armcar')?2:1)}
   const af=line?armor/line:0,mf=line?motor/line:0;
   return{n:T.n,atk:+atk.toFixed(1),def:+def.toFixed(1),w:Math.max(1,w),mp:+mp.toFixed(1),eq,ap,hard:+(af*.75).toFixed(2),cat:af>=.4?'arm':'inf',spd:af>=1/3?34:mf>=.75?30:22,days:Math.round(25+3*line+4*armor),line,af}}
-function tplStats(N,id){const T=tplOf(N,id);const v=JSON.stringify(T.b)+(has(N,'at2')?1:0)+(has(N,'armcar')?1:0);if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}return T._s}
+// 效能:範本的編成(T.b)不會原地修改(編輯與 AI 都換成新物件),先用物件本身比對,避免每次都轉成字串
+function tplStats(N,id){const T=tplOf(N,id);const a=has(N,'at2'),c=has(N,'armcar');if(T._s&&T._bRef===T.b&&T._a===a&&T._c===c)return T._s;
+  const v=JSON.stringify(T.b)+(a?1:0)+(c?1:0);if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
+  Object.defineProperty(T,'_bRef',{value:T.b,writable:true,configurable:true,enumerable:false});T._a=a;T._c=c;return T._s}
 // 單位目前的範本數據
 function UT(u){const N=N_(u.tag);if(!N)return TPL[u.type];if(u.tp==null||!(N.tpl&&N.tpl[u.tp]))u.tp=u.type;return tplStats(N,u.tp)}
 function tplInUse(N,id){return S.units.some(u=>u.tag===N.tag&&u.tp===id)||N.train.some(t=>t.t===id)}

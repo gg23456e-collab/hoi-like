@@ -10,7 +10,9 @@ function rh(...k){let s=(S&&S.seed||0)+'|'+k.join('|'),h1=0xdeadbeef,h2=0x41c6ce
   h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
   return((2097151&h2)*4294967296+(h1>>>0))/9007199254740992}
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-function dateOf(d){const t=new Date(DAY0+d*864e5);return{y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}}
+// 效能:記住最近一次換算的日子(每天會被呼叫上萬次);每次仍回傳新物件
+let DATE_C=null;
+function dateOf(d){let c=DATE_C;if(!c||c.k!==d){const t=new Date(DAY0+d*864e5);c=DATE_C={k:d,y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}}return{y:c.y,m:c.m,d:c.d}}
 function dstr(d){const t=dateOf(d);return`${t.y}年${t.m}月${t.d}日`}
 function dayOf(y,m,d){return Math.round((Date.UTC(y,m-1,d)-DAY0)/864e5)}
 function nm(tag){return NATION_DEF[tag]?NATION_DEF[tag][0]:tag}

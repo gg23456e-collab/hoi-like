@@ -98,7 +98,9 @@ function p2GenSpd(u){if(!S.exp)return 1;let v=1;for(const g of p2ArmyGens(u)){co
 function p2GenLoss(u){if(!S.exp)return 1;let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.loss)v*=X.loss}return v}
 function p2NoSup(u){if(!S.exp)return .55;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.nosup)return 1-.45*X.nosup}return .55}
 // 輔助判斷
-const p2Encircling=(att,E)=>{const dt=S.prov[E].c;return NB[E].filter(q=>q<NL&&friendly(dt,q)).length===0||new Set(S.units.filter(x=>x.att===E&&allied(x.tag,att)).map(x=>x.p)).size>=3};
+// 效能:不建立暫存陣列;找到 3 個不同的進攻省份就提早結束(結果與逐一篩選相同)
+const p2Encircling=(att,E)=>{const dt=S.prov[E].c;if(!NB[E].some(q=>q<NL&&friendly(dt,q)))return true;
+  let a=-1,b=-1;for(const x of S.units){if(x.att!==E||!allied(x.tag,att))continue;const q=x.p;if(q===a||q===b)continue;if(a<0)a=q;else if(b<0)b=q;else return true}return false};
 const p2Encircled=(u,E)=>NB[E].filter(q=>q<NL&&friendly(u.tag,q)).length===0||!inSupply(u);
 const p2Abroad=(u,E)=>P[E].tag!==u.tag&&!(u.tag==='CHI'&&['CHI','SHX','GXC','YUN','XSM','PRC'].includes(P[E].tag));
 const p2Island=E=>NB[E].filter(q=>q<NL).length===0;
