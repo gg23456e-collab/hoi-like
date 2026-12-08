@@ -707,7 +707,7 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   <span>戰力</span><span>攻 ${Math.round(b.ap)} : 守 ${Math.round(b.dp)}</span>
   <span>優勢</span><span style="${col}">${b.r>=1?'攻方':'守方'} ${(b.r>=1?b.r:1/b.r).toFixed(2)} 倍${me?(adv>1.1?'(我方佔優)':adv<.9?'(我方劣勢)':'(勢均力敵)'):''}</span>
   <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>
-  ${f.length?`<div class="small mut" style="margin-top:4px">${f.map(esc).join('<br>')}</div>`:''}${(()=>{const L=lastBattle(p,b.at);if(!L)return'';const r=L.r,c=b.r;const d=c-r;return `<div class="small" style="margin-top:4px;color:#e0c070">上次在此(${dateOf(L.d0).y}/${dateOf(L.d0).m}):攻防比 ${r} → 這次 ${c.toFixed(2)}(${d>=0?'+':''}${d.toFixed(2)})。上次${L.won?'攻下':'停頓原因:'+esc(L.why)}${L.f.length?';當時因素:'+L.f.map(esc).join('、'):''}</div>`})()}</div>`}
+  ${f.length?`<div class="small mut" style="margin-top:4px">${f.map(esc).join('<br>')}</div>`:''}${(()=>{const L=lastBattle(p,b.at);if(!L)return'';const r=L.r,c=b.r;const d=c-r;return `<div class="small" style="margin-top:4px;color:#e0c070">上次在此(${dateOf(L.d0).y}/${dateOf(L.d0).m}):攻防比 ${r} → 這次 ${c.toFixed(2)}(${d>=0?'+':''}${d.toFixed(2)})。上次${L.won?(L.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'停頓原因:'+esc(L.why)}${L.f.length?';當時因素:'+L.f.map(esc).join('、'):''}</div>`})()}</div>`}
 // 決議列表(實驗模式):可執行的亮起,不能執行的灰掉並寫原因
 function decisionsHTML(N){const L=decList(N);let h=`<h2>決議</h2><p class="small mut">花政治點數執行的動作;國策會解鎖更多決議。目前政治點數 ${Math.floor(N.pp||0)}。</p>`;
   if(!L.length)return h+'<p class="small mut">目前沒有可用的決議。</p>';

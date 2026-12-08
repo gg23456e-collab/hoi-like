@@ -379,7 +379,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
-  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻 ${nm(r.dt)} ${r.nD} 師,${r.won?'攻下':'失敗'}(${r.d1-r.d0} 天)。攻防比 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻 ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。攻防比 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
@@ -405,10 +405,17 @@ function battles(){S.battles=[];
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;
     for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
+    // 測試版:守軍全部撤走時,打贏的部隊(組織度 10% 以上)直接跟進佔領,不必再從原地走一趟(否則增援常常先到,打贏也拿不到地)
+    if(S.exp&&!(S.at[E]||[]).some(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag))))advanceInto(E,groups.get(E));
     for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
   btFinish()}
 // 一個師一天只撤退一次(撤退進另一個正在交戰的省份時,不會在同一回合又被逼著撤回來)
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
+function advanceInto(E,us){let cap=false;
+  for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.1||!NB[u.p].includes(E)||!canEnter(u.tag,E))continue;
+    S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=0;if(u.path[0]===E)u.path.shift();else u.path=[];
+    const c0=S.prov[E].c;capture(E,u.tag);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E)}}
+  return cap}
 function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;
   // 5 天內第二次撤退:斷了補給就殲滅;有補給也不能撤進正在被攻擊的省份(避免在兩個被圍的省份之間來回撤退)
   let atk=null;if(again){atk=new Set();for(const u of S.units)if(u.att!=null&&atWar(d.tag,u.tag))atk.add(u.att)}
