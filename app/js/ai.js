@@ -49,10 +49,14 @@ function enemyAtkPow(tag,x,q){const l=[];for(const u of S.at[x]||[])if(!u.sea&&a
 function enemyFrontPow(tag,p){const l=[];for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,p,false)]);return capPow(l,(WIDTH[PT[p]]||8)*13)}
 // 本土守備:島國(本土不和任何交戰國陸地相連)面對有海軍的敵人時,依敵我海軍強弱留 15%~40%;其他國家留 2 個師或 6%(取較少的)
 function navPowOf(pred){let s=0;for(const f of S.fleets)if(pred(f.tag))for(const k of SHIP_KEYS)s+=(f.ships[k]||0)*SHIPS[k].pow;return s}
-function homeGarrison(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let coast=false;
-  for(let i=0;i<NL;i++){if(home[i]<0)continue;if(P[i].s.length)coast=true;for(const q of NB[i])if(q<NL&&atWar(tag,S.prov[q].c))return Math.min(2,Math.floor(n*.06))}
+// 島國(本土和任何外國的陸地都不相連,例如日本、英國):敵軍登陸本土之後仍然是島國,不會因為本土省份被佔領就改判成大陸國家
+function isIsland(N){const tag=N.tag;if(N._isl!=null)return N._isl;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let isl=true;
+  for(let i=0;i<NL&&isl;i++){if(home[i]<0)continue;for(const q of NB[i])if(q<NL&&P[q].tag!==tag){isl=false;break}}
+  return N._isl=isl}
+function homeGarrison(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let coast=false;const isl=isIsland(N);
+  for(let i=0;i<NL;i++){if(home[i]<0)continue;if(P[i].s.length)coast=true;for(const q of NB[i])if(q<NL&&atWar(tag,S.prov[q].c)&&!(isl&&P[q].tag===tag))return Math.min(2,Math.floor(n*.06))}
   if(!coast)return Math.min(2,Math.floor(n*.06));
-  const en=navPowOf(t=>atWar(tag,t));if(en<=0)return Math.min(2,Math.floor(n*.06));
+  const en=navPowOf(t=>atWar(tag,t));if(en<=0)return isl?Math.ceil(n*.08):Math.min(2,Math.floor(n*.06));
   const r=en/Math.max(1,navPowOf(t=>t===tag||allied(tag,t)));const f=r<=.5?.15:r>=1?.4:.15+(r-.5)/.5*.25;return Math.ceil(n*f)}
 // 進攻準備:N.plan={t:目標國,d:開始日}。電腦把與目標接壤的省份當成前線,事先集結部隊(還沒開戰,不會進攻)
 function planTarget(N){const P0=N.plan;if(!P0)return null;if(!alive(P0.t)||atWar(N.tag,P0.t)||allied(N.tag,P0.t)){N.plan=null;return null}return P0.t}
@@ -106,6 +110,14 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4)continue;if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
           const isR=!!dO&&(dN[i]<0||dN[i]>4);if(isR&&rA>=rCap)continue;const k=km(u.p,i);const sc=dF[i]+(k>3000?100:0)+k/1e5;if(sc<cd){cd=sc;c=i;cR=isR}}
         if(c>=0&&orderSea(u,c)===true){moved++;totA++;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
+    // 島國本土增援:本土守軍低於需要時,從後方或威脅最小的前線抽調待命部隊,經海路運回本土港口
+    if(isIsland(N)&&homeN<garrison&&(N._islT||0)<=S.day){
+      const ports=[];for(let i=0;i<NL;i++)if(homeD[i]>=0&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i])ports.push(i);
+      if(ports.length){ports.sort((a,b)=>homeD[a]-homeD[b]||PV[b]-PV[a]);
+        const cand=mine.filter(u=>homeD[u.p]<0&&idle(u)&&P[u.p].s.length&&u.org>.5).sort((a,b)=>(threat[a.p]||0)-(threat[b.p]||0));
+        let k=Math.min(garrison-homeN,6),sent=0;
+        for(const u of cand){if(sent>=k)break;const dest=ports[sent%Math.min(3,ports.length)];if(orderSea(u,dest)===true){sent++;homeN++}}
+        N._islT=S.day+(sent?8:20)}}
     // 前線過剩調整(可跨戰區)
     let shifts=0;
     const deficit=()=>fr.filter(q=>desired[q]-assigned[q]>1).sort((x,y)=>(desired[y]-assigned[y])-(desired[x]-assigned[x]));
