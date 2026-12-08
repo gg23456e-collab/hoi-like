@@ -467,6 +467,8 @@ function seaMoves(){const arr=[];for(const u of S.units){if(!u.sea)continue;u.se
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
 // 測試版:佔領的城市要控制滿 90 天才成為補給中心;有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
 const SUP_HUB_DAYS=90;
+// 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 2 格(大軍在荒漠高原走不遠;所有國家一樣)
+const SUP_COST={desert:3,mountain:2};
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
   const d=new Int16Array(NL).fill(-1);const lv=[[]];
@@ -475,7 +477,7 @@ function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N
     if(held&&(PV[i]>=3||i===N_(q.c)?.capital)){d[i]=0;lv[0].push(i)}
     else if(navy&&P[i].s.length&&friendly(tag,i)){(lv[3]=lv[3]||[]).push(i)}});
   for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;
-      for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y))continue;(lv[k+1]=lv[k+1]||[]).push(y)}}}
+      for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y))continue;const kk=k+(S.exp?(SUP_COST[PT[y]]||1):1);(lv[kk]=lv[kk]||[]).push(y)}}}
   const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?d[i]+1:0;
   S.sup[tag]=s}}
 // 測試版:補給距離的戰力修正。離補給中心 3 格內不受影響,之後每格 −6%,最低 ×0.6(斷補給另外計算)
