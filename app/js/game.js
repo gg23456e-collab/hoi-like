@@ -254,7 +254,7 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
   v*=attack?m.allAtk:m.allDef;
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
-  if(!inSupply(u))v*=p2NoSup(u);
+  if(!inSupply(u))v*=p2NoSup(u);else v*=supMult(u);
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
   if((PT[E]==='mountain'||PT[E]==='hills')&&has(N,'mtn1'))v*=1.15;
   if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
@@ -358,6 +358,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
   if(b.nAall>b.nA)f.push(`攻方 ${b.nAall-b.nA} 師超出戰場寬度,沒有投入`);
   const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);
   const nsA=A.filter(u=>!inSupply(u)).length,nsD=D.filter(u=>!inSupply(u)).length;if(nsA)f.push(`攻方 ${nsA} 師缺補給(×0.55)`);if(nsD)f.push(`守方 ${nsD} 師缺補給(×0.55)`);
+  {const sa=avg(A.filter(inSupply),supMult),sd=avg(D.filter(inSupply),supMult);if(sa&&sa<.995)f.push(`補給線延伸:攻方 ×${sa.toFixed(2)}`);if(sd&&sd<.995)f.push(`補給線延伸:守方 ×${sd.toFixed(2)}`)}
   if(wxAtk(p)<1)f.push(`天氣:攻方 ×${wxAtk(p)}`);if(A.some(u=>isWinter(p,u.tag)))f.push('嚴冬:攻方 ×0.6');
   if(A.some(u=>navSup(u,p)))f.push('日本海軍支援:攻方日軍 +20%,組織度損失 −25%');if(D.some(u=>navSup(u,p)))f.push('日本海軍支援:守方日軍 +20%,組織度損失 −25%');
   return f}
@@ -453,11 +454,22 @@ function seaMoves(){const arr=[];for(const u of S.units){if(!u.sea)continue;u.se
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=.5}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
       else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回。`,'bad')}}
     else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}
+// 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
+// 測試版:佔領的城市要控制滿 90 天才成為補給中心;有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
+const SUP_HUB_DAYS=90;
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
-  const hubs=[];S.prov.forEach((q,i)=>{if((q.c===tag||allied(tag,q.c))&&(PV[i]>=3||i===N_(q.c)?.capital))hubs.push(i)});
-  const d=bfsHops(tag,hubs,y=>friendly(tag,y));const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?1:0;
-  // 敵方省份(正在進攻的位置不會在敵方省份)
+  const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
+  const d=new Int16Array(NL).fill(-1);const lv=[[]];
+  S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
+    const held=!S.exp||q.o===q.c||allied(q.c,q.o)||q.capD==null||S.day-q.capD>=SUP_HUB_DAYS;
+    if(held&&(PV[i]>=3||i===N_(q.c)?.capital)){d[i]=0;lv[0].push(i)}
+    else if(navy&&P[i].s.length&&friendly(tag,i)){(lv[3]=lv[3]||[]).push(i)}});
+  for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;
+      for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y))continue;(lv[k+1]=lv[k+1]||[]).push(y)}}}
+  const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?d[i]+1:0;
   S.sup[tag]=s}}
+// 測試版:補給距離的戰力修正。離補給中心 3 格內不受影響,之後每格 −6%,最低 ×0.6(斷補給另外計算)
+function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const d=s[u.p]-1;return Math.max(.6,1-.06*Math.max(0,d-3))}
 function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)continue;let ss=0;const zones=new Set();S.prov.forEach((q,i)=>{if(q.c===N.tag)for(const z of P[i].s)zones.add(z)});
   for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag))ss+=f.ships.ss*mods(N_(f.tag)).sub;
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
