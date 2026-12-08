@@ -259,7 +259,7 @@ function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)
 // ---------- 主迴圈 ----------
 let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
-  if(UI.started&&S.speed&&!UI.evOpen&&!S.over){acc+=dt*SPEEDS[S.speed];let n=0;while(acc>=1&&n<4){acc-=1;step();n++;UI.dirty=true}if(n)UI.tick=true}else acc=0;
+  if(UI.started&&S.speed&&!UI.evOpen&&!S.over){acc+=dt*SPEEDS[S.speed];let n=0;while(acc>=1&&n<4&&S.speed){acc-=1;step();n++;UI.dirty=true}if(n)UI.tick=true}else acc=0;
   pauseBadge();if(UI.dirty)draw();
   if(UI.tick&&now-UI.lastPane>600){UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down)renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
   requestAnimationFrame(loop)}
@@ -276,6 +276,10 @@ function buildChrome(){
   $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;UI.mode=b.dataset.m;UI.dirty=true;markModes();renderLegend()};markModes();
   $('spd').innerHTML=['❚❚','1','2','3','4','5'].map((s,i)=>`<button data-s="${i}" title="${i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
+  // 自動暫停(存在瀏覽器;預設關閉)
+  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'{}')}catch(_){UI.ap={}}
+  for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
+  $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
   $('saveb').onclick=()=>{if(!UI.started)return;autosave();toast('已存檔(存在這個瀏覽器中)。','good')};
   $('helpb').onclick=showHelp;$('verb').textContent='v'+VERSION;$('verb').onclick=showChanges;{const sv=$('startver');if(sv)sv.textContent='版本 v'+VERSION+' · 右上角版號按鈕可查看更新內容';}
   $('reportb').onclick=()=>{if(UI.started)showReport()};
@@ -285,6 +289,9 @@ function buildChrome(){
   $('pane').addEventListener('keydown',e=>{if(e.target.id!=='dipq'||e.key!=='Enter')return;const L=dipMatches(UI.dipQ);if(L[0]){UI.dipSel=L[0].tag;UI.dipQ='';e.target.blur();renderPane(true);const p=N_(L[0].tag).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}});$('pinfo').addEventListener('click',paneClick);$('selbar').addEventListener('click',paneClick);
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
+function apLabel(){const on=UI.ap&&(UI.ap.focus||UI.ap.res);$('apb').textContent=on?'自動暫停:開':'自動暫停';$('apb').classList.toggle('ghost',!on)}
+function autoPauseHit(k,msg){if(!UI.started||!UI.ap||!UI.ap[k]||!S.speed)return;setSpeed(0);toastQ(`自動暫停:${msg}`,'warn')}
+window.autoPauseHit=autoPauseHit;
 function setSpeed(s){if(S.over)return;S.speed=s;if(s)UI.lastSpd=s;for(const b of $('spd').children)b.classList.toggle('on',+b.dataset.s===s);pauseBadge()}
 // 暫停提示:手動暫停,或開著視窗(國策、科技樹、事件)時時間也不走
 function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen&&S&&S.speed;const key=!UI.started?'':!S.speed?'p':win?'w':'';
@@ -402,8 +409,8 @@ function slotsUsed(p){const q=S.prov[p];const N=N_(S.player);return q.civ+q.mil+
 function paneRes(){const N=N_(S.player);const m=mods(N);
   let h=`<h2>研究</h2><div class="btns"><button class="pri" data-act="tree">開啟科技樹</button></div>`;
   for(let i=0;i<m.slots;i++){const r=N.res[i];if(r){const c=techCost(N,r.id);h+=`<div class="row"><span class="grow"><b>${TECH[r.id].n}</b><div class="small mut">剩約 ${Math.ceil((c-r.prog)/m.res)} 天</div></span>${bar(r.prog/c)}<button class="sm ghost" data-act="rdel" data-i="${i}" aria-label="取消">✕</button></div>`}else h+=`<div class="row"><span class="grow mut">空的研究槽</span></div>`}
-  const av=TECHS.filter(t=>techAvail(N,t.id)).sort((a,b)=>a.y-b.y).slice(0,10);
-  h+='<h2>可研究</h2>'+av.map(t=>`<div class="row"><span class="grow"><b>${t.n}</b> <span class="tag">${t.y}</span><div class="small mut">${t.d}</div></span><span class="small mut num">${techCost(N,t.id)} 天</span><button class="sm" data-act="research" data-k="${t.id}" ${N.res.length>=m.slots?'disabled':''}>研究</button></div>`).join('');
+  const avAll=TECHS.filter(t=>techAvail(N,t.id)).sort((a,b)=>a.y-b.y);const av=UI.resAll?avAll:avAll.slice(0,10);
+  h+=`<h2>可研究</h2><p class="small mut">共 ${avAll.length} 項${avAll.length>10?(UI.resAll?',全部顯示':`,依年份顯示最早的 10 項`):''}。完整的分支與前置關係請看<a href="#" data-act="tree">科技樹</a>。${avAll.length>10?` <button class="sm ghost" data-act="resall">${UI.resAll?'只顯示 10 項':'顯示全部'}</button>`:''}</p>`+av.map(t=>`<div class="row"><span class="grow"><b>${t.n}</b> <span class="tag">${t.y}</span><div class="small mut">${t.d}</div></span><span class="small mut num">${techCost(N,t.id)} 天</span><button class="sm" data-act="research" data-k="${t.id}" ${N.res.length>=m.slots?'disabled':''}>研究</button></div>`).join('');
   return h}
 function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.player);
   const inf=us.filter(u=>u.type==='inf').length,arm=us.length-inf;
@@ -436,6 +443,8 @@ function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
 function genLine(g){if(!g)return '<span class="mut">無</span>';return `<b>${esc(g.n)}</b> <span class="small" style="color:#e8c27a">${stars(g.sk)}</span>${g.tr.length?' <span class="small mut">'+g.tr.map(t=>GTRAIT[t].n).join('、')+'</span>':''}`}
 function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集團軍最多 ${ARMY_MAX} 個師,由一位將領指揮(能力每級 +3% 戰力,外加特長);元帥最多統領 ${MAR_MAX} 個集團軍(每級 +2%)。新訓練的師團會自動編入附近的集團軍。</p>`;
   h+=`<div class="btns"><button class="sm pri" data-act="autodef" title="依照威脅,自動把集團軍分配到各條前線或邊境(已設定進攻目標的集團軍不變)">自動防禦</button></div>`;
+  {const nb=borderNations(N).filter(t=>!allied(N.tag,t));const pf=N.defPref||{};
+    if(nb.length)h+=`<details class="small"${UI.defOpen?' open':''}><summary data-act="defopen">自動防禦的方向(優先 / 排除)</summary><p class="mut">自動防禦依威脅分配:鄰國在邊界附近的兵力、是否正在對你製造戰爭藉口、是否與你的盟友交戰;附庸國與宗主國一起計算;和平的民主國家威脅較低。「優先」威脅 ×4,「排除」不布防。</p>`+nb.map(t=>{const v=pf[t]||'';const b=(k,l)=>`<button class="sm ${v===k?'pri':'ghost'}" data-act="defpref" data-k="${t}" data-v="${k}">${l}</button>`;return `<div class="row"><span class="grow">${flagHTML(t,'s')} ${esc(nm(t))}${OVERLORD[t]&&alive(OVERLORD[t])?` <span class="mut">(${esc(nm(OVERLORD[t]))}的附庸)</span>`:''}</span>${b('','一般')}${b('pri','優先')}${b('ex','排除')}</div>`}).join('')+'</details>'}
   if(UI.units.length)h+=`<div class="btns"><button class="sm pri" data-act="mkarmy">用選取的 ${UI.units.length} 個師團組成新集團軍</button></div>`;
   for(const A of N.armies||[]){const us=armyUnits(N,A);if(!us.length)continue;const g=S.gens[A.gen],M=A.mar&&S.gens[A.mar];
     h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(A.n)}</b> <span class="small mut">${us.length} 個師${us.some(u=>u.att!=null)?' · 進攻中':''}</span>${A.front?`<span class="tag">${A.front.border?esc(nm(A.front.tgt))+'邊境布防':A.front.tgt?'對'+esc(nm(A.front.tgt))+'前線':'全部前線'}</span>`:''}${A.obj!=null?`<span class="tag war">目標:${esc(pname(A.obj))}</span>`:''}
@@ -454,11 +463,17 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const cap=N.capital;const home=i=>S.prov[i].c===tag&&P[i].tag===tag&&(cap==null||km(i,cap)<1500);
   const bmap=only=>{const m={};for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||(only&&!home(i)))continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(c&&c!==tag&&alive(c)&&!allied(tag,c))(m[c]=m[c]||new Set()).add(i)}}return m};
   let bm=bmap(true);if(!Object.keys(bm).length)bm=bmap(false);
-  // 威脅:對方在邊界 600 公里內的師團數 + 全國師團數 ×0.3(大國、意識形態不同、正在對我製造藉口時加重)
-  const near=(t,set)=>{const L=[...set];let n=0;for(const u of S.units){if(u.tag!==t||u.sea)continue;for(const b of L)if(km(u.p,b)<600){n++;break}}return n};
-  let fr=Object.entries(bm).map(([t,set])=>{const T=N_(t);const war=atWar(tag,t);let w=near(t,set)+.3*S.units.filter(u=>u.tag===t).length+1;if(!war){w*=(T.major?1.5:1)*(T.ideo!==N.ideo?1.5:1);if(T.just&&T.just.tgt===tag)w*=3}return{tgt:t,border:!war,war,w}});
+  // 威脅:對方(含宗主國與其附庸)在邊界 600 公里內的師團數 + 全國師團數 ×0.1(最多 8);大國、意識形態不同、正在對我製造藉口、與我的盟友交戰時加重,和平的民主國家減輕;玩家可設定優先(×4)或排除
+  // 附庸國與宗主國合併計算(例如滿洲國 + 日本):兵力一起算,態度看宗主國
+  const head=t=>{const o=OVERLORD[t];return o&&alive(o)&&!allied(tag,o)?o:t};
+  const bloc=t=>{const h=head(t);return new Set([t,h,...Object.keys(OVERLORD).filter(k=>OVERLORD[k]===h&&alive(k))])};
+  const near=(t,set)=>{const L=[...set],B=bloc(t);let n=0;for(const u of S.units){if(!B.has(u.tag)||u.sea)continue;for(const b of L)if(km(u.p,b)<600){n++;break}}return n};
+  const pref=N.defPref||{};
+  let fr=Object.entries(bm).filter(([t])=>pref[t]!=='ex').map(([t,set])=>{const H=N_(head(t));const war=atWar(tag,t);let w=near(t,set)+Math.min(8,.1*S.units.filter(u=>bloc(t).has(u.tag)).length)+1;
+    if(!war){const hostile=(H.just&&H.just.tgt===tag)||H.war.some(e=>allied(tag,e));w*=(H.major?1.5:1)*(H.ideo!==N.ideo?1.5:1);if(H.just&&H.just.tgt===tag)w*=3;if(H.war.some(e=>allied(tag,e)))w*=2;if(H.ideo==='dem'&&!hostile)w*=.4}
+    const w0=w;if(pref[t]==='pri')w*=4;return{tgt:t,border:!war,war,w,w0}});
   if(N.war.length)fr=fr.filter(f=>f.war);
-  fr.sort((a,b)=>b.w-a.w);if(!N.war.length){const top=fr.length?fr[0].w:0;fr=fr.filter(x=>x.w>=top*.25&&x.w>1).slice(0,3)}
+  fr.sort((a,b)=>b.w-a.w);if(!N.war.length){const top=Math.max(0,...fr.map(x=>x.w0));fr=fr.filter(x=>x.w>=top*.25&&x.w>1).slice(0,3)}
   if(!fr.length)return{ok:false,msg:N.war.length?'沒有與交戰國陸地接壤的前線(可能需要經海路作戰),部隊維持原位。':'沒有接壤的潛在威脅,部隊維持原位。'};
   const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null);if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標的不會變動)。'};
   const ctr=A=>{const us=armyUnits(N,A).filter(u=>!u.sea);return us.length?us[0].p:N.capital};
@@ -535,7 +550,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
 function dipMatches(q){q=(q||'').trim().toLowerCase();if(!q)return [];return Object.values(S.nations).filter(n=>n.alive&&n.tag!==S.player&&(nm(n.tag).toLowerCase().includes(q)||n.tag.toLowerCase()===q)).sort((a,b)=>b.major-a.major||b.cMil+b.cCiv-a.cMil-a.cCiv).slice(0,10)}
 function dipSearchHTML(q){if(!(q||'').trim())return '';const L=dipMatches(q);if(!L.length)return '<p class="small mut">找不到符合的國家。</p>';
   return L.map(X=>`<div class="row" data-act="dipsel" data-k="${X.tag}" style="cursor:pointer">${flagHTML(X.tag,'s')}<span class="grow">${esc(nm(X.tag))}</span>${atWar(S.player,X.tag)?'<span class="tag war">交戰中</span>':allied(S.player,X.tag)?'<span class="tag ally">盟友</span>':''}</div>`).join('')}
-function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
+function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;if(b.tagName==='A')e.preventDefault();const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
   switch(a){
     case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;if(v>0&&lineFactories(N)>=availMil(N)){toast('沒有閒置的軍工廠。','warn');break}l.f=Math.max(0,l.f+v);if(!l.f)N.lines=N.lines.filter(x=>x!==l);break}
     case'addline':N.lines.push({eq:k,f:0,eff:.15});break;
@@ -549,6 +564,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'build':playerBuild(k);break;
     case'cdel':N.cons.splice(i,1);break;
     case'tree':showTree();break;
+    case'resall':UI.resAll=!UI.resAll;renderPane(true);break;
     case'research':if(N.res.length<mods(N).slots&&techAvail(N,k))startRes(N,k);break;
     case'rdel':cancelRes(N,i);break;
     case'train':N.train.push({t:k,days:tplStats(N,k).days,paid:false});break;
@@ -574,6 +590,8 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
     case'selfleet':{const f=S.fleets.find(x=>x.id===+k);if(f){UI.fleet=f;UI.units=[];centerOn(SEA(f.z).x,SEA(f.z).y,Math.max(UI.k,.9));renderSel()}break}
     case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
+    case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
+    case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
     case'autodef':{if(!confirm('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?'))break;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');break}
     case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;const A=newArmy(N,us);A.keep=true;organize(N);toast(`已組成${A.n}。`,'good');break}
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;if(UI.units[0]){const q=P[UI.units[0].p];centerOn(q.x,q.y,Math.max(UI.k,1))}renderSel();break}
@@ -724,7 +742,15 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
   m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}重新整理頁面可以再玩一次。`,[['確定',()=>{}]])};
-window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toast(msg,kind)};
+window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind)};
+// 同一批(同一次推進)產生的多則通知合併成一則,詳細內容仍在戰報
+function toastQ(msg,kind){UI.tq=UI.tq||[];UI.tq.push([msg,kind]);if(!UI.tqT)UI.tqT=setTimeout(flushToasts,0)}
+function flushToasts(){UI.tqT=null;const L=UI.tq||[];UI.tq=[];if(!L.length)return;if(L.length===1){toast(L[0][0],L[0][1]);return}
+  const rank={bad:4,warn:3,big:2,good:1};const k=L.reduce((a,[,x])=>(rank[x]||0)>(rank[a]||0)?x:a,'');
+  const t=document.createElement('div');t.className='toast '+k;const hd=document.createElement('b');hd.textContent=`${L.length} 則消息`;t.appendChild(hd);
+  for(const[m]of L.slice(0,6)){const d=document.createElement('div');d.textContent='・'+m;t.appendChild(d)}
+  if(L.length>6){const d=document.createElement('div');d.className='mut';d.textContent=`…另外 ${L.length-6} 則,請看戰報`;t.appendChild(d)}
+  const box=$('toasts');box.prepend(t);while(box.children.length>4)box.lastChild.remove();setTimeout(()=>t.remove(),7000)}
 // 產量顯示:每日不到 1 時改用「約每 X 天 1」
 function perDay(v){if(!(v>0))return '每日 0';if(v>=1)return '每日 '+v.toFixed(1);const d=1/v;return '約每 '+(d<10?d.toFixed(1):Math.round(d))+' 天 1'}
 function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.textContent=msg;const box=$('toasts');box.prepend(t);while(box.children.length>4)box.lastChild.remove();setTimeout(()=>t.remove(),4500)}
@@ -883,6 +909,6 @@ function treeZoomInit(m,k,g){const sc=m.querySelector('.tscroll');if(!sc||!g)ret
 // 拖曳後放開時不要觸發點擊
 function treeDragged(){return performance.now()-(UI.treeDrag||0)<250}
 // 測試用:讓自動化測試能操作介面(不影響遊戲)
-window.__ui={UI,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay};
+window.__ui={UI,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay,autoDefense,toastQ};
 boot();
 }

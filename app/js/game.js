@@ -186,7 +186,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
   N.train=N.train.filter(t=>!t.done);
   // 研究
-  for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player)log(`研究完成:${TECH[r.id].n}`,'good');if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
+  for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player){log(`研究完成:${TECH[r.id].n}`,'good');if(typeof autoPauseHit==='function')autoPauseHit('res',`「${TECH[r.id].n}」研究完成,研究槽空出`)}if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
   N.res=N.res.filter(r=>!r.done);
 }
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠

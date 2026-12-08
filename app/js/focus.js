@@ -303,7 +303,7 @@ function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=foc
 // 取消目前的國策:進度保留在該國策上,之後再選會接著做
 function cancelFocus(N){const F=N.focus;if(!F||!F.cur)return false;if(F.prog>0){F.saved=F.saved||{};F.saved[F.cur]=F.prog}F.cur=null;F.prog=0;return true}
 function focusDay(N){if(S.exp&&S.day%7===0&&N.focus)focusBypass(N);const F=N.focus;if(!F||!F.cur)return;F.prog+=Math.max(.2,1+(mods(N).focusSpd||0));const cf=focusById(N.tag,F.cur);if(F.prog>=(cf?focusDays(cf,N):FOCUS_DAYS)){const f=focusById(N.tag,F.cur);F.done.push(F.cur);F.cur=null;F.prog=0;
-    if(f){try{f[7](N)}catch(e){console.error(e)}if(N.tag===S.player)log(`國策完成:${f[1]}(${f[2]})`,'good')}}}
+    if(f){try{f[7](N)}catch(e){console.error(e)}if(N.tag===S.player){log(`國策完成:${f[1]}(${f[2]})`,'good');if(typeof autoPauseHit==='function')autoPauseHit('focus',`國策「${f[1]}」完成`)}}}}
 // AI 選國策的順序:新版國策可指定 ai 優先順序,否則由上往下
 function aiPri(f){const o=focusOpt(f);return o.ai!=null?o.ai:f[4]}
 function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const f=focusList(N.tag).filter(x=>!focusOpt(x).alt&&focusAvail(N,x)).sort((a,b)=>aiPri(a)-aiPri(b))[0];if(f)startFocus(N,f[0])}
