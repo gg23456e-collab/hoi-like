@@ -30,6 +30,7 @@ const SPIRITS={
   jap_rivalry:{n:'陸海軍對立',d:'陸軍與海軍爭奪資源,戰略各行其是。',m:{res:-.1,ppg:-.2}},
   blitz_off:{n:'閃擊攻勢',d:'集中裝甲與空軍,在開戰初期迅速突破敵軍防線(擁有「閃擊戰」精神的國家,對陸地接壤、陸軍 10 個師以上的國家宣戰時取得;再次取得時刷新天數,不疊加)。',m:{allAtk:.2,armAtk:.4}},
   surprised:{n:'遭到突襲',d:'在尚未動員時遭到攻擊,指揮與部署一片混亂。',m:{allDef:-.15,allAtk:-.15,org:-.2}},
+  jap_navsup:{n:'日本海軍支援',d:'海軍艦砲與陸戰隊支援上海一帶的登陸部隊(第二次上海事變登陸時取得)。',m:{},txt:'上海 300 公里內的沿海省份:日軍攻擊 +20%、防禦 +20%、戰鬥中的組織度損失 −25%'},
   ita_unready:{n:'準備不足',d:'軍隊的裝備與訓練跟不上野心。',m:{prodCap:-.05,org:-.1}},
 };
 // 開局精神(取代原本寫死在程式裡的國家特例)
@@ -63,7 +64,7 @@ function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.c
 // 與大國交戰的天數(取最長的一場)
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}
 // 效果說明文字
-function spiritEffectText(id,lv){const D=SPIRITS[id];if(!D)return '';return Object.entries(D.m).map(([k,v])=>{const x=v*(lv||1);
+function spiritEffectText(id,lv){const D=SPIRITS[id];if(!D)return '';if(D.txt)return D.txt;return Object.entries(D.m).map(([k,v])=>{const x=v*(lv||1);
   if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter'||k==='resPen')return x<0?`缺資源懲罰加重 ${Math.round(-x*100)}%`:`${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;if(k.startsWith('add_')||k==='lend')return `${SPIRIT_KEYS[k]} +${+x.toFixed(1)}`;
   if(k==='ppg')return `${SPIRIT_KEYS[k]} ${x>0?'+':''}${x.toFixed(1)}`;
   return `${SPIRIT_KEYS[k]||k} ${x>0?'+':''}${Math.round(x*100)}%`}).join(',')}

@@ -186,10 +186,11 @@ function jShanghaiLand(){const sh=provByCity('上海');if(sh<0)return 0;const J=
   // 全部同一天抵達(以最遠的為準),一起登陸
   const days=Math.max(0,...go.map(([u,r])=>Math.round(3+r.length*1.4+3)));
   for(const[u,route]of go){u.sea={dst,days,inv:true,danger:false,from:u.p,route,keepOrg:true};u.path=[];u.att=null}
+  if(go.length&&typeof addSpirit==='function')addSpirit(J,'jap_navsup',120+days);
   return go.length}
 EXP_EVENTS.push(
   {id:'shanghai',cond:()=>alive('JAP')&&alive('CHI')&&atWar('JAP','CHI'),run(){
-    ask('JAP','第二次上海事變','上海的日本海軍陸戰隊與中國軍隊爆發衝突。要動員後備師團登陸上海,開闢第二戰場嗎?(新動員 6 個步兵師,扣人力與裝備;另派最多 4 個不在前線的師;由海軍護航)',[
+    ask('JAP','第二次上海事變','上海的日本海軍陸戰隊與中國軍隊爆發衝突。要動員後備師團登陸上海,開闢第二戰場嗎?(新動員 6 個步兵師,扣人力與裝備;另派最多 4 個不在前線的師;由海軍護航。登陸後 120 天取得「日本海軍支援」:上海 300 公里內的沿海省份,日軍攻防 +20%、組織度損失 −25%)',[
       ['登陸上海',()=>{const n=jShanghaiLand();if(n)log(`第二次上海事變:日軍 ${n} 個師從海上登陸${pname(provByCity('上海'))}一帶,淞滬會戰爆發。`,'big');else log('第二次上海事變:日本沒有可以派出的部隊,登陸取消。','warn')}],
       ['就地解決',()=>{}]],0,'CHI')}},
   {id:'nomonhan',cond:()=>alive('JAP')&&alive('SOV')&&!atWar('JAP','SOV'),run(){const J=N_('JAP');

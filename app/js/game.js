@@ -244,6 +244,10 @@ function orderSea(u,dest){
   u.sea={dst:dest,days:Math.round(3+route.length*1.4+(inv?3:0)),inv,danger,from:u.p,route};u.path=[];u.att=null;return true}
 
 const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
+// 日本海軍支援(第二次上海事變登陸時取得的精神):上海 300 公里內的沿海省份,日軍攻防 +20%、戰鬥組織度損失 −25%
+let NAVSUP_P=null;
+function navSup(u,E){if(!S.exp||u.tag!=='JAP'||!P[E].s.length)return false;const J=N_('JAP');if(!J||!hasSpirit(J,'jap_navsup'))return false;
+  if(NAVSUP_P==null)NAVSUP_P=provByCity('上海');return NAVSUP_P>=0&&km(E,NAVSUP_P)<=300}
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org);
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
   v*=attack?m.allAtk:m.allDef;
@@ -254,6 +258,7 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
   if(attack)v*=wxAtk(E);if(u.type==='arm')v*=fuelMult(N);
   v*=genMod(u,E,attack);
+  if(navSup(u,E))v*=1.2;
   if(attack&&intelOn(u.tag,S.prov[E].c))v*=1.1;
   if(!S.exp&&attack&&S.blitz&&S.blitz[u.tag]>S.day)v*=u.type==='arm'?1.5:1.3;
   if(!S.exp&&S.surprise&&S.surprise[u.tag]>S.day)v*=.75;
@@ -352,6 +357,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
   const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);
   const nsA=A.filter(u=>!inSupply(u)).length,nsD=D.filter(u=>!inSupply(u)).length;if(nsA)f.push(`攻方 ${nsA} 師缺補給(×0.55)`);if(nsD)f.push(`守方 ${nsD} 師缺補給(×0.55)`);
   if(wxAtk(p)<1)f.push(`天氣:攻方 ×${wxAtk(p)}`);if(A.some(u=>isWinter(p,u.tag)))f.push('嚴冬:攻方 ×0.6');
+  if(A.some(u=>navSup(u,p)))f.push('日本海軍支援:攻方日軍 +20%,組織度損失 −25%');if(D.some(u=>navSup(u,p)))f.push('日本海軍支援:守方日軍 +20%,組織度損失 −25%');
   return f}
 // ---------- 戰鬥追蹤:戰鬥結束時留下摘要(S.btLog) ----------
 // 追蹤資料不存檔(含部隊參照);摘要是純資料,會存檔。只記錄玩家或盟友參與、持續 2 天以上的戰鬥
@@ -391,8 +397,8 @@ function battles(){S.battles=[];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
     btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
-    for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
-    for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
+    for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
+    for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
