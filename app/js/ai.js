@@ -221,19 +221,23 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
 function retakeHome(N,mine,stopped){const tag=N.tag;
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
     breach.sort((a,b)=>PV[b]-PV[a]+(b===N.capital)*99-(a===N.capital)*99);
-    const resp=new Set();let rb=0;
+    const resp=new Set();resp.none=[];let rb=0;
     for(const b of breach){if(rb>=6)break;if(stopped(b))continue;const ep=enemyPowerAt(tag,b);
       let fp=0;for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag)fp+=unitPow(u,b,true);
       for(const u of mine)if(u.path.length&&u.path[u.path.length-1]===b)fp+=unitPow(u,b,true);
       if(fp>ep*1.6+.5)continue;rb++;
       const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
       // 只從待命中的部隊挑選(不搶走已經在移動中的部隊,避免每天改派、來回走)
-      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4).sort((x,y)=>dB[x.p]-dB[y.p]);
-      let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
+      // 不抽主要前線的師:所在省份旁邊有敵方本來的領土(不是被佔的我方省份)就不調;只用後方與預備隊
+      const onFront=x=>NB[x].some(q=>q<NL&&S.prov[q].o!==tag&&atWar(tag,S.prov[q].c));
+      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4&&!onFront(u.p)).sort((x,y)=>dB[x.p]-dB[y.p]);
+      if(!cand.length){resp.none.push(b);continue}
+      // 按實際戰力扣除:每派一個師扣掉它的戰力,夠了就停(原本假設一個師戰力 3,實際約 15~25,會派出好幾倍的兵)
+      let need=ep*1.6+.5-fp;
       for(const u of cand){if(need<=0)break;let path=findPath(tag,u.p,b,u.type,false);
         // 測試版:援軍先在目標旁的己方省份集結,由下面的進攻規劃在兵力足夠時一起進攻(原本抵達就各自進攻,常常一個師打一整個軍)
-        if(path&&S.exp&&window.CAPT==='stage'){/* 預設關閉:24 局測試中讓中國幾乎不會被打倒(見修正紀錄 AG 組) */const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need--;continue}}
-        if(path&&path.length){u.path=path;resp.add(u);need--}}}
+        if(path&&S.exp&&window.CAPT==='stage'){/* 預設關閉:24 局測試中讓中國幾乎不會被打倒(見修正紀錄 AG 組) */const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need-=unitPow(u,b,true);continue}}
+        if(path&&path.length){u.path=path;resp.add(u);need-=unitPow(u,b,true)}}}
   return resp}
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
   const w={};let tw=0;

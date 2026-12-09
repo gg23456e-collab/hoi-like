@@ -356,9 +356,10 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
   const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped);
   // 旁邊已經有足夠兵力時,電腦是由自己的進攻規劃出手;玩家的集團軍沒有進攻目標不會打,所以這裡讓相鄰待命的師直接進攻(勝算夠才打)
   let nb=0;for(let b=0;b<NL&&nb<6;b++){const q=S.prov[b];if(q.o!==tag||!atWar(tag,q.c)||stopped(b))continue;if(mine.some(u=>u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))continue;
-    const us=[];for(const x of NB[b])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(mine.includes(u)&&!u.path.length&&u.att==null&&u.org>.55&&u.str>.4)us.push(u);if(!us.length)continue;
+    const us=[];for(const x of NB[b])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(mine.includes(u)&&!NB[x].some(y=>y<NL&&S.prov[y].o!==tag&&atWar(tag,S.prov[y].c))&&!u.path.length&&u.att==null&&u.org>.55&&u.str>.4)us.push(u);if(!us.length)continue;
     const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[b]]||8)*13;
     if(D.length&&widthPow(us,b,true,cap*1.5)<=widthPow(D,b,false,cap)*1.2)continue;nb++;for(const u of us){u.path=[b];u.rd=null;resp.add(u)}}
+  N._rtN=N._rtN||{};for(const b of resp.none||[])if(!(N._rtN[b]>S.day)){N._rtN[b]=S.day+30;log(`自動收復本土:${pname(b)}附近沒有可調動的部隊(前線的師不會被抽走),請自行決定是否調兵。`,'warn')}
   const sent=[...resp].filter(u=>!before.get(u)&&u.path.length);if(sent.length){const ps=[...new Set(sent.map(u=>u.path[u.path.length-1]))];log(`自動收復本土:派 ${sent.length} 個師前往${ps.map(pname).join('、')}。`)}}
 function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
