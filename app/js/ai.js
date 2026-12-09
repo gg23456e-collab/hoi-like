@@ -341,7 +341,7 @@ const EVENTS=[
  {id:'guarPOL',d:[1939,3,31],cond:()=>alive('POL'),run(){for(const t of['ENG','FRA'])if(alive(t)&&!N_(t).guar.includes('POL')&&!allied(t,'POL'))ask(t,'保證波蘭獨立','德國的擴張威脅到波蘭。要保證波蘭的獨立嗎?(德國若進攻波蘭,你會自動參戰)',[['提供保證',()=>{N_(t).guar.push('POL');log(`${nm(t)}保證波蘭的獨立。`,'big')}],['不要',()=>{}]],0)}},
  {id:'albania',d:[1939,4,7],cond:()=>alive('ITA')&&alive('ALB')&&!atWar('ITA','ALB'),run(){
    ask('ITA','入侵阿爾巴尼亞','義大利可以出兵阿爾巴尼亞。要行動嗎?',[['出兵',()=>ask('ALB','義大利的最後通牒','義大利要求接管阿爾巴尼亞。',[['屈服',()=>annex('ITA','ALB','義大利吞併了阿爾巴尼亞。')],['抵抗',()=>declareWar('ITA','ALB')]],0)],['不要',()=>{}]],0)}},
- {id:'pact',d:[1939,8,23],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV'),run(){
+ {id:'pact',d:[1939,8,23],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!allied('SOV','ENG')&&!allied('SOV','FRA'),run(){
    const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};
    if(!N_('GER').ai)ask('GER','德蘇互不侵犯條約','與蘇聯簽訂互不侵犯條約並劃分東歐勢力範圍?',[['簽署',()=>{if(!N_('SOV').ai)ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐。',[['簽署',go],['拒絕',()=>{}]],0);else go()}],['不要',()=>{}]],0);
    else ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>{}]],0)}},

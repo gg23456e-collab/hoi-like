@@ -136,6 +136,8 @@ Object.assign(EVX,{
   guarPOL:{early:[1939,1,1],trig:mo=>!alive('CZE')||atWar('GER','CZE')||mo>=6,lapse:()=>!alive('POL')},
   pact:{early:[1939,3,1],byFocus:true,trig:()=>gHist(1939,8,23),run(){
     const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};
+    // 蘇聯已經和英國或法國同陣營(例如英國的「大同盟」):不會和德國瓜分東歐
+    if(allied('SOV','ENG')||allied('SOV','FRA')){log('蘇聯已加入對抗德國的同盟,拒絕了德國的互不侵犯提議。','big');return}
     // 完成「莫洛托夫外交」的蘇聯一定簽署
     if(N_('SOV').molotov){go();return}
     ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>log('蘇聯拒絕了德國的提議。','big')]],0,'GER')}},
