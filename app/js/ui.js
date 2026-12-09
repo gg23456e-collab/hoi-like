@@ -275,11 +275,12 @@ function markManual(us){const N=N_(S.player);for(const u of us){if(u.tag!==S.pla
 function orderFeedback(us,r,res){if(!res.ok)return;
   if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||allied(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c)toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師(超出時全省部隊的組織度恢復變慢)。`,'warn')}
   const sea=us.filter(u=>u.sea&&u.sea.dst===r),land=res.ok-sea.length,enemy=atWar(S.player,S.prov[r].c);
+  const wr=[];
   let m=`${res.ok} 個師團${enemy?'進攻':'前往'}${pname(r)}`;
-  if(sea.length){const d=Math.max(...sea.map(u=>u.sea.days));m+=sea.length===res.ok?`,經海路${sea[0].sea.inv?'登陸':'運輸'},約 ${d} 天`:`(其中 ${sea.length} 個經海路,約 ${d} 天)`;if(sea.some(u=>u.sea.danger))m+='。注意:航線經過敵方控制的海域'}
+  if(sea.length){const d=Math.max(...sea.map(u=>u.sea.days));m+=sea.length===res.ok?`,經海路${sea[0].sea.inv?'登陸':'運輸'},約 ${d} 天`:`(其中 ${sea.length} 個經海路,約 ${d} 天)`;if(sea.some(u=>u.sea.danger))m+='。注意:航線經過敵方控制的海域';
+    if(sea.some(u=>u.sea.inv)&&enemy){const v=invPow(S.player,sea.filter(u=>u.sea.inv),r);if(v.nD){const x=v.ap/Math.max(1,v.dp*.8);wr.push(`登陸預估:登陸戰力 ${Math.round(v.ap)}(登陸時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。登陸戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:登陸失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。航行途中被敵艦攻擊還會再損失兵力。`)}else wr.push(`登陸預估:${pname(r)}目前沒有守軍,抵達時沒有守軍就直接登陸成功。`)}}
   else if(land){const L=us.filter(u=>!u.sea).map(u=>u.path.length);const mx=Math.max(0,...L);if(mx)m+=`,最遠的需走 ${mx} 個省份`}
   // 多批部隊抵達時間不同:先到的會單獨開打
-  const wr=[];
   if(enemy){const eta=u=>{if(u.sea&&u.sea.dst===r)return u.sea.days;let d=0,a=u.p;for(const b of u.path){if(b===r)break;d+=travelDays(a,b,u.type,UT(u).spd)-(a===u.p?u.prog||0:0);a=b}return Math.max(0,Math.round(d))};
     const all=S.units.filter(u=>u.tag===S.player&&(u.sea?u.sea.dst===r:(u.att===r||u.path.includes(r)||NB[u.p].includes(r)&&us.includes(u))));
     if(all.length>1){const L=all.map(eta).sort((a,b)=>a-b);const first=L[0],late=L.filter(x=>x-first>=3);if(late.length){const nF=L.length-late.length;

@@ -613,6 +613,8 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
 function flushAnnih(){if(!S.annQ)return;for(const q of Object.values(S.annQ)){const tot=Object.values(q.n).reduce((a,b)=>a+b,0);const det=Object.entries(q.n).map(([k,v])=>v>1?`${k} ×${v}`:k).join('、');
     if(q.mine)log(tot===1?`一個${det}在${pname(q.p)}被包圍殲滅!`:`${tot} 個師在${pname(q.p)}被包圍殲滅!(${det})`,'bad');
     else log(tot===1?`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
+// 登陸的攻守戰力(抵達時結算和下令時預估共用):登陸戰力要超過守軍防禦的 0.8 倍才能成功
+function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false);return{ap,dp,nD:D.length}}
 function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once.has(k))return;once.add(k);log(t,c)};for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
   const cf=Math.max(0,1+(mods(N_(u.tag)).convoy||0));
   if(convoyOld()){if(u.sea.danger){u.str*=1-.25*cf;if(u.tag===S.player)lg('hit'+u.sea.dst,'運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}arr.push(u);continue}
@@ -628,7 +630,7 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
   for(const us of grp.values()){const u0=us[0],dst=u0.sea.dst,tag=u0.tag;const inv=us.some(u=>u.sea.inv),para=us.some(u=>u.sea.para),keep=us.every(u=>u.sea.keepOrg);for(const u of us)u.sea=null;
     if(!canEnter(tag,dst))continue;
     const D=hostileUnits(tag,dst);
-    if(D.length){let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false);
+    if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=.5}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
       else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
     else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}
