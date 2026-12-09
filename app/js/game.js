@@ -533,10 +533,10 @@ function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='nob
   let k=0;for(let i=0;i<NL;i++){if(comp[i]>=0||!friendly(tag,i))continue;let ok=false,hc=false;const st=[i];comp[i]=k;
     while(st.length){const x=st.pop();if(caps.has(x))hc=true;if(!ok&&(caps.has(x)||P[x].s.length&&P[x].s.some(safe)))ok=true;for(const y of NB[x]){if(y>=NL||comp[y]>=0||!friendly(tag,y))continue;comp[y]=k;st.push(y)}}
     capC[k]=hc;okC[k++]=ok}
-  // 離本土(含本國或盟國首都的那幾塊;靠制海權補給的海外領土不算)陸路 4 個省份以內的孤立領土,視為被包圍的口袋而不是海外領土:照舊由口袋裡的城市補給
+  // 離本土(含本國或盟國首都的那幾塊;靠制海權補給的海外領土不算)陸路 6 個省份以內的孤立領土,視為被包圍的口袋而不是海外領土:照舊由口袋裡的城市補給
   // (只有真正遠離本土的海外領土,例如義屬東非,才要靠制海權)
   {const dist=new Int8Array(NL).fill(-1);let q=[];for(let i=0;i<NL;i++)if(comp[i]>=0&&capC[comp[i]]){dist[i]=0;q.push(i)}
-    for(let d=1;d<=4&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0&&!okC[comp[y]])okC[comp[y]]=true}q=nq}}
+    for(let d=1;d<=6&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0&&!okC[comp[y]])okC[comp[y]]=true}q=nq}}
   const r=new Uint8Array(NL);for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
