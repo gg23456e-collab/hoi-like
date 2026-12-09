@@ -31,7 +31,8 @@ const J_CHI_WAR=CND.atWarWith('CHI');
 const jWarDays=t=>{const st=S.warStart[['JAP',t].sort().join('-')];return atWar('JAP',t)&&st!=null?S.day-st:-1};
 // 日本(與盟友)佔領的中國各派省份
 const jChinaOcc=()=>{let n=0;for(let i=0;i<NL;i++)if(CHN_SET.has(S.prov[i].o)&&!CHN_SET.has(S.prov[i].c)&&(S.prov[i].c==='JAP'||allied('JAP',S.prov[i].c)))n++;return n};
-const J_EMB={f:()=>embargoed('USA','JAP'),t:'遭到美國石油禁運'};
+// 理由是缺石油,不是禁運本身:禁運、封鎖、油田被佔都算(石油供應不到需求的一半)
+const J_EMB={f:N=>embargoed('USA','JAP')||!!(N&&N.rr&&N.rr.oil<.5),t:'遭到美國石油禁運,或石油供應不到需求的一半'};
 const J_FRA_DOWN={f:()=>!alive('FRA')||alive('VIC'),t:'德國戰勝法國'};
 const J_TAISEI={f:N=>jWarDays('CHI')>=1095||J_FRA_DOWN.f(N),t:'與中國交戰滿 3 年,或德國戰勝法國',v:()=>`與中國交戰 ${jWarDays('CHI')} 天`};
 const jCtrl=city=>{const p=provByCity(city);return p>=0&&(S.prov[p].c==='JAP'||allied('JAP',S.prov[p].c))};

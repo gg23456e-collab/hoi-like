@@ -37,11 +37,11 @@ const CND={
   tech:id=>({f:N=>has(N,id),t:`完成研究「${TECH[id]?TECH[id].n:id}」`}),
   // 組合
   not:c=>({f:N=>!c.f(N),t:`不是:${c.t}`}),
-  all:(...cs)=>({f:N=>cs.every(c=>c.f(N)),t:cs.map(c=>c.t).join(',且'),cs,j:',且'}),
-  any:(...cs)=>({f:N=>cs.some(c=>c.f(N)),t:cs.map(c=>c.t).join(',或'),cs,j:',或'}),
+  all:(...cs)=>({f:N=>cs.every(c=>c.f(N)),t:cs.map(c=>c.cs&&c.j!==',且'?`(${c.t})`:c.t).join(',且'),cs,j:',且'}),/* 「或」與「且」混用時加括號,讀得出先後 */
+  any:(...cs)=>({f:N=>cs.some(c=>c.f(N)),t:cs.map(c=>c.cs&&c.j!==',或'?`(${c.t})`:c.t).join(',或'),cs,j:',或'}),
 };
 // 條件說明加上目前的值,例如「與大國交戰滿 180 天(目前 120 天)」;已達成的不加
-function condText(c,N){if(!c)return '';try{if(c.cs)return c.cs.map(x=>condText(x,N)).join(c.j);if(c.v&&N&&!c.f(N))return `${c.t}(目前 ${c.v(N)})`}catch(e){}return c.t}
+function condText(c,N){if(!c)return '';try{if(c.cs)return c.cs.map(x=>x.cs&&x.j!==c.j?`(${condText(x,N)})`:condText(x,N)).join(c.j);if(c.v&&N&&!c.f(N))return `${c.t}(目前 ${c.v(N)})`}catch(e){}return c.t}
 function condOK(c,N){try{return !c||c.f(N)}catch(e){console.error(e);return false}}
 
 // ---------- 戰況紀錄 ----------

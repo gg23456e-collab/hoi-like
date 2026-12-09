@@ -45,9 +45,9 @@ const C_INTEG={f:N=>(N.integrated||0)>=2,t:'已整編 2 個以上的地方軍'};
 const chiCoastProv=N=>{const L=[];for(let i=0;i<NL;i++)if(P[i].tag==='CHI'&&P[i].s.length)L.push(i);return L};
 const C_INLAND={f:N=>{if(!(N.focus&&N.focus.done.includes('chi_coast')))return true;const lost=chiCoastProv(N).filter(i=>S.prov[i].c!==N.tag&&!allied(N.tag,S.prov[i].c)).length;return lost>=3||cWarDays(N.tag,'JAP')>=365},
   t:'若已選「沿海工業區」:沿海失去 3 個省份以上,或與日本交戰滿 365 天'};
-const C_COAST={f:N=>{if(!(N.focus&&N.focus.done.includes('chi_inland')))return true;if(atWar(N.tag,'JAP'))return false;
-  const cs=chiCoastProv(N);for(let i=0;i<NL;i++){if(!atWar(N.tag,S.prov[i].c))continue;for(const c of cs)if(km(i,c)<500)return false}return true},
-  t:'若已選「大後方建設」:沒有與日本交戰,且沿海 500 公里內沒有敵軍'};
+// 先選了大後方:沿海安全了才在沿海建設。以前是「沒有與日本交戰,且沿海 500 公里內沒有敵軍」,日本佔著朝鮮滿洲,開戰後永遠達不到
+const C_COAST={f:N=>{if(!(N.focus&&N.focus.done.includes('chi_inland')))return true;if(chiCoastProv(N).some(i=>S.prov[i].c!==N.tag&&!allied(N.tag,S.prov[i].c)))return false;return !atWar(N.tag,'JAP')||cWarDays(N.tag,'JAP')>=180},
+  t:'若已選「大後方建設」:沿海省份全部在我方控制下(沒有失去,或已收復),且沒有與日本交戰或已交戰滿 180 天'};
 
 // ---------- 特殊效果 ----------
 // 在指定的省份清單裡建工廠(依勝利點排序,工廠格不夠時擴充)

@@ -63,7 +63,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_sibrail',n:'西伯利亞鐵路複線',branch:'ind',tier:'m',x:3,y:4,req:['sov_ural'],ai:21,d:'鐵路複線化,把西伯利亞的資源送往西方。',fx:[['fn','西伯利亞 民用工廠 +1、軍工廠 +1',N=>{const L=sovEast(N,68);fraBuildIn(N,L,'civ',1);fraBuildIn(N,L,'mil',1)}]]},
   {id:'sov_evac',n:'工業東遷',branch:'ind',tier:'m',x:5,y:3,req:['sov_5y3'],avail:S_WAR_GER,ai:18,d:'把前線附近的工廠整廠拆遷到烏拉爾以東。',
     fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',sovRelocate]]},
-  {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(CND.any(CND.allied('ENG'),{f:()=>atWar('ENG','GER'),t:'英國與德國交戰中'}),S_WAR_GER),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
+  {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(S_WAR_GER,CND.any(CND.allied('ENG'),{f:()=>atWar('ENG','GER'),t:'英國與德國交戰中'})),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
   // 軍事:先選主力
   {id:'sov_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['sov_navy','sov_air'],ai:5,d:'資源優先投入陸軍的步兵與裝甲。',fx:[['spirit','sov_army_first'],['main','army']]},
   {id:'sov_navy',n:'海軍優先',branch:'mil',tier:'s',x:8.5,y:0,excl:['sov_army','sov_air'],hist:false,d:'建設遠洋艦隊。',fx:[['spirit','sov_navy_first'],['main','navy']]},
