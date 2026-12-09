@@ -193,7 +193,9 @@ function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.
 function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFactories(N);
   // 工廠不夠(失地、搬遷):按比例縮減,餘數給小數部分最大的產線,剛好扣掉缺的數量(以前每條都捨去,小產線會被縮成 0);記住縮減前的比例,工廠回來時照原比例補
   if(tot>avail&&tot>0){if(!N.lineW){N.lineW={};for(const l of N.lines)if(l.f>0)N.lineW[l.eq]=l.f}
-    const k=avail/tot,fr=[];let s=0;for(const l of N.lines){const x=l.f*k;l.f=Math.floor(x);s+=l.f;fr.push([x-l.f,l])}fr.sort((a,b)=>b[0]-a[0]);for(let i=0;i<avail-s&&i<fr.length;i++)fr[i][1].f++}
+    // 一座一座扣:每次從「超過原本比例最多」的產線扣(只看小數餘數的話,一次少一座時總是扣到最大的產線)
+    const W=N.lineW,tw=Object.values(W).reduce((a,b)=>a+b,0)||1;let sum=tot;
+    while(sum>avail){let best=null,bd=-1e9;for(const l of N.lines){if(l.f<=0)continue;const d=l.f-(W[l.eq]||0)/tw*avail;if(d>bd){bd=d;best=l}}if(!best)break;best.f--;sum--}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N);
   for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m);N.stock[l.eq]+=g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   // 造船
