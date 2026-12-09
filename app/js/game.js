@@ -155,9 +155,15 @@ function refreshAll(){
 }
 function lineFactories(N){return N.lines.reduce((a,l)=>a+l.f,0)}
 // 玩家勾選「新工廠自動補進生產線」:閒置的軍工廠依現有生產線的比例補進去,不改動已排好的部分;沒有任何生產線時才用自動分配
-function fillIdleLines(N){const used=lineFactories(N),idle=availMil(N)-used;if(idle<=0)return 0;const L=N.lines.filter(l=>l.f>0);
-  if(!L.length){autoLines(N);return idle}const tot=used+idle;
-  const share=new Map(L.map(l=>[l,l.f/used]));for(let k=0;k<idle;k++){let best=null,bd=-1e9;for(const l of L){const d=share.get(l)*tot-l.f;if(d>bd){bd=d;best=l}}best.f++}return idle}
+// 自動補進:只補「新增的」軍工廠(新建、國策給的、收復或搬遷回來的);玩家自己空出來的留給玩家。all=true(剛勾選時)補全部閒置
+// 照「原本的產線比例」(N.lineW:失去工廠前的分配)補,降到 0 的產線也會補回來;玩家手動調整或按自動分配後,以新的分配為準
+function fillIdleLines(N,all){const av=availMil(N),used=lineFactories(N),idle=av-used;const prev=N._avSeen;N._avSeen=av;if(idle<=0)return 0;
+  const n=all||prev==null?idle:Math.min(idle,Math.max(0,av-prev));if(n<=0)return 0;
+  const W=N.lineW||Object.fromEntries(N.lines.filter(l=>l.f>0).map(l=>[l.eq,l.f]));const keys=Object.keys(W).filter(k=>W[k]>0);
+  if(!keys.length){autoLines(N);return idle}
+  for(const k of keys)if(!N.lines.some(l=>l.eq===k))N.lines.push({eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))});
+  const L=keys.map(k=>N.lines.find(l=>l.eq===k)),tw=keys.reduce((a,k)=>a+W[k],0),tot=used+n;
+  for(let j=0;j<n;j++){let best=null,bd=-1e9;for(let i=0;i<L.length;i++){const d=W[keys[i]]/tw*tot-L[i].f;if(d>bd){bd=d;best=L[i]}}best.f++}return n}
 // 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
 function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)-lendOutOf(N)}
 // 援助的代價(所有國家同一規則):援助方扣援助量的一半,向下取整,最少 1 座
@@ -180,12 +186,14 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   for(const k of keys){let l=N.lines.find(x=>x.eq===k);if(!l){l={eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))};N.lines.push(l)}l.f=want[k]}
-  N.lines=N.lines.filter(l=>l.f>0||!N.ai)}
+  N.lines=N.lines.filter(l=>l.f>0||!N.ai);N.lineW=null}
 // 裝備生產成本(重裝備受國家精神 heavyCost 影響)
 const HEAVY_EQ={art:1,tank:1,ftr:1,bmb:1,cas:1,nav:1,trp:1};
 function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.3,1+(m.heavyCost||0)):1)*(eq==='tank'?1+(m.armCost||0):1)}
 function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFactories(N);
-  if(tot>avail&&tot>0){const k=avail/tot;let s=0;for(const l of N.lines){l.f=Math.floor(l.f*k);s+=l.f}}
+  // 工廠不夠(失地、搬遷):按比例縮減,餘數給小數部分最大的產線,剛好扣掉缺的數量(以前每條都捨去,小產線會被縮成 0);記住縮減前的比例,工廠回來時照原比例補
+  if(tot>avail&&tot>0){if(!N.lineW){N.lineW={};for(const l of N.lines)if(l.f>0)N.lineW[l.eq]=l.f}
+    const k=avail/tot,fr=[];let s=0;for(const l of N.lines){const x=l.f*k;l.f=Math.floor(x);s+=l.f;fr.push([x-l.f,l])}fr.sort((a,b)=>b[0]-a[0]);for(let i=0;i<avail-s&&i<fr.length;i++)fr[i][1].f++}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N);
   for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m);N.stock[l.eq]+=g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   // 造船
@@ -375,11 +383,10 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
     const us=[];for(const x of NB[b])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(avail.includes(u)&&!u.path.length&&u.att==null&&u.org>.55&&u.str>.4)us.push(u);if(!us.length)continue;
     // 還有援軍在路上(3 步內)時先等,到齊再打
     if(avail.some(u=>u._rtB===b&&u.path.length&&u.path.length<=3&&S.day-(u._rtD||0)<40))continue;
-    const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[b]]||8)*13;
-    const ap=widthPow(us,b,true,cap*1.5)*zoneMod(tag,b,1),dp=D.length?widthPow(D,b,false,cap)*zoneMod(q.c,b,1):0;
+    const O=retakeOdds(tag,b,us),cap=O.wA;const ap=O.ap,dp=O.dp;const D={length:O.nD};
     if(D.length&&ap<=dp*1.2)continue;
     // 前線上的師:只派排得進戰場寬度的部分,其餘原地守住前線
-    const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap*1.5)continue;go.push(u);w+=uw}
+    const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap)continue;go.push(u);w+=uw}
     nb++;for(const u of go){u.path=[b];u.rd=null;resp.add(u)}
     const fromA={};for(const u of go){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}

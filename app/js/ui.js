@@ -622,6 +622,8 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const cap=N.capital;const home=i=>S.prov[i].c===tag&&P[i].tag===tag&&(cap==null||km(i,cap)<1500);
   const bmap=only=>{const m={};for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||(only&&!home(i)))continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(c&&c!==tag&&alive(c)&&!allied(tag,c))(m[c]=m[c]||new Set()).add(i)}}return m};
   let bm=bmap(true);if(!Object.keys(bm).length)bm=bmap(false);
+  // 交戰國不管戰線在哪都列進來:經過自己、附庸或盟友的土地和它接壤就算(例如日本經滿洲國對中國)
+  for(const t of N.war){if(!alive(t)||bm[t])continue;const set=new Set();for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>q<NL&&S.prov[q].c===t))set.add(i)}if(set.size)bm[t]=set}
   // 威脅:對方(含宗主國與其附庸)在邊界 600 公里內的師團數 + 全國師團數 ×0.1(最多 8);大國、意識形態不同、正在對我製造藉口、與我的盟友交戰時加重,和平的民主國家減輕;玩家可設定優先(×4)或排除
   // 附庸國與宗主國合併計算(例如滿洲國 + 日本):兵力一起算,態度看宗主國
   const head=t=>{const o=OVERLORD[t];return o&&alive(o)&&!allied(tag,o)?o:t};
@@ -740,8 +742,8 @@ function dipSearchHTML(q){if(!(q||'').trim())return '';const L=dipMatches(q);if(
   return L.map(X=>`<div class="row" data-act="dipsel" data-k="${X.tag}" style="cursor:pointer">${flagHTML(X.tag,'s')}<span class="grow">${esc(nm(X.tag))}</span>${atWar(S.player,X.tag)?'<span class="tag war">交戰中</span>':allied(S.player,X.tag)?'<span class="tag ally">盟友</span>':''}</div>`).join('')}
 function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;if(b.tagName==='A')e.preventDefault();const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
   switch(a){
-    case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;if(v>0&&lineFactories(N)>=availMil(N)){toast('沒有閒置的軍工廠。','warn');break}l.f=Math.max(0,l.f+v);if(!l.f)N.lines=N.lines.filter(x=>x!==l);break}
-    case'addline':N.lines.push({eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))});break;
+    case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;if(v>0&&lineFactories(N)>=availMil(N)){toast('沒有閒置的軍工廠。','warn');break}l.f=Math.max(0,l.f+v);N.lineW=null;if(!l.f)N.lines=N.lines.filter(x=>x!==l);break}
+    case'addline':N.lineW=null;N.lines.push({eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))});break;
     case'autoline':autoLines(N);break;
     case'autoship':{const n=autoShips(N);toast(n>0?`已排入 ${n} 艘艦艇(重複建造)。`:n<0?'還沒有研究任何可建造的艦種。':'沒有閒置的造船廠。',n>0?'good':'warn');break}
     case'sd':{const s=N.ships[i];if(s)s.d=clamp(s.d+v,1,10);break}
@@ -790,7 +792,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
     case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
-    case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){const n=fillIdleLines(N);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
+    case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){const n=fillIdleLines(N,true);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
     case'autoret':N.autoRetake=N.autoRetake===false;renderPane(true);break;
     case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}break;
     case'selmore':UI.selMore=!UI.selMore;renderSel();break;

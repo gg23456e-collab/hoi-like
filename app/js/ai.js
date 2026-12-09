@@ -273,16 +273,24 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
   }else aiPeacetime(N,mine,idle,false);
 }
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
+// 收復的勝算估算(玩家與電腦同一套,和電腦進攻計畫一樣算):守軍加上正在開進的敵軍;攻方寬度看實際的夾擊方向數
+// us:會參加進攻的部隊;還沒到目標旁的(在路上)算一個方向
+function retakeOdds(tag,b,us){const inc=[];for(const q of NB[b])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===b)inc.push(d);
+  const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)).concat(inc);const cap=(WIDTH[PT[b]]||8)*13;
+  const dirs=Math.max(1,new Set(us.map(u=>NB[b].includes(u.p)?u.p:-1)).size);const N=N_(tag);
+  const wA=Math.round((WIDTH[PT[b]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
+  const dp=D.length?widthPow(D,b,false,cap)*zoneMod(S.prov[b].c,b,1):0;const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length,wA}}
 function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
     // 被佔的本國省份:首都最優先,其次勝利點高的、30 天內剛失守的
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
-    const pri=i=>(i===N.capital?99:0)+PV[i]+(S.day-(S.prov[i].capD||-99)<30?3:0);breach.sort((a,b)=>pri(b)-pri(a));
+    // 旁邊還有我方省份的(還收得回來、也最急)優先,30 天內剛失守的再加;深在敵後的排最後(要靠前線推進才收得回)
+    const edge=i=>NB[i].some(q=>q<NL&&friendly(tag,q));
+    const pri=i=>(i===N.capital?99:0)+PV[i]+(S.day-(S.prov[i].capD||-99)<30?5:0)+(edge(i)?10:-50);breach.sort((a,b)=>pri(b)-pri(a));
     const resp=new Set();resp.none=[];resp.weak=[];let rb=0;const max=opt.max||1;
     for(const b of breach){if(rb>=max)break;if(stopped(b))continue;
-      const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[b]]||8)*13;
-      // 防守戰力和實際戰鬥一樣算:戰場寬度、地形、要塞、空優
-      const ds=D.length?widthPow(D,b,false,cap)*zoneMod(S.prov[b].c,b,1):0;const need=ds*1.3+.5;
-      const pw=us=>widthPow(us,b,true,cap*1.5)*zoneMod(tag,b,1);
+      // 防守戰力和實際戰鬥一樣算:戰場寬度、地形、要塞、空優,加上正在開進的敵軍;攻方寬度看夾擊方向數
+      const ds=retakeOdds(tag,b,[]).dp;const need=ds*1.3+.5;
+      const pw=us=>retakeOdds(tag,b,us).ap;
       // 已經在旁邊或正在前往的我方部隊(避免每隔幾天又補派一批)
       const act=u=>u._rtB===b&&S.day-(u._rtD||0)<40;
       const near=[];for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag&&!u.sea)near.push(u);
@@ -292,14 +300,20 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
       const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
       // 只從待命中的部隊挑選;不抽主要前線的師(所在省份旁邊有敵方本來的領土)
       const onFront=x=>NB[x].some(q=>q<NL&&S.prov[q].o!==tag&&atWar(tag,S.prov[q].c));
-      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4&&!onFront(u.p)).sort((x,y)=>dB[x.p]-dB[y.p]);
+      // 正在前往較不重要失地(優先度低 5 以上)、還沒開打的師,可以改派到這裡
+      const reroute=u=>u.path.length&&u._rtB!=null&&u._rtB!==b&&S.day-(u._rtD||0)<40&&pri(u._rtB)+5<=pri(b);
+      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&(!u.path.length||reroute(u))&&u.org>.4&&!onFront(u.p)).sort((x,y)=>dB[x.p]-dB[y.p]);
       if(!cand.length){resp.none.push(b);continue}
       // 兵力足夠才派:由近到遠挑到夠為止;全部加起來還不夠就不派(不再零星送兵)
       const pick=[];for(const u of cand){pick.push(u);if(pw(near.concat(pick))>need)break}
       if(!(pw(near.concat(pick))>need)){resp.weak.push([b,need/Math.max(1,pw(near.concat(pick)))]);continue}
-      let n=0;for(const u of pick){let path=findPath(tag,u.p,b,u.type,true);/* 不穿過其他敵佔省份 */if(!path||!path.length)continue;
-        // 玩家:先在目標旁的己方省份集結,到齊且勝算夠才一起進攻(由 playerRetake 下令)
-        if(opt.stage){const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);u._rtB=b;u._rtD=S.day;n++;continue}}
+      // 玩家集結點:失地旁所有己方省份,每省不超過補給上限(同陣營已在或正前往的師都算),滿了就換一省;全滿就原地等
+      let slots=null;if(opt.stage){slots=NB[b].filter(x=>x<NL&&friendly(tag,x)).map(x=>{let k=0;for(const v of S.at[x]||[])if(!v.sea&&(v.tag===tag||allied(tag,v.tag)))k++;for(const v of mine)if(v.path.length&&v.path[v.path.length-1]===x)k++;return{x,k,cap:provCap(x)}})}
+      let n=0;for(const u of pick){let path;
+        if(opt.stage){if(NB[b].includes(u.p)&&friendly(tag,u.p)){resp.add(u);u._rtB=b;u._rtD=S.day;n++;continue}
+          let best=null;for(const sl of slots){if(sl.k>=sl.cap)continue;const pp=findPath(tag,u.p,sl.x,u.type,true);if(pp&&pp.length&&(!best||pp.length<best[1].length))best=[sl,pp]}
+          if(!best)continue;best[0].k++;path=best[1]}
+        else{path=findPath(tag,u.p,b,u.type,true);/* 不穿過其他敵佔省份 */if(!path||!path.length)continue}
         u.path=path;u._rtB=b;u._rtD=S.day;resp.add(u);n++}
       if(n)rb++}
   return resp}

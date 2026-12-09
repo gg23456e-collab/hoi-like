@@ -44,6 +44,10 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   if(A.obj!=null&&friendly(tag,A.obj)){if(tag===S.player)log(`${A.n}已攻下目標${pname(A.obj)}。`,'good');A.obj=null}
   // 目標已不屬於交戰國(對方投降、改由第三國控制等):清除,不留下看似還在執行的舊目標
   if(A.obj!=null&&!atWar(tag,S.prov[A.obj].c)){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已不屬於交戰國(現由${nm(S.prov[A.obj].c)}控制),目標已清除。`,'warn');A.obj=null}
+  // 進攻目標 20 天沒有更接近(離目標的省份數沒有減少),而且目標旁已沒有我方省份:清除目標並通知,部隊交還自動調度
+  if(A.obj!=null){const hp=bfsHops(tag,[A.obj],y=>y<NL);let dmin=1e9;for(const u of us)if(hp[u.p]>=0&&hp[u.p]<dmin)dmin=hp[u.p];
+    if(A._objK!==A.obj||dmin<A._objB){A._objK=A.obj;A._objB=dmin;A._objD=S.day}
+    else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。`,'warn');A.obj=null;A._objK=null}}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到集團軍的前線或目標改變,或按「交還集團軍」
   const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk){u.man=false;u.manK=null}
   // 攻勢受挫:集團軍自己發動(非手動)的進攻,戰力比低於 0.35 就停止,免得把組織度耗光才退下來;20 天內不再打同一省
