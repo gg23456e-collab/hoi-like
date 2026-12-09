@@ -547,6 +547,7 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   let h=`<h2>建造</h2><p class="small mut">${N.cCiv} 座民用工廠,其中 ${Math.round((.12+(mods(N).consumer||0))*100)}% 用於民生${ex.length?','+ex.join(','):''};實際 <b>${civ}</b> 座可投入建造。工廠依佇列順序分配,每項工程最多 10 座,所以排在前面的先蓋好。</p>`;
   const sp=UI.prov>=0&&S.prov[UI.prov].c===S.player&&S.prov[UI.prov].o===S.player?UI.prov:-1;
   h+=`<p class="small">${sp>=0?`建造地點:<b>${esc(pname(sp))}</b>(${slotsUsed(sp)} / ${S.prov[sp].sl} 格)`:'目前會自動選擇最適合的省份。先在地圖上點選你的省份,可以指定地點。'}</p>`;
+  {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項軍工廠</button></div>`}
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
   h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
@@ -751,6 +752,9 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'crep':{const c=N.cons[i];if(c)c.rep=b.checked;break}/* 勾選框:點擊當下記錄(之後面板會重繪) */
     case'addship':N.ships.push({t:k,prog:0,d:Math.min(10,Math.max(1,N.cDock)),rep:false});break;
     case'build':playerBuild(k);break;
+    case'fillcons':{/* 一鍵填滿:閒置的民用工廠每 10 座排一項軍工廠,地點自動選 */const keep=UI.prov;UI.prov=-1;let n=0;const ot=toast;toast=()=>{};
+      try{for(let i=0;i<20&&idleCiv(N)>0;i++){const c0=N.cons.length;playerBuild('mil');if(N.cons.length===c0)break;n++}}finally{toast=ot;UI.prov=keep}
+      toast(n?`已排入 ${n} 項軍工廠${idleCiv(N)>0?`;還有 ${idleCiv(N)} 座閒置(沒有可以蓋的省份了)`:''}。`:'沒有可以蓋軍工廠的省份。',n?'good':'warn');break}
     case'cdel':N.cons.splice(i,1);break;
     case'cup':if(i>0){const t=N.cons[i];N.cons[i]=N.cons[i-1];N.cons[i-1]=t}break;
     case'cdn':if(i<N.cons.length-1){const t=N.cons[i];N.cons[i]=N.cons[i+1];N.cons[i+1]=t}break;
@@ -839,7 +843,13 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'desel':UI.units=[];UI.fleet=null;renderSel();UI.dirty=true;break;
     case'fhome':{const f=UI.fleet;if(!f)break;if(N.homeZone==null){toast('沒有可用的母港。','warn');break}const hz=SEA(N.homeZone).name;
       if(f.z===N.homeZone){f.path=[];toast(`艦隊已在母港(${hz})。`,'');break}
-      if(orderFleet(f,N.homeZone))toast(`艦隊返回母港(${hz}),約 ${Math.ceil(f.path.length*(isSubFleet(f)?1.6:1.3))} 天。`,'good');else toast(`艦隊無法抵達母港(${hz})。`,'warn');UI.dirty=true;break}
+      if(!orderFleet(f,N.homeZone)){toast(`艦隊無法抵達母港(${hz})。`,'warn');break}
+      const days=p=>Math.ceil(p.length*(isSubFleet(f)?1.6:1.3));const dg=fleetDanger(f,f.path);
+      if(dg.length){/* 路線經過敵方較強的海域:先確認,能避開就提供安全路線 */const p0=f.path.slice();f.path=[];const sp=fleetSafePath(f,N.homeZone);const wasSp=S.speed;if(S.speed)setSpeed(0);
+        const txt=`回母港的路線會經過敵方較強的海域:${dg.map(d=>`${SEA(d.z).name}(敵方約 ${d.r.toFixed(1)} 倍)`).join('、')}。艦隊可能在途中被攔截。`+(sp?`\n\n有一條避開這些海域的路線,約 ${days(sp)} 天(原路線約 ${days(p0)} 天)。`:'\n\n找不到能完全避開的路線。');
+        const go=(p,m)=>{f.path=p;f.prog=0;toast(m,'good');UI.dirty=true;if(wasSp)setSpeed(wasSp)};
+        showEvent(null,'回母港路線危險',txt,[...(sp?[['走安全路線',()=>go(sp,`艦隊改走安全路線返回母港(${hz}),約 ${days(sp)} 天。`)]]:[]),['照原路線',()=>go(p0,`艦隊照原路線返回母港(${hz}),約 ${days(p0)} 天。`)],['取消',()=>{if(wasSp)setSpeed(wasSp)}]]);break}
+      toast(`艦隊返回母港(${hz}),約 ${days(f.path)} 天。`,'good');UI.dirty=true;break}
     case'fsplit':{const f=UI.fleet;if(!f)break;const nf=addFleet(f.tag,f.z,{dd:0,cl:0,bb:0,cv:0,ss:0});for(const s of SHIP_KEYS){const h=Math.floor(f.ships[s]/2);f.ships[s]-=h;nf.ships[s]=h}if(!SHIP_KEYS.some(s=>nf.ships[s]))S.fleets=S.fleets.filter(x=>x!==nf);UI.dirty=true;break}
     case'fmerge':{const f=UI.fleet;if(!f)break;for(const g of S.fleets.filter(g=>g!==f&&g.tag===f.tag&&g.z===f.z&&!g.path.length)){for(const s of SHIP_KEYS){f.ships[s]+=g.ships[s];f.dmg[s]+=g.dmg[s]}g.ships={dd:0,cl:0,bb:0,cv:0,ss:0}}S.fleets=S.fleets.filter(g=>SHIP_KEYS.some(s=>g.ships[s]));UI.dirty=true;break}
     case'dipsel':UI.dipSel=k;UI.tab='dip';if(b.closest('#dipres')){UI.dipQ='';const p=N_(k).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}break;
@@ -1220,7 +1230,9 @@ function p2Col(t,bad){return `<span style="color:${bad?P2B:P2G}">${esc(t)}</span
 // 一位顧問的效果:每項標明「在職期間」或「聘用時一次」
 function p2EffHTML(N,a){const L=[];const pc=v=>`${v>0?'+':''}${Math.round(v*100)}%`;
   for(const[k,v]of Object.entries(a.m||{}))L.push(p2Col(p2ModText({[k]:v}),spiritIsBad(k,v)));
-  if(a.fd){for(const s of p2FdText(N.tag,a.fd))L.push(p2Col(s,/天數 \+/.test(s)))}
+  if(a.fd){for(const s of p2FdText(N.tag,{...a.fd,focus:{}}))L.push(p2Col(s,/天數 \+/.test(s)));
+    /* 指定國策的天數加成:那項國策已完成時變灰,註明用不到 */
+    for(const[fid,v]of Object.entries(a.fd.focus||{})){const t=`「${p2FocusName(N.tag,fid)}」天數 ${v>0?'+':''}${Math.round(v*100)}%`;L.push(p2Focus(N,fid)?`<span class="mut" style="text-decoration:line-through">${esc(t)}</span><span class="mut">(已完成,用不到)</span>`:p2Col(t,v>0))}}
   for(const[id,v]of Object.entries(a.sp||{}))L.push(p2Col(`精神「${SPIRITS[id]?SPIRITS[id].n:id}」${v<0?'減輕':'加重'} ${Math.round(Math.abs(v)*100)}%`,v>0));
   if(a.x)L.push(`<span style="color:#9fc3e0">${esc(a.x)}</span>`);
   if(a.mft)L.push(p2Col(a.mft,true));

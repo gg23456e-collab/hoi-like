@@ -334,7 +334,7 @@ function step(){
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
@@ -634,6 +634,12 @@ function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const
 function fleetHP(f){let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].hp;return s}
 function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;g.dmg[k]+=dmg*g.ships[k]*SHIPS[k].hp/tot;
   while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))log(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
+// 艦隊路線上的危險海域:敵方水面戰力大於「我方在該海域的戰力 + 這支艦隊」
+function fleetDanger(f,path){const own=surfStr(f);const out=[];for(const z of path){if(z<NL)continue;const c=seaControl(f.tag,z);if(c.en>0&&c.en>c.mine+own)out.push({z,r:c.en/Math.max(1,own)})}return out}
+// 避開危險海域的路線(找不到時回傳 null);目的地本身不避開
+function fleetSafePath(f,z){const bad=y=>y!==z&&fleetDanger(f,[y]).length>0;const prev=new Map([[f.z,-1]]);const q=[f.z];
+  for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of SEA(x).n)if(!prev.has(y)&&y>=NL&&!bad(y)){prev.set(y,x);q.push(y)}}
+  if(!prev.has(z))return null;const r=[];for(let x=z;x!==f.z;x=prev.get(x))r.push(x);return r.reverse()}
 function orderFleet(f,z){if(f.z===z){f.path=[];return true}const prev=new Map([[f.z,-1]]);const q=[f.z];
   for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of SEA(x).n)if(!prev.has(y)){prev.set(y,x);q.push(y)}}
   if(!prev.has(z))return false;const r=[];for(let x=z;x!==f.z;x=prev.get(x))r.push(x);f.path=r.reverse();f.prog=0;return true}

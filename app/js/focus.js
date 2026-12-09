@@ -314,6 +314,13 @@ function focusDays(f,N,raw){const o=focusOpt(f);let d=o.days||FOCUS_DAYS;if(o.li
   return d}
 function focusAvail(N,f){const F=N.focus||{done:[]};if(F.done.includes(f[0])||F.cur===f[0])return false;
   if(!f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r)))return false;if(f[6].some(x=>F.done.includes(x)||F.cur===x))return false;const o=focusOpt(f);if(o.cond&&!o.cond())return false;return true}
+// 玩家:有條件的國策在條件剛達成時通知(前置已完成、條件從未達成變成達成);讀檔後第一次只記錄不通知
+const FOK=new WeakMap();/* 不存進存檔 */
+function focusUnlockCheck(N){if(!N||!N.focus)return;const ok=new Set();
+  for(const f of focusList(N.tag)){const o=focusOpt(f);if(!o.cond||!focusAvail(N,f))continue;ok.add(f[0])}
+  const prev=FOK.get(N);FOK.set(N,ok);if(!prev)return;const nw=[...ok].filter(id=>!prev.has(id));if(!nw.length)return;
+  const names=nw.map(id=>(focusById(N.tag,id)||[0,id])[1]).join('、');log(`新的國策條件達成,可以開始:${names}。`,'good');
+  if(typeof toast==='function')toast(`可以開始新的國策:${names}`,'good')}
 function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f)||N.focus.cur)return false;N.focus.cur=id;N.focus.lockD=null;if(S.exp)N.focus.lockD=focusDays(f,N);
   const sv=N.focus.saved;N.focus.prog=sv&&sv[id]||0;if(sv)delete sv[id];return true}
 // 取消目前的國策:進度保留在該國策上,之後再選會接著做
