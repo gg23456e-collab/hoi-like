@@ -118,8 +118,14 @@ function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nost
 // 協助盟友只去主戰場,不去盟友的次要前線。
 function intOn(){return !(typeof window!=='undefined'&&window.CAPT==='noint')&&S.exp}
 function homeTag(x){const t=P[x].tag;return t&&!colonial(t,x)?t:null}
+// 敵人控制的別國本土:要經由敵控土地從陸路走得到敵國本土(該國自己控制的本土),才算主戰場
+// (北法、波蘭是通往德國的路;被吞併的衣索比亞只連著義屬東非,走不到義大利本土)。每天每國算一次
+function roadSet(tag){const N=N_(tag);if(N._roadD===S.day&&N._road)return N._road;const R=new Uint8Array(NL),Q=[];
+  for(let i=0;i<NL;i++){const h=homeTag(i);if(h&&S.prov[i].c===h&&atWar(tag,h)){R[i]=1;Q.push(i)}}
+  while(Q.length){const y=Q.pop();for(const z of NB[y])if(z<NL&&!R[z]&&atWar(tag,S.prov[z].c)){R[z]=1;Q.push(z)}}
+  N._roadD=S.day;N._road=R;return R}
 function provInterest(tag,x){const rel=t=>t&&(t===tag||allied(tag,t)||atWar(tag,t));const h=homeTag(x),q=S.prov[x];
-  if(h&&(rel(h)||atWar(tag,q.c)))return true;if(q.o&&q.o!==h&&!colonial(q.o,x)&&rel(q.o))return true;return false}
+  if(h&&(rel(h)||atWar(tag,q.c)&&roadSet(tag)[x]))return true;if(q.o&&q.o!==h&&!colonial(q.o,x)&&rel(q.o))return true;return false}
 function resGap(N){const g={};for(const k of RES_KEYS){const sup=(N.rp?N.rp[k]:0)+((N.ri&&N.ri[k])||0)-((N.rx&&N.rx[k])||0);g[k]=Math.max(0,((N.rd&&N.rd[k])||0)-sup)}return g}
 function provValueD(N,e){if(PV[e]>=10)return true;if(!PR||!PR[e])return false;const g=N._gap||resGap(N);let v=0;for(const k in PR[e])v+=Math.min(PR[e][k],g[k]||0);return v>=.5}
 function aiInterest(N,fr,desired,threat,assigned){const tag=N.tag;const R={I:[],R:new Set(),dI:null,canAtk:()=>true};if(!intOn())return R;
@@ -143,9 +149,11 @@ function aiInterest(N,fr,desired,threat,assigned){const tag=N.tag;const R={I:[],
   R.canAtk=e=>provInterest(tag,e)||S.prov[e].o===tag||(N._rs==='ok'&&provValueD(N,e));
   return R}
 // 危急時叫回:次要前線上超過守備需求的師、以及和主戰場陸路不相連的後方閒置師,每次最多 6 個,走陸路或海運到主戰場附近的港口
-function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||N._rs!=='crit'||!INT.I.length||!INT.dI)return;const tag=N.tag;const dI=INT.dI;let n=0;
-  const over={};for(const p of INT.R)over[p]=Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
-  const cand=mine.filter(u=>idle(u)&&u.org>.3&&u.hg==null&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
+// 不危急時:只把留在盟友次要前線(盟友控制、和主戰場陸路不相連)的師慢慢撤回;盟友的次要前線本來就不派兵
+function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)return;const tag=N.tag;const dI=INT.dI;let n=0;const crit=N._rs==='crit';
+  const allyP=p=>{const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)};
+  const over={};for(const p of INT.R)over[p]=allyP(p)?(assigned[p]||0):Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
+  const cand=mine.filter(u=>idle(u)&&u.org>.3&&u.hg==null&&(crit||allyP(u.p)&&!(dI[u.p]>=0))&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
   let ports=null;
   for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}
     const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bd=1e9;for(const p of INT.I){if(dU[p]>=0&&dU[p]<bd){bd=dU[p];best=p}}
