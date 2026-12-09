@@ -259,7 +259,8 @@ function leftClick(x,y,shift){
   if(r>=0&&(UI.tab==='air'||UI.mode==='air')){const z=r<NL?PAZ[r]:SAZ[r-NL];if(z>=0){UI.az=z;UI.tab='air';renderPane(true)}}
   if(r>=0&&r<NL&&UI.tab==='dip'){UI.dipSel=S.prov[r].c;renderPane(true)}}
 // keep:按住 Shift 下令時保留選取(方便連續下令);否則下令成功後自動取消選取
-function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);if(r<0){if(UI.units.length||UI.fleet)toast('這裡無法前往:請右鍵點在省份(或海域)範圍內。','warn');return}
+function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);
+  if(UI.planArmy!=null&&!UI.units.length&&!UI.fleet&&(r<0||r>=NL)){toast('正在選擇進攻目標:請右鍵點交戰國控制的陸地省份,或按 Esc 取消。','warn');return}if(r<0){if(UI.units.length||UI.fleet)toast('這裡無法前往:請右鍵點在省份(或海域)範圍內。','warn');return}
   if(r>=NL&&UI.units.length&&!UI.fleet&&!UI.para){toast('陸軍不能直接開進海域:請右鍵點目標沿海省份,會自動安排海運或登陸。','warn');return}
   if(UI.fleet){let z=r>=NL?r:P[r].s[0];if(z==null){toast('那裡不靠海。','warn');return}if(!orderFleet(UI.fleet,z))toast('艦隊無法抵達該海域。','warn');else if(!keep){UI.fleet=null;renderSel()}UI.dirty=true;return}
   if(UI.planArmy!=null&&r<NL){const N=N_(S.player);const A=(N.armies||[]).find(a=>a.id===UI.planArmy);if(!A){UI.planArmy=null;planHint();return}
@@ -330,7 +331,7 @@ function buildChrome(){
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
 function apLabel(){const on=UI.ap&&(UI.ap.focus||UI.ap.res);$('apb').textContent=on?'自動暫停:開':'自動暫停';$('apb').classList.toggle('ghost',!on)}
-function autoPauseHit(k,msg,modal,p){if(!UI.started||!UI.ap||!UI.ap[k])return;UI.pauseWhy={msg,p};UI._pb=null;if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}if(!S.speed)return;setSpeed(0);toastQ(`自動暫停:${msg}`,'warn')}
+function autoPauseHit(k,msg,modal,p){if(!UI.started||!UI.ap||!UI.ap[k])return;UI.pauseWhy={msg,p};UI._pb=null;if(S.player)renderTop();if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}if(!S.speed)return;setSpeed(0);toastQ(`自動暫停:${msg}`,'warn')}
 window.autoPauseHit=autoPauseHit;
 // 遊戲內確認視窗(取代瀏覽器原生 confirm):回傳 Promise<boolean>;開著時遊戲暫停推進
 function askYes(msg,yes='確定',no='取消'){if(window.__autoYes)return Promise.resolve(true);return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
@@ -671,6 +672,8 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   // 等待中:有進攻目標但這幾天沒有出手(勝算不足或部隊還沒到前線)
   const W=A._why&&S.day-A._why.d<5?A._why:null;let ws='';
   if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:最有把握的是${esc(pname(W.best.e))},目前戰力比 ${W.best.r.toFixed(2)}(需要 0.9 以上),前線旁可用 ${W.best.n} 個師;其餘的師還在路上或在恢復組織度。</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。</p>`;
+  {const mu=armyUnits(N,A).filter(u=>u.man&&(u.path.length||u.att!=null));if(mu.length){const g={};for(const u of mu){const d=u.att!=null?u.att:u.path[u.path.length-1];g[d]=(g[d]||0)+1}
+    ws+=`<p class="small" style="color:#9fc3e0;margin:4px 0">手動移動中:${Object.entries(g).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([d,n])=>`${n} 個師前往${esc(pname(+d))}`).join('、')}${Object.keys(g).length>3?'等':''}。抵達前集團軍不會指揮它們;要交還,選取後按「交還集團軍」。</p>`}}
   if(A.front&&A._rear>=3)ws+=`<p class="small mut" style="margin:4px 0">${A._rear} 個師在後方待命:前線省份已達補給上限,有空位時會自動補上。</p>`;
   return rs+ws+(wt?`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px;margin:4px 0">${wt}</p>`:'')+`<div class="btns" style="margin-top:4px"><button class="sm${UI.frontPick===A.id?' pri':''}" data-act="afront" data-k="${A.id}">${A.front?'切換前線':'指派前線'}</button><button class="sm${UI.planArmy===A.id?' pri':''}" data-act="aobj" data-k="${A.id}">設定進攻目標</button>${A.front||A.obj!=null?`<button class="sm ghost" data-act="astop" data-k="${A.id}">取消計畫</button>`:''}<button class="sm${A.hold?' pri':' ghost'}" data-act="ahold" data-k="${A.id}" title="固守:保留編制與將領加成,部隊留在原地,不執行前線或進攻計畫,自動防禦也不會調動它,也不收新兵。仍可以手動下令移動。">${A.hold?'固守中(點擊解除)':'固守'}</button></div>`+(A.obj!=null?`<div class="btns small" style="margin-top:4px;align-items:center"><span class="mut" title="集團軍進攻時,每個出發省份至少留下這麼多個師不參加進攻,免得防線被抽空">進攻時每省留守</span>${[0,1,2,3].map(n=>`<button class="sm${(A.keep||0)===n?' pri':' ghost'}" data-act="akeep" data-k="${A.id}" data-v="${n}">${n}</button>`).join('')}</div>`:'')+frontPicker(N,A)}
 function paneTemplates(N){let h='<h2>師團範本與訓練</h2>';
@@ -865,7 +868,11 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
   renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true}/* 省份資訊(含國家陣營)一起更新 */
 function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;
   const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===S.player&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa').length<5;if(b==='fort')return x.c===S.player&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort').length<3;return x.c===S.player&&x.o===S.player&&slotsUsed(q)<x.sl&&(b!=='dock'||P[q].s.length)};
-  if(b==='fort'&&(p<0||!ok(p))){const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&NB[i].some(q=>!friendly(S.player,q)))c.push(i)});c.sort((a,c2)=>PV[c2]-PV[a]);if(!c.length){toast('沒有可以建造要塞的邊境省份。','warn');return}if(p>=0&&S.prov[p].c===S.player)toast('選取的省份要塞已滿,改建在'+pname(c[0])+'。','warn');p=c[0]}
+  if(b==='fort'&&(p<0||!ok(p))){/* 自動選址:只看和非盟國接壤的陸地邊境;先選交戰國邊境,再選要塞等級低的,最後看省份價值 */
+    const fl=q=>(S.prov[q].fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort').length,war=i=>NB[i].some(q=>q<NL&&atWar(S.player,S.prov[q].c));
+    const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&NB[i].some(q=>q<NL&&!friendly(S.player,q)))c.push(i)});c.sort((a,c2)=>(war(c2)-war(a))||(fl(a)-fl(c2))||(PV[c2]-PV[a]));if(!c.length){toast('沒有可以建造要塞的邊境省份。','warn');return}
+    const q=c[0],why=`${war(q)?'和交戰國接壤':'和非盟國接壤'}、目前要塞 ${fl(q)} 級${c.length>1?'、在同樣要塞等級的邊境裡價值最高':''}`;
+    toast((p>=0&&S.prov[p].c===S.player?'選取的省份要塞已滿,':'沒有選取省份,')+`自動建在${pname(q)}(${why})。想指定位置:先點選省份再按建造。`,'warn');p=q}
   if(p<0||!ok(p)){const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&!hostileAdj(S.player,i))c.push(i)});c.sort((a,c2)=>PV[c2]-PV[a]);p=c.length?c[0]:-1;
     if(UI.prov>=0&&S.prov[UI.prov].c===S.player&&p>=0)toast(`選取的省份無法建造,改建在${pname(p)}。`,'warn')}
   if(p<0){toast(b==='dock'?'沒有可建造的沿海省份。':'沒有可建造的省份。','warn');return}
@@ -1002,8 +1009,8 @@ function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c
 
 // ---------- 事件與彈窗 ----------
 window.showEvent=function(tag,title,text,opts){UI.evq.push({tag,title,text,opts,d0:S.day});if(!UI.evOpen)nextEvent()};
-function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpen=false;m.hidden=true;return}UI.evOpen=true;
-  m.innerHTML=`<div class="card ev" role="dialog" aria-modal="true"><h2>${ev.tag?flagHTML(ev.tag,'big'):''}<span>${esc(ev.title)}</span></h2><p class="small mut">${dstr(S.day)}</p><p style="white-space:pre-line">${esc(ev.text)}</p><div class="btns">${ev.opts.map((o,i)=>`<button class="${i===0?'pri':''}" data-i="${i}">${esc(o[0])}</button>`).join('')}</div></div>`;
+function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpen=false;m.hidden=true;return}UI.evOpen=true;if(S.player)renderTop();/* 上方日期立刻更新,和事件日期一致 */
+  m.innerHTML=`<div class="card ev" role="dialog" aria-modal="true"><h2>${ev.tag?flagHTML(ev.tag,'big'):''}<span>${esc(ev.title)}</span></h2><p class="small mut">${dstr(ev.d0??S.day)}</p><p style="white-space:pre-line">${esc(ev.text)}</p><div class="btns">${ev.opts.map((o,i)=>`<button class="${i===0?'pri':''}" data-i="${i}">${esc(o[0])}</button>`).join('')}</div></div>`;
   m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}
     {const PN=S.player&&N_(S.player);const nw=PN?PN.war.filter(t=>alive(t)&&(S.warStart[[S.player,t].sort().join('-')]??-1)>=(ev.d0??S.day)):[];/* 事件出現當天起開始的戰爭(含別國對我宣戰的通知):關掉後維持暫停 */if(nw.length){if(S.speed)setSpeed(0);toast(`已與${nw.map(nm).join('、')}開戰,遊戲維持暫停。`,'warn')}}
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
@@ -1217,6 +1224,7 @@ function p2EffHTML(N,a){const L=[];const pc=v=>`${v>0?'+':''}${Math.round(v*100)
 function p2OutHTML(N,a){const st=p2St(N);
   if(st.gone[a.id])return `<div class="small" style="color:${P2R}">已離開:${esc(st.gone[a.id].why)}${a.back?`(${esc(a.back.t)}後可以再聘)`:''}</div>`;
   if(st.warn[a.id]&&(N.adv||[]).includes(a.id))return `<div class="small" style="color:${P2R}"><b>即將離開</b>${st.warn[a.id]>0?`(剩 ${Math.max(0,st.warn[a.id]-S.day)} 天)`:''}:${esc(a.out.t)}</div>`;
+  if(a.out&&a.out.keep&&p2Focus(N,a.out.keep))return `<div class="small mut">不會離開(已完成「${esc(p2FocusName(N.tag,a.out.keep))}」)</div>`;
   return a.out?`<div class="small" style="color:${P2R}">離開:${esc(a.out.t)}${a.back?`;${esc(a.back.t)}後可以再聘`:''}</div>`:'<div class="small mut">不會離開</div>'}
 function p2AdvPane(N){const D=PEOPLE2[N.tag];const st=p2St(N);
   let h=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。每個職位一人;同職位換人直接取代。自己解聘不花點數,但同職位 30 天內不能再聘;顧問被迫離開時,職位可以立刻再聘,下一位半價。紅字是離開的條件。</p>`;
