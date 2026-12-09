@@ -98,7 +98,7 @@ function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filte
   const near=new Set();for(let i=0;i<NL;i++)if(S.prov[i].c===t)for(const q of NB[i])if(friendly(N.tag,q))near.add(q);
   return L.filter(u=>near.has(u.p)).length/L.length}
 // 測試版:超出省份補給上限時,把多出來的閒置師移到附近還有空位的己方或盟軍省份(交戰時優先移到非前線省份當預備隊)
-function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null;let moved=0;
+function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null&&!(u._stg>S.day);let moved=0;
   const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
   const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&sideCount(tag,u.p)>provCap(u.p))over.add(u.p);
   for(const p of over){let k=sideCount(tag,p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
@@ -110,7 +110,7 @@ function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nost
   let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&inSupply(u)){u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);if(!mine.length)return;
-  const idle=u=>!u.path.length&&u.att==null&&!u.sea;
+  const idle=u=>!u.path.length&&u.att==null&&!u.sea&&!(u._stg>S.day&&!hostileAdj(u.tag,u.p));/* 集結中準備登陸的師不調去前線 */
   if(N.war.length){
     // 攻勢受挫:戰力比低於 0.35 的進攻停止,20 天內不再進攻該省(與玩家集團軍同一規則;斷補給的部隊在突圍,不受限)
     const stopOn=S.exp&&window.CAPT!=='noastop'&&window.CAPT!=='nostop';N._stop=N._stop||{};const stopped=e=>stopOn&&N._stop[e]!=null&&S.day-N._stop[e]<20;
@@ -277,7 +277,47 @@ function aiDiplo(N){if(!N.fac)return;const f=S.fac[N.fac];if(!f||f.leader!==N.ta
 
 function enemyNear(tag,z){const w=new Map([[z,1]]);for(const y of SEA(z).n){w.set(y,1);for(const x of SEA(y).n)if(!w.has(x))w.set(x,.5)}let s=0;for(const f of S.fleets)if(w.has(f.z)&&atWar(tag,f.tag))s+=surfStr(f)*w.get(f.z);return s}
 // 兩棲登陸:與敵國沒有陸地接觸時嘗試
-function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
+// 登陸(新版,測試開關 oldinv 回到舊版):
+// 1. 「已有陸地接觸就不登陸」只看登陸點附近 3 格,不再因為敵國在世界另一端和盟軍接壤就整國不登陸
+// 2. 所有交戰國的候選登陸點一起比較:主要國家、離敵國首都近、城市價值高的優先,守軍少只是其中一項(原本照宣戰順序,先找到的就去)
+// 3. 部隊離目標太遠(6 個海域內不到 3 個師)時,先把閒置的師運到離目標最近的友方港口集結,之後從那裡出發
+function landNear(tag,t,R){const seen=new Set([t]);let q=[t];for(let d=1;d<=R&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);if(friendly(tag,y))return true;nq.push(y)}q=nq}return false}
+function invValue(tag,t,ds){const X=N_(S.prov[t].c);let v=(PV[t]+2)*(X&&X.major?2:1)*(X&&X.over?.5:1);if(X&&X.capital!=null&&X.capital>=0&&km(t,X.capital)<700)v*=1.5;return v/(ds+20)}
+function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')return aiInvadeOld(N);
+  if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
+  const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;
+  const invOff=!S.exp||window.CAPT==='noinv'||window.CAPT==='noboth',lim=invOff?9:6;
+  const src=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!u.path.length&&u.att==null&&P[u.p].s.length&&!hostileAdj(tag,u.p)&&u.str>.7&&u.org>.7);
+  let best=null,blocked=null,needSea=null,needNear=null;
+  for(const x of N.war){if(!alive(x))continue;
+    // 登陸目標必須是勝利點 ≥3 的城市(佔領後可成為補給來源),否則上岸的部隊永遠沒有補給
+    for(let t=0;t<NL;t++){if(S.prov[t].c!==x||!P[t].s.length||PV[t]<3)continue;if(landNear(tag,t,3))continue;
+      const ds=enemyPowerAt(tag,t);const val=invValue(tag,t,ds);
+      const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
+      if(z==null){if(!needSea||val>needSea.val)needSea={t,val};continue}
+      // 航線從離目標最近的可用部隊算起
+      const dz=seaDistTo(t);const near=[];for(const u of src){let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
+      if(near.length<3){if(!needNear||val>needNear.val)needNear={t,val,dz};continue}
+      near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t);if(!rt||rt.length>lim)continue;
+      if(!invOff){if(convoyOld()){if(rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue}
+        else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||val>blocked.val)blocked={z:bz,val};continue}}}
+      if(!best||val>best.val)best={t,ds,val,us:near.map(x=>x[0]),from:near[0][0].p,rt,x}}}
+  if(best){const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
+    for(const u of cand){if(go.length>=8)break;go.push(u);ap+=unitPow(u,best.t,true)*.5}
+    if(ap>best.ds*1.1||best.ds===0){for(const u of go){u._stg=0;orderSea(u,best.t)}const x=best.x;if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x)))log(`偵察報告:${nm(tag)}的部隊正從${pname(best.from)}一帶出發,準備登陸${pname(best.t)}!預定航線:${best.rt.map(z=>SEA(z).name).join(' → ')}。在航線上部署比護航更強的艦隊可以攔截(潛艇算一半)。`,'warn');return}}
+  // 前進集結:最想打的目標附近沒有足夠部隊時,把閒置的師運到離目標最近的友方港口(所有國家同一規則)
+  if(needNear&&!invOff&&(N._stgT||0)<=S.day){const dz=needNear.dz;let sp=-1,sd=99;
+    for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!P[i].s.length||hostileAdj(tag,i)||!(S.sup[tag]&&S.sup[tag][i]))continue;let d=99;for(const a of P[i].s){const v=dz.get(a);if(v!=null&&v<d)d=v}
+      if(d+1>lim-1)continue;if(d<sd||(d===sd&&PV[i]>PV[sp])){sd=d;sp=i}}
+    if(sp>=0){let n=0;const far=src.filter(u=>u.p!==sp&&!(u._stg>S.day)).sort((a,b)=>km(a.p,sp)-km(b.p,sp));
+      for(const u of far){if(n>=8)break;if(orderSea(u,sp)===true){u._stg=S.day+120;n++}}
+      if(n){N._stgT=S.day+60;if(S.player&&tag!==S.player&&atWar(S.player,tag)&&intelOn(S.player,tag))log(`情報:${nm(tag)}正在${pname(sp)}集結部隊,可能準備渡海登陸。`,'warn')}}}
+  // 派主力艦隊:打得贏就先清航線上最危險的海域,否則去最想登陸的目標附近建立制海權
+  const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)return;
+  if(blocked&&!convoyOld()&&f.z!==blocked.z&&navStr(f)>seaEnemyAt(tag,blocked.z)*1.3){orderFleet(f,blocked.z);N._invT=S.day+12;return}
+  const tg=needSea||needNear;if(!tg)return;const z=P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
+  if(f.z!==z&&navStr(f)>en*1.3){orderFleet(f,z);N._invT=S.day+12}}
+function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
   const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;
   for(const x of N.war){if(!alive(x))continue;
     let contact=false;for(let i=0;i<NL&&!contact;i++){if(S.prov[i].c!==x)continue;for(const q of NB[i])if(friendly(tag,q)){contact=true;break}}
