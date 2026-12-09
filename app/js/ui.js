@@ -322,11 +322,11 @@ function buildChrome(){
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-rally]');if(!r||!S.player)return;const N=N_(S.player);N.rally=r.value===''?null:+r.value;toast(N.rally==null?'新艦改回在母港下水。':`新艦將在${SEA(N.rally).name}下水。`,'good');renderPane(true)});
   $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-wingn]');if(!el||!S.player)return;const N=N_(S.player);const z=UI.az;if(z==null)return;const k=el.dataset.wingn;
     let want=Math.max(0,Math.floor(+el.value||0));const w=wingOf(N,z);const cur=Math.floor(w[k]||0);const total=Math.floor(N.stock[k]||0);want=Math.min(want,total);
-    let free=Math.max(0,total-deployed(N,k));const moved=[];
-    if(want>cur+free){let need=want-cur-free;const others=Object.entries(N.wing||{}).filter(([zz,x])=>+zz!==z&&(x[k]||0)>=1).sort((a,b)=>(b[1][k]||0)-(a[1][k]||0));
+    let free=Math.max(0,Math.floor(total-deployed(N,k)+1e-6));const moved=[];/* 一律用整數架數(飛機損失會留下小數,以前通知出現 956.0006… 這種數字) */
+    if(want>cur+free){let need=Math.ceil(want-cur-free);const others=Object.entries(N.wing||{}).filter(([zz,x])=>+zz!==z&&(x[k]||0)>=1).sort((a,b)=>(b[1][k]||0)-(a[1][k]||0));
       for(const[zz,x]of others){if(need<=0)break;const t=Math.min(need,Math.floor(x[k]));x[k]-=t;need-=t;free+=t;moved.push(`${AZ[zz].name} ${t}`)}}
-    w[k]=Math.min(want,cur+free);N.airAuto=false;clipWings(N);
-    toast(`${AIR_T[k].n}:${AZ[z].name}部署 ${Math.floor(w[k])} 架${moved.length?`(從${moved.join('、')}調來)`:''}${w[k]<want?`;只有 ${total} 架可用`:''}。自動部署已關閉。`,'good');el.blur();renderPane(true);UI.dirty=true});
+    w[k]=Math.min(want,cur+free);if(w[k]<want&&want-w[k]<1)w[k]=want;/* 小數誤差不該少派一架 */N.airAuto=false;clipWings(N);
+    toast(`${AIR_T[k].n}:${AZ[z].name}部署 ${Math.floor(w[k])} 架${moved.length?`(從${moved.join('、')}調來)`:''}${w[k]<want?`;共有 ${total} 架,其他空域已部署 ${Math.max(0,total-Math.floor(w[k]))} 架,這裡最多 ${Math.floor(w[k])} 架`:''}。自動部署已關閉。`,'good');el.blur();renderPane(true);UI.dirty=true});
   $('pane').addEventListener('input',e=>{if(e.target.id!=='dipq')return;UI.dipQ=e.target.value;const r=$('dipres');if(r)r.innerHTML=dipSearchHTML(UI.dipQ)});
   $('pane').addEventListener('keydown',e=>{if(e.target.id!=='dipq'||e.key!=='Enter')return;const L=dipMatches(UI.dipQ);if(L[0]){UI.dipSel=L[0].tag;UI.dipQ='';e.target.blur();renderPane(true);const p=N_(L[0].tag).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}});$('pinfo').addEventListener('click',paneClick);$('pane').addEventListener('pointerdown',()=>{UI.paneDown=true});$('pane').addEventListener('pointerenter',()=>{UI.paneHover=true});$('pane').addEventListener('pointerleave',()=>{UI.paneHover=false});/* 滑鼠在面板上時最多 3 秒重畫一次,按鈕不會一直被換掉 */addEventListener('pointerup',()=>setTimeout(()=>{UI.paneDown=false},60),true);addEventListener('pointercancel',()=>{UI.paneDown=false},true);$('selbar').addEventListener('click',paneClick);
 }
