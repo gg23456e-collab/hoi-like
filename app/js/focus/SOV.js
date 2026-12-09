@@ -11,6 +11,12 @@ Object.assign(SPIRITS,{
   sov_winter:{n:'冬季戰備',d:'配發禦寒裝備,訓練部隊在嚴寒中作戰。',m:{winter:.25,orgMax:.05}},
   sov_persia:{n:'波斯走廊',d:'經伊朗運入的英美援助物資。',m:{lend:3}},
   sov_moscow:{n:'莫斯科保衛戰',d:'史達林留守莫斯科,全軍死守首都。',m:{allDef:.1}},
+  sov_deepop:{n:'縱深作戰理論',d:'圖哈切夫斯基的縱深作戰理論。大清洗越重,懂得運用它的軍官越少(效果 = 10% ×(1 − 大清洗等級))。',m:{armAtk:.1},
+    sync:(N,s)=>{const p=N.spirits.find(x=>x.id==='purge');const lv=+(p?Math.max(0,1-spiritLvEff(p)):1).toFixed(2);if(s.lv!==lv){s.lv=lv;N._m=null}}},
+  sov_t34:{n:'T-34 量產',d:'T-34 設計簡單,適合大量生產。',m:{armCost:-.1}},
+  sov_il2:{n:'空中坦克',d:'伊爾-2 裝甲厚重,是紅軍地面部隊最重要的空中支援。',m:{cas:.15}},
+  sov_stakh:{n:'生產競賽',d:'勞動模範帶動生產衝刺。',m:{milOut:.1}},
+  sov_church:{n:'宗教寬容',d:'東正教會號召信徒保衛祖國。',m:{mpm:.1}},
 });
 START_SPIRITS.SOV=['purge','winter_exp','sov_overind'];
 
@@ -47,10 +53,10 @@ FOCUS2.SOV=()=>[
     fx:[['ws',.15],['mp',300],['decision','sov_militia','解鎖決議「人民民兵」']]},
   {id:'sov_227',n:'不後退一步',branch:'pol',tier:'s',x:0,y:5,req:['sov_patrie'],avail:CND.lostVP(.1),ai:19,d:'第 227 號命令:不許再後退一步。',fx:[['spirit','sov_227']]},
   {id:'sov_partisan',n:'游擊運動',branch:'pol',tier:'m',x:1,y:5,req:['sov_patrie'],avail:CND.lostVP(.01),ai:20,d:'在敵後組織游擊隊。',fx:[['fn','被佔領的蘇聯領土抵抗 +30%',N=>FX.resist(N.tag,.3)]]},
-  {id:'sov_church',n:'宗教寬容',branch:'pol',tier:'m',x:2,y:5,req:['sov_patrie'],avail:CND.warMajor(365),ai:23,d:'緩和對東正教會的壓制,凝聚民心。',fx:[['stab',.1],['ws',.05]]},
+  {id:'sov_church',n:'宗教寬容',branch:'pol',tier:'m',x:2,y:5,req:['sov_patrie'],avail:CND.warMajor(365),ai:23,d:'緩和對東正教會的壓制,凝聚民心。',fx:[['stab',.1],['ws',.05],['spirit','sov_church']]},
   // 工業
   {id:'sov_5y2',n:'第二個五年計畫',branch:'ind',tier:'l',x:4,y:0,ai:2,d:'以重工業與交通為重點的第二個五年計畫。',fx:[['build','civ',3]]},
-  {id:'sov_stakh',n:'斯達漢諾夫運動',branch:'ind',tier:'s',x:4,y:1,req:['sov_5y2'],ai:4,d:'樹立勞動模範,推動生產競賽。',fx:[['pp',50],['rboost','ind',.5]]},
+  {id:'sov_stakh',n:'斯達漢諾夫運動',branch:'ind',tier:'s',x:4,y:1,req:['sov_5y2'],ai:4,d:'樹立勞動模範,推動生產競賽。',fx:[['pp',50],['rboost','ind',.5],['decision','sov_stakh','解鎖決議「生產競賽」:90 天內軍工產出 +10%,穩定度立刻 −3%']]},
   {id:'sov_5y3',n:'第三個五年計畫',branch:'ind',tier:'l',x:4,y:2,req:['sov_stakh'],avail:CND.tension(15),ai:10,d:'把資源轉向國防工業,修正前兩期計畫的失衡。',fx:[['build','mil',3],['unspirit','sov_overind']]},
   {id:'sov_baku',n:'巴庫油田',branch:'ind',tier:'m',x:3,y:1,req:['sov_5y2'],ai:9,d:'擴大高加索的石油開採與煉製。',fx:[['spirit','sov_baku']]},
   {id:'sov_ural',n:'烏拉爾工業區',branch:'ind',tier:'m',x:3,y:3,req:['sov_5y3'],ai:15,d:'在烏拉爾山區建立第二個工業基地。',fx:[['fn','烏拉爾山以東 軍工廠 +2',N=>fraBuildIn(N,sovEast(N,56),'mil',2)]]},
@@ -62,17 +68,17 @@ FOCUS2.SOV=()=>[
   {id:'sov_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['sov_navy','sov_air'],ai:5,d:'資源優先投入陸軍的步兵與裝甲。',fx:[['spirit','sov_army_first'],['main','army']]},
   {id:'sov_navy',n:'海軍優先',branch:'mil',tier:'s',x:8.5,y:0,excl:['sov_army','sov_air'],hist:false,d:'建設遠洋艦隊。',fx:[['spirit','sov_navy_first'],['main','navy']]},
   {id:'sov_air',n:'空軍優先',branch:'mil',tier:'s',x:9.5,y:0,excl:['sov_army','sov_navy'],hist:false,d:'重建紅軍空軍。',fx:[['spirit','sov_air_first'],['main','air']]},
-  {id:'sov_mech',n:'機械化軍團',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:S_MAINS,ai:6,d:'組建機械化軍團。',fx:[['tech','mot1'],['stock','mot',200]]},
-  {id:'sov_t34',n:'T-34 計畫',branch:'mil',line:'army',tier:'l',x:6,y:2,req:['sov_mech'],avail:CND.tension(25),ai:13,d:'研製中型戰車 T-34。',fx:[['tech','arm2'],['rboost','arm',.5]]},
+  {id:'sov_mech',n:'機械化軍團',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:S_MAINS,ai:6,d:'組建機械化軍團。',fx:[['tech','mot1'],['stock','mot',200],['fn','精神「縱深作戰理論」:裝甲師攻擊 +10% ×(1 − 大清洗等級)',N=>{addSpirit(N,'sov_deepop');const s=N.spirits.find(x=>x.id==='sov_deepop');if(s)SPIRITS.sov_deepop.sync(N,s)}]]},
+  {id:'sov_t34',n:'T-34 計畫',branch:'mil',line:'army',tier:'l',x:6,y:2,req:['sov_mech'],avail:CND.tension(25),ai:13,d:'研製中型戰車 T-34。',fx:[['tech','arm2'],['rboost','arm',.5],['spirit','sov_t34']]},
   {id:'sov_fwd',n:'前沿部署',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['sov_mech'],excl:['sov_deep'],ai:7,d:'把兵力與要塞推到新的邊界上。',
     fx:[['fort',['GER','POL','ROM','FIN','EST','LAT','LIT'],1],['div',4],['fn','巴巴羅薩發生時,邊境部隊的組織度 −50%(事件「邊境的潰敗」)',N=>{N.fwd=1}]]},
   {id:'sov_deep',n:'縱深防禦',branch:'mil',line:'army',tier:'m',x:8,y:2,req:['sov_mech'],excl:['sov_fwd'],hist:false,d:'不在邊境決戰,以縱深換取時間。',
     fx:[['tech','dfn2'],['fn','遭到突襲時的懲罰減半;不會發生「邊境的潰敗」',N=>{N.deepDef=1}]]},
   {id:'sov_wprep',n:'冬季戰備',branch:'mil',line:'army',tier:'m',x:7,y:3,reqAny:['sov_fwd','sov_deep'],ai:14,d:'配發禦寒裝備。',fx:[['spirit','sov_winter']]},
   {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'建造戰艦與巡洋艦。',fx:[['build','dock',2],['ships',{cl:2}]]},
-  {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',150],['tech','cas2']]},
+  {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',150],['tech','cas2'],['spirit','sov_il2']]},
   // 外交
-  {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5]]},
+  {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5],['fn','內戰期間西班牙共和政府獲得 2 座軍工廠的援助;「西班牙黃金」:政治點數 +75',N=>{scwAid(N,2);FX.pp(N,75)}]]},
   {id:'sov_molotov',n:'莫洛托夫外交',branch:'dip',tier:'m',x:12,y:1,excl:['sov_cs'],avail:CND.gone('AUS'),ai:11,d:'與德國談判,用條約換取時間與勢力範圍。',
     fx:[['pp',100],['fn','德國提出互不侵犯條約時,蘇聯(玩家也一樣)自動簽署,不會再詢問',N=>{N.molotov=1}]]},
   {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
@@ -85,6 +91,8 @@ FOCUS2.SOV=()=>[
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
+  sov_stakh:{n:'生產競賽',d:'發動斯達漢諾夫式的生產競賽:90 天內軍工產出 +10%;定額一再提高,工人不滿,穩定度立刻 −3%。',cat:'econ',cost:30,cd:180,
+    fx:[['spirit','sov_stakh',90],['stab',-.03]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&(N.stab||0)>=.4&&(N.pp||0)>60},
   sov_militia:{n:'人民民兵',d:'把工人與市民編成民兵師,投入防禦。',cat:'war',cost:40,cd:90,
     fx:[['mp',100],['div',2],['stab',-.02]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<N.mpm*4},
 });

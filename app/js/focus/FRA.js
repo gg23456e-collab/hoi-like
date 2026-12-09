@@ -94,7 +94,7 @@ FOCUS2.FRA=()=>[
 // 西班牙內戰的兩難(布魯姆政府)
 function fraSpain(N){ask(N.tag,'西班牙內戰','西班牙共和政府請求法國援助。左翼支持者要求出手,英國與國內右派則反對介入。\n・不干涉:穩定度 +5%。\n・秘密援助共和政府:共和政府獲得 2 座軍工廠的援助;法國穩定度 −3%、戰爭支持 +5%。',
   [['不干涉',()=>{FX.stab(N,.05);log('法國宣布不干涉西班牙內戰。','')}],
-   ['秘密援助共和政府',()=>{if(alive('SPA'))FX.lend(N,'SPA',2);FX.stab(N,-.03);FX.ws(N,.05);log('法國秘密援助西班牙共和政府。','big')}]],0)}
+   ['秘密援助共和政府',()=>{scwAid(N,2);FX.stab(N,-.03);FX.ws(N,.05);log('法國秘密援助西班牙共和政府。','big')}]],0)}
 // 阿登情報:每 7 天檢查德國在比利時、盧森堡邊境的兵力(看實際部署,玩家操作的德國也一樣)
 function fraArdTick(){const F=N_('FRA'),G=N_('GER');if(!F||!F.alive||!F.fraArd||!G||!G.alive||(F._ardT||0)>S.day)return;
   const nb=new Set(['BEL','LUX','NET']);let tot=0,bd=0,best=-1,bn=0;const at={};
