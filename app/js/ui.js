@@ -962,10 +962,12 @@ function startGame(t){newGame(t,{exp:!!UI.exp});UI.started=true;computeSupply();
 function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
 
 // ---------- 事件與彈窗 ----------
-window.showEvent=function(tag,title,text,opts){UI.evq.push({tag,title,text,opts});if(!UI.evOpen)nextEvent()};
+window.showEvent=function(tag,title,text,opts){UI.evq.push({tag,title,text,opts,d0:S.day});if(!UI.evOpen)nextEvent()};
 function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpen=false;m.hidden=true;return}UI.evOpen=true;
   m.innerHTML=`<div class="card ev" role="dialog" aria-modal="true"><h2>${ev.tag?flagHTML(ev.tag,'big'):''}<span>${esc(ev.title)}</span></h2><p class="small mut">${dstr(S.day)}</p><p style="white-space:pre-line">${esc(ev.text)}</p><div class="btns">${ev.opts.map((o,i)=>`<button class="${i===0?'pri':''}" data-i="${i}">${esc(o[0])}</button>`).join('')}</div></div>`;
-  m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
+  m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}
+    {const PN=S.player&&N_(S.player);const nw=PN?PN.war.filter(t=>alive(t)&&(S.warStart[[S.player,t].sort().join('-')]??-1)>=(ev.d0??S.day)):[];/* 事件出現當天起開始的戰爭(含別國對我宣戰的通知):關掉後維持暫停 */if(nw.length){if(S.speed)setSpeed(0);toast(`已與${nw.map(nm).join('、')}開戰,遊戲維持暫停。`,'warn')}}
+    UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}重新整理頁面可以再玩一次。`,[['確定',()=>{}]])};
 window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c)};
