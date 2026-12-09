@@ -348,6 +348,7 @@ function step(){
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
   if(S.day%5===0)occTick();
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player)log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');N.just=null}}}
+  if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();for(const N of NS){N.mp+=Math.round(N.mpm*(1+(mods(N).mpm||0))*wsMP(N));N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
