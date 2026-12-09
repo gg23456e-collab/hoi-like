@@ -294,14 +294,14 @@ function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._in
       if(near.length<3)continue;near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t);
       // 測試版:航線最多 6 個海域(原本 9,可以繞過半個非洲登陸開普敦);沿途每個海域敵方艦隊都不能比我方強(原本只看登陸海域)
       if(!rt||rt.length>lim)continue;
-      if(!invOff&&(convoyOld()?rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}):routeThreat(tag,rt)>0))continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0])}}
+      if(!invOff&&(convoyOld()?rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}):routeThreat(tag,rt)>0))continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0]),from:near[0][0].p,rt}}
     if(!best){// 派主力艦隊去目標附近海域
       const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)continue;
       const t=coast.sort((a,b)=>enemyPowerAt(tag,a)-enemyPowerAt(tag,b))[0];const z=P[t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
       if(navStr(f)>en*1.3){orderFleet(f,z);N._invT=S.day+12}continue}
     const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
     for(const u of cand){if(go.length>=8)break;go.push(u);ap+=unitPow(u,best.t,true)*.5}
-    if(ap>best.ds*1.1||best.ds===0){for(const u of go)orderSea(u,best.t);if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x)))log(`偵察報告:${nm(tag)}正在準備登陸${pname(best.t)}!`,'warn')}
+    if(ap>best.ds*1.1||best.ds===0){for(const u of go)orderSea(u,best.t);if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x)))log(`偵察報告:${nm(tag)}的部隊正從${pname(best.from)}一帶出發,準備登陸${pname(best.t)}!預定航線:${best.rt.map(z=>SEA(z).name).join(' → ')}。在航線上部署比護航更強的艦隊可以攔截(潛艇算一半)。`,'warn')}
     break}}
 // ---------- 歷史事件 ----------
 const EVENTS=[

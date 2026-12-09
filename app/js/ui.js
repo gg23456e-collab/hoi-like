@@ -225,11 +225,16 @@ function bindMap(){let st=null;
   cv.addEventListener('contextmenu',e=>{e.preventDefault();rightClick(e.offsetX,e.offsetY,e.shiftKey)});
   // 勝算預估:選了師團後,滑鼠移到交戰國的省份上,顯示預估戰力比與可上場師數
   cv.addEventListener('pointermove',e=>{if(st)return;const now=performance.now();if(now-(UI._pvT||0)<120)return;UI._pvT=now;
-    const tip=attackTip();const us=UI.units.filter(u=>u.tag===S.player&&!u.sea);if(!UI.started||!us.length||UI.fleet||UI.planArmy!=null){tip.hidden=true;return}
-    const r=regionAt(e.offsetX,e.offsetY);if(r<0||r>=NL||!atWar(S.player,S.prov[r].c)){tip.hidden=true;return}
+    const tip=attackTip();const us=UI.units.filter(u=>u.tag===S.player&&!u.sea);if(!UI.started||UI.fleet||UI.planArmy!=null){tip.hidden=true;return}
+    const r=regionAt(e.offsetX,e.offsetY);const place=()=>{const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+e.offsetX+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+e.offsetY+16,innerHeight-140)+'px';tip.hidden=false};
+    // 盟軍師團的國籍:滑鼠移到有盟軍(非本國)部隊的省份上,列出各國師數
+    if(r>=0&&r<NL&&(!us.length||!atWar(S.player,S.prov[r].c))){const cnt={};for(const u of S.at[r]||[])if(u.tag!==S.player&&allied(S.player,u.tag))cnt[u.tag]=(cnt[u.tag]||0)+1;
+      const ks=Object.keys(cnt);if(!ks.length){tip.hidden=true;return}UI._pvR=null;
+      tip.innerHTML=`<b>${esc(pname(r))}的盟軍</b>\n`+ks.sort((a,b)=>cnt[b]-cnt[a]).map(t=>`${esc(nm(t))} ${cnt[t]} 個師`).join('、');tip.style.borderColor='#5a7fc0';place();return}
+    if(!us.length||r<0||r>=NL||!atWar(S.player,S.prov[r].c)){tip.hidden=true;return}
     if(UI._pvR!==r||UI._pvD!==S.day||UI._pvN!==us.length){UI._pvR=r;UI._pvD=S.day;UI._pvN=us.length;const v=attackPreview(S.player,us,r);
       tip.innerHTML=v?`<b>進攻${esc(pname(r))}</b>\n`+esc(previewTxt(v)):`<b>${esc(pname(r))}</b>\n目前沒有敵軍,可以直接佔領`;tip.style.borderColor=!v?'#6a8a5a':v.r>=1?'#6a8a5a':v.r>=.6?'#8a7a44':'#a0503c'}
-    const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+e.offsetX+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+e.offsetY+16,innerHeight-140)+'px';tip.hidden=false});
+    place()});
   cv.addEventListener('pointerleave',()=>{attackTip().hidden=true});
   cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015))},{passive:false});
   $('zin').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1.35)};
