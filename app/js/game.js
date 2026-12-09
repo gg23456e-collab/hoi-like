@@ -257,6 +257,7 @@ function convoyOld(){return !S.exp||(typeof window!=='undefined'&&(window.CAPT==
 function seaThreat(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;
   if(allied(tag,f.tag))mine+=surfStr(f)*w;else if(atWar(tag,f.tag)){const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*.5)*w}}
   return en>mine?(mine>0?en/mine:Infinity):0}
+function seaEnemyAt(tag,z){let en=0;for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*.5)*w}return en}
 function routeThreat(tag,route){let r=0;for(const z of route||[]){const v=seaThreat(tag,z);if(v>r)r=v}return r}
 function orderUnits(units,dest){let ok=0,fail='';const bad=[];
   for(const u of units){if(u.sea)continue;
@@ -519,11 +520,17 @@ const SUP_COST={desert:3,mountain:2};
 // 其他(例如義屬東非、英國的非洲殖民地、登陸後的灘頭)只有在某個沿岸海域「敵方艦隊不比我方強」時,城市才能當補給中心;
 // 被敵方艦隊封鎖時失去補給中心,部隊會斷補給。所有國家同一規則。回傳 null 代表不套用
 function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='noboth'||!N_(tag).war.length)return null;/* 沒有交戰就不會被封鎖 */
-  const comp=new Int32Array(NL).fill(-1);const okC=[];const scC=new Map();const safe=z=>{let v=scC.get(z);if(v==null){const c=seaControl(tag,z);v=!(c.en>c.mine);scC.set(z,v)}return v};
-  const caps=new Set();for(const N of Object.values(S.nations))if(N.alive&&N.capital!=null&&(N.tag===tag||allied(tag,N.tag)))caps.add(N.capital);
-  let k=0;for(let i=0;i<NL;i++){if(comp[i]>=0||!friendly(tag,i))continue;let ok=false;const st=[i];comp[i]=k;
-    while(st.length){const x=st.pop();if(!ok&&(caps.has(x)||P[x].s.length&&P[x].s.some(safe)))ok=true;for(const y of NB[x]){if(y>=NL||comp[y]>=0||!friendly(tag,y))continue;comp[y]=k;st.push(y)}}
-    okC[k++]=ok}
+  const comp=new Int32Array(NL).fill(-1);const okC=[],capC=[];const scC=new Map();const safe=z=>{let v=scC.get(z);if(v==null){const c=seaControl(tag,z);v=!(c.en>c.mine);scC.set(z,v)}return v};
+  const caps=new Set();for(const N of Object.values(S.nations)){if(!N.alive||!(N.tag===tag||allied(tag,N.tag)))continue;
+      // 首都失守(而且沒有遷都)時,改用這個國家還控制的最大本國城市當補給的根據地,否則整個國家都會被當成海外領土
+      if(N.capital!=null&&friendly(tag,N.capital))caps.add(N.capital);else{let b=-1;for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&P[i].tag===N.tag&&(b<0||PV[i]>PV[b]))b=i;if(b>=0)caps.add(b)}}
+  let k=0;for(let i=0;i<NL;i++){if(comp[i]>=0||!friendly(tag,i))continue;let ok=false,hc=false;const st=[i];comp[i]=k;
+    while(st.length){const x=st.pop();if(caps.has(x))hc=true;if(!ok&&(caps.has(x)||P[x].s.length&&P[x].s.some(safe)))ok=true;for(const y of NB[x]){if(y>=NL||comp[y]>=0||!friendly(tag,y))continue;comp[y]=k;st.push(y)}}
+    capC[k]=hc;okC[k++]=ok}
+  // 離本土(含本國或盟國首都的那幾塊;靠制海權補給的海外領土不算)陸路 4 個省份以內的孤立領土,視為被包圍的口袋而不是海外領土:照舊由口袋裡的城市補給
+  // (只有真正遠離本土的海外領土,例如義屬東非,才要靠制海權)
+  {const dist=new Int8Array(NL).fill(-1);let q=[];for(let i=0;i<NL;i++)if(comp[i]>=0&&capC[comp[i]]){dist[i]=0;q.push(i)}
+    for(let d=1;d<=4&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0&&!okC[comp[y]])okC[comp[y]]=true}q=nq}}
   const r=new Uint8Array(NL);for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);

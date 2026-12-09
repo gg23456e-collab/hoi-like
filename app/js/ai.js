@@ -286,7 +286,7 @@ function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._in
     const coast=[];for(let i=0;i<NL;i++)if(S.prov[i].c===x&&P[i].s.length&&PV[i]>=3)coast.push(i);if(!coast.length)continue;
     const src=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!u.path.length&&u.att==null&&P[u.p].s.length&&!hostileAdj(tag,u.p)&&u.str>.7&&u.org>.7);
     if(src.length<3)continue;
-    let best=null;const invOff=!S.exp||window.CAPT==='noinv'||window.CAPT==='noboth',lim=invOff?9:6;
+    let best=null,blocked=null;const invOff=!S.exp||window.CAPT==='noinv'||window.CAPT==='noboth',lim=invOff?9:6;
     for(const t of coast){const ds=enemyPowerAt(tag,t);const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
       if(z==null)continue;
       // 航線從離目標最近的可用部隊算起(原本用清單第一支,可能在另一個大洋,例如美國東岸的師去算對日本的航線)
@@ -294,9 +294,12 @@ function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._in
       if(near.length<3)continue;near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t);
       // 測試版:航線最多 6 個海域(原本 9,可以繞過半個非洲登陸開普敦);沿途每個海域敵方艦隊都不能比我方強(原本只看登陸海域)
       if(!rt||rt.length>lim)continue;
-      if(!invOff&&(convoyOld()?rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}):routeThreat(tag,rt)>0))continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0]),from:near[0][0].p,rt}}
+      // 新規則:敵方比護航強 1.5 倍以內的航線可以接受(運輸途中損失 25~37%,和玩家同一套規則);被擋下時記住航線上最危險的海域,之後派主力艦隊去清場
+      if(!invOff){if(convoyOld()){if(rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue}
+        else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||ds<blocked.ds)blocked={z:bz,ds};continue}}}const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0]),from:near[0][0].p,rt}}
     if(!best){// 派主力艦隊去目標附近海域
       const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)continue;
+      if(blocked&&!convoyOld()){if(f.z!==blocked.z&&navStr(f)>seaEnemyAt(tag,blocked.z)*1.3){orderFleet(f,blocked.z);N._invT=S.day+12}continue}
       const t=coast.sort((a,b)=>enemyPowerAt(tag,a)-enemyPowerAt(tag,b))[0];const z=P[t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
       if(navStr(f)>en*1.3){orderFleet(f,z);N._invT=S.day+12}continue}
     const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
