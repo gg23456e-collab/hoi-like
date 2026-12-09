@@ -33,7 +33,9 @@ const G2_WEST={f:N=>atWar(N.tag,'ENG')||atWar(N.tag,'USA'),t:'與英國或美國
 const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
 
 // ---------- 國策 ----------
-{const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat([
+// 測試開關:預設關閉。網址加上 ?g2=1(或測試程式設 window.CAPT='g2')才會出現在國策樹裡
+const G2_ON=typeof window!=='undefined'&&(/[?&]g2=1\b/.test((window.location&&window.location.search)||'')||window.CAPT==='g2');
+if(G2_ON){const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat([
   {id:'ger_phase2',n:'戰爭的第二階段',branch:'pol',tier:'s',x:5,y:7,reqAny:['ger_totalwar','ger_speer'],avail:G2_P2,ai:41,d:'閃電戰的時代過去了,德國必須為長期戰爭重新規劃。之後依戰況開放三條路線:攻勢有利時走攻勢,陷入僵局時走消耗戰,本土危急時走困境。',
     fx:[['pp',50]]},
   // 攻勢
