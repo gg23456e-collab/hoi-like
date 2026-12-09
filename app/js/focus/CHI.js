@@ -212,9 +212,9 @@ EXP_EVENTS.push(
   {id:'lushan',cond:()=>alive('CHI'),run(){const C=N_('CHI');addSpirit(C,'chi_survival');
     notifyT('CHI','廬山談話','蔣中正在廬山發表談話:「地無分南北,人無分老幼,無論何人,皆有守土抗戰之責任。」中華民國獲得精神「中華民族存亡之際」(抗戰意志 +30%)。')}},
   {id:'sinosov',cond:()=>alive('CHI')&&alive('SOV'),run(){
-    ask('SOV','中蘇互不侵犯條約','中華民國提議簽訂互不侵犯條約,並請求蘇聯提供武器援助對抗日本。要援助中國嗎?(蘇聯每月讓出 6 座軍工廠的產能給中國,另一次撥出 100 架戰鬥機;蘇日簽訂中立條約、蘇聯參戰或中國停止抗戰時結束)',[
+    ask('SOV','中蘇互不侵犯條約','中華民國提議簽訂互不侵犯條約,並請求蘇聯提供武器援助對抗日本。要援助中國嗎?(中國獲得 6 座軍工廠的援助,蘇聯軍工廠 −3(援助方付出援助量的一半);另一次撥出 100 架戰鬥機;蘇日簽訂中立條約、蘇聯參戰或中國停止抗戰時結束)',[
       ['援助中國',()=>{const C=N_('CHI'),V=N_('SOV');if(!C||!C.alive)return;S.sovAid=SOV_AID_F;S.sovAidC=aidCost(SOV_AID_F);C.lend+=SOV_AID_F;V.lend-=S.sovAidC;/* 援助方扣一半(所有國家同一規則) */const f=Math.min(100,V.stock.ftr||0);V.stock.ftr-=f;C.stock.ftr+=f;
-        notify('中蘇互不侵犯條約',`中蘇簽訂互不侵犯條約。蘇聯以貸款提供武器:中國獲得 ${SOV_AID_F} 座軍工廠的援助${f?`,以及 ${f} 架戰鬥機(蘇聯志願航空隊)`:''}。`)}],
+        notify('中蘇互不侵犯條約',`中蘇簽訂互不侵犯條約。蘇聯以貸款提供武器:中國獲得 ${SOV_AID_F} 座軍工廠的援助(蘇聯軍工廠 −${S.sovAidC})${f?`,以及 ${f} 架戰鬥機(蘇聯志願航空隊)`:''}。`)}],
       ['拒絕',()=>{log('蘇聯拒絕援助中國。','')}]],0,'CHI')}},
   {id:'sinosov_end',cond:()=>!!S.sovAid,run(){const C=N_('CHI'),V=N_('SOV');const k=S.sovAid,kc=S.sovAidC!=null?S.sovAidC:k;S.sovAid=0;S.sovAidC=null;if(C)C.lend-=k;if(V)V.lend+=kc;
     if(C&&C.alive)notifyT('CHI','蘇聯援助結束',`蘇聯停止援助中國(${hasNap('JAP','SOV')?'蘇日簽訂中立條約':N_('SOV')&&N_('SOV').alive&&N_('SOV').war.length?'蘇聯自己參戰':'中國已停止抗戰'}),中國失去 ${k} 座軍工廠的援助。`)}},

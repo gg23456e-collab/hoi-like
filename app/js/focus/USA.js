@@ -49,10 +49,10 @@ FOCUS2.USA=()=>[
   // 外交
   {id:'u_goodn',n:'睦鄰政策',branch:'dip',tier:'s',x:4,y:0,ai:2,d:'不再干涉拉丁美洲的內政。',fx:[['pp',50],['fn','拉丁美洲國家穩定度 +5%',()=>{for(const n of uLatin())FX.stab(n,.05)}],['decision','u_panam','解鎖決議「泛美防衛會議」:美國和大國交戰、且已加入陣營時可執行;和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利除外)']]},
   {id:'u_gradual',n:'漸進援助',branch:'dip',tier:'s',x:3,y:3,req:['u_quar'],excl:['u_inter'],ai:9,d:'在不參戰的前提下,一步步援助民主國家。',fx:[['pp',50],['decision','u_llalloc','解鎖決議「租借分配」:對每個和軸心國交戰的國家各一個;政治點數 25、冷卻 60 天,給該國 +1 座軍工廠的援助(這個決議合計最多 6 座;中立法生效期間不能用)']]},
-  {id:'u_cash',n:'現購自運',branch:'dip',tier:'s',x:3,y:4,req:['u_gradual'],avail:U_GERENG,ai:12,d:'交戰國可以付現金、自己運走美國的武器。',fx:[['unspirit','usa_neutral'],['fn','英國、法國各獲得 2 座軍工廠的援助',N=>{FX.lend(N,'ENG',2);FX.lend(N,'FRA',2)}]]},
-  {id:'u_dest',n:'驅逐艦換基地',branch:'dip',tier:'s',x:3,y:5,req:['u_cash'],avail:U_FRAOUT,ai:16,d:'以舊驅逐艦換取英國在西半球的基地租借權。',fx:[['fn','英國獲得 1 座軍工廠的援助',N=>FX.lend(N,'ENG',1,'驅逐艦換基地')],['fn','英國獲得美國的 4 艘驅逐艦(美國艦隊 −4)',N=>FX.giveShips(N,'ENG',{dd:4})]]},
+  {id:'u_cash',n:'現購自運',branch:'dip',tier:'s',x:3,y:4,req:['u_gradual'],avail:U_GERENG,ai:12,d:'交戰國可以付現金、自己運走美國的武器。',fx:[['unspirit','usa_neutral'],['fn','英國、法國各獲得 2 座軍工廠的援助(美國軍工廠各 −1,共 −2)',N=>{FX.lend(N,'ENG',2);FX.lend(N,'FRA',2)}]]},
+  {id:'u_dest',n:'驅逐艦換基地',branch:'dip',tier:'s',x:3,y:5,req:['u_cash'],avail:U_FRAOUT,ai:16,d:'以舊驅逐艦換取英國在西半球的基地租借權。',fx:[['fn','英國獲得 1 座軍工廠的援助(美國軍工廠 −1)',N=>FX.lend(N,'ENG',1,'驅逐艦換基地')],['fn','英國獲得美國的 4 艘驅逐艦(美國艦隊 −4)',N=>FX.giveShips(N,'ENG',{dd:4})]]},
   {id:'u_lend',n:'租借法案',branch:'dip',tier:'m',x:3,y:6,req:['u_dest'],ai:18,d:'美國成為「民主國家的兵工廠」。',
-    fx:[['fn','軍工廠援助:英國 +4;中國 +4(與日本交戰中);蘇聯 +4(與德國交戰中)。中國、蘇聯之後才開戰的,開戰時獲得',N=>{FX.lend(N,'ENG',4,'租借法案');N.llAct=1}]]},
+    fx:[['fn','軍工廠援助:英國 +4;中國 +4(與日本交戰中);蘇聯 +4(與德國交戰中)。中國、蘇聯之後才開戰的,開戰時獲得。美國每援助一國,軍工廠 −2(援助方付出援助量的一半)',N=>{FX.lend(N,'ENG',4,'租借法案');N.llAct=1}]]},
   {id:'u_charter',n:'大西洋憲章',branch:'dip',tier:'s',x:3,y:7,req:['u_lend'],avail:U_GERENG,ai:20,d:'羅斯福與邱吉爾共同宣示戰後世界的原則,給被佔領的人民帶來希望。',fx:[['ws',.1],['pp',100],['fn','美國參戰後才有效:美國的敵國所佔領的地區,抵抗運動成長 +25%',()=>{S.charter=true}]]},
   {id:'u_atl',n:'大西洋護航',branch:'dip',tier:'m',x:3,y:8,req:['u_charter'],ai:21,d:'美國海軍為大西洋的商船護航。',fx:[['tech','asw1'],['ships',{dd:4}],['event','usa_atl','事件:大西洋上的衝突(90 天後,德國與英國仍在交戰)']]},
   {id:'u_tigers',n:'飛虎隊',branch:'dip',tier:'s',x:5,y:1,avail:{f:()=>alive('CHI')&&atWar('CHI','JAP')&&!hasSpirit(N_('USA'),'usa_neutral'),t:'中國與日本交戰中,且中立法已解除'},ai:9.5,d:'美國志願飛行員協助中國作戰。',fx:[['fn','中國戰鬥機 +100',()=>{if(alive('CHI'))FX.stock(N_('CHI'),'ftr',100)}]]},
@@ -91,10 +91,10 @@ Object.assign(DECISIONS,{
     fx:[['fn','「孤立主義」減弱 20%',N=>{const s=(N.spirits||[]).find(x=>x.id==='usa_iso');if(s){setSpiritLv(N,'usa_iso',+((s.lv==null?1:s.lv)-.2).toFixed(2));if(N.tag===S.player)log(hasSpirit(N,'usa_iso')?'爐邊談話:孤立主義的聲浪減弱了。':'爐邊談話:孤立主義已經不再左右國會。','good')}}],['ws',.02]],
     // 電腦照歷史節奏:法國淪陷或德英交戰半年後才開始說服民意
     ai:N=>condOK(U_FRAOUT,N)&&(N.pp||0)>80},
-  u_llalloc:{n:t=>`租借分配:援助${nm(t)}`,d:'給這個國家 +1 座軍工廠的援助。這個決議合計最多提供 6 座。',cat:'dip',cost:25,cd:60,
+  u_llalloc:{n:t=>`租借分配:援助${nm(t)}`,d:'給這個國家 +1 座軍工廠的援助(美國軍工廠 −1)。這個決議合計最多提供 6 座。',cat:'dip',cost:25,cd:60,
     targets:N=>usaLLTargets(N),
     avail:{f:N=>!hasSpirit(N,'usa_neutral')&&(N.llGiven||0)<6,t:'中立法已解除,且這個決議提供的援助還不到 6 座',v:N=>(N.llGiven||0)>=6?'已達上限 6 座,不能再分配':`已分配 ${N.llGiven||0}/6 座`},
-    fx:t=>[['fn',`${nm(t)}獲得 1 座軍工廠的援助`,N=>{FX.lend(N,t,1,'租借分配');N.llGiven=(N.llGiven||0)+1}]],
+    fx:t=>[['fn',`${nm(t)}獲得 1 座軍工廠的援助(美國軍工廠 −1)`,N=>{FX.lend(N,t,1,'租借分配');N.llGiven=(N.llGiven||0)+1}]],
     // 電腦:給失去最多勝利點的國家
     ai:(N,t)=>{if((N.pp||0)<60)return false;const ts=usaLLTargets(N).map(x=>N_(x));let best=null,bv=-1;for(const X of ts){const v=X.vpOwn>0?X.vpLost/X.vpOwn:0;if(v>bv){bv=v;best=X.tag}}return best===t}},
   u_panam:{n:'泛美防衛會議',d:'召集美洲各國共同防衛西半球:和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利保持中立)。',cat:'dip',cost:50,once:true,

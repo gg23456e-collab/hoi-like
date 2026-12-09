@@ -78,7 +78,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'建造戰艦與巡洋艦。',fx:[['build','dock',2],['ships',{cl:2}]]},
   {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',150],['tech','cas2'],['spirit','sov_il2']]},
   // 外交
-  {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5],['fn','內戰期間西班牙共和政府獲得 2 座軍工廠的援助;「西班牙黃金」:政治點數 +75',N=>{scwAid(N,2);FX.pp(N,75)}]]},
+  {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5],['fn','內戰期間西班牙共和政府獲得 2 座軍工廠的援助(蘇聯軍工廠 −1);「西班牙黃金」:政治點數 +75',N=>{scwAid(N,2);FX.pp(N,75)}]]},
   {id:'sov_molotov',n:'莫洛托夫外交',branch:'dip',tier:'m',x:12,y:1,excl:['sov_cs'],avail:CND.gone('AUS'),ai:11,d:'與德國談判,用條約換取時間與勢力範圍。',
     fx:[['pp',100],['fn','德國提出互不侵犯條約時,蘇聯(玩家也一樣)自動簽署,不會再詢問',N=>{N.molotov=1}]]},
   {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
