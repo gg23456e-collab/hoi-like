@@ -573,7 +573,9 @@ function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集�
     h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(A.n)}</b> <span class="small mut">${us.length} 個師${us.some(u=>u.att!=null)?' · 進攻中':''}</span>${A.front?`<span class="tag">${A.front.border?esc(nm(A.front.tgt))+'邊境布防':A.front.tgt?'對'+esc(nm(A.front.tgt))+'前線':'全部前線'}</span>`:''}${A.obj!=null?`<span class="tag war">目標:${esc(pname(A.obj))}</span>`:''}
       <div class="small">將領:${genLine(g)}</div><div class="small">元帥:${M?genLine(M):'<span class="mut">無</span>'}</div>
       ${armyPlanButtons(N,A)}</span>
-      <span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="asel" data-k="${A.id}">選取</button><button class="sm" data-act="agen" data-k="${A.id}">換將領</button><button class="sm" data-act="amar" data-k="${A.id}">換元帥</button></span></div>`}
+      <span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="asel" data-k="${A.id}">選取</button><button class="sm" data-act="agen" data-k="${A.id}">換將領</button><button class="sm" data-act="amar" data-k="${A.id}">換元帥</button></span></div>`;
+    if(UI.genPick&&UI.genPick.a===A.id){const mar=UI.genPick.mar;const pool=freeGens(N,mar?true:undefined);
+      h+=`<div style="margin:0 0 8px 12px;padding:6px 8px;border:1px solid #4a5240;border-radius:6px"><div class="small mut">選擇${mar?'元帥':'將領'}(目前:${(mar?M:g)?esc((mar?M:g).n):'無'}):</div>${mar&&A.mar?`<div class="small"><button class="sm" data-act="gset" data-k="${A.id}:none">不設元帥</button></div>`:''}${pool.map(x=>`<div class="small" style="display:flex;gap:6px;align-items:center;margin-top:3px"><button class="sm" data-act="gset" data-k="${A.id}:${x.id}">指派</button><span>${genLine(x)}</span></div>`).join('')||'<div class="small mut">沒有其他可用的人選。</div>'}</div>`}}
   const all=gensOf(S.player).sort((a,b)=>b.mar-a.mar||b.sk-a.sk);
   const used=new Map();for(const A of N.armies||[]){if(A.gen)used.set(A.gen,A.n);if(A.mar)used.set(A.mar,(used.get(A.mar)?used.get(A.mar)+'、':'')+A.n)}
   h+=`<h2>將領名冊</h2>`+all.map(g=>`<div class="row"${S.exp&&!p2GenUsable(g)?' style="opacity:.6"':''}><span class="grow">${g.mar?'<span class="tag">元帥</span> ':''}${genLine(g)}<div class="small mut">${S.exp&&!p2GenUsable(g)?p2GenStatus(g):used.has(g.id)?'指揮:'+esc(used.get(g.id)):'待命'}${g.tr.length?' · '+g.tr.map(t=>GTRAIT[t].d).join(';'):''}</div>${S.exp?p2GenHTML(g):''}</span></div>`).join('');
@@ -745,11 +747,13 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'autodef':{askYes('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?').then(ok=>{if(!ok)return;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');renderPane(true)});break}
     case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;for(const u of us)u.gar=false;const A=newArmy(N,us);A.keep=true;organize(N);toast(`已組成${A.n}。`,'good');break}
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;renderSel();break}
-    case'agen':case'amar':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const mar=a==='amar';const cur=mar?A.mar:A.gen;
-      const pool=freeGens(N,mar?true:undefined).concat(cur?[S.gens[cur]]:[]).sort((x,y)=>x.id<y.id?-1:1);
-      if(mar&&!pool.length){toast('沒有可用的元帥。','warn');break}
-      const opts=mar?[null,...pool.map(g=>g.id)]:pool.map(g=>g.id);if(!opts.length){toast('沒有其他可用的將領。','warn');break}
-      const i2=(opts.indexOf(cur)+1)%opts.length;if(mar)A.mar=opts[i2];else A.gen=opts[i2];break}
+    case'agen':case'amar':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const mar=a==='amar';
+      if(UI.genPick&&UI.genPick.a===A.id&&UI.genPick.mar===mar){UI.genPick=null;break}
+      const pool=freeGens(N,mar?true:undefined);if(!pool.length&&!mar){toast('沒有其他可用的將領。','warn');break}if(mar&&!pool.length&&!A.mar){toast('沒有可用的元帥。','warn');break}
+      UI.genPick={a:A.id,mar};break}
+    case'gset':{const[aid,gid]=k.split(':');const A=(N.armies||[]).find(a=>a.id===+aid);if(!A||!UI.genPick)break;const mar=UI.genPick.mar;const v=gid==='none'?null:gid;
+      if(v!=null&&!freeGens(N,mar?true:undefined).some(g=>String(g.id)===v)){toast('這位將領已經不能指派。','warn');UI.genPick=null;break}
+      const g=v!=null?freeGens(N,mar?true:undefined).find(g=>String(g.id)===v).id:null;if(mar)A.mar=g;else A.gen=g;UI.genPick=null;break}
     case'imp':{if(v>0){const r=addImport(N,k);if(r!==true)toast(r,'warn')}else removeImport(N,k);N.tradeAuto=false;break}
     case'tradeauto':N.tradeAuto=N.tradeAuto===false;if(N.tradeAuto!==false)aiTrade(N);resTick();break;
     case'focus':showFocus();break;
