@@ -390,7 +390,9 @@ const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德�
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
   if(own.length<6)return;
   let c=-1;for(const n of CAP2[t]||[]){const p=provByCity(n);if(p>=0&&S.prov[p].c===t){c=p;break}}
-  if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);own.sort((a,b)=>(PV[b]+Math.min(8,d[b]))-(PV[a]+Math.min(8,d[a])));c=own[0]}
+  // 備用首都:優先選離敵軍 3 格以上的省份,再比勝利點(避免遷到緊貼前線的大城市,例如中國遷到上海)
+  if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);const far=i=>d[i]<0||d[i]>=3;
+    own.sort((a,b)=>(far(b)-far(a))||(PV[b]-PV[a])||((d[b]<0?99:d[b])-(d[a]<0?99:d[a])));c=own[0]}
   if(c===N.capital)return;N.capital=c;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
 const WIDTH={plains:10,desert:10,forest:8,hills:8,urban:8,mountain:6,marsh:6,jungle:6};
 // 每日組織度恢復量(選取部隊的「準備狀況」也用這個估算回滿天數)
@@ -660,6 +662,9 @@ function evictStranded(){const n={};for(const u of S.units){if(u.sea||!N_(u.tag)
     const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
   if(Object.keys(n).length){rebuildIndex();if(n[S.player])log(`陣營改變:${n[S.player]} 個師團停在已不是盟友的領土上,已撤回${pname(deployProv(N_(S.player)))}。`,'warn')}}
 function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
+  // 共產與法西斯互不結盟;曾和陣營成員交戰過的國家不加入(例如政變後的蘇聯被拉進軸心國)
+  if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return false;
+  if(f.m.some(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null))return false;
   if(N.ideo===L.ideo)return true;
   // 共同敵人
   if(N.war.some(e=>f.m.some(m=>atWar(m,e))))return true;
