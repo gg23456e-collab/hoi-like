@@ -322,7 +322,7 @@ function buildChrome(){
   $('spd').innerHTML=['❚❚','1','2','3','4','5'].map((s,i)=>`<button data-s="${i}" title="${i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
   // 自動暫停(存在瀏覽器;預設關閉)
-  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv'])if(UI.ap[k]==null)UI.ap[k]=true;/* 預設開啟;新項目對舊設定也預設開啟 */
+  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold'])if(UI.ap[k]==null)UI.ap[k]=true;/* 預設開啟;新項目對舊設定也預設開啟 */
   for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
   $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
   $('saveb').onclick=()=>{if(!UI.started)return;showSaves()};
@@ -1076,7 +1076,8 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
   m.innerHTML=`<div class="card ev" role="dialog" aria-modal="true"><h2>${ev.tag?flagHTML(ev.tag,'big'):''}<span>${esc(ev.title)}</span></h2><p class="small mut">${dstr(ev.d0??S.day)}</p><p style="white-space:pre-line">${esc(ev.text)}</p><div class="btns">${ev.opts.map((o,i)=>`<button class="${i===0?'pri':''}" data-i="${i}">${esc(o[0])}</button>`).join('')}</div><p id="evmore" class="small mut" style="margin:8px 0 0"></p></div>`;evMore();
   m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}
     {const PN=S.player&&N_(S.player);const nw=PN?PN.war.filter(t=>alive(t)&&(S.warStart[[S.player,t].sort().join('-')]??-1)>=(ev.d0??S.day)):[];/* 事件出現當天起開始的戰爭(含別國對我宣戰的通知):關掉後維持暫停 */if(nw.length){if(S.speed)setSpeed(0);toast(`已與${nw.map(nm).join('、')}開戰,遊戲維持暫停。`,'warn')}}
-    if(!UI.evq.length&&UI.ap&&UI.ap.evhold&&S.speed){UI.lastSpd=S.speed;setSpeed(0)}/* 選項:關閉事件視窗後維持暫停 */
+    if(!UI.evq.length&&UI.ap&&UI.ap.evhold&&S.speed){UI.lastSpd=S.speed;setSpeed(0);/* 選項:關閉事件視窗後維持暫停(預設開);前 3 次提示可以在選單裡關掉 */
+      let c=0;try{c=+(localStorage.getItem('wf-evhint')||0)}catch(_){}if(c<3){toast('事件看完了,遊戲維持暫停(按空白鍵繼續)。想讓關掉事件後自動繼續,可以在上方「自動暫停」選單取消勾選「關閉事件視窗後維持暫停」。');try{localStorage.setItem('wf-evhint',c+1)}catch(_){}}}
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}重新整理頁面可以再玩一次。`,[['確定',()=>{}]])};
