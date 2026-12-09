@@ -6,7 +6,7 @@ const CND={
   peace:()=>({f:N=>!N.war.length,t:'和平時期'}),
   atWarWith:t=>({f:N=>atWar(N.tag,t),t:`與${nm(t)}交戰中`}),
   warMajor:(days=0)=>({f:N=>days?warDaysWithMajor(N)>=days:N.war.some(e=>N_(e)&&N_(e).major),t:days?`與大國交戰滿 ${days} 天`:'與大國交戰中',v:days?N=>`${warDaysWithMajor(N)} 天`:null}),
-  tension:x=>({f:()=>S.wt>=x,t:`世界緊張度 ${x}% 以上`,v:()=>`${Math.round(S.wt)}%`}),
+  tension:x=>({f:()=>S.wt>=x,t:`世界緊張度 ${x}% 以上`,v:()=>`${Math.floor(S.wt)}%`}),
   // 國內
   stab:x=>({f:N=>(N.stab||0)>=x,t:`穩定度 ${Math.round(x*100)}% 以上`,v:N=>`${Math.round((N.stab||0)*100)}%`}),
   ws:x=>({f:N=>(N.ws||0)>=x,t:`戰爭支持 ${Math.round(x*100)}% 以上`,v:N=>`${Math.round((N.ws||0)*100)}%`}),

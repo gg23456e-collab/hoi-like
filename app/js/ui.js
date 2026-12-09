@@ -292,7 +292,7 @@ let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(UI.started&&S.speed&&!UI.evOpen&&!S.over){acc+=dt*SPEEDS[S.speed];let n=0;const t0=performance.now();/* 每幀最多花約 12 毫秒推進,電腦算不快時降速而不是卡住畫面 */while(acc>=1&&n<4&&S.speed&&(n===0||performance.now()-t0<12)){acc-=1;step();n++;UI.dirty=true}if(acc>2)acc=2;if(n)UI.tick=true}else acc=0;
   pauseBadge();if(UI.dirty)draw();
-  if(UI.tick&&now-UI.lastPane>600){UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down)renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
+  if(UI.tick&&now-UI.lastPane>600){UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down&&!(UI.paneHover&&now-(UI.paneT||0)<3000))renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
   requestAnimationFrame(loop)}
 
 // ---------- 介面框架 ----------
@@ -326,7 +326,7 @@ function buildChrome(){
     w[k]=Math.min(want,cur+free);N.airAuto=false;clipWings(N);
     toast(`${AIR_T[k].n}:${AZ[z].name}部署 ${Math.floor(w[k])} 架${moved.length?`(從${moved.join('、')}調來)`:''}${w[k]<want?`;只有 ${total} 架可用`:''}。自動部署已關閉。`,'good');el.blur();renderPane(true);UI.dirty=true});
   $('pane').addEventListener('input',e=>{if(e.target.id!=='dipq')return;UI.dipQ=e.target.value;const r=$('dipres');if(r)r.innerHTML=dipSearchHTML(UI.dipQ)});
-  $('pane').addEventListener('keydown',e=>{if(e.target.id!=='dipq'||e.key!=='Enter')return;const L=dipMatches(UI.dipQ);if(L[0]){UI.dipSel=L[0].tag;UI.dipQ='';e.target.blur();renderPane(true);const p=N_(L[0].tag).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}});$('pinfo').addEventListener('click',paneClick);$('selbar').addEventListener('click',paneClick);
+  $('pane').addEventListener('keydown',e=>{if(e.target.id!=='dipq'||e.key!=='Enter')return;const L=dipMatches(UI.dipQ);if(L[0]){UI.dipSel=L[0].tag;UI.dipQ='';e.target.blur();renderPane(true);const p=N_(L[0].tag).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}});$('pinfo').addEventListener('click',paneClick);$('pane').addEventListener('pointerdown',()=>{UI.paneDown=true});$('pane').addEventListener('pointerenter',()=>{UI.paneHover=true});$('pane').addEventListener('pointerleave',()=>{UI.paneHover=false});/* 滑鼠在面板上時最多 3 秒重畫一次,按鈕不會一直被換掉 */addEventListener('pointerup',()=>setTimeout(()=>{UI.paneDown=false},60),true);addEventListener('pointercancel',()=>{UI.paneDown=false},true);$('selbar').addEventListener('click',paneClick);
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
 function apLabel(){const on=UI.ap&&(UI.ap.focus||UI.ap.res);$('apb').textContent=on?'自動暫停:開':'自動暫停';$('apb').classList.toggle('ghost',!on)}
@@ -422,7 +422,7 @@ function renderTop(){if(!S.player){return}const N=N_(S.player);
   $('who').innerHTML=`${flagHTML(S.player)}<span>${esc(nm(S.player))}</span>`;
   const ships=S.fleets.filter(f=>f.tag===S.player).reduce((a,f)=>a+SHIP_KEYS.reduce((b,k)=>b+f.ships[k],0),0);
   const divs=S.units.filter(u=>u.tag===S.player).length;
-  const c=[['政治點數',Math.floor(N.pp||0)],['戰爭支持',pct(N.ws||0)],['穩定度',pct(N.stab||0)],['人力',fmt(N.mp)+'k'],['民用工廠',N.cCiv],['軍工廠',N.cMil+(lendOf(N)>0?` +${lendOf(N)} 外援`:lendOf(N)<0?` −${-lendOf(N)} 援外`:'')],['造船廠',N.cDock],['師團',divs],['艦艇',ships],['飛機',fmt(AIR_KEYS.reduce((a,k)=>a+(N.stock[k]||0),0))],['步兵裝備',fmt(N.stock.inf)],['世界緊張度',Math.round(S.wt)+'%']];
+  const c=[['政治點數',Math.floor(N.pp||0)],['戰爭支持',pct(N.ws||0)],['穩定度',pct(N.stab||0)],['人力',fmt(N.mp)+'k'],['民用工廠',N.cCiv],['軍工廠',N.cMil+(lendOf(N)>0?` +${lendOf(N)} 外援`:lendOf(N)<0?` −${-lendOf(N)} 援外`:'')],['造船廠',N.cDock],['師團',divs],['艦艇',ships],['飛機',fmt(AIR_KEYS.reduce((a,k)=>a+(N.stock[k]||0),0))],['步兵裝備',fmt(N.stock.inf)],['世界緊張度',Math.floor(S.wt)+'%']];
   if(N.war.length)c.push(['交戰國',N.war.length]);
   const tip={};{const mp=moraleParts(N);const sm=a=>a.reduce((x,y)=>x+y[1],0);const tr=(t,cur)=>Math.abs(t-cur)<.005?'已接近目標':t>cur?'正在上升':'正在下降';
     const ts=clamp(sm(mp.ts),0,1),tw=clamp(sm(mp.tw),.02,1);
@@ -433,9 +433,22 @@ function renderTop(){if(!S.player){return}const N=N_(S.player);
 function stabEffTxt(N){const st=N.stab||0;const m=stabMult(N);const pol=Math.min(25,Math.max(0,.5-st)*50);
   return `目前效果:工廠與建造 ×${m.toFixed(2)}${N.war.length?`,投降進度 +${Math.round(pol)}`:''}${st<.15?`,低穩定已 ${N.lowStab||0} 天(超過 90 天可能政變)`:''}。`}
 function bar(v,cls){return`<div class="bar ${cls||''}"><i style="width:${clamp(v,0,1)*100}%"></i></div>`}
-function renderPane(force){if(!UI.started)return;renderTodo();if(!force&&document.activeElement&&document.activeElement.tagName==='INPUT'&&$('pane').contains(document.activeElement))return;for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.tab===UI.tab);
+// 面板定時更新時只改有變的文字與屬性,不整頁換掉:按鈕留在原位,點擊、滑鼠提示、自動化測試的點擊都不會因為重畫而失效
+function morphPane(el,html){const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
+function morphKids(a,b){const A=[...a.childNodes],B=[...b.childNodes];
+  for(let i=0;i<B.length;i++){const x=A[i],y=B[i];
+    if(!x){a.appendChild(y);continue}
+    if(x.nodeType!==y.nodeType||x.nodeName!==y.nodeName||(x.nodeType===1&&(x.tagName==='INPUT'||x.tagName==='SELECT'||x.tagName==='TEXTAREA')&&x.outerHTML!==y.outerHTML&&document.activeElement!==x)){a.replaceChild(y,x);continue}
+    if(x.nodeType===3||x.nodeType===8){if(x.nodeValue!==y.nodeValue)x.nodeValue=y.nodeValue;continue}
+    if(x.nodeType!==1)continue;
+    for(const at of [...x.attributes])if(!y.hasAttribute(at.name))x.removeAttribute(at.name);
+    for(const at of [...y.attributes])if(x.getAttribute(at.name)!==at.value)x.setAttribute(at.name,at.value);
+    if(x.tagName==='INPUT'||x.tagName==='SELECT'||x.tagName==='TEXTAREA'){continue}
+    morphKids(x,y)}
+  for(let i=A.length-1;i>=B.length;i--)A[i].remove()}
+function renderPane(force){if(!UI.started)return;renderTodo();if(!force&&UI.paneDown)return;/* 滑鼠在面板上按著時不重畫:按下與放開之間換掉按鈕會讓點擊消失 */if(!force&&document.activeElement&&document.activeElement.tagName==='INPUT'&&$('pane').contains(document.activeElement))return;for(const b of $('tabs').children)b.classList.toggle('on',b.dataset.tab===UI.tab);
   const f={overview:paneOverview,prod:paneProd,build:paneBuild,res:paneRes,army:paneArmy,air:paneAir,navy:paneNavy,dip:paneDip}[UI.tab];
-  const h=f();if(force||h!==UI._lastHtml){const st=$('pane').scrollTop;$('pane').innerHTML=h;$('pane').scrollTop=st;UI._lastHtml=h}
+  const h=f();if(force||h!==UI._lastHtml){const st=$('pane').scrollTop;if(force||!UI._lastHtml)$('pane').innerHTML=h;else morphPane($('pane'),h);$('pane').scrollTop=st;UI._lastHtml=h;UI.paneT=performance.now()}
   // 外交分頁換了選取的國家:捲回上方的國家詳情
   if(UI.tab==='dip'&&UI.dipSel!==UI._dipShown){if(UI._dipShown!==undefined&&UI.dipSel)$('pane').scrollTo({top:0,behavior:'smooth'});UI._dipShown=UI.dipSel}}
 // 投降進度(測試版):四項來源 + 抗戰意志的來源,全部寫在畫面上
@@ -481,7 +494,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   h+=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。聘用一位顧問需要 ${ADV_COST} 點,每個職位一人,換人不退點數。</p>`;
   const hired=advHired(N);
   for(const[r,rn]of Object.entries(ADV_ROLE)){const cur=hired.find(a=>a.role===r);const cand=advList(S.player).filter(a=>a.role===r&&(!cur||a.id!==cur.id));
-    h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?'disabled':''}>聘用</button>${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}</div>`).join('')}</span></div>`}}
+    h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?`disabled title="政治點數不足(需要 ${ADV_COST})"`:''}>聘用</button>${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}</div>`).join('')}</span></div>`}}
   if(!S.exp&&S.player==='SOV'&&S.day<PURGE_END)h+=`<p class="small" style="color:#e8c27a">大清洗後遺症:1942 年 6 月前,紅軍攻擊 −30%、防禦 −15%。</p>`;
   h+='<h2>戰爭</h2>';
   if(!N.war.length)h+='<p class="mut">目前和平。到「外交」分頁可以製造戰爭藉口、結盟或保證他國獨立。</p>';
@@ -1197,7 +1210,7 @@ function p2AdvPane(N){const D=PEOPLE2[N.tag];const st=p2St(N);
     else h+=`<div class="mut">空缺</div>`;
     for(const a of L){if(cur&&a.id===cur.id)continue;const s=p2AdvState(N,a);const c=p2Cost(N,a);
       h+=`<div style="margin-top:4px;padding-left:8px;border-left:2px solid #445${s!=='avail'?';opacity:.55':''}"><span class="small"><b>${esc(a.n)}</b>${a.sub?` <span class="tag">${esc(a.sub)}</span>`:''}</span> `+
-        (s==='avail'?`<button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<c||lock?'disabled':''}>聘用(${c})</button>${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}`:s==='hidden'?`<span class="small mut">尚未登場:${esc(a.in.t)}</span>`:'')+
+        (s==='avail'?`<button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<c||lock?`disabled title="${lock?`這個職位剛解聘,${lock} 天後才能再聘`:`政治點數不足(需要 ${c},目前 ${Math.floor(N.pp||0)})`}"`:''}>聘用(${c})</button>${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}`:s==='hidden'?`<span class="small mut">尚未登場:${esc(a.in.t)}</span>`:'')+
         p2EffHTML(N,a)+(s==='gone'?p2OutHTML(N,a):a.out?`<div class="small" style="color:${P2R}">離開:${esc(a.out.t)}</div>`:'')+`</div>`}
     h+=`</span></div>`}
   return h}
