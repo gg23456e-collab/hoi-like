@@ -57,7 +57,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 #pinfo{max-height:calc(100% - 20px);overflow-y:auto}
 /* 省份資訊開著時,選取列與通知移到它右邊的空間置中,避免重疊 */
 @media (min-width:901px){
-  #mapwrap:has(#pinfo:not([hidden])) #selbar{left:330px;right:60px;margin:0 auto;width:fit-content;transform:none;max-width:640px}
+  #mapwrap:has(#pinfo:not([hidden])) #selbar{left:330px;right:60px;margin:0 auto;width:calc(100% - 390px);transform:none;max-width:640px}
   body:has(#pinfo:not([hidden])) #toasts{left:330px;transform:none;width:min(460px,calc(100vw - 384px - 330px - 230px))}
 }
 #pinfo .battle{margin-top:8px;padding:6px 8px;border:1px solid #7a4a3a;border-radius:6px;background:rgba(80,30,20,.35)}
@@ -74,6 +74,9 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .kv span:nth-child(odd){color:var(--mute)}
 #selbar{position:absolute;left:50%;transform:translateX(-50%);bottom:52px;max-width:min(640px,calc(100% - 20px));background:rgba(22,26,20,.96);border:1px solid #5a6450;border-radius:8px;padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;box-shadow:0 8px 24px rgba(0,0,0,.5)}
 #selbar .hint{color:var(--mute);font-size:12px;flex-basis:100%}
+#selbar{width:min(640px,calc(100% - 20px));box-sizing:border-box}
+#selbar .selinfo{flex-basis:100%;display:flex;gap:10px;align-items:center;min-width:0;white-space:nowrap}
+#selbar .selc{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
 #side{background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
 #tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line);background:#181c16}
 #tabs button{flex:1 0 auto;border:0;border-radius:0;background:transparent;padding:8px 6px;color:var(--mute);border-bottom:2px solid transparent}
