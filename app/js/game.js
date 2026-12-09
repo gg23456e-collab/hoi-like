@@ -673,9 +673,19 @@ function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some
   if(threat&&S.wt>40&&L.ideo!=='com'&&N.ideo!=='com')return true;
   return S.wt>70&&N.ideo==='dem'&&L.ideo==='dem'}
 // 申請加入陣營不會被接受的原因(空字串 = 會被接受);外交頁用來顯示灰色按鈕與說明
+// 邀請加入陣營:電腦與玩家相同,花 25 政治點數、世界緊張度 +2%
+const INVITE_PP=25;
+// 對方不接受的原因(空字串 = 會接受)
+function inviteWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;
+  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `正在和陣營成員${ew.map(nm).join('、')}交戰`;const L=N_(f.leader);
+  if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return '共產與法西斯互不結盟';
+  const fought=f.m.filter(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null);if(fought.length)return `曾經和${fought.map(nm).join('、')}交戰`;
+  if(aiAcceptInvite(t,fk))return '';
+  return `意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)`}
+function payInvite(N){N.pp=(N.pp||0)-INVITE_PP;S.wt=Math.min(100,S.wt+2)}
 function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;
-  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;if(aiAcceptInvite(t,fk))return '';
-  const L=N_(f.leader);return `${nm(f.leader)}(陣營領袖)不接受:意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)。`}
+  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;const w=inviteWhy(t,fk);if(!w)return '';
+  return `${nm(f.leader)}(陣營領袖)不接受:${w}。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
 function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();
   if(S.exp){const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(t);return}

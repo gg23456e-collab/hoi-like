@@ -146,8 +146,8 @@ Object.assign(EVX,{
     const go=()=>{cede(l,'JAP');S.fired.indoS=true;S.wt+=5;log('日軍進駐南部法屬印度支那。','big')};
     if(!l.length){S.fired.indoS=true;return}
     ask('VIC','日本的要求','日本要求進駐南部印度支那。',[['接受',go],['拒絕',()=>{S.fired.indoS=true;declareWar('JAP','VIC')}]],0,'JAP')}},
-  // 石油禁運:日本進駐南部印度支那;或與中國交戰滿 3 年且佔領 25 省以上。由美國決定
-  embargo:{early:[1937,1,1],trig:()=>!!S.fired.indoS||(jWarDays('CHI')>=1095&&jChinaOcc()>=25),lapse:()=>!alive('JAP')||!alive('USA'),run(){
+  // 石油禁運:日本進駐南部印度支那;或與中國交戰滿 4 年且佔領 25 省以上(史實 1941/8,盧溝橋事變後約 4 年)。由美國決定
+  embargo:{early:[1937,1,1],trig:()=>!!S.fired.indoS||(jWarDays('CHI')>=1460&&jChinaOcc()>=25),lapse:()=>!alive('JAP')||!alive('USA'),run(){
     ask('USA','對日石油禁運','日本在中國與東南亞的擴張威脅到美國的利益。要凍結日本資產並實施石油禁運嗎?(英國、荷蘭會跟進)',[
       ['實施禁運',()=>{S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();
         const J=N_('JAP');if(J&&J.oilRes){J.oilRes=0;addSpirit(J,'jap_oilres',365)}

@@ -675,7 +675,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
       else h+=`<button data-act="justify">製造戰爭藉口</button>`;
       h+=N.guar.includes(t)?`<button data-act="unguar">取消保證</button>`:`<button data-act="guar">保證獨立</button>`;
       if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}
-      if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac)h+=`<button data-act="invite">邀請加入${esc(S.fac[N.fac].n)}</button>`;
+      if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac)h+=`<button data-act="invite" title="花費政治點數 ${INVITE_PP}、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${INVITE_PP})</button>`;
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
     h+='</div>'}
@@ -810,7 +810,11 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
-    case'invite':{const t=UI.dipSel;if(aiAcceptInvite(t,N.fac))joinFaction(t,N.fac);else toast(`${nm(t)}拒絕加入。`,'warn');break}
+    case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}
+      if((N.pp||0)<INVITE_PP){toast(`政治點數不足(邀請需要 ${INVITE_PP})。`,'warn');break}
+      const wars=T.war.filter(alive);
+      askYes(`邀請${nm(t)}加入${f.n}?\n・花費:政治點數 ${INVITE_PP},世界緊張度 +2%\n・${nm(t)}會接受。\n・陣營是防禦同盟:${wars.length?`${nm(t)}目前和${wars.map(nm).join('、')}交戰,加入後陣營成員不會自動加入這些戰爭;`:''}之後只要有成員遭到攻擊,其他成員都會向攻擊者宣戰。`,'邀請','取消')
+        .then(ok=>{if(!ok||N.fac!==fk||T.fac)return;payInvite(N);joinFaction(t,fk);renderPane(true);renderTop()});break}
     case'join':{const t=UI.dipSel;const T=N_(t);const why=joinWhy(S.player,T.fac);if(!why)joinFaction(S.player,T.fac);else toast(`無法加入:${why}`,'warn');break}
     case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;askYes(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`).then(ok=>{if(!ok)return;leaveFaction(S.player);log('你退出了陣營。');renderPane(true);UI.dirty=true});break}
     case'mkfac':{const key='P'+S.player;S.fac[key]={n:nm(S.player)+'同盟',leader:S.player,m:[S.player],c:NCOL(S.player)};N.fac=key;log(`你成立了${S.fac[key].n}。`,'big');break}

@@ -273,7 +273,7 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
     else if(N.homeZone!=null&&f.z!==N.homeZone&&!isSubFleet(f)){/* 和平時留在原地 */}}}
 function aiDiplo(N){if(!N.fac)return;const f=S.fac[N.fac];if(!f||f.leader!==N.tag)return;
   // 邀請正在與我方敵人作戰的國家
-  for(const X of Object.values(S.nations)){if(!X.alive||X.fac||!X.ai)continue;if(X.war.some(e=>atWar(N.tag,e))&&aiAcceptInvite(X.tag,N.fac))joinFaction(X.tag,N.fac)}
+  for(const X of Object.values(S.nations)){if(!X.alive||X.fac||!X.ai)continue;if((N.pp||0)<INVITE_PP)break;if(X.war.some(e=>atWar(N.tag,e))&&aiAcceptInvite(X.tag,N.fac)){payInvite(N);joinFaction(X.tag,N.fac)}}
   // AI 間長期戰爭的和談(小國)
 }
 
