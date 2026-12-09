@@ -109,7 +109,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     // 和實際戰鬥同一套寬度:從幾個方向進攻決定可上場的師數(1 個方向 1 倍、2 個方向 1.5 倍、3 個以上 2 倍);正在走進目標省份的敵軍也算進守方
     const inc=[];for(const q of NB[e])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===e)inc.push(d);
     const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)};
-    const ds=widthPow(D.concat(inc),e,false,cap);const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
+    const ds=withDefOrg(D.concat(inc),etaTo(us2,e),()=>widthPow(D.concat(inc),e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
     if(lend.length&&(D.length||inc.length)&&!(ap>dz*.9)){const ap2=odds(us2.concat(lend));if(ap2>dz*.9){ap=ap2;bor=lend.length;us2.push(...lend)}}
     if(!D.length&&!inc.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;
       if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day};if(D.length||inc.length)predNote(tag,e,ap/Math.max(.1,dz))}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r){

@@ -279,7 +279,7 @@ function retakeOdds(tag,b,us){const inc=[];for(const q of NB[b])for(const d of S
   const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)).concat(inc);const cap=(WIDTH[PT[b]]||8)*13;
   const dirs=Math.max(1,new Set(us.map(u=>NB[b].includes(u.p)?u.p:-1)).size);const N=N_(tag);
   const wA=Math.round((WIDTH[PT[b]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
-  const dp=D.length?widthPow(D,b,false,cap)*zoneMod(S.prov[b].c,b,1):0;const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length,wA}}
+  const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length,wA}}
 function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
     // 被佔的本國省份:首都最優先,其次勝利點高的、30 天內剛失守的
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}

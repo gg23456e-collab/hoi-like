@@ -470,6 +470,14 @@ function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const
   if(c===N.capital)return;N.capital=c;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
 const WIDTH={plains:10,desert:10,forest:8,hills:8,urban:8,mountain:6,marsh:6,jungle:6};
 // 每日組織度恢復量(選取部隊的「準備狀況」也用這個估算回滿天數)
+// 預估用:守軍在我方走到時(eta 天後)的組織度。守軍沒有在打仗時會原地恢復,只看「現在」會高估勝算(例如守軍剛撤退、組織度 0.4)
+// 測試開關:window.CAPT==='noorgfc' 時照舊只看現在
+// 補給每 2 天才重算:剛打下的省份還沒算進對方的補給網,守軍會被當成斷補給(戰力減半)。旁邊省份有他們的補給時,當作有補給
+function withDefOrg(D,eta,fn){if(typeof window!=='undefined'&&window.CAPT==='noorgfc')return fn();const keep=D.map(d=>d.org),sk=[];
+  try{for(const d of D){const s=S.sup&&S.sup[d.tag];if(s&&!(s[d.p]>0)&&NB[d.p].some(q=>s[q]>0)){sk.push([s,d.p,s[d.p]]);s[d.p]=1}
+      if(eta>0&&d.att==null&&!(S.battles||[]).some(b=>b.E===d.p&&b.dt===d.tag)){/* 只有守軍自己正在被攻擊時不會恢復(剛打下這一省的部隊會恢復) */const m=mods(N_(d.tag));d.org=Math.min(1+(m.orgMax||0),d.org+orgRec(d,m)*eta)}}
+    return fn()}finally{D.forEach((d,i)=>d.org=keep[i]);for(const[s,p,v]of sk.reverse())s[p]=v}}
+function etaTo(us,b){let t=0;for(const u of us){if(u.p===b)continue;const n=u.path.length&&u.path[u.path.length-1]===b?u.path:[b];let x=u.p,s=0;for(const y of n){s+=travelDays(x,y,u.type);x=y}t=Math.max(t,s-(u.prog||0))}return t}
 function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*m.org*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
 // 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
 function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
