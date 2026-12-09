@@ -50,15 +50,21 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。`,'warn');A.obj=null;A._objK=null}}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到集團軍的前線或目標改變,或按「交還集團軍」
   const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk){u.man=false;u.manK=null}
+  // 久攻不下:同一省連續失敗 3 次(中間沒有攻下),停止自動進攻這一省;是進攻目標本身就取消目標,部隊轉為防守。玩家重新設定目標會重置
+  A._fail=A._fail||{};A._give=A._give||{};
+  const failed=(e,r)=>{A._fail[e]=(A._fail[e]||0)+1;if(A._fail[e]<3||A._give[e]!=null)return;A._give[e]=S.day;
+    const isObj=A.obj===e;if(isObj){A.obj=null;A._objK=null}
+    if(tag===S.player)log(`${A.n}已經連續 ${A._fail[e]} 次攻不下${pname(e)}(最後戰力比 ${r.toFixed(2)}),${isObj?'已取消這個進攻目標,部隊轉為防守':'之後不再自動進攻這一省,改找其他方向'}。要再打的話,請重新設定進攻目標。`,'warn')};
+  for(const k in A._fail)if(friendly(tag,+k)||!atWar(tag,S.prov[+k].c)){delete A._fail[k];delete A._give[k]}/* 攻下或不再交戰:重新計算 */
   // 攻勢受挫:集團軍自己發動(非手動)的進攻,戰力比低於 0.35 就停止,免得把組織度耗光才退下來;20 天內不再打同一省
   {const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;const hit=new Set();
     for(const u of us)if(u.att!=null&&!u.man&&br[u.att]!=null&&br[u.att]<.35){hit.add(u.att);u.att=null;u.path=[]}
-    A._stop=A._stop||{};A._stopR=A._stopR||{};for(const e of hit){A._stop[e]=S.day;A._stopR[e]=+br[e].toFixed(2);if(tag===S.player)log(`${A.n}在${pname(e)}的進攻受挫(戰力比 ${br[e].toFixed(2)}),已停止進攻、原地休整;20 天內不再進攻這個省份。`,'warn')}}
+    A._stop=A._stop||{};A._stopR=A._stopR||{};for(const e of hit){A._stop[e]=S.day;A._stopR[e]=+br[e].toFixed(2);failed(e,br[e]);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}在${pname(e)}的進攻受挫(戰力比 ${br[e].toFixed(2)}),已停止進攻、原地休整;20 天內不再進攻這個省份。`,'warn')}}
   // 進攻結束卻沒有攻下(部隊組織度耗盡退出、被擊退):20 天內不再打同一省,免得休整完又用同樣的兵力重打
   {A._atk=A._atk||{};const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;
     for(const k of Object.keys(A._atk)){const e=+k;if(br[e]!=null)A._atk[k].r=br[e];if(friendly(tag,e)||!atWar(tag,S.prov[e].c)){delete A._atk[k];continue}
       if(us.some(u=>u.att===e||u.path[0]===e))continue;const r=A._atk[k].r;delete A._atk[k];if(r==null)continue;/* 還沒開打就取消(例如目標換了):不算受挫 */
-      A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);if(tag===S.player)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
+      A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);failed(e,r);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);if(!F.length)return;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));F=F.slice(0,Math.max(3,Math.ceil(us.length/4)))}
@@ -66,7 +72,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   // 分配:按威脅分配到前線省份
   // 威脅取約一週的平均(指數平滑),避免敵軍短暫調動就讓部隊來回跑
   // 有進攻目標時集中兵力:先選出這次要打的敵方省份(離目標最近、20 天內沒受挫),它旁邊的我方省份分配 3 倍兵力,不再平均分散
-  let foc=null;if(A.obj!=null){let e0=-1,d0=1e9;for(const p of F)for(const q of NB[p]){if(q>=NL||!isEn(S.prov[q].c)||(A._stop&&A._stop[q]!=null&&S.day-A._stop[q]<20))continue;const d=km(q,A.obj);if(d<d0){d0=d;e0=q}}
+  let foc=null;if(A.obj!=null){let e0=-1,d0=1e9;for(const p of F)for(const q of NB[p]){if(q>=NL||!isEn(S.prov[q].c)||(A._stop&&A._stop[q]!=null&&S.day-A._stop[q]<20)||A._give[q]!=null)continue;const d=km(q,A.obj);if(d<d0){d0=d;e0=q}}
     if(e0>=0)foc=new Set(F.filter(p=>NB[p].includes(e0)))}
   const sm=A.thr||(A.thr={});const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=(bd?foreignPowerAt(tgt,q):enemyPowerAt(tag,q))/12;
     t=sm[p]==null?t:sm[p]*.85+t*.15;sm[p]=t;thr[p]=foc&&foc.has(p)?t*3:t;tt+=thr[p]}
@@ -89,7 +95,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   const used=new Set();
   const keep=A.keep||0;const left={};if(keep)for(const u of us)if(idle(u))left[u.p]=(left[u.p]||0)+1;/* 每個省份至少留守 keep 個師不參加進攻 */
   let launched=false,best=null;
-  for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
+  for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)&&A._give[e]==null).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
     const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     // 借兵:前線省份常被其他集團軍的師佔滿補給上限,它們不會參加這次進攻。自己的兵力不夠時,借用相鄰省份裡「沒有進攻目標」的本國集團軍的閒置師
@@ -106,8 +112,17 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     const ds=widthPow(D.concat(inc),e,false,cap);const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
     if(lend.length&&(D.length||inc.length)&&!(ap>dz*.9)){const ap2=odds(us2.concat(lend));if(ap2>dz*.9){ap=ap2;bor=lend.length;us2.push(...lend)}}
     if(!D.length&&!inc.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;
-      if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day}}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r)best={e,r,n:us2.length}}}
+      if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day};if(D.length||inc.length)predNote(tag,e,ap/Math.max(.1,dz))}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r){
+      // 介面用:這一省為什麼打不動。我方:相鄰可用、相鄰但組織度或兵力不足、還在路上、留守、超出戰場寬度;敵方:要塞、工事、地形、空中優勢
+      const adj=us.filter(u=>NB[u.p].includes(e)&&!u.man&&u.att==null&&!u.path.length);const lo=adj.filter(u=>!(u.org>.55&&u.str>.4)).length;
+      const road=us.filter(u=>u.path.length&&u.att==null&&NB[u.path[u.path.length-1]].includes(e)).length;const kept=keep?adj.filter(u=>u.org>.55&&u.str>.4).length-us2.length:0;
+      const all=us2.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
+      let w=0,fit=0;for(const u of all.slice().sort((x,y)=>unitPow(y,e,true)-unitPow(x,e,true))){const uw=UT(u).w;if(w&&w+uw>wA)continue;w+=uw;fit++}
+      const Ds=D.length?D:inc;const entr=Ds.length?Ds.reduce((a2,d)=>a2+(d.entr||0),0)/Ds.length:0;const am=zoneMod(tag,e,1)/Math.max(.1,zoneMod(S.prov[e].c,e,1));
+      best={e,r,n:us2.length,lo,road,kept:Math.max(0,kept),wide:Math.max(0,all.length-fit),dirs,fort:S.prov[e].fort||0,entr,tdef:(TERRAIN[PT[e]]||{}).def||1,tn:(TERRAIN[PT[e]]||{}).n||'',air:am,nD:D.length}}}}
   /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length}}
+// 下令時的預估戰力比:戰報用來和開打時、結束時的實際值對照,查估算誤差
+function predNote(tag,E,r){S.pred=S.pred||{};S.pred[tag+'|'+E]={r:+r.toFixed(2),d:S.day}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 // 下令前的勝算預估:和 battles() 同一套算法(戰場寬度、多方向加成、空優),但不改變任何狀態。
 // 已經在進攻同一省份的我方與盟軍師團也算進去;還在路上的師團假設抵達時狀態不變

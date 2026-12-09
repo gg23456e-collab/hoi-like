@@ -397,7 +397,7 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
     if(D.length&&ap<=dp*1.2)continue;
     // 前線上的師:只派排得進戰場寬度的部分,其餘原地守住前線
     const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap)continue;go.push(u);w+=uw}
-    nb++;for(const u of go){u.path=[b];u.rd=null;resp.add(u)}
+    nb++;if(D.length&&typeof predNote==='function')predNote(tag,b,ap/Math.max(.1,dp));for(const u of go){u.path=[b];u.rd=null;resp.add(u)}
     const fromA={};for(const u of go){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}
   /* 提示只寫最優先的一處,而且全部合計每 20 天最多一則(避免每個被佔省份各跳一則) */N._rtN=N._rtN||{};const once=(b,msg)=>{if(!(N._rtN.all>S.day)&&!(N._rtN[b]>S.day)){N._rtN.all=S.day+20;N._rtN[b]=S.day+60;log(msg,'warn')}};
@@ -421,7 +421,7 @@ function moveUnits(){
       const grp=(S.at[u.p]||[]).filter(x=>x.tag===u.tag&&!x.sea&&x.rd===u.rd&&x.att==null&&x.path[0]===nx&&x.org>.55&&x.str>.4);if(!grp.includes(u)&&u.org>.55&&u.str>.4)grp.push(u);
       const O=grp.length&&canStrike(u.tag,u.p,nx)?retakeOdds(u.tag,nx,grp):null;const r=O?O.ap/Math.max(.1,O.dp):0;
       const say=(t,k2)=>{if(u.tag!==S.player||!A)return;const k=A.id+'|'+nx+k2;S._rdL=S._rdL||{};if(!(S.day-(S._rdL[k]??-99)<10)){S._rdL[k]=S.day;log(t,k2?'':'warn')}};
-      if(r>1.2){for(const x of grp){x.path=[nx];x.rd=null}say(`${A.n}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
+      if(r>1.2){predNote(u.tag,nx,r);for(const x of grp){x.path=[nx];x.rd=null}say(`${A.n}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
       // 3. 停下回報
       u.path=[];u.rd=null;
       say(`${A.n}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師的戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打)`:'')+`,部隊已停下。`+(A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
@@ -502,11 +502,11 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     const alive=[...t.a.keys()].map(id=>byId.get(id)).filter(Boolean);const orgA=alive.length?alive.reduce((s,u)=>s+u.org,0)/alive.length:0;
     let why;if(won)why=left&&!(c===t.at||allied(t.at,c))?'守方撤退':'攻下';else if(!alive.length)why='攻方部隊全數被殲滅';else if(orgA<.15||t.orgA<.15)why='攻方組織耗盡';
     else if(t.nD>t.nD0)why='守方增援後,攻方停止進攻';else why='攻方停止進攻或被調走';
-    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,won,why,f:(t.f||[]).slice(0,4)};
+    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,won,why,f:(t.f||[]).slice(0,4)};
     S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
-  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。攻防比 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
@@ -832,7 +832,10 @@ function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function'
 const LOG_CATS=[['all','全部'],['mil','軍事'],['dip','外交政治'],['eco','建設研究'],['intel','情報']];
 function logCat(msg){if(/研究|完工|下水|完成部署|國策完成|研究槽|顧問|累積了實戰經驗/.test(msg))return 'eco';
   if(/宣戰|和約|加入了|保證|投降|政變|條約|協定|藉口|陣營|內戰|援助|租借|獨立|傀儡|割讓|進駐|禁運|罷工|遷往維琪|退出|成立了|你開始以/.test(msg))return 'dip';return 'mil'}
-function log(msg,kind,cat){const c=cat||logCat(msg);S.log.unshift({d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c)}
+function log(msg,kind,cat){const c=cat||logCat(msg);
+  // 同樣的文字 10 天內又出現:合併成一則(×次數,日期更新),不另起一則;重大事件照常
+  if(kind!=='big'){const i=S.log.slice(0,30).findIndex(l=>l.msg===msg&&S.day-l.d<=10);if(i>=0){const o=S.log.splice(i,1)[0];o.n=(o.n||1)+1;o.d=S.day;S.log.unshift(o);return}}
+  S.log.unshift({d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c)}
 function logI(msg,kind){log(msg,kind,'intel')}
 
 // ---------- 存檔 ----------
