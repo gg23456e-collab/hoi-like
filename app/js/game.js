@@ -215,10 +215,17 @@ function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capi
 // 站在敵方控制的省份(例如剛被敵軍奪回、還沒撤走)時,也可以向相鄰的敵方省份進攻
 function canStrike(tag,from,to){const h=S.prov[from].c;return h===tag||atWar(tag,h)||atWar(h,S.prov[to].c)}
 function hostileAdj(tag,p){for(const q of NB[p])if(atWar(tag,S.prov[q].c))return true;return false}
-function launchShip(N,t){let z=N.homeZone;if(z==null)return;
+// 新艦下水的海域:玩家可指定(必須鄰接本國控制的沿海省份),否則用母港。
+// 測試版:預定海域的敵方艦隊比我方強時,改到最近、敵方不佔優的本國沿岸海域(所有國家同一規則)
+function launchZones(N){const s=new Set();for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag)for(const z of P[i].s)s.add(z);return s}
+function launchZone(N){const Ls=launchZones(N);let z=N.rally!=null&&Ls.has(N.rally)?N.rally:N.homeZone;if(z==null)return{z:null};
+  if(!S.exp)return{z};const bad=x=>{const c=seaControl(N.tag,x);return c.en>c.mine};if(!bad(z))return{z};
+  const seen=new Set([z]);let fr=[z];while(fr.length){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);if(Ls.has(b)&&!bad(b))return{z:b,moved:z};nx.push(b)}fr=nx}
+  return{z,danger:true}}
+function launchShip(N,t){const LZ=launchZone(N);let z=LZ.z;if(z==null)return;
   const sub=t==='ss';let f=S.fleets.find(f=>f.tag===N.tag&&f.z===z&&!f.path.length&&(sub?isSubFleet(f):!isSubFleet(f)));
   if(!f)f=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');f.ships[t]++;
-  if(N.tag===S.player)log(`新的${SHIPS[t].n}已下水,加入${SEA(z).name}的艦隊。`,'good')}
+  if(N.tag===S.player)log(`新的${SHIPS[t].n}已下水,加入${SEA(z).name}的艦隊。`+(LZ.moved!=null?`(${SEA(LZ.moved).name}有較強的敵方艦隊,改在這裡下水)`:LZ.danger?`注意:這個海域的敵方艦隊比我方強,而且附近沒有安全的本國海域。`:''),LZ.danger?'warn':'good')}
 function isSubFleet(f){return f.ships.ss>0&&!f.ships.dd&&!f.ships.cl&&!f.ships.bb&&!f.ships.cv}
 function pname(p){return P[p].name||('省份 '+p)}
 
