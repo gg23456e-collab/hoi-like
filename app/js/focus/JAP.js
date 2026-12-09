@@ -121,7 +121,7 @@ Object.assign(DECISIONS,{
     fx:[['event','indo1','事件:維琪法國決定是否接受']],ai:()=>true},
   jap_indo_s:{n:'進駐南部印度支那',d:'取得進攻東南亞的跳板。美國將考慮實施石油禁運。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),{f:()=>!!S.fired.indoN,t:'已進駐北部印度支那'}),
-    fx:[['event','indo2','事件:維琪法國決定是否接受;美國會考慮石油禁運']],ai:()=>true},
+    fx:[['event','indo2','事件:維琪法國決定是否接受;美國會考慮石油禁運']],ai:()=>S.day>=dayOf(1941,6,1)},/* 電腦照史實 1941 年中才南進(史實 1941/7);玩家不受限制 */
   jap_border:{n:'張鼓峰試探',d:'在蘇聯邊境發動有限的衝突,試探紅軍的實力。',cat:'war',cost:50,once:true,
     vis:CND.all(CND.alive('SOV'),CND.not(CND.focus('jap_north','北進')),CND.not(CND.focus('jap_south','南進'))),avail:CND.all(CND.alive('SOV'),CND.not(CND.atWarWith('SOV'))),
     fx:[['event','nomonhan','事件:諾門罕事件(結果依雙方在邊境的兵力而定)']]},

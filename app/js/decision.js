@@ -37,10 +37,16 @@ function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不�
   if((N.pp||0)<(D.cost||0))return{ok:false,why:`政治點數不足(需要 ${D.cost})`};
   return{ok:true}}
 function execDecision(N,id,t){const c=decCheck(N,id,t);if(!c.ok)return c.why;const D=DECISIONS[id];
-  N.pp-=D.cost||0;const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+D.cd}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k)}
+  N.pp-=D.cost||0;const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+D.cd}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k);(N.decDoneD=N.decDoneD||{})[k]=S.day}
   fxRun(N,decFx(D,t));if(N.tag===S.player)log(`執行決議:${decName(D,t)}。`,'good');return true}
 // 目前要顯示的決議:[{id,t,D}]
 function decList(N){const out=[];for(const[id,D]of Object.entries(DECISIONS)){if(!decUnlocked(N,id))continue;if(D.vis&&!condOK(D.vis,N))continue;
   const ts=D.targets?D.targets(N):[null];for(const t of ts){if(D.once&&(N.decDone||[]).includes(decKey(id,t)))continue;out.push({id,t,D})}}return out}
+// 介面用:剛執行過的「只能一次」決議保留在原位 30 天(顯示已執行),避免清單上移、下一次點到別的項目
+function decListUI(N){const out=[];const dd=N.decDoneD||{};for(const[id,D]of Object.entries(DECISIONS)){if(!decUnlocked(N,id))continue;
+  const ts=D.targets?D.targets(N):[null];const recent=Object.keys(dd).filter(k=>(k===id||k.startsWith(id+':'))&&S.day-dd[k]<30);
+  if(D.vis&&!condOK(D.vis,N)&&!recent.length)continue;const seen=new Set();
+  for(const t of ts){const k=decKey(id,t);seen.add(k);if(D.once&&(N.decDone||[]).includes(k)){if(recent.includes(k))out.push({id,t,D,done:true});continue}out.push({id,t,D})}
+  for(const k of recent)if(!seen.has(k)){const t=k.includes(':')?k.slice(id.length+1):null;out.push({id,t,D,done:true})}}return out}
 // AI:每 10 天考慮一次
 function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!decCheck(N,id,t).ok)continue;try{if(D.ai(N,t))execDecision(N,id,t)}catch(e){console.error(e)}}}
