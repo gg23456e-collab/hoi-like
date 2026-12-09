@@ -83,7 +83,7 @@ FOCUS2.GER=()=>[
   {id:'ger_sudeten',n:'蘇台德問題',branch:'dip',tier:'m',x:10,y:3,req:['ger_anschluss'],avail:CND.gone('AUS'),bypass:CND.gone('CZE'),ai:16,d:'以保護日耳曼少數民族為名,要求捷克斯洛伐克割讓蘇台德。',
     fx:[['decision','ger_sudeten','解鎖決議「要求蘇台德」:觸發慕尼黑會議']]},
   {id:'ger_pact',n:'德蘇互不侵犯',branch:'dip',tier:'s',x:10,y:4,req:['ger_sudeten'],avail:CND.borders('POL'),ai:19,d:'避免兩線作戰,與蘇聯瓜分東歐。',fx:[['event','pact','事件:蘇聯決定是否簽約、劃分勢力範圍']]},
-  {id:'ger_danzig',n:'但澤或戰爭',branch:'dip',tier:'m',x:10,y:5,req:['ger_pact'],bypass:CND.gone('POL'),ai:21,d:'要求收回但澤自由市與波蘭走廊。',
+  {id:'ger_danzig',n:'但澤或戰爭',branch:'dip',tier:'m',x:10,y:5,req:['ger_pact'],bypass:{f:N=>!alive('POL')||!!(N_('POL').over&&N_('POL').over!==N.tag)||atWar(N.tag,'POL'),t:'波蘭已不存在、成為別國的傀儡,或已經和波蘭開戰'},ai:21,d:'要求收回但澤自由市與波蘭走廊。',
     fx:[['claim','POL'],['event','weiss','觸發「白色方案」']]},
   {id:'ger_east',n:'東方生存空間',branch:'dip',tier:'m',x:9.5,y:6,req:['ger_danzig'],excl:['ger_west'],avail:EAST_READY,ai:28,d:'向東擴張,消滅布爾什維克。',
     fx:[['claim','SOV'],['ws',.1],['fn','開始在蘇聯邊境集結部隊',N=>{N.plan={t:'SOV',d:S.day}}],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月;電腦操控時,要等邊境集結四成兵力或準備滿 150 天,且不在 11 月~3 月發動)']]},
