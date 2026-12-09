@@ -484,8 +484,11 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   return h}
 function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil(N);
   let h=`<h2>軍工廠生產線</h2><p class="small mut">已分配 ${used} / ${av} 座軍工廠。效率會隨時間提高(上限 ${pct(mods(N).prodCap)})。${N.raid+N.bombDmg>0?`目前因破交與轟炸減產 ${pct(1-(1-N.raid)*(1-N.bombDmg))}。`:''}</p>`;
-  for(const l of N.lines){const out=l.f*l.eff*(1-N.raid)*(1-N.bombDmg)*(1+(mods(N).milOut||0))/eqCost(N,l.eq);
-    h+=`<div class="row"><span class="grow"><b>${EQ[l.eq].n}</b><div class="small mut">${perDay(out,l.eq)} · 庫存 ${fmt(N.stock[l.eq])}</div></span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${l.eq}" data-v="-1">−</button><span class="num" style="width:2em">${l.f}</span><button class="sm" data-act="lf" data-k="${l.eq}" data-v="1">+</button></div>`}
+  for(const l of N.lines){const rm=lineResMult(N,l.eq),out=l.f*l.eff*(1-N.raid)*(1-N.bombDmg)*(1+(mods(N).milOut||0))*rm/eqCost(N,l.eq);
+    // 缺資源時直接寫出缺什麼、產量剩幾成(玩家才能決定要繼續造,還是把工廠轉去別的產線)
+    const nd=RES_NEED[l.eq]||{},sh=N.rr?Object.keys(nd).filter(k=>N.rr[k]<.999):[];
+    const rs=sh.length?`<div class="small" style="color:#d9a066">缺${sh.map(k=>`${RES[k]}(滿足 ${Math.round(N.rr[k]*100)}%)`).join('、')}:產量只剩 ${Math.round(rm*100)}%</div>`:'';
+    h+=`<div class="row"><span class="grow"><b>${EQ[l.eq].n}</b><div class="small mut">${perDay(out,l.eq)} · 庫存 ${fmt(N.stock[l.eq])}</div>${rs}</span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${l.eq}" data-v="-1">−</button><span class="num" style="width:2em">${l.f}</span><button class="sm" data-act="lf" data-k="${l.eq}" data-v="1">+</button></div>`}
   const can=Object.keys(EQ).filter(k=>!N.lines.some(l=>l.eq===k)&&(!EQ[k].tech||has(N,EQ[k].tech)));
   if(can.length)h+=`<div class="btns">${can.map(k=>`<button class="sm" data-act="addline" data-k="${k}">+ ${EQ[k].n}</button>`).join('')}</div>`;
   h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autofac"${N.autoFac?' checked':''}> <b>新工廠自動補進生產線</b> <span class="small" style="color:${N.autoFac?'#9c6':'#e8a07a'}">(目前:${N.autoFac?'開啟':'關閉'})</span><div class="small mut">有閒置的軍工廠時,依照現有生產線的比例補進去,不改動已經排好的部分。</div></label><button class="sm" data-act="autoline" title="依照目前的需求重新分配全部生產線(會改動已排好的部分)">全部重新分配</button></div>`;
