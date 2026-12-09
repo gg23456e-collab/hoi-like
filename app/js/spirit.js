@@ -17,6 +17,14 @@
 // end:自動移除的條件(每天檢查);數值都是暫定,之後統一調整
 const SPIRITS={
   calm:{n:'安撫民心',d:'政府花費資源安定民心。',m:{stab:.05}},
+  // 戰時通用決議的暫時精神
+  dec_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。',m:{milOut:.1}},
+  dec_train:{n:'加速訓練',d:'縮短新兵訓練課程。',m:{trainSpd:.25}},
+  dec_req:{n:'戰略物資徵用',d:'徵收民間庫存與廢鐵,擴大國內開採。',m:{add_steel:6}},
+  dec_req_oil:{n:'徵用:石油',d:'徵收民間燃料庫存。',m:{add_oil:3}},
+  dec_req_rubber:{n:'徵用:橡膠',d:'回收民間橡膠製品。',m:{add_rubber:3}},
+  dec_req_tungsten:{n:'徵用:鎢',d:'擴大鎢礦開採。',m:{add_tungsten:3}},
+  dec_req_chromium:{n:'徵用:鉻',d:'擴大鉻礦開採。',m:{add_chromium:3}},
   purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
     end:N=>warDaysWithMajor(N)>=365,endTxt:'與大國交戰滿一年(戰爭淘汰出新一代指揮官)'},
   winter_exp:{n:'寒地作戰經驗',d:'熟悉嚴寒氣候下的作戰與後勤。',m:{winter:.5}},

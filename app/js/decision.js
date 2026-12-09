@@ -23,6 +23,20 @@ const DECISIONS={
     vis:CND.tension(15),avail:CND.tension(15),
     fx:[['ws',.05]],
     ai:N=>(N.ws||0)<.4&&S.wt>=25},
+  // 戰時通用決議:讓中後期累積的政治點數有地方用;電腦在政治點數 300 以上、符合條件時使用
+  emer_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。90 天內軍工產出 +10%。',cat:'eco',cost:100,cd:365,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_prod',90]],
+    ai:N=>(N.pp||0)>=300&&N.lines.some(l=>l.f>0)},
+  fast_train:{n:'加速訓練',d:'縮短新兵訓練課程。90 天內師團訓練速度 +25%。',cat:'war',cost:50,cd:180,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_train',90]],
+    ai:N=>(N.pp||0)>=300&&N.train.filter(t=>t.paid).length>=2},
+  requisition:{n:'戰略物資徵用',d:'徵收民間庫存、擴大國內開採。180 天內鋼鐵 +6,另外執行時最缺的一種資源 +3(都不缺時是石油)。',cat:'eco',cost:75,cd:180,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),
+    fx:[['spirit','dec_req',180],['fn','最缺的另一種資源 +3(180 天)',N=>{const ks=['oil','rubber','tungsten','chromium'];let k='oil',lo=2;for(const x of ks){const r=N.rr?N.rr[x]:1;if(r<lo){lo=r;k=x}}if(lo>=1)k='oil';addSpirit(N,'dec_req_'+k,180)}]],
+    ai:N=>(N.pp||0)>=300&&N.rr&&Object.values(N.rr).some(r=>r<.9)},
+  war_bonds:{n:'戰爭公債',d:'發行公債,讓民眾為戰爭出一份力。戰爭支持 +3%、穩定度 +2%。',cat:'pol',cost:60,cd:180,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),fx:[['ws',.03],['stab',.02]],
+    ai:N=>(N.pp||0)>=300&&((N.ws||0)<.8||(N.stab||0)<.8)},
 };
 function decKey(id,t){return t?id+':'+t:id}
 function decUnlocked(N,id){const D=DECISIONS[id];return D&&(D.open||(N.decUnl&&N.decUnl.includes(id)))}
