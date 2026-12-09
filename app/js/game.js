@@ -412,7 +412,11 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
   // 被佔領省份的建造工程取消
   const ON=N_(old);if(ON)ON.cons=ON.cons.filter(c=>c.p!==p);
   refreshAll();
-  if(p!==N_(old)?.capital)cityNews(p,tag,old);
+  if(p!==N_(old)?.capital&&!(tag===S.player&&q.c!==tag))cityNews(p,tag,old);/* 玩家收復盟友省份另有訊息(下面) */
+  // 玩家收復盟友的省份:寫出盟友拿回了什麼(幫盟友的效果看得見)
+  if(tag===S.player&&q.c!==tag){const pt=[];if(q.mil)pt.push(`軍工廠 ${q.mil} 座`);if(q.civ)pt.push(`民用工廠 ${q.civ} 座`);
+    if(typeof PR!=='undefined'&&PR[p])for(const k in PR[p])if(PR[p][k]>=.5)pt.push(`${RES[k]||k} ${Math.round(PR[p][k])}`);if(PV[p])pt.push(`勝利點 ${PV[p]}`);
+    log(`我軍收復${pname(p)},交還${nm(q.c)}`+(pt.length?`:${nm(q.c)}拿回${pt.join('、')},${nm(old)}失去這些產能。`:'。'),pt.length&&(q.mil||q.civ||PV[p]>=5)?'good':'')}
   // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
   if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。`,'bad');window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);relocateCapital(old)}
