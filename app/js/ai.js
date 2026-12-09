@@ -182,22 +182,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     for(const p of fr){if(shifts>30)break;if(assigned[p]<=desired[p]*1.3+1)continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u));let k=Math.floor(assigned[p]-desired[p]);
       for(const u of here){if(k<=0||shifts>30)break;const dl=deficit();if(!dl.length)break;let best=-1,bs=-1e9;for(const q of dl.slice(0,8)){const sc=(desired[q]-assigned[q])-dist(p,q)/400;if(sc>bs){bs=sc;best=q}}
         if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;assigned[p]--;k--;shifts++}}}
-    // 後方被突破:就近調兵收復本土
-    const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
-    breach.sort((a,b)=>PV[b]-PV[a]+(b===N.capital)*99-(a===N.capital)*99);
-    const resp=new Set();let rb=0;
-    for(const b of breach){if(rb>=6)break;if(stopped(b))continue;const ep=enemyPowerAt(tag,b);
-      let fp=0;for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag)fp+=unitPow(u,b,true);
-      for(const u of mine)if(u.path.length&&u.path[u.path.length-1]===b)fp+=unitPow(u,b,true);
-      if(fp>ep*1.6+.5)continue;rb++;
-      const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
-      // 只從待命中的部隊挑選(不搶走已經在移動中的部隊,避免每天改派、來回走)
-      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4).sort((x,y)=>dB[x.p]-dB[y.p]);
-      let need=Math.max(1,Math.ceil((ep*1.6+.5-fp)/3));
-      for(const u of cand){if(need<=0)break;let path=findPath(tag,u.p,b,u.type,false);
-        // 測試版:援軍先在目標旁的己方省份集結,由下面的進攻規劃在兵力足夠時一起進攻(原本抵達就各自進攻,常常一個師打一整個軍)
-        if(path&&S.exp&&window.CAPT==='stage'){/* 預設關閉:24 局測試中讓中國幾乎不會被打倒(見修正紀錄 AG 組) */const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need--;continue}}
-        if(path&&path.length){u.path=path;resp.add(u);need--}}}
+    // 後方被突破:就近調兵收復本土(玩家勾選「自動收復本土」時用同一套規則)
+    const resp=retakeHome(N,mine,stopped);
     // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
     if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&u.org>.3);if(!here.length)continue;
@@ -231,6 +217,28 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
         for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
   }else aiPeacetime(N,mine,idle,false);
 }
+// 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
+function retakeHome(N,mine,stopped){const tag=N.tag;
+    const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
+    breach.sort((a,b)=>PV[b]-PV[a]+(b===N.capital)*99-(a===N.capital)*99);
+    const resp=new Set();resp.none=[];let rb=0;
+    for(const b of breach){if(rb>=6)break;if(stopped(b))continue;const ep=enemyPowerAt(tag,b);
+      let fp=0;for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag)fp+=unitPow(u,b,true);
+      for(const u of mine)if(u.path.length&&u.path[u.path.length-1]===b)fp+=unitPow(u,b,true);
+      if(fp>ep*1.6+.5)continue;rb++;
+      const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
+      // 只從待命中的部隊挑選(不搶走已經在移動中的部隊,避免每天改派、來回走)
+      // 不抽主要前線的師:所在省份旁邊有敵方本來的領土(不是被佔的我方省份)就不調;只用後方與預備隊
+      const onFront=x=>NB[x].some(q=>q<NL&&S.prov[q].o!==tag&&atWar(tag,S.prov[q].c));
+      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4&&!onFront(u.p)).sort((x,y)=>dB[x.p]-dB[y.p]);
+      if(!cand.length){resp.none.push(b);continue}
+      // 按實際戰力扣除:每派一個師扣掉它的戰力,夠了就停(原本假設一個師戰力 3,實際約 15~25,會派出好幾倍的兵)
+      let need=ep*1.6+.5-fp;
+      for(const u of cand){if(need<=0)break;let path=findPath(tag,u.p,b,u.type,false);
+        // 測試版:援軍先在目標旁的己方省份集結,由下面的進攻規劃在兵力足夠時一起進攻(原本抵達就各自進攻,常常一個師打一整個軍)
+        if(path&&S.exp&&window.CAPT==='stage'){/* 預設關閉:24 局測試中讓中國幾乎不會被打倒(見修正紀錄 AG 組) */const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need-=unitPow(u,b,true);continue}}
+        if(path&&path.length){u.path=path;resp.add(u);need-=unitPow(u,b,true)}}}
+  return resp}
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
   const w={};let tw=0;
   // 日本把滿洲國邊境當自己的邊防(關東軍),避免開戰時大陸上沒有部隊
@@ -273,7 +281,7 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
     else if(N.homeZone!=null&&f.z!==N.homeZone&&!isSubFleet(f)){/* 和平時留在原地 */}}}
 function aiDiplo(N){if(!N.fac)return;const f=S.fac[N.fac];if(!f||f.leader!==N.tag)return;
   // 邀請正在與我方敵人作戰的國家
-  for(const X of Object.values(S.nations)){if(!X.alive||X.fac||!X.ai)continue;if(X.war.some(e=>atWar(N.tag,e))&&aiAcceptInvite(X.tag,N.fac))joinFaction(X.tag,N.fac)}
+  for(const X of Object.values(S.nations)){if(!X.alive||X.fac||!X.ai)continue;if((N.pp||0)<INVITE_PP)break;if(X.war.some(e=>atWar(N.tag,e))&&aiAcceptInvite(X.tag,N.fac)){payInvite(N);joinFaction(X.tag,N.fac)}}
   // AI 間長期戰爭的和談(小國)
 }
 

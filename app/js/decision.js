@@ -23,6 +23,20 @@ const DECISIONS={
     vis:CND.tension(15),avail:CND.tension(15),
     fx:[['ws',.05]],
     ai:N=>(N.ws||0)<.4&&S.wt>=25},
+  // 戰時通用決議:讓中後期累積的政治點數有地方用;電腦在政治點數 300 以上、符合條件時使用
+  emer_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。90 天內軍工產出 +10%。',cat:'eco',cost:100,cd:365,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_prod',90]],
+    ai:N=>(N.pp||0)>=300&&N.lines.some(l=>l.f>0)},
+  fast_train:{n:'加速訓練',d:'縮短新兵訓練課程。90 天內師團訓練速度 +25%。',cat:'war',cost:50,cd:180,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_train',90]],
+    ai:N=>(N.pp||0)>=300&&N.train.filter(t=>t.paid).length>=2},
+  requisition:{n:'戰略物資徵用',d:'徵收民間庫存、擴大國內開採。180 天內鋼鐵 +6,另外執行時最缺的一種資源 +3(都不缺時是石油)。',cat:'eco',cost:75,cd:180,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),
+    fx:[['spirit','dec_req',180],['fn','最缺的另一種資源 +3(180 天)',N=>{const ks=['oil','rubber','tungsten','chromium'];let k='oil',lo=2;for(const x of ks){const r=N.rr?N.rr[x]:1;if(r<lo){lo=r;k=x}}if(lo>=1)k='oil';addSpirit(N,'dec_req_'+k,180)}]],
+    ai:N=>(N.pp||0)>=300&&N.rr&&Object.values(N.rr).some(r=>r<.9)},
+  war_bonds:{n:'戰爭公債',d:'發行公債,讓民眾為戰爭出一份力。戰爭支持 +3%、穩定度 +2%。',cat:'pol',cost:60,cd:180,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),fx:[['ws',.03],['stab',.02]],
+    ai:N=>(N.pp||0)>=300&&((N.ws||0)<.8||(N.stab||0)<.8)},
 };
 function decKey(id,t){return t?id+':'+t:id}
 function decUnlocked(N,id){const D=DECISIONS[id];return D&&(D.open||(N.decUnl&&N.decUnl.includes(id)))}
@@ -33,14 +47,20 @@ function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不�
   if(!decUnlocked(N,id))return{ok:false,why:'尚未解鎖'};
   if(D.once&&(N.decDone||[]).includes(decKey(id,t)))return{ok:false,why:'已經執行過'};
   const cd=(N.decCd||{})[decKey(id,t)];if(cd&&S.day<cd)return{ok:false,why:`冷卻中,還要 ${cd-S.day} 天`};
-  if(D.avail&&!condOK(D.avail,N))return{ok:false,why:'條件未達成:'+D.avail.t};
+  if(D.avail&&!condOK(D.avail,N))return{ok:false,why:'條件未達成:'+condText(D.avail,N)};
   if((N.pp||0)<(D.cost||0))return{ok:false,why:`政治點數不足(需要 ${D.cost})`};
   return{ok:true}}
 function execDecision(N,id,t){const c=decCheck(N,id,t);if(!c.ok)return c.why;const D=DECISIONS[id];
-  N.pp-=D.cost||0;const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+D.cd}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k)}
+  N.pp-=D.cost||0;const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+D.cd}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k);(N.decDoneD=N.decDoneD||{})[k]=S.day}
   fxRun(N,decFx(D,t));if(N.tag===S.player)log(`執行決議:${decName(D,t)}。`,'good');return true}
 // 目前要顯示的決議:[{id,t,D}]
 function decList(N){const out=[];for(const[id,D]of Object.entries(DECISIONS)){if(!decUnlocked(N,id))continue;if(D.vis&&!condOK(D.vis,N))continue;
   const ts=D.targets?D.targets(N):[null];for(const t of ts){if(D.once&&(N.decDone||[]).includes(decKey(id,t)))continue;out.push({id,t,D})}}return out}
+// 介面用:剛執行過的「只能一次」決議保留在原位 30 天(顯示已執行),避免清單上移、下一次點到別的項目
+function decListUI(N){const out=[];const dd=N.decDoneD||{};for(const[id,D]of Object.entries(DECISIONS)){if(!decUnlocked(N,id))continue;
+  const ts=D.targets?D.targets(N):[null];const recent=Object.keys(dd).filter(k=>(k===id||k.startsWith(id+':'))&&S.day-dd[k]<30);
+  if(D.vis&&!condOK(D.vis,N)&&!recent.length)continue;const seen=new Set();
+  for(const t of ts){const k=decKey(id,t);seen.add(k);if(D.once&&(N.decDone||[]).includes(k)){if(recent.includes(k))out.push({id,t,D,done:true});continue}out.push({id,t,D})}
+  for(const k of recent)if(!seen.has(k)){const t=k.includes(':')?k.slice(id.length+1):null;out.push({id,t,D,done:true})}}return out}
 // AI:每 10 天考慮一次
 function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!decCheck(N,id,t).ok)continue;try{if(D.ai(N,t))execDecision(N,id,t)}catch(e){console.error(e)}}}

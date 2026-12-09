@@ -123,7 +123,7 @@ Object.assign(DECISIONS,{
     fx:[['event','indo1','事件:維琪法國決定是否接受']],ai:()=>true},
   jap_indo_s:{n:'進駐南部印度支那',d:'取得進攻東南亞的跳板。美國將考慮實施石油禁運。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),{f:()=>!!S.fired.indoN,t:'已進駐北部印度支那'}),
-    fx:[['event','indo2','事件:維琪法國決定是否接受;美國會考慮石油禁運']],ai:()=>true},
+    fx:[['event','indo2','事件:維琪法國決定是否接受;美國會考慮石油禁運']],ai:()=>S.day>=dayOf(1941,6,1)},/* 電腦照史實 1941 年中才南進(史實 1941/7);玩家不受限制 */
   jap_seishin:{n:'國民精神總動員運動',d:'以「舉國一致、盡忠報國、堅忍持久」為口號,動員國民對抗國際的譴責與經濟壓力。「國際譴責」−1 級,戰爭支持 +3%。',cat:'pol',cost:50,once:true,
     avail:{f:N=>hasSpirit(N,'jap_condemn'),t:'受到「國際譴責」'},
     fx:[['fn','「國際譴責」−1 級',N=>{const s=N.spirits.find(x=>x.id==='jap_condemn');if(s)setSpiritLv(N,'jap_condemn',(s.lv==null?1:s.lv)-1)}],['ws',.03]],ai:()=>true},
@@ -151,8 +151,8 @@ Object.assign(EVX,{
     const go=()=>{cede(l,'JAP');S.fired.indoS=true;S.wt+=5;log('日軍進駐南部法屬印度支那。','big')};
     if(!l.length){S.fired.indoS=true;return}
     ask('VIC','日本的要求','日本要求進駐南部印度支那。',[['接受',go],['拒絕',()=>{S.fired.indoS=true;declareWar('JAP','VIC')}]],0,'JAP')}},
-  // 石油禁運:日本進駐南部印度支那;或與中國交戰滿 3 年且佔領 25 省以上。由美國決定
-  embargo:{early:[1937,1,1],trig:()=>!!S.fired.indoS||(jWarDays('CHI')>=1095&&jChinaOcc()>=25),lapse:()=>!alive('JAP')||!alive('USA'),run(){
+  // 石油禁運:日本進駐南部印度支那;或與中國交戰滿 4 年且佔領 25 省以上(史實 1941/8,盧溝橋事變後約 4 年)。由美國決定
+  embargo:{early:[1937,1,1],trig:()=>!!S.fired.indoS||(jWarDays('CHI')>=1460&&jChinaOcc()>=25),lapse:()=>!alive('JAP')||!alive('USA'),run(){
     ask('USA','對日石油禁運','日本在中國與東南亞的擴張威脅到美國的利益。要凍結日本資產並實施石油禁運嗎?(英國、荷蘭會跟進)',[
       ['實施禁運',()=>{S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();
         const J=N_('JAP');if(J&&J.oilRes){J.oilRes=0;addSpirit(J,'jap_oilres',365)}

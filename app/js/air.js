@@ -122,13 +122,17 @@ function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);
-  const front={},home={},ind={},naval={};const why={};const enSeen=new Set();
+  const front={},home={},ind={},naval={};const why={};const indP=[];const enSeen=new Set();
   // 前線空域的權重:實際交戰(按參戰師數)為主,其次是緊鄰的敵軍師數;只和盟軍相鄰、沒有自己部隊參與的空域權重很低
   for(let p=0;p<NL;p++){const q=S.prov[p];const z=PAZ[p];
     if(q.c===tag){const f=q.civ+q.mil+q.dock;if(f)home[z]=(home[z]||0)+f;if(p===N.capital)home[z]=(home[z]||0)+3}
     if(N.war.length&&friendly(tag,p)){let en=0,adj=false;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c)){adj=true;if(!enSeen.has(x)){enSeen.add(x);for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))en++}}
       if(adj){const own=q.c===tag;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.en+=en;if(own)w.own=true;front[z]=(front[z]||0)+(own?.3:.05)+en*.4}}
-    if(N.war.length&&atWar(tag,q.c)&&reach.has(z)&&supAt(tag,z)>=.4){const f=q.civ+q.mil+q.dock;if(f)ind[z]=(ind[z]||0)+f}}
+    if(N.war.length&&atWar(tag,q.c)&&reach.has(z)&&supAt(tag,z)>=.4){const f=q.civ+q.mil+q.dock;if(f)indP.push([p,z,f])}}
+  // 戰略轟炸目標:工廠數 ÷ (1 + 離我方主要前線的距離/500 公里),超過 1500 公里不炸;優先炸主戰場附近的工業(原本只看工廠數,會挑遠方沒有防空的城市)
+  {const FP=[],FA=[];for(let p=0;p<NL;p++)if(friendly(tag,p)&&NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c))){FA.push(p);if((S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea).length>=2)FP.push(p)}if(!FP.length)FP.push(...FA);/* 主要前線:我方至少 2 個師駐在的前線省份(避免殖民地零星前線把遠方目標算成「靠近前線」) */const step=Math.max(1,Math.ceil(FP.length/60));const fps=FP.filter((_,i)=>i%step===0);
+    const iz={};for(const[p,z,f]of indP){let d=fps.length?1e9:2000;for(const x of fps){const k=km(p,x);if(k<d)d=k}if(d>1500)continue;/* 離主要前線 1500 公里以上不轟炸,轟炸機改去支援前線 */ind[z]=(ind[z]||0)+f/(1+d/500);const o=iz[z]||(iz[z]={fac:0,km:1e9});o.fac+=f;o.km=Math.min(o.km,d)}
+    for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:Math.round(supAt(tag,+z)*100)}}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
   for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat)delete front[z]}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}

@@ -196,7 +196,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const p=consSpot(N,c.b,c.p);if(p<0){if(N.tag===S.player)log(`${BUILD[c.b].n}的重複建造已停止:沒有可以再建的省份。`,'warn');return[]}return[{b:c.b,p,prog:0,f:0,rep:true}]});
   // 訓練
   for(const t of N.train){
-    if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1,'tr');t.paid=true}else continue}
+    if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1,'tr');t.paid=true;delete t.w0}else{if(t.w0==null)t.w0=S.day;continue}}/* w0:開始等待人力或裝備的日子(待辦提醒用) */
     t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
   {const again=N.train.filter(t=>t.done&&t.rep).map(t=>({t:t.t,days:tplStats(N,t.t).days,paid:false,rep:true}));/* 持續訓練:完成後自動再排同一個範本 */
   N.train=N.train.filter(t=>!t.done).concat(again)}
@@ -328,7 +328,7 @@ function step(){
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
@@ -356,6 +356,18 @@ function step(){
   if(S.day%30===0)autosave();
   if(S.day>=dayOf(1948,1,1)&&!S.over){gameOver('時間到了:1948 年 1 月 1 日。');}
 }
+// 玩家勾選「持續自動防禦」+「自動收復本土」:和電腦同一套收復規則(retakeHome);不動手動下令的師、已設定進攻目標或固守的集團軍;20 天內進攻受挫的省份不再派
+function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
+  const mine=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!mine.length)return;
+  const stopped=e=>(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20);
+  const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped);
+  // 旁邊已經有足夠兵力時,電腦是由自己的進攻規劃出手;玩家的集團軍沒有進攻目標不會打,所以這裡讓相鄰待命的師直接進攻(勝算夠才打)
+  let nb=0;for(let b=0;b<NL&&nb<6;b++){const q=S.prov[b];if(q.o!==tag||!atWar(tag,q.c)||stopped(b))continue;if(mine.some(u=>u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))continue;
+    const us=[];for(const x of NB[b])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(mine.includes(u)&&!NB[x].some(y=>y<NL&&S.prov[y].o!==tag&&atWar(tag,S.prov[y].c))&&!u.path.length&&u.att==null&&u.org>.55&&u.str>.4)us.push(u);if(!us.length)continue;
+    const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[b]]||8)*13;
+    if(D.length&&widthPow(us,b,true,cap*1.5)<=widthPow(D,b,false,cap)*1.2)continue;nb++;for(const u of us){u.path=[b];u.rd=null;resp.add(u)}}
+  N._rtN=N._rtN||{};for(const b of resp.none||[])if(!(N._rtN[b]>S.day)){N._rtN[b]=S.day+30;log(`自動收復本土:${pname(b)}附近沒有可調動的部隊(前線的師不會被抽走),請自行決定是否調兵。`,'warn')}
+  const sent=[...resp].filter(u=>!before.get(u)&&u.path.length);if(sent.length){const ps=[...new Set(sent.map(u=>u.path[u.path.length-1]))];log(`自動收復本土:派 ${sent.length} 個師前往${ps.map(pname).join('、')}。`)}}
 function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
@@ -399,7 +411,9 @@ const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德�
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
   if(own.length<6)return;
   let c=-1;for(const n of CAP2[t]||[]){const p=provByCity(n);if(p>=0&&S.prov[p].c===t){c=p;break}}
-  if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);own.sort((a,b)=>(PV[b]+Math.min(8,d[b]))-(PV[a]+Math.min(8,d[a])));c=own[0]}
+  // 備用首都:優先選離敵軍 3 格以上的省份,再比勝利點(避免遷到緊貼前線的大城市,例如中國遷到上海)
+  if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);const far=i=>d[i]<0||d[i]>=3;
+    own.sort((a,b)=>(far(b)-far(a))||(PV[b]-PV[a])||((d[b]<0?99:d[b])-(d[a]<0?99:d[a])));c=own[0]}
   if(c===N.capital)return;N.capital=c;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
 const WIDTH={plains:10,desert:10,forest:8,hills:8,urban:8,mountain:6,marsh:6,jungle:6};
 // 每日組織度恢復量(選取部隊的「準備狀況」也用這個估算回滿天數)
@@ -550,7 +564,7 @@ function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='nob
     for(let d=1;d<=6&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0&&!okC[comp[y]])okC[comp[y]]=true}q=nq}}
   const r=new Uint8Array(NL);for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
-  const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
+  const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||f.tag===N.over||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);/* 附屬國可以靠宗主國的海軍補給沿海省份(例如菲律賓的離島) */
   const d=new Int16Array(NL).fill(-1);const lv=[[]];const hubOK=supRegions(tag);
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
     const held=!S.exp||q.o===q.c||allied(q.c,q.o)||q.capD==null||S.day-q.capD>=SUP_HUB_DAYS;
@@ -628,7 +642,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 對陸地接壤(只算自己與附庸國的領土)、陸軍 10 個師以上的國家宣戰時,取得 120 天的攻擊加成;已經有的話刷新天數(不疊加)
   if(S.exp&&typeof addSpirit==='function'&&(A.spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)&&S.units.filter(u=>u.tag===b&&!u.sea).length>=10){
     const mine=c=>c===a||(N_(c)&&N_(c).over===a);let touch=false;for(let i=0;i<NL&&!touch;i++){if(S.prov[i].c!==b)continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c)){touch=true;break}}
-    if(touch){const had=(A.spirits||[]).find(s=>s.id==='blitz_off'&&s.until>S.day+115);addSpirit(A,'blitz_off',120);if((a===S.player||b===S.player)&&!had)log(`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
+    if(touch){const ex=(A.spirits||[]).find(s=>s.id==='blitz_off');const had=ex&&ex.until>S.day+115;addSpirit(A,'blitz_off',120);if((a===S.player||b===S.player)&&!had)log(ex?`${nm(a)}的閃擊攻勢期限重新計算為 120 天(效果不疊加)。`:`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
   log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');
   if(b===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向我國宣戰!`,true);else if(S.player&&a!==S.player&&allied(S.player,b)&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向盟國${nm(b)}宣戰。`,true);
   if(opt.silent)return;
@@ -671,6 +685,9 @@ function evictStranded(){const n={};for(const u of S.units){if(u.sea||!N_(u.tag)
     const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
   if(Object.keys(n).length){rebuildIndex();if(n[S.player])log(`陣營改變:${n[S.player]} 個師團停在已不是盟友的領土上,已撤回${pname(deployProv(N_(S.player)))}。`,'warn')}}
 function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
+  // 共產與法西斯互不結盟;曾和陣營成員交戰過的國家不加入(例如政變後的蘇聯被拉進軸心國)
+  if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return false;
+  if(f.m.some(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null))return false;
   if(N.ideo===L.ideo)return true;
   // 共同敵人
   if(N.war.some(e=>f.m.some(m=>atWar(m,e))))return true;
@@ -679,9 +696,19 @@ function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some
   if(threat&&S.wt>40&&L.ideo!=='com'&&N.ideo!=='com')return true;
   return S.wt>70&&N.ideo==='dem'&&L.ideo==='dem'}
 // 申請加入陣營不會被接受的原因(空字串 = 會被接受);外交頁用來顯示灰色按鈕與說明
+// 邀請加入陣營:電腦與玩家相同,花 25 政治點數、世界緊張度 +2%
+const INVITE_PP=25;
+// 對方不接受的原因(空字串 = 會接受)
+function inviteWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;
+  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `正在和陣營成員${ew.map(nm).join('、')}交戰`;const L=N_(f.leader);
+  if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return '共產與法西斯互不結盟';
+  const fought=f.m.filter(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null);if(fought.length)return `曾經和${fought.map(nm).join('、')}交戰`;
+  if(aiAcceptInvite(t,fk))return '';
+  return `意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)`}
+function payInvite(N){N.pp=(N.pp||0)-INVITE_PP;S.wt=Math.min(100,S.wt+2)}
 function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;
-  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;if(aiAcceptInvite(t,fk))return '';
-  const L=N_(f.leader);return `${nm(f.leader)}(陣營領袖)不接受:意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)。`}
+  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;const w=inviteWhy(t,fk);if(!w)return '';
+  return `${nm(f.leader)}(陣營領袖)不接受:${w}。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
 function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();
   if(S.exp){const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(t);return}
