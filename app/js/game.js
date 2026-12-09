@@ -160,6 +160,8 @@ function fillIdleLines(N){const used=lineFactories(N),idle=availMil(N)-used;if(i
   const share=new Map(L.map(l=>[l,l.f/used]));for(let k=0;k<idle;k++){let best=null,bd=-1e9;for(const l of L){const d=share.get(l)*tot-l.f;if(d>bd){bd=d;best=l}}best.f++}return idle}
 // 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
 function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)-lendOutOf(N)}
+// 援助的代價(所有國家同一規則):援助方扣援助量的一半,向下取整,最少 1 座
+function aidCost(v){return Math.max(1,Math.floor(v/2))}
 // 援助出去的軍工廠(受援國還在時才扣)
 function lendOutOf(N){let s=0;for(const t in N.lendOut||{})if(alive(t))s+=N.lendOut[t];return s}
 function availMil(N){return N.cMil+lendOf(N)}

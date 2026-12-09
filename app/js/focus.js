@@ -24,9 +24,9 @@ const FX={
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
   guar(N,t){if(alive(t)&&!N.guar.includes(t))N.guar.push(t)},
   lend(N,t,v,lab){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}N_(t).lend+=v;
-    /* 援助方用自己的軍工廠生產援助物資(所有國家同一規則):記在 lendOut,受援國投降後自動停止扣除 */
-    if(N&&N.tag!==t){N.lendOut=N.lendOut||{};N.lendOut[t]=(N.lendOut[t]||0)+v}
-    if(S.player&&(N&&N.tag===S.player||t===S.player||allied(S.player,t)))log(`${lab?lab+':':''}${nm(t)}獲得${N?nm(N.tag)+' ':''}${v} 座軍工廠的援助${N&&N.tag===S.player?`(我國軍工廠 −${v})`:''}。`,'good')},
+    /* 援助方用自己的軍工廠生產援助物資(所有國家同一規則,扣援助量的一半、最少 1 座):記在 lendOut,受援國投降後自動停止扣除 */
+    const cost=aidCost(v);if(N&&N.tag!==t){N.lendOut=N.lendOut||{};N.lendOut[t]=(N.lendOut[t]||0)+cost}
+    if(S.player&&(N&&N.tag===S.player||t===S.player||allied(S.player,t)))log(`${lab?lab+':':''}${nm(t)}獲得${N?nm(N.tag)+' ':''}${v} 座軍工廠的援助${N&&N.tag===S.player?`(我國軍工廠 −${cost})`:''}。`,'good')},
   rb(N,line,mul){N.rboost=N.rboost||{};N.rboost[line]=mul||.5},
   lead(N,name,tr){N.leader=name;N.ltr=tr||null;N._m=null},
   ideo(N,i){N.ideo=i;N._m=null},
