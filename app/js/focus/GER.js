@@ -21,6 +21,14 @@ Object.assign(SPIRITS,{
   ger_army_first:{n:'陸軍優先',d:'資源優先分配給陸軍。',m:{res_arm:.1,res_inf:.1}},
   ger_navy_first:{n:'海軍優先',d:'資源優先分配給海軍。',m:{res_nav:.15,shipOut:.1}},
   ger_air_first:{n:'空軍優先',d:'資源優先分配給空軍。',m:{res_air:.15,air:.05}},
+  ger_gestapo:{n:'秘密警察',d:'蓋世太保與保安處監控佔領區。',m:{occRes:-.15}},
+  ger_staff:{n:'參謀本部',d:'獨立的參謀本部培養出優秀的指揮官與作戰計畫。',m:{genBonus:.03,res_doc:.15}},
+  ger_purge_sa:{n:'國防軍的支持',d:'清洗衝鋒隊後,國防軍承認領袖的地位。',m:{genBonus:.03}},
+  ger_mefo:{n:'梅福券',d:'以秘密的票據支付軍火商,暫時不必動用預算。',m:{milOut:.15},then:['ger_mefo_due',365]},
+  ger_mefo_due:{n:'梅福券到期',d:'票據到期,政府被迫增稅與印鈔來償還。',m:{stab:-.1,consumer:.05}},
+  ger_interior:{n:'內線機動',d:'高速公路與鐵路網讓部隊在本土快速調動。',m:{homeMove:.3}},
+  ger_stuka:{n:'斯圖卡',d:'俯衝轟炸機為裝甲部隊提供精準的空中支援。',m:{cas:.25}},
+  ger_raid:{n:'通商破壞',d:'潛艇專門攻擊敵國的商船。',m:{raidMul:.5}},
   ger_tungsten:{n:'中國鎢砂',d:'以軍火換取中國的鎢砂。',m:{add_tungsten:8}},
   // 給中華民國的(親華路線)
   ger_advisors:{n:'德國軍事顧問團',d:'德國顧問協助整訓中央軍與構築國防工事。',m:{qual:.08,org:.1}},
@@ -37,19 +45,19 @@ const EAST_READY={f:N=>FRA_OUT.f(N)||(!atWar(N.tag,'FRA')&&S.firedD&&S.firedD.pa
 // ---------- 國策 ----------
 FOCUS2.GER=()=>[
   // 政治
-  {id:'ger_consol',n:'鞏固政權',branch:'pol',tier:'m',x:0,y:0,ai:3,d:'清除黨內外的反對勢力,把權力集中到領袖手中。',fx:[['spirit','ger_cult']]},
+  {id:'ger_consol',n:'鞏固政權',branch:'pol',tier:'m',x:0,y:0,ai:3,d:'清除黨內外的反對勢力,把權力集中到領袖手中。',fx:[['spirit','ger_cult'],['fn','觸發事件「長刀之夜」二選一:清洗衝鋒隊(穩定度 +5%,國防軍支持:將領指揮加成 +3%,等同 +1 星)或保留衝鋒隊(戰爭支持 +5%,穩定度 −5%)',N=>gerLongKnives(N)]]},
   {id:'ger_propmin',n:'宣傳部',branch:'pol',tier:'s',x:0,y:1,req:['ger_consol'],ai:12,d:'由宣傳部統一管理報紙、廣播與電影。',
     fx:[['decision','ger_rally','解鎖決議「群眾集會」:戰爭支持 +8%,冷卻 120 天']]},
-  {id:'ger_ss',n:'黨衛軍擴張',branch:'pol',tier:'m',x:0,y:2,req:['ger_propmin'],excl:['ger_wehr'],ai:17,d:'讓黨的武裝與情報機構凌駕於傳統體制之上。',fx:[['spirit','ger_party']]},
-  {id:'ger_wehr',n:'國防軍自主',branch:'pol',tier:'m',x:1,y:2,req:['ger_propmin'],excl:['ger_ss'],hist:false,d:'讓職業軍人保有指揮與人事的自主權。',fx:[['spirit','ger_officer']]},
+  {id:'ger_ss',n:'黨衛軍擴張',branch:'pol',tier:'m',x:0,y:2,req:['ger_propmin'],excl:['ger_wehr'],ai:17,d:'讓黨的武裝與情報機構凌駕於傳統體制之上。',fx:[['spirit','ger_party'],['spirit','ger_gestapo'],['decision','ger_waffenss','解鎖決議「組建武裝親衛隊師」:政治點數 50、冷卻 180 天,產生 1 個精銳師(攻防 +15%)']]},
+  {id:'ger_wehr',n:'國防軍自主',branch:'pol',tier:'m',x:1,y:2,req:['ger_propmin'],excl:['ger_ss'],hist:false,d:'讓職業軍人保有指揮與人事的自主權。',fx:[['spirit','ger_officer'],['spirit','ger_staff']]},
   {id:'ger_mobsoc',n:'動員社會',branch:'pol',tier:'m',x:0.5,y:3,reqAny:['ger_ss','ger_wehr'],avail:CND.tension(40),ai:22,d:'讓民眾為戰爭做好心理準備。',fx:[['ws',.1]]},
   {id:'ger_totalwar',n:'總體戰',branch:'pol',tier:'l',x:0.5,y:4,req:['ger_mobsoc'],avail:CND.warMajor(180),ai:40,d:'把整個社會的人力與資源投入戰爭。',fx:[['spirit','ger_totalwar']]},
   // 工業
   {id:'ger_4yp',n:'四年計畫',branch:'ind',tier:'l',x:2,y:0,excl:['ger_schacht'],ai:2,d:'四年內讓經濟做好戰爭準備,減少對進口的依賴。',
     fx:[['unspirit','ger_forex'],['spirit','ger_autarky']]},
   {id:'ger_schacht',n:'沙赫特路線',branch:'ind',tier:'l',x:4,y:0,excl:['ger_4yp'],hist:false,d:'以穩健的財政和雙邊貿易換取擴軍所需的原料。',
-    fx:[['unspirit','ger_forex'],['build','civ',3],['spirit','ger_schacht']]},
-  {id:'ger_reichw',n:'帝國工程',branch:'ind',tier:'m',x:3,y:1,reqAny:['ger_4yp','ger_schacht'],ai:6,d:'高速公路與大型公共工程。',fx:[['build','civ',3],['spirit','ger_autobahn']]},
+    fx:[['unspirit','ger_forex'],['build','civ',3],['spirit','ger_schacht'],['decision','ger_mefo','解鎖決議「梅福券」(一次):接下來 365 天軍工產出 +15%,之後 365 天「梅福券到期」(穩定度 −10%、民生消費 +5%)']]},
+  {id:'ger_reichw',n:'帝國工程',branch:'ind',tier:'m',x:3,y:1,reqAny:['ger_4yp','ger_schacht'],ai:6,d:'高速公路與大型公共工程。',fx:[['build','civ',3],['spirit','ger_interior']]},
   {id:'ger_synth',n:'合成燃料廠',branch:'ind',tier:'m',x:2,y:1,req:['ger_4yp'],ai:9,d:'以煤炭生產石油與橡膠。',fx:[['tech','synth'],['spirit','ger_leuna']]},
   {id:'ger_trade',n:'國際貿易協定',branch:'ind',tier:'m',x:4,y:1,req:['ger_schacht'],hist:false,d:'與瑞典、羅馬尼亞簽訂長期的原料供應合約。',fx:[['spirit','ger_trade']]},
   {id:'ger_hgw',n:'赫爾曼・戈林工廠',branch:'ind',tier:'m',x:3,y:2,req:['ger_reichw'],ai:13,d:'國營的鋼鐵與軍工聯合企業。',fx:[['tech','steel1'],['build','mil',2]]},
@@ -63,11 +71,11 @@ FOCUS2.GER=()=>[
   {id:'ger_draft',n:'擴大徵兵',branch:'mil',line:'army',tier:'m',x:5,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:8,d:'恢復普遍義務兵役。',fx:[['mp',200],['div',2]]},
   {id:'ger_panzer',n:'裝甲兵團',branch:'mil',line:'army',tier:'m',x:5,y:2,req:['ger_draft'],ai:18,d:'組建獨立的裝甲師。',fx:[['tech','arm2'],['rboost','arm',.5]]},
   {id:'ger_mobwar',n:'機動戰的實踐',branch:'mil',line:'army',tier:'m',x:5,y:3,req:['ger_panzer'],ai:18.5,d:'在演習中驗證裝甲、步兵與空軍的協同。',fx:[['rboost','doc',.7],['fn','獲得精神「閃擊戰」:對陸地接壤、陸軍 10 個師以上的國家宣戰時,取得 120 天的「閃擊攻勢」(攻擊 +20%、裝甲攻擊再 +40%)',N=>addSpirit(N,'ger_blitz')]]},
-  {id:'ger_luft',n:'空軍擴張',branch:'mil',line:'air',tier:'m',x:6,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:20,d:'公開德國空軍的存在並大量擴編。',fx:[['stock','ftr',150],['stock','cas',80]]},
+  {id:'ger_luft',n:'空軍擴張',branch:'mil',line:'air',tier:'m',x:6,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:20,d:'公開德國空軍的存在並大量擴編。',fx:[['stock','ftr',150],['stock','cas',80],['spirit','ger_stuka']]},
   {id:'ger_condor',n:'禿鷹軍團',branch:'mil',line:'air',tier:'s',x:6,y:2,req:['ger_luft'],avail:SCW_ON,ai:14,d:'在西班牙測試新式飛機與戰術。',
     fx:[['decision','ger_condor','解鎖決議「派遣禿鷹軍團」:志願軍與空軍經驗']]},
   {id:'ger_z',n:'Z 計畫',branch:'mil',line:'navy',tier:'m',x:7,y:1,reqAny:['ger_army','ger_airf','ger_navy'],excl:['ger_u'],hist:false,d:'建造以戰艦為核心的大艦隊。',fx:[['ships',{bb:1,cl:2}]]},
-  {id:'ger_u',n:'潛艇戰',branch:'mil',line:'navy',tier:'m',x:8,y:1,reqAny:['ger_army','ger_airf','ger_navy'],excl:['ger_z'],ai:26,d:'以潛艇切斷英國的海上補給線。',fx:[['ships',{ss:8}],['tech','trd1']]},
+  {id:'ger_u',n:'潛艇戰',branch:'mil',line:'navy',tier:'m',x:8,y:1,reqAny:['ger_army','ger_airf','ger_navy'],excl:['ger_z'],ai:26,d:'以潛艇切斷英國的海上補給線。',fx:[['ships',{ss:8}],['tech','trd1'],['spirit','ger_raid']]},
   {id:'ger_atl',n:'大西洋之戰',branch:'mil',line:'navy',tier:'m',x:7.5,y:2,reqAny:['ger_z','ger_u'],ai:32,d:'為長期的海上戰爭做準備。',fx:[['rboost','nav',.5],['build','dock',1]]},
   // 外交:歷史事件鏈
   {id:'ger_rhine',n:'萊茵蘭再軍事化',branch:'dip',tier:'s',x:10,y:0,ai:1,d:'派兵進駐萊茵蘭非軍事區,試探英法的底線。',
@@ -90,6 +98,11 @@ FOCUS2.GER=()=>[
     fx:[['decision','ger_sealion','解鎖決議「海獅計畫準備」:登陸艇與制空']]},
 ];
 
+// 長刀之夜
+function gerLongKnives(N){ask(N.tag,'長刀之夜','衝鋒隊(SA)的領導人要求併入國防軍、掌握兵權,國防軍將領對此極度不安。\n・清洗衝鋒隊:穩定度 +5%,換取國防軍的支持(將領指揮加成 +3%,等同 +1 星,滿星的將領也有效)。\n・保留衝鋒隊:群眾動員的力量保留下來(戰爭支持 +5%),但黨與軍的矛盾持續(穩定度 −5%)。',[
+  ['清洗衝鋒隊',()=>{FX.stab(N,.05);addSpirit(N,'ger_purge_sa');log('長刀之夜:衝鋒隊的領導層被清洗,國防軍宣誓效忠領袖。','big')}],
+  ['保留衝鋒隊',()=>{FX.ws(N,.05);FX.stab(N,-.05);log('長刀之夜:衝鋒隊保留了下來,黨與軍的矛盾持續。','big')}]],0)}
+
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
   ger_rally:{n:'群眾集會',d:'在紐倫堡舉行盛大的黨代會與閱兵。',cat:'pol',cost:30,cd:120,fx:[['ws',.08]],ai:N=>(N.ws||0)<.6},
@@ -99,6 +112,11 @@ Object.assign(DECISIONS,{
     vis:CND.alive('CZE'),avail:CND.all(CND.gone('AUS'),CND.alive('CZE')),fx:[['event','munich','觸發「慕尼黑會議」(最早 1938 年 6 月)']],ai:()=>true},
   ger_condor:{n:'派遣禿鷹軍團',d:'派遣志願部隊與空軍參加西班牙內戰。',cat:'war',cost:25,once:true,
     vis:SCW_ON,avail:SCW_ON,fx:[['fn','向國民軍派出 1 個師的志願軍',N=>volunteers(N.tag,'NSP',1)],['rboost','air',.6]],ai:()=>true},
+  ger_waffenss:{n:'組建武裝親衛隊師',d:'以黨的力量組建一個精銳師(攻防 +15%),部署在首都附近。',cat:'war',cost:50,cd:180,
+    fx:[['fn','產生 1 個精銳步兵師(攻防 +15%)',N=>{const p=deployProv(N);if(p<0)return;const u=addUnit(N.tag,'inf',p,1,.8);u.elite=true;u.nm='武裝親衛隊';if(N.tag===S.player)log(`武裝親衛隊師在${pname(p)}成軍。`,'good')}]],
+    ai:N=>N.war.length>0&&(N.pp||0)>120},
+  ger_mefo:{n:'梅福券',d:'以秘密票據支付軍火商:接下來 365 天軍工產出 +15%;之後 365 天「梅福券到期」:穩定度 −10%、民生消費 +5%。',cat:'eco',cost:25,once:true,
+    fx:[['spirit','ger_mefo',365]],ai:N=>S.wt>=40},
   ger_sealion:{n:'海獅計畫準備',d:'集結渡海船隻,爭取英吉利海峽的制空權。',cat:'war',cost:50,once:true,
     avail:CND.gone('FRA'),fx:[['tech','lnd1'],['stock','ftr',150],['rboost','nav',.5]]},
 });

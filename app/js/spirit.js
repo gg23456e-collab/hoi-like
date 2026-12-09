@@ -38,7 +38,7 @@ const SPIRITS={
 const START_SPIRITS={SOV:['purge','winter_exp'],FIN:['winter_exp'],FRA:['fra_weary'],CHI:['chi_heavy','chi_faction'],USA:['usa_iso'],ENG:['eng_appease'],JAP:['jap_rivalry'],ITA:['ita_unready']};
 const SPIRIT_KEYS={allAtk:'攻擊',armAtk:'裝甲攻擊',allDef:'防禦',infAD:'步兵攻防',armAD:'裝甲攻防',org:'組織恢復',prodCap:'生產效率上限',cons:'建造速度',res:'研究速度',air:'空軍品質',nav:'艦艇火力',
   ppg:'政治點數(每日)',mpm:'每月人力',ws:'戰爭支持(目標值)',stab:'穩定度(目標值)',qual:'部隊素質',milOut:'軍工產出',heavyCost:'重裝備生產成本',res_ind:'工業研究',res_inf:'步兵研究',res_arm:'裝甲研究',
-  res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰',will:'抗戰意志',lend:'外援(軍工廠)',retake:'收復本國領土時攻擊',trainSpd:'訓練速度',fortDef:'要塞防禦',invAtk:'登陸攻擊',convoy:'運兵船團損失',occRes:'佔領區抵抗成長',occOut:'佔領區產出'};
+  res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰',will:'抗戰意志',lend:'外援(軍工廠)',retake:'收復本國領土時攻擊',trainSpd:'訓練速度',fortDef:'要塞防禦',invAtk:'登陸攻擊',convoy:'運兵船團損失',occRes:'佔領區抵抗成長',occOut:'佔領區產出',genBonus:'將領指揮加成(等同 +1 星,不受 5 星上限)',homeMove:'本國核心領土內移動速度',cas:'近接空中支援效果',raidMul:'潛艇的通商破壞'};
 // 不是百分比加減的特殊效果:直接寫成一句話
 const SPIRIT_TXT={lineReset:x=>`新生產線起始效率 −${Math.round(x*100)}%`,subW:x=>`潛艇在海上威脅中的權重 0.5 → ${(.5+x).toFixed(2)}`,holdFast:()=>'不得後退:第一次被擊退時原地死守(兵力 −15%),也不能突圍',retreatEase:()=>'撤退的兵力損失減半,撤退後保留 25% 組織度',bombRed:x=>`戰略轟炸造成的工業損失 −${Math.round(x*100)}%`,scorch:()=>'本國核心省份失守時,工廠全部被破壞'};
 // 數值越大越不利的鍵
@@ -62,7 +62,7 @@ function bumpSpirit(N,id,amt,days){if(!SPIRITS[id])return;N.spirits=N.spirits||[
 // 每天:期限到或條件達成就移除
 function spiritDay(N){if(!N.spirits||!N.spirits.length)return;for(const s of N.spirits.slice()){const D=SPIRITS[s.id];
   if(s.tmp){s.tmp=s.tmp.filter(b=>S.day-b.t0<b.d);N._m=null;if(!s.tmp.length){delete s.tmp;if(s.lv===0){removeSpirit(N,s.id,'整合完成');continue}}}
-  if(s.until&&S.day>=s.until)removeSpirit(N,s.id,'期限已到');else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt)}}
+  if(s.until&&S.day>=s.until){removeSpirit(N,s.id,'期限已到');if(D&&D.then)addSpirit(N,D.then[0],D.then[1])}/* then:[精神, 天數] 期滿後接著出現的精神(例如梅福券到期) */else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt)}}
 function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.cap0=N.capital;N._lw0=0;for(const id of START_SPIRITS[N.tag]||[])N.spirits.push({id,until:0,lv:1});N._m=null}}
 // 與大國交戰的天數(取最長的一場)
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}

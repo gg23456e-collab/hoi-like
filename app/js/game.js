@@ -297,6 +297,7 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(attack)v*=wxAtk(E);if(u.type==='arm')v*=fuelMult(N);
   v*=genMod(u,E,attack);
   if(navSup(u,E))v*=1.2;
+  if(u.elite)v*=1.15;/* 精銳師(例如武裝親衛隊) */
   if(attack&&intelOn(u.tag,S.prov[E].c))v*=1.1;
   if(!S.exp&&attack&&S.blitz&&S.blitz[u.tag]>S.day)v*=u.type==='arm'?1.5:1.3;
   if(!S.exp&&S.surprise&&S.surprise[u.tag]>S.day)v*=.75;
@@ -359,7 +360,7 @@ function moveUnits(){
       if(u.tag===S.player&&A){const k=A.id+'|'+nx;S._rdL=S._rdL||{};if(!(S.day-(S._rdL[k]??-99)<10)){S._rdL[k]=S.day;log(`${A.n}前往前線的調動被擋住:${pname(nx)}有敵軍,部隊已停下,沒有自動進攻(要進攻請設定進攻目標或手動下令)。`,'warn')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
-    u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*p2GenSpd(u);u.entr=0;
+    u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1);/* 國策「內線機動」 */u.entr=0;
     const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
@@ -556,7 +557,7 @@ function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N
 // 測試版:補給距離的戰力修正。離補給中心 3 格內不受影響,之後每格 −6%,最低 ×0.6(斷補給另外計算)
 function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const d=s[u.p]-1;return Math.max(.6,1-.06*Math.max(0,d-3))}
 function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)continue;let ss=0;const zones=new Set();S.prov.forEach((q,i)=>{if(q.c===N.tag)for(const z of P[i].s)zones.add(z)});
-  for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag))ss+=f.ships.ss*mods(N_(f.tag)).sub;
+  for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag)){const fm=mods(N_(f.tag));ss+=f.ships.ss*fm.sub*(1+(S.exp?fm.raidMul||0:0))}/* 國策「通商破壞」 */
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
   N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)}}
 function navalDay(){

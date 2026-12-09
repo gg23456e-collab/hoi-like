@@ -110,7 +110,7 @@ function armyOfU(u){if(u.army==null)return null;const N=N_(u.tag);return N&&N.ar
 // 將領對單一師團的戰力修正
 function genMod(u,E,attack){const A=armyOfU(u);if(!A)return 1;let v=1;
   const g=A.gen&&S.gens[A.gen];
-  if(g){v*=1+.03*g.sk;const t=g.tr;
+  if(g){v*=1+.03*g.sk+(S.exp?mods(N_(u.tag)).genBonus||0:0);const t=g.tr;/* genBonus:國策的將領指揮加成,不受 5 星上限 */
     if(t.includes('off')&&attack)v*=1.1;if(t.includes('def')&&!attack)v*=1.15;
     if(t.includes('armor')&&attack&&u.type==='arm')v*=1.15;if(t.includes('inf')&&u.type==='inf')v*=1.08;
     const tr=PT[E];if(t.includes('jungle')&&(tr==='jungle'||tr==='mountain'||tr==='hills'))v*=1.15;
