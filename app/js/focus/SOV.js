@@ -17,6 +17,13 @@ Object.assign(SPIRITS,{
   sov_il2:{n:'空中坦克',d:'伊爾-2 裝甲厚重,是紅軍地面部隊最重要的空中支援。',m:{cas:.15}},
   sov_stakh:{n:'生產競賽',d:'勞動模範帶動生產衝刺。',m:{milOut:.1}},
   sov_church:{n:'宗教寬容',d:'東正教會號召信徒保衛祖國。',m:{mpm:.1}},
+  // 戰前準備(1939~41):補上與德國開戰前的空窗
+  sov_draft:{n:'普遍兵役法',d:'降低徵兵年齡、延長服役期,紅軍兵力大增;工廠與農村的勞動力被抽走。',m:{mpm:.1,consumer:.03}},
+  sov_onecmd:{n:'一長制',d:'取消政治委員的雙重指揮,指揮官對部隊有完整的權力;黨對軍隊的控制減弱。',m:{genBonus:.03,stab:-.05}},
+  sov_commissar:{n:'政治委員',d:'政治委員與指揮官共同簽署命令,用政治手段維持士氣;指揮官綁手綁腳。',m:{will:.15,stab:.03,genBonus:-.015}},
+  sov_labor:{n:'戰時工作日法',d:'八小時工作日、七天工作週,擅自離職與曠工判刑。',m:{milOut:.1,stab:-.1}},
+  sov_trade:{n:'蘇德商業協定',d:'以石油與鉻換取德國的機床與技術。與德國開戰時失效。',m:{res:.1,add_oil:-4,add_chromium:-2},end:N=>atWar(N.tag,'GER')||!alive('GER'),endTxt:'與德國開戰,商業協定失效'},
+  ger_sovtrade:{n:'蘇聯原料',d:'蘇德商業協定運來的石油與鉻。與蘇聯開戰時失效。',m:{add_oil:4,add_chromium:2},end:N=>atWar(N.tag,'SOV')||!alive('SOV'),endTxt:'與蘇聯開戰,商業協定失效'},
 });
 START_SPIRITS.SOV=['purge','winter_exp','sov_overind'];
 
@@ -25,6 +32,8 @@ const SLH=(id,d)=>['spiritLv',id,d];
 const S_MAINS=['sov_army','sov_navy','sov_air'];
 const S_WAR_GER=CND.atWarWith('GER');
 const S_PACT={f:()=>!!S.fired.pactOK,t:'德蘇條約已簽署'};
+const S_EUWAR={f:()=>alive('GER')&&N_('GER').war.some(t=>N_(t)&&N_(t).major),t:'德國與任一大國交戰中'};
+const S_FINWAR={f:N=>!!(S.warStart&&S.warStart[['FIN',N.tag].sort().join('-')]!=null),t:'曾經與芬蘭交戰'};
 const S_SIB={f:N=>hasNap(N.tag,'JAP')&&atWar(N.tag,'GER'),t:'與日本有互不侵犯條約,且與德國交戰中'};
 // 烏拉爾山以東的本土省份
 const sovEast=(N,lon)=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].tag===N.tag&&P[i].lon>=lon)L.push(i);return L};
@@ -86,6 +95,14 @@ FOCUS2.SOV=()=>[
   {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科)',N=>sovDivAt(N,6,'莫斯科')]]},
   {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
     fx:[['fn','加入英法所在的陣營;不再與德國簽訂互不侵犯條約',N=>{FX.joinAllies(N);N.altCS=1}]]},
+  // ---- 戰前準備(1939~41)----
+  {id:'sov_draft',n:'普遍兵役法',branch:'mil',tier:'m',x:8,y:3,avail:S_EUWAR,ai:13,d:'1939 年 9 月 1 日:降低徵兵年齡、延長服役期。',fx:[['spirit','sov_draft']]},
+  {id:'sov_lesson',n:'冬季戰爭的教訓',branch:'pol',tier:'s',x:1.5,y:2,avail:S_FINWAR,ai:13.5,d:'檢討對芬蘭作戰的慘重損失:指揮混亂、訓練不足、裝備不適合冬季。',fx:[['pp',50]]},
+  {id:'sov_onecmd',n:'鐵木辛哥改革',branch:'pol',tier:'m',x:1,y:3,req:['sov_lesson'],excl:['sov_commissar'],ai:14.2,d:'1940 年 8 月:恢復將官軍銜,取消政治委員的雙重指揮。',fx:[['spirit','sov_onecmd']]},
+  {id:'sov_commissar',n:'加強政治委員',branch:'pol',tier:'m',x:2,y:3,req:['sov_lesson'],excl:['sov_onecmd'],hist:false,d:'讓政治委員與指揮官共同簽署命令(史實上 1941 年 7 月開戰後才恢復)。',fx:[['spirit','sov_commissar']]},
+  {id:'sov_labor',n:'戰時工作日法',branch:'ind',tier:'m',x:4,y:3,req:['sov_5y3'],avail:S_EUWAR,ai:15.5,d:'1940 年 6 月 26 日:八小時工作日、七天工作週,曠工判刑。',fx:[['spirit','sov_labor']]},
+  {id:'sov_trade',n:'蘇德商業協定',branch:'dip',tier:'m',x:12,y:3,req:['sov_sphere'],avail:{f:()=>alive('GER')&&!atWar('SOV','GER'),t:'德國存在,且沒有與德國交戰'},ai:12.5,d:'1940 年 2 月:以石油與鉻換取德國的機床與技術。德國也因此拿到戰爭需要的原料。',
+    fx:[['spirit','sov_trade'],['fn','德國獲得精神「蘇聯原料」(石油 +4、鉻 +2,與蘇聯開戰時失效)',()=>{if(alive('GER'))addSpirit(N_('GER'),'ger_sovtrade')}]]},
   {id:'sov_czech',n:'保衛捷克與波蘭',branch:'dip',tier:'s',x:10,y:2,req:['sov_cs'],hist:false,d:'保證捷克斯洛伐克與波蘭的獨立。',fx:[['guar','CZE'],['guar','POL']]},
 ];
 
