@@ -20,6 +20,10 @@ const CND={
   divs:n=>({f:N=>S.units.filter(u=>u.tag===N.tag).length>=n,t:`師團 ${n} 個以上`}),
   // 領土
   controls:city=>({f:N=>{const p=provByCity(city);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))},t:`我方控制${city}`}),
+  // 戰況(每月記錄一次,比較 180 天前後;門檻是本國勝利點總數的比例,大小國都適用)
+  warGood:()=>({f:N=>{const w=warTrend(N);return !!w&&warDaysWithMajor(N)>0&&w.gain>=.05&&w.lost<=0&&!homeDanger(N)},t:'攻勢有利:和大國交戰中,過去 180 天佔領的敵方勝利點增加(本國總數的 5% 以上),且沒有失去本國領土'}),
+  stalemate:()=>({f:N=>{const w=warTrend(N);return !!w&&warDaysWithMajor(N)>=365&&Math.abs(w.gain)<.05&&Math.abs(w.lost)<.05&&!homeDanger(N)},t:'陷入僵局:和大國交戰滿 1 年,過去 180 天雙方勝利點變化都很小(本國總數的 5% 以內)'}),
+  homeDanger:()=>({f:N=>homeDanger(N),t:'本土危急:本國核心勝利點失去 10% 以上,或敵軍站在本國核心省份上'}),
   lostVP:x=>({f:N=>N.vpOwn>0&&N.vpLost/N.vpOwn>=x,t:`失去 ${Math.round(x*100)}% 以上的勝利點`}),
   // 外交
   inFaction:()=>({f:N=>!!N.fac,t:'已加入陣營'}),
@@ -37,3 +41,11 @@ const CND={
   any:(...cs)=>({f:N=>cs.some(c=>c.f(N)),t:cs.map(c=>c.t).join(',或')}),
 };
 function condOK(c,N){try{return !c||c.f(N)}catch(e){console.error(e);return false}}
+
+// ---------- 戰況紀錄 ----------
+// N._vh:每月一筆 [佔領的敵方勝利點, 失去的本國勝利點],只留最近 8 筆
+function warStateTick(){for(const N of Object.values(S.nations)){if(!N.alive||!N.major)continue;let g=0;
+  for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&P[i].tag!==N.tag&&N_(P[i].tag)&&!allied(N.tag,P[i].tag))g+=PV[i]}
+  (N._vh=N._vh||[]).push([g,N.vpLost||0]);if(N._vh.length>8)N._vh.shift()}}
+function warTrend(N){const h=N._vh;if(!h||h.length<7)return null;const a=h[h.length-7],b=h[h.length-1],o=Math.max(1,N.vpOwn||1);return{gain:(b[0]-a[0])/o,lost:(b[1]-a[1])/o}}
+function homeDanger(N){if(N.vpOwn>0&&N.vpLost/N.vpOwn>=.1)return true;for(const u of S.units){if(u.sea||!atWar(N.tag,u.tag))continue;if(P[u.p].tag===N.tag&&u.p<NL)return true}return false}

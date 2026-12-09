@@ -696,7 +696,7 @@ function dipSearchHTML(q){if(!(q||'').trim())return '';const L=dipMatches(q);if(
 function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;if(b.tagName==='A')e.preventDefault();const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
   switch(a){
     case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;if(v>0&&lineFactories(N)>=availMil(N)){toast('沒有閒置的軍工廠。','warn');break}l.f=Math.max(0,l.f+v);if(!l.f)N.lines=N.lines.filter(x=>x!==l);break}
-    case'addline':N.lines.push({eq:k,f:0,eff:.15});break;
+    case'addline':N.lines.push({eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))});break;
     case'autoline':autoLines(N);break;
     case'autoship':{const n=autoShips(N);toast(n>0?`已排入 ${n} 艘艦艇(重複建造)。`:n<0?'還沒有研究任何可建造的艦種。':'沒有閒置的造船廠。',n>0?'good':'warn');break}
     case'sd':{const s=N.ships[i];if(s)s.d=clamp(s.d+v,1,10);break}

@@ -38,9 +38,11 @@ const SPIRITS={
 const START_SPIRITS={SOV:['purge','winter_exp'],FIN:['winter_exp'],FRA:['fra_weary'],CHI:['chi_heavy','chi_faction'],USA:['usa_iso'],ENG:['eng_appease'],JAP:['jap_rivalry'],ITA:['ita_unready']};
 const SPIRIT_KEYS={allAtk:'攻擊',armAtk:'裝甲攻擊',allDef:'防禦',infAD:'步兵攻防',armAD:'裝甲攻防',org:'組織恢復',prodCap:'生產效率上限',cons:'建造速度',res:'研究速度',air:'空軍品質',nav:'艦艇火力',
   ppg:'政治點數(每日)',mpm:'每月人力',ws:'戰爭支持(目標值)',stab:'穩定度(目標值)',qual:'部隊素質',milOut:'軍工產出',heavyCost:'重裝備生產成本',res_ind:'工業研究',res_inf:'步兵研究',res_arm:'裝甲研究',
-  res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰',will:'抗戰意志',lend:'外援(軍工廠)',retake:'收復本國領土時攻擊',trainSpd:'訓練速度',fortDef:'要塞防禦'};
+  res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰',will:'抗戰意志',lend:'外援(軍工廠)',retake:'收復本國領土時攻擊',trainSpd:'訓練速度',fortDef:'要塞防禦',invAtk:'登陸攻擊',convoy:'運兵船團損失',occRes:'佔領區抵抗成長',occOut:'佔領區產出'};
+// 不是百分比加減的特殊效果:直接寫成一句話
+const SPIRIT_TXT={lineReset:x=>`新生產線起始效率 −${Math.round(x*100)}%`,subW:x=>`潛艇在海上威脅中的權重 0.5 → ${(.5+x).toFixed(2)}`,holdFast:()=>'不得後退:第一次被擊退時原地死守(兵力 −15%),也不能突圍',retreatEase:()=>'撤退的兵力損失減半,撤退後保留 25% 組織度',bombRed:x=>`戰略轟炸造成的工業損失 −${Math.round(x*100)}%`,scorch:()=>'本國核心省份失守時,工廠全部被破壞'};
 // 數值越大越不利的鍵
-const SPIRIT_BAD={heavyCost:1,noDeclare:1,impCost:1,consumer:1};
+const SPIRIT_BAD={heavyCost:1,noDeclare:1,impCost:1,consumer:1,convoy:1,occRes:1,lineReset:1};
 
 function hasSpirit(N,id){return !!(N.spirits&&N.spirits.some(s=>s.id===id))}
 // days:期限(省略為永久);lv:強度倍數(例如整編軍閥加重「派系林立」)
@@ -66,7 +68,7 @@ function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.c
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}
 // 效果說明文字
 function spiritEffectText(id,lv){const D=SPIRITS[id];if(!D)return '';if(D.txt)return D.txt;return Object.entries(D.m).map(([k,v])=>{const x=v*(lv||1);
-  if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter'||k==='resPen')return x<0?`缺資源懲罰加重 ${Math.round(-x*100)}%`:`${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;if(k.startsWith('add_')||k==='lend')return `${SPIRIT_KEYS[k]} +${+x.toFixed(1)}`;
+  if(SPIRIT_TXT[k])return SPIRIT_TXT[k](x);if(k==='noDeclare')return SPIRIT_KEYS[k];if(k==='winter'||k==='resPen')return x<0?`缺資源懲罰加重 ${Math.round(-x*100)}%`:`${SPIRIT_KEYS[k]} ${Math.round(x*100)}%`;if(k.startsWith('add_')||k==='lend')return `${SPIRIT_KEYS[k]} +${+x.toFixed(1)}`;
   if(k==='ppg')return `${SPIRIT_KEYS[k]} ${x>0?'+':''}${x.toFixed(1)}`;
   return `${SPIRIT_KEYS[k]||k} ${x>0?'+':''}${Math.round(x*100)}%`}).join(',')}
 function spiritIsBad(k,v){return SPIRIT_BAD[k]?v>0:v<0}

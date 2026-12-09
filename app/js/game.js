@@ -175,7 +175,7 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
     const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
-  for(const k of keys){let l=N.lines.find(x=>x.eq===k);if(!l){l={eq:k,f:0,eff:.15};N.lines.push(l)}l.f=want[k]}
+  for(const k of keys){let l=N.lines.find(x=>x.eq===k);if(!l){l={eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))};N.lines.push(l)}l.f=want[k]}
   N.lines=N.lines.filter(l=>l.f>0||!N.ai)}
 // 裝備生產成本(重裝備受國家精神 heavyCost 影響)
 const HEAVY_EQ={art:1,tank:1,ftr:1,bmb:1,cas:1,nav:1,trp:1};
@@ -255,9 +255,9 @@ function seaControl(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z=
 // 回傳最危險海域的敵我比(0 = 沒有危險;敵方比我方強時 >1;我方完全沒艦隊時為 Infinity)
 function convoyOld(){return !S.exp||(typeof window!=='undefined'&&(window.CAPT==='oldconv'||window.CAPT==='noboth'))}
 function seaThreat(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;
-  if(allied(tag,f.tag))mine+=surfStr(f)*w;else if(atWar(tag,f.tag)){const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*.5)*w}}
+  if(allied(tag,f.tag))mine+=surfStr(f)*w;else if(atWar(tag,f.tag)){const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*(.5+(m.subW||0)))*w}}
   return en>mine?(mine>0?en/mine:Infinity):0}
-function seaEnemyAt(tag,z){let en=0;for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*.5)*w}return en}
+function seaEnemyAt(tag,z){let en=0;for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*(.5+(m.subW||0)))*w}return en}
 function routeThreat(tag,route){let r=0;for(const z of route||[]){const v=seaThreat(tag,z);if(v>r)r=v}return r}
 function orderUnits(units,dest){let ok=0,fail='';const bad=[];
   for(const u of units){if(u.sea)continue;
@@ -342,7 +342,7 @@ function step(){
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
   if(S.day%5===0)occTick();
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player)log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');N.just=null}}}
-  if(dt.d===1){histTick();for(const N of NS){N.mp+=Math.round(N.mpm*(1+(mods(N).mpm||0))*wsMP(N));N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
+  if(dt.d===1){histTick();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();for(const N of NS){N.mp+=Math.round(N.mpm*(1+(mods(N).mpm||0))*wsMP(N));N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
   runEvents();
@@ -367,6 +367,8 @@ function moveUnits(){
 }
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
   const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;q.lost=old;
+  // 國策「焦土」:本國核心省份失守時,工廠全部被破壞
+  if(S.exp&&P[p].tag===old&&N_(old)&&mods(N_(old)).scorch&&(q.civ||q.mil)){q.civ=0;q.mil=0;if(old===S.player||tag===S.player)log(`${pname(p)}的工廠在撤退前被破壞(焦土命令)。`,'warn')}
   // 被佔領省份的建造工程取消
   const ON=N_(old);if(ON)ON.cons=ON.cons.filter(c=>c.p!==p);
   refreshAll();
@@ -467,7 +469,7 @@ function battles(){S.battles=[];
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
 // 測試版:突圍。被包圍、沒有退路時,若兩格內有己方或盟軍的省份,可以嘗試穿過中間的敵方省份突圍。
 // 中間的敵軍兵力越多(相對於口袋裡的己方兵力)越難;成功時兵力 −50%、組織度歸零,失敗則被殲滅
-function breakout(d){const own=(S.at[d.p]||[]).filter(u=>!u.sea&&u.tag===d.tag).reduce((s,u)=>s+u.str,0)||d.str;
+function breakout(d){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:不突圍 */const own=(S.at[d.p]||[]).filter(u=>!u.sea&&u.tag===d.tag).reduce((s,u)=>s+u.str,0)||d.str;
   let best=null,bp=0;for(const q of NB[d.p]){if(q>=NL||!atWar(d.tag,S.prov[q].c))continue;
     const r=NB[q].find(x=>x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x));if(r==null)continue;
     const en=(S.at[q]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).reduce((s,u)=>s+u.str,0);const pr=Math.max(0,.8-.25*en/Math.max(.5,own));
@@ -480,7 +482,9 @@ function advanceInto(E,us){let cap=false;
     S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=0;u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
     const c0=S.prov[E].c;capture(E,u.tag);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E)}}
   return cap}
-function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;
+function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;const dm=S.exp?mods(N_(d.tag)):{};
+  // 國策「死守令」:第一次被擊退時原地死守(兵力 −15%、組織度剩 10%),5 天內再被擊退才撤退(斷補給就被殲滅)
+  if(dm.holdFast&&!again&&!d.sea){d.str=Math.max(.05,d.str*.85);d.org=Math.min(d.org,.1);d.att=null;d.path=[];return}
   // 5 天內第二次撤退:斷了補給就殲滅;有補給也不能撤進正在被攻擊的省份(避免在兩個被圍的省份之間來回撤退)
   let atk=null;if(again){atk=new Set();for(const u of S.units)if(u.att!=null&&atWar(d.tag,u.tag))atk.add(u.att)}
   const opts=again&&!inSupply(d)?[]:NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined&&!(atk&&atk.has(q)));
@@ -488,8 +492,8 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;return h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1};
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
     // 測試版:撤退的代價(丟裝備、掉隊)。只算在撤退的這個師身上,按目前兵力比例扣
-    if(S.exp){const enemyAdj=x=>NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));let l=.08;if(opts.every(enemyAdj))l+=.07;if(again)l+=.1;d.str=Math.max(.05,d.str*(1-l))}
-    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;p2Retreated(d)}
+    if(S.exp){const enemyAdj=x=>NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));let l=.08;if(opts.every(enemyAdj))l+=.07;if(again)l+=.1;if(dm.retreatEase)l*=.5;d.str=Math.max(.05,d.str*(1-l))}
+    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=dm.retreatEase?.25:0;p2Retreated(d)}
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d)){}
   else{d.dead=true;p2UnitDead(d);S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;
@@ -513,7 +517,7 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
   for(const us of grp.values()){const u0=us[0],dst=u0.sea.dst,tag=u0.tag;const inv=us.some(u=>u.sea.inv),para=us.some(u=>u.sea.para),keep=us.every(u=>u.sea.keepOrg);for(const u of us)u.sea=null;
     if(!canEnter(tag,dst))continue;
     const D=hostileUnits(tag,dst);
-    if(D.length){let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);let dp=0;for(const d of D)dp+=unitPow(d,dst,false);
+    if(D.length){let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false);
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=.5}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
       else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
     else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}

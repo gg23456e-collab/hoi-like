@@ -92,7 +92,7 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
       if(w.bmb>0&&N.war.length){const fac={};let aa=0,tot=0;
         for(const p of A.p){const q=S.prov[p];if(!atWar(N.tag,q.c))continue;const f=q.civ+q.mil+q.dock;if(!f)continue;fac[q.c]=(fac[q.c]||0)+f;tot+=f;aa+=q.aa||0}
         if(tot>0){for(const[t,f]of Object.entries(fac)){const B=N_(t);const all=Math.max(1,B.cCiv+B.cMil+B.cDock);
-            B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*bq*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1))}
+            B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*bq*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1)*(1-(mods(B).bombRed||0)))}
           loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)])}}
       if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;
           const dmg=w.nav*mods(N).navb*sup*.012/en.length;for(const g of en){applyNavDmg(g,dmg,N.tag);

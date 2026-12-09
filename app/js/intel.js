@@ -6,7 +6,7 @@ const OCC_SAME={SPA:'NSP',NSP:'SPA',FRA:'VIC',VIC:'FRA'};
 function resArr(){if(!S.resist||S.resist.length!==NL)S.resist=new Array(NL).fill(0);return S.resist}
 // 外國本土被佔領(含已併吞)的省份
 function occupiedForeign(i){const q=S.prov[i],core=P[i].tag;if(!NATION_DEF[core]||core===q.c)return false;if(allied(core,q.c))return false;const C=N_(q.c);if(C&&C.over===core)return false;if(colonial(core,i)&&!alive(core))return false;if(CHN_SET.has(core)&&CHN_SET.has(q.c))return false;if(core==='AUS'&&q.c==='GER')return false;if(OCC_SAME[core]===q.c)return false;return true}
-function occMult(i){if(i>=NL||!S.resist)return 1;if(!occupiedForeign(i))return 1;const C=N_(S.prov[i].c);const pol=OCC_POL[(C&&C.occPol)||'std'];return pol.out*(1-.7*(S.resist[i]||0))}
+function occMult(i){if(i>=NL||!S.resist)return 1;if(!occupiedForeign(i))return 1;const C=N_(S.prov[i].c);const pol=OCC_POL[(C&&C.occPol)||'std'];return pol.out*(1+(C&&S.exp?mods(C).occOut||0:0))*(1-.7*(S.resist[i]||0))}
 function garrisonAt(tag,i){let g=0;for(const u of (S.at[i]||[]))if(u.tag===tag&&!u.sea)g+=u.str;return g}
 function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
