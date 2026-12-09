@@ -322,7 +322,7 @@ function step(){
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
@@ -349,6 +349,17 @@ function step(){
   if(S.day%30===0)autosave();
   if(S.day>=dayOf(1948,1,1)&&!S.over){gameOver('時間到了:1948 年 1 月 1 日。');}
 }
+// 玩家勾選「持續自動防禦」+「自動收復本土」:和電腦同一套收復規則(retakeHome);不動手動下令的師、已設定進攻目標或固守的集團軍;20 天內進攻受挫的省份不再派
+function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
+  const mine=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!mine.length)return;
+  const stopped=e=>(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20);
+  const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped);
+  // 旁邊已經有足夠兵力時,電腦是由自己的進攻規劃出手;玩家的集團軍沒有進攻目標不會打,所以這裡讓相鄰待命的師直接進攻(勝算夠才打)
+  let nb=0;for(let b=0;b<NL&&nb<6;b++){const q=S.prov[b];if(q.o!==tag||!atWar(tag,q.c)||stopped(b))continue;if(mine.some(u=>u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))continue;
+    const us=[];for(const x of NB[b])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(mine.includes(u)&&!u.path.length&&u.att==null&&u.org>.55&&u.str>.4)us.push(u);if(!us.length)continue;
+    const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[b]]||8)*13;
+    if(D.length&&widthPow(us,b,true,cap*1.5)<=widthPow(D,b,false,cap)*1.2)continue;nb++;for(const u of us){u.path=[b];u.rd=null;resp.add(u)}}
+  const sent=[...resp].filter(u=>!before.get(u)&&u.path.length);if(sent.length){const ps=[...new Set(sent.map(u=>u.path[u.path.length-1]))];log(`自動收復本土:派 ${sent.length} 個師前往${ps.map(pname).join('、')}。`)}}
 function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];

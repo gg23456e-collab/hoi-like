@@ -533,6 +533,7 @@ function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.pl
   const inf=us.filter(u=>u.type==='inf').length,arm=us.length-inf;
   let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`;
   h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autodeft"${N.autoDef?' checked':''}> <b>持續自動防禦</b><div class="small mut">每 15 天依威脅重新分配集團軍到各條前線(已設定進攻目標或駐守的不變)。</div></label><button class="sm" data-act="autodef">立刻分配</button></div>`;
+  h+=`<div class="row"><label class="grow" style="cursor:pointer${N.autoDef?'':';opacity:.55'}"><input type="checkbox" data-act="autoret"${N.autoRetake!==false?' checked':''}> 自動收復本土<div class="small mut">搭配「持續自動防禦」:本土省份被敵軍佔領時,從附近待命中的師就近調兵收復(和電腦同一套規則)。不動手動下令的師,也不動已設定進攻目標或固守的集團軍。</div></label></div>`;
   if(!N.train.length)h+=`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px">目前沒有師團在訓練。在下方的師團範本旁按「訓練」就能增加部隊(需要人力與裝備)。</p>`;
   h+=paneTemplates(N);
   N.train.forEach((t,i)=>{h+=`<div class="row"><span class="grow">${esc(tplStats(N,t.t).n)}<div class="small mut">${t.paid?`剩 ${Math.ceil(t.days)} 天`:'等待中:'+trainWait(N,t)}</div></span>${bar(t.paid?1-t.days/tplStats(N,t.t).days:0)}<button class="sm${t.rep?' pri':' ghost'}" data-act="trep" data-i="${i}" title="持續訓練:完成後自動再排一個同樣的範本(人力或裝備不夠時會等待)">${t.rep?'持續中':'持續'}</button><button class="sm ghost" data-act="tdel" data-i="${i}" aria-label="取消">✕</button></div>`});
@@ -743,6 +744,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
     case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){const n=fillIdleLines(N);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
+    case'autoret':N.autoRetake=N.autoRetake===false;renderPane(true);break;
     case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}break;
     case'selmore':UI.selMore=!UI.selMore;renderSel();break;
     case'autodef':{askYes('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?').then(ok=>{if(!ok)return;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');renderPane(true)});break}

@@ -56,8 +56,11 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   const idle=u=>!u.path.length&&u.att==null;
   // 分配:按威脅分配到前線省份
   // 威脅取約一週的平均(指數平滑),避免敵軍短暫調動就讓部隊來回跑
+  // 有進攻目標時集中兵力:先選出這次要打的敵方省份(離目標最近、20 天內沒受挫),它旁邊的我方省份分配 3 倍兵力,不再平均分散
+  let foc=null;if(A.obj!=null){let e0=-1,d0=1e9;for(const p of F)for(const q of NB[p]){if(q>=NL||!isEn(S.prov[q].c)||(A._stop&&A._stop[q]!=null&&S.day-A._stop[q]<20))continue;const d=km(q,A.obj);if(d<d0){d0=d;e0=q}}
+    if(e0>=0)foc=new Set(F.filter(p=>NB[p].includes(e0)))}
   const sm=A.thr||(A.thr={});const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=(bd?foreignPowerAt(tgt,q):enemyPowerAt(tag,q))/12;
-    t=sm[p]==null?t:sm[p]*.85+t*.15;sm[p]=t;thr[p]=t;tt+=t}
+    t=sm[p]==null?t:sm[p]*.85+t*.15;sm[p]=t;thr[p]=foc&&foc.has(p)?t*3:t;tt+=thr[p]}
   for(const k in sm)if(!F.includes(+k))delete sm[k];
   const have={};for(const p of F)have[p]=0;for(const u of us){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in have)have[d]++}
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
@@ -78,7 +81,9 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
     const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
-    const ds=widthPow(D,e,false,cap);const ap=widthPow(us2,e,true,cap*1.5)*zoneMod(tag,e,1);
+    // 戰力比也算進:已經在打這一省的我方師,以及這個集團軍裡下一步就抵達旁邊省份的師(組織度足夠),避免援軍陸續到時一個一個不敢打
+    const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e))||(u.army===A.id&&!u.man&&u.path.length===1&&NB[u.path[0]].includes(e)&&u.org>.55&&u.str>.4)));
+    const ds=widthPow(D,e,false,cap);const ap=widthPow(us2.concat(help),e,true,cap*1.5)*zoneMod(tag,e,1);
     if(!D.length||ap>ds*zoneMod(S.prov[e].c,e,1)*.9)for(const u of us2){u.path=[e];u.rd=null;used.add(u)}else if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 // 下令前的勝算預估:和 battles() 同一套算法(戰場寬度、多方向加成、空優),但不改變任何狀態。
