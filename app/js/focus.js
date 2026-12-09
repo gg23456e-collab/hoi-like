@@ -342,7 +342,7 @@ function volunteers(from,to,n){const N=N_(from);if(!N||!alive(to)||atWar(from,to
   if(!us.length)return '沒有可派遣的師團。';const p=deployProv(N_(to));if(p<0)return '目的地無法部署。';
   for(const u of us){u.vol=from;u.tag=to;u.army=null;u.p=p;u.path=[];u.att=null}
   log(`${nm(from)}向${nm(to)}派出 ${us.length} 個師的志願軍。`,(from===S.player||to===S.player)?'good':'');return true}
-function returnVolunteers(host){for(const u of S.units){if(u.vol&&u.tag===host){const H=N_(u.vol);if(!H||!H.alive){u.vol=null;continue}const p=deployProv(H);if(p<0)continue;u.tag=u.vol;u.vol=null;u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null}}}
+function returnVolunteers(host){for(const u of S.units){if(u.vol&&u.tag===host){const H=N_(u.vol);if(!H||!H.alive){u.vol=null;continue}const p=deployProv(H);if(p<0)continue;u.tag=u.vol;u.vol=null;if(u.ctv){u.ctv=null;u.elite=true;u.nm='西班牙老兵'}/* 義大利「援助佛朗哥」 */u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null}}}
 function volTick(){if(S.scwDone&&NATION_DEF.NSP)NATION_DEF.NSP[0]='西班牙';for(const u of S.units)if(u.vol&&!(atWar(u.tag,'SPA')||atWar(u.tag,'NSP')))returnVolunteers(u.tag)}
 const SCW_EVENTS=[
  {id:'scw',d:[1936,7,17],cond:()=>alive('SPA')&&N_('SPA').ideo==='dem',run(){spanishCivilWar()}},

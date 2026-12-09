@@ -95,7 +95,7 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
             B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*bq*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1)*(1-(mods(B).bombRed||0)))}
           loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)])}}
       if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;
-          const dmg=w.nav*mods(N).navb*sup*.012/en.length;for(const g of en){applyNavDmg(g,dmg,N.tag);
+          const dmg=w.nav*mods(N).navb*sup*.012/en.length*(S.exp&&MED_SEAS.has(s)?1+(mods(N).medTorp||0):1);/* 國策「魚雷轟炸」 */for(const g of en){applyNavDmg(g,dmg,N.tag);
             const aaS=g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5;loss.push([N,zs,'nav',Math.min(w.nav*.02,aaS*.03)])}}}
       if(w.cas>0&&N.war.length){// 近接支援只在有戰鬥時承受防空損失
         let aa=0,bt=0;for(const b of (S.battles||[]))if(PAZ[b.E]===z&&(allied(N.tag,b.at)||allied(N.tag,b.dt))){bt++;aa+=S.prov[b.E].aa||0}
