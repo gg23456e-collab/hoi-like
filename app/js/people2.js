@@ -116,7 +116,7 @@ function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
   if(rh('cap',g.id,S.day)<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
 function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;if(g.tag===S.player)notify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`);p2Handover(N,g,why)}
-function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(g.tag===S.player)log(`${g.n}${why},${days} 天後回來。`,'warn');if(N)p2Handover(N,g,why)}
+function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}if(N)p2Handover(N,g,why)}
 // 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領
 function p2Handover(N,g,why){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return;
   for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id)A.mar=null}organize(N);

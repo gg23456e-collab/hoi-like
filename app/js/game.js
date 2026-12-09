@@ -263,7 +263,7 @@ function orderUnits(units,dest){let ok=0,fail='';const bad=[];
   for(const u of units){if(u.sea)continue;
     if(u.p===dest){u.path=[];u.att=null;ok++;continue}
     const path=findPath(u.tag,u.p,dest,u.type);
-    if(path){u.path=path;u.att=null;u.prog=0;ok++;continue}
+    if(path){u.path=path;u.rd=null;u.att=null;u.prog=0;ok++;continue}
     const r=orderSea(u,dest);if(r===true)ok++;else{fail=r;bad.push(u)}}
   return{ok,fail,bad}}
 function orderSea(u,dest){
@@ -353,13 +353,17 @@ function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
     if(!NB[u.p].includes(nx)){u.path=[];continue}
+    // 測試版:集團軍的「調動」(往前線省份補位)途中遇到敵軍,停下來回報,不自動變成進攻(例如前往的前線省份剛被敵軍佔領)。
+    // 集團軍的進攻命令與玩家手動下的移動照舊會打。所有國家一樣
+    if(u.rd!=null&&u._rdP===u.path&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=(N_(u.tag).armies||[]).find(a=>a.id===u.rd);u.path=[];u.rd=null;
+      if(u.tag===S.player&&A){const k=A.id+'|'+nx;S._rdL=S._rdL||{};if(!(S.day-(S._rdL[k]??-99)<10)){S._rdL[k]=S.day;log(`${A.n}前往前線的調動被擋住:${pname(nx)}有敵軍,部隊已停下,沒有自動進攻(要進攻請設定進攻目標或手動下令)。`,'warn')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
     u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*p2GenSpd(u);u.entr=0;
     const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
-    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
+    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
   const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;q.lost=old;
@@ -367,6 +371,8 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
   const ON=N_(old);if(ON)ON.cons=ON.cons.filter(c=>c.p!==p);
   refreshAll();
   if(p!==N_(old)?.capital)cityNews(p,tag,old);
+  // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
+  if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。`,'bad');window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');relocateCapital(old)}
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
 // 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上

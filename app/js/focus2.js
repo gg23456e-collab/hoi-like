@@ -53,5 +53,5 @@ function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])}
 function focusBypass(N){const L=focusList(N.tag);const F=N.focus;if(!F)return;
   for(const f of L){const o=focusOpt(f);if(!o.bypass||F.done.includes(f[0]))continue;
     if(!f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r)))continue;if(f[6].some(x=>F.done.includes(x)))continue;
-    if(!o.bypass())continue;F.done.push(f[0]);(F.doneD=F.doneD||{})[f[0]]=S.day;if(F.cur===f[0]){F.cur=null;F.prog=0}
-    if(N.tag===S.player)log(`國策「${f[1]}」的目標已經達成,直接略過(${o.bt})。`,'good')}}
+    if(!o.bypass())continue;F.done.push(f[0]);(F.doneD=F.doneD||{})[f[0]]=S.day;let wasCur=false;if(F.cur===f[0]){F.cur=null;F.prog=0;wasCur=true}
+    if(N.tag===S.player){log(`國策「${f[1]}」的目標已經達成,直接略過(${o.bt})。`,'good');if(wasCur&&typeof autoPauseHit==='function')autoPauseHit('focus',`國策「${f[1]}」的目標已達成、直接略過,請選下一個國策`)}}}

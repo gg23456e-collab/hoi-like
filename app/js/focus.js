@@ -9,7 +9,7 @@ const FX={
     // 已經研究完成:改為下一項同類研究時間減半;正在研究:直接完成,已投入的進度轉成下一項同類研究時間減半
     if(has(N,id)){FX.rb(N,T.l);if(N.tag===S.player)log(`「${T.n}」已經研究完成,改為下一項${LN}研究時間減半。`,'good');return}
     const r=N.res.find(x=>x.id===id);N.done.push(id);N.res=N.res.filter(x=>x.id!==id);N._m=null;if(typeof TECH_DONE!=='undefined'&&TECH_DONE[id])TECH_DONE[id](N);
-    if(r&&r.prog>0){FX.rb(N,T.l);if(N.tag===S.player)log(`「${T.n}」由國策直接完成;原本投入的研究進度改為下一項${LN}研究時間減半。`,'good')}},
+    if(r&&r.prog>0){FX.rb(N,T.l);if(N.tag===S.player)log(`「${T.n}」由國策直接完成;原本投入的研究進度改為下一項${LN}研究時間減半。`,'good')}if(r&&N.tag===S.player&&typeof autoPauseHit==='function')autoPauseHit('res',`「${T.n}」由國策直接完成,研究槽空出`)},
   slot(N){N.slots++;N._m=null},stock(N,k,v){N.stock[k]=(N.stock[k]||0)+v},
   div(N,n,type){const p=deployProv(N);if(p<0)return;for(let i=0;i<n;i++)addUnit(N.tag,type||'inf',p,1,.8)},
   ships(N,o){if(N.homeZone==null)return;addFleet(N.tag,N.homeZone,{dd:o.dd||0,cl:o.cl||0,bb:o.bb||0,cv:o.cv||0,ss:o.ss||0},'patrol')},
