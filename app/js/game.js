@@ -541,7 +541,7 @@ function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='nob
     for(let d=1;d<=6&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0&&!okC[comp[y]])okC[comp[y]]=true}q=nq}}
   const r=new Uint8Array(NL);for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
-  const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
+  const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||f.tag===N.over||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);/* 附屬國可以靠宗主國的海軍補給沿海省份(例如菲律賓的離島) */
   const d=new Int16Array(NL).fill(-1);const lv=[[]];const hubOK=supRegions(tag);
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
     const held=!S.exp||q.o===q.c||allied(q.c,q.o)||q.capD==null||S.day-q.capD>=SUP_HUB_DAYS;
