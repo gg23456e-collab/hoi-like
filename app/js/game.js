@@ -382,7 +382,7 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
   if(p!==N_(old)?.capital)cityNews(p,tag,old);
   // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
   if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。`,'bad');window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
-  if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');relocateCapital(old)}
+  if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);relocateCapital(old)}
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
 // 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上
 function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
@@ -611,6 +611,8 @@ function napRoot(t){const o=OVERLORD[t];return o&&alive(o)&&alive(t)&&allied(t,o
 function hasNap(a,b){if(!S.nap||!S.nap.length)return false;const f=(a,b)=>S.nap.some(x=>(x.a===a&&x.b===b||x.a===b&&x.b===a)&&S.day<x.until);return f(a,b)||f(napRoot(a),napRoot(b))}
 function addNap(a,b,days){S.nap=(S.nap||[]).filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));S.nap.push({a,b,until:S.day+days})}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
+  // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
+  if(A.over&&!opt.force){if(a===S.player)log('傀儡國不能自行宣戰。','warn');return}
   if(S.exp&&mods(A).noDeclare&&!opt.force){if(a===S.player)log('國家精神限制:目前不能主動宣戰。','warn');return}
   // 互不侵犯條約:電腦不會主動破壞;玩家宣戰則條約失效
   if(hasNap(a,b)&&!opt.force){if(A.ai)return;S.nap=S.nap.filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));log(`${nm(a)}撕毀與${nm(b)}的互不侵犯條約。`,'big')}
@@ -626,7 +628,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 對陸地接壤(只算自己與附庸國的領土)、陸軍 10 個師以上的國家宣戰時,取得 120 天的攻擊加成;已經有的話刷新天數(不疊加)
   if(S.exp&&typeof addSpirit==='function'&&(A.spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)&&S.units.filter(u=>u.tag===b&&!u.sea).length>=10){
     const mine=c=>c===a||(N_(c)&&N_(c).over===a);let touch=false;for(let i=0;i<NL&&!touch;i++){if(S.prov[i].c!==b)continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c)){touch=true;break}}
-    if(touch){addSpirit(A,'blitz_off',120);if(a===S.player||b===S.player)log(`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
+    if(touch){const had=(A.spirits||[]).find(s=>s.id==='blitz_off'&&s.until>S.day+115);addSpirit(A,'blitz_off',120);if((a===S.player||b===S.player)&&!had)log(`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
   log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');
   if(b===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向我國宣戰!`,true);else if(S.player&&a!==S.player&&allied(S.player,b)&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向盟國${nm(b)}宣戰。`,true);
   if(opt.silent)return;

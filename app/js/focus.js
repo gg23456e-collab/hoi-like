@@ -12,7 +12,8 @@ const FX={
     if(r&&r.prog>0){FX.rb(N,T.l);if(N.tag===S.player)log(`「${T.n}」由國策直接完成;原本投入的研究進度改為下一項${LN}研究時間減半。`,'good')}if(r&&N.tag===S.player&&typeof autoPauseHit==='function')autoPauseHit('res',`「${T.n}」由國策直接完成,研究槽空出`)},
   slot(N){N.slots++;N._m=null},stock(N,k,v){N.stock[k]=(N.stock[k]||0)+v},
   div(N,n,type){const p=deployProv(N);if(p<0)return;for(let i=0;i<n;i++)addUnit(N.tag,type||'inf',p,1,.8)},
-  ships(N,o){if(N.homeZone==null)return;addFleet(N.tag,N.homeZone,{dd:o.dd||0,cl:o.cl||0,bb:o.bb||0,cv:o.cv||0,ss:o.ss||0},'patrol')},
+  ships(N,o){/* 和新艦下水同一規則:預定海域敵方較強時,改到最近的安全本國沿岸海域 */const LZ=launchZone(N);const z=LZ.z!=null?LZ.z:N.homeZone;if(z==null)return;addFleet(N.tag,z,{dd:o.dd||0,cl:o.cl||0,bb:o.bb||0,cv:o.cv||0,ss:o.ss||0},'patrol');
+    if(N.tag===S.player&&LZ.moved!=null)log(`國策獲得的艦艇:${SEA(LZ.moved).name}有較強的敵方艦隊,改在${SEA(z).name}下水。`,'warn');else if(N.tag===S.player&&LZ.danger)log(`國策獲得的艦艇在${SEA(z).name}下水,但附近沒有安全的本國海域,請盡快調離。`,'warn')},
   claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。`,'good')}},
   fort(N,nb,lv){S.prov.forEach((q,i)=>{if(q.c===N.tag&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))q.fort=Math.min(3,(q.fort||0)+lv)})},
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},

@@ -48,7 +48,7 @@ function hasSpirit(N,id){return !!(N.spirits&&N.spirits.some(s=>s.id===id))}
 // days:期限(省略為永久);lv:強度倍數(例如整編軍閥加重「派系林立」)
 function addSpirit(N,id,days,lv){if(!SPIRITS[id])return;N.spirits=N.spirits||[];const s=N.spirits.find(x=>x.id===id);
   if(s){if(lv!=null)s.lv=lv;if(days)s.until=Math.max(s.until||0,S.day+days)}else N.spirits.push({id,until:days?S.day+days:0,lv:lv==null?1:lv});
-  N._m=null;if(N.tag===S.player)log(`獲得國家精神:${SPIRITS[id].n}`,'')}
+  N._m=null;if(N.tag===S.player&&!s)log(`獲得國家精神:${SPIRITS[id].n}`,'')/* 已經有的精神只刷新天數或強度,不重複通知 */}
 function removeSpirit(N,id,why){if(!hasSpirit(N,id))return;N.spirits=N.spirits.filter(s=>s.id!==id);N._m=null;
   if(N.tag===S.player)log(`國家精神「${SPIRITS[id].n}」已移除${why?'('+why+')':''}。`,'good')}
 function setSpiritLv(N,id,lv){const s=N.spirits&&N.spirits.find(x=>x.id===id);if(!s)return;s.lv=Math.max(0,lv);N._m=null;if(s.lv<=0)removeSpirit(N,id)}

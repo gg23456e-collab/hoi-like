@@ -1,5 +1,6 @@
 // 德國新版國策(實驗模式)。設計稿:docs/國策設計稿-德國.md。數值暫定。
 'use strict';
+const MUNICH_PARTY=new Set(['ENG','FRA','ITA']);/* 慕尼黑會議的參加國 */
 // ---------- 國家精神 ----------
 Object.assign(SPIRITS,{
   ger_forex:{n:'外匯短缺',d:'馬克無法自由兌換,進口原料處處受限。',m:{impCost:.5,res_ind:-.1}},
@@ -80,17 +81,17 @@ FOCUS2.GER=()=>[
   // 外交:歷史事件鏈
   {id:'ger_rhine',n:'萊茵蘭再軍事化',branch:'dip',tier:'s',x:10,y:0,ai:1,d:'派兵進駐萊茵蘭非軍事區,試探英法的底線。',
     fx:[['event','rhine','事件:法國決定是否出兵干預。默認的話,德國戰爭支持 +5%,「凡爾賽條約的束縛」減半']]},
-  {id:'ger_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'s',x:10,y:1,req:['ger_rhine'],ai:4,d:'與義大利結盟。',fx:[['event','axis','事件:邀請義大利組成軸心']]},
+  {id:'ger_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'s',x:10,y:1,req:['ger_rhine'],bypass:{f:()=>allied('GER','ITA'),t:'義大利已經和德國同一陣營'},ai:4,d:'與義大利結盟。',fx:[['event','axis','事件:邀請義大利組成軸心']]},
   {id:'ger_china',n:'親華路線',branch:'dip',tier:'m',x:11.5,y:1,excl:['ger_japan'],avail:{f:()=>!S.fired.anticomOK,t:'尚未與日本簽訂防共協定'},hist:false,d:'延續與中華民國的軍事合作,以軍火交換鎢砂。',
     fx:[['fn','中華民國獲得精神「德國軍事顧問團」(部隊素質 +8%、組織恢復 +10%;中國「中德合作」給的是同一個精神,不會疊加)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'ger_advisors')}],['spirit','ger_tungsten']]},
-  {id:'ger_japan',n:'親日路線(防共協定)',branch:'dip',tier:'m',x:9,y:2,req:['ger_axis'],excl:['ger_china'],ai:7,d:'與日本簽訂防共協定,放棄與中國的合作。',
+  {id:'ger_japan',n:'親日路線(防共協定)',branch:'dip',tier:'m',x:9,y:2,req:['ger_axis'],excl:['ger_china'],bypass:{f:()=>allied('GER','JAP'),t:'日本已經和德國同一陣營'},ai:7,d:'與日本簽訂防共協定,放棄與中國的合作。',
     fx:[['event','anticom','事件:邀請日本簽訂防共協定']]},
   {id:'ger_anschluss',n:'德奧合併',branch:'dip',tier:'m',x:10,y:2,req:['ger_axis'],bypass:CND.gone('AUS'),ai:11,d:'實現大德意志的統一。',
     fx:[['decision','ger_press_aus','解鎖決議「向奧地利施壓」:奧地利決定接受併入或武力抵抗']]},
   {id:'ger_sudeten',n:'蘇台德問題',branch:'dip',tier:'m',x:10,y:3,req:['ger_anschluss'],avail:CND.gone('AUS'),bypass:CND.gone('CZE'),ai:16,d:'以保護日耳曼少數民族為名,要求捷克斯洛伐克割讓蘇台德。',
     fx:[['decision','ger_sudeten','解鎖決議「要求蘇台德」:觸發慕尼黑會議']]},
   {id:'ger_pact',n:'德蘇互不侵犯',branch:'dip',tier:'s',x:10,y:4,req:['ger_sudeten'],avail:CND.borders('POL'),ai:19,d:'避免兩線作戰,與蘇聯瓜分東歐。',fx:[['event','pact','事件:蘇聯決定是否簽約、劃分勢力範圍']]},
-  {id:'ger_danzig',n:'但澤或戰爭',branch:'dip',tier:'m',x:10,y:5,req:['ger_pact'],bypass:CND.gone('POL'),ai:21,d:'要求收回但澤自由市與波蘭走廊。',
+  {id:'ger_danzig',n:'但澤或戰爭',branch:'dip',tier:'m',x:10,y:5,req:['ger_pact'],bypass:{f:N=>!alive('POL')||!!(N_('POL').over&&N_('POL').over!==N.tag)||atWar(N.tag,'POL'),t:'波蘭已不存在、成為別國的傀儡,或已經和波蘭開戰'},ai:21,d:'要求收回但澤自由市與波蘭走廊。',
     fx:[['claim','POL'],['event','weiss','觸發「白色方案」']]},
   {id:'ger_east',n:'東方生存空間',branch:'dip',tier:'m',x:9.5,y:6,req:['ger_danzig'],excl:['ger_west'],avail:EAST_READY,ai:28,d:'向東擴張,消滅布爾什維克。',
     fx:[['claim','SOV'],['ws',.1],['fn','開始在蘇聯邊境集結部隊',N=>{N.plan={t:'SOV',d:S.day}}],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月;電腦操控時,要等邊境集結四成兵力或準備滿 150 天,且不在 11 月~3 月發動)']]},
@@ -137,17 +138,19 @@ Object.assign(EVX,{
   anticom:{early:[1936,9,1],byFocus:true},
   anschluss:{early:[1938,1,1],byFocus:true,trig:()=>gHist(1938,3,12),lapse:()=>!alive('AUS'),run(){
     ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?',[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0,'GER')}},
+  // 慕尼黑協定:只有參加會議的英、法、義放棄對捷克的保證(例如蘇聯「保衛捷克與波蘭」的保證仍然有效)
   munich:{early:[1938,6,1],byFocus:true,trig:()=>gHist(1938,9,30),lapse:()=>!alive('CZE'),run(){
     const sud=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='CZE'&&S.prov[i].c==='CZE'&&P[i].lon<18.6&&NB[i].some(q=>S.prov[q].c==='GER'))sud.push(i);
     // 慕尼黑協定成立:同意割讓的列強等於放棄對捷克的承諾,取消所有對捷克的保證
-    const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;let g=0;for(const X of Object.values(S.nations))if(X.guar.includes('CZE')){X.guar=X.guar.filter(t=>t!=='CZE');g++}
-      log('慕尼黑協定:蘇台德地區割讓給德國。'+(g?'各國對捷克斯洛伐克的保證隨之失效。':''),'big')};
+    const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;let g=0;for(const X of Object.values(S.nations))if(MUNICH_PARTY.has(X.tag)&&X.guar.includes('CZE')){X.guar=X.guar.filter(t=>t!=='CZE');g++}
+      const keep=Object.values(S.nations).filter(X=>X.alive&&X.guar.includes('CZE')).map(X=>nm(X.tag));
+      log('慕尼黑協定:蘇台德地區割讓給德國。'+(g?'英法對捷克斯洛伐克的保證隨之失效。':'')+(keep.length?`沒有參加會議的${keep.join('、')}仍維持保證。`:''),'big')};
     const czeAsk=t=>{if(!N_('CZE').ai)ask('CZE','慕尼黑協定',t+'\n\n接受:失去蘇台德(邊境要塞地帶),避免戰爭,但德國之後可能佔領剩餘國土。\n拒絕並抵抗:德國立刻宣戰;'+(Object.values(S.nations).some(X=>X.alive&&X.guar.includes('CZE'))?'保證你獨立的國家會依約參戰。':'目前沒有國家保證你的獨立,可能要獨自作戰。'),[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);else doIt()};
     const ap=['ENG','FRA'].find(t=>alive(t)&&!N_(t).ai);
     // 寫明兩個選項的後果:誰會因為保證或陣營跟著參戰
     const gs=Object.values(S.nations).filter(X=>X.alive&&X.guar.includes('CZE')).map(X=>nm(X.tag));const cf=N_('CZE').fac&&S.fac[N_('CZE').fac];
     const war=gs.length||cf?`保證捷克的國家(${[...gs,...(cf?[cf.n+'成員']:[])].join('、')})會依約參戰`:'目前沒有任何國家保證捷克,不會有國家自動參戰(之後仍可自行宣戰)';
-    const txtAP=`德國要求取得蘇台德地區。是否同意以換取和平?\n\n同意:蘇台德(捷克的邊境要塞地帶)割讓給德國,世界緊張度 +6,各國對捷克的保證隨之失效;德國之後可能在 1939 年春佔領捷克剩餘部分。\n拒絕:德國立刻對捷克宣戰。${war}。`;
+    const txtAP=`德國要求取得蘇台德地區。是否同意以換取和平?\n\n同意:蘇台德(捷克的邊境要塞地帶)割讓給德國,世界緊張度 +6,英法對捷克的保證隨之失效;德國之後可能在 1939 年春佔領捷克剩餘部分。\n拒絕:德國立刻對捷克宣戰。${war}。`;
     if(ap)ask(ap,'慕尼黑會議',txtAP,[['同意',()=>czeAsk('列強決定把蘇台德割讓給德國。你要接受嗎?')],['拒絕',()=>{log('英法拒絕德國的要求,捷克斯洛伐克準備抵抗。','big');declareWar('GER','CZE')}]],0);
     else czeAsk('英法同意把蘇台德割讓給德國。你要接受嗎?')}},
   prague:{early:[1939,1,1],trig:()=>gHist(1939,3,15),lapse:()=>!alive('CZE')},
@@ -160,7 +163,7 @@ Object.assign(EVX,{
     if(N_('SOV').molotov){go();return}
     ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>log('蘇聯拒絕了德國的提議。','big')]],0,'GER')}},
   // 白色方案:電腦操控的德國先在波蘭邊境集結(全軍四成或準備滿 60 天),最早 1939/8/25
-  weiss:{early:[1939,6,1],byFocus:true,trig:()=>{const r=gPlan('POL',.4,60);return gHist(1939,9,24)&&r},lapse:()=>!alive('POL')},
+  weiss:{early:[1939,6,1],byFocus:true,trig:()=>{const r=gPlan('POL',.4,60);return gHist(1939,9,24)&&r},lapse:()=>!alive('POL')||everWar('GER','POL')},
   sovpol:{trig:()=>dw('GER','POL')>=14,lapse:()=>!alive('POL')},
   weser:{trig:()=>Math.max(dw('GER','ENG'),dw('GER','FRA'))>=210,lapse:()=>!alive('NOR')},
   // 黃色方案:對法開戰滿 180 天。電腦操控的德國只在 4~9 月發動(避開冬季),並先在比利時邊境集結至少 30 天
@@ -169,7 +172,7 @@ Object.assign(EVX,{
   yugo:{early:[1940,10,1],trig:mo=>mo>=6||(alive('GRE')&&atWar('ITA','GRE')&&mo>=3)},
   tripartite:{early:[1940,6,1],trig:mo=>!alive('FRA')||mo>=6},
   // 電腦操控的德國:避開嚴冬,並等邊境集結到全軍四成(或準備滿 150 天)才發動
-  barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV'),trig:()=>{const G=N_('GER');if(!G||!G.ai)return true;const m=dateOf(S.day).m;if(m>=11||m<=3)return false;
+  barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV')||everWar('GER','SOV'),trig:()=>{const G=N_('GER');if(!G||!G.ai)return true;const m=dateOf(S.day).m;if(m>=11||m<=3)return false;
     return planReady(G)>=.4||!G.plan||S.day-G.plan.d>=150}},
 });
 EXP_EVENTS.push(
