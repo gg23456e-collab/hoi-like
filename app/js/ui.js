@@ -364,6 +364,12 @@ function todoItems(N){const L=[];
   const ic=idleCiv(N);if(ic>=3)L.push(['build',`閒置民用工廠 ${ic} 座(沒有建造項目)`]);
   if(!N.train.length)L.push(['army','沒有師團在訓練']);
   else if(!N.train.some(t=>t.paid)){const w=trainWait(N,N.train[0]);L.push(['army',`沒有師團在訓練(${N.train.length} 個在等待:${w})`])}
+  // 生產卡住:訓練等裝備超過 30 天;訓練或補充缺的裝備沒有任何生產線在做
+  {const st=N.train.filter(t=>!t.paid&&t.w0!=null&&S.day-t.w0>=30);if(st.length)L.push(['prod',`${st.length} 個師團訓練停滯超過 30 天(${trainWait(N,st[0])})`]);
+    const miss=new Set();for(const t of N.train){if(t.paid)continue;const tp=tplStats(N,t.t);for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&(N.stock[k]||0)<v)miss.add(k)}
+    const need={};for(const u of S.units){if(u.tag!==N.tag||u.sea||u.str>=.95)continue;const tp=UT(u);for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k])need[k]=(need[k]||0)+v*(1-u.str)}
+    for(const k in need)if((N.stock[k]||0)<need[k])miss.add(k);
+    const nl=[...miss].filter(k=>EQ[k]&&!N.lines.some(l=>l.eq===k&&l.f>0));if(nl.length)L.push(['prod',`缺${nl.map(k=>EQ[k].n).join('、')},沒有生產線在做(訓練或補充需要)`])}
   {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',`閒置造船廠 ${idleD} 座`])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
   if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
