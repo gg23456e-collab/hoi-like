@@ -49,7 +49,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     if(A._objK!==A.obj||dmin<A._objB){A._objK=A.obj;A._objB=dmin;A._objD=S.day}
     else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。`,'warn');A.obj=null;A._objK=null}}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到集團軍的前線或目標改變,或按「交還集團軍」
-  const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk){u.man=false;u.manK=null}
+  const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk){u.man=false;u.manK=null;u.manAtk=null}
   // 久攻不下:同一省連續失敗 3 次(中間沒有攻下),停止自動進攻這一省;是進攻目標本身就取消目標,部隊轉為防守。玩家重新設定目標會重置
   A._fail=A._fail||{};A._give=A._give||{};
   const failed=(e,r)=>{A._fail[e]=(A._fail[e]||0)+1;if(A._fail[e]<3||A._give[e]!=null)return;A._give[e]=S.day;

@@ -352,7 +352,7 @@ function step(){
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;back++}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
