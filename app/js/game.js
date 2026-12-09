@@ -253,7 +253,7 @@ function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SH
 function seaControl(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const s=surfStr(f)*w;if(allied(tag,f.tag))mine+=s;else if(atWar(tag,f.tag))en+=s}return{mine,en}}
 // 測試版:運輸船團的威脅。敵方水面艦隊全算、潛艇算一半(潛艇守不住灘頭,但專門獵殺運輸船);我方只算水面艦隊(護航)。
 // 回傳最危險海域的敵我比(0 = 沒有危險;敵方比我方強時 >1;我方完全沒艦隊時為 Infinity)
-function convoyOld(){return !S.exp||(typeof window!=='undefined'&&window.CAPT==='oldconv')}
+function convoyOld(){return !S.exp||(typeof window!=='undefined'&&(window.CAPT==='oldconv'||window.CAPT==='noboth'))}
 function seaThreat(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;
   if(allied(tag,f.tag))mine+=surfStr(f)*w;else if(atWar(tag,f.tag)){const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*.5)*w}}
   return en>mine?(mine>0?en/mine:Infinity):0}
