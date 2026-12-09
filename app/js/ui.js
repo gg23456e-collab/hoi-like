@@ -566,7 +566,7 @@ function paneAir(){const N=N_(S.player);
   h+='<h2>部署中的空域</h2>'+(mine.length?mine.map(([zz,w])=>`<div class="row" data-act="airzone" data-k="${zz}" style="cursor:pointer"><span class="grow"><b>${esc(AZ[zz].name)}</b><div class="small mut">${AIR_KEYS.filter(k=>w[k]>=1).map(k=>AIR_T[k].n+' '+Math.round(w[k])).join('、')}</div>${N.airAuto?airWhyTxt(N,zz):''}</span>${bar(supAt(S.player,+zz))}<span class="num small">${Math.round(supAt(S.player,+zz)*100)}%</span><button class="sm ghost" data-act="azloc" data-k="${zz}" title="把地圖移到這個空域">定位</button></div>`).join(''):'<p class="mut">沒有部署中的飛機。</p>');
   return h}
 // 自動部署選這個空域的理由(上次分配時的戰鬥與鄰近敵軍)
-function airWhyTxt(N,z){const w=N.airWhy&&N.airWhy[z];if(!w)return'';const a=[];if(w.bat)a.push(`${w.bat} 場戰鬥(${w.div} 個師交戰)`);if(w.en)a.push(`鄰近敵軍 ${w.en} 個師`);if(!a.length&&w.home)a.push(`本土防空(這個空域裡有我國${w.cap?'首都、':''}工廠 ${w.fac} 座)`);if(!a.length&&!w.own)a.push('只有盟軍在此作戰');return a.length?`<div class="small mut">選擇理由:${a.join('、')}</div>`:''}
+function airWhyTxt(N,z){const w=N.airWhy&&N.airWhy[z];if(!w)return'';const a=[];if(w.bat)a.push(`${w.bat} 場戰鬥(${w.div} 個師交戰)`);if(w.en)a.push(`鄰近敵軍 ${w.en} 個師`);if(w.bmb)a.push(`戰略轟炸:敵方工廠 ${w.bmb.fac} 座,離我方前線約 ${w.bmb.km} 公里,我方制空權 ${w.bmb.sup}%`);if(!a.length&&w.home)a.push(`本土防空(這個空域裡有我國${w.cap?'首都、':''}工廠 ${w.fac} 座)`);if(!a.length&&!w.own)a.push('只有盟軍在此作戰');return a.length?`<div class="small mut">選擇理由:${a.join('、')}</div>`:''}
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
 function genLine(g){if(!g)return '<span class="mut">無</span>';return `<b>${esc(g.n)}</b> <span class="small" style="color:#e8c27a">${stars(g.sk)}</span>${g.tr.length?' <span class="small mut">'+g.tr.map(t=>GTRAIT[t].n).join('、')+'</span>':''}`}
 function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集團軍最多 ${ARMY_MAX} 個師,由一位將領指揮(能力每級 +3% 戰力,外加特長);元帥最多統領 ${MAR_MAX} 個集團軍(每級 +2%)。新訓練的師團會自動編入附近的集團軍;選取師團後按「駐守」可以讓它們留在原地,不被集團軍調走。</p>`;
@@ -578,7 +578,7 @@ function paneArmies(N){let h=`<h2>集團軍</h2><p class="small mut">每個集�
     h+=`<div class="row"><span class="grow"><b>駐守部隊</b> <span class="small mut">${gs.length} 個師 · 不屬於集團軍,不會被調走</span><div class="small">${Object.entries(by).map(([p,n])=>`${esc(pname(+p))} ${n}`).join('、')}</div></span></div>`}}
   if(UI.units.length)h+=`<div class="btns"><button class="sm pri" data-act="mkarmy">用選取的 ${UI.units.length} 個師團組成新集團軍</button></div>`;
   for(const A of N.armies||[]){const us=armyUnits(N,A);if(!us.length)continue;const g=S.gens[A.gen],M=A.mar&&S.gens[A.mar];
-    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(A.n)}</b> <span class="small mut">${us.length} 個師${us.some(u=>u.att!=null)?' · 進攻中':''}</span>${A.front?`<span class="tag">${A.front.border?esc(nm(A.front.tgt))+'邊境布防':A.front.tgt?'對'+esc(nm(A.front.tgt))+'前線':'全部前線'}</span>`:''}${A.obj!=null?`<span class="tag war">目標:${esc(pname(A.obj))}</span>`:''}
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(A.n)}</b>${A.reserve&&!A.front&&A.obj==null&&!A.hold?' <span class="tag" title="自動防禦留下的預備隊:不負責前線;勾選「自動收復本土」時,後方被佔領會優先調用">預備隊</span>':''} <span class="small mut">${us.length} 個師${us.some(u=>u.att!=null)?' · 進攻中':''}</span>${A.front?`<span class="tag">${A.front.border?esc(nm(A.front.tgt))+'邊境布防':A.front.tgt?'對'+esc(nm(A.front.tgt))+'前線':'全部前線'}</span>`:''}${A.obj!=null?`<span class="tag war">目標:${esc(pname(A.obj))}</span>`:''}
       <div class="small">將領:${genLine(g)}</div><div class="small">元帥:${M?genLine(M):'<span class="mut">無</span>'}</div>
       ${armyPlanButtons(N,A)}</span>
       <span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="asel" data-k="${A.id}">選取</button><button class="sm" data-act="agen" data-k="${A.id}">換將領</button><button class="sm" data-act="amar" data-k="${A.id}">換元帥</button></span></div>`;
@@ -613,7 +613,9 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const ctr=A=>{const us=armyUnits(N,A).filter(u=>!u.sea);return us.length?us[0].p:N.capital};
   const dist=(A,t)=>{const p=ctr(A);let d=1e9;for(const q of bm[t]){const x=km(p,q);if(x<d)d=x}return d};
   const pool=Ar.slice();let reserve=null;
-  if(pool.length>=fr.length+2&&N.capital!=null){pool.sort((a,b)=>km(ctr(a),N.capital)-km(ctr(b),N.capital));reserve=pool.shift();reserve.front=null}
+  for(const A of N.armies||[])A.reserve=false;
+  // 預備隊:留師數最少的集團軍(同樣大小時選離首都近的),不負責前線;自動收復本土時會優先調用後方部隊
+  if(pool.length>=fr.length+2&&N.capital!=null){pool.sort((a,b)=>armyUnits(N,a).length-armyUnits(N,b).length||km(ctr(a),N.capital)-km(ctr(b),N.capital));reserve=pool.shift();reserve.front=null;reserve.reserve=true}
   const got={};for(const f of fr)got[f.tgt]=0;const plan={};
   const give=f=>{if(!pool.length)return;pool.sort((a,b)=>dist(a,f.tgt)-dist(b,f.tgt));const A=pool.shift();A.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};got[f.tgt]+=armyUnits(N,A).length;(plan[f.tgt]=plan[f.tgt]||[]).push(A.n)};
   for(const f of fr)give(f);

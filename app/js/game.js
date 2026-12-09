@@ -631,7 +631,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 對陸地接壤(只算自己與附庸國的領土)、陸軍 10 個師以上的國家宣戰時,取得 120 天的攻擊加成;已經有的話刷新天數(不疊加)
   if(S.exp&&typeof addSpirit==='function'&&(A.spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)&&S.units.filter(u=>u.tag===b&&!u.sea).length>=10){
     const mine=c=>c===a||(N_(c)&&N_(c).over===a);let touch=false;for(let i=0;i<NL&&!touch;i++){if(S.prov[i].c!==b)continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c)){touch=true;break}}
-    if(touch){const had=(A.spirits||[]).find(s=>s.id==='blitz_off'&&s.until>S.day+115);addSpirit(A,'blitz_off',120);if((a===S.player||b===S.player)&&!had)log(`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
+    if(touch){const ex=(A.spirits||[]).find(s=>s.id==='blitz_off');const had=ex&&ex.until>S.day+115;addSpirit(A,'blitz_off',120);if((a===S.player||b===S.player)&&!had)log(ex?`${nm(a)}的閃擊攻勢期限重新計算為 120 天(效果不疊加)。`:`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
   log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');
   if(b===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向我國宣戰!`,true);else if(S.player&&a!==S.player&&allied(S.player,b)&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向盟國${nm(b)}宣戰。`,true);
   if(opt.silent)return;
