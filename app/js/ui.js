@@ -308,7 +308,7 @@ function buildChrome(){
   $('spd').innerHTML=['❚❚','1','2','3','4','5'].map((s,i)=>`<button data-s="${i}" title="${i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
   // 自動暫停(存在瀏覽器;預設關閉)
-  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home'])if(UI.ap[k]==null)UI.ap[k]=true;/* 預設開啟;新項目對舊設定也預設開啟 */
+  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb'])if(UI.ap[k]==null)UI.ap[k]=true;/* 預設開啟;新項目對舊設定也預設開啟 */
   for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
   $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
   $('saveb').onclick=()=>{if(!UI.started)return;showSaves()};
