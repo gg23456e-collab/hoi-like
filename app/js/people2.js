@@ -149,10 +149,12 @@ function p2AI(N){const order=N.war.length?['army','ind','air','res','nav','pol']
 const p2Fin=(f,id)=>f!=null&&[].concat(f).includes(id);
 const p2Dly=x=>typeof x==='number'?`${x} 天後`:x;
 function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[],later=[],gain=[],back=[],keep=[];
-  for(const a of D.adv||[]){if(a.out&&p2Fin(a.out.f,fid))(a.out.delay?later:lose).push(a.out.delay?`${a.n}(${p2Dly(a.out.delay)}${a.out.save?';'+a.out.save:''})`:a.n);
+  // 「可保住」要靠的國策和這張卡互斥時不寫(例:葉若夫主義的卡片不該寫「完成停止清洗可保住」)
+  const F=focusById(t,fid),ex=new Set(F&&F[6]||[]),sv=(save,k)=>save&&![].concat(k||[]).some(x=>ex.has(x))?';'+save:'';
+  for(const a of D.adv||[]){if(a.out&&p2Fin(a.out.f,fid))(a.out.delay?later:lose).push(a.out.delay?`${a.n}(${p2Dly(a.out.delay)}${sv(a.out.save,a.out.keep)})`:a.n);
     if(a.in&&p2Fin(a.in.f,fid))gain.push(a.n);if(a.back&&p2Fin(a.back.f,fid))back.push(a.n);if(a.out&&p2Fin(a.out.keep,fid))keep.push(a.n)}
   for(const[k,X]of Object.entries(GSP)){if(!k.startsWith(t+':')&&!k.startsWith('*:'))continue;const n=k.slice(k.indexOf(':')+1);
-    for(const r of X.rules||[]){if(p2Fin(r.keep,fid))keep.push(n);if(!p2Fin(r.f,fid))continue;if(r.act==='gone'||r.act==='away')(r.delay?later:lose).push(r.delay?`${n}(${p2Dly(r.delay)}${r.save?';'+r.save:''})`:n+(r.act==='away'&&r.days?`(暫時,${r.days} 天)`:''));
+    for(const r of X.rules||[]){if(p2Fin(r.keep,fid))keep.push(n);if(!p2Fin(r.f,fid))continue;if(r.act==='gone'||r.act==='away')(r.delay?later:lose).push(r.delay?`${n}(${p2Dly(r.delay)}${sv(r.save,r.keep)})`:n+(r.act==='away'&&r.days?`(暫時,${r.days} 天)`:''));
       else if(r.act==='show'||r.act==='mar')gain.push(n);else if(r.act==='back')back.push(n)}}
   if(!lose.length&&!later.length&&!gain.length&&!back.length&&!keep.length)return null;return{lose,later,gain,back,keep}}
 // 攻下省份:佔領政策寬厚的將領(今村均)降低抵抗成長

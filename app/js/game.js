@@ -396,7 +396,7 @@ function moveUnits(){
     // 測試版:集團軍的「調動」(往前線省份補位)途中遇到敵軍,停下來回報,不自動變成進攻(例如前往的前線省份剛被敵軍佔領)。
     // 集團軍的進攻命令與玩家手動下的移動照舊會打。所有國家一樣
     if(u.rd!=null&&u._rdP===u.path&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=(N_(u.tag).armies||[]).find(a=>a.id===u.rd);u.path=[];u.rd=null;
-      if(u.tag===S.player&&A){const k=A.id+'|'+nx;S._rdL=S._rdL||{};if(!(S.day-(S._rdL[k]??-99)<10)){S._rdL[k]=S.day;log(`${A.n}前往前線的調動被擋住:${pname(nx)}有敵軍,部隊已停下,沒有自動進攻(要進攻請設定進攻目標或手動下令)。`,'warn')}}continue}
+      if(u.tag===S.player&&A){const k=A.id+'|'+nx;S._rdL=S._rdL||{};if(!(S.day-(S._rdL[k]??-99)<10)){S._rdL[k]=S.day;log(`${A.n}前往前線的調動被擋住:${pname(nx)}有敵軍,部隊已停下,沒有自動進攻`+(A.obj!=null?`(調動途中遇到敵軍不會自動打;往進攻目標「${pname(A.obj)}」的進攻照常進行)。`:`(要進攻請設定進攻目標或手動下令)。`),'warn')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
     u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1);/* 國策「內線機動」、「沙漠機動」(北非沙漠) */u.entr=0;

@@ -235,7 +235,7 @@ PEOPLE2.SOV={
 Object.assign(GSP,{
   'SOV:米哈伊爾·圖哈切夫斯基':{sp:'大縱深作戰:機械化與裝甲部隊攻擊 +10%',out:'完成「葉若夫主義」時被清洗',pow:(u,E,att)=>att&&(u.type==='arm'||u.type==='mot')?1.1:1,
     rules:[{act:'gone',f:'sov_yezhov',keep:'sov_halt',c:N=>p2Focus(N,'sov_yezhov'),t:'在大清洗中被處決'}]},
-  'SOV:瓦西里·布柳赫爾':{sp:'遠東(烏拉爾以東)防禦 +10%',out:'完成「葉若夫主義」後 180 天被清洗;完成「停止清洗」可保住',pow:(u,E,att)=>!att&&P[E].lon>60?1.1:1,
+  'SOV:瓦西里·布柳赫爾':{sp:'遠東(烏拉爾以東)防禦 +10%',out:'完成「葉若夫主義」後 180 天被清洗;改選「停止清洗」就不會發生',pow:(u,E,att)=>!att&&P[E].lon>60?1.1:1,
     rules:[{act:'gone',f:'sov_yezhov',delay:180,save:'完成「停止清洗」可保住',keep:'sov_halt',c:N=>{const d=pdFD('SOV','sov_yezhov');return d!=null&&S.day>=d+180&&!p2Focus(N,'sov_halt')},t:'在大清洗中被捕,死於獄中'}]},
   'SOV:格奧爾基·朱可夫':{sp:'首都 300 公里內防禦 +15%',set:{mar:false,sk:4},pow:(u,E,att)=>!att&&p2NearCap(u.tag,E,300)?1.15:1,
     rules:[{act:'mar',sk:5,c:N=>!!S.fired.nomonSov||pdWar(N.tag,'GER')>=180,t:'諾門罕事件獲勝,或與德國交戰滿 180 天'}]},

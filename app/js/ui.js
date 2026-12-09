@@ -293,7 +293,7 @@ let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(UI.started&&S.speed&&!UI.evOpen&&!S.over){acc+=dt*SPEEDS[S.speed];let n=0;const t0=performance.now();/* 每幀最多花約 12 毫秒推進,電腦算不快時降速而不是卡住畫面 */while(acc>=1&&n<4&&S.speed&&(n===0||performance.now()-t0<12)){acc-=1;step();n++;UI.dirty=true}if(acc>2)acc=2;if(n)UI.tick=true}else acc=0;
   pauseBadge();if(UI.dirty)draw();
-  if(UI.tick&&now-UI.lastPane>600){UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down&&!(UI.paneHover&&now-(UI.paneT||0)<3000))renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
+  if(UI.tick&&(now-UI.lastPane>600||!S.speed||UI.evOpen)){/* 暫停或跳出事件時立刻更新,頂部日期才不會比日誌慢一天 */UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down&&!(UI.paneHover&&now-(UI.paneT||0)<3000))renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
   requestAnimationFrame(loop)}
 
 // ---------- 介面框架 ----------
