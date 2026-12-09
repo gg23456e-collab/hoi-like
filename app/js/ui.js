@@ -285,6 +285,11 @@ function orderFeedback(us,r,res){if(!res.ok)return;
     const all=S.units.filter(u=>u.tag===S.player&&(u.sea?u.sea.dst===r:(u.att===r||u.path.includes(r)||NB[u.p].includes(r)&&us.includes(u))));
     if(all.length>1){const L=all.map(eta).sort((a,b)=>a-b);const first=L[0],late=L.filter(x=>x-first>=3);if(late.length){const nF=L.length-late.length;
       wr.push(`抵達時間不同:${nF} 個師約 ${first} 天後先到、會先開打,另外 ${late.length} 個師要再晚 ${late[0]-first}~${late[late.length-1]-first} 天。先到的部隊會單獨作戰,可以晚一點再讓先到的部隊出發。`)}}}
+  // 調走後會沒有守軍的重要省份(勝利點 3 以上、首都,或沿海的灘頭):旁邊有敵軍時警告
+  {const N=N_(S.player);const out=new Map();for(const u of us)if(!u.sea&&u.path.length&&u.path[0]!==u.p)out.set(u.p,(out.get(u.p)||0)+1);const bad=[];
+    for(const[p,n]of out){if(!friendly(S.player,p))continue;const stay=(S.at[p]||[]).filter(x=>!x.sea&&(x.tag===S.player||allied(S.player,x.tag))&&!us.includes(x)).length;if(stay)continue;
+      if(!(PV[p]>=3||p===N.capital||P[p].s.length&&P[p].tag!==S.player))continue;let en=0;for(const q of NB[p])if(q<NL)for(const x of S.at[q]||[])if(!x.sea&&atWar(S.player,x.tag))en++;const enC=NB[p].some(q=>q<NL&&atWar(S.player,S.prov[q].c));if(!en&&!enC)continue;bad.push(`${pname(p)}${en?`(旁邊有敵軍 ${en} 師)`:'(和敵方領土相鄰)'}`)}
+    if(bad.length)wr.push(`調走後沒有守軍:${bad.slice(0,3).join('、')}${bad.length>3?' 等':''}。敵軍可以直接開進來佔領;想守住請至少留 1 個師。`)}
   // 路線途中要先打下的敵方省份:部隊會在那裡先開打,勝算另外算
   {const mid=new Map();for(const u of us){if(u.sea||!u.path.length)continue;for(const q of u.path){if(q===r)break;if(hostileAt(S.player,q)){if(!mid.has(q))mid.set(q,[]);mid.get(q).push(u);break}}}
     for(const[q,g]of[...mid].slice(0,2).reverse()){const nD=(S.at[q]||[]).filter(d=>!d.sea&&atWar(S.player,d.tag)).length;const v=S.exp?attackPreview(S.player,g,q):null;
