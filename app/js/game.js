@@ -494,13 +494,23 @@ function seaMoves(){const arr=[];for(const u of S.units){if(!u.sea)continue;u.se
 const SUP_HUB_DAYS=90;
 // 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 2 格(大軍在荒漠高原走不遠;所有國家一樣)
 const SUP_COST={desert:3,mountain:2};
+// 測試版:海外補給要看制海權。己方與盟軍控制的陸地依陸路連通分成幾塊;含有我國或盟國首都的那塊照常補給。
+// 其他(例如義屬東非、英國的非洲殖民地、登陸後的灘頭)只有在某個沿岸海域「敵方艦隊不比我方強」時,城市才能當補給中心;
+// 被敵方艦隊封鎖時失去補給中心,部隊會斷補給。所有國家同一規則。回傳 null 代表不套用
+function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='noboth'||!N_(tag).war.length)return null;/* 沒有交戰就不會被封鎖 */
+  const comp=new Int32Array(NL).fill(-1);const okC=[];const scC=new Map();const safe=z=>{let v=scC.get(z);if(v==null){const c=seaControl(tag,z);v=!(c.en>c.mine);scC.set(z,v)}return v};
+  const caps=new Set();for(const N of Object.values(S.nations))if(N.alive&&N.capital!=null&&(N.tag===tag||allied(tag,N.tag)))caps.add(N.capital);
+  let k=0;for(let i=0;i<NL;i++){if(comp[i]>=0||!friendly(tag,i))continue;let ok=false;const st=[i];comp[i]=k;
+    while(st.length){const x=st.pop();if(!ok&&(caps.has(x)||P[x].s.length&&P[x].s.some(safe)))ok=true;for(const y of NB[x]){if(y>=NL||comp[y]>=0||!friendly(tag,y))continue;comp[y]=k;st.push(y)}}
+    okC[k++]=ok}
+  const r=new Uint8Array(NL);for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
 function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
-  const d=new Int16Array(NL).fill(-1);const lv=[[]];
+  const d=new Int16Array(NL).fill(-1);const lv=[[]];const hubOK=supRegions(tag);
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
     const held=!S.exp||q.o===q.c||allied(q.c,q.o)||q.capD==null||S.day-q.capD>=SUP_HUB_DAYS;
-    if(held&&(PV[i]>=3||i===N_(q.c)?.capital)){d[i]=0;lv[0].push(i)}
-    else if(navy&&P[i].s.length&&friendly(tag,i)){(lv[3]=lv[3]||[]).push(i)}});
+    if(held&&(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])){d[i]=0;lv[0].push(i)}
+    else if(navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
   for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;
       for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y))continue;const kk=k+(S.exp?(SUP_COST[PT[y]]||1):1);(lv[kk]=lv[kk]||[]).push(y)}}}
   const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?d[i]+1:0;
