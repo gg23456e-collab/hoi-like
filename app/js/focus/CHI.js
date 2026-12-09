@@ -81,9 +81,9 @@ function chiFlood(N){let hit=0,civ=0;for(const p of chiFloodProv()){const q=S.pr
 // 向國際聯盟申訴:英、法、美各自表態
 function chiLeagueAI(t){const T=N_(t);if(allied(t,'JAP'))return 1;if(t==='USA')return hasSpirit(T,'usa_neutral')?1:0;return T.war.some(x=>x==='GER'||x==='ITA')?1:0}
 function chiLeague(N){for(const t of['ENG','FRA','USA']){if(!alive(t)||atWar(t,'JAP')||!alive('JAP'))continue;
-  ask(t,'國際聯盟:中國的申訴',`${nm(N.tag)}向國際聯盟控訴日本的侵略。要怎麼表態?\n・譴責日本:日本「國際譴責」+1 級(進口占用的民用工廠 +5%,365 天,最多 2 級);你的戰爭支持 +3%,但 2 年內日本對你製造戰爭藉口的時間減半;中國戰爭支持 +5%。\n・保持沉默:沒有任何變化。`,[
+  ask(t,'國際聯盟:中國的申訴',`${nm(N.tag)}向國際聯盟控訴日本的侵略。要怎麼表態?\n・譴責日本:日本「國際譴責」+1 級(進口占用的民用工廠 +5%,365 天,最多 2 級);你的戰爭支持 +3%,但商界反對得罪重要的貿易夥伴,穩定度 −2%;中國戰爭支持 +5%。\n・保持沉默:沒有任何變化。`,[
     ['譴責日本',()=>{const J=N_('JAP'),T=N_(t),C=N_(N.tag);if(!J||!J.alive)return;const s=J.spirits&&J.spirits.find(x=>x.id==='jap_condemn');
-      addSpirit(J,'jap_condemn',365,Math.min(2,(s?s.lv:0)+1));if(s)s.until=S.day+365;FX.ws(T,.03);T.condemnJ=S.day+730;if(C&&C.alive)FX.ws(C,.05);
+      addSpirit(J,'jap_condemn',365,Math.min(2,(s?s.lv:0)+1));if(s)s.until=S.day+365;FX.ws(T,.03);FX.stab(T,-.02);if(C&&C.alive)FX.ws(C,.05);
       log(`${nm(t)}在國際聯盟譴責日本的侵略。`,'big')}],
     ['保持沉默',()=>{if(t===S.player||N.tag===S.player)log(`${nm(t)}對中國的申訴保持沉默。`,'')}]],chiLeagueAI(t),N.tag)}}
 // 中國遠征軍:部署在昆明,昆明不在手上就放在離昆明最近的省份

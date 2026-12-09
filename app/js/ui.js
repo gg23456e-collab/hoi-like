@@ -802,7 +802,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'justify':{const t=UI.dipSel;const T=N_(t);const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
       if(N.ideo==='dem'&&S.wt<40&&!ally){toast('民主國家需要世界緊張度達到 40% 以上(或目標正與盟友交戰)才能製造戰爭藉口。','warn');break}
       if(N.just){toast('已經有一個正在進行的戰爭藉口。','warn');break}
-      {const days=Math.ceil((ally?7:(N.ideo==='dem'?60:30))*(N.tag==='JAP'&&N_(t)&&(N_(t).condemnJ||0)>S.day?.5:1));/* 在國際聯盟譴責日本的國家 */askYes(`對${nm(t)}製造戰爭藉口?\n需要 ${days} 天,完成後才能宣戰\n世界緊張度立刻 +2%`,'開始','取消').then(ok=>{if(!ok)return;N.just={tgt:t,days};S.wt=Math.min(100,S.wt+2);toast(`開始對${nm(t)}製造戰爭藉口(${days} 天)。`,'');renderPane(true)})}break}
+      {const days=ally?7:(N.ideo==='dem'?60:30);askYes(`對${nm(t)}製造戰爭藉口?\n需要 ${days} 天,完成後才能宣戰\n世界緊張度立刻 +2%`,'開始','取消').then(ok=>{if(!ok)return;N.just={tgt:t,days};S.wt=Math.min(100,S.wt+2);toast(`開始對${nm(t)}製造戰爭藉口(${days} 天)。`,'');renderPane(true)})}break}
     case'war':{const t=UI.dipSel;if(S.exp&&mods(N).noDeclare){toast('國家精神限制(例如孤立主義):目前不能主動宣戰。','warn');break}if((N.ws||0)<.25&&!N.war.length){toast('戰爭支持度不足 25%,民眾不支持開戰。','warn');break}// 宣戰是不可逆的大決定:先確認,並列出會跟著參戰的國家(防守方陣營、保證國)與世界緊張度變化
       {const T=N_(t);const call=new Set();const fb=factionOf(t);if(fb)fb.m.forEach(x=>call.add(x));for(const X of Object.values(S.nations))if(X.alive&&X.guar.includes(t))call.add(X.tag);
         const join=[...call].filter(x=>x!==t&&x!==S.player&&!allied(x,S.player)&&!hasNap(x,S.player)&&!atWar(x,S.player)&&alive(x));
