@@ -356,7 +356,8 @@ function step(){
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
-    if(cut.length&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');window.autoPauseHit('enc',`${cut.length} 個師斷了補給(可能被包圍):${w}`,false,cut[0].p)}}}
+    if(cut.length&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');window.autoPauseHit('enc',`${cut.length} 個師斷了補給(可能被包圍):${w}。${escapeTxt(pl,cut[0].p)}`,false,cut[0].p)}
+    pocketCheck(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
@@ -381,6 +382,25 @@ function step(){
   if(S.day>=dayOf(1948,1,1)&&!S.over){gameOver('時間到了:1948 年 1 月 1 日。');}
 }
 // 玩家勾選「持續自動防禦」+「自動收復本土」:和電腦同一套收復規則(retakeHome);不動手動下令的師、已設定進攻目標或固守的集團軍;20 天內進攻受挫的省份不再派
+// 斷補給時說明怎麼救:最近一個有補給的我方省份,以及途中要經過幾個敵方省份
+function escapeTxt(tag,p0){const sup=S.sup&&S.sup[tag];if(!sup)return'';const prev=new Map([[p0,-1]]);const Q=[p0];let hit=-1;
+  while(Q.length&&hit<0){const p=Q.shift();for(const q of NB[p]){if(q>=NL||prev.has(q)||!canEnter(tag,q))continue;prev.set(q,p);if(sup[q]>0&&friendly(tag,q)&&!hostileAt(tag,q)){hit=q;break}Q.push(q)}}
+  if(hit<0)return'附近找不到有補給的我方省份,只能靠海運或空投補給撐住。';const path=[];for(let q=hit;q!==p0&&q>=0;q=prev.get(q))path.unshift(q);
+  const bad=path.filter(q=>!friendly(tag,q)||hostileAt(tag,q));
+  return `最近有補給的我方省份是${pname(hit)}(${path.length} 個省份外)${bad.length?`,途中要先打下${bad.slice(0,3).map(pname).join('、')}`:',路上沒有敵軍,可以馬上撤過去'}。`}
+// 快被包圍的警告:我方 4 師以上的省份,大部分相鄰省份是敵方、鄰近敵軍比守軍強,往後方的通道很少。同一省 30 天內只警告一次
+function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=S.sup&&S.sup[tag];if(!sup)return;N._pk=N._pk||{};const cnt={};
+  for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.dead)cnt[u.p]=(cnt[u.p]||0)+1;
+  for(const k in cnt){const p=+k,n=cnt[p];if(n<4||!(sup[p]>0)||(N._pk[p]!=null&&S.day-N._pk[p]<30))continue;
+    const land=NB[p].filter(q=>q<NL);if(land.length<2)continue;
+    const en=land.filter(q=>atWar(tag,S.prov[q].c)||hostileAt(tag,q));if(en.length<2)continue;
+    const esc=land.filter(q=>friendly(tag,q)&&!hostileAt(tag,q)&&sup[q]>0);
+    const E=[];for(const q of land)for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))E.push(u);if(!E.length)continue;
+    const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const w=(WIDTH[PT[p]]||8)*13;
+    const r=widthPow(E,p,true,w*1.5)/Math.max(1,widthPow(D,p,false,w));
+    const risky=(en.length/land.length>=.6&&r>=1.2)||(esc.length<=1&&r>=1&&en.length>=2);if(!risky)continue;
+    N._pk[p]=S.day;const msg=`${pname(p)}的 ${n} 個師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`;
+    log(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
 function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
   // 可用的部隊:不含駐守、手動下令、有進攻目標或固守的集團軍
   const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!avail.length)return;
@@ -592,7 +612,7 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
   const r=u.sea.para?0:routeThreat(u.tag,u.sea.route);
   if(r>0){const ls=(.25+.25*Math.min(1,r-1))*cf;u.str=Math.max(.05,u.str*(1-ls));
     if(r>=3&&u.sea.inv&&friendly(u.tag,u.p)){const dst=u.sea.dst;u.sea=null;u.org=0;if(u.tag===S.player)lg('tb'+dst,`前往${pname(dst)}的登陸船團被優勢敵艦隊攔截(敵方約為護航的 ${r===Infinity?'無限':r.toFixed(1)} 倍),損失 ${Math.round(ls*100)}% 兵力後被迫折返。`,'bad');
-      else if(atWar(S.player,u.tag)&&S.player&&(S.prov[dst].c===S.player||allied(S.player,S.prov[dst].c)))lg('ic'+u.tag+dst,`我方艦隊攔截了${nm(u.tag)}前往${pname(dst)}的登陸船團,敵軍被迫折返。`,'good');continue}
+      else if(atWar(S.player,u.tag)&&S.player&&(S.prov[dst].c===S.player||allied(S.player,S.prov[dst].c))){const rt=u.sea.route||[];const fs=[...new Set(S.fleets.filter(f=>rt.includes(f.z)&&(f.tag===S.player||allied(S.player,f.tag))).map(f=>f.tag))];const by=fs.includes(S.player)?'我方艦隊':fs.length?`${fs.map(nm).join('、')}的艦隊`:'我方陣營的艦隊';lg('ic'+u.tag+dst,`${by}攔截了${nm(u.tag)}前往${pname(dst)}的登陸船團,敵軍被迫折返。`,'good')}continue}
     if(u.tag===S.player)lg('hit'+u.sea.dst,`運輸船隊在途中遭到敵方艦隊攻擊(敵方約為護航的 ${r===Infinity?'無限':r.toFixed(1)} 倍),損失 ${Math.round(ls*100)}% 兵力。`,'bad')}
   arr.push(u)}
   // 同一天抵達同一省份的同一國部隊一起登陸(合計攻擊力),不再一個師一個師分別判定
@@ -670,7 +690,7 @@ function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const
   const a=sum(fr),e=sum(t=>!fr(t));const va=SHIP_KEYS.reduce((s,k)=>s+(a[k]||0)*SHIPS[k].hp,0),ve=SHIP_KEYS.reduce((s,k)=>s+(e[k]||0)*SHIPS[k].hp,0);
   if(!va&&!ve)continue;
   // 玩家自己沒參戰時寫成「盟軍」並列出實際交戰國,避免誤認為自己的損失
-  const own=nb.tags.includes(pl);const who=f=>nb.tags.filter(f).map(nm).join('、');const side=own?'我方':'盟軍';
+  const own=nb.tags.includes(pl);const who=f=>nb.tags.filter(f).map(nm).join('、');const side=own?'我方':who(fr);
   log(`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天)${own?'':`:${who(fr)} 對 ${who(t=>!fr(t))}(我國艦隊未參戰)`}:${ve>va*1.3?side+'勝利':va>ve*1.3?side+'失利':'互有損傷'}。${side}損失 ${txt(a)};敵方損失 ${txt(e)}。`,own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):'')}}
 function fleetHP(f){let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].hp;return s}
 function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;g.dmg[k]+=dmg*g.ships[k]*SHIPS[k].hp/tot;
