@@ -750,7 +750,7 @@ function surrenderInfo(N){const vp=N.vpLost/Math.max(1,N.vpOwn);
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
 function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length)continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
-function capitulate(t){const N=N_(t);if(!N.alive)return;returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
+function capitulate(t){const N=N_(t);if(!N.alive)return;if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
   if(!main){return}

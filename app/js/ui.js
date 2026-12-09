@@ -462,10 +462,10 @@ function renderPane(force){if(!UI.started)return;renderTodo();if(!force&&UI.pane
   // 外交分頁換了選取的國家:捲回上方的國家詳情
   if(UI.tab==='dip'&&UI.dipSel!==UI._dipShown){if(UI._dipShown!==undefined&&UI.dipSel)$('pane').scrollTo({top:0,behavior:'smooth'});UI._dipShown=UI.dipSel}}
 // 投降進度(測試版):四項來源 + 抗戰意志的來源,全部寫在畫面上
-function surrenderHTML(N){const si=surrenderInfo(N);const r=Math.min(1,si.total/si.thr);const col=r>=.8?'#e0664a':r>=.5?'#d9a441':'#8dbb72';
+function surrenderHTML(N){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo(N);const r=Math.min(1,si.total/si.thr);const col=r>=.8?'#e0664a':r>=.5?'#d9a441':'#8dbb72';
   const row=(a,b,c)=>`<div class="row" style="padding:2px 0"><span class="grow small">${a}</span><span class="small mut">${b}</span><b class="small" style="width:44px;text-align:right">${c}</b></div>`;
   const srcs=(N.spirits||[]).filter(s=>SPIRITS[s.id]&&SPIRITS[s.id].m.will).map(s=>{const x=SPIRITS[s.id].m.will*spiritLvEff(s);return `${SPIRITS[s.id].n} ${x>0?'+':''}${Math.round(x*100)}%`});
-  let h=`<h2>投降進度</h2><div class="row" style="border:0"><span class="grow"><b style="color:${col}">${Math.round(si.total)}</b> / 門檻 ${Math.round(si.thr)}</span></div>${si.total>=si.thr?`<p class="small" style="color:#e07a6a">已達投降門檻。投降每週結算一次(${((3-S.day%7)+7)%7||'今'}${((3-S.day%7)+7)%7?' 天後':'天'});結算前降回門檻以下就不會投降。</p>`:''}
+  let h=`<h2>投降進度</h2><div class="row" style="border:0"><span class="grow"><b style="color:${col}">${Math.round(si.total)}</b> / 門檻 ${Math.round(si.thr)}</span></div>${!N.alive&&N.capSI?`<p class="small" style="color:#e07a6a">已於${dstr(N.capSI.d)}投降。以下是投降當下的進度(投降後領土與部隊已清空,不再重新計算)。</p>`:si.total>=si.thr?`<p class="small" style="color:#e07a6a">已達投降門檻。投降每週結算一次(${((3-S.day%7)+7)%7||'今'}${((3-S.day%7)+7)%7?' 天後':'天'});結算前降回門檻以下就不會投降。</p>`:''}
   <div style="height:8px;background:#2a2e27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${r*100}%;background:${col}"></div></div>
   <p class="small mut" style="margin:6px 0">進度達到門檻就投降(所有國家同一套規則)。門檻 = 100 ×(1 + 抗戰意志)。</p>`;
   h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,'+'+Math.round(si.parts.vp));

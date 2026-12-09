@@ -32,7 +32,8 @@ const DECISIONS={
     ai:N=>(N.pp||0)>=300&&N.train.filter(t=>t.paid).length>=2},
   requisition:{n:'戰略物資徵用',d:'徵收民間庫存、擴大國內開採。180 天內鋼鐵 +6,另外執行時最缺的一種資源 +3(都不缺時是石油)。',cat:'eco',cost:75,cd:180,open:true,
     vis:CND.atWar(),avail:CND.atWar(),
-    fx:[['spirit','dec_req',180],['fn','最缺的另一種資源 +3(180 天)',N=>{const ks=['oil','rubber','tungsten','chromium'];let k='oil',lo=2;for(const x of ks){const r=N.rr?N.rr[x]:1;if(r<lo){lo=r;k=x}}if(lo>=1)k='oil';addSpirit(N,'dec_req_'+k,180)}]],
+    note:(t,N)=>{const k=reqPick(N);return `這次會徵用:${RES[k]}(${N.rr&&N.rr[k]<1?`目前供應只夠需求的 ${Math.round(N.rr[k]*100)}%,是最缺的一種`:'目前沒有短缺,預設徵用石油'})`},
+    fx:[['spirit','dec_req',180],['fn','最缺的另一種資源 +3(180 天)',N=>{addSpirit(N,'dec_req_'+reqPick(N),180)}]],
     ai:N=>(N.pp||0)>=300&&N.rr&&Object.values(N.rr).some(r=>r<.9)},
   war_bonds:{n:'戰爭公債',d:'發行公債,讓民眾為戰爭出一份力。戰爭支持 +3%、穩定度 +2%。',cat:'pol',cost:60,cd:180,open:true,
     vis:CND.atWar(),avail:CND.atWar(),fx:[['ws',.03],['stab',.02]],
@@ -43,6 +44,8 @@ function decUnlocked(N,id){const D=DECISIONS[id];return D&&(D.open||(N.decUnl&&N
 function decFx(D,t){return typeof D.fx==='function'?D.fx(t):D.fx||[]}
 function decName(D,t){return typeof D.n==='function'?D.n(t):D.n}
 // 回傳 {ok, why}
+// 戰略物資徵用:選最缺的資源(都不缺時選石油)
+function reqPick(N){const ks=['oil','rubber','tungsten','chromium'];let k='oil',lo=2;for(const x of ks){const r=N.rr?N.rr[x]:1;if(r<lo){lo=r;k=x}}return lo>=1?'oil':k}
 function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不存在'};
   if(!decUnlocked(N,id))return{ok:false,why:'尚未解鎖'};
   if(D.once&&(N.decDone||[]).includes(decKey(id,t)))return{ok:false,why:'已經執行過'};
