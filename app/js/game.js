@@ -190,6 +190,9 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
     const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
+  // 現役部隊或訓練中的師要用到的裝備,至少留 1 座工廠(例如補充優先把戰車線縮成 0,裝甲師就再也補不到戰車)
+  {const nd=new Set();for(const u of S.units)if(u.tag===N.tag&&!u.sea)for(const k in UT(u).eq)nd.add(k);for(const t of N.train)for(const k in tplStats(N,t.t).eq||{})nd.add(k);
+    for(const k of keys)if(nd.has(k)&&!want[k]){let big=null;for(const j of keys)if(want[j]>1&&(!big||want[j]>want[big]))big=j;if(!big)break;want[big]--;want[k]=1}}
   for(const k of keys){let l=N.lines.find(x=>x.eq===k);if(!l){l={eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))};N.lines.push(l)}l.f=want[k]}
   N.lines=N.lines.filter(l=>l.f>0||!N.ai);N.lineW=null}
 // 裝備生產成本(重裝備受國家精神 heavyCost 影響)

@@ -264,7 +264,7 @@ function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);
   if(r>=NL&&UI.units.length&&!UI.fleet&&!UI.para){toast('陸軍不能直接開進海域:請右鍵點目標沿海省份,會自動安排海運或登陸。','warn');return}
   if(UI.fleet){let z=r>=NL?r:P[r].s[0];if(z==null){toast('那裡不靠海。','warn');return}if(!orderFleet(UI.fleet,z))toast('艦隊無法抵達該海域。','warn');else if(!keep){UI.fleet=null;renderSel()}UI.dirty=true;return}
   if(UI.planArmy!=null&&r<NL){const N=N_(S.player);const A=(N.armies||[]).find(a=>a.id===UI.planArmy);if(!A){UI.planArmy=null;planHint();return}
-    if(A){if(!atWar(S.player,S.prov[r].c)){toast('進攻目標必須是交戰國控制的省份。請再右鍵點一次,或按 Esc 取消。','warn');return}UI.planArmy=null;planHint();A.obj=r;if(!A.front)A.front={tgt:S.prov[r].c};toast(`${A.n}的進攻目標:${pname(r)}`,'good');if(armyOverseas(N,A))toast(OVERSEAS_TXT,'warn');renderPane(true);UI.dirty=true}return}
+    if(A){if(!atWar(S.player,S.prov[r].c)){toast('進攻目標必須是交戰國控制的省份。請再右鍵點一次,或按 Esc 取消。','warn');return}if(A.front&&A.front.tgt&&S.prov[r].c!==A.front.tgt){toast(`${pname(r)}由${nm(S.prov[r].c)}控制,但${A.n}的前線是對${nm(A.front.tgt)},只會進攻${nm(A.front.tgt)}的省份。請右鍵點${nm(A.front.tgt)}控制的省份,或先改指派前線(Esc 取消)。`,'warn');return}UI.planArmy=null;planHint();A.obj=r;if(!A.front)A.front={tgt:S.prov[r].c};toast(`${A.n}的進攻目標:${pname(r)}`,'good');if(armyOverseas(N,A))toast(OVERSEAS_TXT,'warn');renderPane(true);UI.dirty=true}return}
   if(UI.para&&UI.units.length&&r<NL){UI.para=false;let ok=0,err='';for(const u of UI.units){const e=orderPara(u,r);if(e===true)ok++;else err=e}if(ok){toast(`${ok} 個師團開始空降${pname(r)}。`,'good');if(!keep)UI.units=[]}else toast(err,'warn');UI.dirty=true;renderSel();return}
   if(UI.units.length&&r<NL){const res=orderUnits(UI.units,r);markManual(UI.units.filter(u=>!(res.bad||[]).includes(u)));if(!res.ok)toast(res.fail||`選取的師團無法前往${pname(r)}。`,'warn');else{orderFeedback(UI.units,r,res);if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}else if(!keep)UI.units=[]}UI.dirty=true;renderSel()}}
 // 手動下令的集團軍師團:記下當時的前線與目標,集團軍不再把它拉回,直到前線或目標改變
@@ -560,7 +560,7 @@ function paneRes(){const N=N_(S.player);const m=mods(N);
   for(let i=0;i<m.slots;i++){const r=N.res[i];if(r){const c=techCost(N,r.id);h+=`<div class="row"><span class="grow"><b>${TECH[r.id].n}</b><div class="small mut">剩約 ${Math.ceil((c-r.prog)/m.res)} 天</div></span>${bar(r.prog/c)}<button class="sm ghost" data-act="rdel" data-i="${i}" aria-label="取消">✕</button></div>`}else h+=`<div class="row"><span class="grow mut">空的研究槽</span></div>`}
   /* 剛排入的科技在原位保留 6 秒(標示已排入),列表不會立刻上移,連點同一個位置不會排到下一項 */const jr=UI.resJust||{};const just=id=>jr[id]&&Date.now()-jr[id]<6000&&N.res.some(r=>r.id===id);
   const avAll=TECHS.filter(t=>techAvail(N,t.id)||just(t.id)).sort((a,b)=>a.y-b.y);const av=UI.resAll?avAll:avAll.slice(0,10);
-  h+=`<h2>可研究</h2><p class="small mut">共 ${avAll.length} 項${avAll.length>10?(UI.resAll?',全部顯示':`,依年份顯示最早的 10 項`):''}。完整的分支與前置關係請看<a href="#" data-act="tree">科技樹</a>。${avAll.length>10?` <button class="sm ghost" data-act="resall">${UI.resAll?'只顯示 10 項':'顯示全部'}</button>`:''}</p>`+av.map(t=>`<div class="row"><span class="grow"><b>${t.n}</b> <span class="tag">${t.y}</span><div class="small mut">${t.d}</div></span><span class="small mut num">${techCost(N,t.id)} 天</span>${just(t.id)?'<button class="sm" disabled>已排入</button>':`<button class="sm" data-act="research" data-k="${t.id}" ${N.res.length>=m.slots?'disabled':''}>研究</button>`}</div>`).join('');
+  h+=`<h2>可研究</h2><p class="small mut">共 ${avAll.length} 項${avAll.length>10?(UI.resAll?',全部顯示':`,依年份顯示最早的 10 項`):''}。完整的分支與前置關係請看<a href="#" data-act="tree">科技樹</a>。${avAll.length>10?` <button class="sm ghost" data-act="resall">${UI.resAll?'只顯示 10 項':'顯示全部'}</button>`:''}</p>`+av.map(t=>`<div class="row"><span class="grow"><b>${t.n}</b> <span class="tag">${t.y}</span><div class="small mut">${t.d}</div></span><span class="small mut num">${techCost(N,t.id)} 天</span>${just(t.id)?'<button class="sm" disabled>已排入</button>':`<button class="sm" data-act="research" data-k="${t.id}" ${N.res.length>=m.slots?'style="opacity:.5" title="研究槽已滿,請先取消一項研究"':''}>研究</button>`}</div>`).join('');
   return h}
 function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.player);
   const inf=us.filter(u=>u.type==='inf').length,arm=us.length-inf;
@@ -763,7 +763,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'cdn':if(i<N.cons.length-1){const t=N.cons[i];N.cons[i]=N.cons[i+1];N.cons[i+1]=t}break;
     case'tree':showTree();break;
     case'resall':UI.resAll=!UI.resAll;renderPane(true);break;
-    case'research':if(N.res.length<mods(N).slots&&techAvail(N,k)){startRes(N,k);(UI.resJust=UI.resJust||{})[k]=Date.now()}break;
+    case'research':{const w=resWhy(N,k);if(w){toast(w,'warn');break}startRes(N,k);(UI.resJust=UI.resJust||{})[k]=Date.now()}break;
     case'rdel':cancelRes(N,i);break;
     case'trep':{const t=N.train[i];if(t){t.rep=!t.rep;toast(t.rep?`${tplStats(N,t.t).n}改為持續訓練:完成後會自動再排一個。`:'已取消持續訓練。','good')}break}
     case'train':N.train.push({t:k,days:tplStats(N,k).days,paid:false});break;
@@ -1095,13 +1095,13 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   treeHover(m,'f',id=>{const f=focusById(S.player,id);return f?f[5].flat():[]});
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){closeTree(m);return}
     if(treeDragged())return;const b=e.target.closest('[data-f]');if(!b)return;
-    if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);askYes(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`).then(ok=>{if(ok){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus()}});return}
+    if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);askYes(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`).then(ok=>{if(ok){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus();renderPane(true)}});return}
     if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}
     const ff=focusById(S.player,b.dataset.f);
     // 鎖住的國策:說清楚為什麼不能開始(原本點了沒有任何反應)
     if(ff&&!F.done.includes(ff[0])&&!focusAvail(N,ff)){const o2=focusOpt(ff);const mx=ff[6].filter(x=>F.done.includes(x)).map(x=>(focusById(S.player,x)||[0,x])[1]);
       const need=focusMissing(N,ff);toast(`「${ff[1]}」還不能開始:`+(mx.length?`已選了互斥的「${mx.join('、')}」`:need?`需要先完成「${need}」`:o2.cond&&!o2.cond()?`條件未達成${o2.ct?'('+o2.ct+')':''}`:'條件未達成'),'warn');return}
-    const go=()=>{if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}};const lost=ff&&focusAvail(N,ff)?focusLockOut(N,focusList(S.player),ff):[];
+    const go=()=>{if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus();renderPane(true)/* 暫停中也立刻更新頂部待辦與總覽 */}};const lost=ff&&focusAvail(N,ff)?focusLockOut(N,focusList(S.player),ff):[];
     if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,以下 ${lost.length} 項國策將無法再選:\n${lost.map(x=>x[1]).join('、')}\n確定要開始嗎?`).then(ok=>{if(ok)go()});else go()}}
 
 // ---------- 戰爭報告 ----------
@@ -1199,7 +1199,11 @@ function showTree(){const N=N_(S.player);const m=$('modal');const years=[1936,19
   m.onclick=e=>{if(e.target.closest('[data-close]')||e.target===m){closeTree(m);return}
     if(treeDragged())return;const b=e.target.closest('[data-t]');if(!b)return;const id=b.dataset.t;
     const ri=N.res.findIndex(r=>r.id===id);if(ri>=0){askYes(`取消研究「${TECH[id].n}」?目前的進度會保留,之後再研究會接著做。`).then(ok=>{if(ok){cancelRes(N,ri);toast('已取消研究:'+TECH[id].n,'');showTree()}});return}
-    if(techAvail(N,id)){if(N.res.length>=mods(N).slots){toast('研究槽已滿,請先取消一項研究。','warn');return}startRes(N,id);showTree()}}}
+    const w=resWhy(N,id);if(w){toast(w,has(N,id)?'':'warn');return}startRes(N,id);showTree();renderPane(true)}}
+// 研究點了沒開始時的原因(清單和科技樹共用同一套規則)
+function resWhy(N,id){const t=TECH[id];if(!t)return '找不到這項科技。';if(has(N,id))return `「${t.n}」已經研究完成。`;if(N.res.some(r=>r.id===id))return `「${t.n}」已經在研究中。`;
+  const miss=t.r.filter(r=>!has(N,r));if(miss.length)return `「${t.n}」要先完成:${miss.map(r=>'「'+(TECH[r]?TECH[r].n:r)+'」').join('、')}。`;
+  if(N.res.length>=mods(N).slots)return `研究槽已滿(${N.res.length}/${mods(N).slots}),請先取消一項研究。`;return ''}
 // 研究:取消時進度保留在該科技上(N.resKeep),之後再研究會接著做
 function startRes(N,id){const kp=N.resKeep||{};N.res.push({id,prog:kp[id]||0});delete kp[id]}
 function cancelRes(N,i){const r=N.res[i];if(!r)return;if(r.prog>0){N.resKeep=N.resKeep||{};N.resKeep[r.id]=r.prog}N.res.splice(i,1)}
