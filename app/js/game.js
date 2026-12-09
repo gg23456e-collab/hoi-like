@@ -164,6 +164,11 @@ function fillIdleLines(N,all){const av=availMil(N),used=lineFactories(N),idle=av
   for(const k of keys)if(!N.lines.some(l=>l.eq===k))N.lines.push({eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))});
   const L=keys.map(k=>N.lines.find(l=>l.eq===k)),tw=keys.reduce((a,k)=>a+W[k],0),tot=used+n;
   for(let j=0;j<n;j++){let best=null,bd=-1e9;for(let i=0;i<L.length;i++){const d=W[keys[i]]/tw*tot-L[i].f;if(d>bd){bd=d;best=L[i]}}best.f++}return n}
+// 造船廠自動補進(和軍工廠同一規則):只補新增的造船廠,先補到現有造艦項目(每項最多 10 座),都滿了再照最後一項的艦種開新項目;沒有任何造艦項目時留給玩家
+function fillIdleDocks(N,all){const prev=N._dkSeen;N._dkSeen=N.cDock;const used=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);const free=N.cDock-used;if(free<=0||!N.ships.length)return 0;
+  let n=all||prev==null?free:Math.min(free,Math.max(0,N.cDock-prev));if(n<=0)return 0;const g=n;
+  for(const s of N.ships){if(n<=0)break;const add=Math.min(10-Math.min(10,s.d||5),n);if(add>0){s.d=Math.min(10,s.d||5)+add;n-=add}}
+  const t=N.ships[N.ships.length-1].t;while(n>0){const d=Math.min(10,n);N.ships.push({t,prog:0,d,rep:true});n-=d}return g}
 // 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
 function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)-lendOutOf(N)}
 // 援助的代價(所有國家同一規則):援助方扣援助量的一半,向下取整,最少 1 座
@@ -344,7 +349,7 @@ function step(){
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&N.autoFac)fillIdleLines(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}

@@ -356,6 +356,7 @@ function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen
 // 訓練佇列卡住的原因:缺人力或缺哪些裝備
 function trainWait(N,t){const tp=tplStats(N,t.t);const miss=[];if(N.mp<tp.mp)miss.push('人力');for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v)miss.push(EQ[k].n);const opt=Object.entries(tp.eq).filter(([k,v])=>OPT_EQ[k]&&N.stock[k]<v).map(([k])=>EQ[k].n);return (miss.length?'缺'+miss.join('、'):'即將開始')+(opt.length?`(${opt.join('、')}庫存也不足,這是選配,不會擋住訓練)`:'')}
 function autoShips(N){const used=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);let free=N.cDock-used;if(free<=0)return 0;
+  /* 先補滿現有的造艦項目(每項最多 10 座) */for(const s of N.ships){if(free<=0)return N.ships.length;const add=Math.min(10-Math.min(10,s.d||5),free);if(add>0){s.d=Math.min(10,s.d||5)+add;free-=add}}if(free<=0)return N.ships.length;
   const mix=['dd','ss','cl','dd'].filter(k=>has(N,SHIPS[k].tech));if(!mix.length)return -1;let i=N.ships.length,n=0;
   while(free>0){const d=Math.min(10,free);N.ships.push({t:mix[i%mix.length],prog:0,d,rep:true});free-=d;i++;n++}return n}
 window.todoItems=(...a)=>todoItems(...a);/* 測試用 */window.renderSel=(...a)=>renderSel(...a);/* 測試用 */window.renderPinfo=(...a)=>renderPinfo(...a);/* 測試用 */window.renderPane=(...a)=>renderPane(...a);window.renderTop=(...a)=>renderTop(...a);window.markManual=(...a)=>markManual(...a);window.UI_=UI;/* 測試用 */
@@ -521,7 +522,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
     h+=`<div class="row"><span class="grow"><b>${EQ[l.eq].n}</b><div class="small mut">${perDay(out,l.eq)} · 庫存 ${fmt(N.stock[l.eq])}</div>${rs}</span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${l.eq}" data-v="-1">−</button><span class="num" style="width:2em">${l.f}</span><button class="sm" data-act="lf" data-k="${l.eq}" data-v="1">+</button></div>`}
   const can=Object.keys(EQ).filter(k=>!N.lines.some(l=>l.eq===k)&&(!EQ[k].tech||has(N,EQ[k].tech)));
   if(can.length)h+=`<div class="btns">${can.map(k=>`<button class="sm" data-act="addline" data-k="${k}">+ ${EQ[k].n}</button>`).join('')}</div>`;
-  h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autofac"${N.autoFac?' checked':''}> <b>新工廠自動補進生產線</b> <span class="small" style="color:${N.autoFac?'#9c6':'#e8a07a'}">(目前:${N.autoFac?'開啟':'關閉'})</span><div class="small mut">有閒置的軍工廠時,依照現有生產線的比例補進去,不改動已經排好的部分。</div></label><button class="sm" data-act="autoline" title="依照目前的需求重新分配全部生產線(會改動已排好的部分)">全部重新分配</button></div>`;
+  h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autofac"${N.autoFac?' checked':''}> <b>新工廠自動補進生產線</b> <span class="small" style="color:${N.autoFac?'#9c6':'#e8a07a'}">(目前:${N.autoFac?'開啟':'關閉'})</span><div class="small mut">新增的軍工廠(新建、國策、收復或搬遷回來)依照原本生產線的比例補進去;你自己空出來的不會被補回。新增的造船廠補到現有的造艦項目(每項最多 10 座)。</div></label><button class="sm" data-act="autoline" title="依照目前的需求重新分配全部生產線(會改動已排好的部分)">全部重新分配</button></div>`;
   h+=paneResources(N);
   h+=`<h2>庫存</h2><div class="grid2">${Object.keys(EQ).map(k=>`<div class="stat"><small>${EQ[k].n}</small><b>${fmt(N.stock[k])}</b></div>`).join('')}</div>`;
   {const F=N.eqFL||(N.eqF&&S.day-N.eqF.d0>=5?{d:S.day-N.eqF.d0,...N.eqF}:null);
@@ -792,7 +793,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
     case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
-    case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){const n=fillIdleLines(N,true);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
+    case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){fillIdleDocks(N,true);const n=fillIdleLines(N,true);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
     case'autoret':N.autoRetake=N.autoRetake===false;renderPane(true);break;
     case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}break;
     case'selmore':UI.selMore=!UI.selMore;renderSel();break;

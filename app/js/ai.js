@@ -486,7 +486,7 @@ const EVENTS=[
  {id:'weiss',d:[1939,9,1],cond:()=>alive('GER')&&alive('POL')&&!atWar('GER','POL')&&!everWar('GER','POL'),run(){
    ask('GER','白色方案','進攻波蘭的計畫已就緒。英法可能因此參戰。要發動進攻嗎?',[['進攻波蘭',()=>declareWar('GER','POL')],['暫緩',()=>{}]],0)}},
  {id:'sovpol',d:[1939,9,17],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('POL')&&atWar('GER','POL')&&!atWar('SOV','POL'),run(){
-   ask('SOV','進軍波蘭東部','依照秘密議定書,蘇聯可以進軍波蘭東部。要行動嗎?(選「進軍」會對波蘭宣戰)',[['進軍',()=>declareWar('SOV','POL',{silent:true})],['不要',()=>{}]],0)}},
+   ask('SOV','進軍波蘭東部','依照秘密議定書,蘇聯可以進軍波蘭東部。要行動嗎?(選「進軍」會對波蘭宣戰。玩家的集團軍不會自己越境:要替集團軍設定進攻目標,才會進入波蘭)',[['進軍',()=>{declareWar('SOV','POL',{silent:true});if(S.player==='SOV')log('已對波蘭宣戰。集團軍不會自己越境:請在陸軍分頁替集團軍設定進攻目標(例如波蘭東部的城市),部隊才會進入波蘭;波蘭投降時,誰佔領的土地就歸誰。','warn')}],['不要',()=>{}]],0)}},
  {id:'winter',d:[1939,11,30],cond:()=>alive('SOV')&&alive('FIN')&&!atWar('SOV','FIN')&&!N_('FIN').fac,run(){
    ask('SOV','冬季戰爭','芬蘭拒絕了領土交換的要求。要進攻芬蘭嗎?',[['進攻',()=>declareWar('SOV','FIN',{silent:true})],['不要',()=>{}]],0)}},
  {id:'winterpeace',d:[1940,3,13],cond:()=>atWar('SOV','FIN')&&alive('FIN')&&alive('SOV'),run(){

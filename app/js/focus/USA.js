@@ -54,7 +54,7 @@ FOCUS2.USA=()=>[
   {id:'u_lend',n:'租借法案',branch:'dip',tier:'m',x:3,y:6,req:['u_dest'],ai:18,d:'美國成為「民主國家的兵工廠」。',
     fx:[['fn','軍工廠援助:英國 +4;中國 +4(與日本交戰中);蘇聯 +4(與德國交戰中)。中國、蘇聯之後才開戰的,開戰時獲得。美國每援助一國,軍工廠 −2(援助方付出援助量的一半)',N=>{FX.lend(N,'ENG',4,'租借法案');N.llAct=1}]]},
   {id:'u_charter',n:'大西洋憲章',branch:'dip',tier:'s',x:3,y:7,req:['u_lend'],avail:U_GERENG,ai:20,d:'羅斯福與邱吉爾共同宣示戰後世界的原則,給被佔領的人民帶來希望。',fx:[['ws',.1],['pp',100],['fn','美國參戰後才有效:美國的敵國所佔領的地區,抵抗運動成長 +25%',()=>{S.charter=true}]]},
-  {id:'u_atl',n:'大西洋護航',branch:'dip',tier:'m',x:3,y:8,req:['u_charter'],ai:21,d:'美國海軍為大西洋的商船護航。',fx:[['tech','asw1'],['ships',{dd:4}],['event','usa_atl','事件:大西洋上的衝突(90 天後,德國與英國仍在交戰)']]},
+  {id:'u_atl',n:'大西洋護航',branch:'dip',tier:'m',x:3,y:8,req:['u_charter'],ai:21,d:'美國海軍為大西洋的商船護航。',fx:[['tech','asw1'],['ships',{dd:4},[37,-76,'美國東岸']],['event','usa_atl','事件:大西洋上的衝突(90 天後,德國與英國仍在交戰)']]},
   {id:'u_tigers',n:'飛虎隊',branch:'dip',tier:'s',x:5,y:1,avail:{f:()=>alive('CHI')&&atWar('CHI','JAP')&&!hasSpirit(N_('USA'),'usa_neutral'),t:'中國與日本交戰中,且中立法已解除'},ai:9.5,d:'美國志願飛行員協助中國作戰。',fx:[['fn','中國戰鬥機 +100',()=>{if(alive('CHI'))FX.stock(N_('CHI'),'ftr',100)}]]},
   {id:'u_phil',n:'菲律賓防衛',branch:'dip',tier:'m',x:4,y:1,req:['u_goodn'],avail:CND.tension(30),ai:10,d:'加強菲律賓的防務。',
     fx:[['fn','馬尼拉與周邊省份要塞 +1;菲律賓步兵師 +2',N=>{usaFortAt(N,'馬尼拉',1);if(alive('PHI'))FX.div(N_('PHI'),2)}]]},

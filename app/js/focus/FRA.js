@@ -78,7 +78,7 @@ FOCUS2.FRA=()=>[
   {id:'fra_dcr',n:'裝甲預備師',branch:'mil',line:'army',tier:'m',x:7,y:2,reqAny:['fra_maginot','fra_mech'],ai:10,d:'組建裝甲預備師。',fx:[['tech','arm1b'],['stock','tank',100]]},
   {id:'fra_colmob',n:'殖民地動員',branch:'mil',line:'army',tier:'m',x:7,y:3,req:['fra_dcr'],avail:CND.atWar(),ai:13,d:'動員殖民地的兵力。',fx:[['mp',200],['div',2],['decision','fra_colconsc','提早解鎖決議「殖民地徵兵」']]},
   {id:'fra_rich',n:'黎塞留級戰艦',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:F_MAINS,ai:18,d:'建造新一代的快速戰艦。',fx:[['ships',{bb:1}],['tech','bb2']]},
-  {id:'fra_medfleet',n:'地中海艦隊',branch:'mil',line:'navy',tier:'m',x:8.5,y:2,req:['fra_rich'],ai:22,d:'加強地中海的艦隊,壓制義大利海軍。',fx:[['ships',{cl:2,dd:4}],['spirit','fra_med']]},
+  {id:'fra_medfleet',n:'地中海艦隊',branch:'mil',line:'navy',tier:'m',x:8.5,y:2,req:['fra_rich'],ai:22,d:'加強地中海的艦隊,壓制義大利海軍。',fx:[['ships',{cl:2,dd:4},[43.1,5.9,'土倫(地中海)']],['spirit','fra_med']]},
   {id:'fra_dewo',n:'新型戰鬥機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:F_MAINS,ai:19,d:'量產新型戰鬥機。',fx:[['stock','ftr',100],['rboost','air',.5]]},
   // 外交
   {id:'fra_little',n:'小協約國',branch:'dip',tier:'m',x:11,y:0,ai:2.5,d:'與東歐的小國維持同盟。',fx:[['guar','CZE'],['pp',50]]},

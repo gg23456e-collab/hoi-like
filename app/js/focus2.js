@@ -21,7 +21,7 @@ const EFX={
   mp:{t:v=>`人力 +${v}k`,run:(N,v)=>FX.mp(N,v)},
   stock:{t:(k,v)=>`${EQ[k]?EQ[k].n:k} +${v}`,run:(N,k,v)=>FX.stock(N,k,v)},
   div:{t:(n,type)=>`${type==='arm'?'裝甲師':'步兵師'} +${n}`,run:(N,n,type)=>FX.div(N,n,type)},
-  ships:{t:o=>'艦艇:'+Object.entries(o).map(([k,v])=>`${SHIPS[k].n} ${v}`).join('、'),run:(N,o)=>FX.ships(N,o)},
+  ships:{t:(o,at)=>'艦艇:'+Object.entries(o).map(([k,v])=>`${SHIPS[k].n} ${v}`).join('、')+(at?`(出現在${at[2]})`:''),run:(N,o,at)=>FX.ships(N,o,at)},
   slot:{t:()=>'研究槽 +1',run:N=>FX.slot(N)},
   claim:{t:t=>`取得對${nm(t)}的戰爭藉口`,run:(N,t)=>FX.claim(N,t)},
   guar:{t:t=>`保證${nm(t)}的獨立`,run:(N,t)=>FX.guar(N,t)},
