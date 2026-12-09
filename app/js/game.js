@@ -212,7 +212,8 @@ function pay(N,tp,f,kind){for(const[k,v]of Object.entries(tp.eq)){const x=Math.m
 function eqFlow(N,kind,k,x){let F=N.eqF;if(!F||S.day-F.d0>=30){if(F)N.eqFL={d:S.day-F.d0,pr:F.pr,re:F.re,tr:F.tr};F=N.eqF={d0:S.day,pr:{},re:{},tr:{}}}F[kind][k]=(F[kind][k]||0)+x}
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
 // 只能從自己的領土,或與目標交戰中的國家的領土發動進攻(不能借道沒有參戰的盟國,例如參戰前的義大利)
-function canStrike(tag,from,to){const h=S.prov[from].c;return h===tag||atWar(h,S.prov[to].c)}
+// 站在敵方控制的省份(例如剛被敵軍奪回、還沒撤走)時,也可以向相鄰的敵方省份進攻
+function canStrike(tag,from,to){const h=S.prov[from].c;return h===tag||atWar(tag,h)||atWar(h,S.prov[to].c)}
 function hostileAdj(tag,p){for(const q of NB[p])if(atWar(tag,S.prov[q].c))return true;return false}
 function launchShip(N,t){let z=N.homeZone;if(z==null)return;
   const sub=t==='ss';let f=S.fleets.find(f=>f.tag===N.tag&&f.z===z&&!f.path.length&&(sub?isSubFleet(f):!isSubFleet(f)));

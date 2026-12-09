@@ -522,7 +522,7 @@ function paneAir(){const N=N_(S.player);
     if(r){const own=[],en=[];for(const t of r.T){const W=N_(t).wing[z];if(!W)continue;const s=AIR_KEYS.filter(k=>W[k]>=1).map(k=>AIR_T[k].n+' '+Math.round(W[k])).join('、');if(!s)continue;if(allied(S.player,t))own.push(`${flagHTML(t,'s')} ${s}`);else if(atWar(S.player,t))en.push(`${flagHTML(t,'s')} ${s}`)}
       if(own.length)h+=`<div class="small">我方與盟友:${own.join(' · ')}</div>`;if(en.length)h+=`<div class="small" style="color:#e8a07a">敵方:${en.join(' · ')}</div>`}
     if(reach)for(const k of AIR_KEYS){if(!has(N,EQ[k].tech)&&!(N.stock[k]>=1))continue;
-      h+=`<div class="row"><span class="grow"><b>${AIR_T[k].n}</b> <input type="number" min="0" step="10" data-wingn="${k}" value="${Math.round(w[k]||0)}" title="直接輸入要部署的數量後按 Enter。閒置的飛機不夠時,會從其他空域調過來" style="width:64px;padding:1px 4px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><div class="small mut">${AIR_T[k].m}</div></span><button class="sm ghost" data-act="wing" data-k="${k}" data-v="-2">清空</button><button class="sm" data-act="wing" data-k="${k}" data-v="-1">−</button><button class="sm" data-act="wing" data-k="${k}" data-v="1">+</button><button class="sm ghost" data-act="wing" data-k="${k}" data-v="2" title="把所有還沒部署的這種飛機派到這個空域">派出全部閒置</button></div>`}}
+      h+=`<div class="row"><span class="grow"><b>${AIR_T[k].n}</b> <input type="number" min="0" step="10" data-wingn="${k}" value="${Math.round(w[k]||0)}" title="輸入要部署的數量後按 Enter 或旁邊的「套用」。閒置的飛機不夠時,會從其他空域調過來" style="width:64px;padding:1px 4px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><div class="small mut">${AIR_T[k].m}</div></span><button class="sm" data-act="wingapply" data-k="${k}">套用</button><button class="sm ghost" data-act="wing" data-k="${k}" data-v="-2">清空</button><button class="sm" data-act="wing" data-k="${k}" data-v="-1">−</button><button class="sm" data-act="wing" data-k="${k}" data-v="1">+</button><button class="sm ghost" data-act="wing" data-k="${k}" data-v="2" title="把所有還沒部署的這種飛機派到這個空域">派出全部閒置</button></div>`}}
   else h+='<p class="mut small">在地圖上點一個省份或海域,選取它所在的空域。</p>';
   const mine=Object.entries(N.wing||{}).filter(([,w])=>AIR_KEYS.some(k=>w[k]>=1));
   h+='<h2>部署中的空域</h2>'+(mine.length?mine.map(([zz,w])=>`<div class="row" data-act="airzone" data-k="${zz}" style="cursor:pointer"><span class="grow"><b>${esc(AZ[zz].name)}</b><div class="small mut">${AIR_KEYS.filter(k=>w[k]>=1).map(k=>AIR_T[k].n+' '+Math.round(w[k])).join('、')}</div>${N.airAuto?airWhyTxt(N,zz):''}</span>${bar(supAt(S.player,+zz))}<span class="num small">${Math.round(supAt(S.player,+zz)*100)}%</span><button class="sm ghost" data-act="azloc" data-k="${zz}" title="把地圖移到這個空域">定位</button></div>`).join(''):'<p class="mut">沒有部署中的飛機。</p>');
@@ -727,11 +727,14 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'vol':{const r=volunteers(S.player,UI.dipSel,2);if(r!==true)toast(r,'warn');break}
     case'para':UI.para=!UI.para;renderSel();return;
     case'airauto':N.airAuto=!N.airAuto;if(N.airAuto)aiAir(N);break;
+    case'wingapply':{const el=$('pane').querySelector(`[data-wingn="${k}"]`);if(el)el.dispatchEvent(new Event('change',{bubbles:true}));return}
     case'wing':{const z=UI.az;if(z==null)break;const w=wingOf(N,z);const free=Math.max(0,Math.floor(N.stock[k])-deployed(N,k));const step=Math.max(10,Math.round(N.stock[k]*.1/10)*10);
       if(v===1)w[k]+=Math.min(step,free);else if(v===-1)w[k]=Math.max(0,w[k]-step);else if(v===2)w[k]+=free;else if(v===-2)w[k]=0;N.airAuto=false;clipWings(N);break}
     case'airzone':{UI.az=+k;UI.dirty=true;renderPane(true);break}
     case'azloc':{const c=P[AZ[+k].c];centerOn(c.x,c.y,Math.max(UI.k,.9));break}
     case'akeep':{const A=(N.armies||[]).find(a=>a.id===+k);if(A){A.keep=v;toast(v?`${A.n}進攻時,每個出發省份至少留守 ${v} 個師。`:`${A.n}進攻時不留守,所有相鄰的師都可以參加進攻。`,'good');renderPane(true)}break}
+    case'selnogar':UI.units=UI.units.filter(u=>!u.gar);UI.dirty=true;renderSel();break;
+    case'selown':UI.units=UI.units.filter(u=>k==='n'?!u.gar&&(u.army==null||!(N.armies||[]).some(a=>a.id===u.army)):!u.gar&&'a'+u.army===k);UI.dirty=true;renderSel();break;
     case'seltpl':UI.units=UI.units.filter(u=>UT(u).n===k);UI.dirty=true;renderSel();break;
     case'unman':for(const u of UI.units)if(u.tag===S.player){u.man=false;u.manK=null}toast('這些師團已交還集團軍指揮。','good');renderSel();break;
     case'selloc':{const u=UI.units[0];if(u){const q=P[u.p];centerOn(q.x,q.y,Math.max(UI.k,1))}break}
@@ -804,9 +807,12 @@ function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};f
   const CN={步:'步兵',摩:'摩托化',裝:'裝甲'};let h='<div style="flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="small mut">拆開:</span>';
   if(Object.keys(cc).length>1)for(const c of CAT_ORD.split('').reverse())if(cc[c])h+=`<button class="sm" data-act="selcat" data-k="${c}">只留${CN[c]}(${cc[c]})</button>`;
   {const tc={};for(const u of us){const t=UT(u).n;tc[t]=(tc[t]||0)+1}const te=Object.entries(tc);if(te.length>1)for(const[t,c]of te.sort((a,b)=>b[1]-a[1]))h+=`<button class="sm" data-act="seltpl" data-k="${esc(t)}">只留${esc(t)}(${c})</button>`}
+  {const N=N_(S.player);const own=k=>{if(k.gar)return'g';return k.army!=null&&(N.armies||[]).some(a=>a.id===k.army)?'a'+k.army:'n'};const ac={};for(const u of us)if(u.tag===S.player){const x=own(u);ac[x]=(ac[x]||0)+1}const ae=Object.entries(ac);
+    if(ae.length>1){if(ac.g)h+=`<button class="sm" data-act="selnogar" title="把駐守部隊移出選取,只留機動部隊">只留非駐守(${us.length-ac.g})</button>`;
+      for(const[x,c]of ae.sort((a,b)=>b[1]-a[1])){if(x==='g')continue;const A=x[0]==='a'&&(N.armies||[]).find(a=>a.id===+x.slice(1));h+=`<button class="sm" data-act="selown" data-k="${x}">只留${esc(A?A.n:'未編入集團軍')}(${c})</button>`}}}
   h+=`<button class="sm" data-act="selhalf">分成兩半(留 ${Math.ceil(us.length/2)})</button><button class="sm${UI.selList?' pri':''}" data-act="sellist">${UI.selList?'收起清單':'逐一挑選'}</button></div>`;
   if(UI.selList){h+='<div style="flex-basis:100%;max-height:180px;overflow:auto;border-top:1px solid #3a4234">';
-    us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)} · ${esc(pname(u.p))}</span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
+    us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)} · ${esc(pname(u.p))} · ${u.gar?'<span style="color:#8fb0e0">駐守</span>':esc(((N_(S.player).armies||[]).find(a=>a.id===u.army)||{}).n||'未編入集團軍')}</span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
   return h}
 // 戰鬥資訊:雙方兵力、組織、優勢與各項因素(數值取自今天的戰鬥結算)
 function lastBattle(p,at){const L=S.btLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].E===p&&(!at||L[i].at===at||allied(L[i].at,at)))return L[i];return null}
