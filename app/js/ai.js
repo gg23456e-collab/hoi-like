@@ -286,18 +286,21 @@ function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._in
     const coast=[];for(let i=0;i<NL;i++)if(S.prov[i].c===x&&P[i].s.length&&PV[i]>=3)coast.push(i);if(!coast.length)continue;
     const src=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!u.path.length&&u.att==null&&P[u.p].s.length&&!hostileAdj(tag,u.p)&&u.str>.7&&u.org>.7);
     if(src.length<3)continue;
-    let best=null;
+    let best=null;const invOff=!S.exp||window.CAPT==='noinv'||window.CAPT==='noboth',lim=invOff?9:6;
     for(const t of coast){const ds=enemyPowerAt(tag,t);const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
-      if(z==null)continue;const rt=seaRoute(src[0].p,t);
+      if(z==null)continue;
+      // 航線從離目標最近的可用部隊算起(原本用清單第一支,可能在另一個大洋,例如美國東岸的師去算對日本的航線)
+      const dz=seaDistTo(t);const near=[];for(const u of src){let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
+      if(near.length<3)continue;near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t);
       // 測試版:航線最多 6 個海域(原本 9,可以繞過半個非洲登陸開普敦);沿途每個海域敵方艦隊都不能比我方強(原本只看登陸海域)
-      const invOff=!S.exp||window.CAPT==='noinv'||window.CAPT==='noboth';if(!rt||rt.length>(invOff?9:6))continue;
-      if(!invOff&&rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc}}
+      if(!rt||rt.length>lim)continue;
+      if(!invOff&&(convoyOld()?rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}):routeThreat(tag,rt)>0))continue;const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0])}}
     if(!best){// 派主力艦隊去目標附近海域
       const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)continue;
       const t=coast.sort((a,b)=>enemyPowerAt(tag,a)-enemyPowerAt(tag,b))[0];const z=P[t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
       if(navStr(f)>en*1.3){orderFleet(f,z);N._invT=S.day+12}continue}
-    src.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
-    for(const u of src){if(go.length>=8)break;go.push(u);ap+=unitPow(u,best.t,true)*.5}
+    const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
+    for(const u of cand){if(go.length>=8)break;go.push(u);ap+=unitPow(u,best.t,true)*.5}
     if(ap>best.ds*1.1||best.ds===0){for(const u of go)orderSea(u,best.t);if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x)))log(`偵察報告:${nm(tag)}正在準備登陸${pname(best.t)}!`,'warn')}
     break}}
 // ---------- 歷史事件 ----------
