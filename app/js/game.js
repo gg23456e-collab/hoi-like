@@ -451,7 +451,10 @@ function battles(){S.battles=[];
     for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
     // 測試版:守軍全部撤走時,打贏的部隊(組織度 30% 以上)直接跟進佔領,追擊消耗組織度 20%,不必再從原地走一趟(否則增援常常先到,打贏也拿不到地)
     if(S.exp&&!(S.at[E]||[]).some(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag))))advanceInto(E,groups.get(E));
-    for(const a of A)if(a.org<.08){a.att=null;a.path=[]}}
+    {const blk={};for(const a of A)if(a.org<.08){if(a.tag===S.player&&a.path.length>1){const dst=a.path[a.path.length-1];blk[dst]=(blk[dst]||0)+1}a.att=null;a.path=[]}
+      // 長途移動途中被敵軍擋下、進攻失敗:告訴玩家命令沒有完成(待辦清單可以點擊定位到擋路的省份)
+      for(const dst in blk){const n=blk[dst];log(`前往${pname(+dst)}的命令受阻:${pname(E)}由敵軍控制,途中進攻失敗,${n} 個師組織度耗盡、移動已取消。`,'warn');
+        S.blk=(S.blk||[]).filter(b=>S.day-b.d<=20&&b.E!==E);S.blk.push({d:S.day,E,dst:+dst,n})}}}
   btFinish()}
 // 一個師一天只撤退一次(撤退進另一個正在交戰的省份時,不會在同一回合又被逼著撤回來)
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
@@ -641,6 +644,10 @@ function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some
   const threat=Object.values(S.nations).some(X=>X.alive&&X.major&&X.ideo!==N.ideo&&X.war.length&&!f.m.includes(X.tag)&&borders(t,X.tag));
   if(threat&&S.wt>40&&L.ideo!=='com'&&N.ideo!=='com')return true;
   return S.wt>70&&N.ideo==='dem'&&L.ideo==='dem'}
+// 申請加入陣營不會被接受的原因(空字串 = 會被接受);外交頁用來顯示灰色按鈕與說明
+function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;
+  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;if(aiAcceptInvite(t,fk))return '';
+  const L=N_(f.leader);return `${nm(f.leader)}(陣營領袖)不接受:意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
 function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();
   if(S.exp){const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(t);return}

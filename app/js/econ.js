@@ -42,6 +42,13 @@ function resDemand(N){const o={};for(const k of RES_KEYS)o[k]=0;
 // 每 5 天重算:資源平衡、滿足率
 function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
   for(const N of NS){N.trade=(N.trade||[]).filter(t=>alive(t.from)&&!atWar(N.tag,t.from)&&!embargoed(t.from,N.tag)&&t.amt>0);N.rp=resProd(N);N.rd=resDemand(N)}
+  // 測試版:出口國的產量掉了(產地被佔領等),出口合約要跟著縮減:先顧自己的需求,剩下的才能出口;從最新簽的合約開始減量,買方之後會改找別的賣家
+  if(S.exp&&window.CAPT!=='oldexp'){const by={};for(const N of NS)for(const t of N.trade){const k=t.from+'|'+t.r;(by[k]=by[k]||[]).push([N,t])}
+    for(const k in by){const [from,r]=k.split('|');const X=N_(from);if(!X||!X.rp)continue;const avail=Math.max(0,X.rp[r]-X.rd[r]);let tot=by[k].reduce((a,x)=>a+x[1].amt,0);if(tot<=avail+.05)continue;
+      const l=by[k].sort((a,b)=>(b[1].d||0)-(a[1].d||0));for(const [N,t] of l){if(tot<=avail+.05)break;const cut=Math.min(t.amt,tot-avail);t.amt-=cut;tot-=cut;
+        if(N.tag===S.player&&cut>=.5)log(`${nm(from)}的${RES[r]}產量下降,只能減少出口:你從${nm(from)}進口的${RES[r]}減少 ${cut.toFixed(1)}(自動貿易會改找其他賣家)。`,'warn');
+        if(from===S.player&&cut>=.5)log(`本國${RES[r]}產量不足以供應出口,對${nm(N.tag)}的${RES[r]}出口自動減少 ${cut.toFixed(1)},優先滿足自己的需求。`,'warn')}}
+    for(const N of NS)N.trade=N.trade.filter(t=>t.amt>.01)}
   const exp={};for(const N of NS)for(const t of N.trade){exp[t.from]=exp[t.from]||{};exp[t.from][t.r]=(exp[t.from][t.r]||0)+t.amt}
   for(const N of NS){const imp={};for(const t of N.trade)imp[t.r]=(imp[t.r]||0)+t.amt*(1-(N.raid||0));
     N.rx=exp[N.tag]||{};N.ri=imp;N.rr={};
@@ -57,7 +64,7 @@ function bestSeller(N,k,amt){let best=null,bv=(amt||TRADE_UNIT)-.01;for(const X 
 function embargoed(seller,buyer){return !!(S.embargo&&S.embargo[seller]&&S.embargo[seller].includes(buyer))}
 function addImport(N,k,amt){amt=amt||TRADE_UNIT;const X=bestSeller(N,k,amt);if(!X)return `找不到有多餘${RES[k]}可以出口的國家。`;
   if(N.cCiv-(N.tradeCiv||0)<2)return '民用工廠不足,無法再增加進口。';
-  let t=N.trade.find(x=>x.from===X.tag&&x.r===k);if(!t){t={from:X.tag,r:k,amt:0};N.trade.push(t)}t.amt+=amt;
+  let t=N.trade.find(x=>x.from===X.tag&&x.r===k);if(!t){t={from:X.tag,r:k,amt:0};N.trade.push(t)}t.amt+=amt;t.d=S.day;
   resTick();return true}
 function removeImport(N,k){const l=N.trade.filter(t=>t.r===k);if(!l.length)return;const t=l[l.length-1];t.amt-=TRADE_UNIT;if(t.amt<=0)N.trade=N.trade.filter(x=>x!==t);resTick()}
 function aiTrade(N){if(!N.rd)return;

@@ -302,7 +302,7 @@ function openTab(k){UI.scr=UI.scr||{};UI.scr[UI.tab]=$('pane').scrollTop;UI.tab=
 function buildChrome(){
   $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}">${n}</button>`).join('');
   $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)openTab(b.dataset.tab)};
-  $('todo').onclick=e=>{const b=e.target.closest('[data-todo]');if(!b)return;const k=b.dataset.todo;if(k==='focus')showFocus();else if(k==='over'){const g=UI.ovList||[];if(!g.length)return;UI.ovI=((UI.ovI||0)+1)%g.length;const p=g[UI.ovI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='weak'){const g=UI.weakList||[];if(!g.length)return;UI.wkI=((UI.wkI||0)+1)%g.length;const p=g[UI.wkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='empty'){const g=UI.emptyList||[];if(!g.length)return;UI.emI=((UI.emI||0)+1)%g.length;const p=g[UI.emI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='idle'){const g=UI.idleList||[];if(!g.length)return;UI.idI=((UI.idI||0)+1)%g.length;const p=g[UI.idI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='rear'){const g=UI.rearList||[];if(!g.length)return;UI.rrI=((UI.rrI||0)+1)%g.length;const p=g[UI.rrI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='gar'){const g=UI.garList||[];if(!g.length)return;UI.garI=((UI.garI||0)+1)%g.length;const p=g[UI.garI%g.length];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else openTab(k)};
+  $('todo').onclick=e=>{const b=e.target.closest('[data-todo]');if(!b)return;const k=b.dataset.todo;if(k==='focus')showFocus();else if(k==='over'){const g=UI.ovList||[];if(!g.length)return;UI.ovI=((UI.ovI||0)+1)%g.length;const p=g[UI.ovI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='weak'){const g=UI.weakList||[];if(!g.length)return;UI.wkI=((UI.wkI||0)+1)%g.length;const p=g[UI.wkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='empty'){const g=UI.emptyList||[];if(!g.length)return;UI.emI=((UI.emI||0)+1)%g.length;const p=g[UI.emI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='blk'){const g=UI.blkList||[];if(!g.length)return;UI.bkI=((UI.bkI||0)+1)%g.length;const p=g[UI.bkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='idle'){const g=UI.idleList||[];if(!g.length)return;UI.idI=((UI.idI||0)+1)%g.length;const p=g[UI.idI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='rear'){const g=UI.rearList||[];if(!g.length)return;UI.rrI=((UI.rrI||0)+1)%g.length;const p=g[UI.rrI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='gar'){const g=UI.garList||[];if(!g.length)return;UI.garI=((UI.garI||0)+1)%g.length;const p=g[UI.garI%g.length];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else openTab(k)};
   $('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}">${n}</button>`).join('');
   $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;UI.mode=b.dataset.m;UI.dirty=true;markModes();renderLegend()};markModes();
   $('spd').innerHTML=['❚❚','1','2','3','4','5'].map((s,i)=>`<button data-s="${i}" title="${i?'速度 '+i:'暫停'}">${s}</button>`).join('');
@@ -368,12 +368,17 @@ function todoItems(N){const L=[];
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
   if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
   {const id=idleRear(N);UI.idleList=id.map(x=>x[0]);if(id.length){const n=id.reduce((a,x)=>a+x[1],0);L.push(['idle',`${n} 個師閒置在後方,沒有指派前線:${id.slice(0,2).map(x=>pname(x[0])+' '+x[1]+' 師').join('、')}${id.length>2?' 等':''}(點擊查看)`])}}
+  {const b=(S.blk||[]).filter(x=>S.day-x.d<=20&&atWar(S.player,S.prov[x.E].c));UI.blkList=b.map(x=>x.E);if(b.length)L.unshift(['blk',b.length===1?`${b[0].n} 個師前往${pname(b[0].dst)}的移動在${pname(b[0].E)}受阻、已取消(點擊查看)`:`${b.length} 道移動命令途中受阻、已取消(點擊查看)`])}
   {const e=emptyWon(N);UI.emptyList=e;if(e.length)L.unshift(['empty',`${e.length===1?pname(e[0]):e.length+' 個省份'}的守軍已被擊退,目前沒有敵軍,派兵進入就能佔領(點擊查看)`])}
   {const r=rearLost(N);UI.rearList=r;if(r.length)L.unshift(['rear',`後方 ${r.length} 個省份被敵軍佔領${r.length===1?':'+pname(r[0]):''}(敵軍滲透或空降,點擊查看)`])}
   const g=unguarded(N);UI.garList=g;if(g.length)L.unshift(['gar',`${g.length} 座重要城市沒有守軍${g.length===1?':'+pname(g[0]):''}`]);
   {const w=weakGarrison(N);UI.weakList=w.map(x=>x.p);if(w.length)L.splice(g.length?1:0,0,['weak',`${w.length} 座重要城市守軍不足:${w.slice(0,2).map(x=>pname(x.p)+'('+x.why+')').join('、')}${w.length>2?' 等':''}`])}
   return L}
 // 打贏但尚未佔領:最近 15 天內我方(或盟軍)打退守軍的省份,現在仍由敵方控制、裡面沒有敵軍,而且我方有師團在相鄰省份
+// 部隊目前的命令(選取清單用)
+function unitOrder(u){if(u.sea)return (u.sea.para?'空降':u.sea.inv?'登陸':'海運')+'往'+pname(u.sea.dst);if(u.att!=null)return '進攻'+pname(u.att);
+  if(u.path.length)return '前往'+pname(u.path[u.path.length-1])+(u.path.length>1?`(剩 ${u.path.length} 省)`:'');
+  const A=(N_(u.tag).armies||[]).find(a=>a.id===u.army);if(A&&A.hold)return '固守';return '待命'}
 function emptyWon(N){const tag=N.tag,out=[];for(const r of S.btLog||[]){if(!r.won||r.why!=='守方撤退'||S.day-r.d1>15||!(r.at===tag||allied(tag,r.at)))continue;const E=r.E;if(out.includes(E)||!atWar(tag,S.prov[E].c))continue;
     if((S.at[E]||[]).some(u=>!u.sea&&atWar(tag,u.tag)))continue;if(!NB[E].some(q=>q<NL&&(S.at[q]||[]).some(u=>u.tag===tag&&!u.sea)))continue;out.push(E)}return out}
 // 後方閒置:交戰中,不在前線、沒有移動或進攻、所屬集團軍沒有前線或進攻目標(固守與駐守除外)的師團,依省份合計;總數 6 師以上才提醒
@@ -405,7 +410,7 @@ function weakGarrison(N){if(!N.war.length)return[];const tag=N.tag;const navy=S.
     else if(navy&&P[i].s.length&&(PV[i]>=8||cap)&&D.length<3)out.push({p:i,v:PV[i],why:`沿海,只有 ${D.length} 師,可能遭到登陸`})}
   return out.sort((a,b)=>b.v-a.v)}
 function renderTodo(){const el=$('todo');if(!el||!S.player||!UI.started)return;const N=N_(S.player);if(!N||!N.alive){el.hidden=true;return}
-  const L=todoItems(N);el.hidden=!L.length;const h=L.map(([k,t])=>`<button class="sm${k==='gar'||k==='weak'||k==='rear'?' alarm':''}" data-todo="${k}" title="${k==='gar'||k==='weak'||k==='rear'||k==='idle'||k==='empty'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>`).join('');if(el.innerHTML!==h)el.innerHTML=h}
+  const L=todoItems(N);el.hidden=!L.length;const h=L.map(([k,t])=>`<button class="sm${k==='gar'||k==='weak'||k==='rear'?' alarm':''}" data-todo="${k}" title="${k==='gar'||k==='weak'||k==='rear'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>`).join('');if(el.innerHTML!==h)el.innerHTML=h}
 function renderTop(){if(!S.player){return}const N=N_(S.player);
   $('who').innerHTML=`${flagHTML(S.player)}<span>${esc(nm(S.player))}</span>`;
   const ships=S.fleets.filter(f=>f.tag===S.player).reduce((a,f)=>a+SHIP_KEYS.reduce((b,k)=>b+f.ships[k],0),0);
@@ -666,7 +671,8 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
       h+=N.guar.includes(t)?`<button data-act="unguar">取消保證</button>`:`<button data-act="guar">保證獨立</button>`;
       if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac)h+=`<button data-act="invite">邀請加入${esc(S.fac[N.fac].n)}</button>`;
-      if(!N.fac&&T.fac&&S.fac[T.fac].leader===t)h+=`<button data-act="join">申請加入${esc(f.n)}</button>`}
+      if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
+        h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
     h+='</div>'}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
   h+=`<div class="btns">${N.fac?`<button class="sm" data-act="leave">退出${esc(S.fac[N.fac].n)}</button>`:N.major?`<button class="sm" data-act="mkfac">成立新陣營</button>`:''}</div>`;
@@ -794,7 +800,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
     case'invite':{const t=UI.dipSel;if(aiAcceptInvite(t,N.fac))joinFaction(t,N.fac);else toast(`${nm(t)}拒絕加入。`,'warn');break}
-    case'join':{const t=UI.dipSel;const T=N_(t);if(aiAcceptInvite(S.player,T.fac))joinFaction(S.player,T.fac);else toast(`${nm(t)}拒絕了你的申請。`,'warn');break}
+    case'join':{const t=UI.dipSel;const T=N_(t);const why=joinWhy(S.player,T.fac);if(!why)joinFaction(S.player,T.fac);else toast(`無法加入:${why}`,'warn');break}
     case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;askYes(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`).then(ok=>{if(!ok)return;leaveFaction(S.player);log('你退出了陣營。');renderPane(true);UI.dirty=true});break}
     case'mkfac':{const key='P'+S.player;S.fac[key]={n:nm(S.player)+'同盟',leader:S.player,m:[S.player],c:NCOL(S.player)};N.fac=key;log(`你成立了${S.fac[key].n}。`,'big');break}
     case'pclose':UI.prov=-1;$('pinfo').hidden=true;UI.dirty=true;return;
@@ -839,7 +845,7 @@ function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};f
       for(const[x,c]of ae.sort((a,b)=>b[1]-a[1])){if(x==='g')continue;const A=x[0]==='a'&&(N.armies||[]).find(a=>a.id===+x.slice(1));h+=`<button class="sm" data-act="selown" data-k="${x}">只留${esc(A?A.n:'未編入集團軍')}(${c})</button>`}}}
   h+=`<button class="sm" data-act="selhalf">分成兩半(留 ${Math.ceil(us.length/2)})</button><button class="sm${UI.selList?' pri':''}" data-act="sellist">${UI.selList?'收起清單':'逐一挑選'}</button></div>`;
   if(UI.selList){h+='<div style="flex-basis:100%;max-height:180px;overflow:auto;border-top:1px solid #3a4234">';
-    us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)} · ${esc(pname(u.p))} · ${u.gar?'<span style="color:#8fb0e0">駐守</span>':esc(((N_(S.player).armies||[]).find(a=>a.id===u.army)||{}).n||'未編入集團軍')}</span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
+    us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)} · ${esc(pname(u.p))} · ${u.gar?'<span style="color:#8fb0e0">駐守</span>':esc(((N_(S.player).armies||[]).find(a=>a.id===u.army)||{}).n||'未編入集團軍')} · <span style="color:#c8b88a">${esc(unitOrder(u))}</span></span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
   return h}
 // 戰鬥資訊:雙方兵力、組織、優勢與各項因素(數值取自今天的戰鬥結算)
 function lastBattle(p,at){const L=S.btLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].E===p&&(!at||L[i].at===at||allied(L[i].at,at)))return L[i];return null}

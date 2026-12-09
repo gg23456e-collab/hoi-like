@@ -410,4 +410,6 @@ function fireEvent(id){S.evReq=S.evReq||{};if(S.evReq[id]==null)S.evReq[id]=S.da
 function ask(tag,title,text,opts,def,informTag){if(!alive(tag))return;
   if(!N_(tag).ai){if(typeof showEvent==='function')showEvent(tag,title,text,opts);else opts[def][1]();return}
   opts[def][1]();if(informTag&&informTag===S.player)notify(title,`${nm(tag)}:${opts[def][0]}。`)}
+// 某一國的事件:不是玩家本國時,標題前加上國名(例如「蘇聯:邊境的潰敗」),免得玩家以為是自己出事
+function notifyT(tag,title,text){notify(tag&&tag!==S.player?nm(tag)+':'+title:title,text)}
 function notify(title,text){log(title+':'+text,'big');if(typeof showEvent==='function')showEvent(null,title,text,[['了解',()=>{}]])}

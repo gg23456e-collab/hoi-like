@@ -86,7 +86,7 @@ Object.assign(EVX,{
   usa_ll_sov:{trig:()=>atWar('SOV','GER'),lapse:()=>!alive('SOV')||!alive('USA')},
 });
 EXP_EVENTS.push(
-  {id:'usa_atl',cond:()=>alive('USA'),run(){FX.ws(N_('USA'),.1);notify('大西洋上的衝突','德國潛艇擊沉了護航的美國驅逐艦,美國民意轉向參戰。')}},
+  {id:'usa_atl',cond:()=>alive('USA'),run(){FX.ws(N_('USA'),.1);notifyT('USA','大西洋上的衝突','德國潛艇擊沉了護航的美國驅逐艦,美國民意轉向參戰。')}},
   {id:'usa_ll_chi',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'CHI',4);if(allied(S.player,'CHI')||S.player==='USA')log('租借法案:中國獲得美國援助。','good')}},
   {id:'usa_ll_sov',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'SOV',4);if(allied(S.player,'SOV')||S.player==='USA')log('租借法案:蘇聯獲得美國援助。','good')}},
 );

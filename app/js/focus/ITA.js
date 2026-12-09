@@ -109,7 +109,7 @@ Object.assign(EVX,{
 if(EVX.axis){EVX.axis.run=function(){const I=N_('ITA');if(I&&I.itaAxis&&S.fac.AX){joinFaction('ITA','AX');return}EVENTS.find(e=>e.id==='axis').run.call(this)}}
 EXP_EVENTS.push(
   {id:'ita_ethres',cond:()=>alive('ITA')&&itaEastAfrica(N_('ITA')).length>0,run(){const I=N_('ITA');addSpirit(I,'ita_guerrilla',0,I.itaGov?.5:1);
-    if(I.tag===S.player)notify('東非的抵抗','衣索比亞的抵抗運動在山區持續游擊,牽制了大量部隊。')}},
+    if(I.tag===S.player)notifyT('ITA','東非的抵抗','衣索比亞的抵抗運動在山區持續游擊,牽制了大量部隊。')}},
   {id:'ita_council',cond:()=>alive('ITA'),run(){const I=N_('ITA');const si=surrenderInfo(I);
     ask('ITA','大議會的決議',`敵軍已經登陸義大利本土(投降進度 ${Math.round(si.total)} / ${Math.round(si.thr)})。法西斯大議會要求墨索里尼交出軍隊指揮權。要怎麼做?`,[
       ['罷黜墨索里尼,請求停戰',()=>{S.fired.itaDepose=true;log('義大利國王罷黜墨索里尼,新政府請求停戰。','big');capitulate('ITA')}],

@@ -106,7 +106,7 @@ Object.assign(EVX,{
 EXP_EVENTS.push(
   {id:'sov_border',cond:()=>alive('SOV'),run(){const U=N_('SOV');if(!U.fwd)return;let n=0;
     for(const u of S.units){if(u.tag!=='SOV'||u.sea)continue;if(NB[u.p].some(q=>q<NL&&atWar('SOV',S.prov[q].c))){u.org*=.5;n++}}
-    if(n)notify('邊境的潰敗','德軍突然發動進攻,部署在新邊界上的紅軍來不及展開,'+n+' 個師的組織度大減。')}},
+    if(n)notifyT('SOV','邊境的潰敗','德軍突然發動進攻,部署在新邊界上的紅軍來不及展開,'+n+' 個師的組織度大減。')}},
   {id:'sov_moscow',cond:()=>alive('SOV'),run(){const U=N_('SOV');
     ask('SOV','莫斯科危急','德軍已經逼近莫斯科。要怎麼做?',[
       ['史達林留守莫斯科',()=>{FX.ws(U,.1);addSpirit(U,'sov_moscow',60);log('史達林宣布留在莫斯科,全軍死守首都。','big')}],
