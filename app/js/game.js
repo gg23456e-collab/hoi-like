@@ -254,11 +254,11 @@ function pname(p){return P[p].name||('省份 '+p)}
 // ---------- 部隊 ----------
 function travelDays(a,b,type,spd){const d=dist(a,b);return Math.max(1,d/(spd||TPL[type].spd)*TERRAIN[PT[b]].move)}
 // Dijkstra 路徑
-function findPath(tag,from,to,type,safe){if(from===to)return[];const n=NL;const D=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1);D[from]=0;
+function findPath(tag,from,to,type,safe,avoid){if(from===to)return[];const n=NL;const D=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1);D[from]=0;
   const heap=[[0,from]];const push=(x)=>{heap.push(x);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
   const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return t};
   while(heap.length){const[d,x]=pop();if(d>D[x])continue;if(x===to)break;
-    for(const y of NB[x]){if(!canEnter(tag,y))continue;if(safe&&y!==to&&!friendly(tag,y))continue;const nd=d+travelDays(x,y,type)+(atWar(tag,S.prov[y].c)&&y!==to?3:0);if(nd<D[y]){D[y]=nd;prev[y]=x;push([nd,y])}}}
+    for(const y of NB[x]){if(!canEnter(tag,y))continue;if(safe&&y!==to&&!friendly(tag,y))continue;if(avoid&&hostileAt(tag,y))continue;/* 繞路:避開有敵軍的省份 */const nd=d+travelDays(x,y,type)+(atWar(tag,S.prov[y].c)&&y!==to?3:0);if(nd<D[y]){D[y]=nd;prev[y]=x;push([nd,y])}}}
   if(prev[to]<0)return null;const path=[];for(let x=to;x!==from;x=prev[x])path.push(x);return path.reverse()}
 function bfsHops(tag,srcs,passFn){const d=new Int16Array(NL).fill(-1);const q=[];for(const s of srcs){d[s]=0;q.push(s)}
   for(let i=0;i<q.length;i++){const x=q[i];for(const y of NB[x]){if(d[y]>=0||!passFn(y))continue;d[y]=d[x]+1;q.push(y)}}return d}
@@ -412,8 +412,19 @@ function moveUnits(){
     if(!NB[u.p].includes(nx)){u.path=[];continue}
     // 測試版:集團軍的「調動」(往前線省份補位)途中遇到敵軍,停下來回報,不自動變成進攻(例如前往的前線省份剛被敵軍佔領)。
     // 集團軍的進攻命令與玩家手動下的移動照舊會打。所有國家一樣
-    if(u.rd!=null&&u._rdP===u.path&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=(N_(u.tag).armies||[]).find(a=>a.id===u.rd);u.path=[];u.rd=null;
-      if(u.tag===S.player&&A){const k=A.id+'|'+nx;S._rdL=S._rdL||{};if(!(S.day-(S._rdL[k]??-99)<10)){S._rdL[k]=S.day;log(`${A.n}前往前線的調動被擋住:${pname(nx)}有敵軍,部隊已停下,沒有自動進攻`+(A.obj!=null?`(調動途中遇到敵軍不會自動打;往進攻目標「${pname(A.obj)}」的進攻照常進行)。`:`(要進攻請設定進攻目標或手動下令)。`),'warn')}}continue}
+    if(u.rd!=null&&u._rdP===u.path&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=(N_(u.tag).armies||[]).find(a=>a.id===u.rd);
+      // 1. 繞路:只走我方或盟友控制、沒有敵軍的省份,最多比原路慢 1.5 倍(+2 天)
+      const dst=u.path[u.path.length-1];const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
+      const alt=dst!==nx&&!hostileAt(u.tag,dst)?findPath(u.tag,u.p,dst,u.type,true,true):null;
+      if(alt&&alt.length&&alt[0]!==nx&&cost(u.p,alt)<=cost(u.p,u.path)*1.5+2){u.path=alt;Object.defineProperty(u,'_rdP',{value:alt,writable:true,configurable:true,enumerable:false});continue}
+      // 2. 打通:同一集團軍、在同一省份、正要走進這一省的師一起估計勝算(和自動收復同一套算法),戰力比 1.2 以上就順路進攻
+      const grp=(S.at[u.p]||[]).filter(x=>x.tag===u.tag&&!x.sea&&x.rd===u.rd&&x.att==null&&x.path[0]===nx&&x.org>.55&&x.str>.4);if(!grp.includes(u)&&u.org>.55&&u.str>.4)grp.push(u);
+      const O=grp.length&&canStrike(u.tag,u.p,nx)?retakeOdds(u.tag,nx,grp):null;const r=O?O.ap/Math.max(.1,O.dp):0;
+      const say=(t,k2)=>{if(u.tag!==S.player||!A)return;const k=A.id+'|'+nx+k2;S._rdL=S._rdL||{};if(!(S.day-(S._rdL[k]??-99)<10)){S._rdL[k]=S.day;log(t,k2?'':'warn')}};
+      if(r>1.2){for(const x of grp){x.path=[nx];x.rd=null}say(`${A.n}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
+      // 3. 停下回報
+      u.path=[];u.rd=null;
+      say(`${A.n}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師的戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打)`:'')+`,部隊已停下。`+(A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
     u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1);/* 國策「內線機動」、「沙漠機動」(北非沙漠) */u.entr=0;

@@ -92,13 +92,21 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
     const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
+    // 借兵:前線省份常被其他集團軍的師佔滿補給上限,它們不會參加這次進攻。自己的兵力不夠時,借用相鄰省份裡「沒有進攻目標」的本國集團軍的閒置師
+    // (組織度、兵力門檻相同;每個省份至少留 1 個師,或那個集團軍自己設的留守數)
+    const lend=[];{const AM={};for(const B of N.armies||[])AM[B.id]=B;
+      for(const q of NB[e]){if(q>=NL)continue;const st=(S.at[q]||[]).filter(u=>u.tag===tag&&!u.sea&&idle(u)&&!used.has(u)&&!us2.includes(u));
+        for(const u of st){const B=AM[u.army];if(!B||B===A||B.obj!=null||B.hold||u.man||u.org<=.55||u.str<=.4)continue;const kp=Math.max(1,B.keep||0);
+          if(st.filter(x=>!lend.includes(x)).length<=kp)break;lend.push(u)}}}
     // 戰力比也算進:已經在打這一省的我方師,以及這個集團軍裡下一步就抵達旁邊省份的師(組織度足夠),避免援軍陸續到時一個一個不敢打
     const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e))||(u.army===A.id&&!u.man&&u.path.length===1&&NB[u.path[0]].includes(e)&&u.org>.55&&u.str>.4)));
     // 和實際戰鬥同一套寬度:從幾個方向進攻決定可上場的師數(1 個方向 1 倍、2 個方向 1.5 倍、3 個以上 2 倍);正在走進目標省份的敵軍也算進守方
     const inc=[];for(const q of NB[e])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===e)inc.push(d);
-    const all=us2.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
-    const ds=widthPow(D.concat(inc),e,false,cap);const ap=widthPow(all,e,true,wA)*zoneMod(tag,e,1);
-    const dz=ds*zoneMod(S.prov[e].c,e,1);if(!D.length&&!inc.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day}}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r)best={e,r,n:us2.length}}}
+    const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)};
+    const ds=widthPow(D.concat(inc),e,false,cap);const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
+    if(lend.length&&(D.length||inc.length)&&!(ap>dz*.9)){const ap2=odds(us2.concat(lend));if(ap2>dz*.9){ap=ap2;bor=lend.length;us2.push(...lend)}}
+    if(!D.length&&!inc.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;
+      if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day}}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r)best={e,r,n:us2.length}}}
   /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 // 下令前的勝算預估:和 battles() 同一套算法(戰場寬度、多方向加成、空優),但不改變任何狀態。
