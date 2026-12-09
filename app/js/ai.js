@@ -299,7 +299,8 @@ function aiInvade(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._in
         else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||ds<blocked.ds)blocked={z:bz,ds};continue}}}const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0]),from:near[0][0].p,rt}}
     if(!best){// 派主力艦隊去目標附近海域
       const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)continue;
-      if(blocked&&!convoyOld()){if(f.z!==blocked.z&&navStr(f)>seaEnemyAt(tag,blocked.z)*1.3){orderFleet(f,blocked.z);N._invT=S.day+12}continue}
+      // 打得贏才去清航線;打不贏就照舊去登陸點附近建立制海權(原本打不贏就整支艦隊留在母港不動)
+      if(blocked&&!convoyOld()&&f.z!==blocked.z&&navStr(f)>seaEnemyAt(tag,blocked.z)*1.3){orderFleet(f,blocked.z);N._invT=S.day+12;continue}
       const t=coast.sort((a,b)=>enemyPowerAt(tag,a)-enemyPowerAt(tag,b))[0];const z=P[t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
       if(navStr(f)>en*1.3){orderFleet(f,z);N._invT=S.day+12}continue}
     const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
