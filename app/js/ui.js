@@ -563,6 +563,7 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   const sp=UI.prov>=0&&S.prov[UI.prov].c===S.player&&S.prov[UI.prov].o===S.player?UI.prov:-1;
   h+=`<p class="small">${sp>=0?`建造地點:<b>${esc(pname(sp))}</b>(${slotsUsed(sp)} / ${S.prov[sp].sl} 格)`:'目前會自動選擇最適合的省份。先在地圖上點選你的省份,可以指定地點。'}</p>`;
   {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項軍工廠</button></div>`}
+  h+=`<div class="row" style="border:0"><label class="grow small" style="cursor:pointer"><input type="checkbox" data-act="autocons"${N.autoCons?' checked':''}> 自動排建造:民用工廠閒置時,自動排入軍工廠(地點自動選)</label></div>`;
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
   h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
@@ -780,8 +781,8 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'crep':{const c=N.cons[i];if(c)c.rep=b.checked;break}/* 勾選框:點擊當下記錄(之後面板會重繪) */
     case'addship':N.ships.push({t:k,prog:0,d:Math.min(10,Math.max(1,N.cDock)),rep:false});break;
     case'build':playerBuild(k);break;
-    case'fillcons':{/* 一鍵填滿:閒置的民用工廠每 10 座排一項軍工廠,地點自動選 */const keep=UI.prov;UI.prov=-1;let n=0;const ot=toast;toast=()=>{};
-      try{for(let i=0;i<20&&idleCiv(N)>0;i++){const c0=N.cons.length;playerBuild('mil');if(N.cons.length===c0)break;n++}}finally{toast=ot;UI.prov=keep}
+    case'autocons':N.autoCons=!N.autoCons;if(N.autoCons){const n=fillCons(N);if(n)toast(`已排入 ${n} 項軍工廠。`,'good')}break;
+    case'fillcons':{/* 一鍵填滿:閒置的民用工廠每 10 座排一項軍工廠,地點自動選 */const n=fillCons(N);
       toast(n?`已排入 ${n} 項軍工廠${idleCiv(N)>0?`;還有 ${idleCiv(N)} 座閒置(沒有可以蓋的省份了)`:''}。`:'沒有可以蓋軍工廠的省份。',n?'good':'warn');break}
     case'cdel':N.cons.splice(i,1);break;
     case'cup':if(i>0){const t=N.cons[i];N.cons[i]=N.cons[i-1];N.cons[i-1]=t}break;
@@ -905,6 +906,11 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'evopt':return;
   }
   renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true}/* 省份資訊(含國家陣營)一起更新 */
+// 閒置的民用工廠每 10 座排一項軍工廠(地點自動選);回傳排了幾項
+function fillCons(N){const keep=UI.prov;UI.prov=-1;let n=0;const ot=toast;toast=()=>{};
+  try{for(let i=0;i<20&&idleCiv(N)>0;i++){const c0=N.cons.length;playerBuild('mil');if(N.cons.length===c0)break;n++}}finally{toast=ot;UI.prov=keep}return n}
+// 勾選「自動排建造」時由遊戲每 5 天呼叫
+window.autoConsFill=N=>{const n=fillCons(N);if(n)log(`建造佇列空出:自動排入 ${n} 項軍工廠。`,'','eco');return n};
 function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;
   const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===S.player&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa').length<5;if(b==='fort')return x.c===S.player&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort').length<3;return x.c===S.player&&x.o===S.player&&slotsUsed(q)<x.sl&&(b!=='dock'||P[q].s.length)};
   if(b==='fort'&&(p<0||!ok(p))){/* 自動選址:只看和非盟國接壤的陸地邊境;先選交戰國邊境,再選要塞等級低的,最後看省份價值 */
@@ -1061,6 +1067,7 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
   m.innerHTML=`<div class="card ev" role="dialog" aria-modal="true"><h2>${ev.tag?flagHTML(ev.tag,'big'):''}<span>${esc(ev.title)}</span></h2><p class="small mut">${dstr(ev.d0??S.day)}</p><p style="white-space:pre-line">${esc(ev.text)}</p><div class="btns">${ev.opts.map((o,i)=>`<button class="${i===0?'pri':''}" data-i="${i}">${esc(o[0])}</button>`).join('')}</div><p id="evmore" class="small mut" style="margin:8px 0 0"></p></div>`;evMore();
   m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}
     {const PN=S.player&&N_(S.player);const nw=PN?PN.war.filter(t=>alive(t)&&(S.warStart[[S.player,t].sort().join('-')]??-1)>=(ev.d0??S.day)):[];/* 事件出現當天起開始的戰爭(含別國對我宣戰的通知):關掉後維持暫停 */if(nw.length){if(S.speed)setSpeed(0);toast(`已與${nw.map(nm).join('、')}開戰,遊戲維持暫停。`,'warn')}}
+    if(!UI.evq.length&&UI.ap&&UI.ap.evhold&&S.speed){UI.lastSpd=S.speed;setSpeed(0)}/* 選項:關閉事件視窗後維持暫停 */
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}重新整理頁面可以再玩一次。`,[['確定',()=>{}]])};
