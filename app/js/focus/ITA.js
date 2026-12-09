@@ -100,7 +100,7 @@ function itaSteel(N){ask(N.tag,'鋼鐵條約','條約要求義大利在德國開
   [['全面履約',()=>{FX.ws(N,.1);N.pp=(N.pp||0)+100;log('鋼鐵條約:義大利承諾與德國並肩作戰。','big')}],
    ['卡瓦列羅備忘錄',()=>{addSpirit(N,'ita_gaid');log('鋼鐵條約:德國同意在義大利參戰前提供物資。','big')}]],0)}
 // 蛙人突襲:地中海裡、交戰中的敵國艦隊
-const itaFrogFleets=(N,t)=>S.fleets.filter(f=>f.tag===t&&MED_SEAS.has(f.z)&&(f.ships.bb||f.ships.cv||f.ships.ca||f.ships.cl));
+const itaFrogFleets=(N,t)=>medFleetsOf(t);
 const itaFrogTargets=N=>N.war.filter(t=>itaFrogFleets(N,t).length);
 
 // ---------- 決議 ----------

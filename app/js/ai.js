@@ -311,7 +311,7 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
       if(d+1>lim-1)continue;if(d<sd||(d===sd&&PV[i]>PV[sp])){sd=d;sp=i}}
     if(sp>=0){let n=0;const far=src.filter(u=>u.p!==sp&&!(u._stg>S.day)).sort((a,b)=>km(a.p,sp)-km(b.p,sp));
       for(const u of far){if(n>=8)break;if(orderSea(u,sp)===true){u._stg=S.day+120;n++}}
-      if(n){N._stgT=S.day+60;if(S.player&&tag!==S.player&&atWar(S.player,tag)&&intelOn(S.player,tag))log(`情報:${nm(tag)}正在${pname(sp)}集結部隊,可能準備渡海登陸。`,'warn')}}}
+      if(n){N._stgT=S.day+60;if(S.player&&tag!==S.player&&atWar(S.player,tag)&&(intelOn(S.player,tag)||N_(S.player).ultra===tag))log(`情報:${nm(tag)}正在${pname(sp)}集結部隊,可能準備渡海登陸。`,'warn')}}}
   // 派主力艦隊:打得贏就先清航線上最危險的海域,否則去最想登陸的目標附近建立制海權
   const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)return;
   if(blocked&&!convoyOld()&&f.z!==blocked.z&&navStr(f)>seaEnemyAt(tag,blocked.z)*1.3){orderFleet(f,blocked.z);N._invT=S.day+12;return}

@@ -259,6 +259,8 @@ function seaThreat(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z==
   return en>mine?(mine>0?en/mine:Infinity):0}
 // 地中海海域(義大利國策「地中海主場」「魚雷轟炸」);不含黑海、馬爾馬拉海、紅海
 const MED_SEAS=new Set([1341,1352,1491,1451,1434,1336,1416,1430,1399,1528,1333,1400,1421,1429,1450,1355]);
+// 停在地中海、有主力艦或巡洋艦的艦隊(蛙人突襲、塔蘭托空襲)
+const medFleetsOf=t=>S.fleets.filter(f=>f.tag===t&&MED_SEAS.has(f.z)&&(f.ships.bb||f.ships.cv||f.ships.ca||f.ships.cl));
 function medW(f){return S.exp&&MED_SEAS.has(f.z)?1+(mods(N_(f.tag)||{done:[]}).medNav||0):1}
 function seaEnemyAt(tag,z){let en=0;for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*(.5+(m.subW||0)))*w*medW(f)}return en}
 function routeThreat(tag,route){let r=0;for(const z of route||[]){const v=seaThreat(tag,z);if(v>r)r=v}return r}
@@ -560,9 +562,9 @@ function computeSupply(){S.sup={};for(const N of Object.values(S.nations)){if(!N
 // 測試版:補給距離的戰力修正。離補給中心 3 格內不受影響,之後每格 −6%,最低 ×0.6(斷補給另外計算)
 function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const d=s[u.p]-1;return Math.max(.6,1-.06*Math.max(0,d-3))}
 function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)continue;let ss=0;const zones=new Set();S.prov.forEach((q,i)=>{if(q.c===N.tag)for(const z of P[i].s)zones.add(z)});
-  for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag)){const fm=mods(N_(f.tag));ss+=f.ships.ss*fm.sub*(1+(S.exp?fm.raidMul||0:0))}/* 國策「通商破壞」 */
+  for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag)){const fm=mods(N_(f.tag));ss+=f.ships.ss*fm.sub*(1+(S.exp?fm.raidMul||0:0))*(N.ultra===f.tag?.9:1)}/* 國策「通商破壞」;英國「超級機密」 */
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
-  N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)}}
+  N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)*(S.exp?1-Math.min(.9,mods(N).raidDef||0):1)}}/* 國策「護航船團」 */
 function navalDay(){
   for(const f of S.fleets){if(!f.path.length)continue;f.prog+=1;if(f.prog>=(isSubFleet(f)?1.6:1.3)){f.z=f.path.shift();f.prog=0}}
   const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}

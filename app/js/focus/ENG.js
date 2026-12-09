@@ -11,6 +11,11 @@ Object.assign(SPIRITS,{
   eng_army_first:{n:'陸軍優先',d:'重建遠征陸軍,補足裝甲與訓練。',m:{trainSpd:.1,infAD:.05}},
   eng_stand:{n:'屹立不搖',d:'歐洲大陸淪陷後,英國孤軍奮戰,民心更加團結。',m:{ws:.1,stab:.05},
     end:N=>atWar('SOV','GER')||atWar('USA','GER'),endTxt:'蘇聯或美國與德國交戰'},
+  eng_time:{n:'爭取時間',d:'以讓步換取備戰的時間。',m:{cons:.1},end:N=>atWar(N.tag,'GER'),endTxt:'與德國開戰'},
+  eng_radar:{n:'本土預警',d:'雷達鏈提早發現來襲的轟炸機,工廠來得及疏散與防護。',m:{bombRed:.25}},
+  eng_dowding:{n:'道丁系統',d:'雷達、觀測哨與管制中心整合,戰鬥機能在本土上空準確攔截。',m:{homeAir:.1}},
+  eng_convoy:{n:'護航船團',d:'商船集結成船團,由護航艦保護橫越大西洋。',m:{raidDef:.2}},
+  eng_amph:{n:'兩棲作戰',d:'人工港與登陸艇讓大規模的兩棲登陸成為可能。',m:{invAtk:.15}},
   eng_oil:{n:'波斯石油',d:'擴大英伊石油公司的開採。',m:{add_oil:4}},
   eng_pref:{n:'帝國特惠制',d:'從帝國屬地優先取得橡膠與礦產。',m:{add_rubber:3,add_steel:2}},
 });
@@ -27,7 +32,7 @@ function engFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;for(const i
 FOCUS2.ENG=()=>[
   // 政治
   {id:'e_white',n:'防務白皮書',branch:'pol',tier:'s',x:2,y:0,ai:1,d:'十年規則廢止後,政府公布重整軍備的計畫。',fx:[['build','mil',1],['pp',50]]},
-  {id:'e_appease',n:'綏靖政策',branch:'pol',tier:'m',x:1,y:1,req:['e_white'],excl:['e_early'],ai:3,d:'以讓步換取和平,避免再一次大戰。',fx:[['stab',.05],['pp',50]]},
+  {id:'e_appease',n:'綏靖政策',branch:'pol',tier:'m',x:1,y:1,req:['e_white'],excl:['e_early'],ai:3,d:'以讓步換取和平,避免再一次大戰。',fx:[['stab',.05],['pp',50],['spirit','eng_time']]},
   {id:'e_early',n:'提早對抗',branch:'pol',tier:'m',x:3,y:1,req:['e_white'],excl:['e_appease'],hist:false,d:'不再姑息,邱吉爾提早出任首相。',
     fx:[['fn','邱吉爾提早出任首相,戰爭支持 +15%;移除「綏靖政策」',N=>{FX.lead(N,'邱吉爾','堅持到底');FX.ws(N,.15);removeSpirit(N,'eng_appease','國策')}],['spirit','eng_earlycost']]},
   {id:'e_czech',n:'保證捷克',branch:'pol',tier:'m',x:3,y:2,req:['e_early'],hist:false,d:'在慕尼黑會議之前就表態保證捷克斯洛伐克,德國無法再用談判取得蘇台德(與綏靖路線不相容;歷史上英國是先綏靖,慕尼黑會議後才口頭保證剩下的捷克,半年後德國就佔領了布拉格)。',fx:[['guar','CZE'],['fn','德國無法用慕尼黑會議取得蘇台德',N=>{N.altEarly=1}]]},
@@ -47,20 +52,20 @@ FOCUS2.ENG=()=>[
   {id:'e_pref',n:'帝國特惠制',branch:'ind',tier:'m',x:5,y:2,req:['e_ind'],ai:11,d:'從帝國屬地優先取得原料。',fx:[['spirit','eng_pref']]},
   {id:'e_arsenal',n:'戰時生產部',branch:'ind',tier:'l',x:6,y:2,req:['e_ind'],avail:CND.atWar(),ai:15,d:'把全國工業轉為戰時生產。',fx:[['build','mil',3]]},
   {id:'e_tizard',n:'蒂澤德科研代表團',branch:'ind',tier:'s',x:5,y:3,avail:E_YEAR(1940),ai:16,d:'把英國的科技成果交給美國,換取工業支援。',fx:[['slot']]},
-  {id:'e_ultra',n:'超級機密',branch:'ind',tier:'m',x:5,y:4,req:['e_tizard'],ai:17,d:'布萊切利園破解敵方密碼。',fx:[['tech','crypto'],['fn','特工 +1',N=>FX.spy(N)]]},
+  {id:'e_ultra',n:'超級機密',branch:'ind',tier:'m',x:5,y:4,req:['e_tizard'],ai:17,d:'布萊切利園破解敵方密碼。',fx:[['tech','crypto'],['fn','特工 +1',N=>FX.spy(N)],['fn','破譯 Enigma:看得到德國集結登陸部隊;對德國的情報行動成功率 +20%;德國潛艇的通商破壞 −10%',N=>{N.ultra='GER'}]]},
   // 軍事:先選主力
   {id:'e_air',n:'空軍優先',branch:'mil',tier:'m',x:8,y:0,excl:['e_navy','e_army'],ai:5,d:'優先擴張戰鬥機部隊與雷達預警。',fx:[['spirit','eng_air_first'],['main','air']]},
   {id:'e_navy',n:'海軍優先',branch:'mil',tier:'m',x:10,y:0,excl:['e_air','e_army'],hist:false,d:'優先擴大艦隊與護航。',fx:[['spirit','eng_navy_first'],['build','dock',2],['ships',{dd:4}],['main','navy']]},
   {id:'e_army',n:'陸軍優先',branch:'mil',tier:'m',x:12,y:0,excl:['e_air','e_navy'],hist:false,d:'優先重建遠征陸軍。',fx:[['spirit','eng_army_first'],['main','army']]},
-  {id:'e_radar',n:'本土雷達網',branch:'mil',line:'air',tier:'m',x:7,y:1,reqAny:['e_air','e_navy','e_army'],ai:6,d:'沿海岸建立預警雷達鏈。',fx:[['tech','gci'],['rboost','air',.5]]},
-  {id:'e_fighter',n:'戰鬥機司令部',branch:'mil',line:'air',tier:'m',x:8,y:1,reqAny:['e_air','e_navy','e_army'],ai:7,d:'擴編戰鬥機部隊。',fx:[['stock','ftr',200]]},
+  {id:'e_radar',n:'本土雷達網',branch:'mil',line:'air',tier:'m',x:7,y:1,reqAny:['e_air','e_navy','e_army'],ai:6,d:'沿海岸建立預警雷達鏈。',fx:[['tech','gci'],['rboost','air',.5],['spirit','eng_radar']]},
+  {id:'e_fighter',n:'戰鬥機司令部',branch:'mil',line:'air',tier:'m',x:8,y:1,reqAny:['e_air','e_navy','e_army'],ai:7,d:'擴編戰鬥機部隊。',fx:[['stock','ftr',200],['spirit','eng_dowding']]},
   {id:'e_bomber',n:'轟炸機司令部',branch:'mil',line:'air',tier:'m',x:7,y:2,req:['e_radar'],ai:18,d:'發展戰略轟炸。',fx:[['stock','bmb',100],['tech','sb1']]},
   {id:'e_asw',n:'反潛戰',branch:'mil',line:'navy',tier:'m',x:10,y:1,reqAny:['e_air','e_navy','e_army'],ai:30,d:'發展聲納與反潛戰術。',fx:[['tech','asw1']]},
-  {id:'e_convoy',n:'護航體系',branch:'mil',line:'navy',tier:'m',x:10,y:2,req:['e_asw'],ai:31,d:'建立大西洋護航體系。',fx:[['tech','convoy'],['rboost','nav',.5]]},
-  {id:'e_faa',n:'艦隊航空隊',branch:'mil',line:'navy',tier:'m',x:10,y:3,req:['e_convoy'],ai:32,d:'發展航艦打擊。',fx:[['stock','nav',100],['tech','cvd1']]},
+  {id:'e_convoy',n:'護航體系',branch:'mil',line:'navy',tier:'m',x:10,y:2,req:['e_asw'],ai:31,d:'建立大西洋護航體系。',fx:[['tech','convoy'],['rboost','nav',.5],['spirit','eng_convoy']]},
+  {id:'e_faa',n:'艦隊航空隊',branch:'mil',line:'navy',tier:'m',x:10,y:3,req:['e_convoy'],ai:32,d:'發展航艦打擊。',fx:[['stock','nav',100],['tech','cvd1'],['decision','e_taranto','解鎖決議「塔蘭托空襲」']]},
   {id:'e_tank',n:'戰車研發',branch:'mil',line:'army',tier:'m',x:12,y:1,reqAny:['e_air','e_navy','e_army'],ai:33,d:'研發新式戰車。',fx:[['rboost','arm',.5],['tech','arm1b']]},
-  {id:'e_commando',n:'突擊隊',branch:'mil',line:'army',tier:'m',x:12,y:2,req:['e_tank'],ai:34,d:'組建特種部隊。',fx:[['tech','mtn1']]},
-  {id:'e_mulberry',n:'人工港',branch:'mil',line:'army',tier:'l',x:12,y:3,req:['e_commando'],avail:E_YEAR(1941),ai:35,d:'預製的人工港讓登陸部隊不必先佔領港口。',fx:[['tech','lnd1']]},
+  {id:'e_commando',n:'突擊隊',branch:'mil',line:'army',tier:'m',x:12,y:2,req:['e_tank'],ai:34,d:'組建特種部隊。',fx:[['tech','mtn1'],['decision','e_raid','解鎖決議「突擊隊襲擊」']]},
+  {id:'e_mulberry',n:'人工港',branch:'mil',line:'army',tier:'l',x:12,y:3,req:['e_commando'],avail:E_YEAR(1941),ai:35,d:'預製的人工港讓登陸部隊不必先佔領港口。',fx:[['tech','lnd1'],['spirit','eng_amph']]},
   // 外交 / 帝國
   {id:'e_empire',n:'帝國防務會議',branch:'dip',tier:'s',x:15,y:0,ai:3.5,d:'協調帝國各地的防務。',fx:[['stab',.05],['mp',100]]},
   {id:'e_dom',n:'自治領動員',branch:'dip',tier:'m',x:14,y:1,req:['e_empire'],ai:19,d:'動員加拿大、澳大利亞、紐西蘭與南非。',
@@ -72,8 +77,22 @@ FOCUS2.ENG=()=>[
     fx:[['fn','亞歷山大港與周邊省份要塞 +1',N=>engFortAt(N,'亞歷山大港',1)]]},
 ];
 
+// 突擊隊襲擊:敵國沿海省份中,造船廠最多(沒有就找工廠)的一個
+function engRaidSpot(t){let best=-1,bv=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==t||!P[i].s||!P[i].s.length)continue;const v=(q.dock||0)*3+(q.mil||0)*2+(q.civ||0);if(v>bv){bv=v;best=i}}return best}
+const engRaidTargets=N=>N.war.filter(t=>alive(t)&&engRaidSpot(t)>=0);
+
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
+  e_raid:{n:t=>`突擊隊襲擊:${nm(t)}`,d:'突擊隊從海上潛入敵國沿海,破壞港口或工廠。',cat:'war',cost:30,cd:180,
+    targets:N=>engRaidTargets(N),
+    fx:t=>[['fn',`破壞${nm(t)}一個沿海省份的造船廠或工廠 1 座`,N=>{const i=engRaidSpot(t);if(i<0)return;const q=S.prov[i];const k=q.dock>0?'dock':q.mil>0?'mil':'civ';q[k]--;
+      const W={dock:'造船廠',mil:'軍工廠',civ:'民用工廠'}[k];if(N.tag===S.player||t===S.player)log(`突擊隊襲擊:${pname(i)}的${W}被破壞。`,t===S.player?'bad':'good')}]],
+    ai:(N,t)=>(N.pp||0)>50},
+  e_taranto:{n:t=>`塔蘭托空襲:${nm(t)}`,d:'艦載魚雷轟炸機夜襲停在港內的敵方艦隊(約兩艘戰艦的損傷)。',cat:'war',cost:40,once:true,
+    targets:N=>N.war.filter(t=>medFleetsOf(t).length),
+    fx:t=>[['fn',`對${nm(t)}在地中海的艦隊造成約兩艘戰艦的損傷`,N=>{const fs=medFleetsOf(t);if(!fs.length)return;const g=fs.sort((a,b)=>fleetHP(b)-fleetHP(a))[0];applyNavDmg(g,SHIPS.bb.hp*2,N.tag);
+      if(N.tag===S.player||t===S.player)log(`塔蘭托空襲:${nm(t)}停在${SEA(g.z).name}的艦隊遭到夜襲。`,t===S.player?'bad':'good')}]],
+    ai:(N,t)=>(N.pp||0)>50},
   e_levy:{n:'帝國徵兵',d:'向自治領與印度徵召新兵。',cat:'war',cost:40,cd:90,
     fx:[['mp',80],['fn','自治領穩定度 −2%',N=>{for(const t of['CAN','AST','NZL','SAF','RAJ'])if(alive(t))FX.stab(N_(t),-.02)}]],
     ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<N.mpm*4},
