@@ -36,7 +36,7 @@ const SPY_OPS={
   sabot:{n:'破壞工業',d:'摧毀目標 1 座軍工廠或民用工廠',days:75,base:.55,hostile:1},
   resist:{n:'支援抵抗運動',d:'該國佔領區的抵抗程度 +25%',days:40,base:.7,hostile:1},
   steal:{n:'竊取科技',d:'獲得一項對方已完成、你還沒有的科技',days:60,base:.5},
-  coup:{n:'策動政變',d:'目標穩定度低於 40% 時,扶植與你意識形態相同的政府',days:90,base:.45,hostile:1},
+  coup:{n:'策動政變',d:'目標穩定度低於 40% 時,扶植與你意識形態相同的政府。小國會加入你的陣營;大國只會退出戰爭、離開原陣營,成為中立',days:90,base:.45,hostile:1},
 };
 function spyOf(N){N.spy=N.spy||{ag:0,ops:[],ci:0};return N.spy}
 function spyFree(N){const s=spyOf(N);return s.ag-s.ops.length}
@@ -61,8 +61,10 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.op
     else if(o.k==='resist'){const R=resArr();S.prov.forEach((q,i)=>{if(i<NL&&q.c===o.t&&occupiedForeign(i))R[i]=Math.min(1,R[i]+.25)});if(me)logI(`${nm(o.t)}佔領區的抵抗運動獲得了我們的武器與資金。`,'good');if(them)logI(`敵方特工在我們的佔領區煽動抵抗。`,'bad')}
     else if(o.k==='steal'){const c=T.done.filter(x=>!has(N,x)&&TECH[x]).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)logI(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them)logI(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。`,'bad')}}
     else if(o.k==='coup'){if((T.stab||0)>=.5)continue;if(T.war.includes(N.tag))makePeace(N.tag,o.t);leaveFaction(o.t);T.ideo=N.ideo;T.leader='臨時政府';T.ltr=null;T.stab=.45;T.over=null;
-      if(N.fac&&S.fac[N.fac])joinFaction(o.t,N.fac);for(const e of T.war.slice()){if(allied(o.t,e))makePeace(o.t,e)}refreshAll();
-      logI(`${nm(o.t)}發生政變!新政府倒向${nm(N.tag)}。`,'big')}}}
+      /* 大國:新政府求和、退出所有戰爭,成為中立(不加入任何陣營);小國:加入策動國的陣營(所有國家同一規則) */
+      if(T.major){for(const e of T.war.slice())makePeace(o.t,e);refreshAll();logI(`${nm(o.t)}發生政變!新政府退出戰爭、離開原陣營,成為中立國。`,'big')}
+      else{if(N.fac&&S.fac[N.fac])joinFaction(o.t,N.fac);for(const e of T.war.slice()){if(allied(o.t,e))makePeace(o.t,e)}refreshAll();
+      logI(`${nm(o.t)}發生政變!新政府倒向${nm(N.tag)}。`,'big')}}}}
 function aiSpy(N){if(!N.major)return;const s=spyOf(N);const want=N.war.length?2:1;
   if(s.ag<want&&(N.pp||0)>SPY_COST+120)recruitSpy(N);if(s.ci<1&&N.war.length&&(N.pp||0)>CI_COST+150)upgradeCI(N);
   if(spyFree(N)<1)return;const ens=N.war.filter(alive).sort((a,b)=>N_(b).cMil-N_(a).cMil);
