@@ -702,7 +702,7 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   const scope=A.obj!=null?`<p class="small mut" style="margin:4px 0">進攻目標是${esc(pname(A.obj))}:集團軍會從前線上離目標最近的省份一路往目標推進,不一定直接打目標本身。</p>`:'';
   // 等待中:有進攻目標但這幾天沒有出手(勝算不足或部隊還沒到前線)
   const W=A._why&&S.day-A._why.d<5?A._why:null;let ws='';
-  if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">${armyWhyTxt(W.best)}</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。</p>`;
+  if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">${armyWhyTxt(W.best)}${A._w0!=null&&S.day-A._w0>=30?`<br>已經等待 ${S.day-A._w0} 天。`:''}</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。</p>`;
   {const mu=armyUnits(N,A).filter(u=>u.man&&(u.path.length||u.att!=null));if(mu.length){const g={};for(const u of mu){const d=u.att!=null?u.att:u.path[u.path.length-1];g[d]=(g[d]||0)+1}
     ws+=`<p class="small" style="color:#9fc3e0;margin:4px 0">手動移動中:${Object.entries(g).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([d,n])=>`${n} 個師前往${esc(pname(+d))}`).join('、')}${Object.keys(g).length>3?'等':''}。抵達前集團軍不會指揮它們;要交還,選取後按「交還集團軍」。</p>`}}
   {const mi=armyUnits(N,A).filter(u=>u.man&&!u.path.length&&u.att==null);if(mi.length){const w=[...new Set(mi.map(u=>pname(u.p)))].slice(0,3).join('、');
