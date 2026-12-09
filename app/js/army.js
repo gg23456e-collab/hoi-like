@@ -50,6 +50,11 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   {const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;const hit=new Set();
     for(const u of us)if(u.att!=null&&!u.man&&br[u.att]!=null&&br[u.att]<.35){hit.add(u.att);u.att=null;u.path=[]}
     A._stop=A._stop||{};A._stopR=A._stopR||{};for(const e of hit){A._stop[e]=S.day;A._stopR[e]=+br[e].toFixed(2);if(tag===S.player)log(`${A.n}在${pname(e)}的進攻受挫(戰力比 ${br[e].toFixed(2)}),已停止進攻、原地休整;20 天內不再進攻這個省份。`,'warn')}}
+  // 進攻結束卻沒有攻下(部隊組織度耗盡退出、被擊退):20 天內不再打同一省,免得休整完又用同樣的兵力重打
+  {A._atk=A._atk||{};const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;
+    for(const k of Object.keys(A._atk)){const e=+k;if(br[e]!=null)A._atk[k].r=br[e];if(friendly(tag,e)||!atWar(tag,S.prov[e].c)){delete A._atk[k];continue}
+      if(us.some(u=>u.att===e||u.path[0]===e))continue;const r=A._atk[k].r;delete A._atk[k];if(r==null)continue;/* 還沒開打就取消(例如目標換了):不算受挫 */
+      A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);if(tag===S.player)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);if(!F.length)return;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));F=F.slice(0,Math.max(3,Math.ceil(us.length/4)))}
@@ -85,8 +90,11 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     // 戰力比也算進:已經在打這一省的我方師,以及這個集團軍裡下一步就抵達旁邊省份的師(組織度足夠),避免援軍陸續到時一個一個不敢打
     const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e))||(u.army===A.id&&!u.man&&u.path.length===1&&NB[u.path[0]].includes(e)&&u.org>.55&&u.str>.4)));
-    const ds=widthPow(D,e,false,cap);const ap=widthPow(us2.concat(help),e,true,cap*1.5)*zoneMod(tag,e,1);
-    const dz=ds*zoneMod(S.prov[e].c,e,1);if(!D.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r)best={e,r,n:us2.length}}}
+    // 和實際戰鬥同一套寬度:從幾個方向進攻決定可上場的師數(1 個方向 1 倍、2 個方向 1.5 倍、3 個以上 2 倍);正在走進目標省份的敵軍也算進守方
+    const inc=[];for(const q of NB[e])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===e)inc.push(d);
+    const all=us2.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
+    const ds=widthPow(D.concat(inc),e,false,cap);const ap=widthPow(all,e,true,wA)*zoneMod(tag,e,1);
+    const dz=ds*zoneMod(S.prov[e].c,e,1);if(!D.length&&!inc.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day}}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r)best={e,r,n:us2.length}}}
   /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 // 下令前的勝算預估:和 battles() 同一套算法(戰場寬度、多方向加成、空優),但不改變任何狀態。
