@@ -486,7 +486,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
     h+=`<h2>裝備流向</h2><p class="small mut">最近 ${F.d} 天:生產多少、補充現有師團用掉多少、訓練新師團用掉多少。每天先替訓練中的師團付裝備,再補充戰損的師團;庫存不夠時,補充會先停,師團就一直維持缺額。</p>
     <div class="row small mut"><span class="grow">裝備</span><span class="num" style="width:56px">生產</span><span class="num" style="width:56px">補充</span><span class="num" style="width:56px">訓練</span></div>`+
     ks.map(k=>`<div class="row small"><span class="grow">${EQ[k].n}</span><span class="num" style="width:56px">${f(F.pr[k])}</span><span class="num" style="width:56px">${f(F.re[k])}</span><span class="num" style="width:56px">${f(F.tr[k])}</span></div>`).join('')}}
-  h+=`<h2>造船廠</h2><p class="small mut">共 ${N.cDock} 座造船廠,每艘船最多使用 10 座。</p>`;
+  h+=`<h2 id="yard">造船廠</h2><p class="small mut">共 ${N.cDock} 座造船廠,每艘船最多使用 10 座。</p>`;
   N.ships.forEach((s,i)=>{h+=`<div class="row"><span class="grow"><b>${SHIPS[s.t].n}</b><div class="small mut">${Math.round(s.prog)} / ${SHIPS[s.t].cost}</div></span>${bar(s.prog/SHIPS[s.t].cost)}<label class="small"><input type="checkbox" data-act="rep" data-i="${i}" ${s.rep?'checked':''}> 重複</label><button class="sm" data-act="sd" data-i="${i}" data-v="-1">−</button><span class="num" style="width:1.6em">${s.d}</span><button class="sm" data-act="sd" data-i="${i}" data-v="1">+</button><button class="sm ghost" data-act="sdel" data-i="${i}" aria-label="移除">✕</button></div>`});
   const sc=SHIP_KEYS.filter(k=>has(N,SHIPS[k].tech));
   h+=N.cDock?`<div class="btns">${sc.map(k=>`<button class="sm" data-act="addship" data-k="${k}">+ ${SHIPS[k].n}</button>`).join('')}</div><div class="btns"><button class="sm" data-act="autoship" title="把閒置的造船廠排滿驅逐艦、潛艇、巡洋艦(勾選重複);戰艦與航艦請自行安排">自動分配</button></div>`:'<p class="mut small">沒有造船廠。可以在「建造」分頁的沿海省份建造。</p>';
@@ -641,7 +641,7 @@ const TPL_PRESETS=[
   {id:'p_mech',n:'機械化師',b:{mech:6,arm:2},d:'快速又有一定的裝甲',tech:'mech1'},
 ];
 function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.player);
-  let h=`<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
+  let h=`${N.cDock>0?(()=>{const used=N.ships.reduce((a,x)=>a+Math.min(10,x.d||5),0),idle=Math.max(0,N.cDock-used);return `<div class="row"><span class="grow small mut">造船廠 ${N.cDock} 座,建造中 ${N.ships.length} 艘${idle?`,<span style="color:#e8c07a">閒置 ${idle} 座</span>`:''}</span><button class="sm" data-act="gotoyard">造船廠排程</button></div>`})():''}<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
   {const Ls=[...launchZones(N)];if(Ls.length){const cur=N.rally!=null&&Ls.includes(N.rally)?N.rally:null;const LZ=launchZone(N);
     h+=`<div class="row"><span class="grow"><b>新艦下水海域</b><div class="small mut">新造的船在這裡下水、加入艦隊。預定海域的敵方艦隊比我方強時,會自動改到最近的安全本國海域。${LZ.z!=null?`目前:${esc(SEA(LZ.z).name)}${LZ.moved!=null?`(${esc(SEA(LZ.moved).name)}危險,已改道)`:LZ.danger?'(危險,附近沒有安全海域)':''}`:''}</div></span>
     <select data-rally="1" style="background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><option value=""${cur==null?' selected':''}>母港${N.homeZone!=null?'('+esc(SEA(N.homeZone).name)+')':''}</option>${Ls.map(z=>{const c=seaControl(N.tag,z);return `<option value="${z}"${cur===z?' selected':''}>${esc(SEA(z).name)}${c.en>c.mine?'(危險)':''}</option>`}).join('')}</select></div>`}}
@@ -755,6 +755,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'akeep':{const A=(N.armies||[]).find(a=>a.id===+k);if(A){A.keep=v;toast(v?`${A.n}進攻時,每個出發省份至少留守 ${v} 個師。`:`${A.n}進攻時不留守,所有相鄰的師都可以參加進攻。`,'good');renderPane(true)}break}
     case'selnogar':UI.units=UI.units.filter(u=>!u.gar);UI.dirty=true;renderSel();break;
     case'selown':UI.units=UI.units.filter(u=>k==='n'?!u.gar&&(u.army==null||!(N.armies||[]).some(a=>a.id===u.army)):!u.gar&&'a'+u.army===k);UI.dirty=true;renderSel();break;
+    case'gotoyard':openTab('prod');setTimeout(()=>{const y=document.getElementById('yard'),pn=$('pane');if(y)pn.scrollTop+=y.getBoundingClientRect().top-pn.getBoundingClientRect().top-8},60);return;
     case'logmore':UI.logN=(UI.logN||40)+100;break;
     case'seltpl':UI.units=UI.units.filter(u=>UT(u).n===k);UI.dirty=true;renderSel();break;
     case'unman':for(const u of UI.units)if(u.tag===S.player){u.man=false;u.manK=null}toast('這些師團已交還集團軍指揮。','good');renderSel();break;
