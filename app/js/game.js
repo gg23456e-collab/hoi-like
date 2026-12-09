@@ -193,7 +193,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11;
     if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player)log(`${BUILD[c.b].n}已在${pname(c.p)}完工。`,'good');}else c.done=true;refreshAll()}}
-  N.cons=N.cons.filter(c=>!c.done);
+  N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const p=consSpot(N,c.b,c.p);if(p<0){if(N.tag===S.player)log(`${BUILD[c.b].n}的重複建造已停止:沒有可以再建的省份。`,'warn');return[]}return[{b:c.b,p,prog:0,f:0,rep:true}]});
   // 訓練
   for(const t of N.train){
     if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;pay(N,tp,1,'tr');t.paid=true}else continue}
@@ -629,6 +629,9 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   for(const N of Object.values(S.nations))if(N.alive&&N.ai)autoLines(N);
 }
 // 附庸國跟隨宗主國的戰爭
+// 重複建造:找下一個可建的省份(優先原地,其次依省份價值;要塞只建在邊境)
+function consSpot(N,b,pref){const t=N.tag;const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===t&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa'&&!c.done).length<5;if(b==='fort')return x.c===t&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort'&&!c.done).length<3;return x.c===t&&x.o===t&&x.civ+x.mil+x.dock+N.cons.filter(c=>c.p===q&&!c.done&&c.b!=='fort'&&c.b!=='aa').length<x.sl&&(b!=='dock'||P[q].s.length)};
+  if(pref!=null&&pref>=0&&ok(pref))return pref;let best=-1;for(let i=0;i<NL;i++){if(!ok(i))continue;if(b==='fort'?!NB[i].some(q=>!friendly(t,q)):hostileAdj(t,i))continue;if(best<0||PV[i]>PV[best])best=i}return best}
 function syncSubjects(){for(let k=0;k<2;k++)for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;const O=S.nations[X.over];if(!O||!O.alive){X.over=null;continue}
   for(const e of O.war)if(!atWar(X.tag,e)&&!allied(X.tag,e)&&alive(e)&&e!==X.tag){X.war.push(e);N_(e).war.push(X.tag)}}}
 function makePeace(a,b){const A=N_(a),B=N_(b);A.war=A.war.filter(x=>x!==b);B.war=B.war.filter(x=>x!==a);

@@ -520,7 +520,7 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
   h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
-  N.cons.forEach((c,i)=>{const rate=(c.f||0)*mods(N).cons*.11;const left=rate?Math.ceil((BUILD[c.b].cost-c.prog)/rate):'—';h+=`<div class="row"><span class="grow"><b>${BUILD[c.b].n}</b><div class="small mut">${esc(pname(c.p))}${c.want!=null?`<span style="color:#e0c070">(原本選${esc(pname(c.want))},無法建造而改建在此)</span>`:''} · ${c.f||0} 座工廠 · 約 ${left} 天</div></span>${bar(c.prog/BUILD[c.b].cost)}<button class="sm ghost" data-act="cup" data-i="${i}" aria-label="往前移" title="往前移" ${i?'':'disabled'}>▲</button><button class="sm ghost" data-act="cdn" data-i="${i}" aria-label="往後移" title="往後移" ${i<N.cons.length-1?'':'disabled'}>▼</button><button class="sm ghost" data-act="cdel" data-i="${i}" aria-label="取消">✕</button></div>`});
+  N.cons.forEach((c,i)=>{const rate=(c.f||0)*mods(N).cons*.11;const left=rate?Math.ceil((BUILD[c.b].cost-c.prog)/rate):'—';h+=`<div class="row"><span class="grow"><b>${BUILD[c.b].n}</b><div class="small mut">${esc(pname(c.p))}${c.want!=null?`<span style="color:#e0c070">(原本選${esc(pname(c.want))},無法建造而改建在此)</span>`:''} · ${c.f||0} 座工廠 · 約 ${left} 天</div></span>${bar(c.prog/BUILD[c.b].cost)}<label class="small" title="完工後自動再排一座同樣的建築(原地蓋滿就換到其他省份)"><input type="checkbox" data-act="crep" data-i="${i}" ${c.rep?'checked':''}> 重複</label><button class="sm ghost" data-act="cup" data-i="${i}" aria-label="往前移" title="往前移" ${i?'':'disabled'}>▲</button><button class="sm ghost" data-act="cdn" data-i="${i}" aria-label="往後移" title="往後移" ${i<N.cons.length-1?'':'disabled'}>▼</button><button class="sm ghost" data-act="cdel" data-i="${i}" aria-label="取消">✕</button></div>`});
   return h}
 function slotsUsed(p){const q=S.prov[p];const N=N_(S.player);return q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===p&&c.b!=='fort'&&c.b!=='aa').length}
 function paneRes(){const N=N_(S.player);const m=mods(N);
@@ -703,7 +703,8 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'sdel':N.ships.splice(i,1);break;
     case'logf':UI.logF=k;break;
     case'dec':{const r=execDecision(N,k,b.dataset.t||null);if(r!==true)toast(r,'warn');break}
-    case'rep':{const s=N.ships[i];if(s)s.rep=b.checked;break}/* 勾選框:點擊當下記錄(之後面板會重繪) */
+    case'rep':{const s=N.ships[i];if(s)s.rep=b.checked;break}
+    case'crep':{const c=N.cons[i];if(c)c.rep=b.checked;break}/* 勾選框:點擊當下記錄(之後面板會重繪) */
     case'addship':N.ships.push({t:k,prog:0,d:Math.min(10,Math.max(1,N.cDock)),rep:false});break;
     case'build':playerBuild(k);break;
     case'cdel':N.cons.splice(i,1);break;
