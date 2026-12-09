@@ -505,16 +505,17 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     const pl=S.player;if(!pl)continue;const mineA=t.at===pl||allied(pl,t.at),mineD=t.dt===pl||allied(pl,t.dt);if(!mineA&&!mineD)continue;
     const days=S.day-t.d0;if(days<2)continue;
     const byId=new Map();for(const u of S.units)byId.set(u.id,u);
-    const loss=m=>{let l=0,k=0;for(const[id,s0]of m){const u=byId.get(id);if(!u){l+=s0;k++}else l+=Math.max(0,s0-u.str)}return{l,k}};
-    const la=loss(t.a),ld=loss(t.d);const c=S.prov[E].c;const left=!(S.at[E]||[]).some(d=>!d.sea&&atWar(t.at,d.tag));const won=c===t.at||allied(t.at,c)||left;
+    // 攻方的師不在目標省份裡:陣亡代表在自己所在的省份被包圍殲滅,另外列出地點,不算成這場進攻的戰損
+    const loss=(m,sep)=>{let l=0,k=0;const el={};for(const[id,s0]of m){const u=byId.get(id);if(!u){const w=S.deadAt&&S.deadAt[id];if(sep&&w&&w.p!==E){el[w.p]=(el[w.p]||0)+1;continue}l+=s0;k++}else l+=Math.max(0,s0-u.str)}return{l,k,el}};
+    const la=loss(t.a,true),ld=loss(t.d);const c=S.prov[E].c;const left=!(S.at[E]||[]).some(d=>!d.sea&&atWar(t.at,d.tag));const won=c===t.at||allied(t.at,c)||left;
     const alive=[...t.a.keys()].map(id=>byId.get(id)).filter(Boolean);const orgA=alive.length?alive.reduce((s,u)=>s+u.org,0)/alive.length:0;
-    let why;if(won)why=left&&!(c===t.at||allied(t.at,c))?'守方撤退':'攻下';else if(!alive.length)why='攻方部隊全數被殲滅';else if(orgA<.15||t.orgA<.15)why='攻方組織耗盡';
+    let why;if(won)why=left&&!(c===t.at||allied(t.at,c))?'守方撤退':'攻下';else if(!alive.length)why=Object.keys(la.el).length?`攻方部隊在${Object.keys(la.el).map(k=>pname(+k)).join('、')}被包圍殲滅`:'攻方部隊全數被殲滅';else if(Object.keys(la.el).length&&Object.values(la.el).reduce((a,b)=>a+b,0)>=alive.length)why=`攻方大部分部隊在${Object.keys(la.el).map(k=>pname(+k)).join('、')}被包圍殲滅`;else if(orgA<.15||t.orgA<.15)why='攻方組織耗盡';
     else if(t.nD>t.nD0)why='守方增援後,攻方停止進攻';else why='攻方停止進攻或被調走';
-    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,won,why,f:(t.f||[]).slice(0,4)};
+    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4)};
     S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
-  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。損失:攻方 ${r.la} 師、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${nm(r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${nm(r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。損失:攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
@@ -578,7 +579,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
     S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=dm.retreatEase?.25:0;p2Retreated(d)}
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d)){}
-  else{d.dead=true;p2UnitDead(d);S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;
+  else{d.dead=true;p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
 // 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
 function flushAnnih(){if(!S.annQ)return;for(const q of Object.values(S.annQ)){const tot=Object.values(q.n).reduce((a,b)=>a+b,0);const det=Object.entries(q.n).map(([k,v])=>v>1?`${k} ×${v}`:k).join('、');
