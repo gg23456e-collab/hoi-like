@@ -345,7 +345,7 @@ const EVENTS=[
      else if(!N_('CZE').ai)ask('CZE','慕尼黑協定','英法同意把蘇台德割讓給德國。你要接受嗎?',[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);
      else doIt()}],['放棄要求',()=>{}]],0)}},
  {id:'prague',d:[1939,3,15],cond:()=>alive('GER')&&alive('CZE')&&!atWar('GER','CZE')&&S.fired.munichOK,run(){
-   ask('GER','佔領捷克','德國可以佔領捷克斯洛伐克的剩餘部分。要行動嗎?',[['佔領',()=>{
+   ask('GER','佔領捷克',`德國可以佔領捷克斯洛伐克的剩餘部分。${Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'))?'\n後果:已有國家保證捷克獨立('+Object.values(S.nations).filter(n=>n.alive&&n.guar.includes('CZE')).map(n=>nm(n.tag)).join('、')+'),選擇佔領會直接對捷克宣戰,保證國會一起參戰。':'\n後果:捷克會收到最後通牒,屈服就整個併入德國;若選擇抵抗則會開戰。'}要行動嗎?`,[['佔領',()=>{
      const g=Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'));
      if(g)declareWar('GER','CZE');else ask('CZE','德國的最後通牒','德國要求接管捷克斯洛伐克剩餘領土。',[['屈服',()=>annex('GER','CZE','德國佔領了捷克斯洛伐克。')],['抵抗',()=>declareWar('GER','CZE')]],0)}],['暫不行動',()=>{}]],0)}},
  {id:'guarPOL',d:[1939,3,31],cond:()=>alive('POL'),run(){for(const t of['ENG','FRA'])if(alive(t)&&!N_(t).guar.includes('POL')&&!allied(t,'POL'))ask(t,'保證波蘭獨立','德國的擴張威脅到波蘭。要保證波蘭的獨立嗎?(德國若進攻波蘭,你會自動參戰)',[['提供保證',()=>{N_(t).guar.push('POL');log(`${nm(t)}保證波蘭的獨立。`,'big')}],['不要',()=>{}]],0)}},
@@ -366,9 +366,9 @@ const EVENTS=[
    if(!N_('FIN').ai)ask('FIN','莫斯科和約','蘇聯提議停戰,佔領區歸蘇聯。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);
    else if(!N_('SOV').ai)ask('SOV','莫斯科和約','芬蘭願意停戰,割讓目前佔領的地區。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);else go()}},
  {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR'),run(){
-   ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
+   ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
-   ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
+   ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰,並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
  {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&(atWar('GER','FRA')||atWar('GER','ENG')),run(){
    ask('ITA','義大利參戰','德國在西線節節勝利。義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
  {id:'grc',d:[1940,10,28],cond:()=>alive('ITA')&&alive('GRE')&&!atWar('ITA','GRE')&&N_('ITA').war.length>0,run(){

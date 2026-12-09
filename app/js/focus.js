@@ -372,7 +372,7 @@ function peaceConference(t,main,owned){if(!alive(main))return;if(t==='SPA'&&main
   if(main===S.player){
     const opts=[['吞併:保留各國佔領的領土',()=>{}],['建立傀儡政權:'+nm(t)+'的本土成為你的附庸',()=>{choose('puppet');refreshAll()}]];
     if(libs.length)opts.push([`解放 ${libs.map(nm).join('、')}`,()=>{choose('lib');refreshAll()}]);
-    if(typeof showEvent==='function')showEvent(main,'和平會議',`${nm(t)}已經投降。戰勝國將決定它的命運:目前領土由各佔領國暫管。`,opts);return}
+    if(typeof showEvent==='function')showEvent(main,'和平會議',`${nm(t)}已經投降。戰勝國將決定它的命運:目前領土由各佔領國暫管。\n・吞併:你佔領的省份留在你手上,但算佔領區,工廠只有部分產出,而且會出現抵抗運動。\n・傀儡政權:${nm(t)}的本土交還給它,它成為你的附庸、加入你的陣營、一起作戰;你不再直接管這些省份,也不用面對抵抗運動。${libs.length?'\n・解放:把被'+nm(t)+'佔有的國家('+libs.map(nm).join('、')+')重新建國。':''}`,opts);return}
   // AI 戰勝國
   if(M.ideo==='dem')choose(libs.length?'puppet+lib':'puppet');
   else if(M.ideo==='com')choose(libs.length?'puppet+lib':'puppet');

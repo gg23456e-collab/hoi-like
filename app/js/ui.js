@@ -474,7 +474,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   h+=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。聘用一位顧問需要 ${ADV_COST} 點,每個職位一人,換人不退點數。</p>`;
   const hired=advHired(N);
   for(const[r,rn]of Object.entries(ADV_ROLE)){const cur=hired.find(a=>a.role===r);const cand=advList(S.player).filter(a=>a.role===r&&(!cur||a.id!==cur.id));
-    h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?'disabled':''}>聘用</button></div>`).join('')}</span></div>`}}
+    h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?'disabled':''}>聘用</button>${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}</div>`).join('')}</span></div>`}}
   if(!S.exp&&S.player==='SOV'&&S.day<PURGE_END)h+=`<p class="small" style="color:#e8c27a">大清洗後遺症:1942 年 6 月前,紅軍攻擊 −30%、防禦 −15%。</p>`;
   h+='<h2>戰爭</h2>';
   if(!N.war.length)h+='<p class="mut">目前和平。到「外交」分頁可以製造戰爭藉口、結盟或保證他國獨立。</p>';
@@ -797,8 +797,11 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'justify':{const t=UI.dipSel;const T=N_(t);const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
       if(N.ideo==='dem'&&S.wt<40&&!ally){toast('民主國家需要世界緊張度達到 40% 以上(或目標正與盟友交戰)才能製造戰爭藉口。','warn');break}
       if(N.just){toast('已經有一個正在進行的戰爭藉口。','warn');break}
-      N.just={tgt:t,days:ally?7:(N.ideo==='dem'?60:30)};S.wt=Math.min(100,S.wt+2);toast(`開始對${nm(t)}製造戰爭藉口。`,'');break}
-    case'war':{const t=UI.dipSel;if(S.exp&&mods(N).noDeclare){toast('國家精神限制(例如孤立主義):目前不能主動宣戰。','warn');break}if((N.ws||0)<.25&&!N.war.length){toast('戰爭支持度不足 25%,民眾不支持開戰。','warn');break}declareWar(S.player,t);N.justDone=null;UI.dirty=true;break}
+      {const days=ally?7:(N.ideo==='dem'?60:30);askYes(`對${nm(t)}製造戰爭藉口?\n需要 ${days} 天,完成後才能宣戰\n世界緊張度立刻 +2%`,'開始','取消').then(ok=>{if(!ok)return;N.just={tgt:t,days};S.wt=Math.min(100,S.wt+2);toast(`開始對${nm(t)}製造戰爭藉口(${days} 天)。`,'');renderPane(true)})}break}
+    case'war':{const t=UI.dipSel;if(S.exp&&mods(N).noDeclare){toast('國家精神限制(例如孤立主義):目前不能主動宣戰。','warn');break}if((N.ws||0)<.25&&!N.war.length){toast('戰爭支持度不足 25%,民眾不支持開戰。','warn');break}// 宣戰是不可逆的大決定:先確認,並列出會跟著參戰的國家(防守方陣營、保證國)與世界緊張度變化
+      {const T=N_(t);const call=new Set();const fb=factionOf(t);if(fb)fb.m.forEach(x=>call.add(x));for(const X of Object.values(S.nations))if(X.alive&&X.guar.includes(t))call.add(X.tag);
+        const join=[...call].filter(x=>x!==t&&x!==S.player&&!allied(x,S.player)&&!hasNap(x,S.player)&&!atWar(x,S.player)&&alive(x));
+        askYes(`確定要向${nm(t)}宣戰嗎?\n${join.length?`以下國家會跟著對我國宣戰:${join.map(nm).join('、')}`:'沒有其他國家會因為陣營或保證跟著參戰'}\n世界緊張度 +${T.major?12:5}%${hasNap(S.player,t)?'\n會撕毀與對方的互不侵犯條約':''}`,'宣戰','取消').then(ok=>{if(!ok)return;declareWar(S.player,t);N.justDone=null;UI.dirty=true;renderPane(true)})}break}
     case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
@@ -987,6 +990,8 @@ function showChanges(){const m=$('modal');
 function planHint(A){let el=document.getElementById('planhint');if(!el){el=document.createElement('div');el.id='planhint';el.style.cssText='position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:8;max-width:calc(100% - 20px);background:#7a2a1a;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0008;pointer-events:none';($('mapwrap')||document.body).appendChild(el)}
   if(UI.planArmy==null){el.hidden=true;return}el.textContent=`設定${A?A.n:'集團軍'}的進攻目標:在地圖上右鍵點選敵方省份。按 Esc 取消。`;el.hidden=false}
 function showHelp(){showEvent(null,'操作說明','地圖:左鍵拖曳移動,滾輪縮放。部隊:點地圖上的師團標記選取(Shift 可加選,Shift+拖曳框選),右鍵點目標省份移動或進攻(下令後自動取消選取,按住 Shift 再右鍵可保留選取);相鄰省份有敵軍時會自動發動攻擊。選取後按「駐守」,師團會留在原地,不會被集團軍、前線或自動防禦調走(地圖上標「駐」)。一疊部隊太多時,選取後可以在下方「拆開」:只留某兵種、分成兩半或逐一挑選。地圖縮得很小時不顯示部隊標記。國策樹、科技樹:滾輪縮放、拖曳移動,再點一次進行中的項目可以取消(進度保留);開著這些視窗時時間暫停。陸軍頁的「自動防禦」會依威脅把集團軍分配到各條前線。點地圖上的交戰標記(圓形 ✕)可以查看戰鬥資訊:雙方兵力、組織、優勢與地形、要塞、空軍等因素。跨海:選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;敵方沿海省份需要先用艦隊取得附近海域的制海權才能登陸。艦隊:點選船艦圖示,右鍵點海域移動。經濟:生產分頁分配軍工廠,建造分頁用民用工廠蓋新工廠,研究分頁開啟科技樹。外交:製造戰爭藉口後才能宣戰,也可以結盟或保證他國獨立。空軍:在空軍分頁把飛機派到空域,戰鬥機爭奪制空權,近接支援機協助地面戰鬥,轟炸機轟炸工廠,海軍轟炸機攻擊艦隊;研究傘兵後,選取步兵師按「空降」再右鍵點目標。集團軍:陸軍分頁可以換將領與元帥、指派前線(和平時期可以沿接壤國家的邊境布防,開戰後自動轉為作戰前線)、設定進攻目標(按「設定進攻目標」後右鍵點地圖),集團軍會自動布防與推進。師團設計器:陸軍分頁可以自訂師團由哪些營組成。間諜:總覽分頁招募特工、提升反情報,外交分頁對選取的國家派遣特工(情報、破壞、竊取科技、支援抵抗、政變)。佔領區:佔領外國領土會產生抵抗運動,降低產出並可能起義,駐軍可以壓制;總覽分頁可以選擇佔領政策。國策:總覽分頁開啟國策樹,選擇國家的長期方針。志願軍:外交分頁可以向交戰中的國家派遣志願軍(例如西班牙內戰)。和平會議:你擊敗的國家投降時,可以選擇吞併、扶植傀儡或解放被佔領的民族。顧問:總覽分頁用政治點數聘用顧問。資源:生產分頁可以看資源供需並進口;缺資源會降低產量,缺石油會削弱裝甲與空軍。民心:戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。天氣:冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰,地圖可切換「天氣」模式查看。投降條件:'+(S.exp?'「投降進度」由失去的勝利點、首都失守、軍隊被殲滅的比例、穩定度過低四項加總,達到門檻(100 ×(1 + 抗戰意志))就投降;總覽頁可以看各項數字。':'首都失守且失去一半以上勝利點,或失去 80% 勝利點。')+'時間:空白鍵暫停,1–5 調整速度。',[['了解',()=>{}]])}
+// 還沒完成的前置國策名稱(多選一的寫成「A 或 B」)
+function focusMissing(N,f){const F=N.focus;return f[5].filter(r=>Array.isArray(r)?!r.some(x=>F.done.includes(x)):!F.done.includes(r)).map(r=>(Array.isArray(r)?r:[r]).map(x=>(focusById(N.tag,x)||[0,x])[1]).join(' 或 ')).join('、')}
 function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S.player);const F=N.focus=N.focus||{cur:null,prog:0,done:[]};
   // 欄位可以是半格(例如 0.5,放在兩欄中間):有半格時每欄拆成兩小格
   const sc=L.some(f=>f[3]%1)?2:1,cols=(Math.max(...L.map(f=>f[3]))+1)*sc,rows=Math.max(...L.map(f=>f[4]))+1;
@@ -1002,7 +1007,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
     const p2d=S.exp?p2FocusCard(N,f,fd,st):{tag:'',html:'',tip:''};
     const tier=o.tier?`<div style="margin-bottom:3px"><span class="tag"${p2d.tip?` title="${esc(p2d.tip)}"`:''}>${BRANCH_N[o.branch]?BRANCH_N[o.branch]+' · ':''}${TIER_N[o.tier]} ${p2d.tag||fd+' 天'}</span>${o.alt?' <span class="tag">非歷史</span>':''}</div>`:'';
     const sv=F.saved&&F.saved[f[0]]?`(已有進度 ${Math.floor(F.saved[f[0]])} 天)`:'';
-    const why=st==='done'?'已完成':st==='doing'?`進行中 ${Math.floor(F.prog)}/${fd} 天 · 再點一次可取消`:focusAvail(N,f)?(F.cur?'等待目前國策完成'+sv:`點擊開始 · ${fd} 天`+sv):(o.cond&&!o.cond()&&f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r))?'條件未達成':f[6].some(x=>F.done.includes(x)||F.cur===x)?'已選了互斥的國策':'需要前置國策');
+    const why=st==='done'?'已完成':st==='doing'?`進行中 ${Math.floor(F.prog)}/${fd} 天 · 再點一次可取消`:focusAvail(N,f)?(F.cur?'等待目前國策完成'+sv:`點擊開始 · ${fd} 天`+sv):(o.cond&&!o.cond()&&f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r))?'條件未達成':f[6].some(x=>F.done.includes(x)||F.cur===x)?'已選了互斥的國策':'需要前置:'+focusMissing(N,f));
     h+=`<button class="tech ${st}${o.alt?' alt':''}${o.branch?' br-'+o.branch:''}" data-f="${f[0]}" id="f_${f[0]}" title="${esc(o.flavor||'')}" style="grid-row:${f[4]+1};grid-column:${f[3]*sc+1} / span ${sc}">${tier}${o.alt&&!o.tier?'<span class="tag" style="float:right">非歷史</span>':''}<b>${esc(f[1])}</b>${o.flavor?`<span class="mut" style="display:block;font-style:italic">${esc(o.flavor)}</span>`:''}${esc(f[2])}${ex}${pre}${cnd}${pcH}${p2d.html}<br><span class="mut">${why}</span></button>`}
   const sc0=m.querySelector('.tscroll');const keep=sc0&&m.querySelector('#fg')?[sc0.scrollLeft,sc0.scrollTop]:null;
   h+='</div></div></div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;treeZoomInit(m,'focus',$('fg'));
@@ -1014,8 +1019,11 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
     if(treeDragged())return;const b=e.target.closest('[data-f]');if(!b)return;
     if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);askYes(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`).then(ok=>{if(ok){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus()}});return}
     if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}
-    const go=()=>{if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}};
-    const ff=focusById(S.player,b.dataset.f);const lost=ff&&focusAvail(N,ff)?focusLockOut(N,focusList(S.player),ff):[];
+    const ff=focusById(S.player,b.dataset.f);
+    // 鎖住的國策:說清楚為什麼不能開始(原本點了沒有任何反應)
+    if(ff&&!F.done.includes(ff[0])&&!focusAvail(N,ff)){const o2=focusOpt(ff);const mx=ff[6].filter(x=>F.done.includes(x)).map(x=>(focusById(S.player,x)||[0,x])[1]);
+      const need=focusMissing(N,ff);toast(`「${ff[1]}」還不能開始:`+(mx.length?`已選了互斥的「${mx.join('、')}」`:need?`需要先完成「${need}」`:o2.cond&&!o2.cond()?`條件未達成${o2.ct?'('+o2.ct+')':''}`:'條件未達成'),'warn');return}
+    const go=()=>{if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus()}};const lost=ff&&focusAvail(N,ff)?focusLockOut(N,focusList(S.player),ff):[];
     if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,以下 ${lost.length} 項國策將無法再選:\n${lost.map(x=>x[1]).join('、')}\n確定要開始嗎?`).then(ok=>{if(ok)go()});else go()}}
 
 // ---------- 戰爭報告 ----------

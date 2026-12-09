@@ -147,7 +147,7 @@ Object.assign(EVX,{
   weser:{trig:()=>Math.max(dw('GER','ENG'),dw('GER','FRA'))>=210,lapse:()=>!alive('NOR')},
   // 黃色方案:對法開戰滿 180 天。電腦操控的德國只在 4~9 月發動(避開冬季),並先在比利時邊境集結至少 30 天
   gelb:{trig:()=>{const w=dw('GER','FRA');if(w<180)return false;const G=N_('GER');if(!G||!G.ai)return true;const m=dateOf(S.day).m;if(m<4||m>9)return false;return gPlan('BEL',1,30)},lapse:()=>!alive('FRA'),run(){
-    ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t)}],['不要',()=>{}]],0)}},
+    ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t)}],['不要',()=>{}]],0)}},
   yugo:{early:[1940,10,1],trig:mo=>mo>=6||(alive('GRE')&&atWar('ITA','GRE')&&mo>=3)},
   tripartite:{early:[1940,6,1],trig:mo=>!alive('FRA')||mo>=6},
   // 電腦操控的德國:避開嚴冬,並等邊境集結到全軍四成(或準備滿 150 天)才發動
