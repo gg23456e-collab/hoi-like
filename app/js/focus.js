@@ -17,7 +17,7 @@ const FX={
   fort(N,nb,lv){S.prov.forEach((q,i)=>{if(q.c===N.tag&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))q.fort=Math.min(3,(q.fort||0)+lv)})},
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
   guar(N,t){if(alive(t)&&!N.guar.includes(t))N.guar.push(t)},
-  lend(N,t,v){if(alive(t))N_(t).lend+=v},
+  lend(N,t,v){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}N_(t).lend+=v},
   rb(N,line,mul){N.rboost=N.rboost||{};N.rboost[line]=mul||.5},
   lead(N,name,tr){N.leader=name;N.ltr=tr||null;N._m=null},
   ideo(N,i){N.ideo=i;N._m=null},
