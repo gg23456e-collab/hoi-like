@@ -339,7 +339,14 @@ function buildChrome(){
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
 function apLabel(){const on=UI.ap&&(UI.ap.focus||UI.ap.res);$('apb').textContent=on?'自動暫停:開':'自動暫停';$('apb').classList.toggle('ghost',!on)}
-function autoPauseHit(k,msg,modal,p){if(!UI.started||!UI.ap||!UI.ap[k])return;UI.pauseWhy={msg,p};UI._pb=null;if(S.player)renderTop();if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}if(!S.speed)return;setSpeed(0);toastQ(`自動暫停:${msg}`,'warn')}
+// 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
+const AP_PRI={navb:5,enc:5,home:5,city:4,war:4,inv:3,gen:2,focus:1,res:1};
+function autoPauseHit(k,msg,modal,p){if(!UI.started||!UI.ap||!UI.ap[k])return;const pr=AP_PRI[k]||1;
+  const L=UI.pauseList=(UI.pauseList||[]).filter(x=>x.msg!==msg);L.push({k,msg,p,pr});L.sort((a,b)=>b.pr-a.pr);UI.pauseWhy=L[0];UI._pb=null;if(S.player)renderTop();
+  if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}
+  // 已經有事件視窗開著:重要的暫停(海戰、包圍、失地)排到下一個視窗,不會被後面的事件蓋掉
+  if(pr>=4&&UI.evOpen&&!$('modal').hidden&&UI.evq){UI.evq.unshift({tag:null,title:'自動暫停',text:msg,opts:[['了解',()=>{}]],d0:S.day});evMore();return}
+  const was=S.speed;if(was)setSpeed(0);if(was||pr>=4)toastQ(`自動暫停:${msg}`,'warn')}
 window.autoPauseHit=autoPauseHit;
 // 遊戲內確認視窗(取代瀏覽器原生 confirm):回傳 Promise<boolean>;開著時遊戲暫停推進
 function askYes(msg,yes='確定',no='取消'){if(window.__autoYes)return Promise.resolve(true);return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
@@ -354,10 +361,10 @@ function setSpeed(s){if(S.over)return;S.speed=s;if(s)UI.lastSpd=s;for(const b of
 // 暫停提示:手動暫停,或開著視窗(國策、科技樹、事件)時時間也不走
 // 自動暫停時寫出原因(國策完成、研究完成、斷補給、城市失守…),有地點的附「定位」按鈕;恢復時間後清除
 function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen&&S&&S.speed;const key=!UI.started?'':!S.speed?'p':win?'w':'';
-  if(S&&S.speed)UI.pauseWhy=null;const W=key==='p'&&UI.pauseWhy;const k2=key+(W?'|'+W.msg:'');
+  if(S&&S.speed){UI.pauseWhy=null;UI.pauseList=null}const W=key==='p'&&UI.pauseWhy;const more=W&&UI.pauseList?UI.pauseList.length-1:0;const k2=key+(W?'|'+W.msg+'|'+more:'');
   if(k2===UI._pb)return;UI._pb=k2;pb.hidden=!key;
   if(key==='w'){pb.textContent='❚❚ 視窗開啟中,時間暫停';return}
-  pb.innerHTML=W?`❚❚ 自動暫停:${esc(W.msg)}${W.p!=null?' <button class="sm" data-pz="1" style="pointer-events:auto;margin-left:6px">定位</button>':''} · 空白鍵繼續`:'❚❚ 已暫停 · 空白鍵繼續';
+  pb.title=more?'這次暫停期間的其他通知:\n'+UI.pauseList.slice(1).map(x=>'・'+x.msg).join('\n'):'';pb.innerHTML=W?`❚❚ 自動暫停:${esc(W.msg)}${more?`<span class="small">(另有 ${more} 則,滑鼠移到這裡查看)</span>`:''}${W.p!=null?' <button class="sm" data-pz="1" style="pointer-events:auto;margin-left:6px">定位</button>':''} · 空白鍵繼續`:'❚❚ 已暫停 · 空白鍵繼續';
   const b=pb.querySelector('[data-pz]');if(b)b.onclick=e=>{e.stopPropagation();const p=W.p;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}}
 // 待辦提醒:常駐在地圖右上角,點一下開啟對應分頁
 // 訓練佇列卡住的原因:缺人力或缺哪些裝備
@@ -1047,9 +1054,11 @@ function startGame(t){newGame(t,{exp:!!UI.exp});UI.started=true;computeSupply();
 function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
 
 // ---------- 事件與彈窗 ----------
-window.showEvent=function(tag,title,text,opts){UI.evq.push({tag,title,text,opts,d0:S.day});if(!UI.evOpen)nextEvent()};
+// 事件視窗下方寫出還有幾則待處理(排隊中的視窗增加時即時更新)
+function evMore(){const e=$('evmore');if(!e)return;const q=UI.evq;e.textContent=q.length?`另有 ${q.length} 則待處理${q.some(x=>x.title==='自動暫停')?'(包含自動暫停通知)':''}`:'';e.hidden=!q.length}
+window.showEvent=function(tag,title,text,opts){UI.evq.push({tag,title,text,opts,d0:S.day});if(!UI.evOpen)nextEvent();else evMore()};
 function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpen=false;m.hidden=true;return}UI.evOpen=true;if(S.player)renderTop();/* 上方日期立刻更新,和事件日期一致 */
-  m.innerHTML=`<div class="card ev" role="dialog" aria-modal="true"><h2>${ev.tag?flagHTML(ev.tag,'big'):''}<span>${esc(ev.title)}</span></h2><p class="small mut">${dstr(ev.d0??S.day)}</p><p style="white-space:pre-line">${esc(ev.text)}</p><div class="btns">${ev.opts.map((o,i)=>`<button class="${i===0?'pri':''}" data-i="${i}">${esc(o[0])}</button>`).join('')}</div></div>`;
+  m.innerHTML=`<div class="card ev" role="dialog" aria-modal="true"><h2>${ev.tag?flagHTML(ev.tag,'big'):''}<span>${esc(ev.title)}</span></h2><p class="small mut">${dstr(ev.d0??S.day)}</p><p style="white-space:pre-line">${esc(ev.text)}</p><div class="btns">${ev.opts.map((o,i)=>`<button class="${i===0?'pri':''}" data-i="${i}">${esc(o[0])}</button>`).join('')}</div><p id="evmore" class="small mut" style="margin:8px 0 0"></p></div>`;evMore();
   m.hidden=false;m.onclick=e=>{const b=e.target.closest('[data-i]');if(!b)return;const o=ev.opts[+b.dataset.i];m.onclick=null;UI.evOpen=false;m.hidden=true;try{o[1]()}catch(err){console.error(err)}
     {const PN=S.player&&N_(S.player);const nw=PN?PN.war.filter(t=>alive(t)&&(S.warStart[[S.player,t].sort().join('-')]??-1)>=(ev.d0??S.day)):[];/* 事件出現當天起開始的戰爭(含別國對我宣戰的通知):關掉後維持暫停 */if(nw.length){if(S.speed)setSpeed(0);toast(`已與${nw.map(nm).join('、')}開戰,遊戲維持暫停。`,'warn')}}
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
