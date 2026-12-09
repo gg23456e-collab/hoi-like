@@ -74,6 +74,8 @@ function aiTrain(N){const war=N.war.length>0;const maxQ=war?6:3;let guard=0;if(a
     if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     N.train.push({t,days:tp.days,paid:false})}}
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
+// 登陸目標的防守兵力:目標本身加上陸路 R 格內的敵軍(上岸後很快會趕來增援);所有國家同一規則
+function enemyPowerNear(tag,t,R){const seen=new Set([t]);let q=[t],s=enemyPowerAt(tag,t);for(let d=1;d<=R;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);nq.push(y);s+=enemyPowerAt(tag,y)}q=nq}return s}
 // 和實際戰鬥一樣套用戰鬥寬度:只有排得進寬度的師團會上場
 function capPow(list,cap){list.sort((x,y)=>y[1]-x[1]);let used=0,s=0,n=0;for(const[u,v]of list){const w=UT(u).w;if(n&&used+w>cap)continue;used+=w;s+=v;n++}return s}
 // 敵軍從 x 進攻我方省份 q 的攻擊力(留守判斷用;要用敵方的攻擊數值與 q 的地形,不是敵方在 x 的防禦數值)
@@ -292,7 +294,7 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
   for(const x of N.war){if(!alive(x))continue;
     // 登陸目標必須是勝利點 ≥3 的城市(佔領後可成為補給來源),否則上岸的部隊永遠沒有補給
     for(let t=0;t<NL;t++){if(S.prov[t].c!==x||!P[t].s.length||PV[t]<3)continue;if(landNear(tag,t,3))continue;
-      const ds=enemyPowerAt(tag,t);const val=invValue(tag,t,ds);
+      const ds=window.CAPT==='inv351'?enemyPowerAt(tag,t):enemyPowerNear(tag,t,2);const val=invValue(tag,t,ds);
       const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
       if(z==null){if(!needSea||val>needSea.val)needSea={t,val};continue}
       // 航線從離目標最近的可用部隊算起
@@ -304,7 +306,7 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
       if(!best||val>best.val)best={t,ds,val,us:near.map(x=>x[0]),from:near[0][0].p,rt,x}}}
   if(best){const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
     for(const u of cand){if(go.length>=8)break;go.push(u);ap+=unitPow(u,best.t,true)*.5}
-    if(ap>best.ds*1.1||best.ds===0){for(const u of go){u._stg=0;orderSea(u,best.t)}const x=best.x;if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x)))log(`偵察報告:${nm(tag)}的部隊正從${pname(best.from)}一帶出發,準備登陸${pname(best.t)}!預定航線:${best.rt.map(z=>SEA(z).name).join(' → ')}。在航線上部署比護航更強的艦隊可以攔截(潛艇算一半)。`,'warn');return}}
+    if(ap>best.ds*1.1||best.ds===0){for(const u of go){u._stg=0;orderSea(u,best.t)}const x=best.x;if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x))){log(`偵察報告:${nm(tag)}的部隊正從${pname(best.from)}一帶出發,準備登陸${pname(best.t)}!預定航線:${best.rt.map(z=>SEA(z).name).join(' → ')}。在航線上部署比護航更強的艦隊可以攔截(潛艇算一半)。`,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('inv',`偵察報告:${nm(tag)}準備登陸${pname(best.t)}(${nm(x)})`,false,best.t)}return}}
   // 前進集結:最想打的目標附近沒有足夠部隊時,把閒置的師運到離目標最近的友方港口(所有國家同一規則)
   if(needNear&&!invOff&&(N._stgT||0)<=S.day){const dz=needNear.dz;let sp=-1,sd=99;
     for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!P[i].s.length||hostileAdj(tag,i)||!(S.sup[tag]&&S.sup[tag][i]))continue;let d=99;for(const a of P[i].s){const v=dz.get(a);if(v!=null&&v<d)d=v}
@@ -395,7 +397,7 @@ const EVENTS=[
    const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};
    if(!N_('GER').ai)ask('GER','德蘇互不侵犯條約','與蘇聯簽訂互不侵犯條約並劃分東歐勢力範圍?',[['簽署',()=>{if(!N_('SOV').ai)ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐。',[['簽署',go],['拒絕',()=>{}]],0);else go()}],['不要',()=>{}]],0);
    else ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>{}]],0)}},
- {id:'weiss',d:[1939,9,1],cond:()=>alive('GER')&&alive('POL')&&!atWar('GER','POL'),run(){
+ {id:'weiss',d:[1939,9,1],cond:()=>alive('GER')&&alive('POL')&&!atWar('GER','POL')&&!everWar('GER','POL'),run(){
    ask('GER','白色方案','進攻波蘭的計畫已就緒。英法可能因此參戰。要發動進攻嗎?',[['進攻波蘭',()=>declareWar('GER','POL')],['暫緩',()=>{}]],0)}},
  {id:'sovpol',d:[1939,9,17],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('POL')&&atWar('GER','POL')&&!atWar('SOV','POL'),run(){
    ask('SOV','進軍波蘭東部','依照秘密議定書,蘇聯可以進軍波蘭東部。要行動嗎?',[['進軍',()=>declareWar('SOV','POL',{silent:true})],['不要',()=>{}]],0)}},
@@ -405,7 +407,7 @@ const EVENTS=[
    const go=()=>makePeace('SOV','FIN');
    if(!N_('FIN').ai)ask('FIN','莫斯科和約','蘇聯提議停戰,佔領區歸蘇聯。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);
    else if(!N_('SOV').ai)ask('SOV','莫斯科和約','芬蘭願意停戰,割讓目前佔領的地區。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);else go()}},
- {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR'),run(){
+ {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR')&&!everWar('GER','NOR'),run(){
    ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
    ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰,並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
@@ -420,15 +422,20 @@ const EVENTS=[
  {id:'bess',d:[1940,6,28],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('ROM')&&!atWar('SOV','ROM')&&!allied('ROM','GER'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='ROM'&&(P[i].lon>27.4||(P[i].lat>47.6&&P[i].lon>25.2)))l.push(i);
    ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒','蘇聯要求割讓比薩拉比亞與北布科維納。',[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM',{silent:true})]],0)],['不要',()=>{}]],0)}},
- {id:'yugo',d:[1941,4,6],cond:()=>alive('GER')&&alive('YUG')&&!atWar('GER','YUG')&&N_('GER').war.length>0,run(){
+ {id:'yugo',d:[1941,4,6],cond:()=>alive('GER')&&alive('YUG')&&!atWar('GER','YUG')&&!everWar('GER','YUG')&&N_('GER').war.length>0,run(){
    ask('GER','進攻南斯拉夫','南斯拉夫發生反德政變。要進攻南斯拉夫(並支援義大利對希臘的作戰)嗎?',[['進攻',()=>{declareWar('GER','YUG',{call:true});if(alive('GRE')&&!atWar('GER','GRE'))declareWar('GER','GRE')}],['不要',()=>{}]],0)}},
- {id:'barbarossa',d:[1941,6,22],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV'),run(){
+ {id:'barbarossa',d:[1941,6,22],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!everWar('GER','SOV'),run(){
    ask('GER','巴巴羅薩行動','對蘇聯發動全面進攻?',[['發動進攻',()=>{declareWar('GER','SOV',{call:true});if(alive('FIN')&&!atWar('FIN','SOV')&&!N_('FIN').fac&&N_('FIN').ai)declareWar('FIN','SOV',{silent:true})}],['暫緩',()=>{}]],0)}},
  {id:'usa',d:[1941,12,12],cond:()=>alive('GER')&&alive('USA')&&!atWar('USA','GER')&&!allied('USA','GER'),run(){
    ask('USA','對德宣戰','德國與義大利仍在歐洲作戰。美國要加入同盟國,對軸心國宣戰嗎?',[['加入同盟國',()=>{if(S.fac.AL&&!N_('USA').fac)joinFaction('USA','AL');if(!atWar('USA','GER'))declareWar('USA','GER',{call:true});if(alive('ITA')&&!atWar('USA','ITA')&&allied('ITA','GER'))declareWar('USA','ITA')}],['維持中立',()=>{}]],0)}},
 ];
+// 兩國曾經交戰過(例如波蘭投降後被扶植成傀儡,又「活」了過來):開戰類事件不再觸發
+const everWar=(a,b)=>!!(S.warStart&&S.warStart[[a,b].sort().join('-')]!=null);
 const GER_EXPAND=new Set(['rhine','axis','anschluss','munich','prague','pact','weiss','weser','gelb','itawar','tripartite','yugo','barbarossa','usa','sovpol','baltic','bess']);
-function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');if(G&&G.altGov&&GER_EXPAND.has(id))return true;if(U&&U.altCS&&id==='pact')return true;if(E&&E.altEarly&&(id==='munich'||id==='prague'))return true;const I=N_('ITA'),J=N_('JAP');if(I&&I.altStresa&&ITA_HIST.has(id))return true;if(J&&J.altPeace&&JAP_HIST.has(id))return true;return false}
+function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');
+  // 傀儡國不會再觸發自己的擴張事件(例如投降後成為傀儡的德國對南斯拉夫宣戰)
+  {const I=N_('ITA'),J=N_('JAP');if(G&&G.over&&GER_EXPAND.has(id)&&id!=='usa')return true;if(I&&I.over&&ITA_HIST.has(id))return true;if(J&&J.over&&JAP_HIST.has(id))return true}
+  if(G&&G.altGov&&GER_EXPAND.has(id))return true;if(U&&(U.altCS||allied('SOV','ENG')||allied('SOV','FRA'))&&(id==='pact'||id==='sovpol'))return true;/* 蘇聯已加入英法陣營(集體安全或大同盟):不簽德蘇條約、不進攻波蘭 */if(E&&E.altEarly&&(id==='munich'||id==='prague'))return true;const I=N_('ITA'),J=N_('JAP');if(I&&I.altStresa&&ITA_HIST.has(id))return true;if(J&&J.altPeace&&JAP_HIST.has(id))return true;return false}
 const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','shanghai','indo1','indo2','pearl','embargo','tojo']);
 function runEvents(){S.firedD=S.firedD||{};
   // 舊版:巴巴羅薩的固定日期前 120 天,電腦操控的德國開始在蘇聯邊境集結
