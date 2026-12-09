@@ -159,7 +159,9 @@ function fillIdleLines(N){const used=lineFactories(N),idle=availMil(N)-used;if(i
   if(!L.length){autoLines(N);return idle}const tot=used+idle;
   const share=new Map(L.map(l=>[l,l.f/used]));for(let k=0;k<idle;k++){let best=null,bd=-1e9;for(const l of L){const d=share.get(l)*tot-l.f;if(d>bd){bd=d;best=l}}best.f++}return idle}
 // 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
-function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)}
+function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)-lendOutOf(N)}
+// 援助出去的軍工廠(受援國還在時才扣)
+function lendOutOf(N){let s=0;for(const t in N.lendOut||{})if(alive(t))s+=N.lendOut[t];return s}
 function availMil(N){return N.cMil+lendOf(N)}
 // 可用於建造的民用工廠數(扣除貿易、消費品,受穩定度影響)
 function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N))}
@@ -666,9 +668,9 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 防守方陣營與保證國
   const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>callers.add(t));
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
-  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,t===S.player?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。`,true)}}
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。`,true)}}
   // 攻方盟友是否加入
-  if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e))pair(t,e)}
+  if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'')}}
   syncSubjects();
   for(const N of Object.values(S.nations))if(N.alive&&N.ai)autoLines(N);
 }
@@ -690,11 +692,11 @@ function warScore(t,other){// 正值代表 t 佔優
 function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
   if(S.prov[N_(ai).capital].c!==ai)return true;return s<-.3||(len>365&&s<-.1)}
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
-function joinFaction(t,fk){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
+function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
   if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
   // 防禦性同盟:加入陣營不會自動加入盟友進行中的戰爭(之後遭到攻擊時盟友才會參戰);要不要參戰由國策或事件決定
-  log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');
-  for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk);
+  if(!quiet)log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');
+  for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk,quiet);
   evictStranded()}
 function leaveFaction(t,keep){const N=N_(t);if(!N.fac)return;const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep)evictStranded()}
 // 陣營改變後,停在「已經不是盟友、也沒有交戰」的領土上的部隊撤回本國(和約後的處理相同),所有國家一樣

@@ -14,11 +14,19 @@ const FX={
   div(N,n,type){const p=deployProv(N);if(p<0)return;for(let i=0;i<n;i++)addUnit(N.tag,type||'inf',p,1,.8)},
   ships(N,o){/* 和新艦下水同一規則:預定海域敵方較強時,改到最近的安全本國沿岸海域 */const LZ=launchZone(N);const z=LZ.z!=null?LZ.z:N.homeZone;if(z==null)return;addFleet(N.tag,z,{dd:o.dd||0,cl:o.cl||0,bb:o.bb||0,cv:o.cv||0,ss:o.ss||0},'patrol');
     if(N.tag===S.player&&LZ.moved!=null)log(`國策獲得的艦艇:${SEA(LZ.moved).name}有較強的敵方艦隊,改在${SEA(z).name}下水。`,'warn');else if(N.tag===S.player&&LZ.danger)log(`國策獲得的艦艇在${SEA(z).name}下水,但附近沒有安全的本國海域,請盡快調離。`,'warn')},
+  // 把本國艦艇交給別國:從艦艇最多的艦隊扣起,交出的數量以實際擁有的為準,在對方的下水海域成軍
+  giveShips(N,t,o){if(!alive(t))return;const got={};for(const[k,v]of Object.entries(o)){let need=v;const fs=S.fleets.filter(f=>f.tag===N.tag&&(f.ships[k]||0)>0).sort((a,b)=>b.ships[k]-a.ships[k]);
+      for(const f of fs){if(need<=0)break;const x=Math.min(need,f.ships[k]);f.ships[k]-=x;if(f.dmg&&!f.ships[k])f.dmg[k]=0;need-=x;got[k]=(got[k]||0)+x}}
+    S.fleets=S.fleets.filter(f=>Object.values(f.ships).some(v=>v>0));const n=Object.values(got).reduce((a,b)=>a+b,0);
+    if(n)FX.ships(N_(t),got);if(N.tag===S.player||t===S.player)log(n?`${nm(N.tag)}交給${nm(t)} ${Object.entries(got).map(([k,v])=>SHIPS[k].n+' '+v+' 艘').join('、')}。`:`${nm(N.tag)}沒有可以交出的艦艇。`,n?'good':'warn')},
   claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。`,'good')}},
   fort(N,nb,lv){S.prov.forEach((q,i)=>{if(q.c===N.tag&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))q.fort=Math.min(3,(q.fort||0)+lv)})},
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
   guar(N,t){if(alive(t)&&!N.guar.includes(t))N.guar.push(t)},
-  lend(N,t,v){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}N_(t).lend+=v},
+  lend(N,t,v,lab){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}N_(t).lend+=v;
+    /* 援助方用自己的軍工廠生產援助物資(所有國家同一規則):記在 lendOut,受援國投降後自動停止扣除 */
+    if(N&&N.tag!==t){N.lendOut=N.lendOut||{};N.lendOut[t]=(N.lendOut[t]||0)+v}
+    if(S.player&&(N&&N.tag===S.player||t===S.player||allied(S.player,t)))log(`${lab?lab+':':''}${nm(t)}獲得${N?nm(N.tag)+' ':''}${v} 座軍工廠的援助${N&&N.tag===S.player?`(我國軍工廠 −${v})`:''}。`,'good')},
   rb(N,line,mul){N.rboost=N.rboost||{};N.rboost[line]=mul||.5},
   lead(N,name,tr){N.leader=name;N.ltr=tr||null;N._m=null},
   ideo(N,i){N.ideo=i;N._m=null},
@@ -368,7 +376,7 @@ function doLiberate(t,owned,main){const L=liberations(t,owned,main);const M=N_(m
   for(const[X,ps]of Object.entries(L)){reviveNation(X,ps,M.ideo==='com'?main:null,M.ideo==='com'?'com':null,M.fac);n++;log(`${nm(X)}在和平會議中重獲獨立。`,'big')}return n}
 // 西班牙內戰期間援助共和政府(內戰結束時收回)
 function scwAid(N,v){if(!alive('SPA')||!S.scw)return;const b=N_('SPA').lend;FX.lend(N,'SPA',v);S.scwLend=(S.scwLend||0)+(N_('SPA').lend-b)}
-function peaceConference(t,main,owned){if(!alive(main))return;if(t==='SPA'&&main==='NSP'||t==='NSP'&&main==='SPA'){S.scwDone=main==='NSP';S.scw=false;if(S.scwLend){const Sp=N_('SPA');if(Sp)Sp.lend-=S.scwLend;S.scwLend=0}/* 內戰期間的援助結束 */if(main==='NSP'){NATION_DEF.NSP[0]='西班牙';log('西班牙內戰結束,佛朗哥建立了新政權。','big')}else log('共和政府贏得了西班牙內戰。','big');return}const M=N_(main);const T=N_(t);
+function peaceConference(t,main,owned){if(!alive(main))return;if(t==='SPA'&&main==='NSP'||t==='NSP'&&main==='SPA'){S.scwDone=main==='NSP';S.scw=false;if(S.scwLend){const Sp=N_('SPA');if(Sp)Sp.lend-=S.scwLend;S.scwLend=0}for(const X of Object.values(S.nations))if(X.lendOut&&X.lendOut.SPA)delete X.lendOut.SPA;/* 內戰期間的援助結束 */if(main==='NSP'){NATION_DEF.NSP[0]='西班牙';log('西班牙內戰結束,佛朗哥建立了新政權。','big')}else log('共和政府贏得了西班牙內戰。','big');return}const M=N_(main);const T=N_(t);
   if(t==='SPA'||t==='NSP'||(t==='FRA'&&alive('VIC')))return;
   const libs=Object.keys(liberations(t,owned,main));
   const choose=mode=>{if(mode==='puppet')doPuppet(t,main,owned);if(mode==='lib'||mode==='puppet+lib'){doLiberate(t,owned,main);if(mode==='puppet+lib')doPuppet(t,main,owned)}};

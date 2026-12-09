@@ -24,6 +24,7 @@ const U_EUWAR={f:()=>atWar('GER','ENG')||atWar('GER','FRA'),t:'德國與英國�
 const U_GERENG={f:()=>atWar('GER','ENG'),t:'德國與英國交戰中'};
 const U_FRAOUT={f:()=>{const F=N_('FRA');return !alive('FRA')||(F&&surrenderInfo(F).capLost)||(S.warStart&&atWar('GER','ENG')&&S.day-(S.warStart[['ENG','GER'].sort().join('-')]||S.day)>=180)},t:'法國已投降,或德國與英國交戰滿 180 天'};
 const U_CHIWAR={f:()=>alive('CHI')&&atWar('CHI','JAP'),t:'中國與日本交戰中'};
+const U_PANAM_OUT=['ARG','CHL'];/* 歷史上保持中立到戰爭末期,泛美防衛會議不會拉進陣營 */
 const uLatin=()=>Object.values(S.nations).filter(n=>n.alive&&n.tag!=='USA'&&P[n.capital]&&P[n.capital].lon<-30&&P[n.capital].lat<30);
 function usaFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;const own=S.prov[p].c;for(const i of[p,...NB[p]])if(i<NL&&S.prov[i].c===own&&(own===N.tag||OVERLORD[own]===N.tag))S.prov[i].fort=Math.min(3,(S.prov[i].fort||0)+lv)}
 
@@ -46,15 +47,15 @@ FOCUS2.USA=()=>[
   {id:'u_joinal',n:'加入同盟國',branch:'pol',tier:'m',x:2,y:4,req:['u_inter'],avail:U_GERENG,hist:false,d:'與英國並肩作戰。',
     fx:[['unspirit','usa_iso'],['stab',-.1],['fn','加入同盟國,並參加它們的戰爭',N=>{FX.joinAllies(N);FX.joinWars(N)}]]},
   // 外交
-  {id:'u_goodn',n:'睦鄰政策',branch:'dip',tier:'s',x:4,y:0,ai:2,d:'不再干涉拉丁美洲的內政。',fx:[['pp',50],['fn','拉丁美洲國家穩定度 +5%',()=>{for(const n of uLatin())FX.stab(n,.05)}],['decision','u_panam','解鎖決議「泛美防衛會議」:美國和大國交戰、且已加入陣營時可執行;和平中的拉丁美洲國家加入美國的陣營']]},
+  {id:'u_goodn',n:'睦鄰政策',branch:'dip',tier:'s',x:4,y:0,ai:2,d:'不再干涉拉丁美洲的內政。',fx:[['pp',50],['fn','拉丁美洲國家穩定度 +5%',()=>{for(const n of uLatin())FX.stab(n,.05)}],['decision','u_panam','解鎖決議「泛美防衛會議」:美國和大國交戰、且已加入陣營時可執行;和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利除外)']]},
   {id:'u_gradual',n:'漸進援助',branch:'dip',tier:'s',x:3,y:3,req:['u_quar'],excl:['u_inter'],ai:9,d:'在不參戰的前提下,一步步援助民主國家。',fx:[['pp',50],['decision','u_llalloc','解鎖決議「租借分配」:對每個和軸心國交戰的國家各一個;政治點數 25、冷卻 60 天,給該國 +1 座軍工廠的援助(這個決議合計最多 6 座;中立法生效期間不能用)']]},
   {id:'u_cash',n:'現購自運',branch:'dip',tier:'s',x:3,y:4,req:['u_gradual'],avail:U_GERENG,ai:12,d:'交戰國可以付現金、自己運走美國的武器。',fx:[['unspirit','usa_neutral'],['fn','英國、法國各獲得 2 座軍工廠的援助',N=>{FX.lend(N,'ENG',2);FX.lend(N,'FRA',2)}]]},
-  {id:'u_dest',n:'驅逐艦換基地',branch:'dip',tier:'s',x:3,y:5,req:['u_cash'],avail:U_FRAOUT,ai:16,d:'以舊驅逐艦換取英國在西半球的基地租借權。',fx:[['fn','英國獲得 1 座軍工廠的援助',N=>FX.lend(N,'ENG',1)],['ships',{dd:4}]]},
+  {id:'u_dest',n:'驅逐艦換基地',branch:'dip',tier:'s',x:3,y:5,req:['u_cash'],avail:U_FRAOUT,ai:16,d:'以舊驅逐艦換取英國在西半球的基地租借權。',fx:[['fn','英國獲得 1 座軍工廠的援助',N=>FX.lend(N,'ENG',1,'驅逐艦換基地')],['fn','英國獲得美國的 4 艘驅逐艦(美國艦隊 −4)',N=>FX.giveShips(N,'ENG',{dd:4})]]},
   {id:'u_lend',n:'租借法案',branch:'dip',tier:'m',x:3,y:6,req:['u_dest'],ai:18,d:'美國成為「民主國家的兵工廠」。',
-    fx:[['fn','軍工廠援助:英國 +4;中國 +4(與日本交戰中);蘇聯 +4(與德國交戰中)。中國、蘇聯之後才開戰的,開戰時獲得',N=>{FX.lend(N,'ENG',4);N.llAct=1}]]},
-  {id:'u_charter',n:'大西洋憲章',branch:'dip',tier:'s',x:3,y:7,req:['u_lend'],avail:U_GERENG,ai:20,d:'羅斯福與邱吉爾共同宣示戰後世界的原則,給被佔領的人民帶來希望。',fx:[['ws',.1],['pp',100],['fn','和美國交戰的國家:佔領區抵抗運動成長 +25%',()=>{S.charter=true}]]},
+    fx:[['fn','軍工廠援助:英國 +4;中國 +4(與日本交戰中);蘇聯 +4(與德國交戰中)。中國、蘇聯之後才開戰的,開戰時獲得',N=>{FX.lend(N,'ENG',4,'租借法案');N.llAct=1}]]},
+  {id:'u_charter',n:'大西洋憲章',branch:'dip',tier:'s',x:3,y:7,req:['u_lend'],avail:U_GERENG,ai:20,d:'羅斯福與邱吉爾共同宣示戰後世界的原則,給被佔領的人民帶來希望。',fx:[['ws',.1],['pp',100],['fn','美國參戰後才有效:美國的敵國所佔領的地區,抵抗運動成長 +25%',()=>{S.charter=true}]]},
   {id:'u_atl',n:'大西洋護航',branch:'dip',tier:'m',x:3,y:8,req:['u_charter'],ai:21,d:'美國海軍為大西洋的商船護航。',fx:[['tech','asw1'],['ships',{dd:4}],['event','usa_atl','事件:大西洋上的衝突(90 天後,德國與英國仍在交戰)']]},
-  {id:'u_tigers',n:'飛虎隊',branch:'dip',tier:'s',x:5,y:1,avail:U_CHIWAR,ai:9.5,d:'美國志願飛行員協助中國作戰。',fx:[['fn','中國戰鬥機 +100',()=>{if(alive('CHI'))FX.stock(N_('CHI'),'ftr',100)}]]},
+  {id:'u_tigers',n:'飛虎隊',branch:'dip',tier:'s',x:5,y:1,avail:{f:()=>alive('CHI')&&atWar('CHI','JAP')&&!hasSpirit(N_('USA'),'usa_neutral'),t:'中國與日本交戰中,且中立法已解除'},ai:9.5,d:'美國志願飛行員協助中國作戰。',fx:[['fn','中國戰鬥機 +100',()=>{if(alive('CHI'))FX.stock(N_('CHI'),'ftr',100)}]]},
   {id:'u_phil',n:'菲律賓防衛',branch:'dip',tier:'m',x:4,y:1,req:['u_goodn'],avail:CND.tension(30),ai:10,d:'加強菲律賓的防務。',
     fx:[['fn','馬尼拉與周邊省份要塞 +1;菲律賓步兵師 +2',N=>{usaFortAt(N,'馬尼拉',1);if(alive('PHI'))FX.div(N_('PHI'),2)}]]},
   // 工業
@@ -92,13 +93,14 @@ Object.assign(DECISIONS,{
     ai:N=>condOK(U_FRAOUT,N)&&(N.pp||0)>80},
   u_llalloc:{n:t=>`租借分配:援助${nm(t)}`,d:'給這個國家 +1 座軍工廠的援助。這個決議合計最多提供 6 座。',cat:'dip',cost:25,cd:60,
     targets:N=>usaLLTargets(N),
-    avail:{f:N=>!hasSpirit(N,'usa_neutral')&&(N.llGiven||0)<6,t:'中立法已解除,且這個決議提供的援助還不到 6 座'},
-    fx:t=>[['fn',`${nm(t)}獲得 1 座軍工廠的援助`,N=>{FX.lend(N,t,1);N.llGiven=(N.llGiven||0)+1;if(N.tag===S.player||t===S.player)log(`租借分配:${nm(t)}獲得美國 1 座軍工廠的援助。`,'good')}]],
+    avail:{f:N=>!hasSpirit(N,'usa_neutral')&&(N.llGiven||0)<6,t:'中立法已解除,且這個決議提供的援助還不到 6 座',v:N=>(N.llGiven||0)>=6?'已達上限 6 座,不能再分配':`已分配 ${N.llGiven||0}/6 座`},
+    fx:t=>[['fn',`${nm(t)}獲得 1 座軍工廠的援助`,N=>{FX.lend(N,t,1,'租借分配');N.llGiven=(N.llGiven||0)+1}]],
     // 電腦:給失去最多勝利點的國家
     ai:(N,t)=>{if((N.pp||0)<60)return false;const ts=usaLLTargets(N).map(x=>N_(x));let best=null,bv=-1;for(const X of ts){const v=X.vpOwn>0?X.vpLost/X.vpOwn:0;if(v>bv){bv=v;best=X.tag}}return best===t}},
-  u_panam:{n:'泛美防衛會議',d:'召集美洲各國共同防衛西半球:和平中的拉丁美洲國家加入美國的陣營。',cat:'dip',cost:50,once:true,
+  u_panam:{n:'泛美防衛會議',d:'召集美洲各國共同防衛西半球:和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利保持中立)。',cat:'dip',cost:50,once:true,
     avail:CND.all(CND.warMajor(),CND.inFaction()),
-    fx:[['fn','和平中的拉丁美洲國家加入美國的陣營',N=>{let n=0;for(const X of uLatin()){if(X.war.length||X.fac)continue;joinFaction(X.tag,N.fac);n++}if(N.tag===S.player)log(n?`泛美防衛會議:${n} 個拉丁美洲國家加入了陣營。`:'沒有可以加入的拉丁美洲國家。',n?'good':'warn')}]],ai:()=>true},
+    fx:[['fn','和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利保持中立)',N=>{const j=[];for(const X of uLatin()){if(X.war.length||X.fac||U_PANAM_OUT.includes(X.tag))continue;joinFaction(X.tag,N.fac,true);j.push(nm(X.tag))}
+      if(N.tag===S.player||allied(S.player,N.tag))log(j.length?`泛美防衛會議:${j.length} 個拉丁美洲國家加入了${S.fac[N.fac]?S.fac[N.fac].n:'陣營'}(${j.join('、')})。`:'沒有可以加入的拉丁美洲國家。',j.length?'good':'warn')}]],ai:()=>true},
 });
 
 // ---------- 事件 ----------
@@ -107,7 +109,7 @@ Object.assign(EVX,{
   usa_atl:{byFocus:true,trig:()=>S.evReq&&S.day-S.evReq.usa_atl>=90&&atWar('GER','ENG'),lapse:()=>!alive('USA')||atWar('USA','GER')},
   // 對德宣戰:美國與日本交戰滿 7 天而德國沒有宣戰,或「大西洋上的衝突」180 天後
   usa:{trig:()=>uDays('USA','JAP')>=7||(S.firedD&&S.firedD.usa_atl>0&&S.day-S.firedD.usa_atl>=180),lapse:()=>!alive('USA')||!alive('GER')||atWar('USA','GER'),run(){
-    ask('USA','對德宣戰','德國與義大利仍在歐洲作戰。美國要加入同盟國,對軸心國宣戰嗎?',[['加入同盟國',()=>{const U=N_('USA');removeSpirit(U,'usa_iso','事件');if(S.fac.AL&&!U.fac)joinFaction('USA','AL');if(!atWar('USA','GER'))declareWar('USA','GER',{call:true});if(alive('ITA')&&!atWar('USA','ITA')&&allied('ITA','GER'))declareWar('USA','ITA')}],['維持中立',()=>{}]],0)}},
+    ask('USA','對德宣戰',`德國與義大利仍在歐洲作戰。美國要加入同盟國,對軸心國宣戰嗎?\n\n加入同盟國:移除孤立主義,加入同盟國並向德國宣戰${alive('ITA')&&allied('ITA','GER')?'、義大利':''};德國的盟國${(()=>{const f=factionOf('GER');const o=f?f.m.filter(t=>t!=='GER'&&t!=='ITA'&&alive(t)&&!atWar(t,'USA')):[];return o.length?'('+o.map(nm).join('、')+')':''})()}會依同盟一起對美國開戰。\n維持中立:不會發生任何事,之後不會再詢問。`,[['加入同盟國',()=>{const U=N_('USA');removeSpirit(U,'usa_iso','事件');if(S.fac.AL&&!U.fac)joinFaction('USA','AL');if(!atWar('USA','GER'))declareWar('USA','GER',{call:true});if(alive('ITA')&&!atWar('USA','ITA')&&allied('ITA','GER'))declareWar('USA','ITA')}],['維持中立',()=>{}]],0)}},
   usa_ll_chi:{trig:()=>atWar('CHI','JAP'),lapse:()=>!alive('CHI')||!alive('USA')},
   usa_ll_sov:{trig:()=>atWar('SOV','GER'),lapse:()=>!alive('SOV')||!alive('USA')},
 });
@@ -117,7 +119,8 @@ EXP_EVENTS.push(
     ask('USA','1940 年大選','羅斯福打破慣例,競選第三任期;共和黨推出威爾基。\n・羅斯福續任:政策延續,但打破兩任慣例引起爭議(穩定度 −5%)。\n・威爾基當選:國內較團結(穩定度 +5%),但國會的孤立主義回升(「孤立主義」+20%;已消失的話重新出現,強度 20%)。',[
       ['羅斯福續任',()=>{FX.stab(U,-.05);log('1940 年大選:羅斯福贏得第三任期。','big')}],
       ['威爾基當選',()=>{FX.stab(U,.05);FX.lead(U,'威爾基',null);const s=(U.spirits||[]).find(x=>x.id==='usa_iso');if(s)setSpiritLv(U,'usa_iso',+Math.min(1,(s.lv==null?1:s.lv)+.2).toFixed(2));else addSpirit(U,'usa_iso',0,.2);log('1940 年大選:威爾基當選總統。','big')}]],0)}},
-  {id:'usa_atl',cond:()=>alive('USA'),run(){FX.ws(N_('USA'),.1);notifyT('USA','大西洋上的衝突','德國潛艇擊沉了護航的美國驅逐艦,美國民意轉向參戰。')}},
-  {id:'usa_ll_chi',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'CHI',4);if(allied(S.player,'CHI')||S.player==='USA')log('租借法案:中國獲得美國援助。','good')}},
-  {id:'usa_ll_sov',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'SOV',4);if(allied(S.player,'SOV')||S.player==='USA')log('租借法案:蘇聯獲得美國援助。','good')}},
+  {id:'usa_atl',cond:()=>alive('USA'),run(){const U=N_('USA');FX.ws(U,.1);const f=S.fleets.filter(f=>f.tag==='USA'&&(f.ships.dd||0)>0).sort((a,b)=>b.ships.dd-a.ships.dd)[0];if(f){f.ships.dd--;if(!f.ships.dd)f.dmg.dd=0;S.fleets=S.fleets.filter(x=>Object.values(x.ships).some(v=>v>0))}
+    notifyT('USA','大西洋上的衝突',`德國潛艇擊沉了護航的美國驅逐艦,美國民意轉向參戰。\n\n效果:美國戰爭支持 +10%${f?';美國驅逐艦 −1':''};180 天後(若德國與英國仍在交戰)美國可以選擇是否對德宣戰。`)}},
+  {id:'usa_ll_chi',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'CHI',4,'租借法案')}},
+  {id:'usa_ll_sov',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'SOV',4,'租借法案')}},
 );

@@ -299,7 +299,7 @@ PEOPLE2.USA={
     {id:'USA_arnold',role:'air',n:'阿諾德',cost:150,m:{res_air:.1},fd:{focus:{u_aac:-.25}},in:{c:()=>p2Date(1938,9,1),t:'1938/9 起'},ai:1},
     {id:'USA_leahy',role:'nav',n:'李海',cost:150,m:{shipOut:.05},fd:{focus:{u_vinson:-.25}},out:{c:()=>p2Date(1939,7,2),at:()=>p2Date(1939,8,1),notice:1,t:'1939/8 退休'},ai:1},
     {id:'USA_stark',role:'nav',n:'史塔克',cost:150,m:{nav:.03},fd:{focus:{u_twoocean:-.25}},in:{c:()=>p2Date(1939,8,1),t:'1939/8 起'},
-      out:{c:N=>atWar(N.tag,'JAP'),notice:1,t:'對日開戰 30 天後撤換(珍珠港的責任)'},ai:2},
+      out:{c:N=>atWar(N.tag,'JAP'),notice:1,t:'對日開戰 30 天後撤換(太平洋開戰初期的海軍失利由他負責)'},ai:2},
     {id:'USA_king',role:'nav',n:'金',cost:150,m:{nav:.05},fd:{focus:{u_essex:-.2}},in:{c:N=>pdAxisWar(N.tag),t:'與軸心國開戰'},ai:3},
   ],
 };

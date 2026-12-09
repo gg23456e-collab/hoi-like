@@ -318,6 +318,7 @@ function buildChrome(){
   $('pane').addEventListener('pointerdown',()=>UI.down=true);addEventListener('pointerup',()=>setTimeout(()=>UI.down=false,50));
   $('pane').addEventListener('click',paneClick);
   // 空軍:直接輸入部署數量;閒置不夠時從其他空域調(由部署最多的空域開始)
+  $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-decsel]');if(!r||!S.player)return;UI.decSel=UI.decSel||{};UI.decSel[r.dataset.decsel]=r.value;renderPane(true)});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-rally]');if(!r||!S.player)return;const N=N_(S.player);N.rally=r.value===''?null:+r.value;toast(N.rally==null?'新艦改回在母港下水。':`新艦將在${SEA(N.rally).name}下水。`,'good');renderPane(true)});
   $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-wingn]');if(!el||!S.player)return;const N=N_(S.player);const z=UI.az;if(z==null)return;const k=el.dataset.wingn;
     let want=Math.max(0,Math.floor(+el.value||0));const w=wingOf(N,z);const cur=Math.floor(w[k]||0);const total=Math.floor(N.stock[k]||0);want=Math.min(want,total);
@@ -962,7 +963,12 @@ function decisionsHTML(N){const L=decListUI(N);let h=`<h2 id="decH">決議</h2><
     if(hid.length)h+=`<div class="small mut" style="border:1px dashed #555;border-radius:6px;padding:4px 8px;margin:4px 0">已解鎖、但還不能出現的決議:${hid.map(([id,D])=>`<span style="opacity:.75"><b>${esc(typeof D.n==='function'?(()=>{try{return D.n('')}catch(e){return id}})():D.n)}</b>(出現條件:${esc(D.vis.t||'特定情況')})</span>`).join('、')}</div>`}
   if(!L.length)return h+'<p class="small mut">目前沒有可用的決議。</p>';
   const seenD=new Set();/* 同一個決議有多個對象時(例如邀請各地軍系),共同說明只在第一張卡顯示 */
-  for(const{id,t,D,done}of L){const c=decCheck(N,id,t);const dTxt=seenD.has(id)?'(說明同上一張)':(D.d||'');seenD.add(id);
+  /* 對象超過 3 個的決議合併成一張卡,用下拉選單選對象 */
+  const grp={};for(const x of L)if(x.D.targets&&!x.done)(grp[x.id]=grp[x.id]||[]).push(x.t);UI.decSel=UI.decSel||{};
+  for(const{id,t,D,done}of L){
+    if(grp[id]&&grp[id].length>3){if(seenD.has(id))continue;seenD.add(id);const ts=grp[id];let cur=ts.includes(UI.decSel[id])?UI.decSel[id]:(ts.find(x=>decCheck(N,id,x).ok)||ts[0]);UI.decSel[id]=cur;const c=decCheck(N,id,cur);
+      h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,cur))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div><div class="small">對象:<select data-decsel="${id}">${ts.map(x=>`<option value="${x}"${x===cur?' selected':''}>${esc(nm(x))}${decCheck(N,id,x).ok?'':'(不能執行)'}</option>`).join('')}</select>(共 ${ts.length} 國)</div><div class="small">效果:${esc(fxText(decFx(D,cur)))}${D.cd?` · 冷卻 ${D.cd} 天(每個對象分開計算)`:''}${D.once?' · 每個對象只能一次':''}</div>${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(nm(cur))}:${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${cur}" ${c.ok?'':'disabled'}>執行(${D.cost||0})</button></div>`;continue}
+    const c=decCheck(N,id,t);const dTxt=seenD.has(id)?'(說明同上一張)':(D.d||'');seenD.add(id);
     h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,t))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(dTxt)}</div>${D.note?`<div class="small" style="color:#e0c070">${esc(D.note(t,N))}</div>`:''}<div class="small">效果:${esc(fxText(decFx(D,t)))}${D.cd?` · 冷卻 ${D.cd} 天`:''}${D.once?' · 只能一次':''}</div>${(()=>{if(!c.ok)return '';/* 不能執行(冷卻中、條件未達)時不顯示預覽,免得看起來可以按 */const pv=decPreview(N,D,t);return pv?`<div class="small" style="color:#9fc3e0">執行後:${esc(pv)}</div>`:''})()}${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${t||''}" ${c.ok&&!done?'':'disabled'}>${done?'已執行':`執行(${D.cost||0})`}</button></div>`}
   return h}
 // 國家精神列表(實驗模式)
@@ -993,7 +999,7 @@ function renderStart(){const el=$('start');if(UI.started){el.remove();return}
   <p class="small mut" style="margin:10px 0 0">也可以直接點地圖上的任何國家。</p>
   ${T?`<div class="chosen"><div class="row" style="border:0">${flagHTML(t,'big')}<div class="grow"><b style="font:900 22px 'Noto Serif TC',serif">${esc(nm(t))}</b><div class="small mut">${esc(T.leader)} · ${IDEO[T.ideo]}${T.fac?' · '+esc(S.fac[T.fac].n):''}</div></div></div>
     <p class="small">${esc((PICKS.find(p=>p[0]===t)||[0,'小國:資源有限,外交與生存是關鍵'])[1])}</p>
-    <div class="kv"><span>軍工 / 民用 / 船塢</span><span>${T.cMil} / ${T.cCiv} / ${T.cDock}</span><span>師團</span><span>${S.units.filter(u=>u.tag===t).length}</span><span>人力</span><span>${fmt(T.mp)}k</span></div>
+    <div class="kv"><span>軍工 / 民用 / 船塢</span><span>${T.cMil}${lendOf(T)?`(${lendOf(T)>0?'另有外援 '+lendOf(T):'援外 −'+(-lendOf(T))})`:''} / ${T.cCiv} / ${T.cDock}</span><span>師團</span><span>${S.units.filter(u=>u.tag===t).length}</span><span>人力</span><span>${fmt(T.mp)}k</span></div>
     <label class="small" style="display:block;margin-top:10px"><input type="checkbox" data-exp="1" ${UI.exp?'checked':''}> <b>新版規則(建議)</b>:目前的平衡與修正(戰鬥、補給、投降、AI、國策與科技)都在這個模式。不勾選會使用舊版規則,只供比較</label>
     <div class="btns" style="margin-top:8px"><button class="pri" data-go="1">以${esc(nm(t))}開始${UI.exp?'':'(舊版規則)'}</button></div></div>`:''}
   <div id="loadbox" hidden><div class="btns" style="margin-top:12px"><button data-load="1">載入存檔</button></div><p class="small mut" style="margin:4px 0 0">${esc(SAVE_NOTE)}</p></div>
@@ -1109,7 +1115,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
   // 表格
   h+=`<h2 style="font-size:16px;margin-top:14px">各大國現況</h2><div style="overflow-x:auto"><table class="rep"><thead><tr><th>國家</th><th>狀態</th><th>軍工廠</th><th>師團</th><th>勝利點</th><th>飛機</th><th>艦艇</th><th>殲敵師團</th><th>損失師團</th><th title="補充部隊用掉的人力,加上師團被消滅時剩下的兵力。比「損失師團」更能反映實際消耗:進攻方打不下來只會停下、之後補滿兵力,不會被算成損失師團。">傷亡人力</th></tr></thead><tbody>`;
   for(const t of HIST_TAGS){const N=N_(t);if(!N)continue;const ships=S.fleets.filter(f=>f.tag===t).reduce((a,f)=>a+Object.values(f.ships).reduce((x,y)=>x+y,0),0);
-    h+=`<tr${t===S.player?' style="background:#2f3a28"':''}><td>${flagHTML(t,'s')} ${esc(nm(t))}</td><td>${N.alive?(N.war.length?'<span style="color:#e8a07a">交戰中</span>':'和平'):'<span class="mut">已投降</span>'}</td><td>${N.alive?N.cMil:'—'}</td><td>${N.alive?S.units.filter(u=>u.tag===t).length:'—'}</td><td>${N.alive?N.vp:'—'}</td><td>${N.alive?fmt(N.stock.ftr+N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp):'—'}</td><td>${N.alive?ships:'—'}</td><td>${N.stat.killDiv}</td><td>${N.stat.lostDiv}</td><td>${N.stat.mpLoss!=null?fmt(Math.round(N.stat.mpLoss))+'k':'—'}</td></tr>`}
+    h+=`<tr${t===S.player?' style="background:#2f3a28"':''}><td>${flagHTML(t,'s')} ${esc(nm(t))}</td><td>${N.alive?(N.war.length?'<span style="color:#e8a07a">交戰中</span>':'和平'):'<span class="mut">已投降</span>'}</td><td>${N.alive?N.cMil+(lendOf(N)?`<span class="small mut">(${lendOf(N)>0?'+':'−'}${Math.abs(lendOf(N))} ${lendOf(N)>0?'外援':'援外'})</span>`:''):'—'}</td><td>${N.alive?S.units.filter(u=>u.tag===t).length:'—'}</td><td>${N.alive?N.vp:'—'}</td><td>${N.alive?fmt(N.stock.ftr+N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp):'—'}</td><td>${N.alive?ships:'—'}</td><td>${N.stat.killDiv}</td><td>${N.stat.lostDiv}</td><td>${N.stat.mpLoss!=null?fmt(Math.round(N.stat.mpLoss))+'k':'—'}</td></tr>`}
   h+='</tbody></table></div><p class="small mut">「損失師團」只算整個師被消滅(通常是被包圍);「傷亡人力」是補充兵力與被消滅部隊的人力合計,較能反映雙方真正的消耗。舊存檔從 0.33.1 起才開始累計傷亡人力。</p>';
   const caps=S.caps||[];
   h+=`<h2 style="font-size:16px;margin-top:14px">投降紀錄(${caps.length})</h2>`+(caps.length?caps.map(c=>`<div class="small">${dstr(c.d)} · ${flagHTML(c.t,'s')} ${c.t==='SPA'&&c.main==='NSP'?'西班牙共和政府向佛朗哥的國民軍投降':esc(nm(c.t))+'向'+esc(nm(c.main))+'投降'}</div>`).join(''):'<p class="small mut">目前還沒有國家投降。</p>');
