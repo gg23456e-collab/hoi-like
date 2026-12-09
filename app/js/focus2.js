@@ -43,7 +43,7 @@ const FOCUS2C={};
 function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
   const L=src().map(f=>{const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
     const o={days:TIER_DAYS[f.tier||'m'],tier:f.tier||'m',branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line};
-    if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));o.ct=f.avail.t}
+    if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(f.hist===false)o.alt=1;
     return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
