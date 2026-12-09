@@ -85,7 +85,7 @@ function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag
 // 已經在進攻同一省份的我方與盟軍師團也算進去;還在路上的師團假設抵達時狀態不變
 function attackPreview(tag,us,E){const land=us.filter(u=>!u.sea&&u.tag===tag);if(!land.length||E>=NL)return null;
   const D=(S.at[E]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));if(!D.length)return null;
-  const ex=S.units.filter(u=>u.att===E&&!u.sea&&!land.includes(u)&&(u.tag===tag||allied(tag,u.tag)));const A=land.concat(ex);
+  const ex=S.units.filter(u=>(u.att===E||u.path.includes(E))&&!u.sea&&!land.includes(u)&&(u.tag===tag||allied(tag,u.tag)));const A=land.concat(ex);
   const near=land.filter(u=>NB[u.p].includes(E)).length;
   const dirs=Math.max(1,new Set(A.filter(u=>NB[u.p].includes(E)).map(u=>u.p)).size);
   const wd=WIDTH[PT[E]]||8;const wA=Math.round(wd*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N_(tag)).flank||0)))),wD=wd;
@@ -97,7 +97,7 @@ function previewTxt(v){if(!v)return '';const r=v.r;const verdict=r>=1.5?'有利'
   const L=[`預估戰力比 ${r.toFixed(2)}(${verdict})`];
   L.push(`可上場 ${v.nA} / ${v.nAll} 師${v.nAll>v.nA?'(超出戰場寬度的師團當預備,不會一起上場)':''};守軍 ${v.nDall} 師${v.nDall>v.nD?`(上場 ${v.nD})`:''}`);
   if(v.far)L.push(`其中 ${v.far} 師還不在相鄰省份,要先走過去,會陸續加入`);
-  if(v.ex)L.push(`已計入正在進攻這裡的 ${v.ex} 師`);
+  if(v.ex)L.push(`已計入正在進攻或前往這裡的另外 ${v.ex} 師(假設同時抵達)`);
   if(v.dirs>1)L.push(`從 ${v.dirs} 個方向進攻,寬度加大`);
   if(v.fort)L.push(`目標有要塞 ${v.fort} 級,守軍防禦 +${v.fort*22}%`);
   if(r<.6)L.push('建議:集中更多部隊、從多個方向進攻,或先取得制空權');

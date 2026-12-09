@@ -315,7 +315,7 @@ function step(){
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
-    if(cut.length&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');window.autoPauseHit('enc',`${cut.length} 個師斷了補給(可能被包圍):${w}`)}}}
+    if(cut.length&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');window.autoPauseHit('enc',`${cut.length} 個師斷了補給(可能被包圍):${w}`,false,cut[0].p)}}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
@@ -358,13 +358,16 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
   if(p!==N_(old)?.capital)cityNews(p,tag,old);
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');relocateCapital(old)}
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
-// 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的則限勝利點 10 以上
+// 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上
 function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
-  const mine=tag===pl||old===pl,ally=!mine&&(allied(pl,tag)||allied(pl,old));if(!(mine&&PV[p]>=5)&&!(ally&&PV[p]>=10))return;
+  const mine=tag===pl||old===pl,ally=!mine&&(allied(pl,tag)||allied(pl,old));
+  // 盟友:勝利點 10 以上;首都一定通知;附庸國(例如滿洲國)或和我國接壤的盟友城市,勝利點 5 以上就通知
+  const side=allied(pl,old)?old:tag,SN=N_(side);const near=ally&&(OVERLORD[side]===pl||NB[p].some(q=>q<NL&&S.prov[q].c===pl)||(SN&&SN.capital===p));
+  if(!(mine&&PV[p]>=5)&&!(ally&&(PV[p]>=10||near&&PV[p]>=5||SN&&SN.capital===p)))return;
   const nowC=S.prov[p].c,own=S.prov[p].o,friendlyNow=nowC===pl||allied(pl,nowC);
   if(friendlyNow)log(own===nowC&&own!==tag?`${nm(own)}收復了${pname(p)}。`:own===pl&&nowC===pl?`我軍收復了${pname(p)}!`:`${tag===pl?'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})。`,'good');
   else if(own===nowC)log(`${nm(own)}奪回了${pname(p)}。`,'bad');
-  else{log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔。`,true)}}
+  else{log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔。`,true,p)}}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
@@ -484,7 +487,7 @@ function seaMoves(){const arr=[];for(const u of S.units){if(!u.sea)continue;u.se
     const D=hostileUnits(tag,dst);
     if(D.length){let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);let dp=0;for(const d of D)dp+=unitPow(d,dst,false);
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=.5}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
-      else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回。`,'bad')}}
+      else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
     else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
 // 測試版:佔領的城市要控制滿 90 天才成為補給中心;有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
