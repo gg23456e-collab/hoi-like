@@ -267,7 +267,9 @@ function routeThreat(tag,route){let r=0;for(const z of route||[]){const v=seaThr
 function orderUnits(units,dest){let ok=0,fail='';const bad=[];
   for(const u of units){if(u.sea)continue;
     if(u.p===dest){u.path=[];u.att=null;ok++;continue}
-    const path=findPath(u.tag,u.p,dest,u.type);
+    // 目的地是己方省份時,先找不經過敵佔省份的路線;沒有這種路線才走會穿過敵軍的路(並提示)
+    let path=friendly(u.tag,dest)?findPath(u.tag,u.p,dest,u.type,true):null;
+    if(!path){path=findPath(u.tag,u.p,dest,u.type);if(path&&friendly(u.tag,dest)&&path.some(q=>q!==dest&&!friendly(u.tag,q))&&u.tag===S.player&&!units._warned){units._warned=1;log(`前往${pname(dest)}沒有完全在我方控制區內的路線,部隊會穿過敵佔省份(途中會發生戰鬥)。`,'warn')}}
     if(path){u.path=path;u.rd=null;u.att=null;u.prog=0;ok++;continue}
     const r=orderSea(u,dest);if(r===true)ok++;else{fail=r;bad.push(u)}}
   return{ok,fail,bad}}
@@ -358,16 +360,31 @@ function step(){
 }
 // 玩家勾選「持續自動防禦」+「自動收復本土」:和電腦同一套收復規則(retakeHome);不動手動下令的師、已設定進攻目標或固守的集團軍;20 天內進攻受挫的省份不再派
 function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
-  const mine=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!mine.length)return;
+  // 可用的部隊:不含駐守、手動下令、有進攻目標或固守的集團軍
+  const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!avail.length)return;
+  // 從後方調兵只用:預備隊、不屬於集團軍的師、沒有指派前線的集團軍(有前線的集團軍由它自己的計畫調度)
+  const mine=avail.filter(u=>{const A=u.army!=null&&Ar[u.army];return !A||A.reserve||!A.front});
   const stopped=e=>(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20);
-  const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped);
-  // 旁邊已經有足夠兵力時,電腦是由自己的進攻規劃出手;玩家的集團軍沒有進攻目標不會打,所以這裡讓相鄰待命的師直接進攻(勝算夠才打)
-  let nb=0;for(let b=0;b<NL&&nb<6;b++){const q=S.prov[b];if(q.o!==tag||!atWar(tag,q.c)||stopped(b))continue;if(mine.some(u=>u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))continue;
-    const us=[];for(const x of NB[b])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(mine.includes(u)&&!NB[x].some(y=>y<NL&&S.prov[y].o!==tag&&atWar(tag,S.prov[y].c))&&!u.path.length&&u.att==null&&u.org>.55&&u.str>.4)us.push(u);if(!us.length)continue;
+  const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped,{stage:true,max:1});
+  // 進攻:被佔省份旁邊待命的師(集結到的援軍,以及緊鄰的前線部隊)勝算夠才一起進攻;一次最多 3 處
+  let nb=0;for(let b=0;b<NL&&nb<3;b++){const q=S.prov[b];if(q.o!==tag||!atWar(tag,q.c)||stopped(b))continue;if(avail.some(u=>u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))continue;
+    const us=[];for(const x of NB[b])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(avail.includes(u)&&!u.path.length&&u.att==null&&u.org>.55&&u.str>.4)us.push(u);if(!us.length)continue;
+    // 還有援軍在路上(3 步內)時先等,到齊再打
+    if(avail.some(u=>u._rtB===b&&u.path.length&&u.path.length<=3&&S.day-(u._rtD||0)<40))continue;
     const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[b]]||8)*13;
-    if(D.length&&widthPow(us,b,true,cap*1.5)<=widthPow(D,b,false,cap)*1.2)continue;nb++;for(const u of us){u.path=[b];u.rd=null;resp.add(u)}}
-  N._rtN=N._rtN||{};for(const b of resp.none||[])if(!(N._rtN[b]>S.day)){N._rtN[b]=S.day+30;log(`自動收復本土:${pname(b)}附近沒有可調動的部隊(前線的師不會被抽走),請自行決定是否調兵。`,'warn')}
-  const sent=[...resp].filter(u=>!before.get(u)&&u.path.length);if(sent.length){const ps=[...new Set(sent.map(u=>u.path[u.path.length-1]))];log(`自動收復本土:派 ${sent.length} 個師前往${ps.map(pname).join('、')}。`)}}
+    const ap=widthPow(us,b,true,cap*1.5)*zoneMod(tag,b,1),dp=D.length?widthPow(D,b,false,cap)*zoneMod(q.c,b,1):0;
+    if(D.length&&ap<=dp*1.2)continue;
+    // 前線上的師:只派排得進戰場寬度的部分,其餘原地守住前線
+    const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap*1.5)continue;go.push(u);w+=uw}
+    nb++;for(const u of go){u.path=[b];u.rd=null;resp.add(u)}
+    const fromA={};for(const u of go){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
+    log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}
+  /* 提示只寫最優先的一處,而且全部合計每 20 天最多一則(避免每個被佔省份各跳一則) */N._rtN=N._rtN||{};const once=(b,msg)=>{if(!(N._rtN.all>S.day)&&!(N._rtN[b]>S.day)){N._rtN.all=S.day+20;N._rtN[b]=S.day+60;log(msg,'warn')}};
+  for(const b of (resp.none||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}附近沒有可調動的部隊(只從預備隊、未編組的師與沒有指派前線的集團軍調兵;前線的師不會被抽走),請自行決定是否調兵。`);
+  for(const[b,r]of (resp.weak||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}的敵軍太強(約需目前可調兵力的 ${r.toFixed(1)} 倍),沒有派兵。`);
+  const sent=[...resp].filter(u=>!before.get(u)&&u.path.length&&friendly(tag,u.path[u.path.length-1]));
+  if(sent.length){const b=sent[0]._rtB;const fromA={};for(const u of sent){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
+    log(`自動收復本土:調 ${sent.length} 個師到${b!=null?pname(b):'失地'}旁集結,到齊後一起進攻(${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}}
 function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
@@ -585,9 +602,9 @@ function navalDay(){
   const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
   for(const[z,fl]of byZ){if(fl.length<2)continue;
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag));if(!en.length)continue;
-      S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};if(fl.some(x=>x.tag===S.player)){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;
+      S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};/* 我國艦隊在場、而且有和我國交戰的艦隊時才算我方海戰(第三國之間的海戰只寫紀錄,不暫停) */if(fl.some(x=>x.tag===S.player)&&fl.some(x=>atWar(S.player,x.tag))){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;
           const msg=`${SEA(z).name}爆發海戰:我方戰力 ${Math.round(mine)}、敵方 ${Math.round(en2)}${en2>mine?`(敵方約為我方的 ${(en2/Math.max(1,mine)).toFixed(1)} 倍)`:''}。打不贏可以在海軍頁把艦隊調走,海戰會持續到一方離開或全滅`;
-          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'')}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag))nb.tags.push(x.tag);
+          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag))nb.tags.push(x.tag);
       const fire=navStr(f)*.07*(.7+rh('nv',S.day,f.id)*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
   // 我方艦隊在進行中的海戰損失過半:暫停一次(免得等海戰結束的總結出來,艦隊早就沒了)

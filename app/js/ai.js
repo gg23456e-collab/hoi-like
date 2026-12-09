@@ -183,7 +183,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
       for(const u of here){if(k<=0||shifts>30)break;const dl=deficit();if(!dl.length)break;let best=-1,bs=-1e9;for(const q of dl.slice(0,8)){const sc=(desired[q]-assigned[q])-dist(p,q)/400;if(sc>bs){bs=sc;best=q}}
         if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;assigned[p]--;k--;shifts++}}}
     // 後方被突破:就近調兵收復本土(玩家勾選「自動收復本土」時用同一套規則)
-    const resp=retakeHome(N,mine,stopped);
+    const resp=retakeHome(N,mine,stopped);/* 電腦:兵力足夠才派、一次一處,抵達即進攻 */
     // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
     if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&u.org>.3);if(!here.length)continue;
@@ -218,26 +218,35 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
   }else aiPeacetime(N,mine,idle,false);
 }
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
-function retakeHome(N,mine,stopped){const tag=N.tag;
+function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
+    // 被佔的本國省份:首都最優先,其次勝利點高的、30 天內剛失守的
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
-    breach.sort((a,b)=>PV[b]-PV[a]+(b===N.capital)*99-(a===N.capital)*99);
-    const resp=new Set();resp.none=[];let rb=0;
-    for(const b of breach){if(rb>=6)break;if(stopped(b))continue;const ep=enemyPowerAt(tag,b);
-      let fp=0;for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag)fp+=unitPow(u,b,true);
-      for(const u of mine)if(u.path.length&&u.path[u.path.length-1]===b)fp+=unitPow(u,b,true);
-      if(fp>ep*1.6+.5)continue;rb++;
+    const pri=i=>(i===N.capital?99:0)+PV[i]+(S.day-(S.prov[i].capD||-99)<30?3:0);breach.sort((a,b)=>pri(b)-pri(a));
+    const resp=new Set();resp.none=[];resp.weak=[];let rb=0;const max=opt.max||1;
+    for(const b of breach){if(rb>=max)break;if(stopped(b))continue;
+      const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[b]]||8)*13;
+      // 防守戰力和實際戰鬥一樣算:戰場寬度、地形、要塞、空優
+      const ds=D.length?widthPow(D,b,false,cap)*zoneMod(S.prov[b].c,b,1):0;const need=ds*1.3+.5;
+      const pw=us=>widthPow(us,b,true,cap*1.5)*zoneMod(tag,b,1);
+      // 已經在旁邊或正在前往的我方部隊(避免每隔幾天又補派一批)
+      const act=u=>u._rtB===b&&S.day-(u._rtD||0)<40;
+      const near=[];for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag&&!u.sea)near.push(u);
+      for(const u of mine)if(u.path.length&&!near.includes(u)&&(u.path[u.path.length-1]===b||NB[b].includes(u.path[u.path.length-1])&&act(u)))near.push(u);
+      const en=mine.some(u=>act(u)&&(u.path.length||NB[b].includes(u.p)));if(en){rb++;continue}/* 這一處已經在收復中:一次只收復一處 */
+      if(pw(near)>need)continue;
       const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
-      // 只從待命中的部隊挑選(不搶走已經在移動中的部隊,避免每天改派、來回走)
-      // 不抽主要前線的師:所在省份旁邊有敵方本來的領土(不是被佔的我方省份)就不調;只用後方與預備隊
+      // 只從待命中的部隊挑選;不抽主要前線的師(所在省份旁邊有敵方本來的領土)
       const onFront=x=>NB[x].some(q=>q<NL&&S.prov[q].o!==tag&&atWar(tag,S.prov[q].c));
       const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4&&!onFront(u.p)).sort((x,y)=>dB[x.p]-dB[y.p]);
       if(!cand.length){resp.none.push(b);continue}
-      // 按實際戰力扣除:每派一個師扣掉它的戰力,夠了就停(原本假設一個師戰力 3,實際約 15~25,會派出好幾倍的兵)
-      let need=ep*1.6+.5-fp;
-      for(const u of cand){if(need<=0)break;let path=findPath(tag,u.p,b,u.type,false);
-        // 測試版:援軍先在目標旁的己方省份集結,由下面的進攻規劃在兵力足夠時一起進攻(原本抵達就各自進攻,常常一個師打一整個軍)
-        if(path&&S.exp&&window.CAPT==='stage'){/* 預設關閉:24 局測試中讓中國幾乎不會被打倒(見修正紀錄 AG 組) */const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);need-=unitPow(u,b,true);continue}}
-        if(path&&path.length){u.path=path;resp.add(u);need-=unitPow(u,b,true)}}}
+      // 兵力足夠才派:由近到遠挑到夠為止;全部加起來還不夠就不派(不再零星送兵)
+      const pick=[];for(const u of cand){pick.push(u);if(pw(near.concat(pick))>need)break}
+      if(!(pw(near.concat(pick))>need)){resp.weak.push([b,need/Math.max(1,pw(near.concat(pick)))]);continue}
+      let n=0;for(const u of pick){let path=findPath(tag,u.p,b,u.type,true);/* 不穿過其他敵佔省份 */if(!path||!path.length)continue;
+        // 玩家:先在目標旁的己方省份集結,到齊且勝算夠才一起進攻(由 playerRetake 下令)
+        if(opt.stage){const k=path.findIndex(q=>!friendly(tag,q));path=path.slice(0,k<0?path.length:k);if(!path.length){resp.add(u);u._rtB=b;u._rtD=S.day;n++;continue}}
+        u.path=path;u._rtB=b;u._rtD=S.day;resp.add(u);n++}
+      if(n)rb++}
   return resp}
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
   const w={};let tw=0;

@@ -12,7 +12,7 @@ Object.assign(SPIRITS,{
   ita_army_first:{n:'陸軍優先',d:'資源優先投入陸軍與山地部隊。',m:{res_inf:.1,infAD:.05}},
   ita_navy_first:{n:'海軍優先',d:'皇家海軍是地中海霸權的支柱。',m:{res_nav:.1,shipOut:.1}},
   ita_air_first:{n:'空軍優先',d:'以強大的空軍展示國力。',m:{res_air:.15,air:.05}},
-  ita_medhome:{n:'地中海主場',d:'地中海是義大利的內海:基地近、航線熟。',m:{medNav:.25}},
+  ita_medhome:{n:'我們的海',d:'地中海是義大利的內海:基地近、航線熟。',m:{medNav:.25}},
   ita_torp:{n:'魚雷轟炸',d:'SM.79 從本土與北非的基地出擊,攻擊地中海的敵艦。',m:{medTorp:.25}},
   ita_alpini:{n:'山地專家',d:'阿爾卑斯山地兵擅長在山地與丘陵作戰。',m:{mtnAtk:.1}},
   ita_desert:{n:'沙漠機動',d:'大量的飛雅特卡車讓部隊在北非沙漠快速移動。',m:{desertMove:.2}},

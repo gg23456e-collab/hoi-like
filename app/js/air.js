@@ -131,8 +131,8 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
     if(N.war.length&&atWar(tag,q.c)&&reach.has(z)&&supAt(tag,z)>=.4){const f=q.civ+q.mil+q.dock;if(f)indP.push([p,z,f])}}
   // 戰略轟炸目標:工廠數 ÷ (1 + 離我方主要前線的距離/500 公里),超過 1500 公里不炸;優先炸主戰場附近的工業(原本只看工廠數,會挑遠方沒有防空的城市)
   {const FP=[],FA=[];for(let p=0;p<NL;p++)if(friendly(tag,p)&&NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c))){FA.push(p);if((S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea).length>=2)FP.push(p)}if(!FP.length)FP.push(...FA);/* 主要前線:我方至少 2 個師駐在的前線省份(避免殖民地零星前線把遠方目標算成「靠近前線」) */const step=Math.max(1,Math.ceil(FP.length/60));const fps=FP.filter((_,i)=>i%step===0);
-    const iz={};for(const[p,z,f]of indP){let d=fps.length?1e9:2000;for(const x of fps){const k=km(p,x);if(k<d)d=k}if(d>1500)continue;/* 離主要前線 1500 公里以上不轟炸,轟炸機改去支援前線 */ind[z]=(ind[z]||0)+f/(1+d/500);const o=iz[z]||(iz[z]={fac:0,km:1e9});o.fac+=f;o.km=Math.min(o.km,d)}
-    for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:Math.round(supAt(tag,+z)*100)}}}
+    const iz={};for(const[p,z,f]of indP){let d=fps.length?1e9:2000;for(const x of fps){const k=km(p,x);if(k<d)d=k}if(d>1500)continue;/* 離主要前線 1500 公里以上不轟炸,轟炸機改去支援前線 */ind[z]=(ind[z]||0)+f/(1+d/500);const o=iz[z]||(iz[z]={fac:0,km:1e9,tp:-1,tf:0});o.fac+=f;o.km=Math.min(o.km,d);if(f>o.tf){o.tf=f;o.tp=p}}
+    for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:Math.round(supAt(tag,+z)*100),tp:iz[z].tp}}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
   for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat)delete front[z]}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}

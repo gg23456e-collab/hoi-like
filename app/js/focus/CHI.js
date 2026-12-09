@@ -33,7 +33,7 @@ const C_XIAN_F={f:()=>!!S.fired.xianFight,t:'西安事變中選擇「繼續剿�
 const C_WAR_JAP=CND.atWarWith('JAP');
 const cWarDays=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 const cEnemyCtrl=(N,city)=>{const p=provByCity(city);return p>=0&&atWar(N.tag,S.prov[p].c)};
-const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天'};
+const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天',v:N=>`與日本交戰 ${cWarDays(N.tag,'JAP')} 天`};
 const C_GER_OK={f:()=>alive('GER')&&!(N_('GER').focus&&N_('GER').focus.done.includes('ger_japan'))&&!S.fired.anticomOK,t:'德國存在,且沒有走「親日路線」'};
 const C_AID={f:N=>['chi_sov_aid','chi_us_aid','chi_lendlease'].some(id=>hasSpirit(N,id)),t:'有蘇聯或美國的援助'};
 // 抗日盟友:同陣營,或雙方都在和日本交戰(中國留在自己的陣營時,仍算並肩作戰)
@@ -166,8 +166,8 @@ FOCUS2.CHI=()=>[
     fx:[['spirit','ger_advisors'],['tech','art2']]},
   {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,效果可以疊加。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
   {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'向國際聯盟控訴日本的侵略。國際聯盟沒有軍隊,能做的只有譴責;但譴責的國家越多,日本買資源越難。',fx:[['pp',50],['fn','事件:英國、法國、美國各自決定「譴責日本」或「保持沉默」',chiLeague]]},
-  {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:{f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天'},ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
-  {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助。',fx:[['spirit','chi_lendlease']]},
+  {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all({f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天',v:N=>`${cWarDays(N.tag,'JAP')} 天`},{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
+  {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助(取代「美國援助」)。',fx:[['unspirit','chi_us_aid'],['spirit','chi_lendlease']]},
 ];
 
 // ---------- 決議 ----------

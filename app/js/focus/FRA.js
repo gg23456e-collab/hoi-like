@@ -37,8 +37,8 @@ function fraDivAfrica(N,n){const a=provByCity('阿爾及爾');const L=fraNAfrica
 // 德軍、法軍在法德邊境的兵力
 function fraBorderPow(tag,foe){let p=0;for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!NB[i].some(x=>x<NL&&S.prov[x].c===foe))continue;for(const u of S.at[i]||[])if(u.tag===tag)p+=unitPow(u,i,false)}return p}
 const F_SAAR={f:N=>atWar(N.tag,'GER')&&fraBorderPow('GER','FRA')<fraBorderPow(N.tag,'GER')*.5,t:'與德國交戰中,且德國在法德邊境的兵力少於法國的一半'};
-const F_CZE_GONE={f:()=>!alive('CZE')||(()=>{const p=provByCity('布拉格');return p>=0&&S.prov[p].c==='GER'})()||S.day>=dayOf(1939,4,1),t:'德國佔領捷克,或 1939 年 4 月起'};
-const F_ANSCH={f:()=>!alive('AUS')||S.wt>=25,t:'德奧合併,或世界緊張度 25% 以上'};
+const F_CZE_GONE={f:()=>!alive('CZE')||(()=>{const p=provByCity('布拉格');return p>=0&&S.prov[p].c==='GER'})()||S.day>=dayOf(1939,4,1),t:'德國佔領捷克,或 1939 年 4 月起',v:()=>{const x=dateOf(S.day);return `目前 ${x.y} 年 ${x.m} 月`.slice(3)}};
+const F_ANSCH={f:()=>!alive('AUS')||S.wt>=25,t:'德奧合併,或世界緊張度 25% 以上',v:()=>`世界緊張度 ${Math.floor(S.wt)}%`};
 
 // ---------- 國策 ----------
 const FLH=(id,d)=>['spiritLv',id,d];

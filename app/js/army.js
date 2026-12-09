@@ -73,18 +73,21 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     let best=-1,bs=-1e9;for(const p of F){const sc=(want[p]-have[p])-km(u.p,p)/600;if(sc>bs){bs=sc;best=p}}
     if(best<0||best===u.p||(on&&want[best]-have[best]<1)||(S.exp&&want[best]-have[best]<.5))continue;/* 前線全滿時留在後方當預備隊 */
     const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;u.rd=A.id;Object.defineProperty(u,'_rdP',{value:path,writable:true,configurable:true,enumerable:false});u.reT=S.day;if(on)have[u.p]--;have[best]++;moved++}}
-  if(A.obj==null)return;
+  /* 介面用:前線省份都滿了(補給上限)而留在後方待命的師數 */A._rear=us.filter(u=>idle(u)&&!Fs.has(u.p)).length;
+  if(A.obj==null){A._why=null;return}
   // 進攻:選最接近目標的敵方省份,集中所有相鄰的部隊
   const T=new Set();for(const p of F)for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))T.add(q);
   const used=new Set();
   const keep=A.keep||0;const left={};if(keep)for(const u of us)if(idle(u))left[u.p]=(left[u.p]||0)+1;/* 每個省份至少留守 keep 個師不參加進攻 */
+  let launched=false,best=null;
   for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
     const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     // 戰力比也算進:已經在打這一省的我方師,以及這個集團軍裡下一步就抵達旁邊省份的師(組織度足夠),避免援軍陸續到時一個一個不敢打
     const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e))||(u.army===A.id&&!u.man&&u.path.length===1&&NB[u.path[0]].includes(e)&&u.org>.55&&u.str>.4)));
     const ds=widthPow(D,e,false,cap);const ap=widthPow(us2.concat(help),e,true,cap*1.5)*zoneMod(tag,e,1);
-    if(!D.length||ap>ds*zoneMod(S.prov[e].c,e,1)*.9)for(const u of us2){u.path=[e];u.rd=null;used.add(u)}else if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1}}
+    const dz=ds*zoneMod(S.prov[e].c,e,1);if(!D.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r)best={e,r,n:us2.length}}}
+  /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 // 下令前的勝算預估:和 battles() 同一套算法(戰場寬度、多方向加成、空優),但不改變任何狀態。
 // 已經在進攻同一省份的我方與盟軍師團也算進去;還在路上的師團假設抵達時狀態不變

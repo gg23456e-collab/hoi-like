@@ -23,7 +23,7 @@ Object.assign(SPIRITS,{
 
 // ---------- 條件 ----------
 const G2_P2=CND.warMajor(365);
-const G2_Y43={f:()=>dateOf(S.day).y>=1943,t:'1943 年以後'};
+const G2_Y43={f:()=>dateOf(S.day).y>=1943,t:'1943 年以後',v:()=>`${dateOf(S.day).y} 年`};
 // 佔領的外國(核心省份被德國控制的國家數)與佔領省份數
 function g2Occ(N){const tags=new Set();let n=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag)continue;const k=P[i].tag;if(k===N.tag||!N_(k)||allied(N.tag,k))continue;tags.add(k);n++}return{tags:tags.size,n}}
 const G2_OCC2={f:N=>g2Occ(N).tags>=2,t:'佔領 2 個以上國家的領土'};
