@@ -525,9 +525,15 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
 // ---------- 戰鬥追蹤:戰鬥結束時留下摘要(S.btLog) ----------
 // 追蹤資料不存檔(含部隊參照);摘要是純資料,會存檔。只記錄玩家或盟友參與、持續 2 天以上的戰鬥
 const BT=new Map();
-function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t)}
+function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t);btStart(b)}
   for(const u of A)if(!t.a.has(u.id))t.a.set(u.id,u.str);for(const u of D)if(!t.d.has(u.id))t.d.set(u.id,u.str);
   t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
+// 開始交戰寫進日誌:我方進攻每天合併成一則;敵軍進攻我方的重要城市(勝利點 5 以上或首都)個別寫
+function btStart(b){const pl=S.player;if(!pl)return;const q=S._bs=S._bs&&S._bs.d===S.day?S._bs:{d:S.day,a:[],dd:[]};
+  if(b.at===pl)q.a.push(`${pname(b.E)}(${b.nAall} 對 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)})`);
+  else if(b.dt===pl&&(PV[b.E]>=5||N_(pl).capital===b.E))q.dd.push(`${nm(b.at)}開始進攻${pname(b.E)}:敵軍 ${b.nAall} 師對我方 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)}。`)}
+function flushBtStart(){const q=S._bs;if(!q||q.d!==S.day)return;S._bs=null;
+  if(q.a.length)log(`開始進攻 ${q.a.length} 處:${q.a.slice(0,5).join('、')}${q.a.length>5?` 等`:''}。`,'','mil');for(const m of q.dd.slice(0,3))log(m,'warn','mil')}
 function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E);
     {const c=S.prov[E].c;if(c===t.dt||allied(t.dt,c)){const held=(S.at[E]||[]).some(d=>!d.sea&&(d.tag===t.dt||allied(t.dt,d.tag)));if(held)(S.defWin=S.defWin||{})[E]=S.day}}/* 守住:薛岳的反擊 */
     const pl=S.player;if(!pl)continue;const mineA=t.at===pl||allied(pl,t.at),mineD=t.dt===pl||allied(pl,t.dt);if(!mineA&&!mineD)continue;
@@ -621,7 +627,7 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
   // 抵達時依航線上「現在」的敵我比結算:敵方略強損失 25%,兩倍以上損失 50%;三倍以上的登陸船團被迫折返(損失照算、組織度歸零)
   const r=u.sea.para?0:routeThreat(u.tag,u.sea.route);
   if(r>0){const ls=(.25+.25*Math.min(1,r-1))*cf;u.str=Math.max(.05,u.str*(1-ls));
-    if(r>=3&&u.sea.inv&&friendly(u.tag,u.p)){const dst=u.sea.dst;u.sea=null;u.org=0;if(u.tag===S.player)lg('tb'+dst,`前往${pname(dst)}的登陸船團被優勢敵艦隊攔截(敵方約為護航的 ${r===Infinity?'無限':r.toFixed(1)} 倍),損失 ${Math.round(ls*100)}% 兵力後被迫折返。`,'bad');
+    if(r>=3&&u.sea.inv&&friendly(u.tag,u.p)){const dst=u.sea.dst;u.sea=null;u.org=0;if(u.tag===S.player&&!once.has('tb'+dst)&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`前往${pname(dst)}的登陸船團被敵艦隊攔截,被迫折返`);if(u.tag===S.player)lg('tb'+dst,`前往${pname(dst)}的登陸船團被優勢敵艦隊攔截(敵方約為護航的 ${r===Infinity?'無限':r.toFixed(1)} 倍),損失 ${Math.round(ls*100)}% 兵力後被迫折返。`,'bad');
       else if(atWar(S.player,u.tag)&&S.player&&(S.prov[dst].c===S.player||allied(S.player,S.prov[dst].c))){const rt=u.sea.route||[];const fs=[...new Set(S.fleets.filter(f=>rt.includes(f.z)&&(f.tag===S.player||allied(S.player,f.tag))).map(f=>f.tag))];const by=fs.includes(S.player)?'我方艦隊':fs.length?`${fs.map(nm).join('、')}的艦隊`:'我方陣營的艦隊';lg('ic'+u.tag+dst,`${by}攔截了${nm(u.tag)}前往${pname(dst)}的登陸船團,敵軍被迫折返。`,'good')}continue}
     if(u.tag===S.player)lg('hit'+u.sea.dst,`運輸船隊在途中遭到敵方艦隊攻擊(敵方約為護航的 ${r===Infinity?'無限':r.toFixed(1)} 倍),損失 ${Math.round(ls*100)}% 兵力。`,'bad')}
   arr.push(u)}
@@ -632,8 +638,8 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=.5}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
-      else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
-    else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}。`,'good')}}}
+      else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`登陸${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
+    else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good')}}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
 // 測試版:佔領的城市要控制滿 90 天才成為補給中心;有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
 const SUP_HUB_DAYS=90;
@@ -686,9 +692,9 @@ function navalDay(){
   if(S.navB&&S.player)for(const z in S.navB){const nb=S.navB[z];if(!nb.p0||nb.half||nb.seen!==S.day)continue;let mine=0;for(const f of S.fleets)if(f.z===+z&&(f.tag===S.player||allied(S.player,f.tag)))mine+=navStr(f);
     if(mine<nb.p0*.5){nb.half=1;const msg=`${SEA(+z).name}的海戰:我方艦隊戰力已從 ${Math.round(nb.p0)} 掉到 ${Math.round(mine)}。可以在海軍頁把艦隊調走`;log(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg)}}
   const before=S.fleets.length;
-  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w)log(`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!`,'bad')}
+  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w){const m=`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!`;log(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',m)}}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
-  navalNews();flushAnnih();
+  navalNews();flushAnnih();flushBtStart();
   if(S.fleets.length!==before)S.dirtyMap=true;
   for(const f of S.fleets){if(P.length&&SEA(f.z).p.some(p=>S.prov[p].c===f.tag))for(const k of SHIP_KEYS)f.dmg[k]*=.97}
 }
