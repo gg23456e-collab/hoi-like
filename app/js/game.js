@@ -728,6 +728,9 @@ function factionOf(t){const n=N_(t);return n&&n.fac?S.fac[n.fac]:null}
 function napRoot(t){const o=OVERLORD[t];return o&&alive(o)&&alive(t)&&allied(t,o)?o:t}
 function hasNap(a,b){if(!S.nap||!S.nap.length)return false;const f=(a,b)=>S.nap.some(x=>(x.a===a&&x.b===b||x.a===b&&x.b===a)&&S.day<x.until);return f(a,b)||f(napRoot(a),napRoot(b))}
 function addNap(a,b,days){S.nap=(S.nap||[]).filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));S.nap.push({a,b,until:S.day+days})}
+function warRelevant(t,e){const E=N_(e);if(!E)return false;if(E.major||(OVERLORD[e]&&N_(OVERLORD[e])&&N_(OVERLORD[e]).major))return true;
+  const side=x=>{const h=OVERLORD[x]||x;return c=>c===h||OVERLORD[c]===h};const mine=side(t),theirs=side(e);
+  for(let i=0;i<NL;i++){if(!theirs(S.prov[i].c))continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c))return true}return false}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
   if(A.over&&!opt.force){if(a===S.player)log('傀儡國不能自行宣戰。','warn');return}
@@ -751,11 +754,13 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   if(b===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向我國宣戰!`,true);else if(S.player&&a!==S.player&&allied(S.player,b)&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向盟國${nm(b)}宣戰。`,true);
   if(opt.silent)return;
   // 防守方陣營與保證國
-  const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>callers.add(t));
+  // 陣營的參戰義務只限有關係的戰爭:敵人是大國,或和自己(含附庸)陸地接壤;遠方的小國不自動參戰(所有國家相同,玩家想打可以自己宣戰)
+  // 保證獨立是對特定國家的承諾,照舊一定參戰
+  const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>{if(warRelevant(t,a))callers.add(t)});
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
   for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。`,true)}}
   // 攻方盟友是否加入
-  if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'')}}
+  if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'')}}
   syncSubjects();
   for(const N of Object.values(S.nations))if(N.alive&&N.ai)autoLines(N);
 }

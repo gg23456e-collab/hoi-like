@@ -11,8 +11,27 @@ function aiTick(N){aiTpl(N);
 // 島國(日本、英國等)的大國:照舊在首都與前 3 大沿海城市留守軍(本土另有依海軍強弱的守備)
 // 其他國家(縱深防守):約全軍 10%,守首都與離敵境 2~6 步(第二道防線)的勝利點 ≥3 城市,依勝利點分配、每城至少 1 個師;
 // 大國另外守前 3 大沿海城市(防登陸)。守軍所在城市變成前線後,守軍就地防守,不會被調走
-function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);
-  if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){for(const u of us)u.hg=null;return}
+// 殖民地守備(所有國家相同):海外勝利點 5 以上的港口,面對可能從海上打過來的大國時派守軍。
+// 威脅:有海軍、3000 公里內控制沿海省份的大國;交戰中 3 師,意識形態不同且正在對我製造藉口或和我的盟友交戰 2 師,意識形態不同 1 師
+// (勝利點 10 以下最多 2 師)。總數最多全軍 12%,依勝利點排序。史實參照:1941 年英國在馬來亞約 3~4 個師
+function colonyWant(N){const tag=N.tag;if(N._cw&&S.day-N._cw.d<30)return N._cw.l;const l=[];
+  const col=[];for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&P[i].s.length&&PV[i]>=5&&colonial(tag,i))col.push(i);
+  if(col.length){const th=[];for(const t of Object.keys(S.nations)){const T=N_(t);if(!T||!T.alive||!T.major||t===tag||allied(tag,t)||!S.fleets.some(f=>f.tag===t))continue;
+      let lv=0;if(atWar(tag,t))lv=3;else if(T.ideo!==N.ideo)lv=(T.just&&T.just.tgt===tag)||T.war.some(e=>allied(tag,e)||e===tag)?2:1;if(!lv)continue;
+      const cs=[];for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)cs.push(i);th.push([lv,cs])}
+    const us=S.units.filter(u=>u.tag===tag).length;let budget=Math.floor(us*.12);
+    for(const p of col.sort((a,b)=>PV[b]-PV[a])){let lv=0;for(const[v,cs]of th)if(v>lv&&cs.some(q=>km(q,p)<3000))lv=v;if(!lv)continue;const n=Math.min(lv,PV[p]>10?3:2,budget);if(n<=0)break;l.push([p,n]);budget-=n}}
+  N._cw={d:S.day,l};return l}
+// 派守軍:同一塊陸地走陸路;到不了的,由沿海港口的師經海路過去(途中的也算數,不會重複派)
+function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag===tag);
+  for(const u of all)if(u.hg!=null&&want.some(w=>w[0]===u.hg)&&u.p!==u.hg&&!u.sea&&!u.path.length&&u.att==null)u.hg=null;/* 卡住到不了的守軍釋放,重新派 */
+  for(const[p,n]of want){let have=all.filter(u=>u.hg===p).length;
+    while(have<n){const free=all.filter(u=>u.hg==null&&u.att==null&&!u.sea&&!hostileAdj(tag,u.p)&&u.army==null).sort((a,b)=>km(a.p,p)-km(b.p,p));let ok=false;
+      for(const c of free.slice(0,12)){if(c.p===p){c.hg=p;c.path=[];ok=true;break}const path=findPath(tag,c.p,p,c.type,true);if(path&&path.length){c.hg=p;c.path=path;ok=true;break}
+        if(P[c.p].s.length&&orderSea(c,p)===true){c.hg=p;ok=true;break}}
+      if(!ok)break;have++}}}
+function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
+  if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg))u.hg=null;if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag)u.hg=null;
   const want=[];
   if(isIsland(N)){const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
@@ -39,12 +58,14 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
       for(const i of list)want.push([i,n[i]])}}
-  const wantSet=new Set(want.map(w=>w[0]));for(const u of us)if(u.hg!=null&&!wantSet.has(u.hg))u.hg=null;
+  const cw2=cw.filter(w=>!want.some(x=>x[0]===w[0]));
+  const wantSet=new Set([...want,...cw2].map(w=>w[0]));for(const u of us)if(u.hg!=null&&!wantSet.has(u.hg))u.hg=null;
   // 每城多出來的守軍釋放
   for(const[p,n]of want){const h=us.filter(u=>u.hg===p);for(let k=n;k<h.length;k++)h[k].hg=null}
   for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;
     while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0];
       if(!c)break;c.hg=p;c.path=c.p===p?[]:(findPath(tag,c.p,p,c.type,true)||[]);have++}}
+  if(cw2.length)guardAssign(N,cw2);
   for(const u of us)if(u.hg!=null&&u.p!==u.hg&&!u.path.length&&u.att==null){const path=findPath(tag,u.p,u.hg,u.type,true);if(path)u.path=path}}
 const AI_LINE_PRI={inf:0,ind:1,arm:2,air:3,doc:4,nav:5};
 function aiResearch(N){const slots=mods(N).slots;let guard=0;
