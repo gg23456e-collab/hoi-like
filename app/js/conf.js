@@ -171,7 +171,7 @@ function confNeg(a,b){const s=warScore(a,b);const W=s>=0?a:b,L=W===a?b:a;const s
   const occS=new Set(occ),pot=occ.slice();for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===L&&q.c===L&&[...NB[i]].some(y=>y<NL&&occS.has(y)))pot.push(i)}
   const N=N_(L);let Rall=0;for(let i=0;i<NL;i++)if(S.prov[i].o===L)Rall+=confPV(i);Rall*=1.29/* 和投降時同一把尺:全國土地加上政府、物資的總價值 */;
   const lots=confLand(L,pot);
-  {const amt={};let ic=0;for(const k in EQ){const x=Math.floor((N.stock[k]||0)/4);if(x>0){amt[k]=x;ic+=x*EQ[k].cost}}if(ic>=150)lots.push({kind:'eq',n:'裝備一批',amt,raw:.03*Rall/1.29})}
+  // 和談沒有裝備拍賣品:戰敗方沒被解除武裝,軍隊和武器還要自己用
   {const rs={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===L&&q.c===L&&PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k]}const k=Object.keys(rs).sort((x,y)=>rs[y]-rs[x])[0];
     if(k&&rs[k]*.25>=1)lots.push({kind:'res',n:`${RES[k]}供應 12 個月`,k,amt:Math.round(rs[k]*.25*10)/10,raw:.025*Rall/1.29})}
   lots.forEach((x,i)=>{x.id=i;x.base=Math.max(5,Math.round(x.raw/Rall*CONF_POT));x.hold={};
