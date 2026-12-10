@@ -125,7 +125,7 @@ function planTarget(N){const P0=N.plan;if(!P0)return null;if(!alive(P0.t)||atWar
 function planPowAt(t,q){let s=0;for(const u of S.at[q]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,q,false);return s}
 // 邊境上的兵力占全國陸軍的比例
 // 電腦開戰前看天氣:兩國邊境(我方這一側)有一半以上的省份是泥濘或冬季時不開戰(所有國家同一規則)
-function planWxOK(N,t){let n=0,bad=0;for(let i=0;i<NL;i++){if(!friendly(N.tag,i))continue;if(![...NB[i]].some(q=>q<NL&&S.prov[q].c===t))continue;n++;const w=weather(i);if(w==='mud'||w==='winter')bad++}return !n||bad*2<n}
+function planWxOK(N,t){let n=0,bad=0;for(let i=0;i<NL;i++){if(S.prov[i].c!==N.tag)continue;/* 只看自己控制的邊境;盟友在別的戰區(例如日本、滿洲對蘇聯)不算 */if(![...NB[i]].some(q=>q<NL&&S.prov[q].c===t))continue;n++;const w=weather(i);if(w==='mud'||w==='winter')bad++}return !n||bad*2<n}
 function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(!L.length)return 0;
   const near=new Set();for(let i=0;i<NL;i++)if(S.prov[i].c===t)for(const q of NB[i])if(friendly(N.tag,q))near.add(q);
   return L.filter(u=>near.has(u.p)).length/L.length}
