@@ -26,7 +26,7 @@ const E_CZE_GONE={f:()=>!alive('CZE')||(()=>{const p=provByCity('布拉格');ret
 const E_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年起`,v:()=>`${dateOf(S.day).y} 年`});
 const E_SOVGER={f:()=>alive('SOV')&&atWar('SOV','GER')&&!atWar('SOV','ENG'),t:'蘇聯與德國交戰中,且蘇聯不與英國交戰'};
 // 指定城市所在省份與相鄰的本國省份,要塞 +lv
-function engFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;for(const i of[p,...NB[p]])if(i<NL&&S.prov[i].c===N.tag)S.prov[i].fort=Math.min(3,(S.prov[i].fort||0)+lv)}
+function engFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;focusQueueForts(N,[p,...NB[p]].filter(i=>i<NL&&S.prov[i].c===N.tag),lv,city+'要塞')}/* 排工程,建造速度 +100% */
 
 // ---------- 國策 ----------
 FOCUS2.ENG=()=>[
@@ -72,9 +72,9 @@ FOCUS2.ENG=()=>[
     fx:[['fn','加拿大、澳大利亞、紐西蘭、南非各獲得 2 個步兵師',N=>{for(const t of['CAN','AST','NZL','SAF'])if(alive(t))FX.div(N_(t),2)}],['decision','e_levy','解鎖決議「帝國徵兵」']]},
   {id:'e_india',n:'印度軍擴編',branch:'dip',tier:'m',x:14,y:2,req:['e_dom'],ai:20,d:'擴編英屬印度軍。',fx:[['fn','英屬印度獲得 4 個步兵師',N=>{if(alive('RAJ'))FX.div(N_('RAJ'),4)}]]},
   {id:'e_singapore',n:'新加坡戰略',branch:'dip',tier:'m',x:15,y:1,req:['e_empire'],ai:21,d:'把新加坡建成遠東的海軍要塞。',
-    fx:[['fn','新加坡與周邊省份要塞 +1,造船廠 +1',N=>{engFortAt(N,'新加坡',1);FX.build(N,'dock',1)}]]},
+    fx:[['fn','新加坡與周邊省份排 1 級要塞工程(建造速度 +100%),造船廠 +1',N=>{engFortAt(N,'新加坡',1);FX.build(N,'dock',1)}]]},
   {id:'e_suez',n:'蘇伊士防務',branch:'dip',tier:'m',x:16,y:1,req:['e_empire'],ai:22,d:'保衛通往印度的帝國動脈。',
-    fx:[['fn','亞歷山大港與周邊省份要塞 +1',N=>engFortAt(N,'亞歷山大港',1)]]},
+    fx:[['fn','亞歷山大港與周邊省份排 1 級要塞工程(建造速度 +100%)',N=>engFortAt(N,'亞歷山大港',1)]]},
 ];
 
 // 突擊隊襲擊:敵國沿海省份中,造船廠最多(沒有就找工廠)的一個

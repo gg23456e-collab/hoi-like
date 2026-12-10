@@ -26,7 +26,7 @@ const U_FRAOUT={f:()=>{const F=N_('FRA');return !alive('FRA')||(F&&surrenderInfo
 const U_CHIWAR={f:()=>alive('CHI')&&atWar('CHI','JAP'),t:'中國與日本交戰中'};
 const U_PANAM_OUT=['ARG','CHL'];/* 歷史上保持中立到戰爭末期,泛美防衛會議不會拉進陣營 */
 const uLatin=()=>Object.values(S.nations).filter(n=>n.alive&&n.tag!=='USA'&&P[n.capital]&&P[n.capital].lon<-30&&P[n.capital].lat<30);
-function usaFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;const own=S.prov[p].c;for(const i of[p,...NB[p]])if(i<NL&&S.prov[i].c===own&&(own===N.tag||OVERLORD[own]===N.tag))S.prov[i].fort=Math.min(3,(S.prov[i].fort||0)+lv)}
+function usaFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;const own=S.prov[p].c;if(!(own===N.tag||OVERLORD[own]===N.tag))return;focusFortsAt(N,[p,...NB[p]].filter(i=>i<NL&&S.prov[i].c===own),lv,city+'要塞')}/* 排工程;菲律賓的省份由菲律賓自己蓋 */
 
 // 民主兵工廠:把民用工廠就地改成軍工廠(民用工廠最多的省份先轉)
 function usaConvert(N,n){const ps=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&q.o===N.tag&&q.civ>0)ps.push(i)}ps.sort((a,b)=>S.prov[b].civ-S.prov[a].civ);
@@ -57,7 +57,7 @@ FOCUS2.USA=()=>[
   {id:'u_atl',n:'大西洋護航',branch:'dip',tier:'m',x:3,y:8,req:['u_charter'],ai:21,d:'美國海軍為大西洋的商船護航。',fx:[['tech','asw1'],['ships',{dd:4},[37,-76,'美國東岸']],['event','usa_atl','事件:大西洋上的衝突(90 天後,德國與英國仍在交戰)']]},
   {id:'u_tigers',n:'飛虎隊',branch:'dip',tier:'s',x:5,y:1,avail:{f:()=>alive('CHI')&&atWar('CHI','JAP')&&!hasSpirit(N_('USA'),'usa_neutral'),t:'中國與日本交戰中,且中立法已解除'},ai:9.5,d:'美國志願飛行員協助中國作戰。',fx:[['fn','中國戰鬥機 +100',()=>{if(alive('CHI'))aidGift(N_('CHI'),'ftr',100)}]]},
   {id:'u_phil',n:'菲律賓防衛',branch:'dip',tier:'m',x:4,y:1,req:['u_goodn'],avail:CND.tension(30),ai:10,d:'加強菲律賓的防務。',
-    fx:[['fn','馬尼拉與周邊省份要塞 +1;菲律賓步兵師 +2',N=>{usaFortAt(N,'馬尼拉',1);if(alive('PHI'))FX.div(N_('PHI'),2)}]]},
+    fx:[['fn','馬尼拉與周邊省份排 1 級要塞工程(建造速度 +100%;菲律賓的由菲律賓自己蓋);菲律賓步兵師 +2',N=>{usaFortAt(N,'馬尼拉',1);if(alive('PHI'))FX.div(N_('PHI'),2)}]]},
   // 工業
   {id:'u_deal',n:'新政',branch:'ind',tier:'l',x:7,y:0,ai:3,d:'以公共工程與社會安全制度復甦經濟。',fx:[['build','civ',3],['spiritLv','usa_dep',-.5]]},
   {id:'u_tva',n:'田納西河谷管理局',branch:'ind',tier:'m',x:7,y:1,req:['u_deal'],ai:7,d:'興建水壩與電力網。',fx:[['build','civ',2]]},

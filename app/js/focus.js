@@ -24,7 +24,7 @@ const FX={
     S.fleets=S.fleets.filter(f=>Object.values(f.ships).some(v=>v>0));const n=Object.values(got).reduce((a,b)=>a+b,0);
     if(n)FX.ships(N_(t),got);if(N.tag===S.player||t===S.player)log(n?`${nm(N.tag)}交給${nm(t)} ${Object.entries(got).map(([k,v])=>SHIPS[k].n+' '+v+' 艘').join('、')}。`:`${nm(N.tag)}沒有可以交出的艦艇。`,n?'good':'warn')},
   claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。`,'good')}},
-  fort(N,nb,lv){S.prov.forEach((q,i)=>{if(q.c===N.tag&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))q.fort=Math.min(3,(q.fort||0)+lv)})},
+  fort(N,nb,lv){const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&!colonial(N.tag,i)&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))ps.push(i)});focusQueueForts(N,ps,lv,'邊境要塞')},/* 排工程,不直接變出要塞;只算本土 */
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
   guar(N,t){if(alive(t)&&!N.guar.includes(t))N.guar.push(t)},
   lend(N,t,v,lab){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}N_(t).lend+=v;
@@ -119,7 +119,7 @@ const FOCUS={
   ['f_matignon','馬提尼翁協議','穩定度 +10%',0,2,[['f_front','f_right']],[],N=>FX.stab(N,.1),{days:35}],
   ['f_plan','重整軍備計畫','軍工廠 +2',0,3,['f_matignon'],[],N=>FX.build(N,'mil',2),{cond:()=>dateOf(S.day).y>=1939,ct:'1939 年起'}],
   ['f_colind','殖民地工業','民用工廠 +2',0,4,['f_plan'],[],N=>FX.build(N,'civ',2)],
-  ['f_maginot','強化馬奇諾防線','德國邊境要塞 +1,軍工廠 +1',1,0,[],[],N=>{FX.fort(N,['GER'],1);FX.build(N,'mil',1)}],
+  ['f_maginot','強化馬奇諾防線','德國邊境排 1 級要塞工程(建造速度 +100%),軍工廠 +1',1,0,[],[],N=>{FX.fort(N,['GER'],1);FX.build(N,'mil',1)}],
   ['f_gaulle','戴高樂裝甲理論','下一項裝甲科技研究時間減半',1,1,['f_maginot'],[],N=>FX.rb(N,'arm')],
   ['f_dcr','裝甲預備師','完成「改良輕型戰車」,坦克 +100',1,2,['f_gaulle'],[],N=>{FX.tech(N,'arm1b');FX.stock(N,'tank',100)}],
   ['f_mot','摩托化騎兵','完成「摩托化步兵」,卡車 +150',1,3,['f_dcr'],[],N=>{FX.tech(N,'mot1');FX.stock(N,'mot',150)}],
@@ -195,7 +195,7 @@ const FOCUS={
   ['i_greece','希臘問題','獲得對希臘的戰爭藉口',3,5,['i_steel'],[],N=>FX.claim(N,'GRE'),O(fy(1940),{days:35})],
   ['i_stresa','斯特雷沙陣線','與英法站在一起對抗德國:不加入軸心國,歷史上的軸心國事件不再發生',4,1,['i_empire'],['i_axis'],N=>{N.altStresa=1;if(N.fac&&N.fac==='AX')leaveFaction(N.tag);FX.stab(N,.05)},{days:35,alt:1}],
   ['i_danube','多瑙河保護','保證奧地利與南斯拉夫獨立',4,2,['i_stresa'],[],N=>{FX.guar(N,'AUS');FX.guar(N,'YUG')},{days:35,alt:1}],
-  ['i_brenner','布倫納防線','與德國接壤的省份要塞 +2',4,3,['i_danube'],[],N=>FX.fort(N,['GER','AUS'],2),{alt:1}],
+  ['i_brenner','布倫納防線','與德國接壤的省份排 2 級要塞工程(建造速度 +100%)',4,3,['i_danube'],[],N=>FX.fort(N,['GER','AUS'],2),{alt:1}],
   ['i_allies','加入同盟國','加入英法所在的陣營',4,4,['i_brenner'],[],N=>FX.joinAllies(N),O(fy(1938),{days:35,alt:1})],
   ['i_tyrol','解放奧地利','獲得對德國的戰爭藉口,戰爭支持度 +10%',4,5,['i_allies'],[],N=>{FX.claim(N,'GER');FX.ws(N,.1)},O(fy(1939),{days:35,alt:1})],
  ],
@@ -298,8 +298,8 @@ const FOCUS={
   ['n_war','戰爭準備','戰爭支持度 +10%,軍工廠 +1',1,3,['n_air'],[],N=>{FX.ws(N,.1);FX.build(N,'mil',1)}],
   ['n_unity','民族團結','穩定度 +10%',2,0,[],[],N=>FX.stab(N,.1),{days:35}],
   ['n_police','情報機構','特工 +1',2,1,['n_unity'],[],N=>FX.spy(N),{days:35}],
-  ['n_fort','邊境要塞','與鄰國接壤的省份要塞 +1',2,2,['n_police'],[],N=>FX.fort(N,neighborTags(N),1)],
-  ['n_neutral','武裝中立','邊境要塞再 +1,穩定度 +10%,戰爭支持度 +5%',3,3,['n_fort'],['n_ax','n_al','n_com'],N=>{FX.fort(N,neighborTags(N),1);FX.stab(N,.1);FX.ws(N,.05)},{days:35}],
+  ['n_fort','邊境要塞','與鄰國接壤的省份排 1 級要塞工程(建造速度 +100%)',2,2,['n_police'],[],N=>FX.fort(N,neighborTags(N),1)],
+  ['n_neutral','武裝中立','邊境再排 1 級要塞工程(建造速度 +100%),穩定度 +10%,戰爭支持度 +5%',3,3,['n_fort'],['n_ax','n_al','n_com'],N=>{FX.fort(N,neighborTags(N),1);FX.stab(N,.1);FX.ws(N,.05)},{days:35}],
   ['n_neutral2','中立外交','政治點數 +100,穩定度 +5%',3,4,['n_neutral'],[],N=>{FX.pp(N,100);FX.stab(N,.05)},{days:35}],
   ['n_ax','靠攏軸心國','加入德國的陣營(會立刻加入它的戰爭)',4,3,['n_fort'],['n_neutral','n_al','n_com'],N=>{const f=alive('GER')&&N_('GER').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag))){joinFaction(N.tag,f);FX.joinWars(N)}else FX.pp(N,100)},{days:35,alt:1}],
   ['n_al','靠攏同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',5,3,['n_fort'],['n_neutral','n_ax','n_com'],N=>{FX.joinAllies(N);FX.joinWars(N)},{days:35,alt:1}],
