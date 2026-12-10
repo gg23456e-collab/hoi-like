@@ -344,7 +344,10 @@ function buildChrome(){
   $('pane').addEventListener('keydown',e=>{if(e.target.id!=='dipq'||e.key!=='Enter')return;const L=dipMatches(UI.dipQ);if(L[0]){UI.dipSel=L[0].tag;UI.dipQ='';e.target.blur();renderPane(true);const p=N_(L[0].tag).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}});$('pinfo').addEventListener('click',paneClick);$('pane').addEventListener('pointerdown',()=>{UI.paneDown=true});$('pane').addEventListener('pointerenter',()=>{UI.paneHover=true});$('pane').addEventListener('pointerleave',()=>{UI.paneHover=false});/* 滑鼠在面板上時最多 3 秒重畫一次,按鈕不會一直被換掉 */addEventListener('pointerup',()=>setTimeout(()=>{UI.paneDown=false},60),true);addEventListener('pointercancel',()=>{UI.paneDown=false},true);$('selbar').addEventListener('click',paneClick);
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
-function apLabel(){const on=UI.ap&&(UI.ap.focus||UI.ap.res);$('apb').textContent=on?'自動暫停:開':'自動暫停';$('apb').classList.toggle('ghost',!on)}
+// 頂端按鈕寫出勾了幾類,滑鼠移上去列出開著與關著的類別(避免「開」被當成全部都會停)
+const AP_NAMES={focus:'國策完成',res:'研究槽空出',war:'開戰',city:'城市失守',enc:'斷補給/包圍',home:'本土失守',gen:'將領',navb:'海戰',inv:'敵軍登陸',good:'收復城市',dec:'決議冷卻'};
+function apLabel(){const ks=Object.keys(AP_NAMES);const on=ks.filter(k=>UI.ap&&UI.ap[k]);const b=$('apb');b.textContent=on.length?`自動暫停:${on.length}/${ks.length} 類`:'自動暫停:關';b.classList.toggle('ghost',!on.length);
+  b.title=`開著:${on.map(k=>AP_NAMES[k]).join('、')||'無'}\n關著:${ks.filter(k=>!on.includes(k)).map(k=>AP_NAMES[k]).join('、')||'無'}\n點一下調整。`}
 // 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
 const AP_PRI={navb:5,enc:5,home:5,city:4,war:4,inv:3,good:2,gen:2,dec:1,focus:1,res:1};
 function autoPauseHit(k,msg,modal,p){if(!UI.started||!UI.ap||!UI.ap[k])return;const pr=AP_PRI[k]||1;

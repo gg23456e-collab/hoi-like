@@ -106,5 +106,5 @@ Object.assign(EVX,{
 });
 EXP_EVENTS.push(
   {id:'eng_churchill',cond:()=>alive('ENG'),run(){const E=N_('ENG');FX.lead(E,'邱吉爾','堅持到底');FX.ws(E,.1);notifyT('ENG','邱吉爾出任首相',`${(!alive('NOR')||atWar('GER','NOR'))?'挪威戰役失利':'德軍在西線發動攻勢'},張伯倫內閣倒台,邱吉爾出任首相並組成聯合政府。`)}},
-  {id:'eng_stand',cond:()=>alive('ENG'),run(){addSpirit(N_('ENG'),'eng_stand');log('歐洲大陸淪陷,英國孤軍奮戰。','big')}},
+  {id:'eng_stand',cond:()=>alive('ENG'),run(){addSpirit(N_('ENG'),'eng_stand');log(alive('FRA')?'巴黎陷落,法國戰局危急。英國準備好獨自作戰,民心更加團結。':'歐洲大陸淪陷,英國孤軍奮戰。','big')}},
 );
