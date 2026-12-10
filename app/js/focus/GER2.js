@@ -52,7 +52,7 @@ if(G2_ON){const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat([
   {id:'ger_std',n:'生產標準化',branch:'ind',tier:'l',x:4,y:8,req:['ger_phase2'],avail:CND.stalemate(),ai:42,d:'減少武器型號,集中量產定型的裝備。',fx:[['spirit','ger_std']]},
   {id:'ger_atlwall',n:'大西洋壁壘',branch:'ind',tier:'m',x:5,y:8,req:['ger_phase2'],avail:CND.all(CND.stalemate(),G2_WEST),ai:43,d:'沿著大西洋與北海海岸構築永久防線。',
     fx:[['decision','ger_wall','解鎖決議「構築海岸防線」:選離英國最近、還沒設防的 5 個己方沿海省份,要塞 +1,在該處登陸的敵軍攻擊 −20%;之後 60 天建造速度 −20%']]},
-  {id:'ger_wolf',n:'狼群戰術',branch:'mil',tier:'m',x:6,y:8,req:['ger_phase2'],reqAny:['ger_u','ger_atl'],avail:CND.stalemate(),ai:44,d:'潛艇以群體行動,集中攻擊護航船團。',fx:[['spirit','ger_wolf']]},
+  {id:'ger_wolf',n:'狼群戰術',branch:'mil',tier:'m',x:6,y:8,req:['ger_phase2'],reqAny:['ger_u'],avail:CND.stalemate(),ai:44,d:'潛艇以群體行動,集中攻擊護航船團。',fx:[['spirit','ger_wolf']]},
   {id:'ger_wonder',n:'奇蹟武器',branch:'ind',tier:'l',x:4.5,y:9,req:['ger_phase2'],avail:CND.all(G2_Y43,CND.any(CND.stalemate(),CND.homeDanger())),ai:47,d:'把希望寄託在噴射機與火箭等新式武器上。',
     fx:[['rboost','air',.6],['decision','ger_vweapon','解鎖決議「V 武器攻擊」:打擊英國的工業與穩定度,但會提高英國的戰爭支持']]},
   {id:'ger_labor',n:'佔領區勞動徵用',branch:'ind',tier:'m',x:5.5,y:9,req:['ger_phase2'],avail:CND.all(CND.stalemate(),G2_OCC10),ai:48,d:'從佔領區徵調勞動力投入德國的工廠。',fx:[['spirit','ger_labor']]},

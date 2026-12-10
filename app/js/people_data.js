@@ -56,7 +56,7 @@ PEOPLE2.GER={
     {id:'GER_keitel',role:'army',n:'凱特爾',cost:100,m:{mpm:.05,dismiss:.5},in:{c:()=>p2Date(1938),t:'1938 年起'}},
     {id:'GER_milch',role:'air',n:'米爾希',cost:150,m:{res_air:.1},ai:1},
     {id:'GER_udet',role:'air',n:'烏德特',cost:150,m:{air:.08,res_air:-.05},out:{c:N=>warDaysWithMajor(N)>=700,at:N=>warDaysWithMajor(N)>=730,notice:1,t:'與大國交戰滿兩年,離開'}},
-    {id:'GER_raeder',role:'nav',n:'雷德爾',cost:150,m:{nav:.05},fd:{focus:{ger_z:-.25}},out:{c:N=>p2Focus(N,'ger_atl'),t:'完成「大西洋之戰」,由鄧尼茲接手',f:'ger_atl'},ai:1},
+    {id:'GER_raeder',role:'nav',n:'雷德爾',cost:150,m:{nav:.05},fd:{focus:{ger_z:-.25}},out:{c:N=>warDaysWithMajor(N)>=1170,at:N=>warDaysWithMajor(N)>=1200,notice:1,t:'與大國交戰滿三年多(史實 1943 年 1 月),由鄧尼茲接手'},ai:1},
     {id:'GER_doenitz',role:'nav',n:'鄧尼茲',cost:150,m:{sub:.15},fd:{focus:{ger_u:-.25}},in:{c:N=>p2Focus(N,'ger_u'),t:'完成「潛艇戰」',f:'ger_u'},ai:2},
   ],
   newGens:[['弗里德里希·保盧斯',0,3,'logi']],
