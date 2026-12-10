@@ -60,9 +60,9 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.op
       if(me)logI(`破壞行動成功:${nm(o.t)}損失 1 座工廠。`,'good');if(them)logI(`${nm(N.tag)}的特工炸毀了我們 1 座工廠!`,'bad')}
     else if(o.k==='resist'){const R=resArr();S.prov.forEach((q,i)=>{if(i<NL&&q.c===o.t&&occupiedForeign(i))R[i]=Math.min(1,R[i]+.25)});if(me)logI(`${nm(o.t)}佔領區的抵抗運動獲得了我們的武器與資金。`,'good');if(them)logI(`敵方特工在我們的佔領區煽動抵抗。`,'bad')}
     else if(o.k==='steal'){const c=stealable(N,T).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)logI(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them)logI(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。`,'bad')}}
-    else if(o.k==='coup'){if((T.stab||0)>=.5)continue;if(T.war.includes(N.tag))makePeace(N.tag,o.t);leaveFaction(o.t);T.ideo=N.ideo;T.leader='臨時政府';T.ltr=null;T.stab=.45;T.over=null;
+    else if(o.k==='coup'){if((T.stab||0)>=.5)continue;if(T.war.includes(N.tag))makePeace(N.tag,o.t,true);leaveFaction(o.t);T.ideo=N.ideo;T.leader='臨時政府';T.ltr=null;T.stab=.45;T.over=null;
       /* 大國:新政府求和、退出所有戰爭,成為中立(不加入任何陣營);小國:加入策動國的陣營(所有國家同一規則) */
-      if(T.major){for(const e of T.war.slice())makePeace(o.t,e);refreshAll();logI(`${nm(o.t)}發生政變!新政府退出戰爭、離開原陣營,成為中立國。`,'big')}
+      if(T.major){for(const e of T.war.slice())makePeace(o.t,e,true);refreshAll();logI(`${nm(o.t)}發生政變!新政府退出戰爭、離開原陣營,成為中立國。`,'big')}
       else{if(N.fac&&S.fac[N.fac])joinFaction(o.t,N.fac);for(const e of T.war.slice()){if(allied(o.t,e))makePeace(o.t,e)}refreshAll();
       logI(`${nm(o.t)}發生政變!新政府倒向${nm(N.tag)}。`,'big')}}}}
 // 竊取科技的候選:對方已完成、我方沒有、前置已完成;沒有造船廠也沒有艦隊時不偷海軍科技(所有國家相同)

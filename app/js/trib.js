@@ -21,7 +21,7 @@ function tribMonthly(){if(!S.exp)return;for(const X of Object.values(S.nations))
     const me=O.tag===S.player||X.tag===S.player;
     for(const th of[.5,.8])if(was<th&&X.indep>=th&&me)log(`${nm(X.tag)}的獨立運動已達 ${Math.round(th*100)}%:${O.tag===S.player?'降低徵收或派兵進駐可以讓它退回去':'宗主國的控制正在鬆動'}。`,'warn');
     if(X.indep>=1)tribFree(X)}}
-function tribFree(X){const O=X.over;X.over=null;X.trib=0;X.indep=0;leaveFaction(X.tag);for(const e of X.war.slice())makePeace(X.tag,e);X.stab=Math.max(X.stab,.4);
+function tribFree(X){const O=X.over;X.over=null;X.trib=0;X.indep=0;leaveFaction(X.tag);for(const e of X.war.slice())makePeace(X.tag,e,true);X.stab=Math.max(X.stab,.4);
   log(`${nm(X.tag)}宣布脫離${nm(O)}獨立!`,O===S.player||X.tag===S.player?'big':'');refreshAll()}
 // 介面用:改成某個程度後,傀儡國穩定度長期會趨向多少
 function tribStabTarget(X,lv){const mp=moraleParts(X);let ts=0;for(const x of mp.ts)ts+=x[1];return Math.max(0,Math.min(1,ts+TRIB[tribLv(X)].st-TRIB[lv].st))}

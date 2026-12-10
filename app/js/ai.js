@@ -543,9 +543,9 @@ const EVENTS=[
  {id:'winter',d:[1939,11,30],cond:()=>alive('SOV')&&alive('FIN')&&!atWar('SOV','FIN')&&!N_('FIN').fac,run(){
    ask('SOV','冬季戰爭','芬蘭拒絕了領土交換的要求。要進攻芬蘭嗎?',[['進攻',()=>declareWar('SOV','FIN',{silent:true})],['不要',()=>{}]],0)}},
  {id:'winterpeace',d:[1940,3,13],cond:()=>atWar('SOV','FIN')&&alive('FIN')&&alive('SOV'),run(){
-   const go=()=>makePeace('SOV','FIN');
-   if(!N_('FIN').ai)ask('FIN','莫斯科和約','蘇聯提議停戰,佔領區歸蘇聯。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);
-   else if(!N_('SOV').ai)ask('SOV','莫斯科和約','芬蘭願意停戰,割讓目前佔領的地區。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);else go()}},
+   const go=()=>makePeace('SOV','FIN',true);
+   if(!N_('FIN').ai)ask('FIN','莫斯科和約','蘇聯提議停戰,依戰況開和談(佔優勢的一方用談判點換對方的地,沒換走的地歸還)。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);
+   else if(!N_('SOV').ai)ask('SOV','莫斯科和約','芬蘭願意停戰,依戰況開和談(佔優勢的一方用談判點換對方的地,沒換走的地歸還)。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);else go()}},
  {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR')&&!everWar('GER','NOR'),run(){
    ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){

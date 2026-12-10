@@ -858,7 +858,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
   const col={};c.parts.slice().sort((a,b)=>c.pts0[b]-c.pts0[a]).forEach((t,i)=>col[t]=t===me?'#e0a63a':CTB_PAL[(i+1)%CTB_PAL.length]);
   const myLeft=c.pts[me]+(c.stage==='decl'?c.lots.reduce((s,L)=>s+(cf.cash[L.id]?Math.round(CONF_CASH*L.base*(L.hold[me]||0)):0),0):0);
   const bidSum=Object.values(cf.bids).reduce((s,v)=>s+(+v||0),0);
-  let h=`<div class="cf-head"><div><div class="cf-k">和平會議</div><h2>${flagHTML(c.t,'s')} ${esc(nm(c.t))}投降</h2><div class="cf-sub">${dstr(c.d)} · ${c.parts.length} 國參加 · 戰果按貢獻點競標</div></div>
+  let h=`<div class="cf-head"><div><div class="cf-k">${c.neg?'和談':'和平會議'}</div><h2>${flagHTML(c.t,'s')} ${esc(nm(c.t))}${c.neg?'和談':'投降'}</h2><div class="cf-sub">${dstr(c.d)} · ${c.parts.length} 國參加 · 戰果按貢獻點競標</div></div>
     <ol class="cf-steps">${CONF_STAGE.map(([k,n],i)=>{const idx=CONF_STAGE.findIndex(x=>x[0]===st);return `<li class="${k===st?'on':i<idx?'done':''}"><span>${i+1}</span>${n}</li>`}).join('')}</ol></div>`;
   // 左欄:參加國
   h+=`<div class="cf-body"><aside class="cf-parts"><h3>參加國與貢獻點</h3>`;
@@ -866,6 +866,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
   for(const t of c.parts.slice().sort((a,b)=>c.pts0[b]-c.pts0[a])){const E=(S.ctb&&S.ctb[c.t]||{})[t];
     h+=`<div class="cf-p${t===me?' me':''}"><div class="cf-pn"><i style="background:${col[t]}"></i>${flagHTML(t,'s')} ${esc(nm(t))}${t===me?'(我國)':''}</div>
       <div class="cf-pb"><span style="width:${c.pts0[t]/mx*100}%;background:${col[t]}"></span><b>${t===me?myLeft:c.pts[t]}</b><small>/ ${c.pts0[t]}</small></div></div>`}
+  if(c.neg)h+=`<p class="cf-note"><b>這是和談,不是投降。</b>${esc(nm(c.neg.W))}的戰況優勢 ${Math.round(Math.abs(c.neg.s)*100)},換成談判點共 ${Object.values(c.pts0).reduce((a,b)=>a+b,0)} 點(最多 ${Math.round(NEG_MAX*CONF_PTS)}),再按下面的貢獻比重分配。沒有政府與拆工廠;沒換走的地全部歸還。</p>`;
   h+=`<p class="cf-note">貢獻點來自對${esc(nm(c.t))}的擊傷(40%)、投入兵力(20%)、援助(15%)、自身損失(10%)、擊沉(10%)、擊落(5%),總共 ${CONF_PTS} 點。點數只能在這場和會用,沒用完就作廢。</p>`;
   if(c.hist.length){h+=`<h3>開標紀錄</h3>`;for(const x of c.hist)h+=`<div class="cf-hist"><b>第 ${x.r} 輪</b> ${x.won.length?x.won.map(id=>{const L=c.lots[id];return `${esc(L.n)} → ${esc(nm(L.win))} ${L.price}`}).join('<br>'):'沒有成交'}</div>`}
   {const my=(c.deals||[]).filter(d=>d.a===me||d.b===me),of=c.stage==='bid'?(c.offers||[]):[];
@@ -1134,7 +1135,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
         if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');toast(m,'good');renderPane(true)};
       if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
-    case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
+    case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t,true);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
     case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}

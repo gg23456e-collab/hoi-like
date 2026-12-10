@@ -65,7 +65,7 @@ function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L,c)){d
 // 佔領的地:不太想要就兌現
 function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0)k[L.id]=confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8;return k}
 function confBidsAI(c,X){const P=c.pts[X];if(!(P>=1))return{};const r=c.round;
-  let cand=c.lots.filter(L=>!L.win&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢) */:r>=3?.6:.8));
+  let cand=c.lots.filter(L=>!L.win&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'&&!c.neg?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢);和談只談邊境一小塊,門檻同其他拍賣品 */:r>=3?.6:.8));
   // 第一輪避開:別國「非常想要」而且點數比我多,我自己又沒那麼想要
   if(r===1)cand=cand.filter(o=>!((c.decl[X]||{})[o.L.id]<2&&c.parts.some(Y=>Y!==X&&(c.decl[Y]||{})[o.L.id]===2&&c.pts[Y]>P)));
   // 集中火力:從最想要的開始挑,預估價格(基本價值 × 競爭)加起來不超過預算為止;點數按估價分給挑中的
@@ -109,7 +109,8 @@ function confDealsAI(c){const me=S.player,human=me&&c.parts.includes(me)&&!N_(me
         if(!confDealAns(c,a,b,L,p)){confDealDo(c,a,b,L,p);n++}}}}
   return c.offers}
 // ---- 開始、進行、結算 ----
-function confStart(t,wars,pot,main){const c=confBuild(t,wars,pot);if(!c){confFallback(t,pot,main);return}
+function confStart(t,wars,pot,main){const c=confBuild(t,wars,pot);if(!c){confFallback(t,pot,main);return}confRun(c)}
+function confRun(c){
   for(const X of c.parts)if(N_(X).ai||X!==S.player){c.decl[X]=confDeclAI(c,X);c.keep[X]=confKeepAI(c,X);for(const L of c.lots)if(c.keep[X][L.id]===false){c.keep[X][L.id]=true;confCash(c,X,L)}}
   const me=S.player&&c.parts.includes(S.player)&&alive(S.player)&&!N_(S.player).ai;
   if(me){c.wait=true;c.stage='decl';S.conf=c;if(typeof confOpen==='function')confOpen();return}
@@ -119,7 +120,7 @@ function confAuto(c){while(c.round<CONF_ROUNDS&&c.lots.some(L=>!L.win)){confDeal
 // 沒有人可以參加(例如沒有交戰國存活):照舊規則由主要佔領國接管
 function confFallback(t,pot,main){for(const i of pot){const q=S.prov[i];if(q.c===t)q.c=main;q.o=q.c;delete q.hs}refreshAll()}
 // 結算:領土、政府、物資
-function confApply(c){const t=c.t,N=N_(t);const out=[];S.conf=null;
+function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const out=[];S.conf=null;
   const all=c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps);
   const gov=c.lots.find(L=>L.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;
   // 拆工廠(先拆,從軍工廠最多的省份開始)
@@ -157,6 +158,42 @@ function confApply(c){const t=c.t,N=N_(t);const out=[];S.conf=null;
   if(S.ctb)delete S.ctb[t];
   refreshAll();S.dirtyMap=true;
   const seen=c.parts.includes(S.player)||allied(S.player,c.parts[0]);log(`${nm(t)}的和平會議結束:${out.join(';')}。`,seen?'big':'');
+  return c}
+// ---- 和談(第 4 階段):兩國之間停戰時開小型和會 ----
+// 戰況佔優的一方(加上它參戰的附庸國)用談判點標戰敗方的地;沒有政府、沒有拆工廠;沒標走的地全部還回去
+const NEG_MAX=.6/* 談判點最多 600(投降是 1000) */;
+const sideOf=t=>[t,...Object.values(S.nations).filter(X=>X.alive&&X.over===t).map(X=>X.tag)];
+function confNeg(a,b){const s=warScore(a,b);const W=s>=0?a:b,L=W===a?b:a;const sw=sideOf(W),sl=sideOf(L);
+  const pts=Math.round(CONF_PTS*Math.min(NEG_MAX,Math.abs(s)));
+  const parts=sw.filter(x=>atWar(x,L)&&(S.ctb&&S.ctb[L]&&S.ctb[L][x]&&S.ctb[L][x].some(v=>v>0)||S.prov.some(q=>q.o===L&&q.c===x)));
+  const occ=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===L&&parts.includes(q.c))occ.push(i)}
+  if(!parts.length||!occ.length||pts<10)return null;
+  const occS=new Set(occ),pot=occ.slice();for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===L&&q.c===L&&[...NB[i]].some(y=>y<NL&&occS.has(y)))pot.push(i)}
+  const N=N_(L);let Rall=0;for(let i=0;i<NL;i++)if(S.prov[i].o===L)Rall+=confPV(i);Rall*=1.29/* 和投降時同一把尺:全國土地加上政府、物資的總價值 */;
+  const lots=confLand(L,pot);
+  {const amt={};let ic=0;for(const k in EQ){const x=Math.floor((N.stock[k]||0)/4);if(x>0){amt[k]=x;ic+=x*EQ[k].cost}}if(ic>=150)lots.push({kind:'eq',n:'裝備一批',amt,raw:.03*Rall/1.29})}
+  {const rs={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===L&&q.c===L&&PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k]}const k=Object.keys(rs).sort((x,y)=>rs[y]-rs[x])[0];
+    if(k&&rs[k]*.25>=1)lots.push({kind:'res',n:`${RES[k]}供應 12 個月`,k,amt:Math.round(rs[k]*.25*10)/10,raw:.025*Rall/1.29})}
+  lots.forEach((x,i)=>{x.id=i;x.base=Math.max(5,Math.round(x.raw/Rall*CONF_POT));x.hold={};
+    if(x.kind==='land'){let w=0;const h={};for(const p of x.ps){const v=confPV(p);w+=v;const hs=confHS(p,L);if(hs)for(const y in hs)h[y]=(h[y]||0)+v*hs[y]}for(const y in h)if(parts.includes(y))x.hold[y]=Math.round(h[y]/w*100)/100}
+    x.bids={};x.win=null;x.price=0});
+  const p0=confPoints(L,parts);for(const x in p0)p0[x]=Math.round(p0[x]*pts/CONF_PTS);
+  return{t:L,d:S.day,parts,pts:{...p0},pts0:{...p0},lots,decl:{},keep:{},round:0,hist:[],ideo:N.ideo,neg:{a,b,W,sw,sl,s}}}
+// makePeace(a,b,true) 會先走這裡:開得成小型和會就回傳 true
+function confNegStart(a,b){if(S.conf||window.CAPT==='oldconf')return false;const c=confNeg(a,b);if(!c)return false;confRun(c);return true}
+function confApplyNeg(c){const L=c.t,g=c.neg;const out=[];S.conf=null;const sw=new Set(g.sw.filter(alive)),sl=new Set(g.sl.filter(alive));
+  for(const x of c.lots){if(x.kind!=='land'||!x.win||!alive(x.win))continue;for(const i of x.ps){const q=S.prov[i];q.o=x.win;q.c=x.win;delete q.hs;delete q.adm}out.push(`${nm(x.win)}得到${x.n}(${x.price} 點)`)}
+  // 其餘雙方互相佔領的地全部歸還
+  let back=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===q.c)continue;const ow=sw.has(q.o)&&sl.has(q.c),ol=sl.has(q.o)&&sw.has(q.c);if(!ow&&!ol)continue;const by=q.c;q.c=q.o;delete q.hs;back++;confEvict(i,by)}
+  if(back)out.push(`其餘 ${back} 個佔領的省份歸還原本的國家`);
+  const el=c.lots.find(x=>x.kind==='eq');if(el&&el.win&&alive(el.win)){const X=N_(el.win),T=N_(L);for(const k in el.amt){const m=Math.min(el.amt[k],T.stock[k]||0);T.stock[k]=(T.stock[k]||0)-m;X.stock[k]=(X.stock[k]||0)+m}out.push(`${nm(el.win)}得到${el.n}(${el.price} 點)`)}
+  const rl=c.lots.find(x=>x.kind==='res');if(rl&&rl.win&&alive(rl.win)&&alive(L)){(S.resSup=S.resSup||[]).push({from:L,to:rl.win,k:rl.k,amt:rl.amt,until:S.day+CONF_RES_D});out.push(`${nm(rl.win)}得到${rl.n}(每天 ${rl.amt})`)}
+  if(alive(g.a)&&alive(g.b))makePeace(g.a,g.b);
+  c.out=out;(S.confs=S.confs||[]).push({d:S.day,t:L,neg:1,parts:c.parts,pts:c.pts0,lots:c.lots.map(x=>({n:x.n,kind:x.kind,win:x.win,price:x.price,base:x.base})),deals:(c.deals||[]).map(d=>`${d.a}→${d.b}:${c.lots[d.l].n}${d.s!=null?'⇄'+c.lots[d.s].n:' '+d.p}`),out});
+  if(S.ctb&&S.ctb[L])for(const x of c.parts)delete S.ctb[L][x];
+  refreshAll();S.dirtyMap=true;const seen=[g.a,g.b,...c.parts].includes(S.player);
+  log(`${nm(g.a)}與${nm(g.b)}和談:${out.length?out.join(';'):'雙方回到戰前邊界'}。`,seen?'big':'');
+  if(seen&&!c.parts.includes(S.player)&&typeof showEvent==='function')showEvent(null,`${nm(L)}的和談`,`${nm(c.neg.W)}在和談中佔了上風。\n`+(out.length?out.map(x=>'・'+x).join('\n'):'雙方回到戰前邊界。'),[['了解',()=>{}]]);
   return c}
 // 每月:暫管到期歸還;軍隊上限到期
 // 把某國的部隊從歸還的省份撤回本土

@@ -841,7 +841,7 @@ function consSpot(N,b,pref){const t=N.tag;const ok=q=>{const x=S.prov[q];if(b===
   if(pref!=null&&pref>=0&&ok(pref))return pref;let best=-1;for(let i=0;i<NL;i++){if(!ok(i))continue;if(b==='fort'?!NB[i].some(q=>!friendly(t,q)):hostileAdj(t,i))continue;if(best<0||PV[i]>PV[best])best=i}return best}
 function syncSubjects(){for(let k=0;k<2;k++)for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;const O=S.nations[X.over];if(!O||!O.alive){X.over=null;continue}
   for(const e of O.war)if(!atWar(X.tag,e)&&!allied(X.tag,e)&&alive(e)&&e!==X.tag){X.war.push(e);N_(e).war.push(X.tag)}}}
-function makePeace(a,b){const A=N_(a),B=N_(b);A.war=A.war.filter(x=>x!==b);B.war=B.war.filter(x=>x!==a);
+function makePeace(a,b,neg){if(neg&&typeof confNegStart==='function'&&confNegStart(a,b))return;const A=N_(a),B=N_(b);A.war=A.war.filter(x=>x!==b);B.war=B.war.filter(x=>x!==a);
   // 佔領區歸佔領者
   S.prov.forEach((q,i)=>{if((q.o===a&&q.c===b)||(q.o===b&&q.c===a))q.o=q.c});
   for(const u of S.units){if((u.tag===a||u.tag===b)&&!friendly(u.tag,u.p)){const p=deployProv(N_(u.tag));if(p>=0)u.p=p}u.path=[];if(u.att!=null&&!atWar(u.tag,S.prov[u.att].c))u.att=null}
