@@ -298,11 +298,13 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
 // 收復的勝算估算(玩家與電腦同一套,和電腦進攻計畫一樣算):守軍加上正在開進的敵軍;攻方寬度看實際的夾擊方向數
 // us:會參加進攻的部隊;還沒到目標旁的(在路上)算一個方向
-function retakeOdds(tag,b,us){const inc=[];for(const q of NB[b])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===b)inc.push(d);
-  const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)).concat(inc);const cap=(WIDTH[PT[b]]||8)*13;
+// o.near(只有玩家的自動收復用):旁邊省份待命的敵軍也算進守方(開打後幾天內會增援,只補到戰場寬度)
+function retakeOdds(tag,b,us,o={}){const inc=[];for(const q of NB[b])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===b)inc.push(d);
+  const nr=[];if(o.near)for(const q of NB[b]){if(q>=NL)continue;for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&!inc.includes(d)&&d.att==null&&d.org>.3)nr.push(d)}
+  const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)).concat(inc,nr);const cap=(WIDTH[PT[b]]||8)*13;
   const dirs=Math.max(1,new Set(us.map(u=>NB[b].includes(u.p)?u.p:-1)).size);const N=N_(tag);
   const wA=Math.round((WIDTH[PT[b]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
-  const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length,wA}}
+  const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length-nr.length,nNear:nr.length,wA}}
 function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
     // 被佔的本國省份:首都最優先,其次勝利點高的、30 天內剛失守的
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
