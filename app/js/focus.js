@@ -16,7 +16,7 @@ const FX={
   ships(N,o,at){/* 和新艦下水同一規則:預定海域敵方較強時,改到最近的安全本國沿岸海域 */let z=null;
     if(at){let bd=1e9;for(let i=0;i<NL;i++){if(S.prov[i].c!==N.tag||!P[i].s.length)continue;const d=(P[i].lat-at[0])**2+((P[i].lon-at[1])*Math.cos(at[0]*Math.PI/180))**2;if(d<bd){bd=d;z=P[i].s[0]}}
       if(z!=null&&S.exp){const c=seaControl(N.tag,z);if(c.en>c.mine)z=null}}
-    if(z==null){const LZ=launchZone(N);z=LZ.z!=null?LZ.z:N.homeZone}if(z==null)return;addFleet(N.tag,z,{dd:o.dd||0,cl:o.cl||0,bb:o.bb||0,cv:o.cv||0,ss:o.ss||0},'patrol');
+    let LZ={};if(z==null){LZ=launchZone(N);z=LZ.z!=null?LZ.z:N.homeZone}if(z==null)return;addFleet(N.tag,z,{dd:o.dd||0,cl:o.cl||0,bb:o.bb||0,cv:o.cv||0,ss:o.ss||0},'patrol');
     if(N.tag===S.player&&LZ.moved!=null)log(`國策獲得的艦艇:${SEA(LZ.moved).name}有較強的敵方艦隊,改在${SEA(z).name}下水。`,'warn');else if(N.tag===S.player&&LZ.danger)log(`國策獲得的艦艇在${SEA(z).name}下水,但附近沒有安全的本國海域,請盡快調離。`,'warn')},
   // 把本國艦艇交給別國:從艦艇最多的艦隊扣起,交出的數量以實際擁有的為準,在對方的下水海域成軍
   giveShips(N,t,o){if(!alive(t))return;const got={};for(const[k,v]of Object.entries(o)){let need=v;const fs=S.fleets.filter(f=>f.tag===N.tag&&(f.ships[k]||0)>0).sort((a,b)=>b.ships[k]-a.ships[k]);
