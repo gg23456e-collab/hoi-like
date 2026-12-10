@@ -850,7 +850,17 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
 // 附庸國跟隨宗主國的戰爭
 // 重複建造:找下一個可建的省份(優先原地,其次依省份價值;要塞只建在邊境)
 function consSpot(N,b,pref){const t=N.tag;const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===t&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa'&&!c.done).length<5;if(b==='fort')return x.c===t&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort'&&!c.done).length<3;return x.c===t&&x.o===t&&x.civ+x.mil+x.dock+N.cons.filter(c=>c.p===q&&!c.done&&c.b!=='fort'&&c.b!=='aa').length<x.sl&&(b!=='dock'||P[q].s.length)};
-  if(pref!=null&&pref>=0&&ok(pref))return pref;let best=-1;for(let i=0;i<NL;i++){if(!ok(i))continue;if(b==='fort'?!NB[i].some(q=>!friendly(t,q)):hostileAdj(t,i))continue;if(best<0||PV[i]>PV[best])best=i}return best}
+  if(pref!=null&&pref>=0&&ok(pref))return pref;
+  /* 工廠、造船廠:安全優先(離威脅越遠越好,6 格以上視為一樣;沿海而威脅國有艦隊時少算 2 格,造船廠除外),同樣安全時選勝利點高的。工廠產出不分地點,蓋在大城市沒有好處 */
+  const sf=(b==='civ'||b==='mil'||b==='dock')?consSafety(N):null;const sc=i=>sf?Math.min(6,sf.d[i]<0?6:sf.d[i])-(b!=='dock'&&sf.navy&&P[i].s.length?2:0)-(colonial(t,i)?10:0)/* 本土優先,殖民地最後 */:0;
+  let best=-1,bs=-99;for(let i=0;i<NL;i++){if(!ok(i))continue;if(b==='fort'?!NB[i].some(q=>!friendly(t,q)):hostileAdj(t,i))continue;const v=sc(i);if(best<0||v>bs||(v===bs&&PV[i]>PV[best])){best=i;bs=v}}return best}
+// 建造地點的威脅:交戰中的國家,加上不同陣營的大國與它們的附庸(同一天只算一次);交戰中的敵人照實際距離,其他威脅多算 3 格
+function consThreats(N){const T=new Set();for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||allied(N.tag,X.tag)||X.over===N.tag)continue;
+    const M=X.over&&N_(X.over)?N_(X.over):X;if(atWar(N.tag,X.tag)||(M.major&&!allied(N.tag,M.tag)&&!(N.fac&&M.fac===N.fac)))T.add(X.tag)}return T}
+const CS_CACHE=new Map();/* 不放在國家物件上,免得存檔變大 */
+function consSafety(N){const k=N.tag;const c=CS_CACHE.get(k);if(c&&c.day===S.day&&c.S===S)return c;const T=consThreats(N);const sw=[],so=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if(!T.has(c))continue;(atWar(N.tag,c)?sw:so).push(i)}
+  /* 交戰中的敵人照實際距離;還沒開戰的潛在威脅多算 3 格(沒那麼急迫) */const dw=bfsHops(N.tag,sw,y=>y<NL),dn=bfsHops(N.tag,so,y=>y<NL);const d=new Int16Array(NL).fill(-1);
+  for(let i=0;i<NL;i++){const a=dw[i],c=dn[i]<0?-1:dn[i]+3;d[i]=a<0?c:c<0?a:Math.min(a,c)}/* 只走陸路;海上威脅另外用沿海扣分 */const navy=S.fleets.some(f=>T.has(f.tag)&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);const r={day:S.day,S,d,navy,T};CS_CACHE.set(k,r);return r}
 function syncSubjects(){for(let k=0;k<2;k++)for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;const O=S.nations[X.over];if(!O||!O.alive){X.over=null;continue}
   for(const e of O.war)if(!atWar(X.tag,e)&&!allied(X.tag,e)&&alive(e)&&e!==X.tag){X.war.push(e);N_(e).war.push(X.tag)}}}
 function makePeace(a,b,neg){if(neg&&typeof confNegStart==='function'&&confNegStart(a,b))return;const A=N_(a),B=N_(b);A.war=A.war.filter(x=>x!==b);B.war=B.war.filter(x=>x!==a);
