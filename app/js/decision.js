@@ -75,6 +75,18 @@ function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!de
 // 冷卻天數:有 cdN 時依國家狀態(例如完成國策後減半)
 function decCdDays(N,D){return D.cdN?D.cdN(N):D.cd}
 
+// 人力不足時還能做的事(玩家提醒用):給人力的決議、對佔領我方本土的敵國支援抵抗運動
+function mpShort(N){return N.alive&&N.war.length>0&&(N.mp||0)<Math.max(5,mpMonthly(N))}
+function mpHelp(N){const out=[];
+  for(const{id,t,D}of decList(N)){const fx=decFx(D,t);const txt=typeof fxText==='function'?fxText(fx):'';if(!/人力/.test(txt)&&!fx.some(f=>f[0]==='mp'))continue;
+    const c=decCheck(N,id,t);out.push(`決議「${decName(D,t)}」${c.ok?'現在可以執行':`(${c.why})`}`)}
+  const occ=new Map();for(let i=0;i<NL;i++){const q=S.prov[i];if(P[i].tag===N.tag&&q.c!==N.tag&&atWar(N.tag,q.c)&&occupiedForeign(i))occ.set(q.c,(occ.get(q.c)||0)+1)}
+  if(occ.size){const[e,n]=[...occ].sort((a,b)=>b[1]-a[1])[0];const sp=typeof spyOf==='function'?spyOf(N):{ag:0,ops:[]};
+    out.push(`情報:對${nm(e)}進行「支援抵抗運動」(${nm(e)}佔領了我方本土 ${n} 個省份;抵抗度高時佔領軍會流失兵力,起義成功的省份會回到我方並多一個游擊師)${sp.ag-sp.ops.length>0?'':sp.ag<SPY_MAX?',需要先招募特工(政治點數 '+SPY_COST+')':',目前特工都在執行任務'}`)}
+  return out}
+function mpNotify(N){if(!mpShort(N)){N._mpN=null;return}if(N._mpN!=null&&S.day-N._mpN<120)return;N._mpN=S.day;const h=mpHelp(N);
+  const g=mpTarget(N),lost=N.mpm?Math.round((1-g/N.mpm)*100):0;
+  log(`人力快用完了(剩 ${Math.floor(N.mp)}k,每月 +${mpMonthly(N)}k${lost>0?`;本土被佔約 ${lost}%,被佔的地區不能徵兵`:''}),新的師團訓練不了,戰損也補不回來。${h.length?'還可以:'+h.join(';')+'。':''}也可以把軍工產能轉去不需要人力的空軍與海軍,或收復本土恢復人力。`,'warn')}
 // 玩家用過的決議冷卻結束、而且現在可以執行時提醒一次(例如殖民地徵兵:忘了按就少拿人力)
 function decCdNotify(N){if(!N.decCd)return;for(const k in N.decCd){if(N.decCd[k]!==S.day)continue;const i=k.indexOf(':');const id=i<0?k:k.slice(0,i),t=i<0?null:k.slice(i+1);const D=DECISIONS[id];if(!D)continue;
   if(D.targets&&t!=null&&!D.targets(N).includes(t))continue;const c=decCheck(N,id,t);const pp=!c.ok&&/^政治點數不足/.test(c.why||'');if(!c.ok&&!pp)continue;const n=decName(D,t);

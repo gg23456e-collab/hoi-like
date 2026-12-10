@@ -406,6 +406,7 @@ function todoItems(N){const L=[];
     const need={};for(const u of S.units){if(u.tag!==N.tag||u.sea||u.str>=.95)continue;const tp=UT(u);for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k])need[k]=(need[k]||0)+v*(1-u.str)}
     for(const k in need)if((N.stock[k]||0)<need[k])miss.add(k);
     const nl=[...miss].filter(k=>EQ[k]&&!N.lines.some(l=>l.eq===k&&l.f>0));if(nl.length)L.push(['prod',`缺${nl.map(k=>EQ[k].n).join('、')},沒有生產線在做(訓練或補充需要)`])}
+  if(typeof mpShort==='function'&&mpShort(N)){const h=mpHelp(N);L.push(['dec',`人力快用完了(剩 ${Math.floor(N.mp)}k,每月 +${mpMonthly(N)}k)${h.length?':還有 '+h.length+' 個辦法,詳見日誌':''}`,true])}
   if((N.pp||0)>=500)L.push(['dec',`政治點數 ${Math.floor(N.pp)} 點閒置,可以用在決議或顧問`]);
   {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',`閒置造船廠 ${idleD} 座`])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
