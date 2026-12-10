@@ -483,10 +483,10 @@ function renderPane(force){if(!UI.started)return;renderTodo();if(!force&&UI.pane
   // 外交分頁換了選取的國家:捲回上方的國家詳情
   if(UI.tab==='dip'&&UI.dipSel!==UI._dipShown){if(UI._dipShown!==undefined&&UI.dipSel)$('pane').scrollTo({top:0,behavior:'smooth'});UI._dipShown=UI.dipSel}}
 // 投降進度(測試版):四項來源 + 抗戰意志的來源,全部寫在畫面上
-function surrenderHTML(N){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo(N);const r=Math.min(1,si.total/si.thr);const col=r>=.8?'#e0664a':r>=.5?'#d9a441':'#8dbb72';
+function surrenderHTML(N,other){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo(N);const r=Math.min(1,si.total/si.thr);const col=r>=.8?'#e0664a':r>=.5?'#d9a441':'#8dbb72';
   const row=(a,b,c)=>`<div class="row" style="padding:2px 0"><span class="grow small">${a}</span><span class="small mut">${b}</span><b class="small" style="width:44px;text-align:right">${c}</b></div>`;
   const srcs=(N.spirits||[]).filter(s=>SPIRITS[s.id]&&SPIRITS[s.id].m.will).map(s=>{const x=SPIRITS[s.id].m.will*spiritLvEff(s);return `${SPIRITS[s.id].n} ${x>0?'+':''}${Math.round(x*100)}%`});
-  let h=`<h2>投降進度</h2><div class="row" style="border:0"><span class="grow"><b style="color:${col}">${Math.round(si.total)}</b> / 門檻 ${Math.round(si.thr)}</span></div>${!N.alive&&N.capSI?`<p class="small" style="color:#e07a6a">已於${dstr(N.capSI.d)}投降。以下是投降當下的進度(投降後領土與部隊已清空,不再重新計算)。</p>`:si.total>=si.thr?`<p class="small" style="color:#e07a6a">已達投降門檻。投降每週結算一次(${((3-S.day%7)+7)%7||'今'}${((3-S.day%7)+7)%7?' 天後':'天'});結算前降回門檻以下就不會投降。</p>`:''}
+  let h=`<h2>${other?esc(nm(N.tag))+'的投降進度':'投降進度'}</h2><div class="row" style="border:0"><span class="grow"><b style="color:${col}">${Math.round(si.total)}</b> / 門檻 ${Math.round(si.thr)}</span></div>${!N.alive&&N.capSI?`<p class="small" style="color:#e07a6a">已於${dstr(N.capSI.d)}投降。以下是投降當下的進度(投降後領土與部隊已清空,不再重新計算)。</p>`:si.total>=si.thr?`<p class="small" style="color:#e07a6a">已達投降門檻。投降每週結算一次(${((3-S.day%7)+7)%7||'今'}${((3-S.day%7)+7)%7?' 天後':'天'});結算前降回門檻以下就不會投降。</p>`:''}
   <div style="height:8px;background:#2a2e27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${r*100}%;background:${col}"></div></div>
   <p class="small mut" style="margin:6px 0">進度達到門檻就投降(所有國家同一套規則)。門檻 = 100 ×(1 + 抗戰意志)。</p>`;
   h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,'+'+Math.round(si.parts.vp));
@@ -494,6 +494,14 @@ function surrenderHTML(N){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo(N);co
   h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${Math.round(si.army*100)}% × ${SURR_W.army}`,'+'+Math.round(si.parts.army));
   h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%`,'+'+Math.round(si.parts.pol));
   h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`${si.will>=0?'+':''}${Math.round(si.will*100)}%`);
+  if(other&&N.alive){/* 敵國:列出還在對方手上的主要城市,讓玩家知道往哪裡推最有效 */
+    const L=[];S.prov.forEach((q,i)=>{if(P[i].tag===N.tag&&PV[i]>0&&!(q.c!==N.tag&&!allied(N.tag,q.c)))L.push(i)});
+    L.sort((a,b)=>PV[b]-PV[a]||(b===N.capital)-(a===N.capital));
+    const top=L.slice(0,8);
+    h+=`<p class="small mut" style="margin:6px 0">失去勝利點和首都佔進度的大部分;只把敵軍逼退不會增加進度,要包圍或擊潰才算「被殲滅」。地盤大小本身不算,勝利點少的省份吃再多也漲得慢。</p>`;
+    if(top.length)h+=`<div class="small"><b>還在${esc(nm(N.tag))}手中的主要城市</b>(勝利點,佔下後的總進度增加約多少):</div>`+top.map(i=>{const cap=i===N.capital?` <span class="tag war">首都</span>`:'';
+      const gain=PV[i]/Math.max(1,N.vpOwn)*SURR_W.vp+(i===N.capital&&!si.capLost?SURR_W.cap:0);
+      return `<div class="row" style="padding:2px 0"><span class="grow small">${esc(pname(i))}${cap}</span><span class="small mut">${PV[i]}</span><b class="small" style="width:44px;text-align:right">+${Math.round(gain)}</b></div>`}).join('')}
   return h}
 function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   let h=`<div class="row" style="border:0;gap:12px">${flagHTML(S.player,'big')}<div class="grow"><b style="font:900 22px/1.1 'Noto Serif TC',serif">${esc(nm(S.player))}</b><div class="mut small">${esc(N.leader)} · ${IDEO[N.ideo]} · ${f?esc(f.n):'未加入陣營'}</div></div></div>`;
@@ -773,7 +781,8 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac)h+=`<button data-act="invite" title="花費政治點數 ${INVITE_PP}、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${INVITE_PP})</button>`;
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
-    h+='</div>'}
+    h+='</div>';
+    if(S.exp&&T.war.length)h+=surrenderHTML(T,true)}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
   h+=`<div class="btns">${N.fac?`<button class="sm" data-act="leave">退出${esc(S.fac[N.fac].n)}</button>`:N.major?`<button class="sm" data-act="mkfac">成立新陣營</button>`:''}</div>`;
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
