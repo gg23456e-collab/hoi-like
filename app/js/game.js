@@ -372,7 +372,7 @@ function step(){
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
     if(cut.length&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');window.autoPauseHit('enc',`${cut.length} 個師斷了補給(可能被包圍):${w}。${escapeTxt(pl,cut[0].p)}`,false,cut[0].p)}
-    pocketCheck(pl);fleetDangerCheck(pl)}}
+    pocketCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
@@ -416,6 +416,11 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     const risky=(en.length/land.length>=.6&&r>=1.2)||(esc.length<=1&&r>=1&&en.length>=2);if(!risky)continue;
     N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const msg=`${pname(p)}的 ${n} 個${nm(tag)}師${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;下面的倍數是連盟軍一起算)`:''}有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`;
     log(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
+// 美軍第一次在歐洲登陸或抵達(英國本土也算)時,通知同陣營的玩家一次:參戰後先看到的多半是太平洋的戰報,歐洲的玩家要等很久才知道美軍來了
+function usaEuropeNews(pl){if(!S.exp||S._usEu||pl==='USA'||!alive('USA')||!atWar('USA','GER')||!allied(pl,'USA'))return;
+  const at={};for(const u of S.units){if(u.tag!=='USA'||u.sea)continue;const p=u.p;if(p>=NL||P[p].lon<-12||P[p].lon>45||P[p].lat<34)continue;at[p]=(at[p]||0)+1}
+  const L=Object.entries(at).sort((a,b)=>b[1]-a[1]);if(!L.length)return;S._usEu=1;const n=L.reduce((a,x)=>a+x[1],0);
+  log(`美軍抵達歐洲:首批 ${n} 個美國師已經在${L.slice(0,2).map(([p])=>`${pname(+p)}(${nm(S.prov[+p].c)})`).join('、')}${L.length>2?'等地':''}。美國開始在歐洲集結兵力。`,'big')}
 // 停著的艦隊:同一海域或相鄰海域有比它強 1.5 倍以上的敵方艦隊時提醒(同一支艦隊 20 天內只提醒一次),並建議最近的安全海域
 function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.length)return;
   for(const f of S.fleets){if(f.tag!==tag||(f.path&&f.path.length))continue;if(f._dw!=null&&S.day-f._dw<20)continue;const my=surfStr(f);if(my<=0)continue;
