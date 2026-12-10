@@ -489,7 +489,9 @@ function moveUnits(){
     // 測試版:集團軍的「調動」(往前線省份補位)途中遇到敵軍,停下來回報,不自動變成進攻(例如前往的前線省份剛被敵軍佔領)。
     // 集團軍的進攻命令與玩家手動下的移動照舊會打。所有國家一樣
     /* 電腦的部隊只是路過(最終目的地不是這一省)時也一樣:路線是幾天前算的,途中被敵軍佔了就繞路或停下,不會 1 個師撞上 20 個師 */
-    const pass=u.rd!=null&&u._rdP===u.path||N_(u.tag).ai&&u.path[u.path.length-1]!==nx&&(typeof window==='undefined'||window.CAPT!=='oldpass');
+    /* 記下這條路線第一次被看到時,終點是不是敵方省份:原本是去自己或盟友的省份增援,途中終點被敵軍佔了,也算路過,不算進攻命令 */
+    if(N_(u.tag).ai&&u._pS!==u.path){Object.defineProperty(u,'_pS',{value:u.path,writable:true,configurable:true,enumerable:false});Object.defineProperty(u,'_pH',{value:hostileAt(u.tag,u.path[u.path.length-1]),writable:true,configurable:true,enumerable:false})}
+    const pass=u.rd!=null&&u._rdP===u.path||N_(u.tag).ai&&(u.path[u.path.length-1]!==nx||!u._pH&&(typeof window==='undefined'||window.CAPT!=='olddst'))&&(typeof window==='undefined'||window.CAPT!=='oldpass');
     if(pass&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=u.rd!=null?(N_(u.tag).armies||[]).find(a=>a.id===u.rd):null;const An=A?A.n:'';
       // 1. 繞路:只走我方或盟友控制、沒有敵軍的省份,最多比原路慢 1.5 倍(+2 天)
       const dst=u.path[u.path.length-1];const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
