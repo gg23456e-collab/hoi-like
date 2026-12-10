@@ -74,12 +74,14 @@ function aiResearch(N){const slots=mods(N).slots;let guard=0;
   while(N.res.length<slots&&guard++<5){const naval=N.cDock>=8;
     const c=TECHS.filter(t=>techAvail(N,t.id)).sort((a,b)=>(a.y-b.y)*3+((AI_LINE_PRI[a.l]-(naval&&a.l==='nav'?4:0))-(AI_LINE_PRI[b.l]-(naval&&b.l==='nav'?4:0)))*.6);
     if(!c.length)break;N.res.push({id:c[0].id,prog:0})}}
+// 建造選址的風險(所有國家共用):2 = 和交戰國接壤;1 = 離交戰國兩省以內,或和非盟國接壤(戰時可能變前線);0 = 後方。先選風險低的,再看勝利點
+function buildRisk(tag,i){let r=0;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(atWar(tag,c))return 2;if(!friendly(tag,q))r=1;else if(r<1)for(const x of NB[q])if(x<NL&&atWar(tag,S.prov[x].c)){r=1;break}}return r}
 function aiBuild(N){if(N.cCiv<3)return;let guard=0;
   while(N.cons.length<Math.min(3,Math.ceil(N.cCiv/10))&&guard++<4){
     const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rh('bt',N.tag,S.day,guard)<.6?'civ':'mil'):'mil';
     if(N.major&&N.cDock>=6&&rh('bdk',N.tag,S.day,guard)<.18)b='dock';
     const cand=[];S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===i).length<q.sl&&!hostileAdj(N.tag,i)&&(b!=='dock'||P[i].s.length))cand.push(i)});
-    if(!cand.length)break;{const sc=i=>PV[i]+(rh('bp',N.tag,S.day,guard,i)-.5)*6;cand.sort((a,b)=>sc(b)-sc(a))}N.cons.push({b,p:cand[0],prog:0,f:0})}}
+    if(!cand.length)break;{const sc=i=>PV[i]+(rh('bp',N.tag,S.day,guard,i)-.5)*6-(S.exp?buildRisk(N.tag,i)*20:0);cand.sort((a,b)=>sc(b)-sc(a))}N.cons.push({b,p:cand[0],prog:0,f:0})}}
 function aiShips(N){if(N.cDock<=0||N.ships.length)return;const can=k=>has(N,SHIPS[k].tech);
   const opts=N.major?['dd','ss','cl','dd',N.cDock>=12?'bb':'cl',N.tag==='ENG'?'cv':'ss']:['dd','ss'];
   const k=opts.filter(can);if(!k.length)return;N.ships.push({t:k[(rh('sh',N.tag,S.day,N.ships.length)*k.length)|0],prog:0,d:Math.min(10,N.cDock),rep:true})}

@@ -370,7 +370,7 @@ function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen
   if(S&&S.speed){UI.pauseWhy=null;UI.pauseList=null}const W=key==='p'&&UI.pauseWhy;const more=W&&UI.pauseList?UI.pauseList.length-1:0;const k2=key+(W?'|'+W.msg+'|'+more:'');
   if(k2===UI._pb)return;UI._pb=k2;pb.hidden=!key;
   if(key==='w'){pb.textContent='❚❚ 視窗開啟中,時間暫停';return}
-  pb.title=more?'這次暫停期間的其他通知:\n'+UI.pauseList.slice(1).map(x=>'・'+x.msg).join('\n'):'';pb.innerHTML=W?`❚❚ 自動暫停:${esc(W.msg)}${more?`<span class="small">(另有 ${more} 則,滑鼠移到這裡查看)</span>`:''}${W.p!=null?' <button class="sm" data-pz="1" style="pointer-events:auto;margin-left:6px">定位</button>':''} · 空白鍵繼續`:'❚❚ 已暫停 · 空白鍵繼續';
+  pb.title=more?'這次暫停期間的其他通知:\n'+UI.pauseList.slice(1).map(x=>'・'+x.msg).join('\n'):'';pb.innerHTML=W?`❚❚ ${W.p!=null?'<button class="sm" data-pz="1" style="pointer-events:auto;margin-right:6px">定位</button>':''}自動暫停:${esc(W.msg)}${more?`<span class="small">(另有 ${more} 則,滑鼠移到這裡查看)</span>`:''} · 空白鍵繼續`:'❚❚ 已暫停 · 空白鍵繼續';
   const b=pb.querySelector('[data-pz]');if(b)b.onclick=e=>{e.stopPropagation();const p=W.p;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}}
 // 待辦提醒:常駐在地圖右上角,點一下開啟對應分頁
 // 訓練佇列卡住的原因:缺人力或缺哪些裝備
@@ -640,7 +640,7 @@ function paneArmies(N){let h=`<h2>集團軍</h2><label class="small" style="disp
       ${armyPlanButtons(N,A)}</span>
       <span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="asel" data-k="${A.id}">選取</button><button class="sm" data-act="agen" data-k="${A.id}">換將領</button><button class="sm" data-act="amar" data-k="${A.id}">換元帥</button></span></div>`;
     if(UI.genPick&&UI.genPick.a===A.id){const mar=UI.genPick.mar;const pool=freeGens(N,mar?true:undefined);
-      h+=`<div style="margin:0 0 8px 12px;padding:6px 8px;border:1px solid #4a5240;border-radius:6px"><div class="small mut">選擇${mar?'元帥':'將領'}(目前:${(mar?M:g)?esc((mar?M:g).n):'無'}):</div>${mar&&A.mar?`<div class="small"><button class="sm" data-act="gset" data-k="${A.id}:none">不設元帥</button></div>`:''}${pool.map(x=>`<div class="small" style="display:flex;gap:6px;align-items:center;margin-top:3px"><button class="sm" data-act="gset" data-k="${A.id}:${x.id}">指派</button><span>${genLine(x)}</span></div>`).join('')||'<div class="small mut">沒有其他可用的人選。</div>'}</div>`}}
+      h+=`<div style="margin:0 0 8px 12px;padding:6px 8px;border:1px solid #4a5240;border-radius:6px"><div class="small mut">選擇${mar?'元帥':'將領'}(目前:${(mar?M:g)?esc((mar?M:g).n):'無'}):</div>${mar&&A.mar?`<div class="small"><button class="sm" data-act="gset" data-k="${A.id}:none">不設元帥</button></div>`:''}${pool.map(x=>`<div class="small" style="display:flex;gap:6px;align-items:center;margin-top:3px"><button class="sm" data-act="gset" data-k="${A.id}:${x.id}">指派</button><span>${genLine(x)}</span></div>`).join('')||'<div class="small mut">沒有其他可用的人選。</div>'}${!mar?(()=>{/* 其他集團軍的將領:可以對調(例如把好將領換到主力集團軍) */const o=(N.armies||[]).filter(B=>B!==A&&B.gen!=null).map(B=>[B,gensOf(N.tag).find(x=>x.id===B.gen)]).filter(([B,x])=>x&&(!S.exp||p2GenUsable(x)));return o.length?`<div class="small mut" style="margin-top:6px">或與其他集團軍對調:</div>`+o.map(([B,x])=>`<div class="small" style="display:flex;gap:6px;align-items:center;margin-top:3px"><button class="sm" data-act="gswap" data-k="${A.id}:${B.id}">對調</button><span>${genLine(x)}(${esc(B.n)},${armyUnits(N,B).length} 師)</span></div>`).join(''):''})():''}</div>`}}
   const all=gensOf(S.player).sort((a,b)=>b.mar-a.mar||b.sk-a.sk);
   const used=new Map();for(const A of N.armies||[]){if(A.gen)used.set(A.gen,A.n);if(A.mar)used.set(A.mar,(used.get(A.mar)?used.get(A.mar)+'、':'')+A.n)}
   h+=`<h2>將領名冊</h2>`+all.map(g=>`<div class="row"${S.exp&&!p2GenUsable(g)?' style="opacity:.6"':''}><span class="grow">${g.mar?'<span class="tag">元帥</span> ':''}${genLine(g)}<div class="small mut">${S.exp&&!p2GenUsable(g)?p2GenStatus(g):used.has(g.id)?'指揮:'+esc(used.get(g.id)):'待命'}${g.tr.length?' · '+g.tr.map(t=>GTRAIT[t].d).join(';'):''}</div>${S.exp?p2GenHTML(g):''}</span></div>`).join('');
@@ -785,10 +785,10 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
     h+='</div>';
     if(S.exp&&T.war.length)h+=surrenderHTML(T,true)}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
-  h+=`<div class="btns">${N.fac?`<button class="sm" data-act="leave">退出${esc(S.fac[N.fac].n)}</button>`:N.major?`<button class="sm" data-act="mkfac">成立新陣營</button>`:''}</div>`;
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
     for(const[k,O]of Object.entries(SPY_OPS)){const ok=opAllowed(N,t,k);h+=`<div class="row"><span class="grow"><b>${O.n}</b> <span class="small mut">${O.days} 天</span><div class="small mut">${O.d}${ok!==true?` · <span style="color:#e8a07a">${esc(ok)}</span>`:''}</div></span><button class="sm" data-act="spyop" data-k="${k}" ${ok!==true?'disabled':''}>派遣</button></div>`}}
-  h+='<h2>陣營</h2>'+Object.values(S.fac).map(f=>`<div class="row"><span style="width:10px;height:10px;background:${f.c};border-radius:2px"></span><b class="grow">${esc(f.n)}</b><span>${f.m.map(m=>flagHTML(m,'s')).join(' ')}</span></div>`).join('');
+  /* 我國的陣營操作放在陣營清單旁,不放在選取國家的按鈕下面(免得看西班牙時以為是對西班牙的動作) */
+  h+='<h2>陣營</h2>'+`<div class="btns"><span class="small mut">我國:${N.fac?esc(S.fac[N.fac].n):'未加入陣營'}</span>${N.fac?`<button class="sm" data-act="leave">退出${esc(S.fac[N.fac].n)}</button>`:N.major?`<button class="sm" data-act="mkfac">成立新陣營</button>`:''}</div>`+Object.values(S.fac).map(f=>`<div class="row"><span style="width:10px;height:10px;background:${f.c};border-radius:2px"></span><b class="grow">${esc(f.n)}</b><span>${f.m.map(m=>flagHTML(m,'s')).join(' ')}</span></div>`).join('');
   h+='<h2>各國</h2>';
   const list=Object.values(S.nations).filter(n=>n.alive&&n.tag!==S.player).sort((a,b)=>b.major-a.major||b.cMil+b.cCiv-a.cMil-a.cCiv);
   for(const X of list){const st=atWar(S.player,X.tag)?'<span class="tag war">交戰中</span>':allied(S.player,X.tag)?'<span class="tag ally">盟友</span>':N.guar.includes(X.tag)?'<span class="tag">受保證</span>':'';
@@ -860,11 +860,12 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;renderSel();break}
     case'agen':case'amar':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const mar=a==='amar';
       if(UI.genPick&&UI.genPick.a===A.id&&UI.genPick.mar===mar){UI.genPick=null;break}
-      const pool=freeGens(N,mar?true:undefined);if(!pool.length&&!mar){toast('沒有其他可用的將領。','warn');break}if(mar&&!pool.length&&!A.mar){toast('沒有可用的元帥。','warn');break}
+      const pool=freeGens(N,mar?true:undefined);if(!pool.length&&!mar&&!(N.armies||[]).some(B=>B!==A&&B.gen!=null)){toast('沒有其他可用的將領。','warn');break}if(mar&&!pool.length&&!A.mar){toast('沒有可用的元帥。','warn');break}
       UI.genPick={a:A.id,mar};break}
     case'gset':{const[aid,gid]=k.split(':');const A=(N.armies||[]).find(a=>a.id===+aid);if(!A||!UI.genPick)break;const mar=UI.genPick.mar;const v=gid==='none'?null:gid;
       if(v!=null&&!freeGens(N,mar?true:undefined).some(g=>String(g.id)===v)){toast('這位將領已經不能指派。','warn');UI.genPick=null;break}
       const g=v!=null?freeGens(N,mar?true:undefined).find(g=>String(g.id)===v).id:null;if(mar)A.mar=g;else A.gen=g;UI.genPick=null;break}
+    case'gswap':{const[aid,bid]=k.split(':').map(Number);const A=(N.armies||[]).find(x=>x.id===aid),B=(N.armies||[]).find(x=>x.id===bid);if(!A||!B)break;const t=A.gen;A.gen=B.gen;B.gen=t;UI.genPick=null;toast(`${A.n}與${B.n}的將領已對調。`,'good');break}
     case'imp':{if(v>0){const r=addImport(N,k);if(r!==true)toast(r,'warn')}else removeImport(N,k);N.tradeAuto=false;break}
     case'tradeauto':N.tradeAuto=N.tradeAuto===false;if(N.tradeAuto!==false)aiTrade(N);resTick();break;
     case'focus':showFocus();break;
@@ -873,7 +874,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'spyop':{const r=startOp(N,UI.dipSel,k);if(r!==true)toast(r,'warn');else toast('特工已出發:'+SPY_OPS[k].n,'good');break}
     case'occpol':N.occPol=k;refreshAll();break;
     case'seldip':UI.scr=UI.scr||{};UI.scr[UI.tab]=$('pane').scrollTop;UI.dipSel=k;UI.tab='dip';$('pane').scrollTop=0;renderPane(true);break;
-    case'vol':{const r=volunteers(S.player,UI.dipSel,2);if(r!==true)toast(r,'warn');break}
+    case'vol':{const t=UI.dipSel;const sent=S.units.filter(u=>u.vol===S.player).length;askYes(`向${nm(t)}派出最多 2 個師的志願軍(目前已派 ${sent}/${VOL_MAX})?\n\n志願軍交由${nm(t)}指揮,不必宣戰;戰爭結束後回國。作戰中的損失由我國承擔,派出的師在回國前不能調回。`).then(ok=>{if(!ok)return;const r=volunteers(S.player,t,2);if(r!==true)toast(r,'warn');renderPane(true)});break}
     case'para':UI.para=!UI.para;renderSel();return;
     case'airauto':N.airAuto=!N.airAuto;if(N.airAuto)aiAir(N);break;
     case'wingapply':{const el=$('pane').querySelector(`[data-wingn="${k}"]`);if(el)el.dispatchEvent(new Event('change',{bubbles:true}));return}
@@ -951,7 +952,7 @@ function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0
     const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&NB[i].some(q=>q<NL&&!friendly(S.player,q)))c.push(i)});c.sort((a,c2)=>(war(c2)-war(a))||(fl(a)-fl(c2))||(PV[c2]-PV[a]));if(!c.length){toast('沒有可以建造要塞的邊境省份。','warn');return}
     const q=c[0],why=`${war(q)?'和交戰國接壤':'和非盟國接壤'}、目前要塞 ${fl(q)} 級${c.length>1?'、在同樣要塞等級的邊境裡價值最高':''}`;
     toast((p>=0&&S.prov[p].c===S.player?'選取的省份要塞已滿,':'沒有選取省份,')+`自動建在${pname(q)}(${why})。想指定位置:先點選省份再按建造。`,'warn');p=q}
-  if(p<0||!ok(p)){const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&!hostileAdj(S.player,i))c.push(i)});c.sort((a,c2)=>PV[c2]-PV[a]);p=c.length?c[0]:-1;
+  if(p<0||!ok(p)){const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&!hostileAdj(S.player,i))c.push(i)});const rk=i=>S.exp&&b!=='aa'?buildRisk(S.player,i):0;/* 先選後方(不接壤交戰國或非盟國),再看勝利點 */c.sort((a,c2)=>(rk(a)-rk(c2))||(PV[c2]-PV[a]));p=c.length?c[0]:-1;
     if(UI.prov>=0&&S.prov[UI.prov].c===S.player&&p>=0)toast(`選取的省份無法建造,改建在${pname(p)}。`,'warn')}
   if(p<0){toast(b==='dock'?'沒有可建造的沿海省份。':'沒有可建造的省份。','warn');return}
   const c={b,p,prog:0,f:0};if(want>=0&&want!==p)c.want=want;N.cons.push(c);toast(`已排入建造:${BUILD[b].n}(${pname(p)})`,'')}
