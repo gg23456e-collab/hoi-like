@@ -12,8 +12,8 @@ const DEC_CAT={war:'戰爭',pol:'內政',dip:'外交',eco:'經濟'};
 const DECISIONS={
   war_mob:{n:'戰時總動員',d:'徵召後備役,短期內大量增加人力,但民眾生活受到衝擊。',cat:'war',cost:50,cd:365,open:true,
     vis:CND.atWar(),avail:CND.all(CND.atWar(),CND.ws(.4)),
-    fx:[['fn','人力 +3 個月的徵兵量',N=>{N.mp+=N.mpm*3}],['stab',-.03]],
-    ai:N=>N.mp<N.mpm*2},
+    fx:[['fn','人力 +3 個月的徵兵量',N=>{N.mp+=mpNow(N)*3}],['stab',-.03]],
+    ai:N=>N.mp<mpNow(N)*2},
   // 穩定度:有期限的精神提高目標值(期間再執行只重設期限,不疊加)。中國用特色版「賑濟委員會」
   calm:{n:'安撫民心',d:'減稅、救濟與公共工程,讓民眾對政府恢復信心。180 天內穩定度目標值 +5%,期滿後慢慢回落;期間再執行只會重設期限,不會疊加。',cat:'pol',cost:50,cd:180,open:true,
     vis:{f:N=>N.tag!=='CHI',t:'不是中華民國'},avail:{f:N=>(N.stab||0)<.8,t:'穩定度低於 80%'},

@@ -129,7 +129,7 @@ FOCUS2.CHI=()=>[
   {id:'chi_anticom',n:'攘外必先安內',branch:'pol',tier:'m',x:2,y:0,avail:C_XIAN_F,excl:['chi_kmtccp'],bypass:CND.gone('PRC'),hist:false,d:'先消滅共軍,再全力對外。',
     fx:[['claim','PRC'],['decision','chi_encircle','解鎖決議「圍剿」:對中共宣戰,90 天內攻擊 +10%']]},
   {id:'chi_survival',n:'抗戰建國綱領',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'臨時全國代表大會通過《抗戰建國綱領》:全國動員、充實兵員、發展戰時經濟(「抗戰到底」的意志由事件「廬山談話」給予)。',
-    fx:[['ws',.15],['fn','人力 +2 個月的徵兵量',N=>{N.mp+=N.mpm*2}],['decision','chi_conscript','解鎖決議「徵召壯丁」'],['decision','chi_flood','解鎖決議「黃河決堤」(只能一次):鄭州附近敵軍組織度 −60%,當地 120 天移動緩慢;代價是穩定度 −10%、當地民用工廠被沖毀']]},
+    fx:[['ws',.15],['fn','人力 +2 個月的徵兵量',N=>{N.mp+=mpNow(N)*2}],['decision','chi_conscript','解鎖決議「徵召壯丁」'],['decision','chi_flood','解鎖決議「黃河決堤」(只能一次):鄭州附近敵軍組織度 −60%,當地 120 天移動緩慢;代價是穩定度 −10%、當地民用工廠被沖毀']]},
   {id:'chi_council',n:'國民參政會',branch:'pol',tier:'m',x:1.5,y:2,req:['chi_survival'],ai:21,d:'各黨派參與國政,凝聚共識。地方軍也比較願意相信中央。',fx:[['stab',.08],['fn','地方軍接受「邀請加入國民政府」的意願 +10%',()=>{}]]},
   {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,ai:17,d:'政府遷往四川,長期抗戰。',
     fx:[['fn','遷都重慶(重慶仍在我方控制時)',chiMoveCapital],['spirit','chi_chongqing']]},
@@ -186,7 +186,7 @@ Object.assign(DECISIONS,{
     cat:'war',cost:50,once:true,avail:{f:N=>chiFloodThreat(N),t:'鄭州附近 2 格內有敵軍或敵方領土'},
     fx:[['fn','洪水淹沒鄭州一帶',chiFlood]],ai:N=>(N.stab||0)>=.5&&chiFloodThreat(N)},
   chi_conscript:{n:'徵召壯丁',d:'擴大徵兵,補充前線兵力。',cat:'war',cost:30,cd:180,
-    fx:[['fn','人力 +3 個月的徵兵量',N=>{N.mp+=N.mpm*3}],['stab',-.03]],ai:N=>N.mp<N.mpm*2},
+    fx:[['fn','人力 +3 個月的徵兵量',N=>{N.mp+=mpNow(N)*3}],['stab',-.03]],ai:N=>N.mp<mpNow(N)*2},
 });
 
 // ---------- 事件 ----------

@@ -111,7 +111,7 @@ Object.assign(DECISIONS,{
   sov_stakh:{n:'生產競賽',d:'發動斯達漢諾夫式的生產競賽:90 天內軍工產出 +10%;定額一再提高,工人不滿,穩定度立刻 −3%。',cat:'econ',cost:30,cd:180,
     fx:[['spirit','sov_stakh',90],['stab',-.03]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&(N.stab||0)>=.4&&(N.pp||0)>60},
   sov_militia:{n:'人民民兵',d:'把工人與市民編成民兵師,投入防禦。',cat:'war',cost:40,cd:90,
-    fx:[['mp',100],['div',2],['stab',-.02]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<N.mpm*4},
+    fx:[['mp',100],['div',2],['stab',-.02]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<mpNow(N)*4},
 });
 
 // ---------- 事件 ----------

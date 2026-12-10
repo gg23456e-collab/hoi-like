@@ -95,7 +95,7 @@ Object.assign(DECISIONS,{
     ai:(N,t)=>(N.pp||0)>50},
   e_levy:{n:'帝國徵兵',d:'向自治領與印度徵召新兵。',cat:'war',cost:40,cd:90,
     fx:[['mp',80],['fn','自治領穩定度 −2%',N=>{for(const t of['CAN','AST','NZL','SAF','RAJ'])if(alive(t))FX.stab(N_(t),-.02)}]],
-    ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<N.mpm*4},
+    ai:N=>N.war.some(e=>N_(e)&&N_(e).major)&&N.mp<mpNow(N)*4},
 });
 
 // ---------- 事件 ----------

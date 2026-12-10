@@ -112,7 +112,7 @@ Object.assign(DECISIONS,{
     avail:{f:N=>{const U=N_('USA');if(!U||!U.alive||atWar(N.tag,'USA')||hasSpirit(U,'usa_neutral'))return false;const d=(U.focus&&U.focus.done)||[];return d.includes('u_cash')||d.includes('u_inter')||U.war.length>0},t:'美國開放軍售(美國完成「現購自運」或「介入主義」,或美國已參戰),且沒有中立法'},
     fx:[['stock','ftr',80]],ai:N=>N.war.length>0&&(N.pp||0)>60},
   fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵。',cat:'war',cost:40,cd:120,cdN:N=>N.fraFastConsc?60:120,
-    fx:[['mp',100],['fn','步兵師 +1(部署在北非)',N=>fraDivAfrica(N,1)]],ai:N=>N.mp<N.mpm*4},
+    fx:[['mp',100],['fn','步兵師 +1(部署在北非)',N=>fraDivAfrica(N,1)]],ai:N=>N.mp<mpNow(N)*4},
 });
 
 // ---------- 事件 ----------

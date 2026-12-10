@@ -405,7 +405,7 @@ function step(){
   if(S.day%5===0)occTick();
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player)log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');N.just=null}}}
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
-  if(dt.d===1){histTick();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();for(const N of NS){N.mp+=Math.round(N.mpm*(1+(mods(N).mpm||0))*wsMP(N));N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
+  if(dt.d===1){histTick();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
   runEvents();
@@ -946,8 +946,22 @@ function evacAllies(t){const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const out={
   for(const[k,r]of Object.entries(out)){const me=k===S.player||allied(S.player,k);
     log(`${nm(t)}投降:${nm(k)}在當地的部隊${r.land?`退回己方戰線 ${r.land} 師、`:''}${r.sea?`從海上撤回本國 ${r.sea} 師(重裝備丟失,兵力剩一半)、`:''}被俘 ${r.lost} 師。`,me?'big':'')}
   rebuildIndex()}
+// ---------- 每月人力:只有自己控制的本土(和和平吞併的地區)能徵兵 ----------
+// 每個省份的人口權重 = 一半看勝利點、一半看省份數(遊戲沒有人口資料;大城市人多,但內陸省份也有人口)
+// 被敵軍佔領的本土不能徵兵,投降後的佔領區也不行;和平吞併(德奧合併等)的地區照原本國家的人力算給吞併國
+// 實際人力每月往目標值靠近三分之一(約 3 個月到位):難民西遷、已經在路上的新兵,也避免前線拉鋸時忽高忽低
+let _mpW=null;
+function mpW(){if(_mpW)return _mpW;const V={},C={};for(let i=0;i<NL;i++){const t=P[i].tag;if(!t)continue;V[t]=(V[t]||0)+PV[i];C[t]=(C[t]||0)+1}
+  const w=new Float64Array(NL);for(let i=0;i<NL;i++){const t=P[i].tag;if(!t)continue;w[i]=.5*(V[t]?PV[i]/V[t]:1/C[t])+.5/C[t]}return _mpW={w,C}}
+function mpTarget(N){if(typeof window!=='undefined'&&window.CAPT==='oldmp')return N.mpm;const{w,C}=mpW();const tag=N.tag;
+  let own=0,add=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==tag)continue;const t=P[i].tag;
+    if(t===tag)own+=w[i];else if(q.an===tag&&t){const B=N_(t);if(B&&B.mpm)add+=B.mpm*w[i]}}
+  return (C[tag]?N.mpm*own:N.mpm)+add}/* 沒有本土資料的國家(維琪等)照原數字 */
+function mpTick(N){const t=mpTarget(N);N.mpE=N.mpE==null?t:N.mpE+(t-N.mpE)/3}
+const mpNow=N=>N.mpE==null?N.mpm:N.mpE;
+const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N));
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
-  S.prov.forEach(q=>{if(q.o===b)q.o=a;if(q.c===b)q.c=a});
+  S.prov.forEach(q=>{if(q.o===b){q.o=a;q.an=a/* 和平吞併:當地人口可以徵兵(投降後的佔領區不行) */}if(q.c===b)q.c=a});
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
   for(const f of S.fleets)if(f.tag===b)f.tag=a;
   for(const e of B.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==b)}
