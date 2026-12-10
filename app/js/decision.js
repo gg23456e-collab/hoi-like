@@ -24,21 +24,33 @@ const DECISIONS={
     fx:[['ws',.05]],
     ai:N=>(N.ws||0)<.4&&S.wt>=25},
   // 戰時通用決議:讓中後期累積的政治點數有地方用;電腦在政治點數 300 以上、符合條件時使用
-  emer_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。90 天內軍工產出 +10%。',cat:'eco',cost:100,cd:365,open:true,
-    vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_prod',90]],
+  emer_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。90 天內軍工產出 +15%;工人過勞、物資配給更緊,穩定度立刻 −2%。',cat:'eco',cost:50,cd:180,open:true,
+    vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_prod',90],['stab',-.02]],
     ai:N=>(N.pp||0)>=300&&N.lines.some(l=>l.f>0)},
   fast_train:{n:'加速訓練',d:'縮短新兵訓練課程。90 天內師團訓練速度 +25%。',cat:'war',cost:50,cd:180,open:true,
     vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_train',90]],
     ai:N=>(N.pp||0)>=300&&N.train.filter(t=>t.paid).length>=2},
-  requisition:{n:'戰略物資徵用',d:'徵收民間庫存、擴大國內開採。180 天內鋼鐵 +6,另外執行時最缺的一種資源 +3(都不缺時是石油)。',cat:'eco',cost:75,cd:180,open:true,
+  requisition:{n:'戰略物資徵用',d:'徵收民間庫存、擴大國內開採。180 天內鋼鐵 +6,另外執行時最缺的一種資源 +3(都不缺時是石油)。',cat:'eco',cost:40,cd:180,open:true,
     vis:CND.atWar(),avail:CND.atWar(),
     note:(t,N)=>{const k=reqPick(N);return `這次會徵用:${RES[k]}(${N.rr&&N.rr[k]<1?`目前供應只夠需求的 ${Math.round(N.rr[k]*100)}%,是最缺的一種`:'目前沒有短缺,預設徵用石油'})`},
     fx:[['spirit','dec_req',180],['fn','最缺的另一種資源 +3(180 天)',N=>{addSpirit(N,'dec_req_'+reqPick(N),180)}]],
     ai:N=>(N.pp||0)>=300&&N.rr&&Object.values(N.rr).some(r=>r<.9)},
-  war_bonds:{n:'戰爭公債',d:'發行公債,讓民眾為戰爭出一份力。戰爭支持 +3%、穩定度 +2%。',cat:'pol',cost:60,cd:180,open:true,
+  war_bonds:{n:'戰爭公債',d:'發行公債,讓民眾為戰爭出一份力。戰爭支持 +3%、穩定度 +2%。',cat:'pol',cost:40,cd:180,open:true,
     vis:CND.atWar(),avail:CND.atWar(),fx:[['ws',.03],['stab',.02]],
     ai:N=>(N.pp||0)>=300&&((N.ws||0)<.8||(N.stab||0)<.8)},
 };
+// 價格:costN(N,t) 依狀況計算(例如依要蓋的省份數),否則用固定的 cost
+function decCost(N,D,t){return D.costN?D.costN(N,t):D.cost||0}
+// 決議下的要塞工程:排在建造佇列最前面,建造速度 +bst,直到完工(要塞本身還是要花建造量)
+function decFortSpots(N,ps){return ps.filter(i=>S.prov[i].c===N.tag&&(S.prov[i].fort||0)+N.cons.filter(c=>c.p===i&&c.b==='fort').length<3)}
+function decQueueForts(N,ps,tag,bst){ps=decFortSpots(N,ps);for(const p of ps.slice().reverse())N.cons.unshift({b:'fort',p,prog:0,f:0,bst:bst||.5,dec:tag});
+  if(N.tag===S.player&&ps.length)log(`已排入 ${ps.length} 項要塞工程(${ps.slice(0,6).map(pname).join('、')}${ps.length>6?'等':''}),排在建造佇列最前面,建造速度 +${Math.round((bst||.5)*100)}%。`,'good');return ps}
+function decFortBusy(N,tag){return N.cons.some(c=>c.dec===tag)}
+// 決議組建的師:跟正常訓練一樣從庫存扣裝備與人力(只省下訓練時間);不夠時以不滿編成軍(最少一成)
+function decDiv(N,n,p){const tp=N.tpl&&N.tpl.inf?tplStats(N,'inf'):{eq:{inf:100,art:12},mp:10};const out=[];if(p==null)p=deployProv(N);if(p<0)return out;let short=false;
+  for(let i=0;i<n;i++){let f=1;for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&v>0)f=Math.min(f,(N.stock[k]||0)/v);if(tp.mp>0)f=Math.min(f,(N.mp||0)/tp.mp);f=Math.max(0,f);
+    if(f>0){pay(N,tp,f,'tr');N.mp=Math.max(0,(N.mp||0)-tp.mp*f)}if(f<1)short=true;out.push(addUnit(N.tag,'inf',p,Math.max(.1,f),.8,'inf'))}
+  if(short&&N.tag===S.player)log(`裝備或人力不夠,新組建的師未滿編,之後會從庫存慢慢補齊。`,'warn');rebuildIndex();return out}
 function decKey(id,t){return t?id+':'+t:id}
 function decUnlocked(N,id){const D=DECISIONS[id];return D&&(D.open||(N.decUnl&&N.decUnl.includes(id)))}
 function decFx(D,t){return typeof D.fx==='function'?D.fx(t):D.fx||[]}
@@ -53,10 +65,10 @@ function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不�
   if(D.avail&&!condOK(D.avail,N))return{ok:false,why:'條件未達成:'+condText(D.avail,N)};
   if(D.tok){const w=D.tok(N,t);if(w!==true)return{ok:false,why:w}}/* 個別目標的條件(例如這段邊境要塞已滿) */
   const cd=(N.decCd||{})[decKey(id,t)];if(cd&&S.day<cd)return{ok:false,why:`冷卻中,還要 ${cd-S.day} 天`};
-  if((N.pp||0)<(D.cost||0))return{ok:false,why:`政治點數不足(需要 ${D.cost})`};
+  {const c=decCost(N,D,t);if((N.pp||0)<c)return{ok:false,why:`政治點數不足(需要 ${c})`}}
   return{ok:true}}
 function execDecision(N,id,t){const c=decCheck(N,id,t);if(!c.ok)return c.why;const D=DECISIONS[id];
-  N.pp-=D.cost||0;const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+decCdDays(N,D)}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k);(N.decDoneD=N.decDoneD||{})[k]=S.day}
+  N.pp-=decCost(N,D,t);const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+decCdDays(N,D)}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k);(N.decDoneD=N.decDoneD||{})[k]=S.day}
   fxRun(N,decFx(D,t));if(N.tag===S.player)log(`執行決議:${decName(D,t)}。`,'good');return true}
 // 目前要顯示的決議:[{id,t,D}]
 function decList(N){const out=[];for(const[id,D]of Object.entries(DECISIONS)){if(!decUnlocked(N,id))continue;if(D.vis&&!condOK(D.vis,N))continue;

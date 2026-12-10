@@ -83,9 +83,10 @@ const engRaidTargets=N=>N.war.filter(t=>alive(t)&&engRaidSpot(t)>=0);
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
-  e_raid:{n:t=>`突擊隊襲擊:${nm(t)}`,d:'突擊隊從海上潛入敵國沿海,破壞港口或工廠。',cat:'war',cost:30,cd:180,
+  e_raid:{n:t=>`突擊隊襲擊:${nm(t)}`,d:'突擊隊從海上潛入敵國沿海,破壞港口或工廠。成功率:目標省份沒有敵軍時 60%,有駐軍時 30%;失敗就沒有破壞。',cat:'war',cost:40,cd:180,
     noT:'要和沿海有工廠或造船廠的國家交戰中,才會出現對象。',targets:N=>engRaidTargets(N),
-    fx:t=>[['fn',`破壞${nm(t)}一個沿海省份的造船廠或工廠 1 座`,N=>{const i=engRaidSpot(t);if(i<0)return;const q=S.prov[i];const k=q.dock>0?'dock':q.mil>0?'mil':'civ';q[k]--;
+    fx:t=>[['fn',`嘗試破壞${nm(t)}一個沿海省份的造船廠或工廠 1 座(成功率 60%,有駐軍時 30%)`,N=>{const i=engRaidSpot(t);if(i<0)return;const q=S.prov[i];
+      if(rh('raid',S.day,N.tag,t)>(garrisonAt(t,i)>0?.3:.6)){if(N.tag===S.player||t===S.player)log(`突擊隊襲擊${pname(i)}失敗,沒有造成破壞。`,t===S.player?'good':'warn');return}const k=q.dock>0?'dock':q.mil>0?'mil':'civ';q[k]--;
       const W={dock:'造船廠',mil:'軍工廠',civ:'民用工廠'}[k];if(N.tag===S.player||t===S.player)log(`突擊隊襲擊:${pname(i)}的${W}被破壞。`,t===S.player?'bad':'good')}]],
     ai:(N,t)=>(N.pp||0)>50},
   e_taranto:{n:t=>`塔蘭托空襲:${nm(t)}`,d:'艦載魚雷轟炸機夜襲停在港內的敵方艦隊(約兩艘戰艦的損傷)。',cat:'war',cost:40,once:true,

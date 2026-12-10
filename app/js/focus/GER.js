@@ -49,7 +49,7 @@ FOCUS2.GER=()=>[
   // 政治
   {id:'ger_consol',n:'鞏固政權',branch:'pol',tier:'m',x:0,y:0,ai:3,d:'清除黨內外的反對勢力,把權力集中到領袖手中。',fx:[['spirit','ger_cult'],['fn','觸發事件「長刀之夜」二選一:清洗衝鋒隊(穩定度 +5%,國防軍支持:將領指揮加成 +3%,等同 +1 星)或保留衝鋒隊(戰爭支持 +5%,穩定度 −5%)',N=>gerLongKnives(N)]]},
   {id:'ger_propmin',n:'宣傳部',branch:'pol',tier:'s',x:0,y:1,req:['ger_consol'],ai:12,d:'由宣傳部統一管理報紙、廣播與電影。',
-    fx:[['decision','ger_rally','解鎖決議「群眾集會」:戰爭支持 +8%,冷卻 120 天']]},
+    fx:[['decision','ger_rally','解鎖決議「群眾集會」:戰爭支持 +6%,冷卻 180 天']]},
   {id:'ger_ss',n:'黨衛軍擴張',branch:'pol',tier:'m',x:0,y:2,req:['ger_propmin'],excl:['ger_wehr'],ai:17,d:'讓黨的武裝與情報機構凌駕於傳統體制之上。',fx:[['spirit','ger_party'],['spirit','ger_gestapo'],['decision','ger_waffenss','解鎖決議「組建武裝親衛隊師」:政治點數 50、冷卻 180 天,產生 1 個精銳師(攻防 +15%)']]},
   {id:'ger_wehr',n:'國防軍自主',branch:'pol',tier:'m',x:1,y:2,req:['ger_propmin'],excl:['ger_ss'],hist:false,d:'讓職業軍人保有指揮與人事的自主權。',fx:[['spirit','ger_officer'],['spirit','ger_staff']]},
   {id:'ger_mobsoc',n:'動員社會',branch:'pol',tier:'m',x:0.5,y:3,reqAny:['ger_ss','ger_wehr'],avail:CND.tension(40),ai:22,d:'讓民眾為戰爭做好心理準備。',fx:[['ws',.1]]},
@@ -107,15 +107,15 @@ function gerLongKnives(N){ask(N.tag,'長刀之夜','衝鋒隊(SA)的領導人要
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
-  ger_rally:{n:'群眾集會',d:'在紐倫堡舉行盛大的黨代會與閱兵。',cat:'pol',cost:30,cd:120,fx:[['ws',.08]],ai:N=>(N.ws||0)<.6},
+  ger_rally:{n:'群眾集會',d:'在紐倫堡舉行盛大的黨代會與閱兵。',cat:'pol',cost:40,cd:180,fx:[['ws',.06]],ai:N=>(N.ws||0)<.6},
   ger_press_aus:{n:'向奧地利施壓',d:'要求奧地利接受德國的條件,否則出兵。',cat:'dip',cost:25,once:true,
     vis:CND.alive('AUS'),avail:CND.alive('AUS'),fx:[['event','anschluss','事件:奧地利決定接受併入或武力抵抗(最早 1938 年 1 月)']],ai:()=>true},
   ger_sudeten:{n:'要求蘇台德',d:'要求捷克斯洛伐克割讓日耳曼人聚居的蘇台德地區。',cat:'dip',cost:25,once:true,
     vis:CND.alive('CZE'),avail:CND.all(CND.gone('AUS'),CND.alive('CZE')),fx:[['event','munich','觸發「慕尼黑會議」(最早 1938 年 6 月)']],ai:()=>true},
   ger_condor:{n:'派遣禿鷹軍團',d:'派遣志願部隊與空軍參加西班牙內戰。',cat:'war',cost:25,once:true,
     vis:SCW_ON,avail:SCW_ON,fx:[['fn','向國民軍派出 1 個師的志願軍',N=>volunteers(N.tag,'NSP',1)],['rboost','air',.6]],ai:()=>true},
-  ger_waffenss:{n:'組建武裝親衛隊師',d:'以黨的力量組建一個精銳師(攻防 +15%),部署在首都附近。',cat:'war',cost:50,cd:180,
-    fx:[['fn','產生 1 個精銳步兵師(攻防 +15%)',N=>{const p=deployProv(N);if(p<0)return;const u=addUnit(N.tag,'inf',p,1,.8);u.elite=true;u.nm='武裝親衛隊';if(N.tag===S.player)log(`武裝親衛隊師在${pname(p)}成軍。`,'good')}]],
+  ger_waffenss:{n:'組建武裝親衛隊師',d:'以黨的力量組建一個精銳師(攻防 +15%),部署在首都附近。不用訓練時間,但跟一般步兵師一樣從庫存扣裝備與 1 萬人力;不夠時未滿編成軍。',cat:'war',cost:50,cd:180,
+    fx:[['fn','產生 1 個精銳步兵師(攻防 +15%;扣步兵師的裝備與人力)',N=>{const p=deployProv(N);if(p<0)return;const u=decDiv(N,1,p)[0];if(!u)return;u.elite=true;u.nm='武裝親衛隊';if(N.tag===S.player)log(`武裝親衛隊師在${pname(p)}成軍。`,'good')}]],
     ai:N=>N.war.length>0&&(N.pp||0)>120},
   ger_mefo:{n:'梅福券',d:'以秘密票據支付軍火商:接下來 365 天軍工產出 +15%;之後 365 天「梅福券到期」:穩定度 −10%、民生消費 +5%。',cat:'eco',cost:25,once:true,
     fx:[['spirit','ger_mefo',365]],ai:N=>S.wt>=40},

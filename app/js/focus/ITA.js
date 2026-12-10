@@ -20,7 +20,7 @@ Object.assign(SPIRITS,{
     end:N=>atWar(N.tag,'ENG')||atWar(N.tag,'FRA'),endTxt:'與英國或法國開戰'},
   ita_terni:{n:'特爾尼鋼鐵廠',d:'擴充國營鋼廠。',m:{add_steel:4}},
   ita_alboil:{n:'阿爾巴尼亞石油',d:'開採阿爾巴尼亞的油田。',m:{add_oil:3}},
-  ita_coal:{n:'德國煤炭',d:'向德國購買煤炭,維持鋼鐵生產。',m:{add_steel:4}},
+  ita_coal:{n:'德國煤炭',d:'向德國購買煤炭,維持鋼鐵生產。',m:{add_steel:6}},
   ita_warprod:{n:'戰時生產',d:'工業全面轉向軍需。',m:{prodCap:.05}},
 });
 START_SPIRITS.ITA=['ita_unready','ita_sanction','ita_respoor'];
@@ -113,9 +113,9 @@ Object.assign(DECISIONS,{
     fx:t=>[['fn',`對${nm(t)}在地中海的艦隊造成約一艘戰艦的損傷`,N=>{const fs=itaFrogFleets(N,t);if(!fs.length)return;const g=fs.sort((a,b)=>fleetHP(b)-fleetHP(a))[0];applyNavDmg(g,SHIPS.bb.hp,N.tag);
       if(N.tag===S.player||t===S.player)log(`蛙人突襲:${nm(t)}停在${SEA(g.z).name}的艦隊遭到攻擊。`,t===S.player?'bad':'good')}]],
     ai:(N,t)=>(N.pp||0)>60},
-  ita_mvsn_mob:{n:'黑衫軍動員',d:'把黑衫軍編成作戰部隊。',cat:'war',cost:30,cd:120,
-    fx:[['mp',50],['div',1],['stab',-.02]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)},
-  ita_coal:{n:'向德國購買煤炭',d:'以外匯向德國購買煤炭,維持鋼鐵生產。',cat:'econ',cost:50,cd:180,
+  ita_mvsn_mob:{n:'黑衫軍動員',d:'把黑衫軍編成作戰部隊:人力 +5 萬,並組建 1 個步兵師(扣一般步兵師的裝備與人力;不夠時未滿編)。',cat:'war',cost:30,cd:120,
+    fx:[['mp',50],['fn','步兵師 +1(扣裝備與人力)',N=>decDiv(N,1)],['stab',-.02]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)},
+  ita_coal:{n:'向德國購買煤炭',d:'以外匯向德國購買煤炭,維持鋼鐵生產。',cat:'econ',cost:25,cd:180,
     vis:CND.allied('GER'),avail:CND.allied('GER'),fx:[['spirit','ita_coal',180]],ai:N=>N.war.length>0},
 });
 

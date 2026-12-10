@@ -12,6 +12,7 @@ Object.assign(SPIRITS,{
   fra_armament:{n:'軍備部',d:'由專責部會統籌軍需生產。',m:{prodCap:.05}},
   fra_staff:{n:'英法參謀會談',d:'英法兩軍事先協調作戰計畫。',m:{allAtk:.05},end:N=>!(alive('ENG')&&alive('FRA')&&allied('ENG','FRA')),endTxt:'英法不再同陣營'},
   fra_saar:{n:'薩爾攻勢',d:'趁德軍主力在東線,向薩爾地區發動攻勢。',m:{allAtk:.15}},
+  fra_gold:{n:'外匯支付',d:'向美國購買武器要付現金與黃金,能投入建造的資金變少。',m:{consumer:.12}},
   fra_rail:{n:'鐵路調度',d:'稠密的鐵路網讓預備隊能迅速趕到被突破的地段。',m:{homeMove:.2}},
   fra_med:{n:'地中海主場',d:'土倫與比塞大的基地讓法國艦隊在地中海有地利。',m:{medNav:.15}},
   fra_verdun:{n:'凡爾登精神',d:'「他們不得通過。」守住每一寸國土,失去的也要奪回來。',m:{fortDef:.1,retake:.1}},
@@ -33,7 +34,7 @@ function fraRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
   if(N.tag===S.player)log(`工業分散:${mil} 座軍工廠、${civ} 座民用工廠搬到後方${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 // 在北非部署部隊(阿爾及爾優先)
-function fraDivAfrica(N,n){const a=provByCity('阿爾及爾');const L=fraNAfrica(N);const p=(a>=0&&S.prov[a].c===N.tag)?a:L[0];if(p==null){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+function fraDivAfrica(N,n,paid){const a=provByCity('阿爾及爾');const L=fraNAfrica(N);const p=(a>=0&&S.prov[a].c===N.tag)?a:L[0];if(paid){decDiv(N,n,p==null?undefined:p);return}if(p==null){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}/* paid:決議組建,扣裝備與人力 */
 // 德軍、法軍在法德邊境的兵力
 function fraBorderPow(tag,foe){let p=0;for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!NB[i].some(x=>x<NL&&S.prov[x].c===foe))continue;for(const u of S.at[i]||[])if(u.tag===tag)p+=unitPow(u,i,false)}return p}
 const F_SAAR={f:N=>atWar(N.tag,'GER')&&fraBorderPow('GER','FRA')<fraBorderPow(N.tag,'GER')*.5,t:'與德國交戰中,且德國在法德邊境的兵力少於法國的一半'};
@@ -103,16 +104,18 @@ function fraArdTick(){const F=N_('FRA'),G=N_('GER');if(!F||!F.alive||!F.fraArd||
   if(F.tag===S.player){const msg=`第二局情報:德軍 ${bd} 個師(全軍 ${Math.round(bd/tot*100)}%)集結在比利時、盧森堡邊境,主力可能繞過馬奇諾防線,經阿登或低地國家進攻。`;logI(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('inv',msg,false,best)}}
 
 // ---------- 決議 ----------
+function fraLineSpots(N,t){const nb=t==='BEL'?['BEL','LUX']:[t];const ps=[];for(let i=0;i<NL;i++)if(!colonial(N.tag,i)&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))ps.push(i);return decFortSpots(N,ps)}/* 只算本土(不含殖民地) */
 Object.assign(DECISIONS,{
-  fra_line:{n:t=>`加固防線:${t==='BEL'?'比利時、盧森堡':nm(t)}邊境`,d:'在指定的邊境加蓋要塞(每省 +1,上限 3)。',cat:'war',cost:25,cd:90,
+  fra_line:{n:t=>`加固防線:${t==='BEL'?'比利時、盧森堡':nm(t)}邊境`,d:'本土(不含殖民地)這段邊境每個還沒滿 3 級的省份各排一項要塞工程(排在建造佇列最前面,建造速度 +50% 直到完工;要塞本身仍要花建造量)。價格:每省 10 點政治點數。上一批工程完工前不能再執行。',cat:'war',cost:10,cd:90,
+    costN:(N,t)=>10*Math.max(1,fraLineSpots(N,t).length),
     noT:'我國目前沒有和德國、比利時、義大利、西班牙接壤。',targets:N=>['GER','BEL','ITA','SPA'].filter(t=>alive(t)&&neighborTags(N).includes(t)),
-    tok:(N,t)=>{const nb=t==='BEL'?['BEL','LUX']:[t];let n=0;S.prov.forEach((q,i)=>{if(q.c===N.tag&&(q.fort||0)<3&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))n++});return n?true:'這段邊境的要塞都已經是 3 級(上限),執行不會有效果'},
-    fx:t=>[['fort',t==='BEL'?['BEL','LUX']:[t],1]],ai:(N,t)=>t==='GER'&&(N.pp||0)>120},
-  fra_cash:{n:'現購自運',d:'付現金、自己運送,向美國購買戰鬥機。',cat:'econ',cost:30,cd:90,
+    tok:(N,t)=>decFortBusy(N,'fra_line')?'上一批防線工程還沒完工':fraLineSpots(N,t).length?true:'這段邊境的要塞都已經是 3 級(上限)或已在建造中,執行不會有效果',
+    fx:t=>[['fn',`與${t==='BEL'?'比利時、盧森堡':nm(t)}接壤的省份各排一項要塞工程(建造速度 +50%)`,N=>decQueueForts(N,fraLineSpots(N,t),'fra_line',.5)]],ai:(N,t)=>t==='GER'&&(N.pp||0)>120},
+  fra_cash:{n:'現購自運',d:'付現金、自己運送,向美國購買戰鬥機:戰鬥機 +80;代價是 180 天內民生消費占比 +12%(約少 3~4 座可用於建造的民用工廠,代表付出去的外匯與黃金)。',cat:'econ',cost:30,cd:90,
     avail:{f:N=>{const U=N_('USA');if(!U||!U.alive||atWar(N.tag,'USA')||hasSpirit(U,'usa_neutral'))return false;const d=(U.focus&&U.focus.done)||[];return d.includes('u_cash')||d.includes('u_inter')||U.war.length>0},t:'美國開放軍售(美國完成「現購自運」或「介入主義」,或美國已參戰),且沒有中立法'},
-    fx:[['stock','ftr',80]],ai:N=>N.war.length>0&&(N.pp||0)>60},
-  fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵。',cat:'war',cost:40,cd:120,cdN:N=>N.fraFastConsc?60:120,
-    fx:[['mp',100],['fn','步兵師 +1(部署在北非)',N=>fraDivAfrica(N,1)]],ai:N=>N.mp<mpNow(N)*4},
+    fx:[['stock','ftr',80],['spirit','fra_gold',180]],ai:N=>N.war.length>0&&(N.pp||0)>60},
+  fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵:人力 +10 萬,並在北非組建 1 個步兵師(扣一般步兵師的裝備與人力;不夠時未滿編)。',cat:'war',cost:40,cd:120,cdN:N=>N.fraFastConsc?60:120,
+    fx:[['mp',100],['fn','步兵師 +1(部署在北非;扣裝備與人力)',N=>fraDivAfrica(N,1,true)]],ai:N=>N.mp<mpNow(N)*4},
 });
 
 // ---------- 事件 ----------

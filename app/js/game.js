@@ -222,7 +222,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   N.ships=N.ships.filter(s=>!s.done);
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
-  for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11;
+  for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0));
     if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player)log(`${BUILD[c.b].n}已在${pname(c.p)}完工。`,'good');}else c.done=true;refreshAll()}}
   N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const p=consSpot(N,c.b,c.p);if(p<0){if(N.tag===S.player)log(`${BUILD[c.b].n}的重複建造已停止:沒有可以再建的省份。`,'warn');return[]}return[{b:c.b,p,prog:0,f:0,rep:true}]});
   // 訓練

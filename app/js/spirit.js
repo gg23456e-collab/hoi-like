@@ -18,7 +18,7 @@
 const SPIRITS={
   calm:{n:'安撫民心',d:'政府花費資源安定民心。',m:{stab:.05}},
   // 戰時通用決議的暫時精神
-  dec_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。',m:{milOut:.1}},
+  dec_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。',m:{milOut:.15}},
   dec_train:{n:'加速訓練',d:'縮短新兵訓練課程。',m:{trainSpd:.25}},
   dec_req:{n:'戰略物資徵用',d:'徵收民間庫存與廢鐵,擴大國內開採。',m:{add_steel:6}},
   dec_req_oil:{n:'徵用:石油',d:'徵收民間燃料庫存。',m:{add_oil:3}},

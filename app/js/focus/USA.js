@@ -85,7 +85,7 @@ FOCUS2.USA=()=>[
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
-  u_bonds:{n:'戰爭債券',d:'向民眾發行戰爭債券。',cat:'war',cost:30,cd:120,fx:[['ws',.03],['stab',.03]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)},
+  u_bonds:{n:'戰爭債券',d:'向民眾發行戰爭債券。',cat:'war',cost:40,cd:180,fx:[['ws',.03],['stab',.03]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)},
   u_fireside:{n:'爐邊談話',d:'羅斯福透過廣播向全國說明國際局勢。每次「孤立主義」減弱 20%(5 次後消失),戰爭支持 +2%。',cat:'pol',cost:30,cd:90,
     vis:CND.spirit('usa_iso'),avail:CND.spirit('usa_iso'),
     fx:[['fn','「孤立主義」減弱 20%',N=>{const s=(N.spirits||[]).find(x=>x.id==='usa_iso');if(s){setSpiritLv(N,'usa_iso',+((s.lv==null?1:s.lv)-.2).toFixed(2));if(N.tag===S.player)log(hasSpirit(N,'usa_iso')?'爐邊談話:孤立主義的聲浪減弱了。':'爐邊談話:孤立主義已經不再左右國會。','good')}}],['ws',.02]],

@@ -51,7 +51,7 @@ if(G2_ON){const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat([
   // 消耗戰
   {id:'ger_std',n:'生產標準化',branch:'ind',tier:'l',x:4,y:8,req:['ger_phase2'],avail:CND.stalemate(),ai:42,d:'減少武器型號,集中量產定型的裝備。',fx:[['spirit','ger_std']]},
   {id:'ger_atlwall',n:'大西洋壁壘',branch:'ind',tier:'m',x:5,y:8,req:['ger_phase2'],avail:CND.all(CND.stalemate(),G2_WEST),ai:43,d:'沿著大西洋與北海海岸構築永久防線。',
-    fx:[['decision','ger_wall','解鎖決議「構築海岸防線」:選離英國最近、還沒設防的 5 個己方沿海省份,要塞 +1,在該處登陸的敵軍攻擊 −20%;之後 60 天建造速度 −20%']]},
+    fx:[['decision','ger_wall','解鎖決議「構築海岸防線」:選離英國最近、還沒設防的 5 個己方沿海省份,在該處登陸的敵軍攻擊 −20%,並各排一項加速的要塞工程']]},
   {id:'ger_wolf',n:'狼群戰術',branch:'mil',tier:'m',x:6,y:8,req:['ger_phase2'],reqAny:['ger_u','ger_atl'],avail:CND.stalemate(),ai:44,d:'潛艇以群體行動,集中攻擊護航船團。',fx:[['spirit','ger_wolf']]},
   {id:'ger_wonder',n:'奇蹟武器',branch:'ind',tier:'l',x:4.5,y:9,req:['ger_phase2'],avail:CND.all(G2_Y43,CND.any(CND.stalemate(),CND.homeDanger())),ai:47,d:'把希望寄託在噴射機與火箭等新式武器上。',
     fx:[['rboost','air',.6],['decision','ger_vweapon','解鎖決議「V 武器攻擊」:打擊英國的工業與穩定度,但會提高英國的戰爭支持']]},
@@ -98,11 +98,11 @@ Object.assign(DECISIONS,{
   ger_sealion_go:{n:'渡海準備',d:'集結登陸艇與運輸船,90 天內渡海登陸的攻擊 +25%、運兵船團的損失減半。英國會收到警告。',cat:'war',cost:50,once:true,
     avail:CND.all(CND.atWarWith('ENG'),CND.alive('ENG')),
     fx:[['spirit','ger_sealion_prep',90],['fn','英國收到德軍集結的情報',N=>{if(S.player==='ENG'||allied(S.player,'ENG'))log('情報:德軍正在海峽沿岸集結登陸艇,渡海進攻可能迫在眉睫!','warn')}]],ai:()=>true},
-  ger_wall:{n:'構築海岸防線',d:'選離英國最近、還沒設防的 5 個己方沿海省份:要塞 +1,在該處登陸的敵軍攻擊 −20%。之後 60 天建造速度 −20%。',cat:'war',cost:40,cd:120,
+  ger_wall:{n:'構築海岸防線',d:'選離英國最近、還沒設防的 5 個己方沿海省份:立刻設置障礙,在該處登陸的敵軍攻擊 −20%;並各排一項要塞工程(排在建造佇列最前面,建造速度 +50% 直到完工)。',cat:'war',cost:50,cd:120,
     avail:G2_WEST,
-    fx:[['fn','5 個沿海省份構築壁壘',N=>{const L=provByCity('倫敦');const c=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&P[i].s.length&&q.wall!==N.tag)c.push(i)}
-      c.sort((a,b)=>L>=0?km(a,L)-km(b,L):PV[b]-PV[a]);const ps=c.slice(0,5);for(const i of ps){const q=S.prov[i];q.wall=N.tag;q.fort=Math.min(3,(q.fort||0)+1)}
-      if(N.tag===S.player)log(ps.length?`海岸防線構築完成:${ps.map(pname).join('、')}。`:'沒有可以構築防線的沿海省份。',ps.length?'good':'warn')}],['spirit','ger_wallwork',60]],
+    fx:[['fn','5 個沿海省份設置障礙(登陸攻擊 −20%),各排一項要塞工程(建造速度 +50%)',N=>{const L=provByCity('倫敦');const c=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&P[i].s.length&&q.wall!==N.tag)c.push(i)}
+      c.sort((a,b)=>L>=0?km(a,L)-km(b,L):PV[b]-PV[a]);const ps=c.slice(0,5);for(const i of ps)S.prov[i].wall=N.tag;decQueueForts(N,ps,'ger_wall',.5);
+      if(N.tag===S.player)log(ps.length?`海岸障礙已設置:${ps.map(pname).join('、')}。`:'沒有可以構築防線的沿海省份。',ps.length?'good':'warn')}]],
     ai:N=>(N.pp||0)>80},
   ger_vweapon:{n:'V 武器攻擊',d:'以火箭打擊英國:英國的工業損失 +4%、穩定度 −2%,但戰爭支持 +2%(攻擊反而讓英國人更團結)。',cat:'war',cost:30,cd:30,
     avail:CND.all(CND.atWarWith('ENG'),CND.alive('ENG')),
