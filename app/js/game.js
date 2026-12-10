@@ -403,6 +403,7 @@ function step(){
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
   if(S.day%5===0)occTick();
+  ctbFront();
   if(typeof aidDay==='function'){aidDay();for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%30===7)aiAid(N)}}
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player)log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');N.just=null}}}
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
@@ -515,7 +516,7 @@ function moveUnits(){
     if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
-  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;q.lost=old;
+  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;q.lost=old;ctbCapture(p,old);
   // 國策「焦土」:本國核心省份失守時,工廠全部被破壞
   if(S.exp&&P[p].tag===old&&N_(old)&&mods(N_(old)).scorch&&(q.civ||q.mil)){q.civ=0;q.mil=0;if(old===S.player||tag===S.player)log(`${pname(p)}的工廠在撤退前被破壞(焦土命令)。`,'warn')}
   // 被佔領省份的建造工程取消
@@ -633,14 +634,16 @@ function battles(){S.battles=[];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
     btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
+    const s0=new Map();for(const x of pa)s0.set(x[0],x[0].str);for(const x of pd)s0.set(x[0],x[0].str);
     for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
     for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
+    ctbBattle(E,pa,pd,s0);/* 戰爭貢獻 */
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;
-    for(const d of Dall)if(d.org<=.03)retreat(d,A[0].tag);
+    for(const d of Dall)if(d.org<=.03){const s=d.str;retreat(d,A[0].tag);ctbHit(pa,d,d.dead?s:s-d.str,E)}
     // 測試版:守軍全部撤走時,打贏的部隊(組織度 30% 以上)直接跟進佔領,追擊消耗組織度 20%,不必再從原地走一趟(否則增援常常先到,打贏也拿不到地)
     if(S.exp&&!(S.at[E]||[]).some(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag))))advanceInto(E,groups.get(E));
     {const blk={};for(const a of A)if(a.org<.08){if(a.tag===S.player&&a.path.length>1){const dst=a.path[a.path.length-1];blk[dst]=(blk[dst]||0)+1}a.att=null;a.path=[]}
@@ -777,7 +780,7 @@ function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const
   log(`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天)${own?'':`:${who(fr)} 對 ${who(t=>!fr(t))}(我國艦隊未參戰)`}:損失交換${ve>va*1.3?side+'佔優':va>ve*1.3?side+'吃虧':'互有損傷'}。${side}損失 ${txt(a)};敵方損失 ${txt(e)}。${(()=>{const c=seaControl(pl,+z),left=own&&!S.fleets.some(f=>f.tag===pl&&f.z===+z);return `戰後這片海域:${c.mine>c.en*1.2?'我方與盟軍控制':c.en>c.mine*1.2?'敵方控制':c.mine||c.en?'雙方相持':'沒有艦隊'}${left?'(我國艦隊已撤離)':''}。`})()}`,own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):'')}}
 function fleetHP(f){let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].hp;return s}
 function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;g.dmg[k]+=dmg*g.ships[k]*SHIPS[k].hp/tot;
-  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))log(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
+  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;if(by)ctbAdd(g.tag,by,CTB_NAV,SHIPS[k].cost);{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))log(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
 // 艦隊路線上的危險海域:敵方水面戰力大於「我方在該海域的戰力 + 這支艦隊」
 function fleetDanger(f,path){const own=surfStr(f);const out=[];for(const z of path){if(z<NL)continue;const c=seaControl(f.tag,z);if(c.en>0&&c.en>c.mine+own)out.push({z,r:c.en/Math.max(1,own)})}return out}
 // 避開危險海域的路線(找不到時回傳 null);目的地本身不避開

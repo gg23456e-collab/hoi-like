@@ -44,7 +44,7 @@ function aidAccept(R,k,n){if(!R.ai)return n;let cap;
   return Math.max(0,Math.min(n,Math.floor(cap)))}
 const aidIC=(k,n)=>n*EQ[k].cost;
 // 貢獻紀錄:平均算在受援國當時的每個敵人身上(給第 1 階段用)
-function aidCredit(f,t,ic){const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;S.aidC=S.aidC||{};for(const e of en){const o=S.aidC[e]=S.aidC[e]||{};o[f]=(o[f]||0)+ic/en.length}}
+function aidCredit(f,t,ic){const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;for(const e of en)ctbAdd(e,f,CTB_AID,ic/en.length)}
 const aidNewId=()=>(S.aidId=(S.aidId||0)+1);
 const aidSeen=(...t)=>S.player&&t.some(x=>x===S.player);
 // 送裝備(呼叫前已確定對方要收 n)

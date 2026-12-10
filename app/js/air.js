@@ -84,8 +84,9 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
     for(const t of r.T){const N=N_(t);let en=0,own=0;for(const u of r.T){if(atWar(t,u))en+=r.F[u];else if(allied(t,u))own+=r.F[u]}if(en<=0)continue;
       const w=N.wing[z];const share=(own+en)>0?en/(own+en):0;
       const lf=Math.min((w.ftr||0)*.012,en*.0011/Math.max(.5,airQ(N)));
-      loss.push([N,z,'ftr',lf]);
-      for(const k of['cas','bmb','nav','trp'])if(w[k])loss.push([N,z,k,w[k]*Math.min(.012,share*.009)])}}
+      const kil=r.T.filter(u=>atWar(t,u)&&r.F[u]>0).map(u=>[u,r.F[u]/en]);/* 戰爭貢獻:擊落按敵方戰鬥機戰力分 */
+      loss.push([N,z,'ftr',lf,kil]);
+      for(const k of['cas','bmb','nav','trp'])if(w[k])loss.push([N,z,k,w[k]*Math.min(.012,share*.009),kil])}}
   // 任務:戰略轟炸、海軍轟炸
   for(const N of NS){const bq=mods(N).bomb;
     for(const[zs,w]of Object.entries(N.wing)){const z=+zs;const A=AZ[z];if(!A)continue;const sup=supAt(N.tag,z);
@@ -100,7 +101,7 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
       if(w.cas>0&&N.war.length){// 近接支援只在有戰鬥時承受防空損失
         let aa=0,bt=0;for(const b of (S.battles||[]))if(PAZ[b.E]===z&&(allied(N.tag,b.at)||allied(N.tag,b.dt))){bt++;aa+=S.prov[b.E].aa||0}
         if(bt)loss.push([N,zs,'cas',w.cas*(.0012+.0005*aa/bt)])}}}
-  for(const[N,z,k,l]of loss){if(!(l>0))continue;const w=N.wing[z];if(!w)continue;const v=Math.min(w[k],l);w[k]-=v;if(w[k]<1)w[k]=0;N.stock[k]=Math.max(0,N.stock[k]-v);if(N.rcv)aidUse(N,k,v);N.stat.lostAir=(N.stat.lostAir||0)+v}
+  for(const[N,z,k,l,kil]of loss){if(!(l>0))continue;const w=N.wing[z];if(!w)continue;const v=Math.min(w[k],l);if(kil)for(const[u,f]of kil)ctbAdd(N.tag,u,CTB_AIR,v*f);w[k]-=v;if(w[k]<1)w[k]=0;N.stock[k]=Math.max(0,N.stock[k]-v);if(N.rcv)aidUse(N,k,v);N.stat.lostAir=(N.stat.lostAir||0)+v}
   {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w)log(`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}遭敵機擊沉,全軍覆沒!`,'bad')}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
 }

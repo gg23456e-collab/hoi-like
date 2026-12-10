@@ -804,6 +804,25 @@ function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.p
   for(const f of fl){const comp=SHIP_KEYS.filter(k=>f.ships[k]).map(k=>`${SHIPS[k].n} ${f.ships[k]}`).join('、');const hp=fleetHP(f),dm=SHIP_KEYS.reduce((a,k)=>a+f.dmg[k],0);
     h+=`<div class="row"><span class="grow"><b>${esc(SEA(f.z).name)}</b>${f.path.length?' <span class="tag">航行中</span>':''}<div class="small mut">${comp} · 戰力 ${Math.round(navStr(f))}</div>${fleetEnemyHTML(f)}</span>${bar(1-dm/Math.max(1,hp))}<button class="sm${lose(f)?' pri':''}" data-act="selfleet" data-k="${f.id}" title="選取艦隊,地圖移到它所在的海域">選取</button></div>`}
   return h}
+// 戰爭貢獻卡(外交頁選取的國家):各國對這個國家的貢獻,一項一條分色長條
+function ctbHTML(en){const c=ctbOf(en);if(!c)return '';const{tot}=c;
+  // 份量小的國家(每一項都不到 3%)合併成「其他」,最多單獨列 7 國,顏色才不會重複
+  const big=r=>r.t===S.player||r.v.some((x,i)=>tot[i]>0&&x/tot[i]>=.03);const mx=r=>(r.t===S.player?9:0)+Math.max(...r.v.map((x,i)=>tot[i]>0?x/tot[i]:0));const keep=new Set(c.rows.filter(big).sort((a,b)=>mx(b)-mx(a)).slice(0,7));let rows=c.rows.filter(r=>keep.has(r));const rest=c.rows.filter(r=>!rows.includes(r));
+  if(rest.length)rows=rows.concat([{t:'_o',n:rest.length,v:CTB_K.map((_,i)=>rest.reduce((s,r)=>s+r.v[i],0)),who:rest.map(r=>nm(r.t)).join('、')}]);
+  const col={};rows.forEach((r,i)=>col[r.t]=r.t==='_o'?'#6b6f63':CTB_PAL[i%CTB_PAL.length]);const rn=r=>r.t==='_o'?`其他 ${r.n} 國`:nm(r.t);
+  const fmtv=(v,k)=>k.dg?v.toFixed(v<10?1:0):Math.round(v).toLocaleString();
+  let h=`<div class="ctb"><h4>⚔ 對${esc(nm(en))}的戰爭貢獻</h4><div class="sub">各國打${esc(nm(en))}出了多少力。打敗${esc(nm(en))}後的和會,會用這些來分配戰果(目前只記錄,還沒換算成點數)。滑鼠移到長條上看細節。</div>`;
+  h+=`<div class="lg">${rows.map(r=>`<span${r.who?` title="${esc(r.who)}"`:''}><i style="background:${col[r.t]}"></i>${r.t==='_o'?'':flagHTML(r.t,'s')}${r.t===S.player?'<b>':''}${esc(rn(r))}${r.t===S.player?'(我國)</b>':''}</span>`).join('')}</div>`;
+  CTB_K.forEach((k,i)=>{const T=tot[i];const me=rows.find(r=>r.t===S.player);
+    const seg=T>0?rows.filter(r=>r.v[i]>0).map(r=>{const p=r.v[i]/T;return `<i style="width:${(p*100).toFixed(2)}%;background:${col[r.t]}" title="${esc(rn(r))}:${Math.round(p*100)}%(${fmtv(r.v[i],k)} ${k.u})"></i>`}).join(''):'';
+    h+=`<div class="it"><span title="${esc(k.d)}">${k.n}</span><div class="stk${T>0?'':' none'}" title="${T>0?'':'還沒有紀錄'}">${seg}</div><b title="我國佔比">${me&&T>0?Math.round(me.v[i]/T*100)+'%':''}</b></div>`});
+  if(UI.ctbNum){h+=`<table><tr><th>國家</th>${CTB_K.map(k=>`<th title="${esc(k.n+':'+k.d)}">${k.s}<br><span style="font-size:10.5px">${k.u}</span></th>`).join('')}</tr>`+
+    rows.map(r=>`<tr${r.t===S.player?' class="me"':''}><td>${r.t==='_o'?'':flagHTML(r.t,'s')} ${esc(rn(r))}</td>${CTB_K.map((k,i)=>`<td>${r.v[i]>0?fmtv(r.v[i],k):'—'}</td>`).join('')}</tr>`).join('')+'</table>'}
+  h+=`<div class="ft"><span>右欄是我國佔比</span><button class="sm ghost" data-act="ctbnum">${UI.ctbNum?'隱藏數字':'顯示數字'}</button></div></div>`;return h}
+// 省份持有權(被佔領的省份):佔領者 20% 起,其餘按在這個省份的擊傷比例
+function hsHTML(q){if(!q.hs||q.c===q.o)return '';const E=Object.entries(q.hs).filter(([t,v])=>v>0&&alive(t)).sort((a,b)=>b[1]-a[1]);if(!E.length)return '';
+  const tw=E.reduce((s,x)=>s+x[1],0);const pal=E.map((x,i)=>x[0]===q.c?'#e0a63a':CTB_PAL[(i+1)%CTB_PAL.length]);
+  return `<span title="打下這個省份時各國的份額:佔領者先拿 20%,其餘按在這裡造成的傷害分。和會時用來分配這個省份。">持有權</span><span class="hsbar"><span class="stk">${E.map(([t,v],i)=>`<i style="width:${(v/tw*100).toFixed(1)}%;background:${pal[i]}" title="${esc(nm(t))} ${Math.round(v/tw*100)}%"></i>`).join('')}</span><span class="small">${E.map(([t,v],i)=>`<i class="d" style="background:${pal[i]}"></i> ${esc(nm(t))} ${Math.round(v/tw*100)}%`).join(' · ')}</span></span>`}
 // 援助區塊(外交頁選取的國家)
 function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:'inf',n:'',f:'',m:3,rk:'inf',rn:'',rf:''};
   const why=aidWhy(N,T),r=aidRoute(N.tag,T.tag);const dis=why?' disabled':'';
@@ -841,7 +860,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
     h+='</div>';
     if(S.exp&&T.war.length)h+=surrenderHTML(T,true);
-    h+=aidHTML(N,T)}
+    h+=aidHTML(N,T)+ctbHTML(T.tag)}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
     for(const[k,O]of Object.entries(SPY_OPS)){const ok=opAllowed(N,t,k);h+=`<div class="row"><span class="grow"><b>${O.n}</b> <span class="small mut">${O.days} 天</span><div class="small mut">${O.d}${ok!==true?` · <span style="color:#e8a07a">${esc(ok)}</span>`:''}</div></span><button class="sm" data-act="spyop" data-k="${k}" ${ok!==true?'disabled':''}>派遣</button></div>`}}
@@ -988,6 +1007,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       {const T=N_(t);const call=new Set();const fb=factionOf(t);if(fb)fb.m.forEach(x=>call.add(x));for(const X of Object.values(S.nations))if(X.alive&&X.guar.includes(t))call.add(X.tag);
         const join=[...call].filter(x=>x!==t&&x!==S.player&&!allied(x,S.player)&&!hasNap(x,S.player)&&!atWar(x,S.player)&&alive(x));
         askYes(`確定要向${nm(t)}宣戰嗎?\n${join.length?`以下國家會跟著對我國宣戰:${join.map(nm).join('、')}`:'沒有其他國家會因為陣營或保證跟著參戰'}\n世界緊張度 +${T.major?12:5}%${hasNap(S.player,t)?'\n會撕毀與對方的互不侵犯條約':''}`,'宣戰','取消').then(ok=>{if(!ok)return;declareWar(S.player,t);N.justDone=null;UI.dirty=true;renderPane(true)})}break}
+    case'ctbnum':UI.ctbNum=!UI.ctbNum;break;
     case'aidpct':{const A=UI.aid;A.n=Math.floor(aidFree(N,A.e)*+k);break}
     case'aideq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.n||0);if(!(n>0)){toast('請先輸入數量。','warn');break}
       const go=()=>{const r=aidSendEq(N,T,A.e,n);if(!r.ok){toast(r.why,'warn');log(`援助${nm(T.tag)}沒有成功:${r.why}。`,'warn');return}A.n='';
@@ -1146,7 +1166,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   el.innerHTML=`<h3><span>${esc(pname(p))}</span><button class="sm ghost" data-act="pclose" aria-label="關閉">✕</button></h3>
   <div class="kv"><span>擁有者</span><span>${flagHTML(q.o,'s')} ${esc(nm(q.o))}</span>${q.c!==q.o?`<span>控制者</span><span>${flagHTML(q.c,'s')} ${esc(nm(q.c))}</span>`:''}
   <span>地形</span><span>${TERRAIN[PT[p]].n}(防禦 ×${TERRAIN[PT[p]].def})${S.player&&isWinter(p,S.player)?' · 嚴冬':''}</span><span>勝利點</span><span>${PV[p]}${P[p].c.length?' · '+P[p].c.map(c=>esc(c[0])).join('、'):''}</span>
-  <span>要塞</span><span>${q.fort?'等級 '+q.fort+'(防禦 +'+Math.round(q.fort*22)+'%)':'無'}</span><span>工業</span><span>民用 ${q.civ} · 軍工 ${q.mil} · 船塢 ${q.dock}(${q.civ+q.mil+q.dock}/${q.sl} 格)</span><span>沿海</span><span>${P[p].s.length?'是':'否'}</span><span>資源</span><span>${Object.keys(PR[p]).length?Object.entries(PR[p]).filter(([,v])=>v>=.1).map(([k,v])=>RES[k]+' '+v.toFixed(1)).join('、'):'無'}</span><span>天氣</span><span>${weather(p)?WX[weather(p)].n+'('+WX[weather(p)].d+')':'良好'}</span><span>空域</span><span>${esc(AZ[PAZ[p]].name)}${S.player?' · 制空權 '+Math.round(supProv(S.player,p)*100)+'%':''}${q.aa?' · 防空砲 '+q.aa+' 級':''}</span><span>我方補給</span><span>${sup}</span>
+  ${hsHTML(q)}<span>要塞</span><span>${q.fort?'等級 '+q.fort+'(防禦 +'+Math.round(q.fort*22)+'%)':'無'}</span><span>工業</span><span>民用 ${q.civ} · 軍工 ${q.mil} · 船塢 ${q.dock}(${q.civ+q.mil+q.dock}/${q.sl} 格)</span><span>沿海</span><span>${P[p].s.length?'是':'否'}</span><span>資源</span><span>${Object.keys(PR[p]).length?Object.entries(PR[p]).filter(([,v])=>v>=.1).map(([k,v])=>RES[k]+' '+v.toFixed(1)).join('、'):'無'}</span><span>天氣</span><span>${weather(p)?WX[weather(p)].n+'('+WX[weather(p)].d+')':'良好'}</span><span>空域</span><span>${esc(AZ[PAZ[p]].name)}${S.player?' · 制空權 '+Math.round(supProv(S.player,p)*100)+'%':''}${q.aa?' · 防空砲 '+q.aa+' 級':''}</span><span>我方補給</span><span>${sup}</span>
   <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}${(()=>{const mine=us.filter(u=>u.tag===S.player);if(!mine.length)return'';const N=N_(S.player);const g={};
     for(const u of mine){const A=u.army!=null&&(N.armies||[]).find(a=>a.id===u.army);const k=u.gar?'守備部隊':A?A.n:'未編入集團軍';g[k]=(g[k]||0)+1}
     return `<br><span class="small mut">${Object.entries(g).map(([k,n])=>`${esc(k)} ${n} 師`).join('、')}</span>`})()}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
