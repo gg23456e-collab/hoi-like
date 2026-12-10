@@ -295,7 +295,7 @@ function orderUnits(units,dest){let ok=0,fail='';const bad=[];
     if(path){u.path=path;u.rd=null;u.att=null;u.prog=0;ok++;continue}
     const r=orderSea(u,dest);if(r===true)ok++;else{fail=r;bad.push(u)}}
   return{ok,fail,bad}}
-function orderSea(u,dest){
+function orderSea(u,dest){if(u.kw&&typeof kwBlock==='function'&&kwBlock(u,-1))return '關東軍在「北進」完成或對蘇開戰之前不能離開滿洲';
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
@@ -438,6 +438,7 @@ function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
     if(!NB[u.p].includes(nx)){u.path=[];continue}
+    if(u.kw&&typeof kwBlock==='function'&&kwBlock(u,nx)){u.path=[];continue}/* 關東軍:北進前不離開滿洲 */
     // 測試版:集團軍的「調動」(往前線省份補位)途中遇到敵軍,停下來回報,不自動變成進攻(例如前往的前線省份剛被敵軍佔領)。
     // 集團軍的進攻命令與玩家手動下的移動照舊會打。所有國家一樣
     if(u.rd!=null&&u._rdP===u.path&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=(N_(u.tag).armies||[]).find(a=>a.id===u.rd);

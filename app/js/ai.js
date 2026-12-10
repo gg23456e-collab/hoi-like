@@ -5,7 +5,7 @@ function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(has
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
   aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
-  aiHomeGuard(N);aiArmy(N);aiDecongest(N);aiNavy(N);aiInvade(N);aiDiplo(N);
+  aiHomeGuard(N);if(typeof kwHold==='function')kwHold(N);aiArmy(N);aiDecongest(N);aiNavy(N);aiInvade(N);aiDiplo(N);
 }
 // 本土守備:交戰中的電腦國家保留守軍(守軍不參與前線分配)。首都一定至少留 1 個師(即使首都已是前線);只剩 3 省以下的國家每省至少 1 個師
 // 島國(日本、英國等)的大國:照舊在首都與前 3 大沿海城市留守軍(本土另有依海軍強弱的守備)
@@ -26,7 +26,7 @@ function colonyWant(N){const tag=N.tag;if(N._cw&&S.day-N._cw.d<30)return N._cw.l
 function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag===tag);
   for(const u of all)if(u.hg!=null&&want.some(w=>w[0]===u.hg)&&u.p!==u.hg&&!u.sea&&!u.path.length&&u.att==null)u.hg=null;/* 卡住到不了的守軍釋放,重新派 */
   for(const[p,n]of want){let have=all.filter(u=>u.hg===p).length;
-    while(have<n){const free=all.filter(u=>u.hg==null&&u.att==null&&!u.sea&&!u.path.length&&!hostileAdj(tag,u.p)&&!(u._stg>S.day))/* 電腦的部隊不靠集團軍調度:不在前線、沒在移動、沒在集結登陸的都可以派 */.sort((a,b)=>km(a.p,p)-km(b.p,p));let ok=false;
+    while(have<n){const free=all.filter(u=>u.hg==null&&!u.kw&&u.att==null&&!u.sea&&!u.path.length&&!hostileAdj(tag,u.p)&&!(u._stg>S.day))/* 電腦的部隊不靠集團軍調度:不在前線、沒在移動、沒在集結登陸的都可以派 */.sort((a,b)=>km(a.p,p)-km(b.p,p));let ok=false;
       for(const c of free.slice(0,12)){if(c.p===p){c.hg=p;c.path=[];ok=true;break}const path=findPath(tag,c.p,p,c.type,true);if(path&&path.length){c.hg=p;c.path=path;ok=true;break}
         if(P[c.p].s.length&&orderSea(c,p)===true){c.hg=p;ok=true;break}}
       if(!ok)break;have++}}}
@@ -65,7 +65,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   // 每城多出來的守軍釋放
   for(const[p,n]of want){const h=us.filter(u=>u.hg===p);for(let k=n;k<h.length;k++)h[k].hg=null}
   for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;
-    while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0];
+    while(have<n){const free=us.filter(u=>u.hg==null&&!u.kw&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0];
       if(!c)break;c.hg=p;c.path=c.p===p?[]:(findPath(tag,c.p,p,c.type,true)||[]);have++}}
   if(cw2.length)guardAssign(N,cw2);
   for(const u of us)if(u.hg!=null&&u.p!==u.hg&&!u.path.length&&u.att==null){const path=findPath(tag,u.p,u.hg,u.type,true);if(path)u.path=path}}

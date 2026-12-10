@@ -70,7 +70,7 @@ function bumpSpirit(N,id,amt,days){if(!SPIRITS[id])return;N.spirits=N.spirits||[
 // 每天:期限到或條件達成就移除
 function spiritDay(N){if(!N.spirits||!N.spirits.length)return;for(const s of N.spirits.slice()){const D=SPIRITS[s.id];
   if(s.tmp){s.tmp=s.tmp.filter(b=>S.day-b.t0<b.d);N._m=null;if(!s.tmp.length){delete s.tmp;if(s.lv===0){removeSpirit(N,s.id,'整合完成');continue}}}
-  if(s.until&&S.day>=s.until){removeSpirit(N,s.id,'期限已到');if(D&&D.then)addSpirit(N,D.then[0],D.then[1])}/* then:[精神, 天數] 期滿後接著出現的精神(例如梅福券到期) */else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt);else if(D&&D.sync)D.sync(N,s)/* sync:每天依其他狀態調整等級 */}}
+  if(s.until&&S.day>=s.until){removeSpirit(N,s.id,'期限已到');if(D&&D.then)addSpirit(N,D.then[0],D.then[1]);if(D&&D.onEnd)D.onEnd(N)/* onEnd:期滿時的效果(例如大和級完工) */}/* then:[精神, 天數] 期滿後接著出現的精神(例如梅福券到期) */else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt);else if(D&&D.sync)D.sync(N,s)/* sync:每天依其他狀態調整等級 */}}
 function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.cap0=N.capital;N._lw0=0;for(const id of START_SPIRITS[N.tag]||[])N.spirits.push({id,until:0,lv:1});N._m=null}}
 // 與大國交戰的天數(取最長的一場)
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}

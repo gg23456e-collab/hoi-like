@@ -9,7 +9,10 @@ Object.assign(SPIRITS,{
   jap_mob:{n:'國家總動員',d:'人力與物資由政府統一調度。',m:{mpm:.1}},
   jap_taisei:{n:'大政翼贊會',d:'各政黨解散,併入單一的翼贊體制。',m:{ppg:.2}},
   jap_zaibatsu:{n:'財閥協力',d:'三井、三菱、住友等財閥配合國家的產業政策。',m:{cons:.05}},
-  jap_steel:{n:'鋼鐵統制',d:'鋼鐵的生產與分配由政府統制。',m:{add_steel:6}},
+  jap_steel:{n:'鋼鐵統制',d:'鋼鐵的生產與分配由政府統制。',m:{add_steel:6}},/* 舊存檔用 */
+  jap_shintaisei:{n:'經濟新體制',d:'企劃院以計畫經濟統制物資與生產,財閥的利潤受到限制,經濟界與保守派強烈不滿。',m:{add_steel:6,stab:-.05}},
+  jap_yamato_b:{n:'大和級建造中',d:'兩艘世界最大的戰艦佔用了吳與長崎的大型船塢和大量鋼材。期滿時大和、武藏完工(戰艦 +2)。',m:{shipOut:-.15},
+    onEnd:N=>{FX.ships(N,{bb:2});if(N.tag===S.player)log('大和級戰艦「大和」「武藏」完工,編入聯合艦隊。','good')}},
   jap_synoil:{n:'人造石油',d:'以煤炭液化生產燃料。',m:{add_oil:4}},
   jap_ships:{n:'計畫造船',d:'造船業依計畫擴充產能。',m:{shipOut:.1}},
   jap_oilres:{n:'石油儲備',d:'禁運前囤積的石油,可以支撐一段時間。',m:{add_oil:8}},
@@ -38,7 +41,11 @@ const J_TAISEI={f:N=>jWarDays('CHI')>=1095||J_FRA_DOWN.f(N),t:'與中國交戰�
 const jCtrl=city=>{const p=provByCity(city);return p>=0&&(S.prov[p].c==='JAP'||allied('JAP',S.prov[p].c))};
 const J_SPHERE={f:N=>(atWar(N.tag,'USA')||atWar(N.tag,'ENG'))&&(jCtrl('新加坡')||jCtrl('馬尼拉')),t:'與美國或英國交戰中,且佔領新加坡或馬尼拉'};
 const jNetCtrl=()=>{let n=0;for(let i=0;i<NL;i++)if(P[i].tag==='NET'&&P[i].lon>90&&(S.prov[i].c==='JAP'||allied('JAP',S.prov[i].c)))n++;return n};
-const J_NANYO={f:()=>jNetCtrl()>=3,t:'控制荷屬東印度 3 個省份以上'};
+const J_NANYO={f:()=>jNetCtrl()>=(jFocusDone('jap_para')?2:3),t:'控制荷屬東印度 3 個省份以上(完成「挺進部隊」後只要 2 個)',v:()=>`控制 ${jNetCtrl()} 個`};
+// 汪政權:控制南京;「桐工作」失敗後,控制北平也可以(史實 1937 年 12 月已在北平成立「中華民國臨時政府」)
+const J_WANG={f:()=>jCtrl('南京')||(!!S.fired.kiriFail&&jCtrl('北平')),t:'控制南京;或「桐工作」失敗後,控制北平'};
+const J_TALKS={f:()=>embargoed('USA','JAP')&&!atWar('JAP','USA')&&!jFocusDone('jap_usawar'),t:'遭到美國石油禁運,還沒有對美開戰,也沒有完成「對美開戰準備」'};
+const J_KIRI={f:()=>jWarDays('CHI')>=1095&&!jCtrl('南京'),t:'與中國交戰滿 3 年,且還沒有佔領南京',v:()=>{const d=jWarDays('CHI');return (d<0?'目前沒有與中國交戰':`與中國交戰 ${d} 天`)+(jCtrl('南京')?',已佔領南京':'')}};
 const J_GER_WEST={f:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA')),t:'德國與英國或法國交戰中'};
 
 // ---------- 特殊效果 ----------
@@ -47,7 +54,14 @@ function japBuildKorea(N,k,n){const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N
   if(!L.length){FX.build(N,k,n);return}let j=0;for(let c=0;c<n;c++){const q=S.prov[L[j++%L.length]];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++}refreshAll()}
 // 關東軍:部署在滿洲(滿洲國控制的最大城市);沒有就用一般部署地
 function japKwantung(N,n){let p=-1,b=-1;for(let i=0;i<NL;i++)if(P[i].tag==='MAN'&&(S.prov[i].c==='MAN'||S.prov[i].c===N.tag)&&PV[i]>b){b=PV[i];p=i}
-  if(p<0){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+  if(p<0){FX.div(N,n);return}for(let i=0;i<n;i++){const u=addUnit(N.tag,'inf',p,1,.8);if(u){u.kw=true;u.kwP=p}}rebuildIndex()}
+// 關東軍:「北進」完成、對蘇開戰或滿洲國滅亡之前,不能離開滿洲(玩家和電腦相同)
+const kwZone=i=>i>=0&&i<NL&&P[i].tag==='MAN';
+const kwFree=()=>jFocusDone('jap_north')||atWar('JAP','SOV')||!alive('MAN');
+function kwBlock(u,nx){if(kwFree()){u.kw=false;return false}if(!kwZone(u.p)||(nx>=0&&kwZone(nx)))return false;
+  if(u.tag===S.player&&!(S.day-(S._kwMsg??-99)<30)){S._kwMsg=S.day;log('關東軍的師在「北進」完成或對蘇開戰之前不能離開滿洲,命令取消。','warn')}return true}
+// 電腦:關東軍留在原地駐守
+function kwHold(N){if(N.tag!=='JAP')return;const free=kwFree();for(const u of S.units)if(u.tag==='JAP'&&(u.kw||u.kwH)){if(free||!u.kw){u.kw=false;if(u.kwH){u.kwH=false;u.hg=null}}else{u.hg=kwZone(u.p)?u.p:u.kwP;u.kwH=true}}}
 // 華北邊境要塞:日本與滿洲國和中國各派接壤的省份
 function japNorthForts(N){for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==N.tag&&!(N_(c)&&N_(c).over===N.tag))continue;if(NB[i].some(x=>x<NL&&CHN_SET.has(S.prov[x].c)))S.prov[i].fort=Math.min(3,(S.prov[i].fort||0)+1)}}
 // 降低日本佔領區的抵抗
@@ -60,7 +74,7 @@ const JLH=(id,d)=>['spiritLv',id,d];
 const J_MAINS=['jap_army','jap_navy','jap_air'];
 FOCUS2.JAP=()=>[
   // 政治
-  {id:'jap_kokutai',n:'國體明徵',branch:'pol',tier:'s',x:0,y:0,ai:1,d:'強調天皇統治的國體,壓制自由主義的學說。',fx:[['ws',.05],['pp',50]]},
+  {id:'jap_kokutai',n:'國體明徵',branch:'pol',tier:'s',x:0,y:0,ai:1,d:'強調天皇統治的國體,壓制自由主義的學說(1935 年天皇機關說事件)。學界與政黨受到打壓。',fx:[['ws',.05],['stab',-.03],['pp',50]]},
   {id:'jap_tosei',n:'統制派主導',branch:'pol',tier:'m',x:0,y:1,req:['jap_kokutai'],excl:['jap_kodo'],ai:3,d:'二二六事件後,主張總體戰體制的統制派掌握陸軍。',fx:[['stab',.05],['fn','「國家總動員法」「戰時體制」國策天數 −25%',N=>{jFdm(N,'jap_mob',.75);jFdm(N,'jap_senji',.75)}]]},
   {id:'jap_kodo',n:'皇道派',branch:'pol',tier:'m',x:1,y:1,req:['jap_kokutai'],excl:['jap_tosei'],hist:false,d:'主張以精神與天皇親政改造國家,視蘇聯為頭號敵人。',
     fx:[['ws',.1],['stab',-.05],['fn','「北進」國策天數 −25%',N=>jFdm(N,'jap_north',.75)]]},
@@ -69,8 +83,10 @@ FOCUS2.JAP=()=>[
   {id:'jap_taisei',n:'大政翼贊會',branch:'pol',tier:'m',x:1,y:3,req:['jap_mob'],avail:J_TAISEI,ai:16,d:'解散政黨,建立舉國一致的新體制。',fx:[['stab',.1],['spirit','jap_taisei']]},
   {id:'jap_tojo',n:'東條內閣',branch:'pol',tier:'s',x:1,y:4,req:['jap_taisei'],avail:J_EMB,ai:19,d:'陸軍大臣東條英機組閣,準備對美開戰。',
     fx:[['ws',.15],['fn','「對美開戰準備」天數 −50%',N=>jFdm(N,'jap_usawar',.5)],['event','tojo','事件:東條英機出任首相']]},
-  {id:'jap_wang',n:'扶植汪政權',branch:'pol',tier:'m',x:2,y:0,avail:CND.controls('南京'),ai:11,d:'拉攏汪精衛,在南京另立政府。',
+  {id:'jap_wang',n:'扶植汪政權',branch:'pol',tier:'m',x:2,y:0,avail:J_WANG,ai:11,d:'拉攏汪精衛,在南京另立政府。',
     fx:[['decision','jap_wang_gov','解鎖決議「建立南京國民政府」']]},
+  {id:'jap_kiri',n:'桐工作',branch:'pol',tier:'m',x:1,y:2,avail:J_KIRI,hist:false,d:'戰爭陷入泥沼,陸軍透過香港的管道,秘密與重慶政府接觸,試探停戰的可能(史實 1940 年)。',
+    fx:[['fn','向中華民國提出停戰條件:承認滿洲國,雙方以目前的戰線停火(佔領區歸日本)。中國接受就停戰;拒絕的話,「國際譴責」+1 級,但之後控制北平也能扶植汪政權',N=>jKiri(N)]]},
   {id:'jap_sphere',n:'大東亞共榮圈',branch:'pol',tier:'l',x:2,y:1,avail:J_SPHERE,ai:22,d:'以「解放亞洲」為號召,建立日本主導的經濟圈。',
     fx:[['fn','日本佔領區的抵抗 −25%',N=>japPacify(N,.25)],['pp',100]]},
   // 工業
@@ -78,11 +94,11 @@ FOCUS2.JAP=()=>[
   {id:'jap_nanyo',n:'南洋資源開發',branch:'ind',tier:'l',x:3,y:0,avail:J_NANYO,ai:20,d:'開發南洋的油田與橡膠園。',fx:[['spirit','jap_nanyo'],JLH('jap_import',-.5)]},
   {id:'jap_manshu',n:'滿洲產業開發',branch:'ind',tier:'m',x:3,y:1,req:['jap_seisan'],ai:4,d:'開發滿洲與朝鮮北部的煤、鐵與重工業。',
     fx:[['fn','朝鮮北部(接近滿洲)民用工廠 +2、軍工廠 +1',N=>{japBuildKorea(N,'civ',2);japBuildKorea(N,'mil',1)}],JLH('jap_import',-.5)]},
-  {id:'jap_zaibatsu',n:'財閥協力',branch:'ind',tier:'m',x:5,y:1,req:['jap_seisan'],ai:6,d:'財閥配合國家的產業政策。',fx:[['build','civ',2],['spirit','jap_zaibatsu']]},
+  {id:'jap_zaibatsu',n:'財閥協力',branch:'ind',tier:'m',x:5,y:1,req:['jap_seisan'],excl:['jap_shintaisei'],ai:6,d:'財閥配合國家的產業政策。',fx:[['build','civ',2],['spirit','jap_zaibatsu']]},
   {id:'jap_synoil',n:'人造石油',branch:'ind',tier:'m',x:3,y:2,req:['jap_manshu'],ai:10,d:'以撫順的煤炭液化生產燃料。',fx:[['tech','synth'],['spirit','jap_synoil']]},
-  {id:'jap_steel',n:'鋼鐵統制',branch:'ind',tier:'m',x:4,y:2,req:['jap_zaibatsu'],ai:12,d:'統一鋼鐵的生產與分配。',fx:[['spirit','jap_steel']]},
-  {id:'jap_senji',n:'戰時體制',branch:'ind',tier:'l',x:5,y:2,req:['jap_zaibatsu'],avail:J_CHI_WAR,ai:8,d:'民用工業轉為軍需生產。',fx:[['build','mil',3],['ws',.05]]},
-  {id:'jap_ships',n:'計畫造船',branch:'ind',tier:'m',x:6,y:2,req:['jap_zaibatsu'],ai:13,d:'依計畫擴充造船產能。',fx:[['build','dock',2],['spirit','jap_ships']]},
+  {id:'jap_shintaisei',n:'經濟新體制',branch:'ind',tier:'m',x:6,y:1,req:['jap_seisan'],excl:['jap_zaibatsu'],hist:false,d:'革新官僚推動計畫經濟,把財閥納入國家統制(史實 1940 年提出,遭財閥與保守派抵制而淡化)。',fx:[['build','mil',2],['spirit','jap_shintaisei']]},
+  {id:'jap_senji',n:'戰時體制',branch:'ind',tier:'l',x:5,y:2,reqAny:['jap_zaibatsu','jap_shintaisei'],avail:J_CHI_WAR,ai:8,d:'民用工業轉為軍需生產。',fx:[['build','mil',3],['ws',.05]]},
+  {id:'jap_ships',n:'計畫造船',branch:'ind',tier:'m',x:6,y:2,reqAny:['jap_zaibatsu','jap_shintaisei'],ai:13,d:'依計畫擴充造船產能。',fx:[['build','dock',2],['spirit','jap_ships']]},
   {id:'jap_oilres',n:'石油儲備',branch:'ind',tier:'s',x:3,y:3,req:['jap_synoil'],avail:{f:()=>alive('USA')&&!embargoed('USA','JAP'),t:'美國存在,且還沒有對日本禁運'},ai:15,d:'在禁運之前囤積石油。',
     fx:[['fn','遭到石油禁運時,獲得一年的「石油儲備」(石油 +8)',N=>{N.oilRes=1}]]},
   // 軍事:先選主力
@@ -91,9 +107,9 @@ FOCUS2.JAP=()=>[
   {id:'jap_navy',n:'海軍優先',branch:'mil',tier:'s',x:8,y:0,excl:['jap_army','jap_air'],ai:5,d:'海軍主導國家的戰略。陸軍對此不滿。',
     fx:[['spirit','jap_navy_first'],['main','navy'],['fn','「陸海軍對立」暫時加重 20%(180 天內消退)',N=>bumpSpirit(N,'jap_rivalry',.2,180)]]},
   {id:'jap_air',n:'航空優先',branch:'mil',tier:'s',x:9,y:0,excl:['jap_army','jap_navy'],hist:false,d:'陸海軍都以航空兵力為優先。',fx:[['spirit','jap_air_first'],['main','air']]},
-  {id:'jap_kanto',n:'關東軍增強',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:J_MAINS,ai:7,d:'增派部隊到滿洲。',fx:[['fn','步兵師 +4(部署在滿洲)',N=>japKwantung(N,4)]]},
-  {id:'jap_para',n:'挺進部隊',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['jap_kanto'],ai:21,d:'組建空降部隊。',fx:[['tech','para1'],['div',2]]},
-  {id:'jap_yamato',n:'大和級戰艦',branch:'mil',line:'navy',tier:'l',x:8,y:1,reqAny:J_MAINS,ai:17,d:'建造世界上最大的戰艦。',fx:[['ships',{bb:2}],['tech','bb2']]},
+  {id:'jap_kanto',n:'關東軍增強',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:J_MAINS,ai:7,d:'增派部隊到滿洲,防備蘇聯。',fx:[['fn','步兵師 +4,部署在滿洲。這 4 個師在「北進」完成、對蘇開戰或滿洲國滅亡之前不能離開滿洲(玩家和電腦相同)',N=>japKwantung(N,4)],['fn','「諾門罕事件」中,日軍的邊境兵力 ×1.3',()=>{}]]},
+  {id:'jap_para',n:'挺進部隊',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['jap_kanto'],ai:21,d:'組建空降部隊。史實上 1942 年傘兵奪取了蘇門答臘的巨港油田。',fx:[['tech','para1'],['fn','「南洋資源開發」的條件從控制荷屬東印度 3 個省份降為 2 個',()=>{}]]},
+  {id:'jap_yamato',n:'大和級戰艦',branch:'mil',line:'navy',tier:'l',x:8,y:1,reqAny:J_MAINS,ai:17,d:'建造世界上最大的戰艦。大型船塢和鋼材長期被佔用。',fx:[['tech','bb2'],['spirit','jap_yamato_b',540],['fn','540 天後完工:戰艦 +2(大和、武藏)',()=>{}]]},
   {id:'jap_kido',n:'機動部隊',branch:'mil',line:'navy',tier:'m',x:8,y:2,reqAny:J_MAINS,ai:12,d:'把航空母艦集中成一支打擊艦隊。',fx:[['ships',{cv:2}],['rboost','nav',.5]]},
   {id:'jap_zero',n:'零式艦上戰鬥機',branch:'mil',line:'air',tier:'m',x:9,y:1,reqAny:J_MAINS,ai:18,d:'航程與運動性都極為出色的艦載戰鬥機。',fx:[['stock','ftr',120],['tech','ftr2'],['spirit','jap_aces']]},
   {id:'jap_navair',n:'海軍航空隊',branch:'mil',line:'air',tier:'m',x:9,y:2,reqAny:['jap_zero','jap_kido'],ai:23,d:'以陸基與艦載航空兵力打擊敵方艦隊。',fx:[['stock','nav',80],['spirit','jap_navair']]},
@@ -110,6 +126,9 @@ FOCUS2.JAP=()=>[
     fx:[['spirit','jap_south'],['fn','解鎖決議「進駐北部印度支那」與「進駐南部印度支那」',N=>{for(const id of['jap_indo_n','jap_indo_s'])EFX.decision.run(N,id)}]]},
   {id:'jap_nap',n:'日蘇中立條約',branch:'dip',tier:'s',x:11.5,y:2,req:['jap_south'],avail:{f:N=>alive('SOV')&&!atWar(N.tag,'SOV')&&(!N.ai||S.day>=dayOf(1941,1,1)),t:'蘇聯存在,且沒有與日本交戰'},ai:11.5,/* 電腦照史實 1941 年以後才簽 */d:'穩住北方,專心南進。',
     fx:[['fn','與蘇聯簽訂互不侵犯條約(5 年;電腦不會主動破壞,滿洲的駐軍可以抽調)',N=>{addNap(N.tag,'SOV',1825);log('日本與蘇聯簽訂中立條約。','big')}]]},
+  {id:'jap_talks',n:'日美交涉',branch:'dip',tier:'m',x:13.5,y:2,req:['jap_huabei'],avail:J_TALKS,hist:false,d:'野村大使在華盛頓與赫爾國務卿談判,試圖以撤出南部印度支那換取解除禁運(史實 1941 年)。',
+    fx:[['fn','撤出南部印度支那(歸還維琪法國),美、英、荷解除石油禁運',N=>jTalks(N)],['ws',-.1],['stab',-.1],['fn','「陸海軍對立」暫時加重 30%(365 天內消退)',N=>bumpSpirit(N,'jap_rivalry',.3,365)],
+      ['fn','約 90 天後美國決定是否提出「赫爾備忘錄」(要求日本撤出中國):日本接受就與中國停戰;拒絕的話禁運恢復,可以走「對美開戰準備」',()=>{}]]},
   {id:'jap_usawar',n:'對美開戰準備',branch:'dip',tier:'l',x:12.5,y:2,req:['jap_south'],avail:J_EMB,ai:19.5,d:'石油耗盡之前,奪取南方的資源。',
     fx:[['event','pearl','觸發「偷襲珍珠港」事件(完成「機動部隊」才能重創美國艦隊)']]},
 ];
@@ -117,7 +136,7 @@ FOCUS2.JAP=()=>[
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
   jap_wang_gov:{n:'建立南京國民政府',d:'由汪精衛在南京成立政府,協助日本治理佔領區。',cat:'pol',cost:75,once:true,
-    vis:CND.alive('CHI'),avail:CND.controls('南京'),
+    vis:CND.alive('CHI'),avail:J_WANG,
     fx:[['fn','日本佔領區的抵抗 −20%',N=>japPacify(N,.2)],['fn','中華民國獲得精神「汪精衛政權」(抗戰意志 −10%)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'chi_wang')}]],ai:()=>true},
   jap_indo_n:{n:'進駐北部印度支那',d:'要求維琪法國允許日軍進駐,切斷滇越鐵路。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),CND.atWarWith('CHI')),
@@ -149,7 +168,7 @@ Object.assign(EVX,{
       ['拒絕',()=>{S.fired.indoN=true;declareWar('JAP','VIC')}]],0,'JAP')}},
   indo2:{byFocus:true,lapse:()=>!alive('JAP')||(S.evReq&&S.evReq.indo2!=null&&!alive('VIC')),run(){
     const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat<24&&P[i].lat>8)l.push(i);
-    const go=()=>{cede(l,'JAP');S.fired.indoS=true;S.wt+=5;log('日軍進駐南部法屬印度支那。','big')};
+    const go=()=>{cede(l,'JAP');S.fired.indoS=true;S.indoSL=l.slice();S.wt+=5;log('日軍進駐南部法屬印度支那。','big')};
     if(!l.length){S.fired.indoS=true;return}
     ask('VIC','日本的要求','日本要求進駐南部印度支那。',[['接受',go],['拒絕',()=>{S.fired.indoS=true;declareWar('JAP','VIC')}]],0,'JAP')}},
   // 石油禁運:日本進駐南部印度支那;或與中國交戰滿 4 年且佔領 25 省以上(史實 1941/8,盧溝橋事變後約 4 年)。由美國決定
@@ -200,7 +219,38 @@ EXP_EVENTS.push(
       ['登陸上海',()=>{const n=jShanghaiLand();if(n)log(`第二次上海事變:日軍 ${n} 個師從海上登陸${pname(provByCity('上海'))}一帶,淞滬會戰爆發。`,'big');else log('第二次上海事變:日本沒有可以派出的部隊,登陸取消。','warn')}],
       ['就地解決',()=>{}]],0,'CHI')}},
   {id:'nomonhan',cond:()=>alive('JAP')&&alive('SOV')&&!atWar('JAP','SOV'),run(){const J=N_('JAP');
-    const jp=jBorderPow('JAP',new Set(['SOV','MON']))+1,sp=jBorderPow('SOV',new Set(['JAP','MAN']))+jBorderPow('MON',new Set(['JAP','MAN']))+1;
+    const jp=jBorderPow('JAP',new Set(['SOV','MON']))*(jFocusDone('jap_kanto')?1.3:1)+1,sp=jBorderPow('SOV',new Set(['JAP','MAN']))+jBorderPow('MON',new Set(['JAP','MAN']))+1;
     if(jp>sp*1.2){jFdm(J,'jap_north',.75);FX.ws(J,.05);notify('諾門罕事件',`日軍在滿蒙邊境的衝突中佔了上風(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 −25%、日本戰爭支持 +5%。`)}
     else{S.fired.nomonSov=true;jFdm(J,'jap_north',1.5);FX.stab(J,-.05);addSpirit(J,'jap_nomon',365);notify('諾門罕事件',`紅軍在滿蒙邊境重創日軍(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 +50%、日本穩定度 −5%,一年內攻擊 −5%。`)}}},
 );
+
+// ---------- 日美交涉、赫爾備忘錄、桐工作 ----------
+const JEMB=['USA','ENG','NET'];
+function jEmbargo(on){S.embargo=S.embargo||{};for(const t of JEMB){if(!alive(t))continue;const L=S.embargo[t]=S.embargo[t]||[];const k=L.indexOf('JAP');if(on&&k<0&&!allied(t,'JAP'))L.push('JAP');if(!on&&k>=0)L.splice(k,1)}resTick()}
+// 日美交涉:撤出南部印度支那,解除禁運;約 90 天後美國決定是否提出赫爾備忘錄
+function jTalks(N){const l=(S.indoSL||[]).filter(i=>S.prov[i].c==='JAP');const to=alive('VIC')?'VIC':alive('FRA')?'FRA':null;
+  if(l.length&&to)cede(l,to);jEmbargo(false);S.jTalksD=S.day;
+  log(`日美交涉:日本${l.length&&to?'撤出南部印度支那,':''}美國、英國與荷蘭解除石油禁運。`,(S.player==='JAP'||S.player==='USA')?'big':'warn')}
+// 中國各派與日本(及盟友)停戰
+function jChinaPeace(){for(const t of CHN_SET)if(alive(t))for(const x of[...N_(t).war])if(x==='JAP'||allied('JAP',x))makePeace(x,t)}
+function jHullAccept(){const J=N_('JAP');
+  // 撤出中國:日本與盟友佔領的中國各派省份(滿洲國以外)歸還原主
+  for(let i=0;i<NL;i++){const q=S.prov[i];if(CHN_SET.has(q.o)&&alive(q.o)&&(q.c==='JAP'||(q.c!==q.o&&allied('JAP',q.c)&&!CHN_SET.has(q.c))))q.c=q.o}
+  jChinaPeace();S.fired.hullOK=true;FX.stab(J,-.15);FX.ws(J,-.15);bumpSpirit(J,'jap_rivalry',.3,365);
+  let coup='';if(Math.random()<.25){FX.stab(J,-.1);J.pp=Math.max(0,(J.pp||0)-100);coup='陸軍少壯派不滿撤兵而發動政變,被鎮壓(穩定度再 −10%、政治點數 −100)。'}
+  refreshAll();notify('赫爾備忘錄',`日本接受美國的要求,撤出中國(滿洲國除外),中日戰爭結束。${coup}`)}
+function jHullReject(){S.fired.hullNo=true;jEmbargo(true);notify('赫爾備忘錄','日本拒絕撤出中國。美國、英國與荷蘭恢復石油禁運。')}
+EXP_EVENTS.push({id:'hull',cond:()=>alive('JAP')&&alive('USA')&&!atWar('JAP','USA'),
+  x:{trig:()=>S.jTalksD!=null&&S.day-S.jTalksD>=90,lapse:()=>!alive('JAP')||!alive('USA')||atWar('JAP','USA')},
+  run(){if(!jWarDays('CHI')||jWarDays('CHI')<0){notify('日美交涉','美國接受日本撤出南部印度支那的條件,禁運維持解除。');return}
+    ask('USA','赫爾備忘錄','日本已經撤出南部印度支那。要進一步要求日本撤出中國(赫爾備忘錄)嗎?日本拒絕的話,禁運會恢復,戰爭的可能性很高。',[
+      ['提出赫爾備忘錄',()=>ask('JAP','赫爾備忘錄','美國要求日本撤出中國(滿洲國除外)。接受就與中國停戰,佔領區歸還中國,國內(特別是陸軍)會強烈不滿;拒絕的話,石油禁運恢復。',[
+        ['接受(撤出中國)',jHullAccept],['拒絕',jHullReject]],1,'USA')],
+      ['接受現狀',()=>notify('日美交涉','美國接受日本撤出南部印度支那的條件,禁運維持解除。')]],0,'JAP')}});
+// 桐工作:中國依戰況決定是否接受停戰(電腦:失去 35% 以上的勝利點,或穩定度低於 35% 才接受)
+function jKiri(N){const C=N_('CHI');if(!C||!C.alive||!atWar('JAP','CHI'))return;
+  const lost=C.vpOwn>0?C.vpLost/C.vpOwn:0,acc=lost>=.35||(C.stab!=null&&C.stab<.35);
+  ask('CHI','桐工作',`日本透過香港的管道秘密提議停戰:中國承認滿洲國,雙方以目前的戰線停火,日本保有佔領區。(中國目前失去 ${Math.round(lost*100)}% 的勝利點)`,[
+    ['接受停戰',()=>{jChinaPeace();S.fired.kiriOK=true;notify('桐工作','中華民國接受了日本的停戰條件,中日戰爭結束。')}],
+    ['拒絕',()=>{S.fired.kiriFail=true;const J=N_('JAP');const s=J.spirits&&J.spirits.find(x=>x.id==='jap_condemn');addSpirit(J,'jap_condemn',365,Math.min(2,(s?s.lv:0)+1));if(s)s.until=S.day+365;
+      notify('桐工作','中華民國拒絕了日本的停戰提議,消息走漏後各國譴責日本(「國際譴責」+1 級)。日本之後控制北平也可以扶植汪政權。')}]],acc?0:1,'JAP')}
