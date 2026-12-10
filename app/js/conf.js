@@ -31,7 +31,9 @@ function confLand(t,pot){const grp=i=>(S.prov[i].c===t?'_':S.prov[i].c)+(colonia
     const cv={};for(const i of c.ps){const x=S.prov[i].c;if(x!==t)cv[x]=(cv[x]||0)+val.get(i)}const by=Object.keys(cv).sort((a,b)=>cv[b]-cv[a])[0]||null;
     return{kind:'land',n:pname(big)+'地區',ps:c.ps,raw:c.v,col:c.g.endsWith('|c'),by}})}
 // 能不能標:不是盟友的戰勝國,不能標走對方實際佔著的地
-function confCan(X,L){return!(L.kind==='land'&&L.by&&L.by!==X&&alive(L.by)&&!allied(X,L.by))}
+const confMine=(X,L)=>!L.by||L.by===X||!alive(L.by)||allied(X,L.by);
+// 政府:還有地能回到這個國家的傀儡手上(沒人佔、或自己陣營佔著)才能標
+function confCan(X,L,c){if(L.kind==='land')return confMine(X,L);if(L.kind==='gov'&&(c=c||S.conf))return c.lots.some(x=>x.kind==='land'&&!x.win&&confMine(X,x));return true}
 // 建立和會:拍賣品與各國點數
 function confBuild(t,wars,pot){const N=N_(t);
   const parts=wars.filter(x=>alive(x)&&x!==t&&(S.ctb&&S.ctb[t]&&S.ctb[t][x]&&S.ctb[t][x].some(v=>v>0)||pot.some(i=>{const h=confHS(i,t);return h&&h[x]>0})));
@@ -57,11 +59,11 @@ function confVal(X,L,c){const N=N_(X);let v=L.base;
   else if(L.kind==='fac')v*=N.major?1.1:.9;
   else if(L.kind==='res')v*=N.rp&&N.rd&&N.rd[L.k]>N.rp[L.k]?1.3:.8;
   return v}
-function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;d[L.id]=r>=1.3?2:r>=1?1:0}return d}
+function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L,c)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;d[L.id]=r>=1.3?2:r>=1?1:0}return d}
 // 佔領的地:不太想要就兌現
-function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0)k[L.id]=confCan(X,L)&&confVal(X,L,c)/L.base>=.8;return k}
+function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0)k[L.id]=confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8;return k}
 function confBidsAI(c,X){const P=c.pts[X];if(!(P>=1))return{};const r=c.round;
-  let cand=c.lots.filter(L=>!L.win&&c.keep[X]?.[L.id]!==false&&confCan(X,L)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢) */:r>=3?.6:.8));
+  let cand=c.lots.filter(L=>!L.win&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢) */:r>=3?.6:.8));
   // 第一輪避開:別國「非常想要」而且點數比我多,我自己又沒那麼想要
   if(r===1)cand=cand.filter(o=>!((c.decl[X]||{})[o.L.id]<2&&c.parts.some(Y=>Y!==X&&(c.decl[Y]||{})[o.L.id]===2&&c.pts[Y]>P)));
   // 集中火力:從最想要的開始挑,預估價格(基本價值 × 競爭)加起來不超過預算為止;點數按估價分給挑中的
@@ -80,7 +82,7 @@ function confRound(c,bids){c.round++;const res=[];
   // 政府最後開標:土地都被標走、沒有剩下的地時,政府流標(不扣點數)
   const order=c.lots.filter(L=>L.kind!=='gov').concat(c.lots.filter(L=>L.kind==='gov'));
   for(const L of order){if(L.win)continue;if(L.kind==='gov'&&!c.lots.some(x=>x.kind==='land'&&!x.win)){L.void=1;continue}let best=null,be=-1;const min=Math.ceil(L.base*CONF_MIN);
-    for(const X of c.parts){const b=(bids[X]||{})[L.id];if(!(b>=min)||c.keep[X]?.[L.id]===false||!confCan(X,L))continue;const e=confEff(c,X,L,b);if(e>be||e===be&&c.pts0[X]>c.pts0[best]){be=e;best=X}}
+    for(const X of c.parts){const b=(bids[X]||{})[L.id];if(!(b>=min)||c.keep[X]?.[L.id]===false||!confCan(X,L,c))continue;const e=confEff(c,X,L,b);if(e>be||e===be&&c.pts0[X]>c.pts0[best]){be=e;best=X}}
     if(best){const b=bids[best][L.id];L.win=best;L.price=b;L.rd=c.round;c.pts[best]-=b;res.push(L.id)}}
   c.hist.push({r:c.round,won:res});return res}
 // 出價合法性(玩家):總和不超過點數、每項不低於底價
