@@ -137,7 +137,7 @@ function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;c
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;inc[best]=(inc[best]||0)+1;k--;moved++}}}}
 // 每天:電腦國家戰力比低於 0.35 的進攻停止(檢查在 aiArmy 每 4 天一次的規劃之外,每天做)
 function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nostop')return;for(const b of S.battles||[]){if(b.r>=.35)continue;const N=N_(b.at);if(!N||!N.ai)continue;
-  let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&inSupply(u)){u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
+  let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&(inSupply(u)||b.r<.15)){/* 斷補給的部隊仍可突圍,但幾乎沒有勝算(0.15 以下)時也停 */u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
 // ---------- 利益原則(所有國家同一規則) ----------
 // 主戰場:自己的本土、盟友的本土、交戰國的本土(含被敵軍佔領的任何國家本土)。殖民地之間的戰線是次要前線。
 // 主戰場吃緊程度 H = 主戰場我方防守戰力 / 對面敵軍進攻戰力:H ≥ 1.5 有餘力;1.0~1.5 吃緊;< 1.0 危急(回到 1.2 才解除)。
@@ -222,6 +222,9 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     const neck=new Set(),pocket=new Set();if(S.exp)for(const p of fr){const n=fnb(p);if(n===0)pocket.add(p);else if(n===1)neck.add(p)}
     const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     for(const p of neck)desired[p]=Math.min(desired[p],keepN(p));for(const p of pocket)desired[p]=0;
+    /* 盟友快投降(投降進度過半;陸路走不到的遠方戰場三成)時,不再往它的領土送兵:到的時候多半已經亡國,部隊會被俘(例如 1939 年的波蘭) */
+    if(S.exp){const sr={};const doom=c=>{if(sr[c]==null){const X=N_(c);const si=X&&X.alive?surrenderInfo(X):null;sr[c]=si?si.total/si.thr:0}return sr[c]};const dL=bfsHops(tag,mine.filter(u=>!u.sea&&S.prov[u.p].c===tag).map(u=>u.p).slice(0,1).concat(N.capital!=null?[N.capital]:[]),y=>friendly(tag,y));
+      for(const p of fr){const c=S.prov[p].c;if(c===tag||!allied(tag,c))continue;if(doom(c)>=(dL[p]>=0?.5:.3))desired[p]=0}}
     const INT=aiInterest(N,fr,desired,threat,assigned);/* 利益原則:主戰場/次要前線、主戰場是否吃緊 */
     if(neck.size){let out=0;for(const p of neck){let k=Math.floor(assigned[p]-keepN(p));if(k<=0)continue;const exit=NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
       const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);
@@ -290,7 +293,9 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     const DG=window.DIAG&&tag===(window.DIAGT||'JAP')?(S.dg=S.dg||{n:0,tg:0,pl:0,sent:0,rat:[],emptyT:0,rej:[]}):null;/* 測試用診斷,不影響遊戲 */if(DG){DG.n++;DG.tg+=targets.size;DG.pl+=plans.length}
     for(const pl of plans){const us=pl.us.filter(u=>!used.has(u));if(!us.length)continue;
       if(!N.major&&S.prov[pl.e].o!==tag&&!NB[pl.e].some(q=>P[q].tag===tag))continue;
-      if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];u.path=[pl.e];used.add(u);if(DG)DG.emptyT++;continue}
+      if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];
+        /* 空省份:隔壁的敵軍走一步就能回防時不派單獨一個師進去(抵達時常已有大軍,變成 0.04 的自殺攻擊) */if(S.exp){let nb=0;for(const x of NB[pl.e])if(x<NL&&!friendly(tag,x))nb=Math.max(nb,enemyFrontPow(tag,x));if(nb>unitPow(u,pl.e,true)*2)continue}
+        u.path=[pl.e];used.add(u);if(DG)DG.emptyT++;continue}
       const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*Math.min(2,1+.5*(dirs-1)))*13;const ap=capPow(us.map(u=>[u,unitPow(u,pl.e,true)*zm]),capW);
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*1.25;if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
@@ -392,6 +397,10 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
         for(let i=0;i<q.length&&hit<0;i++){for(const y of SEA(q[i]).n)if(!prev.has(y)){prev.set(y,q[i]);q.push(y);if(tz.has(y)){hit=y;break}}}
         if(hit>=0)orderFleet(f,hit);continue}
       const my=navStr(f);let cand=[f.z,...SEA(f.z).n];
+      /* 活動範圍:離我國控制的港口(我國沿海省份旁的海域)3 個海域以內(盟國港口不算:法國投降後德國控制大西洋沿岸,義大利艦隊就能一路開到英國);範圍外的不追,已經在範圍外就回母港(史實義大利艦隊不出地中海) */
+      if(S.exp){if(!N._navR||N._navR.d!==S.day){const dz=new Map();const q=[];S.prov.forEach((x,i)=>{if(x.c===tag)for(const z of P[i].s)if(!dz.has(z)){dz.set(z,0);q.push(z)}});
+          for(let k=0;k<q.length;k++){const z=q[k],d=dz.get(z);if(d>=3)continue;for(const y of seaNb(z,tag))if(!dz.has(y)){dz.set(y,d+1);q.push(y)}}Object.defineProperty(N,'_navR',{value:{d:S.day,dz},writable:true,configurable:true,enumerable:false})}
+        const dz=N._navR.dz;cand=cand.filter(z=>dz.has(z));if(!dz.has(f.z)&&N.homeZone!=null){let en=0;for(const g of S.fleets)if(g.z===f.z&&atWar(tag,g.tag))en+=navStr(g);if(!en){orderFleet(f,N.homeZone);continue}}}
       // 本土海域防禦:敵艦接近本土沿岸時出擊
       const homeZ=new Set();S.prov.forEach((q,i)=>{if(q.o===tag&&q.c===tag&&PV[i]>=5)for(const z of P[i].s)homeZ.add(z)});
       for(const g of S.fleets)if(atWar(tag,g.tag)&&homeZ.has(g.z))cand.push(g.z);

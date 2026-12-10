@@ -138,7 +138,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   // 僵局提醒:連續 60 天都在等待、沒有發動進攻時通知一次(之後每 120 天提醒一次)
   if(!A._why){A._w0=null;A._wN=null}else{if(A._w0==null)A._w0=S.day;const wd=S.day-A._w0;
     if(tag===S.player&&wd>=60&&(A._wN==null||S.day-A._wN>=120)){A._wN=S.day;const b=best;
-      log(`${A.n}已經 ${wd} 天沒有發動進攻${b&&b.e!=null?`:最有把握的是${pname(b.e)},戰力比 ${b.r.toFixed(2)}(需要 0.9 以上,${.9/Math.max(.05,b.r)>=2?`戰力要提高到現在的約 ${(.9/Math.max(.05,b.r)).toFixed(1)} 倍`:`還差約 ${Math.max(1,Math.round((.9/Math.max(.05,b.r)-1)*100))}% 的戰力`})`:''}。集團軍卡片上列有缺什麼和建議;也可以換一個較弱的目標,或補裝甲、火砲、空軍支援。`,'warn','mil')}}}
+      log(`${A.n}已經 ${wd} 天沒有發動進攻${b&&b.e!=null?`:最有把握的是${pname(b.e)},戰力比 ${b.r.toFixed(2)}(需要 0.9 以上,${.9/Math.max(.05,b.r)>=2?`戰力要提高到現在的約 ${(.9/Math.max(.05,b.r)).toFixed(1)} 倍`:`還差約 ${Math.max(1,Math.round((.9/Math.max(.05,b.r)-1)*100))}% 的戰力`}${(()=>{const h=atkHandicap(tag,b.e);return h?`;最大的不利因素是${h[0]}`:''})()})`:''}。集團軍卡片上列有缺什麼和建議;也可以換一個較弱的目標,或補裝甲、火砲、空軍支援。`,'warn','mil')}}}
 // 下令時的預估戰力比:戰報用來和開打時、結束時的實際值對照,查估算誤差
 function predNote(tag,E,r){S.pred=S.pred||{};S.pred[tag+'|'+E]={r:+r.toFixed(2),d:S.day}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}

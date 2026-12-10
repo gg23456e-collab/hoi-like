@@ -48,7 +48,7 @@ function colonial(tag,p){const q=P[p];
   return false}
 
 // ---------- 新遊戲 ----------
-function newGame(player,opt){
+function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
   S={v:5,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
   const owned={};P.forEach(p=>{(owned[p.tag]=owned[p.tag]||[]).push(p.id)});
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
@@ -232,6 +232,9 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   {const again=N.train.filter(t=>t.done&&t.rep).map(t=>({t:t.t,days:tplStats(N,t.t).days,paid:false,rep:true}));/* 持續訓練:完成後自動再排同一個範本 */
   N.train=N.train.filter(t=>!t.done).concat(again)}
   // 研究
+  /* 新年第一天:超前研究的懲罰按年份算,跨年後所需研究量變少,進度可能一下子就夠。先寫出原因,免得玩家以為是錯誤 */
+  if(N.tag===S.player&&S.day>0){const t0=dateOf(S.day),t1=dateOf(S.day-1);if(t0.y!==t1.y){const L=[];for(const r of N.res){const T=TECH[r.id];if(!T||T.y<t0.y)continue;const ah=T.y-t1.y;const c0=Math.round(90*(1+.5*ah)*(N.major?1:1.1)*(N.rboost&&N.rboost[T.l]||1)),c1=techCost(N,r.id);if(c1<c0)L.push(`${T.n||r.id}(所需研究量 ${c0} → ${c1},已累積 ${Math.floor(r.prog)})`)}
+    if(L.length)log(`新的一年:超前研究的懲罰按年份計算,跨年後降低。${L.join('、')}。所以這幾項會比原本預計的早完成。`,'')}}
   for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player){log(`研究完成:${TECH[r.id].n}`,'good');if(typeof autoPauseHit==='function')autoPauseHit('res',`「${TECH[r.id].n}」研究完成,研究槽空出`)}if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
   N.res=N.res.filter(r=>!r.done);
 }
@@ -557,6 +560,13 @@ function withDefOrg(D,eta,fn){if(typeof window!=='undefined'&&window.CAPT==='noo
 function etaTo(us,b){let t=0;for(const u of us){if(u.p===b)continue;const n=u.path.length&&u.path[u.path.length-1]===b?u.path:[b];let x=u.p,s=0;for(const y of n){s+=travelDays(x,y,u.type);x=y}t=Math.max(t,s-(u.prog||0))}return t}
 function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*m.org*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
 // 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
+// 進攻某省最大的不利因素(戰報、僵局提醒用):地形、要塞、塹壕、制空權、天氣、嚴冬,取對攻方影響最大的一項
+function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag));
+  if(T.def>1)L.push([`地形(${T.n},守方 ×${T.def})`,T.def]);if(q.fort)L.push([`要塞 ${q.fort} 級(守方 +${Math.round(q.fort*22)}%)`,1+q.fort*.22]);
+  const en=D.length?D.reduce((s,u)=>s+u.entr,0)/D.length:0;if(en>.05)L.push([`塹壕(守方 +${Math.round(en*25)}%)`,1+en*.25]);
+  const dt=D[0]?D[0].tag:q.c;try{const za=zoneMod(tag,p,1),zd=zoneMod(dt,p,1);if(zd/za>1.04)L.push([`敵方制空權(守方 +${Math.round((zd/za-1)*100)}%)`,zd/za])}catch(e){}
+  if(wxAtk(p)<1)L.push([`天氣(攻方 ×${wxAtk(p)})`,1/wxAtk(p)]);if(isWinter(p,tag))L.push(['嚴冬(攻方 ×0.6)',1/.6]);
+  L.sort((a,b)=>b[1]-a[1]);return L[0]||null}
 function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
   const f=[];const q=S.prov[p];const T=TERRAIN[PT[p]];
   if(T.def!==1)f.push(`地形 ${T.n}:守方 ×${T.def}`);
@@ -574,6 +584,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
 // ---------- 戰鬥追蹤:戰鬥結束時留下摘要(S.btLog) ----------
 // 追蹤資料不存檔(含部隊參照);摘要是純資料,會存檔。只記錄玩家或盟友參與、持續 2 天以上的戰鬥
 const BT=new Map();
+function btRestore(){BT.clear();for(const t of S._bt||[]){BT.set(t.E,{...t,a:new Map(t.a),d:new Map(t.d),ta:t.ta?new Set(t.ta):undefined,td:t.td?new Set(t.td):undefined})}delete S._bt}
 function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t);btStart(b)}
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
   t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
@@ -594,12 +605,12 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     const alive=[...t.a.keys()].map(id=>byId.get(id)).filter(Boolean);const orgA=alive.length?alive.reduce((s,u)=>s+u.org,0)/alive.length:0;
     let why;if(won)why=left&&!(c===t.at||allied(t.at,c))?'守方撤退':'攻下';else if(!alive.length)why=Object.keys(la.el).length?`攻方部隊在${Object.keys(la.el).map(k=>pname(+k)).join('、')}被包圍殲滅`:'攻方部隊全數被殲滅';else if(Object.keys(la.el).length&&Object.values(la.el).reduce((a,b)=>a+b,0)>=alive.length)why=`攻方大部分部隊在${Object.keys(la.el).map(k=>pname(+k)).join('、')}被包圍殲滅`;else if(orgA<.15||t.orgA<.15)why='攻方組織耗盡';
     else if(t.nD>t.nD0)why='守方增援後,攻方停止進攻';else why='攻方停止進攻或被調走';
-    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null};
+    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null};
     S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
-  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
@@ -735,15 +746,15 @@ function navalDay(){
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag));if(!en.length)continue;
       S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};/* 我國艦隊在場、而且有和我國交戰的艦隊時才算我方海戰(第三國之間的海戰只寫紀錄,不暫停) */if(fl.some(x=>x.tag===S.player)&&fl.some(x=>atWar(S.player,x.tag))){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;
           const msg=`${SEA(z).name}爆發海戰:我方戰力 ${Math.round(mine)}、敵方 ${Math.round(en2)}${en2>mine?`(敵方約為我方的 ${(en2/Math.max(1,mine)).toFixed(1)} 倍)`:''}。打不贏可以在海軍頁把艦隊調走,海戰會持續到一方離開或全滅`;
-          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag)&&fl.some(y=>atWar(x.tag,y.tag)))nb.tags.push(x.tag);/* 只記真的在交戰的國家:同一海域停著的中立國艦隊不算 */
+          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg,false,+z)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag)&&fl.some(y=>atWar(x.tag,y.tag)))nb.tags.push(x.tag);/* 只記真的在交戰的國家:同一海域停著的中立國艦隊不算 */
       const fire=navStr(f)*.07*(.7+rh('nv',S.day,f.id)*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
   // 我方艦隊在進行中的海戰損失過半:暫停一次(免得等海戰結束的總結出來,艦隊早就沒了)
   if(S.navB&&S.player)for(const z in S.navB){const nb=S.navB[z];if(!nb.p0||nb.half||nb.seen!==S.day)continue;let mine=0;for(const f of S.fleets)if(f.z===+z&&(f.tag===S.player||allied(S.player,f.tag)))mine+=navStr(f);
-    if(mine<nb.p0*.5){nb.half=1;const msg=`${SEA(+z).name}的海戰:我方艦隊戰力已從 ${Math.round(nb.p0)} 掉到 ${Math.round(mine)}。可以在海軍頁把艦隊調走`;log(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg)}}
+    if(mine<nb.p0*.5){nb.half=1;const msg=`${SEA(+z).name}的海戰:我方艦隊戰力已從 ${Math.round(nb.p0)} 掉到 ${Math.round(mine)}。可以在海軍頁把艦隊調走`;log(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg,false,+z)}}
   joinDay();
   const before=S.fleets.length;
-  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w){const m=`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!`;log(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',m)}}
+  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)w[f.z]=(w[f.z]||0)+1;for(const z in w){const m=`我方${w[z]>1?w[z]+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!`;log(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',m,false,+z)}}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
   navalNews();flushAnnih();flushBtStart();
   if(S.fleets.length!==before)S.dirtyMap=true;
@@ -955,5 +966,7 @@ function logI(msg,kind){log(msg,kind,'intel')}
 
 // ---------- 存檔 ----------
 function serialize(){const o={...S};delete o.at;delete o.sup;delete o.air;delete o.zair;delete o.battles;delete o._navLog;
+  /* 進行中戰鬥的追蹤(開打日、開打時戰力比、參戰的師)也存起來:讀檔後戰報不會從頭算、不會再報一次「開始進攻」 */
+  o._bt=[...BT.values()].map(t=>({...t,a:[...t.a],d:[...t.d],ta:t.ta?[...t.ta]:null,td:t.td?[...t.td]:null}));
   o.nations={};for(const[k,N]of Object.entries(S.nations)){const n={...N};delete n._m;delete n._mv;o.nations[k]=n}return JSON.stringify(o)}
 // 存檔格、自動存檔、載入:見 save.js

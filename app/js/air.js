@@ -138,15 +138,20 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
   N.airWhy=why;
   if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
-  const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0)r[k]=v;return r};
+  /* 玩家手動調整過的空域鎖定:自動部署不改動那裡的飛機,也不把那些飛機算進可分配的數量 */
+  const LK={};for(const z in (N.airLock||{}))if(N.wing&&N.wing[z])LK[z]=N.wing[z];
+  const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0&&!LK[k])r[k]=v;return r};
   const top=(o,n)=>Object.entries(filt(o)).sort((a,b)=>b[1]-a[1]).slice(0,n);
   const W={};const put=(z,k,v)=>{v=Math.floor(v);if(v<=0)return;W[z]=W[z]||{ftr:0,cas:0,bmb:0,nav:0,trp:0};W[z][k]+=v};
   const spread=(list,k,amt)=>{const tw=list.reduce((a,x)=>a+x[1],0);if(!tw)return false;for(const[z,v]of list)put(z,k,amt*v/tw);return true};
-  const st=k=>Math.floor(N.stock[k]||0);
+  const st=k=>{let n=N.stock[k]||0;for(const z in LK)n-=LK[z][k]||0;return Math.max(0,Math.floor(n))};
   const fr=top(front,6),hm=top(home,3);
-  if(N.war.length&&fr.length){spread(fr,'ftr',st('ftr')*.72);spread(hm,'ftr',st('ftr')*.28)}else spread(hm,'ftr',st('ftr'));
+  /* 戰鬥機:前線空域再依敵方在那裡的飛機加權;沒有敵機的空域只要少量就有制空權,不必放滿 */
+  const frF=(()=>{const ea={};let te=0;for(const[z]of fr){let e=0;for(const t of N.war){const X=N_(t);const W2=X&&X.wing&&X.wing[z];if(W2)e+=(W2.ftr||0)+.5*((W2.cas||0)+(W2.bmb||0))}ea[z]=e;te+=e}return te>0?fr.map(([z,v])=>[z,v*(.3+2*ea[z]/te)]):fr})();
+  if(N.war.length&&fr.length){spread(frF,'ftr',st('ftr')*.72);spread(hm,'ftr',st('ftr')*.28)}else spread(hm,'ftr',st('ftr'));
   if(!(fr.length&&spread(fr,'cas',st('cas'))))spread(hm,'cas',st('cas'));
   const it=top(ind,3);if(!(it.length&&spread(it,'bmb',st('bmb'))))if(!(fr.length&&spread(fr,'bmb',st('bmb'))))spread(hm,'bmb',st('bmb'));
   const nv=top(naval,3);if(!(nv.length&&spread(nv,'nav',st('nav'))))spread(hm,'nav',st('nav'));
   if(fr.length)put(fr[0][0],'trp',st('trp'));else if(hm.length)put(hm[0][0],'trp',st('trp'));
+  for(const z in LK)W[z]=LK[z];
   N.wing=W}
