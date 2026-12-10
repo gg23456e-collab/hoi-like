@@ -51,6 +51,7 @@ function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不�
   if(D.once&&(N.decDone||[]).includes(decKey(id,t)))return{ok:false,why:'已經執行過'};
   /* 先看條件再看冷卻:條件已經不可能達成(例如援助已達上限)時,不要只寫「冷卻中」讓人以為之後還能按 */
   if(D.avail&&!condOK(D.avail,N))return{ok:false,why:'條件未達成:'+condText(D.avail,N)};
+  if(D.tok){const w=D.tok(N,t);if(w!==true)return{ok:false,why:w}}/* 個別目標的條件(例如這段邊境要塞已滿) */
   const cd=(N.decCd||{})[decKey(id,t)];if(cd&&S.day<cd)return{ok:false,why:`冷卻中,還要 ${cd-S.day} 天`};
   if((N.pp||0)<(D.cost||0))return{ok:false,why:`政治點數不足(需要 ${D.cost})`};
   return{ok:true}}

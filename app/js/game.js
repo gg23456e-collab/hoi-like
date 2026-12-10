@@ -415,9 +415,15 @@ function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.le
   for(const f of S.fleets){if(f.tag!==tag||(f.path&&f.path.length))continue;if(f._dw!=null&&S.day-f._dw<20)continue;const my=surfStr(f);if(my<=0)continue;
     let worst=null;for(const z of [f.z,...SEA(f.z).n]){if(z<NL)continue;let en=0,fr=0;for(const g of S.fleets){if(g.z!==z)continue;if(atWar(tag,g.tag))en+=surfStr(g);else if(z===f.z&&allied(tag,g.tag))fr+=surfStr(g)}
       if(en>=Math.max(my,fr)*1.5&&(!worst||en>worst.en))worst={z,en,r:en/Math.max(1,z===f.z?fr:my)}}
-    if(!worst)continue;f._dw=S.day;
-    const safe=(()=>{const bad=x=>{const c=seaControl(tag,x);return c.en>c.mine*.8};const seen=new Set([f.z]);let fr=[f.z];for(let d=0;d<6&&fr.length;d++){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);if(!bad(b))return b;nx.push(b)}fr=nx}return null})();
-    log(`我方停在${SEA(f.z).name}的艦隊(戰力 ${Math.round(my)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍),可能會被攻擊。${safe!=null?`最近比較安全的海域是${SEA(safe).name}。`:'附近沒有安全的海域。'}`,'warn','mil')}}
+    if(!worst)continue;
+    /* 同一海域的我方艦隊一起報一次,戰力寫這片海域我方與盟國的合計(判斷危險時也是用合計) */
+    const here=S.fleets.filter(g=>g.z===f.z&&g.tag===tag&&!(g.path&&g.path.length));for(const g of here)g._dw=S.day;
+    let tot=0;for(const g of S.fleets)if(g.z===f.z&&allied(tag,g.tag))tot+=surfStr(g);
+    /* 建議的安全海域:目前沒有優勢敵艦,而且不緊鄰敵方控制的海岸(敵方港口旁邊的海域現在空著,不代表安全);優先選靠近我方或盟國海岸的 */
+    const safe=(()=>{const bad=x=>{const c=seaControl(tag,x);return c.en>c.mine*.8};
+      const coast=x=>{let en=false,fr=false;for(const b of SEA(x).n){if(b>=NL)continue;const c=S.prov[b].c;if(atWar(tag,c))en=true;else if(allied(tag,c))fr=true}return{en,fr}};
+      const seen=new Set([f.z]);let fr=[f.z],alt=null;for(let d=0;d<6&&fr.length;d++){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);nx.push(b);if(bad(b))continue;const c=coast(b);if(c.en)continue;if(c.fr)return b;if(alt==null)alt=b}fr=nx}return alt})();
+    log(`我方停在${SEA(f.z).name}的艦隊(${here.length>1?`${here.length} 支,`:''}合計戰力 ${Math.round(tot)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍),可能會被攻擊。${safe!=null?`最近比較安全的海域是${SEA(safe).name}。`:'附近沒有安全的海域。'}`,'warn','mil')}}
 function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
   // 可用的部隊:不含駐守、手動下令、有進攻目標或固守的集團軍
   const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!avail.length)return;
@@ -701,7 +707,7 @@ function navalDay(){
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag));if(!en.length)continue;
       S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};/* 我國艦隊在場、而且有和我國交戰的艦隊時才算我方海戰(第三國之間的海戰只寫紀錄,不暫停) */if(fl.some(x=>x.tag===S.player)&&fl.some(x=>atWar(S.player,x.tag))){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;
           const msg=`${SEA(z).name}爆發海戰:我方戰力 ${Math.round(mine)}、敵方 ${Math.round(en2)}${en2>mine?`(敵方約為我方的 ${(en2/Math.max(1,mine)).toFixed(1)} 倍)`:''}。打不贏可以在海軍頁把艦隊調走,海戰會持續到一方離開或全滅`;
-          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag))nb.tags.push(x.tag);
+          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag)&&fl.some(y=>atWar(x.tag,y.tag)))nb.tags.push(x.tag);/* 只記真的在交戰的國家:同一海域停著的中立國艦隊不算 */
       const fire=navStr(f)*.07*(.7+rh('nv',S.day,f.id)*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
   // 我方艦隊在進行中的海戰損失過半:暫停一次(免得等海戰結束的總結出來,艦隊早就沒了)

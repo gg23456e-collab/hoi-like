@@ -887,7 +887,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'logmore':UI.logN=(UI.logN||40)+100;break;
     case'seltpl':UI.units=UI.units.filter(u=>UT(u).n===k);UI.dirty=true;renderSel();break;
     case'manback':N.manKeep=!N.manKeep;break;
-    case'unman':for(const u of UI.units)if(u.tag===S.player){u.man=false;u.manK=null}toast('這些師團已交還集團軍指揮。','good');renderSel();break;
+    case'unman':{let c=0;for(const u of UI.units)if(u.tag===S.player){u.man=false;u.manK=null;if(u.path.length||u.att!=null){u.path=[];u.att=null;c++}}UI.dirty=true;toast(`這些師團已交還集團軍指揮${c?`;其中 ${c} 個師原本的手動移動或進攻已取消,由集團軍重新安排`:''}。`,'good');}renderSel();break;
     case'selloc':{const u=UI.units[0];if(u){const q=P[u.p];centerOn(q.x,q.y,Math.max(UI.k,1))}break}
     case'selcat':UI.units=UI.units.filter(u=>ucat(u)===k);UI.dirty=true;renderSel();break;
     case'selhalf':UI.units=UI.units.slice(0,Math.ceil(UI.units.length/2));UI.dirty=true;renderSel();break;

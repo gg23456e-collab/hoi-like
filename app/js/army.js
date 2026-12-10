@@ -72,7 +72,8 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   // 分配:按威脅分配到前線省份
   // 威脅取約一週的平均(指數平滑),避免敵軍短暫調動就讓部隊來回跑
   // 有進攻目標時集中兵力:先選出這次要打的敵方省份(離目標最近、20 天內沒受挫),它旁邊的我方省份分配 3 倍兵力,不再平均分散
-  let foc=null;if(A.obj!=null){let e0=-1,d0=1e9;for(const p of F)for(const q of NB[p]){if(q>=NL||!isEn(S.prov[q].c)||(A._stop&&A._stop[q]!=null&&S.day-A._stop[q]<20)||A._give[q]!=null)continue;const d=km(q,A.obj);if(d<d0){d0=d;e0=q}}
+  /* 只打「朝目標方向」的省份:離目標不比我方最接近目標的前線省份遠。目標本身剛受挫在休整時,不會改打反方向的省份(例如目標馬賽卻去打杜林) */
+  let foc=null;if(A.obj!=null){let e0=-1,d0=1e9;const base=Math.min(...F.map(p=>km(p,A.obj)))+50;for(const p of F)for(const q of NB[p]){if(q>=NL||!isEn(S.prov[q].c)||(A._stop&&A._stop[q]!=null&&S.day-A._stop[q]<20)||A._give[q]!=null)continue;const d=km(q,A.obj);if(d>base)continue;if(d<d0){d0=d;e0=q}}
     if(e0>=0)foc=new Set(F.filter(p=>NB[p].includes(e0)))}
   const sm=A.thr||(A.thr={});const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=(bd?foreignPowerAt(tgt,q):enemyPowerAt(tag,q))/12;
     t=sm[p]==null?t:sm[p]*.85+t*.15;sm[p]=t;thr[p]=foc&&foc.has(p)?t*3:t;tt+=thr[p]}
@@ -95,7 +96,8 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   const used=new Set();
   const keep=A.keep||0;const left={};if(keep)for(const u of us)if(idle(u))left[u.p]=(left[u.p]||0)+1;/* 每個省份至少留守 keep 個師不參加進攻 */
   let launched=false,best=null;
-  for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)&&A._give[e]==null).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
+  const base2=Math.min(...F.map(p=>km(p,A.obj)))+50;
+  for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)&&A._give[e]==null&&km(e,A.obj)<=base2).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
     const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     // 借兵:前線省份常被其他集團軍的師佔滿補給上限,它們不會參加這次進攻。自己的兵力不夠時,借用相鄰省份裡「沒有進攻目標」的本國集團軍的閒置師
