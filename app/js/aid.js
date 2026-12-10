@@ -3,7 +3,7 @@
 // ・路線:兩國之間有友方陸地相連 14 天;否則兩國都有港口,海運 20 天起、兩國重心每 1000 公里多 5 天(最多 60 天);都不通就不能送。第一版沒有海運風險,途中路線斷了會退回
 // ・受援國只收用得到的量(補滿部隊缺額,加約 60 天戰損);多的退回,不算貢獻
 // ・收到的裝備、別人借來的工廠都不能轉送/轉借;補充部隊時先用掉收到的裝備
-const AID_LAND=14,AID_SEA=20,AID_SEA_MAX=60,AID_CD=30,AID_FAC_CAP=.25,AID_AI_FAC_CAP=.15,AID_DIV_IC=172/* 約 2 個步兵師的裝備 */;
+const AID_LAND=14,AID_SEA=20,AID_SEA_MAX=60,AID_CD=30,AID_FAC_CAP=.25,AID_AI_FAC_CAP=.15,AID_DIV_IC=172/* 約 2 個步兵師的裝備 */,AID_FAC_MIN_DIV=5;
 const AID_LAND_EQ=['inf','art','tank','mot'];
 function aidS(){return S.aidQ||(S.aidQ=[])}
 // 本土被佔比例(以勝利點加權):本國核心省份不在本國或盟友手上的比例
@@ -102,8 +102,12 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
   if(!aidWeak(D)){const C=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&coBell(D.tag,R.tag)&&aidNeedy(R)&&aidRoute(D.tag,R.tag).days).sort((a,b)=>coreLost(b)-coreLost(a));
     const R=C[0];if(R){
       for(const k of AID_LAND_EQ){const s=aidSurplus(D,k,ndD);if(s<=0)continue;const n=aidAccept(R,k,s);if(aidIC(k,n)>=20){aidShip(D,R,k,n);if(allied(S.player,R.tag)||allied(S.player,D.tag))log(`${nm(D.tag)}送出${EQ[k].n} ${n} 援助${nm(R.tag)}。`)}}
-      // 主動借工廠只給本土被佔超過 20% 的國家;單純缺裝備的只送裝備
-      if(coreLost(R)>.2&&!aidS().some(a=>a.k==='fac'&&a.f===D.tag&&a.t===R.tag)){const n=aidFacRoom(D,AID_AI_FAC_CAP);if(n>0)aidLend(D,R,n,3)}}}
+    }
+    // 主動借工廠:給還在打共同敵人、至少 5 個師的國家(幾乎打不了仗的流亡國家不借);部隊越多越優先,本土被佔越多再加一點
+    const n=aidFacRoom(D,AID_AI_FAC_CAP);if(n>0){const dv={};for(const u of S.units)if(!u.sea)dv[u.tag]=(dv[u.tag]||0)+1;
+      const F=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&R.war.length&&coBell(D.tag,R.tag)&&(dv[R.tag]||0)>=AID_FAC_MIN_DIV&&!aidS().some(a=>a.k==='fac'&&a.f===D.tag&&a.t===R.tag)&&aidRoute(D.tag,R.tag).days)
+        .sort((a,b)=>(dv[b.tag]||0)*(1+coreLost(b))-(dv[a.tag]||0)*(1+coreLost(a)));
+      if(F[0])aidLend(D,F[0],n,3)}}
   // 向玩家請求
   const Pl=S.player&&N_(S.player);if(!Pl||!Pl.alive||Pl.ai||!aidNeedy(D)||!coBell(D.tag,Pl.tag)||!aidRoute(Pl.tag,D.tag).days)return;
   S.aidCd=S.aidCd||{};const key=D.tag+'>'+Pl.tag;if(S.aidCd[key]!=null&&S.day-S.aidCd[key]<AID_CD)return;
