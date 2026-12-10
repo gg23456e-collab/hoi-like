@@ -578,7 +578,7 @@ function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.a
 function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
   const f=[];const q=S.prov[p];const T=TERRAIN[PT[p]];
   if(T.def!==1)f.push(`地形 ${T.n}:守方 ×${T.def}`);
-  if(q.fort)f.push(`要塞 ${q.fort} 級:守方 +${Math.round(q.fort*22)}%`);
+  if(q.fort)f.push(`要塞 ${q.fort} 級:守方 +${Math.round(q.fort*22)}%,守軍組織度損失 −${Math.round(q.fort*FORT_ORG*100)}%`);
   const en=avg(D,u=>u.entr);if(en>.05)f.push(`塹壕:守方 +${Math.round(en*25)}%`);
   if(b.dirs>1)f.push(`${b.dirs} 個方向夾擊:攻方寬度 ${b.wA}(守方 ${b.wD})`);
   if(b.nAall>b.nA)f.push(`攻方 ${b.nAall-b.nA} 師超出戰場寬度,沒有投入`);
@@ -620,7 +620,7 @@ function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
   return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 // 要塞實驗用(預設 0 = 不影響):FORT_ORG 每級減少守軍組織度損失的比例;FORT_W 每級減少攻方戰場寬度的比例
-var FORT_ORG=0,FORT_W=0;
+var FORT_ORG=.1,FORT_W=0;/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
@@ -714,8 +714,15 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
       else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`登陸${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
     else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good')}}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
-// 測試版:佔領的城市要控制滿 90 天才成為補給中心;有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
-const SUP_HUB_DAYS=90;
+// 測試版:佔領的城市要逐步修復才成為補給中心(見 hubStart);有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
+const SUP_HUB_DAYS=90;/* 舊規則,保留給 CAPT='oldhub' 對照 */
+// 補給中心的修復:收復自己(或盟友)的城市 30 天恢復;佔領外國城市 60 天後才開始運作,起算距離 4 格,之後每 45 天近 1 格,240 天完全修好(改軌、修橋)
+const HUB_OWN=30,HUB_FOR0=60,HUB_FOR1=240,HUB_STEP=45;
+// 回傳這個城市當補給中心時的起算距離;-1 = 還不能當補給中心
+function hubStart(q){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD;
+  if(typeof window!=='undefined'&&window.CAPT==='oldhub')return(q.o===q.c||allied(q.c,q.o)||age>=SUP_HUB_DAYS)?0:-1;
+  if(q.o===q.c||allied(q.c,q.o))return age>=HUB_OWN?0:-1;
+  if(age<HUB_FOR0)return -1;if(age>=HUB_FOR1)return 0;return Math.ceil((HUB_FOR1-age)/HUB_STEP)}
 // 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 2 格(大軍在荒漠高原走不遠;所有國家一樣)
 const SUP_COST={desert:3,mountain:2};
 // 測試版:海外補給要看制海權。己方與盟軍控制的陸地依陸路連通分成幾塊;含有我國或盟國首都的那塊照常補給。
@@ -738,9 +745,9 @@ function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof o
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||f.tag===N.over||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);/* 附屬國可以靠宗主國的海軍補給沿海省份(例如菲律賓的離島) */
   const d=new Int16Array(NL).fill(-1);const pen=new Uint8Array(NL),seen=new Uint8Array(NL);const lv=[[]];const hubOK=supRegions(tag);
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
-    const held=!S.exp||q.o===q.c||allied(q.c,q.o)||q.capD==null||S.day-q.capD>=SUP_HUB_DAYS;
-    if(held&&(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])){d[i]=0;lv[0].push(i);if(RS){seen[i]=1;if(RS[i]>=.6&&occupiedForeign(i))pen[i]=1}}
-    else if(navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
+    const h0=(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])?hubStart(q):-1;
+    if(h0>=0){(lv[h0]=lv[h0]||[]).push(i);if(RS){seen[i]=1;if(RS[i]>=.6&&occupiedForeign(i))pen[i]=1}}
+    if((h0<0||h0>3)&&navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
   for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;
       for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y))continue;const kk=k+(S.exp?(SUP_COST[PT[y]]||1):1);(lv[kk]=lv[kk]||[]).push(y);
         /* 補給破壞:路線經過抵抗 ≥0.6 的佔領省份,戰力計算時多算 1 格(不影響是否有補給) */if(RS&&!seen[y]){seen[y]=1;pen[y]=Math.min(9,pen[i]+(RS[y]>=.6&&occupiedForeign(y)?1:0))}}}}

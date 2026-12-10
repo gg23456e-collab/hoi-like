@@ -167,7 +167,7 @@ function previewTxt(v){if(!v)return '';const r=v.r;const verdict=r>=1.5?'有利'
   if(v.ex)L.push(`已計入正在進攻或前往這裡的另外 ${v.ex} 師(假設同時抵達)`);
   if(v.dirs>1)L.push(`從 ${v.dirs} 個方向進攻,寬度加大`);
   if(v.rNow!=null)L.push(`只算現在相鄰的師立刻開打:戰力比 ${v.rNow.toFixed(2)}(其餘部隊陸續抵達,行軍會消耗組織度)`);
-  if(v.fort)L.push(`目標有要塞 ${v.fort} 級,守軍防禦 +${v.fort*22}%`);
+  if(v.fort)L.push(`目標有要塞 ${v.fort} 級,守軍防禦 +${v.fort*22}%,守軍組織度損失 −${Math.round(v.fort*FORT_ORG*100)}%(碉堡保護,比較難耗垮)`);
   if(v.tdef!==1||v.tarm!==1)L.push(`地形:${v.tn}${v.tdef!==1?`,守方防禦 ×${v.tdef}`:''}${v.tarm!==1?`,裝甲攻擊 ×${v.tarm}`:''}(已算進戰力比)`);
   if(v.entr>.2)L.push(`守軍已構築工事,防禦約 +${Math.round(v.entr*25)}%(已算進戰力比)`);
   if(v.nDall>v.nD)L.push(`守方有 ${v.nDall-v.nD} 師預備隊,會輪替上場`);
