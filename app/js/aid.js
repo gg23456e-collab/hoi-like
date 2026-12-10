@@ -97,6 +97,8 @@ function aidAsk(R,D,kind,k,n,months){S.aidCd=S.aidCd||{};const key=R.tag+'>'+D.t
   if(kind==='eq'){const s=aidSurplus(D,k);if(s<=0)return{ok:false,why:`${EQ[k].n}沒有多餘`};const g=Math.min(n,s);return{ok:true,n:g,part:g<n}}
   const room=aidFacRoom(D,AID_AI_FAC_CAP);if(room<=0)return{ok:false,why:'工廠不能再借了'};const g=Math.min(n,room);return{ok:true,n:g,part:g<n}}
 // 電腦每 30 天:有多餘就援助處境困難的共同作戰國;自己困難時向玩家請求
+// 本土安全:自己控制的本土省份沒有跟交戰國控制的陸地省份接壤
+function aidHomeSafe(D){for(let i=0;i<NL;i++){if(P[i].tag!==D.tag||S.prov[i].c!==D.tag)continue;for(const q of NB[i])if(q<NL&&atWar(D.tag,S.prov[q].c))return false}return true}
 function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))return;
   const ndD=eqNeed(D);
   if(!aidWeak(D)){const C=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&coBell(D.tag,R.tag)&&aidNeedy(R)&&aidRoute(D.tag,R.tag).days).sort((a,b)=>coreLost(b)-coreLost(a));
@@ -104,8 +106,9 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
       for(const k of AID_LAND_EQ){const s=aidSurplus(D,k,ndD);if(s<=0)continue;const n=aidAccept(R,k,s);if(aidIC(k,n)>=20){aidShip(D,R,k,n);if(allied(S.player,R.tag)||allied(S.player,D.tag))log(`${nm(D.tag)}送出${EQ[k].n} ${n} 援助${nm(R.tag)}。`)}}
     }
     // 主動借工廠:給還在打共同敵人、至少 5 個師的國家(幾乎打不了仗的流亡國家不借);部隊越多越優先,本土被佔越多再加一點
-    const n=aidFacRoom(D,AID_AI_FAC_CAP);if(n>0){const dv={};for(const u of S.units)if(!u.sea)dv[u.tag]=(dv[u.tag]||0)+1;
-      const F=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&R.war.length&&coBell(D.tag,R.tag)&&(dv[R.tag]||0)>=AID_FAC_MIN_DIV&&!aidS().some(a=>a.k==='fac'&&a.f===D.tag&&a.t===R.tag)&&aidRoute(D.tag,R.tag).days)
+    // 借出方:本土沒有跟敵國陸地接壤(兵工廠角色,例如美國、英國)才平常借;盟友本土被佔超過 20% 時任何參戰國都可以借(緊急援助)
+    const n=aidFacRoom(D,AID_AI_FAC_CAP);if(n>0){const dv={};for(const u of S.units)if(!u.sea)dv[u.tag]=(dv[u.tag]||0)+1;const safe=aidHomeSafe(D);
+      const F=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&R.war.length&&coBell(D.tag,R.tag)&&(dv[R.tag]||0)>=AID_FAC_MIN_DIV&&(safe||coreLost(R)>.2)&&!aidS().some(a=>a.k==='fac'&&a.f===D.tag&&a.t===R.tag)&&aidRoute(D.tag,R.tag).days)
         .sort((a,b)=>(dv[b.tag]||0)*(1+coreLost(b))-(dv[a.tag]||0)*(1+coreLost(a)));
       if(F[0])aidLend(D,F[0],n,3)}}
   // 向玩家請求
