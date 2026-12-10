@@ -170,7 +170,7 @@ function fillIdleDocks(N,all){const prev=N._dkSeen;N._dkSeen=N.cDock;const used=
   for(const s of N.ships){if(n<=0)break;const add=Math.min(10-Math.min(10,s.d||5),n);if(add>0){s.d=Math.min(10,s.d||5)+add;n-=add}}
   const t=N.ships[N.ships.length-1].t;while(n>0){const d=Math.min(10,n);N.ships.push({t,prog:0,d,rep:true});n-=d}return g}
 // 外援(租借):事件、國策直接加的 N.lend,加上國家精神給的(測試版,例如滇緬公路,路線斷了就消失)
-function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)-lendOutOf(N)}
+function lendOf(N){const U=S.exp&&N.tag!=='USA'&&N.lend>0&&N_('USA');const g=U&&U.alive?(mods(U).lendGive||0):0;/* 美國的租借加成(霍普金斯) */return Math.round(N.lend*(1+g))+(S.exp?Math.round(mods(N).lend||0):0)-lendOutOf(N)+(typeof aidFacNet==='function'?aidFacNet(N):0)}
 // 援助的代價(所有國家同一規則):援助方扣援助量的一半,向下取整,最少 1 座
 function aidCost(v){return Math.max(1,Math.floor(v/2))}
 // 援助出去的軍工廠(受援國還在時才扣)
@@ -241,7 +241,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠
 const OPT_EQ={art:1,mot:1};
 function canPay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v*f)return false;return true}
-function pay(N,tp,f,kind){for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);N.stock[k]=Math.max(0,N.stock[k]-v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}}
+function pay(N,tp,f,kind){for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);N.stock[k]=Math.max(0,N.stock[k]-v*f);if(N.rcv)aidUse(N,k,v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}}
 // 玩家的裝備流向:每 30 天一期,顯示上一期(生產/補充/訓練)
 function eqFlow(N,kind,k,x){let F=N.eqF;if(!F||S.day-F.d0>=30){if(F)N.eqFL={d:S.day-F.d0,pr:F.pr,re:F.re,tr:F.tr};F=N.eqF={d0:S.day,pr:{},re:{},tr:{}}}F[kind][k]=(F[kind][k]||0)+x}
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
@@ -403,6 +403,7 @@ function step(){
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
   if(S.day%5===0)occTick();
+  if(typeof aidDay==='function'){aidDay();for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%30===7)aiAid(N)}}
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player)log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');N.just=null}}}
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}

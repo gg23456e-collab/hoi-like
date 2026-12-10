@@ -271,10 +271,10 @@ const FOCUS={
   ['c_expe','中國遠征軍','步兵師 +3,完成「山地與特種部隊」',1,4,['c_mob'],[],N=>{FX.div(N,3);FX.tech(N,'mtn1')},O(fy(1941))],
   ['c_xforce','X 部隊','完成「步兵武器 II」與「支援武器」',1,5,['c_expe'],[],N=>{FX.tech(N,'inf2');FX.tech(N,'sup1')},O(fy(1942))],
   ['c_air','空軍建設','戰鬥機 +80',2,0,[],[],N=>FX.stock(N,'ftr',80)],
-  ['c_sov','中蘇互不侵犯條約','蘇聯援助:戰鬥機 +150,獲得 3 座軍工廠的外援',2,1,['c_air'],['c_ger','c_usa'],N=>{FX.stock(N,'ftr',150);N.lend+=3},{days:35}],
+  ['c_sov','中蘇互不侵犯條約','蘇聯援助:戰鬥機 +150,獲得 3 座軍工廠的外援',2,1,['c_air'],['c_ger','c_usa'],N=>{aidGift(N,'ftr',150);N.lend+=3},{days:35}],
   ['c_ger','延續中德合作','德國援助:完成「輕型戰車」與「改良輕型戰車」,裝甲師 +1',3,1,['c_air'],['c_sov','c_usa'],N=>{FX.tech(N,'arm1');FX.tech(N,'arm1b');FX.div(N,1,'arm')},{days:35}],
   ['c_usa','爭取美援','美國援助:獲得 5 座軍工廠的外援',4,1,['c_air'],['c_sov','c_ger'],N=>{N.lend+=5},O(fy(1938),{days:35})],
-  ['c_flying','飛虎隊','戰鬥機 +150',2,2,[['c_sov','c_ger','c_usa']],[],N=>FX.stock(N,'ftr',150),O(fy(1941))],
+  ['c_flying','飛虎隊','戰鬥機 +150',2,2,[['c_sov','c_ger','c_usa']],[],N=>aidGift(N,'ftr',150),O(fy(1941))],
   ['c_hump','駝峰航線','獲得 3 座軍工廠的外援',2,3,['c_flying'],[],N=>{N.lend+=3},O(fy(1942))],
   ['c_front','抗日統一戰線','穩定度 +5%,戰爭支持度 +10%,步兵師 +3',3,2,[['c_sov','c_ger','c_usa']],[],N=>{FX.stab(N,.05);FX.ws(N,.1);FX.div(N,3)},{days:35}],
   ['c_warlord','收編地方軍閥','政治點數 +100,穩定度 +5%',3,3,['c_front'],[],N=>{FX.pp(N,100);FX.stab(N,.05)},{days:35}],
@@ -304,7 +304,7 @@ const FOCUS={
   ['n_ax','靠攏軸心國','加入德國的陣營(會立刻加入它的戰爭)',4,3,['n_fort'],['n_neutral','n_al','n_com'],N=>{const f=alive('GER')&&N_('GER').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag))){joinFaction(N.tag,f);FX.joinWars(N)}else FX.pp(N,100)},{days:35,alt:1}],
   ['n_al','靠攏同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',5,3,['n_fort'],['n_neutral','n_ax','n_com'],N=>{FX.joinAllies(N);FX.joinWars(N)},{days:35,alt:1}],
   ['n_com','靠攏蘇聯','轉為共產政體,獲得蘇聯 2 座軍工廠的援助;蘇聯有陣營時加入',6,3,['n_fort'],['n_neutral','n_ax','n_al'],N=>{FX.ideo(N,'com');N.lend+=2;const f=alive('SOV')&&N_('SOV').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag)))joinFaction(N.tag,f)},{days:35,alt:1}],
-  ['n_aid','盟國軍援','獲得 2 座軍工廠的援助,戰鬥機 +50',5,4,[['n_ax','n_al','n_com']],[],N=>{N.lend+=2;FX.stock(N,'ftr',50)},{alt:1}],
+  ['n_aid','盟國軍援','獲得 2 座軍工廠的援助,戰鬥機 +50',5,4,[['n_ax','n_al','n_com']],[],N=>{N.lend+=2;aidGift(N,'ftr',50)},{alt:1}],
  ],
 };
 const FOCUS_DAYS=70;

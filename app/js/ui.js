@@ -335,6 +335,7 @@ function buildChrome(){
   $('pane').addEventListener('click',paneClick);
   // 空軍:直接輸入部署數量;閒置不夠時從其他空域調(由部署最多的空域開始)
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-decsel]');if(!r||!S.player)return;UI.decSel=UI.decSel||{};UI.decSel[r.dataset.decsel]=r.value;renderPane(true)});
+  $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-aidv]');if(!r||!S.player)return;UI.aid=UI.aid||{};UI.aid[r.dataset.aidv]=r.value;if(r.tagName==='SELECT')renderPane(true)});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-joinmain]');if(!r||!S.player)return;N_(S.player).joinMain=r.checked;toast(r.checked?'新艦下水後會開往主力艦隊。':'新艦下水後留在下水海域。','good')});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-rally]');if(!r||!S.player)return;const N=N_(S.player);N.rally=r.value===''?null:+r.value;toast(N.rally==null?'新艦改回在母港下水。':`新艦將在${SEA(N.rally).name}下水。`,'good');renderPane(true)});
   $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-lfn]');if(!el||!S.player)return;const N=N_(S.player);const l=N.lines.find(x=>x.eq===el.dataset.lfn);if(!l)return;setLineF(N,l,+el.value);el.blur();renderPane(true)});
@@ -803,6 +804,27 @@ function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.p
   for(const f of fl){const comp=SHIP_KEYS.filter(k=>f.ships[k]).map(k=>`${SHIPS[k].n} ${f.ships[k]}`).join('、');const hp=fleetHP(f),dm=SHIP_KEYS.reduce((a,k)=>a+f.dmg[k],0);
     h+=`<div class="row"><span class="grow"><b>${esc(SEA(f.z).name)}</b>${f.path.length?' <span class="tag">航行中</span>':''}<div class="small mut">${comp} · 戰力 ${Math.round(navStr(f))}</div>${fleetEnemyHTML(f)}</span>${bar(1-dm/Math.max(1,hp))}<button class="sm${lose(f)?' pri':''}" data-act="selfleet" data-k="${f.id}" title="選取艦隊,地圖移到它所在的海域">選取</button></div>`}
   return h}
+// 援助區塊(外交頁選取的國家)
+function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:'inf',n:'',f:'',m:3,rk:'inf',rn:'',rf:''};
+  const why=aidWhy(N,T),r=aidRoute(N.tag,T.tag);const dis=why?' disabled':'';
+  let h=`<h2>援助:${esc(nm(T.tag))}</h2><p class="small mut">${r.days?`路線:${r.land?'陸路':'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
+  const kinds=Object.keys(EQ).filter(k=>aidFree(N,k)>0||k===A.e);
+  const opt=(k,sel)=>`<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}</option>`;
+  const free=aidFree(N,A.e);
+  h+=`<div class="row"><span class="grow"><b>送裝備</b><div class="small mut">可送 ${free}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · 部隊缺額 ${Math.round(eqNeed(N).d[A.e]||0)}</div></span>
+    <select data-aidv="e">${kinds.map(k=>opt(k,A.e)).join('')}</select><input type="number" min="0" data-aidv="n" value="${esc(String(A.n))}" style="width:70px">
+    ${[.1,.25,.5].map(x=>`<button class="sm" data-act="aidpct" data-k="${x}">${x*100}%</button>`).join('')}<button class="sm pri" data-act="aideq"${dis}>送出</button></div>`;
+  const room=aidFacRoom(N);
+  h+=`<div class="row"><span class="grow"><b>借軍工廠</b><div class="small mut">可借 ${room} 座(上限是自己軍工廠的 25%,別人借來的不能轉借);1 座借出,自己就少 1 座,到期自動收回</div></span>
+    <input type="number" min="1" max="${room}" data-aidv="f" value="${esc(String(A.f))}" style="width:55px">座 <select data-aidv="m"><option value="3"${+A.m===3?' selected':''}>3 個月</option><option value="6"${+A.m===6?' selected':''}>6 個月</option></select><button class="sm pri" data-act="aidfac"${dis||(room<=0?' disabled':'')}>借出</button></div>`;
+  if(T.ai){const cd=S.aidCd&&S.aidCd[N.tag+'>'+T.tag];const left=cd!=null?AID_CD-(S.day-cd):0;
+    h+=`<div class="row"><span class="grow"><b>請求援助</b><div class="small mut">${left>0?`還要 ${left} 天才能再請求`:`對同一個國家 ${AID_CD} 天只能請求一次;被拒絕會告訴你原因`}</div></span>
+    <select data-aidv="rk">${Object.keys(EQ).map(k=>opt(k,A.rk)).join('')}<option value="fac"${A.rk==='fac'?' selected':''}>軍工廠(3 個月)</option></select><input type="number" min="1" data-aidv="rn" value="${esc(String(A.rn))}" style="width:70px"><button class="sm" data-act="aidreq"${left>0?' disabled':''}>請求</button></div>`}
+  const L=aidS().filter(a=>(a.f===N.tag&&a.t===T.tag)||(a.f===T.tag&&a.t===N.tag));
+  for(const a of L){const out=a.f===N.tag;const txt=a.k==='eq'?`${out?'送往':'來自'}${esc(nm(out?a.t:a.f))}:${EQ[a.e].n} ${a.n},約 ${Math.max(0,a.arr-S.day)} 天後送達`:
+      `${out?'借給':'借自'}${esc(nm(out?a.t:a.f))}:軍工廠 ${a.n} 座,${a.on?`剩 ${Math.max(0,a.end-S.day)} 天`:`約 ${Math.max(0,a.arr-S.day)} 天後開始生產`}`;
+    h+=`<div class="row"><span class="grow small">${txt}</span>${a.k==='fac'&&out?`<button class="sm" data-act="aidrecall" data-k="${a.id}">提前收回</button>`:''}</div>`}
+  return h}
 function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"><input id="dipq" type="search" placeholder="搜尋國家…(輸入名稱,Enter 選第一個)" value="${esc(UI.dipQ||'')}" autocomplete="off" style="flex:1;padding:6px 8px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"></div><div id="dipres">${dipSearchHTML(UI.dipQ)}</div>`;
   const t=UI.dipSel&&alive(UI.dipSel)&&UI.dipSel!==S.player?UI.dipSel:null;
   if(t){const T=N_(t);const f=T.fac?S.fac[T.fac]:null;
@@ -818,7 +840,8 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
     h+='</div>';
-    if(S.exp&&T.war.length)h+=surrenderHTML(T,true)}
+    if(S.exp&&T.war.length)h+=surrenderHTML(T,true);
+    h+=aidHTML(N,T)}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
     for(const[k,O]of Object.entries(SPY_OPS)){const ok=opAllowed(N,t,k);h+=`<div class="row"><span class="grow"><b>${O.n}</b> <span class="small mut">${O.days} 天</span><div class="small mut">${O.d}${ok!==true?` · <span style="color:#e8a07a">${esc(ok)}</span>`:''}</div></span><button class="sm" data-act="spyop" data-k="${k}" ${ok!==true?'disabled':''}>派遣</button></div>`}}
@@ -965,6 +988,21 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       {const T=N_(t);const call=new Set();const fb=factionOf(t);if(fb)fb.m.forEach(x=>call.add(x));for(const X of Object.values(S.nations))if(X.alive&&X.guar.includes(t))call.add(X.tag);
         const join=[...call].filter(x=>x!==t&&x!==S.player&&!allied(x,S.player)&&!hasNap(x,S.player)&&!atWar(x,S.player)&&alive(x));
         askYes(`確定要向${nm(t)}宣戰嗎?\n${join.length?`以下國家會跟著對我國宣戰:${join.map(nm).join('、')}`:'沒有其他國家會因為陣營或保證跟著參戰'}\n世界緊張度 +${T.major?12:5}%${hasNap(S.player,t)?'\n會撕毀與對方的互不侵犯條約':''}`,'宣戰','取消').then(ok=>{if(!ok)return;declareWar(S.player,t);N.justDone=null;UI.dirty=true;renderPane(true)})}break}
+    case'aidpct':{const A=UI.aid;A.n=Math.floor(aidFree(N,A.e)*+k);break}
+    case'aideq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.n||0);if(!(n>0)){toast('請先輸入數量。','warn');break}
+      const go=()=>{const r=aidSendEq(N,T,A.e,n);if(!r.ok){toast(r.why,'warn');log(`援助${nm(T.tag)}沒有成功:${r.why}。`,'warn');return}A.n='';
+        const m=`送出${EQ[A.e].n} ${r.n} 給${nm(T.tag)},約 ${r.days} 天後送達。`+(r.back>0?`${nm(T.tag)}婉拒了剩下的 ${r.back}:目前用不到。`:'');log(m,'good');toast(m,'good');renderPane(true)};
+      const short=eqNeed(N).d[A.e]||0,left=(N.stock[A.e]||0)-Math.min(n,aidFree(N,A.e));
+      if(short>0&&left<short)askYes(`送出後,我國${EQ[A.e].n}剩 ${Math.floor(left)},不夠補滿自己部隊的缺額(${Math.round(short)})。\n確定要送嗎?`,'送出','取消').then(ok=>{if(ok)go()});else go();break}
+    case'aidfac':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.f||0);if(!(n>0)){toast('請先輸入座數。','warn');break}const r=aidLend(N,T,n,+A.m||3);
+      if(!r.ok){toast(r.why,'warn');log(`借工廠給${nm(T.tag)}沒有成功:${r.why}。`,'warn');break}A.f='';const m=`借給${nm(T.tag)} ${r.n} 座軍工廠 ${+A.m||3} 個月,約 ${r.days} 天後開始生產。`;log(m,'good');toast(m,'good');break}
+    case'aidrecall':{if(aidRecall(+k))toast('已收回。','good');break}
+    case'aidreq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.rn||0);if(!(n>0)){toast('請先輸入數量。','warn');break}const fac=A.rk==='fac';
+      const r=aidAsk(N,T,fac?'fac':'eq',A.rk,n);if(!r.ok){const m=`${nm(T.tag)}拒絕了援助請求:${r.why}。`;toast(m,'warn');log(m,'warn');break}
+      const what=fac?`軍工廠 ${r.n} 座(3 個月)`:`${EQ[A.rk].n} ${r.n}`;
+      const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
+        if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');toast(m,'good');renderPane(true)};
+      if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
     case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
