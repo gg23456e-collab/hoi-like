@@ -375,7 +375,9 @@ function askYes(msg,yes='確定',no='取消'){if(window.__autoYes)return Promise
   bg.onclick=e=>{const b=e.target.closest('[data-yn]');if(b)done(b.dataset.yn==='1');else if(e.target===bg)done(false)};
   addEventListener('keydown',kd,true);document.body.appendChild(bg);bg.querySelector('[data-yn="1"]').focus()})}
 window.askYes=askYes;
-function setSpeed(s){if(S.over)return;S.speed=s;if(s)UI.lastSpd=s;for(const b of $('spd').children)b.classList.toggle('on',+b.dataset.s===s);pauseBadge()}
+// 和會進行中:時間暫停,速度鍵與快捷鍵停用
+function spdLock(){const on=!!(S&&S.conf&&S.conf.wait);for(const b of $('spd').children){b.disabled=on;b.title=on?'和平會議進行中,時間暫停':''}}
+function setSpeed(s){if(S.over)return;if(s&&S.conf&&S.conf.wait){toast('和平會議進行中,時間暫停。','warn');return}S.speed=s;if(s)UI.lastSpd=s;for(const b of $('spd').children)b.classList.toggle('on',+b.dataset.s===s);pauseBadge()}
 // 暫停提示:手動暫停,或開著視窗(國策、科技樹、事件)時時間也不走
 // 自動暫停時寫出原因(國策完成、研究完成、斷補給、城市失守…),有地點的附「定位」按鈕;恢復時間後清除
 function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen&&S&&S.speed;const key=!UI.started?'':!S.speed?'p':win?'w':'';
@@ -463,7 +465,7 @@ function weakGarrison(N){if(!N.war.length)return[];const tag=N.tag;const navy=S.
   return out.sort((a,b)=>b.v-a.v)}
 function renderTodo(){const el=$('todo');if(!el||!S.player||!UI.started)return;const N=N_(S.player);if(!N||!N.alive){el.hidden=true;return}
   const L=todoItems(N);el.hidden=!L.length;const h=L.map(([k,t,hot])=>`<button class="sm${k==='gar'||k==='weak'||k==='rear'||hot?' alarm':''}" data-todo="${k}" title="${k==='gar'||k==='weak'||k==='rear'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>`).join('');if(el.innerHTML!==h){if(el.childNodes.length)morphPane(el,h);else el.innerHTML=h}}/* 只改有變的部分,按鈕不會在點擊途中被換掉 */
-function renderTop(){if(!S.player){return}const N=N_(S.player);
+function renderTop(){spdLock();if(!S.player){return}const N=N_(S.player);
   $('who').innerHTML=`${flagHTML(S.player)}<span>${esc(nm(S.player))}</span>`;
   const ships=S.fleets.filter(f=>f.tag===S.player).reduce((a,f)=>a+SHIP_KEYS.reduce((b,k)=>b+f.ships[k],0),0);
   const divs=S.units.filter(u=>u.tag===S.player).length;
@@ -840,7 +842,7 @@ const CONF_STAGE=[['decl','表態'],['r1','第一輪'],['r2','第二輪'],['r3',
 function confStageKey(c){return c.stage==='decl'?'decl':c.stage==='res'?'res':'r'+(c.round+1)}
 function confOpen(){const c=S.conf;if(!c)return;UI.confOn=true;UI.cf={decl:{},cash:{},bids:{}};const me=S.player;
   for(const L of c.lots){UI.cf.decl[L.id]=0}
-  if(S.speed)setSpeed(0);$('conf').hidden=false;confRender();confFocus(c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps))}
+  if(S.speed)setSpeed(0);spdLock();$('conf').hidden=false;confRender();confFocus(c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps))}
 // 地圖移到這些省份,放在面板左邊看得到的地方
 function confFocus(ps){if(!ps||!ps.length)return;let x=0,y=0;for(const i of ps){x+=P[i].x;y+=P[i].y}x/=ps.length;y/=ps.length;const r=cv.getBoundingClientRect();const w=$('conf').getBoundingClientRect().width||0;
   centerOn(x,y,Math.max(UI.k,1.1));UI.tx-=Math.min(w,r.width-120)/2;UI.dirty=true}
