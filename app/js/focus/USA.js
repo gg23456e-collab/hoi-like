@@ -92,7 +92,7 @@ Object.assign(DECISIONS,{
     // 電腦照歷史節奏:法國淪陷或德英交戰半年後才開始說服民意
     ai:N=>condOK(U_FRAOUT,N)&&(N.pp||0)>80},
   u_llalloc:{n:t=>`租借分配:援助${nm(t)}`,d:'給這個國家 +1 座軍工廠的援助(美國軍工廠 −1)。這個決議合計最多提供 6 座。',cat:'dip',cost:25,cd:60,
-    targets:N=>usaLLTargets(N),
+    noT:'目前沒有正在和軸心國作戰、而且我國沒和它交戰的國家。',targets:N=>usaLLTargets(N),
     avail:{f:N=>!hasSpirit(N,'usa_neutral')&&(N.llGiven||0)<6,t:'中立法已解除,且這個決議提供的援助還不到 6 座',v:N=>(N.llGiven||0)>=6?'已達上限 6 座,不能再分配':`已分配 ${N.llGiven||0}/6 座`},
     fx:t=>[['fn',`${nm(t)}獲得 1 座軍工廠的援助(美國軍工廠 −1)`,N=>{FX.lend(N,t,1,'租借分配');N.llGiven=(N.llGiven||0)+1}]],
     // 電腦:給失去最多勝利點的國家

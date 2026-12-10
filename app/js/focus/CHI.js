@@ -174,7 +174,7 @@ FOCUS2.CHI=()=>[
 Object.assign(DECISIONS,{
   chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,note:(t,N)=>{const T=N_(t);if(!T)return'';const e=warlordEval(N,T);return e.ok?'目前的意願:會接受':`目前的意願:不會接受(${e.why.join('、')||'整體條件不足'})`},
     d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。\n和「盟友」的差別:加入統一戰線的地方軍是你的盟友,會自動一起對日作戰,但部隊由電腦指揮、工廠也不歸你;併入後領土、部隊、工廠都由你直接指揮,代價是穩定度與派系懲罰。',
-    cat:'pol',cost:50,cd:180,targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)),
+    cat:'pol',cost:50,cd:180,noT:'沒有可以邀請的地方軍系(都已併入、滅亡,或正在和我國交戰)。',targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)),
     fx:t=>[['fn',`事件:${nm(t)}決定是否接受`,N=>inviteWarlord(N,t)]],ai:(N,t)=>t!=='PRC'&&warlordScore(N,N_(t))>=.5},
   chi_relief:{n:'賑濟委員會',d:'戰亂與水旱災造成大量難民,由中央設立賑濟委員會統籌救濟,安定後方。180 天內穩定度目標值 +5%,但民生消費占比 +3%(救濟要花錢,可用於建造的民用工廠變少);期間再執行只會重設期限,不會疊加。穩定度越高,地方軍系越願意接受中央的邀請。',
     cat:'pol',cost:35,cd:180,open:true,vis:{f:N=>N.tag==='CHI',t:'中華民國'},avail:{f:N=>(N.stab||0)<.8,t:'穩定度低於 80%'},

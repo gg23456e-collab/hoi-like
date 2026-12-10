@@ -84,12 +84,12 @@ const engRaidTargets=N=>N.war.filter(t=>alive(t)&&engRaidSpot(t)>=0);
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
   e_raid:{n:t=>`突擊隊襲擊:${nm(t)}`,d:'突擊隊從海上潛入敵國沿海,破壞港口或工廠。',cat:'war',cost:30,cd:180,
-    targets:N=>engRaidTargets(N),
+    noT:'要和沿海有工廠或造船廠的國家交戰中,才會出現對象。',targets:N=>engRaidTargets(N),
     fx:t=>[['fn',`破壞${nm(t)}一個沿海省份的造船廠或工廠 1 座`,N=>{const i=engRaidSpot(t);if(i<0)return;const q=S.prov[i];const k=q.dock>0?'dock':q.mil>0?'mil':'civ';q[k]--;
       const W={dock:'造船廠',mil:'軍工廠',civ:'民用工廠'}[k];if(N.tag===S.player||t===S.player)log(`突擊隊襲擊:${pname(i)}的${W}被破壞。`,t===S.player?'bad':'good')}]],
     ai:(N,t)=>(N.pp||0)>50},
   e_taranto:{n:t=>`塔蘭托空襲:${nm(t)}`,d:'艦載魚雷轟炸機夜襲停在港內的敵方艦隊(約兩艘戰艦的損傷)。',cat:'war',cost:40,once:true,
-    targets:N=>N.war.filter(t=>medFleetsOf(t).length),
+    noT:'要和在地中海停有戰艦、航艦或巡洋艦的國家交戰中,才會出現對象。目前沒有符合的敵方艦隊。',targets:N=>N.war.filter(t=>medFleetsOf(t).length),
     fx:t=>[['fn',`對${nm(t)}在地中海的艦隊造成約兩艘戰艦的損傷`,N=>{const fs=medFleetsOf(t);if(!fs.length)return;const g=fs.sort((a,b)=>fleetHP(b)-fleetHP(a))[0];applyNavDmg(g,SHIPS.bb.hp*2,N.tag);
       if(N.tag===S.player||t===S.player)log(`塔蘭托空襲:${nm(t)}停在${SEA(g.z).name}的艦隊遭到夜襲。`,t===S.player?'bad':'good')}]],
     ai:(N,t)=>(N.pp||0)>50},

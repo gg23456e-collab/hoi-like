@@ -109,7 +109,7 @@ Object.assign(DECISIONS,{
     avail:{f:N=>hasSpirit(N,'ita_sanction'),t:'正受到國際聯盟制裁'},
     fx:[['fn','「國際聯盟制裁」減半',N=>{const s=N.spirits.find(x=>x.id==='ita_sanction');if(s)setSpiritLv(N,'ita_sanction',+((s.lv==null?1:s.lv)-.5).toFixed(2))}],['stab',.03]],ai:()=>true},
   ita_frog:{n:t=>`蛙人突襲:${nm(t)}`,d:'以人操魚雷潛入敵方錨地,攻擊停在地中海的艦隊(約一艘戰艦的損傷)。',cat:'war',cost:40,cd:365,
-    targets:N=>itaFrogTargets(N),
+    noT:'要和在附近海域停有大型艦艇的國家交戰中,才會出現對象。',targets:N=>itaFrogTargets(N),
     fx:t=>[['fn',`對${nm(t)}在地中海的艦隊造成約一艘戰艦的損傷`,N=>{const fs=itaFrogFleets(N,t);if(!fs.length)return;const g=fs.sort((a,b)=>fleetHP(b)-fleetHP(a))[0];applyNavDmg(g,SHIPS.bb.hp,N.tag);
       if(N.tag===S.player||t===S.player)log(`蛙人突襲:${nm(t)}停在${SEA(g.z).name}的艦隊遭到攻擊。`,t===S.player?'bad':'good')}]],
     ai:(N,t)=>(N.pp||0)>60},

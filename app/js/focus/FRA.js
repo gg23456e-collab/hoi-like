@@ -105,7 +105,7 @@ function fraArdTick(){const F=N_('FRA'),G=N_('GER');if(!F||!F.alive||!F.fraArd||
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
   fra_line:{n:t=>`加固防線:${t==='BEL'?'比利時、盧森堡':nm(t)}邊境`,d:'在指定的邊境加蓋要塞(每省 +1,上限 3)。',cat:'war',cost:25,cd:90,
-    targets:N=>['GER','BEL','ITA','SPA'].filter(t=>alive(t)&&neighborTags(N).includes(t)),
+    noT:'我國目前沒有和德國、比利時、義大利、西班牙接壤。',targets:N=>['GER','BEL','ITA','SPA'].filter(t=>alive(t)&&neighborTags(N).includes(t)),
     tok:(N,t)=>{const nb=t==='BEL'?['BEL','LUX']:[t];let n=0;S.prov.forEach((q,i)=>{if(q.c===N.tag&&(q.fort||0)<3&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))n++});return n?true:'這段邊境的要塞都已經是 3 級(上限),執行不會有效果'},
     fx:t=>[['fort',t==='BEL'?['BEL','LUX']:[t],1]],ai:(N,t)=>t==='GER'&&(N.pp||0)>120},
   fra_cash:{n:'現購自運',d:'付現金、自己運送,向美國購買戰鬥機。',cat:'econ',cost:30,cd:90,

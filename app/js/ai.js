@@ -75,7 +75,10 @@ function aiResearch(N){const slots=mods(N).slots;let guard=0;
     const c=TECHS.filter(t=>techAvail(N,t.id)).sort((a,b)=>(a.y-b.y)*3+((AI_LINE_PRI[a.l]-(naval&&a.l==='nav'?4:0))-(AI_LINE_PRI[b.l]-(naval&&b.l==='nav'?4:0)))*.6);
     if(!c.length)break;N.res.push({id:c[0].id,prog:0})}}
 // 建造選址的風險(所有國家共用):2 = 和交戰國接壤;1 = 離交戰國兩省以內,或和非盟國接壤(戰時可能變前線);0 = 後方。先選風險低的,再看勝利點
-function buildRisk(tag,i){let r=0;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(atWar(tag,c))return 2;if(!friendly(tag,q))r=1;else if(r<1)for(const x of NB[q])if(x<NL&&atWar(tag,S.prov[x].c)){r=1;break}}return r}
+// 從首都(或替代部署點)經自己領土陸路連得到的省份;每天快取一次
+let _HL={d:-1,s:null};function homeLand(tag){if(_HL.d!==S.day||_HL.s!==S){_HL={d:S.day,s:S}}if(_HL[tag])return _HL[tag];const N=N_(tag);const set=new Set();const c=deployProv(N);
+  if(c!=null&&c>=0){set.add(c);const q=[c];while(q.length){const x=q.pop();for(const y of NB[x])if(y<NL&&!set.has(y)&&S.prov[y].c===tag){set.add(y);q.push(y)}}}return _HL[tag]=set}
+function buildRisk(tag,i){/* 海外(陸路連不到首都)的省份:補給與防守都靠海運,至少算 1 */const far=!homeLand(tag).has(i);let r=far?1:0;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(atWar(tag,c))return 2;if(!friendly(tag,q))r=1;else if(r<1)for(const x of NB[q])if(x<NL&&atWar(tag,S.prov[x].c)){r=1;break}}return r}
 function aiBuild(N){if(N.cCiv<3)return;let guard=0;
   while(N.cons.length<Math.min(3,Math.ceil(N.cCiv/10))&&guard++<4){
     const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rh('bt',N.tag,S.day,guard)<.6?'civ':'mil'):'mil';

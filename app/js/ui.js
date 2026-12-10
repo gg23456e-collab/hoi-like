@@ -332,7 +332,9 @@ function buildChrome(){
   $('pane').addEventListener('click',paneClick);
   // 空軍:直接輸入部署數量;閒置不夠時從其他空域調(由部署最多的空域開始)
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-decsel]');if(!r||!S.player)return;UI.decSel=UI.decSel||{};UI.decSel[r.dataset.decsel]=r.value;renderPane(true)});
+  $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-joinmain]');if(!r||!S.player)return;N_(S.player).joinMain=r.checked;toast(r.checked?'新艦下水後會開往主力艦隊。':'新艦下水後留在下水海域。','good')});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-rally]');if(!r||!S.player)return;const N=N_(S.player);N.rally=r.value===''?null:+r.value;toast(N.rally==null?'新艦改回在母港下水。':`新艦將在${SEA(N.rally).name}下水。`,'good');renderPane(true)});
+  $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-lfn]');if(!el||!S.player)return;const N=N_(S.player);const l=N.lines.find(x=>x.eq===el.dataset.lfn);if(!l)return;setLineF(N,l,+el.value);el.blur();renderPane(true)});
   $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-wingn]');if(!el||!S.player)return;const N=N_(S.player);const z=UI.az;if(z==null)return;const k=el.dataset.wingn;
     let want=Math.max(0,Math.floor(+el.value||0));const w=wingOf(N,z);const cur=Math.floor(w[k]||0);const total=Math.floor(N.stock[k]||0);want=Math.min(want,total);
     let free=Math.max(0,Math.floor(total-deployed(N,k)+1e-6));const moved=[];/* 一律用整數架數(飛機損失會留下小數,以前通知出現 956.0006… 這種數字) */
@@ -551,7 +553,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
     // 缺資源時直接寫出缺什麼、產量剩幾成(玩家才能決定要繼續造,還是把工廠轉去別的產線)
     const nd=RES_NEED[l.eq]||{},sh=N.rr?Object.keys(nd).filter(k=>N.rr[k]<.999):[];
     const rs=sh.length?`<div class="small" style="color:#d9a066">缺${sh.map(k=>`${RES[k]}(滿足 ${Math.round(N.rr[k]*100)}%)`).join('、')}:產量只剩 ${Math.round(rm*100)}%</div>`:'';
-    h+=`<div class="row"><span class="grow"><b>${EQ[l.eq].n}</b><div class="small mut">${perDay(out,l.eq)} · 庫存 ${fmt(N.stock[l.eq])}</div>${rs}</span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${l.eq}" data-v="-1">−</button><span class="num" style="width:2em">${l.f}</span><button class="sm" data-act="lf" data-k="${l.eq}" data-v="1">+</button></div>`}
+    h+=`<div class="row"><span class="grow"><b>${EQ[l.eq].n}</b><div class="small mut">${perDay(out,l.eq)} · 庫存 ${fmt(N.stock[l.eq])}</div>${rs}</span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${l.eq}" data-v="-1" title="減 1 座工廠(按住 Shift 減 5)">−</button><input type="number" min="0" data-lfn="${l.eq}" value="${l.f}" title="直接輸入工廠數,按 Enter 套用" style="width:3.2em;padding:1px 3px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px;text-align:center"><button class="sm" data-act="lf" data-k="${l.eq}" data-v="1" title="加 1 座工廠(按住 Shift 加 5)">+</button></div>`}
   const can=Object.keys(EQ).filter(k=>!N.lines.some(l=>l.eq===k)&&(!EQ[k].tech||has(N,EQ[k].tech)));
   if(can.length)h+=`<div class="btns">${can.map(k=>`<button class="sm" data-act="addline" data-k="${k}">+ ${EQ[k].n}</button>`).join('')}</div>`;
   h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autofac"${N.autoFac?' checked':''}> <b>新工廠自動補進生產線</b> <span class="small" style="color:${N.autoFac?'#9c6':'#e8a07a'}">(目前:${N.autoFac?'開啟':'關閉'})</span><div class="small mut">新增的軍工廠(新建、國策、收復或搬遷回來)依照原本生產線的比例補進去;你自己空出來的不會被補回。新增的造船廠補到現有的造艦項目(每項最多 10 座)。</div></label><button class="sm" data-act="autoline" title="依照目前的需求重新分配全部生產線(會改動已排好的部分)">全部重新分配</button></div>`;
@@ -633,7 +635,7 @@ function paneArmies(N){let h=`<h2>集團軍</h2><label class="small" style="disp
   h+=`<div class="btns"><button class="sm pri" data-act="autodef" title="依照威脅,自動把集團軍分配到各條前線或邊境(已設定進攻目標的集團軍不變)">自動防禦</button></div>`;
   {const nb=borderNations(N).filter(t=>!allied(N.tag,t));const pf=N.defPref||{};
     if(nb.length)h+=`<details class="small"${UI.defOpen?' open':''}><summary data-act="defopen">自動防禦的方向(優先 / 排除)</summary><p class="mut">自動防禦依威脅分配:鄰國在邊界附近的兵力、是否正在對你製造戰爭藉口、是否與你的盟友交戰;附庸國與宗主國一起計算;和平的民主國家威脅較低。「優先」威脅 ×4,「排除」不布防。</p>`+nb.map(t=>{const v=pf[t]||'';const b=(k,l)=>`<button class="sm ${v===k?'pri':'ghost'}" data-act="defpref" data-k="${t}" data-v="${k}">${l}</button>`;return `<div class="row"><span class="grow">${flagHTML(t,'s')} ${esc(nm(t))}${OVERLORD[t]&&alive(OVERLORD[t])?` <span class="mut">(${esc(nm(OVERLORD[t]))}的附庸)</span>`:''}</span>${b('','一般')}${b('pri','優先')}${b('ex','排除')}</div>`}).join('')+'</details>'}
-  {const L=(S.btLog||[]).filter(r=>r.at===N.tag||r.dt===N.tag||allied(N.tag,r.at)||allied(N.tag,r.dt)).slice(-8).reverse();if(L.length)h+=`<details class="small"${UI.btOpen?' open':''}><summary data-act="btopen">最近結束的戰鬥(${L.length})</summary>${L.map(r=>`<div class="row"><span class="grow">${esc(btLine(r))}</span></div>`).join('')}</details>`}
+  {const L=(S.btLog||[]).filter(r=>r.at===N.tag||r.dt===N.tag||allied(N.tag,r.at)||allied(N.tag,r.dt)).slice(-8).reverse();if(L.length)h+=`<details class="small"${UI.btOpen?' open':''}><summary data-act="btopen">最近結束的戰鬥(${L.length})</summary>${L.map(r=>`<div class="row"><span title="攻方 對 守方" style="white-space:nowrap">${(r.ta||[r.at]).map(x=>flagHTML(x,'s')).join('')} <span class="mut">對</span> ${(r.td||[r.dt]).map(x=>flagHTML(x,'s')).join('')}</span><span class="grow">${esc(btLine(r))}</span></div>`).join('')}</details>`}
   {const gs=S.units.filter(u=>u.tag===N.tag&&u.gar);if(gs.length){const by={};for(const u of gs)by[u.p]=(by[u.p]||0)+1;
     h+=`<div class="row"><span class="grow"><b>駐守部隊</b> <span class="small mut">${gs.length} 個師 · 不屬於集團軍,不會被調走</span><div class="small">${Object.entries(by).map(([p,n])=>`${esc(pname(+p))} ${n}`).join('、')}</div></span></div>`}}
   if(UI.units.length)h+=`<div class="btns"><button class="sm pri" data-act="mkarmy">用選取的 ${UI.units.length} 個師團組成新集團軍</button></div>`;
@@ -766,10 +768,15 @@ function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.p
   let h=`${N.cDock>0?(()=>{const used=N.ships.reduce((a,x)=>a+Math.min(10,x.d||5),0),idle=Math.max(0,N.cDock-used);return `<div class="row"><span class="grow small mut">造船廠 ${N.cDock} 座,建造中 ${N.ships.length} 艘${idle?`,<span style="color:#e8c07a">閒置 ${idle} 座</span>`:''}</span><button class="sm" data-act="gotoyard">造船廠排程</button></div>`})():''}<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
   {const Ls=[...launchZones(N)];if(Ls.length){const cur=N.rally!=null&&Ls.includes(N.rally)?N.rally:null;const LZ=launchZone(N);
     h+=`<div class="row"><span class="grow"><b>新艦下水海域</b><div class="small mut">新造的船在這裡下水、加入艦隊。預定海域的敵方艦隊比我方強時,會自動改到最近的安全本國海域。${LZ.z!=null?`目前:${esc(SEA(LZ.z).name)}${LZ.moved!=null?`(${esc(SEA(LZ.moved).name)}危險,已改道)`:LZ.danger?'(危險,附近沒有安全海域)':''}`:''}</div></span>
-    <select data-rally="1" style="background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><option value=""${cur==null?' selected':''}>母港${N.homeZone!=null?'('+esc(SEA(N.homeZone).name)+')':''}</option>${Ls.map(z=>{const c=seaControl(N.tag,z);return `<option value="${z}"${cur===z?' selected':''}>${esc(SEA(z).name)}${c.en>c.mine?'(危險)':''}</option>`}).join('')}</select></div>`}}
+    <select data-rally="1" style="background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><option value=""${cur==null?' selected':''}>母港${N.homeZone!=null?'('+esc(SEA(N.homeZone).name)+')':''}</option>${Ls.map(z=>{const c=seaControl(N.tag,z);return `<option value="${z}"${cur===z?' selected':''}>${esc(SEA(z).name)}${c.en>c.mine?'(危險)':''}</option>`}).join('')}</select></div>`+`<div class="row"><label class="grow small"><input type="checkbox" data-joinmain="1"${N.joinMain?' checked':''}> 新造的水面艦下水後,自動開往主力艦隊(戰力最大的那支)合併。航線上有較強的敵方艦隊時會先留在下水海域。潛艇不受影響。</label></div>`}}
   if(!fl.length)h+='<p class="mut">沒有艦隊。</p>';
+  /* 正在交戰而且敵方比我方強的艦隊排在最前面,標紅,方便馬上調走 */
+  const zs=z=>{let en=0,mine=0;for(const g of S.fleets){if(g.z!==z)continue;if(atWar(S.player,g.tag))en+=navStr(g);else if(g.tag===S.player||allied(S.player,g.tag))mine+=navStr(g)}return{en,mine,fight:!!(S.navB&&S.navB[z]&&S.navB[z].seen===S.day)}};
+  const lose=f=>{const q=zs(f.z);return q.fight&&q.en>q.mine};
+  {const L=fl.filter(lose);if(L.length)h+=`<div class="row" style="border-color:#a05040"><span class="grow small" style="color:#e08070">⚠ ${L.length} 支艦隊正在打不贏的海戰中(列在最前面)。點「選取」會移到它所在的海域,再右鍵點安全海域撤退。</span></div>`;
+    fl.sort((a,b)=>lose(b)-lose(a))}
   for(const f of fl){const comp=SHIP_KEYS.filter(k=>f.ships[k]).map(k=>`${SHIPS[k].n} ${f.ships[k]}`).join('、');const hp=fleetHP(f),dm=SHIP_KEYS.reduce((a,k)=>a+f.dmg[k],0);
-    h+=`<div class="row"><span class="grow"><b>${esc(SEA(f.z).name)}</b>${f.path.length?' <span class="tag">航行中</span>':''}<div class="small mut">${comp} · 戰力 ${Math.round(navStr(f))}</div></span>${bar(1-dm/Math.max(1,hp))}<button class="sm" data-act="selfleet" data-k="${f.id}">選取</button></div>`}
+    h+=`<div class="row"><span class="grow"><b>${esc(SEA(f.z).name)}</b>${f.path.length?' <span class="tag">航行中</span>':''}<div class="small mut">${comp} · 戰力 ${Math.round(navStr(f))}</div>${fleetEnemyHTML(f)}</span>${bar(1-dm/Math.max(1,hp))}<button class="sm${lose(f)?' pri':''}" data-act="selfleet" data-k="${f.id}" title="選取艦隊,地圖移到它所在的海域">選取</button></div>`}
   return h}
 function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"><input id="dipq" type="search" placeholder="搜尋國家…(輸入名稱,Enter 選第一個)" value="${esc(UI.dipQ||'')}" autocomplete="off" style="flex:1;padding:6px 8px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"></div><div id="dipres">${dipSearchHTML(UI.dipQ)}</div>`;
   const t=UI.dipSel&&alive(UI.dipSel)&&UI.dipSel!==S.player?UI.dipSel:null;
@@ -801,9 +808,12 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
 function dipMatches(q){q=(q||'').trim().toLowerCase();if(!q)return [];return Object.values(S.nations).filter(n=>n.alive&&n.tag!==S.player&&(nm(n.tag).toLowerCase().includes(q)||n.tag.toLowerCase()===q)).sort((a,b)=>b.major-a.major||b.cMil+b.cCiv-a.cMil-a.cCiv).slice(0,10)}
 function dipSearchHTML(q){if(!(q||'').trim())return '';const L=dipMatches(q);if(!L.length)return '<p class="small mut">找不到符合的國家。</p>';
   return L.map(X=>`<div class="row" data-act="dipsel" data-k="${X.tag}" style="cursor:pointer">${flagHTML(X.tag,'s')}<span class="grow">${esc(nm(X.tag))}</span>${atWar(S.player,X.tag)?'<span class="tag war">交戰中</span>':allied(S.player,X.tag)?'<span class="tag ally">盟友</span>':''}</div>`).join('')}
+// 設定生產線工廠數:加的部分受閒置軍工廠限制,不夠時加到上限並提示
+function setLineF(N,l,want){want=Math.max(0,Math.floor(want||0));if(want>l.f){const idle=availMil(N)-lineFactories(N);if(idle<=0){toast('沒有閒置的軍工廠。','warn');return}if(want-l.f>idle){toast(`閒置的軍工廠只有 ${idle} 座,先加到 ${l.f+idle}。`,'warn');want=l.f+idle}}
+  l.f=want;N.lineW=null;if(!l.f)N.lines=N.lines.filter(x=>x!==l)}
 function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;if(b.tagName==='A')e.preventDefault();const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
   switch(a){
-    case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;if(v>0&&lineFactories(N)>=availMil(N)){toast('沒有閒置的軍工廠。','warn');break}l.f=Math.max(0,l.f+v);N.lineW=null;if(!l.f)N.lines=N.lines.filter(x=>x!==l);break}
+    case'lf':{const l=N.lines.find(x=>x.eq===k);if(!l)break;setLineF(N,l,l.f+v*(e.shiftKey?5:1));break}
     case'addline':N.lineW=null;N.lines.push({eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))});break;
     case'autoline':autoLines(N);break;
     case'autoship':{const n=autoShips(N);toast(n>0?`已排入 ${n} 艘艦艇(重複建造)。`:n<0?'還沒有研究任何可建造的艦種。':'沒有閒置的造船廠。',n>0?'good':'warn');break}
@@ -1052,7 +1062,8 @@ function decisionsHTML(N){const L=decListUI(N);let h=`<h2 id="decH">決議</h2><
   const seenD=new Set();/* 同一個決議有多個對象時(例如邀請各地軍系),共同說明只在第一張卡顯示 */
   /* 對象超過 3 個的決議合併成一張卡,用下拉選單選對象 */
   const grp={};for(const x of L)if(x.D.targets&&!x.done)(grp[x.id]=grp[x.id]||[]).push(x.t);UI.decSel=UI.decSel||{};
-  for(const{id,t,D,done}of L){
+  for(const{id,t,D,done,none}of L){
+    if(none){let n0;try{n0=decName(D,'').replace(/[::]\s*$/,'')}catch(e){n0=id}h+=`<div class="row" style="align-items:flex-start;opacity:.6"><span class="grow"><b>${esc(n0)}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div><div class="small" style="color:#e8a07a">目前沒有可以選的對象:${esc(D.noT||'條件未達成。')}</div></span><button class="sm" disabled>執行(${D.cost||0})</button></div>`;continue}
     if(grp[id]&&grp[id].length>3){if(seenD.has(id))continue;seenD.add(id);const ts=grp[id];let cur=ts.includes(UI.decSel[id])?UI.decSel[id]:(ts.find(x=>decCheck(N,id,x).ok)||ts[0]);UI.decSel[id]=cur;const c=decCheck(N,id,cur);
       h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,cur))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div><div class="small">對象:<select data-decsel="${id}">${ts.map(x=>`<option value="${x}"${x===cur?' selected':''}>${esc(nm(x))}${decCheck(N,id,x).ok?'':'(不能執行)'}</option>`).join('')}</select>(共 ${ts.length} 國)</div><div class="small">效果:${esc(fxText(decFx(D,cur)))}${D.cd?` · 冷卻 ${decCdDays(N,D)} 天(每個對象分開計算)`:''}${D.once?' · 每個對象只能一次':''}</div>${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(nm(cur))}:${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${cur}" ${c.ok?'':'disabled'}>執行(${D.cost||0})</button></div>`;continue}
     const c=decCheck(N,id,t);const dTxt=seenD.has(id)?'(說明同上一張)':(D.d||'');seenD.add(id);

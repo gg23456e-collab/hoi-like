@@ -66,7 +66,9 @@ function decListUI(N){const out=[];const dd=N.decDoneD||{};for(const[id,D]of Obj
   const ts=D.targets?D.targets(N):[null];const recent=Object.keys(dd).filter(k=>(k===id||k.startsWith(id+':'))&&S.day-dd[k]<30);
   if(D.vis&&!condOK(D.vis,N)&&!recent.length)continue;const seen=new Set();
   for(const t of ts){const k=decKey(id,t);seen.add(k);if(D.once&&(N.decDone||[]).includes(k)){if(recent.includes(k))out.push({id,t,D,done:true});continue}out.push({id,t,D})}
-  for(const k of recent)if(!seen.has(k)){const t=k.includes(':')?k.slice(id.length+1):null;out.push({id,t,D,done:true})}}return out}
+  for(const k of recent)if(!seen.has(k)){const t=k.includes(':')?k.slice(id.length+1):null;out.push({id,t,D,done:true})}
+  /* 有對象的決議目前一個對象都沒有:仍顯示成灰色,寫出原因(免得以為決議不見了) */
+  if(D.targets&&!ts.length&&!seen.size&&!recent.length&&!(D.once&&(N.decDone||[]).some(k=>k.startsWith(id+':'))))out.push({id,t:null,D,none:true})}return out}
 // AI:每 10 天考慮一次
 function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!decCheck(N,id,t).ok)continue;try{if(D.ai(N,t))execDecision(N,id,t)}catch(e){console.error(e)}}}
 
