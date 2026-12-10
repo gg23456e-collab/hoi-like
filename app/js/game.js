@@ -272,13 +272,19 @@ function findPath(tag,from,to,type,safe,avoid){if(from===to)return[];const n=NL;
 function bfsHops(tag,srcs,passFn){const d=new Int16Array(NL).fill(-1);const q=[];for(const s of srcs){d[s]=0;q.push(s)}
   for(let i=0;i<q.length;i++){const x=q[i];for(const y of NB[x]){if(d[y]>=0||!passFn(y))continue;d[y]=d[x]+1;q.push(y)}}return d}
 // 海路:回傳經過的海域
-function seaRoute(from,to){const A=P[from].s,B=new Set(P[to].s);if(!A.length||!B.size)return null;
+// 丹麥海峽(斯卡格拉克海峽 ↔ 波羅的海西):海峽兩岸(哥本哈根、基爾、馬爾默)有任何一省由交戰國控制時,這個國家的艦隊與運兵船不能通過(史實:德國在海峽布雷並有空軍掩護,英國水面艦隊與運兵船進不了波羅的海)。所有國家相同
+let _strait=null;function straitInfo(){if(_strait)return _strait;const zi=n=>{const i=Z.findIndex(z=>z.name===n);return i<0?-1:i+NL};const a=zi('斯卡格拉克海峽'),b=zi('波羅的海(西)');
+  const ps=[];for(let i=0;i<NL;i++){const n=pname(i);if(n==='哥本哈根'||n==='哥本哈根以南'||n==='基爾'||n==='馬爾默')ps.push(i)}return _strait={a,b,ps}}
+function straitShut(tag){if(!tag||!S.exp)return null;const T=straitInfo();if(T.a<0||T.b<0)return null;for(const p of T.ps){const c=S.prov[p].c;if(atWar(tag,c))return {p,c}}return null}
+function seaNb(z,tag){const n=SEA(z).n;if(!tag)return n;const T=straitInfo();if(z!==T.a&&z!==T.b)return n;if(!straitShut(tag))return n;const o=z===T.a?T.b:T.a;return n.filter(y=>y!==o)}
+function straitTxt(tag){const x=straitShut(tag);return x?`丹麥海峽的${pname(x.p)}由交戰國${nm(x.c)}控制,艦隊和運兵船無法進出波羅的海。`:''}
+function seaRoute(from,to,tag){const A=P[from].s,B=new Set(P[to].s);if(!A.length||!B.size)return null;
   const prev=new Map();const q=[];for(const z of A){prev.set(z,-1);q.push(z)}
   for(let i=0;i<q.length;i++){const z=q[i];if(B.has(z)){const r=[];for(let x=z;x!==-1;x=prev.get(x))r.push(x);return r.reverse()}
-    for(const y of SEA(z).n)if(!prev.has(y)){prev.set(y,z);q.push(y)}}return null}
+    for(const y of seaNb(z,tag))if(!prev.has(y)){prev.set(y,z);q.push(y)}}return null}
 // 每個海域到目標省份沿岸海域的距離(格數;0 = 目標沿岸海域本身)
-function seaDistTo(to){const d=new Map();const q=[];for(const z of P[to].s){d.set(z,0);q.push(z)}
-  for(let i=0;i<q.length;i++){const z=q[i],v=d.get(z);for(const y of SEA(z).n)if(!d.has(y)){d.set(y,v+1);q.push(y)}}return d}
+function seaDistTo(to,tag){const d=new Map();const q=[];for(const z of P[to].s){d.set(z,0);q.push(z)}
+  for(let i=0;i<q.length;i++){const z=q[i],v=d.get(z);for(const y of seaNb(z,tag))if(!d.has(y)){d.set(y,v+1);q.push(y)}}return d}
 function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow;return s*m.nav*p2MedNav(f)}
 function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow;return s*m.nav*p2MedNav(f)}
 function seaControl(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const s=surfStr(f)*w;if(allied(tag,f.tag))mine+=s;else if(atWar(tag,f.tag))en+=s}return{mine,en}}
@@ -308,7 +314,7 @@ function orderSea(u,dest){
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
-  const route=seaRoute(u.p,dest);if(!route)return '找不到可行的海路。';
+  const route=seaRoute(u.p,dest,u.tag);if(!route)return '找不到可行的海路。'+(seaRoute(u.p,dest)?straitTxt(u.tag):'');
   const inv=atWar(u.tag,S.prov[dest].c);
   if(inv){const last=route[route.length-1];const sc=seaControl(u.tag,last);if(sc.mine<=0||sc.mine<sc.en)return `登陸需要在${SEA(last).name}握有制海權(派艦隊過去)。`}
   let danger=false;if(convoyOld()){for(const z of route){const sc=seaControl(u.tag,z);if(sc.en>sc.mine)danger=true}}else danger=routeThreat(u.tag,route)>0;
@@ -408,7 +414,7 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const w=(WIDTH[PT[p]]||8)*13;
     const r=widthPow(E,p,true,w*1.5)/Math.max(1,widthPow(D,p,false,w));
     const risky=(en.length/land.length>=.6&&r>=1.2)||(esc.length<=1&&r>=1&&en.length>=2);if(!risky)continue;
-    N._pk[p]=S.day;const msg=`${pname(p)}的 ${n} 個師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`;
+    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const msg=`${pname(p)}的 ${n} 個${nm(tag)}師${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;下面的倍數是連盟軍一起算)`:''}有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`;
     log(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
 // 停著的艦隊:同一海域或相鄰海域有比它強 1.5 倍以上的敵方艦隊時提醒(同一支艦隊 20 天內只提醒一次),並建議最近的安全海域
 function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.length)return;
@@ -443,13 +449,13 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
     const O2=retakeOdds(tag,b,us,{near:true});if(O2.nNear&&ap<=O2.dp*1.2){N._rtN=N._rtN||{};if(!(N._rtN['n'+b]>S.day)){N._rtN['n'+b]=S.day+60;log(`自動收復本土:${pname(b)}${D.length?`守軍 ${D.length} 師`:'目前沒有守軍'},但旁邊有敵軍 ${O2.nNear} 師可以增援,算進去勝算只有 ${(ap/Math.max(.1,O2.dp)).toFixed(1)},沒有派兵。`,'','mil')}continue}
     // 前線上的師:只派排得進戰場寬度的部分,其餘原地守住前線
     const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap)continue;go.push(u);w+=uw}
-    nb++;if(D.length&&typeof predNote==='function')predNote(tag,b,ap/Math.max(.1,dp));for(const u of go){u.path=[b];u.rd=null;resp.add(u)}
-    {const R=RT[b]=RT[b]||{f:0};R.on=S.day;R.r=D.length?ap/Math.max(.1,dp):null}
+    nb++;/* 預估寫算進旁邊增援的勝算(實際開打後增援很快就到,只算省內守軍會固定高估) */const rAll=ap/Math.max(.1,O2.dp);if(D.length&&typeof predNote==='function')predNote(tag,b,rAll);for(const u of go){u.path=[b];u.rd=null;resp.add(u)}
+    {const R=RT[b]=RT[b]||{f:0};R.on=S.day;R.r=D.length?rAll:null}
     const fromA={};for(const u of go){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
-    log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'}${O2.nNear?`;旁邊敵軍 ${O2.nNear} 師增援時約 ${(ap/Math.max(.1,O2.dp)).toFixed(1)}`:''}${RT[b].f?`;第 ${RT[b].f+1} 次嘗試`:''};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}
+    log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length||O2.nNear?rAll.toFixed(1):'無守軍'}${O2.nNear?`,已算進旁邊可以增援的敵軍 ${O2.nNear} 師;只算省內守軍是 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'}`:''}${RT[b].f?`;第 ${RT[b].f+1} 次嘗試`:''};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}
   /* 提示只寫最優先的一處,而且全部合計每 20 天最多一則(避免每個被佔省份各跳一則) */N._rtN=N._rtN||{};const once=(b,msg)=>{if(!(N._rtN.all>S.day)&&!(N._rtN[b]>S.day)){N._rtN.all=S.day+30;N._rtN[b]=S.day+180;log(msg,'warn')}};
   for(const b of (resp.none||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}附近沒有可調動的部隊(只從預備隊、未編組的師與沒有指派前線的集團軍調兵;前線的師不會被抽走),請自行決定是否調兵。`);
-  for(const[b,r]of (resp.weak||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}的敵軍太強(約需目前可調兵力的 ${r.toFixed(1)} 倍),沒有派兵。`);
+  for(const[b,r,x]of (resp.weak||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}的敵軍太強(約需目前可調兵力的 ${r.toFixed(1)} 倍),沒有派兵。${x?`算法:守軍 ${x.nD} 師${x.nNear?`,加上旁邊可以增援的 ${x.nNear} 師`:''};我方可調 ${x.n} 師(只算預備隊、未編組的師與沒有指派前線的集團軍;有進攻目標、手動指揮、駐守的師不算)。自己選部隊右鍵預估時,只算省內守軍、而且用你選的所有部隊,所以數字會不一樣。`:''}`);
   const sent=[...resp].filter(u=>!before.get(u)&&u.path.length&&friendly(tag,u.path[u.path.length-1]));
   if(sent.length){const b=sent[0]._rtB;const fromA={};for(const u of sent){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:調 ${sent.length} 個師到${b!=null?pname(b):'失地'}旁集結,到齊後一起進攻(${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}}
@@ -740,7 +746,7 @@ function fleetSafePath(f,z){const bad=y=>y!==z&&fleetDanger(f,[y]).length>0;cons
   for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of SEA(x).n)if(!prev.has(y)&&y>=NL&&!bad(y)){prev.set(y,x);q.push(y)}}
   if(!prev.has(z))return null;const r=[];for(let x=z;x!==f.z;x=prev.get(x))r.push(x);return r.reverse()}
 function orderFleet(f,z){if(f.z===z){f.path=[];return true}const prev=new Map([[f.z,-1]]);const q=[f.z];
-  for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of SEA(x).n)if(!prev.has(y)){prev.set(y,x);q.push(y)}}
+  for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of seaNb(x,f.tag))if(!prev.has(y)){prev.set(y,x);q.push(y)}}
   if(!prev.has(z))return false;const r=[];for(let x=z;x!==f.z;x=prev.get(x))r.push(x);f.path=r.reverse();f.prog=0;return true}
 
 // ---------- 外交 ----------

@@ -264,7 +264,7 @@ function leftClick(x,y,shift){
 function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);
   if(UI.planArmy!=null&&!UI.units.length&&!UI.fleet&&(r<0||r>=NL)){toast('正在選擇進攻目標:請右鍵點交戰國控制的陸地省份,或按 Esc 取消。','warn');return}if(r<0){if(UI.units.length||UI.fleet)toast('這裡無法前往:請右鍵點在省份(或海域)範圍內。','warn');return}
   if(r>=NL&&UI.units.length&&!UI.fleet&&!UI.para){toast('陸軍不能直接開進海域:請右鍵點目標沿海省份,會自動安排海運或登陸。','warn');return}
-  if(UI.fleet){let z=r>=NL?r:P[r].s[0];if(z==null){toast('那裡不靠海。','warn');return}if(!orderFleet(UI.fleet,z))toast('艦隊無法抵達該海域。','warn');else if(!keep){UI.fleet=null;renderSel()}UI.dirty=true;return}
+  if(UI.fleet){let z=r>=NL?r:P[r].s[0];if(z==null){toast('那裡不靠海。','warn');return}if(!orderFleet(UI.fleet,z))toast('艦隊無法抵達該海域。'+straitTxt(UI.fleet.tag),'warn');else if(!keep){UI.fleet=null;renderSel()}UI.dirty=true;return}
   if(UI.planArmy!=null&&r<NL){const N=N_(S.player);const A=(N.armies||[]).find(a=>a.id===UI.planArmy);if(!A){UI.planArmy=null;planHint();return}
     if(A){if(!atWar(S.player,S.prov[r].c)){toast('進攻目標必須是交戰國控制的省份。請再右鍵點一次,或按 Esc 取消。','warn');return}if(A.front&&A.front.tgt&&S.prov[r].c!==A.front.tgt){toast(`${pname(r)}由${nm(S.prov[r].c)}控制,但${A.n}的前線是對${nm(A.front.tgt)},只會進攻${nm(A.front.tgt)}的省份。請右鍵點${nm(A.front.tgt)}控制的省份,或先改指派前線(Esc 取消)。`,'warn');return}UI.planArmy=null;planHint();A.obj=r;A._fail={};A._give={};if(!A.front)A.front={tgt:S.prov[r].c};toast(`${A.n}的進攻目標:${pname(r)}`,'good');if(armyOverseas(N,A))toast(OVERSEAS_TXT,'warn');renderPane(true);UI.dirty=true}return}
   if(UI.para&&UI.units.length&&r<NL){UI.para=false;let ok=0,err='';for(const u of UI.units){const e=orderPara(u,r);if(e===true)ok++;else err=e}if(ok){toast(`${ok} 個師團開始空降${pname(r)}。`,'good');if(!keep)UI.units=[]}else toast(err,'warn');UI.dirty=true;renderSel();return}
@@ -273,7 +273,7 @@ function rightClick(x,y,keep){if(!UI.started)return;const r=regionAt(x,y);
 function markManual(us){const N=N_(S.player);for(const u of us){if(u.tag!==S.player||u.army==null||!u.path.length&&u.att==null)continue;const A=(N.armies||[]).find(a=>a.id===u.army);if(!A)continue;u.man=true;u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;{const d=u.att!=null?u.att:u.path[u.path.length-1];u.manAtk=d!=null&&d<NL&&atWar(S.player,S.prov[d].c)?d:null/* 手動進攻:打完自動交還 */}}}
 // 下令成功的回饋:提示訊息 + 目標省份閃爍標記
 function orderFeedback(us,r,res){if(!res.ok)return;
-  if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||allied(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c)toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師(超出時全省部隊的組織度恢復變慢)。`,'warn')}
+  if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||allied(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c){let na=0;for(const u of S.units){if(u.sea||u.tag===S.player||!allied(S.player,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)na++}toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師${na?`(其中盟軍 ${na} 師,我們調不動)`:''}(超出時全省部隊的組織度恢復變慢)。`,'warn')}}
   const sea=us.filter(u=>u.sea&&u.sea.dst===r),land=res.ok-sea.length,enemy=atWar(S.player,S.prov[r].c);
   const wr=[];
   let m=`${res.ok} 個師團${enemy?'進攻':'前往'}${pname(r)}`;
@@ -295,7 +295,7 @@ function orderFeedback(us,r,res){if(!res.ok)return;
     for(const[q,g]of[...mid].slice(0,2).reverse()){const nD=(S.at[q]||[]).filter(d=>!d.sea&&atWar(S.player,d.tag)).length;const v=S.exp?attackPreview(S.player,g,q):null;
       wr.unshift(`途中會先打仗:${g.length} 個師的路線要先經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師),會在那裡先開打${v?`,那一仗的預估戰力比 ${v.r.toFixed(2)}${v.r<.9?'(偏低)':''}`:''}。上面的預估只算${pname(r)}。可以先打下${pname(q)},或把部隊移到港口改走海路。`)}
     if(mid.size>2)wr.splice(Math.min(2,wr.length),0,`另有 ${mid.size-2} 處途中省份也要先打。`)}
-  let pv=null;if(enemy&&S.exp){pv=attackPreview(S.player,us.filter(u=>!u.sea),r);if(pv){m+=`。預估戰力比 ${pv.r.toFixed(2)},可上場 ${pv.nA} / ${pv.nAll} 師`;predNote(S.player,r,pv.r)}}
+  let pv=null;if(enemy&&S.exp){pv=attackPreview(S.player,us.filter(u=>!u.sea),r);if(pv){m+=`。預估戰力比 ${pv.r.toFixed(2)}${pv.r2!=null?`(只算省內守軍;旁邊 ${pv.reinf} 師敵軍增援時約 ${pv.r2.toFixed(2)})`:''},可上場 ${pv.nA} / ${pv.nAll} 師`;predNote(S.player,r,pv.r)}}
   if(pv&&pv.r<.6)wr.unshift(`勝算偏低:${previewTxt(pv).split('\n').slice(1).join(';')}`);toast(m+'。',pv&&pv.r<.6?'warn':'good');if(wr.length)toast(wr.join('\n'),'warn');attackTip().hidden=true;UI.ping={p:r,t:performance.now(),enemy}}
 function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)/1400;if(a>=1){UI.ping=null;return}
   const[x,y]=toS(P[g.p].x,P[g.p].y);ctx.strokeStyle=g.enemy?`rgba(235,90,60,${1-a})`:`rgba(255,241,194,${1-a})`;ctx.lineWidth=3;
@@ -406,7 +406,7 @@ function todoItems(N){const L=[];
   {const b=(S.blk||[]).filter(x=>S.day-x.d<=20&&atWar(S.player,S.prov[x.E].c));UI.blkList=b.map(x=>x.E);if(b.length)L.unshift(['blk',b.length===1?`${b[0].n} 個師前往${pname(b[0].dst)}的移動在${pname(b[0].E)}受阻、已取消(點擊查看)`:`${b.length} 道移動命令途中受阻、已取消(點擊查看)`])}
   {const e=emptyWon(N);UI.emptyList=e;if(e.length)L.unshift(['empty',`${e.length===1?pname(e[0]):e.length+' 個省份'}的守軍已被擊退,目前沒有敵軍,派兵進入就能佔領(點擊查看)`])}
   {const r=rearLost(N);UI.rearList=r;if(r.length)L.unshift(['rear',`後方 ${r.length} 個省份被敵軍佔領${r.length===1?':'+pname(r[0]):''}(敵軍滲透或空降,點擊查看)`])}
-  const g=unguarded(N);UI.garList=g;if(g.length)L.unshift(['gar',`${g.length} 座重要城市沒有守軍${g.length===1?':'+pname(g[0]):''}`]);
+  const g=unguarded(N);UI.garList=g;if(g.length)L.unshift(['gar',`${g.length} 處重要城市或要塞沒有守軍(只剩殘兵也算)${g.length===1?':'+pname(g[0]):''}`]);
   {const w=weakGarrison(N);UI.weakList=w.map(x=>x.p);if(w.length)L.splice(g.length?1:0,0,['weak',`${w.length} 座重要城市守軍不足:${w.slice(0,2).map(x=>pname(x.p)+'('+x.why+')').join('、')}${w.length>2?' 等':''}`])}
   return L}
 // 打贏但尚未佔領:最近 15 天內我方(或盟軍)打退守軍的省份,現在仍由敵方控制、裡面沒有敵軍,而且我方有師團在相鄰省份
@@ -427,13 +427,14 @@ function rearLost(N){if(!S.exp||!N.war.length)return[];const tag=N.tag,seen=new 
     while(st.length&&!big){const x=st.pop();for(const q of NB[x]){if(q>=NL||seen.has(q)||!en(q))continue;seen.add(q);comp.push(q);st.push(q);if(comp.length>3){big=true;break}}}
     if(!big)for(const q of comp)if(S.prov[q].o===tag)out.push(q)}
   return out.sort((a,b)=>PV[b]-PV[a])}
-// 戰時沒有守軍的重要城市:緊鄰敵軍控制區的城市(勝利點 3 以上或首都),或敵方有艦隊時的沿海大城(勝利點 8 以上)
+// 戰時沒有守軍的重要城市:緊鄰敵軍控制區的城市(勝利點 3 以上、首都或 2 級以上要塞),或敵方有艦隊時的沿海大城(勝利點 8 以上)
 function unguarded(N){if(!N.war.length)return[];const tag=N.tag;
   // 敵方艦隊開得到的海域(例如裏海沿岸的巴庫,敵方艦隊開不進去,就不算沿海威脅)
   const rz=new Set();{const q=[];for(const f of S.fleets)if(atWar(tag,f.tag)&&!rz.has(f.z)){rz.add(f.z);q.push(f.z)}for(let k=0;k<q.length;k++)for(const y of SEA(q[k]).n||[])if(!rz.has(y)){rz.add(y);q.push(y)}}
   const navy=rz.size>0;const out=[];
-  for(let i=0;i<NL;i++){if(S.prov[i].c!==tag)continue;const cap=i===N.capital;if(PV[i]<3&&!cap)continue;
-    if((S.at[i]||[]).some(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))))continue;
+  for(let i=0;i<NL;i++){if(S.prov[i].c!==tag)continue;const cap=i===N.capital;if(PV[i]<3&&!cap&&!((S.prov[i].fort||0)>=2))continue;/* 2 級以上要塞的省份也算重要:丟了要塞線就難收回 */
+    /* 有效守軍:兵力 30% 以上而且組織度 20% 以上;只剩殘兵(例如兵力、組織度都是 0 的盟軍師)時照樣列為沒有守軍 */
+    if((S.at[i]||[]).some(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))&&u.str>=.3&&u.org>=.2))continue;
     const front=NB[i].some(q=>q<NL&&atWar(tag,S.prov[q].c));const coast=navy&&P[i].s.some(z=>rz.has(z))&&(PV[i]>=8||cap);
     if(front||coast)out.push(i)}
   return out.sort((a,b)=>PV[b]-PV[a])}

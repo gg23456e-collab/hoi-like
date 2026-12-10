@@ -146,7 +146,8 @@ function attackPreview(tag,us,E){const land=us.filter(u=>!u.sea&&u.tag===tag);if
   // 附近可能來增援的敵軍(敵方控制、和目標相鄰的省份裡的師)
   let reinf=0;for(const q of NB[E])if(q<NL&&atWar(tag,S.prov[q].c))for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag))reinf++;
   const T=TERRAIN[PT[E]]||{};const entr=D.reduce((a,d)=>a+(d.entr||0),0)/D.length;
-  return {r:ap/Math.max(.1,dp),nA:pa.length,nAll:A.length,nD:pd.length,nDall:D.length,fort:S.prov[E].fort||0,near,far:land.length-near,dirs,ex:ex.length,rNow,reinf,tn:T.n,tdef:T.def||1,tarm:T.arm||1,entr}}
+  /* 和自動收復同一套算法,算進旁邊可以增援的敵軍(只補到戰場寬度)的戰力比 */let r2=null;if(reinf&&typeof retakeOdds==='function'){const o0=retakeOdds(tag,E,A),o1=retakeOdds(tag,E,A,{near:true});if(o1.dp>0)r2=ap/Math.max(.1,dp)*o0.dp/o1.dp}
+  return {r:ap/Math.max(.1,dp),r2,nA:pa.length,nAll:A.length,nD:pd.length,nDall:D.length,fort:S.prov[E].fort||0,near,far:land.length-near,dirs,ex:ex.length,rNow,reinf,tn:T.n,tdef:T.def||1,tarm:T.arm||1,entr}}
 function previewTxt(v){if(!v)return '';const r=v.r;const verdict=r>=1.5?'有利':r>=1?'略有利':r>=.6?'不利':r>=.35?'很可能失敗':'幾乎不可能成功';
   const L=[`預估戰力比 ${r.toFixed(2)}(${verdict})`];
   L.push(`可上場 ${v.nA} / ${v.nAll} 師${v.nAll>v.nA?'(超出戰場寬度的師團當預備,不會一起上場)':''};守軍 ${v.nDall} 師${v.nDall>v.nD?`(上場 ${v.nD})`:''}`);
@@ -158,7 +159,7 @@ function previewTxt(v){if(!v)return '';const r=v.r;const verdict=r>=1.5?'有利'
   if(v.tdef!==1||v.tarm!==1)L.push(`地形:${v.tn}${v.tdef!==1?`,守方防禦 ×${v.tdef}`:''}${v.tarm!==1?`,裝甲攻擊 ×${v.tarm}`:''}(已算進戰力比)`);
   if(v.entr>.2)L.push(`守軍已構築工事,防禦約 +${Math.round(v.entr*25)}%(已算進戰力比)`);
   if(v.nDall>v.nD)L.push(`守方有 ${v.nDall-v.nD} 師預備隊,會輪替上場`);
-  if(v.reinf)L.push(`附近還有 ${v.reinf} 個敵軍師,開打後可能增援(未算進戰力比)`);
+  if(v.reinf)L.push(`附近還有 ${v.reinf} 個敵軍師,開打後可能增援(未算進上面的戰力比${v.r2!=null?`;算進去約 ${v.r2.toFixed(2)}${v.r2<1?',偏低':''}`:''})`);
   if(r<.6)L.push('建議:集中更多部隊、從多個方向進攻,或先取得制空權');
   return L.join('\n')}
 function widthPow(us,e,att,cap){const l=us.map(u=>[u,unitPow(u,e,att)]).sort((x,y)=>y[1]-x[1]);let w=0,s=0;for(const[u,v]of l){const uw=UT(u).w;if(w&&w+uw>cap)continue;w+=uw;s+=v}return s}

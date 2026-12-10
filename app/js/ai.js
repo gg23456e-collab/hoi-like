@@ -327,7 +327,7 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
     const resp=new Set();resp.none=[];resp.weak=[];let rb=0;const max=opt.max||1;
     for(const b of breach){if(rb>=max)break;if(stopped(b))continue;
       // 防守戰力和實際戰鬥一樣算:戰場寬度、地形、要塞、空優,加上正在開進的敵軍;攻方寬度看夾擊方向數
-      const ds=retakeOdds(tag,b,[],{near:true}).dp;const need=ds*1.3+.5;/* 旁邊省份可以增援的敵軍也算進去(只補到戰場寬度) */
+      const O0=retakeOdds(tag,b,[],{near:true}),ds=O0.dp;const need=ds*1.3+.5;/* 旁邊省份可以增援的敵軍也算進去(只補到戰場寬度) */
       const pw=us=>retakeOdds(tag,b,us).ap;
       // 已經在旁邊或正在前往的我方部隊(避免每隔幾天又補派一批)
       const act=u=>u._rtB===b&&S.day-(u._rtD||0)<40;
@@ -344,7 +344,7 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
       if(!cand.length){resp.none.push(b);continue}
       // 兵力足夠才派:由近到遠挑到夠為止;全部加起來還不夠就不派(不再零星送兵)
       const pick=[];for(const u of cand){pick.push(u);if(pw(near.concat(pick))>need)break}
-      if(!(pw(near.concat(pick))>need)){resp.weak.push([b,need/Math.max(1,pw(near.concat(pick)))]);continue}
+      if(!(pw(near.concat(pick))>need)){resp.weak.push([b,need/Math.max(1,pw(near.concat(pick))),{n:near.length+pick.length,nD:O0.nD,nNear:O0.nNear}]);continue}
       // 玩家集結點:失地旁所有己方省份,每省不超過補給上限(同陣營已在或正前往的師都算),滿了就換一省;全滿就原地等
       let slots=null;if(opt.stage){slots=NB[b].filter(x=>x<NL&&friendly(tag,x)).map(x=>{let k=0;for(const v of S.at[x]||[])if(!v.sea&&(v.tag===tag||allied(tag,v.tag)))k++;for(const v of mine)if(v.path.length&&v.path[v.path.length-1]===x)k++;return{x,k,cap:provCap(x)}})}
       let n=0;for(const u of pick){let path;
@@ -422,9 +422,9 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
       const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
       if(z==null){if(!needSea||val>needSea.val)needSea={t,val};continue}
       // 航線從離目標最近的可用部隊算起
-      const dz=seaDistTo(t);const near=[];for(const u of src){let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
+      const dz=seaDistTo(t,tag);const near=[];for(const u of src){let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
       if(near.length<3){if(!needNear||val>needNear.val)needNear={t,val,dz};continue}
-      near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t);if(!rt||rt.length>lim)continue;
+      near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t,tag);if(!rt||rt.length>lim)continue;
       if(!invOff){if(convoyOld()){if(rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue}
         else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||val>blocked.val)blocked={z:bz,val};continue}}}
       if(!best||val>best.val)best={t,ds,val,us:near.map(x=>x[0]),from:near[0][0].p,rt,x}}}
@@ -456,8 +456,8 @@ function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N.
     for(const t of coast){const ds=enemyPowerAt(tag,t);const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
       if(z==null)continue;
       // 航線從離目標最近的可用部隊算起(原本用清單第一支,可能在另一個大洋,例如美國東岸的師去算對日本的航線)
-      const dz=seaDistTo(t);const near=[];for(const u of src){let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
-      if(near.length<3)continue;near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t);
+      const dz=seaDistTo(t,tag);const near=[];for(const u of src){let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
+      if(near.length<3)continue;near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t,tag);
       // 測試版:航線最多 6 個海域(原本 9,可以繞過半個非洲登陸開普敦);沿途每個海域敵方艦隊都不能比我方強(原本只看登陸海域)
       if(!rt||rt.length>lim)continue;
       // 新規則:敵方比護航強 1.5 倍以內的航線可以接受(運輸途中損失 25~37%,和玩家同一套規則);被擋下時記住航線上最危險的海域,之後派主力艦隊去清場
