@@ -26,7 +26,7 @@ function colonyWant(N){const tag=N.tag;if(N._cw&&S.day-N._cw.d<30)return N._cw.l
 function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag===tag);
   for(const u of all)if(u.hg!=null&&want.some(w=>w[0]===u.hg)&&u.p!==u.hg&&!u.sea&&!u.path.length&&u.att==null)u.hg=null;/* 卡住到不了的守軍釋放,重新派 */
   for(const[p,n]of want){let have=all.filter(u=>u.hg===p).length;
-    while(have<n){const free=all.filter(u=>u.hg==null&&u.att==null&&!u.sea&&!hostileAdj(tag,u.p)&&u.army==null).sort((a,b)=>km(a.p,p)-km(b.p,p));let ok=false;
+    while(have<n){const free=all.filter(u=>u.hg==null&&u.att==null&&!u.sea&&!u.path.length&&!hostileAdj(tag,u.p)&&!(u._stg>S.day))/* 電腦的部隊不靠集團軍調度:不在前線、沒在移動、沒在集結登陸的都可以派 */.sort((a,b)=>km(a.p,p)-km(b.p,p));let ok=false;
       for(const c of free.slice(0,12)){if(c.p===p){c.hg=p;c.path=[];ok=true;break}const path=findPath(tag,c.p,p,c.type,true);if(path&&path.length){c.hg=p;c.path=path;ok=true;break}
         if(P[c.p].s.length&&orderSea(c,p)===true){c.hg=p;ok=true;break}}
       if(!ok)break;have++}}}
@@ -58,7 +58,9 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
       for(const i of list)want.push([i,n[i]])}}
-  const cw2=cw.filter(w=>!want.some(x=>x[0]===w[0]));
+  // 殖民地守軍跟本土清單重複時,取較多的數量,統一用可以走海路的 guardAssign 派
+  const cwm=new Map(cw.map(w=>[w[0],w[1]]));for(const x of want)if(cwm.has(x[0]))cwm.set(x[0],Math.max(cwm.get(x[0]),x[1]));
+  for(let k=want.length-1;k>=0;k--)if(cwm.has(want[k][0]))want.splice(k,1);const cw2=[...cwm];
   const wantSet=new Set([...want,...cw2].map(w=>w[0]));for(const u of us)if(u.hg!=null&&!wantSet.has(u.hg))u.hg=null;
   // 每城多出來的守軍釋放
   for(const[p,n]of want){const h=us.filter(u=>u.hg===p);for(let k=n;k<h.length;k++)h[k].hg=null}
