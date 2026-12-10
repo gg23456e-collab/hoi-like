@@ -92,7 +92,9 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
   // 測試版:每省不超過補給上限(扣掉其他集團軍與盟軍已在或正前往該省的師),多出來的分到其他省份
   if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
-    const cp=p=>Math.max(0,provCap(p)-oth[p]);for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
+    /* 和電腦相同的規則:只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度,完全被包圍的不再送兵 */
+    const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
+    const cp=p=>{const n=fnb(p);return Math.max(0,Math.min(provCap(p)-oth[p],n===0?0:n===1?keepN(p):1e9))};for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
   let moved=0;const Fs=new Set(F);
   // 已在前線上的師:原地多出 1 師以上、目的地缺 1 師以上才調動,且調動後 10 天內不再調(不在前線上的師照常補位)
   for(const u of us){if(u.man||!idle(u)||moved>12)continue;const on=Fs.has(u.p);if(on&&(have[u.p]<=want[u.p]+1||(u.reT!=null&&S.day-u.reT<10)))continue;

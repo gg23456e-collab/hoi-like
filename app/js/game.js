@@ -427,8 +427,10 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const w=(WIDTH[PT[p]]||8)*13;
     const r=widthPow(E,p,true,w*1.5)/Math.max(1,widthPow(D,p,false,w));
     const risky=(en.length/land.length>=.6&&r>=1.2)||(esc.length<=1&&r>=1&&en.length>=2);if(!risky)continue;
-    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const msg=`${pname(p)}的 ${n} 個${nm(tag)}師${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;下面的倍數是連盟軍一起算)`:''}有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`;
-    log(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
+    /* 最近 30 天在這一省守住過(攻方失敗):寫進警告,只記紀錄不暫停 */
+    const held=(S.btLog||[]).filter(b=>b.E===p&&!b.won&&(b.dt===tag||allied(tag,b.dt))&&S.day-b.d1<=30).pop();
+    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const msg=`${pname(p)}的 ${n} 個${nm(tag)}師${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;下面的倍數是連盟軍一起算)`:''}有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');
+    log(msg,held?'warn':'bad');if(!held&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
 // 美軍第一次在歐洲登陸或抵達(英國本土也算)時,通知同陣營的玩家一次:參戰後先看到的多半是太平洋的戰報,歐洲的玩家要等很久才知道美軍來了
 function usaEuropeNews(pl){if(!S.exp||S._usEu||pl==='USA'||!alive('USA')||!atWar('USA','GER')||!allied(pl,'USA'))return;
   const at={};for(const u of S.units){if(u.tag!=='USA'||u.sea)continue;const p=u.p;if(p>=NL||P[p].lon<-12||P[p].lon>45||P[p].lat<34)continue;at[p]=(at[p]||0)+1}

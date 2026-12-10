@@ -315,7 +315,7 @@ function rtTrack(N){const tag=N.tag,me=tag===S.player;N._rt=N._rt||{};const RT=N
   // 每一省的自動收復紀錄:進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回來(進攻失敗或得而復失)就暫停這一省 180 天
   for(const k of Object.keys(RT)){const b=+k,R=RT[k];const lost=!friendly(tag,b)&&atWar(tag,S.prov[b].c);
     if(S.prov[b].o!==tag){delete RT[k];continue}
-    const fail=why=>{R.f=(R.f||0)+1;R.lastF=S.day;if(R.f>=3){R.give=S.day;if(!me)return;const m=`自動收復本土:已經連續 ${R.f} 次收不回${pname(b)}(${why}),暫停自動收復這一省 180 天。附近敵軍多時,可以多路同時進攻分散敵方的預備隊、加強這一帶的制空權,或自己設定進攻目標。`;log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,b)}};
+    const fail=why=>{R.f=(R.f||0)+1;R.lastF=S.day;/* 人力幾乎用完(補不回損失)時,失敗 1 次就停 */const dry=(N.mp||0)<10;if(R.f>=(dry?1:3)){R.give=S.day;if(!me)return;const m=`自動收復本土:${dry?`人力幾乎用完(剩 ${Math.floor(N.mp||0)}k,補不回損失),這次`:`已經連續 ${R.f} 次`}收不回${pname(b)}(${why}),暫停自動收復這一省 180 天。附近敵軍多時,可以多路同時進攻分散敵方的預備隊、加強這一帶的制空權,或自己設定進攻目標。`;log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,b)}};
     if(R.on!=null){if(!lost){R.on=null;R.won=S.day}
       else if(!S.units.some(u=>u.tag===tag&&(u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))){R.on=null;if(me)log(`自動收復本土:${pname(b)}的進攻沒有成功${R.r!=null?`(下令時勝算 ${R.r.toFixed(1)})`:''}。`,'','mil');fail('進攻失敗')}}
     else if(R.won!=null&&lost){if(me)log(`${pname(b)}得而復失(收復後 ${S.day-R.won} 天又被奪回)。`,'warn','mil');R.won=null;fail('收復後又被奪回')}

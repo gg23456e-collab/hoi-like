@@ -668,7 +668,9 @@ function autoDefense(N){organize(N);const tag=N.tag;
   // 附庸國與宗主國合併計算(例如滿洲國 + 日本):兵力一起算,態度看宗主國
   const head=t=>{const o=OVERLORD[t];return o&&alive(o)&&!allied(tag,o)?o:t};
   const bloc=t=>{const h=head(t);return new Set([t,h,...Object.keys(OVERLORD).filter(k=>OVERLORD[k]===h&&alive(k))])};
-  const near=(t,set)=>{const L=[...set],B=bloc(t);let n=0;for(const u of S.units){if(!B.has(u.tag)||u.sea)continue;for(const b of L)if(km(u.p,b)<600){n++;break}}return n};
+  /* 對方正和別國(不是我國或盟友)交戰、部隊就在那條戰線上的不算威脅(例如西班牙內戰的國民軍) */
+  const busy=u=>{const W=N_(u.tag).war;if(!W.length||atWar(tag,u.tag))return false;return NB[u.p].some(q=>q<NL&&W.includes(S.prov[q].c)&&S.prov[q].c!==tag&&!allied(tag,S.prov[q].c))};
+  const near=(t,set)=>{const L=[...set],B=bloc(t);let n=0;for(const u of S.units){if(!B.has(u.tag)||u.sea||busy(u))continue;for(const b of L)if(km(u.p,b)<600){n++;break}}return n};
   const pref=N.defPref||{};
   let fr=Object.entries(bm).filter(([t])=>pref[t]!=='ex').map(([t,set])=>{const H=N_(head(t));const war=atWar(tag,t);let w=near(t,set)+Math.min(8,.1*S.units.filter(u=>bloc(t).has(u.tag)).length)+1;
     if(!war){const hostile=(H.just&&H.just.tgt===tag)||H.war.some(e=>allied(tag,e));w*=(H.major?1.5:1)*(H.ideo!==N.ideo?1.5:1);if(H.just&&H.just.tgt===tag)w*=3;if(H.war.some(e=>allied(tag,e)))w*=2;if(H.ideo==='dem'&&!hostile)w*=.4}
@@ -707,9 +709,20 @@ function autoDefense(N){organize(N);const tag=N.tag;
     const nmv=plan[rich.tgt].pop();const A=(N.armies||[]).find(x=>x.n===nmv&&!x.manFront);if(!A){plan[rich.tgt].push(nmv);continue}got[rich.tgt]-=armyUnits(N,A).length;pool.push(A)}
   for(const f of fr)if(!got[f.tgt])give(f);
   while(pool.length){const f=fr.slice().sort((a,b)=>got[a.tgt]/a.w-got[b.tgt]/b.w)[0];give(f)}
+  /* 集團軍大小差很多時(例如 20 師和 1 師),以整個集團軍分配會讓某條前線幾乎沒人:從超出份額最多的前線,把同一區、離得最近的師撥過去(撥到那條前線的集團軍,沒有就新建一個) */
+  const moved=[];{const W=fr.reduce((a,f)=>a+f.w,0)||1,tot=fr.reduce((a,f)=>a+got[f.tgt],0);
+    for(const f of fr){const fair=tot*f.w/W;if(fair<2||got[f.tgt]>=fair*.6)continue;
+      const rich=fr.filter(x=>x!==f&&got[x.tgt]>tot*x.w/W*1.1).sort((a,b)=>(got[b.tgt]-tot*b.w/W)-(got[a.tgt]-tot*a.w/W))[0];if(!rich)continue;
+      const RA=(N.armies||[]).filter(A=>!A.manFront&&!A.reserve&&A.front&&A.front.tgt===rich.tgt&&!!A.front.border===!!rich.border);
+      let PA=(N.armies||[]).find(A=>!A.manFront&&!A.reserve&&A.front&&A.front.tgt===f.tgt&&!!A.front.border===!!f.border);
+      const tgtP=[...bm[f.tgt]];const dF=u=>Math.min(...tgtP.map(q=>km(u.p,q)));
+      const cand=RA.flatMap(A=>armyUnits(N,A)).filter(u=>!u.sea&&!u.gar&&!u.man&&u.att==null&&tgtP.some(q=>LD[q]>=0&&LD[q]===LD[u.p])).sort((a,b)=>dF(a)-dF(b));
+      const need=Math.min(Math.ceil(fair*.8)-got[f.tgt],Math.floor(got[rich.tgt]-tot*rich.w/W));if(need<1||!cand.length)continue;
+      if(!PA){PA=newArmy(N,[]);PA.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};(plan[f.tgt]=plan[f.tgt]||[]).push(PA.n)}
+      let k=0;for(const u of cand.slice(0,need)){u.army=PA.id;u.path=[];k++}got[f.tgt]+=k;got[rich.tgt]-=k;if(k)moved.push(`${nm(rich.tgt)}方向撥 ${k} 師到${nm(f.tgt)}方向`)}}
   const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
   const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向 ${plan[f.tgt].join('、')}(${got[f.tgt]} 師)`).join(';');
-  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
+  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
 function frontOpts(N){return [...(N.war.length?[{tgt:null},...N.war.filter(alive).map(t=>({tgt:t}))]:[]),...borderNations(N).filter(t=>!atWar(N.tag,t)).map(t=>({tgt:t,border:true}))]}
 function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   if(!O.length)return '<div class="small mut" style="margin-top:4px">沒有交戰國,也沒有接壤的國家可以布防。</div>';
