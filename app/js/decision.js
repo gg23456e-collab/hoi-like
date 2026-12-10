@@ -46,7 +46,7 @@ function decFortSpots(N,ps){return ps.filter(i=>S.prov[i].c===N.tag&&(S.prov[i].
 function decQueueForts(N,ps,tag,bst,quiet){ps=decFortSpots(N,ps);for(const p of ps.slice().reverse())N.cons.unshift({b:'fort',p,prog:0,f:0,bst:bst||.5,dec:tag});
   if(!quiet&&N.tag===S.player&&ps.length)log(`已排入 ${ps.length} 項要塞工程(${ps.slice(0,6).map(pname).join('、')}${ps.length>6?'等':''}),排在建造佇列最前面,建造速度 +${Math.round((bst||.5)*100)}%。`,'good');return ps}
 // 國策的要塞:每一級各排一項工程(上限 3 級,已排的也算),建造速度 +100%(國策已經花了時間);要塞本身仍要花建造量
-function focusQueueForts(N,ps,lv,what){let n=0;for(let k=0;k<lv;k++)n+=decQueueForts(N,ps,'focus',1,true).length;
+function focusQueueForts(N,ps,lv,what){if(window.CAPT==='oldfort'){/* 測試用:國策要塞直接蓋好(舊規則) */let n=0;for(const i of ps)if(S.prov[i].c===N.tag){const a=Math.min(3,(S.prov[i].fort||0)+lv);n+=a-(S.prov[i].fort||0);S.prov[i].fort=a}return n}let n=0;for(let k=0;k<lv;k++)n+=decQueueForts(N,ps,'focus',1,true).length;
   if(N.tag===S.player)log(n?`${what||'國策'}:已排入 ${n} 項要塞工程,排在建造佇列最前面,建造速度 +100%。`:`${what||'國策'}:這些省份的要塞已經是 3 級或已在建造中。`,n?'good':'warn');return n}
 // 省份可能屬於附庸(例如滿洲國、菲律賓):由控制那一省的國家排工程
 function focusFortsAt(N,ps,lv,what){const by={};for(const i of ps){const c=S.prov[i].c;(by[c]=by[c]||[]).push(i)}let n=0;for(const c in by){const X=N_(c);if(X&&X.alive)n+=focusQueueForts(X,by[c],lv,what)}return n}
