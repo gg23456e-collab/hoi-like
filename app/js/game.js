@@ -436,8 +436,8 @@ function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.le
       const seen=new Set([f.z]);let fr=[f.z],alt=null;for(let d=0;d<6&&fr.length;d++){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);nx.push(b);if(bad(b))continue;const c=coast(b);if(c.en)continue;if(c.fr)return b;if(alt==null)alt=b}fr=nx}return alt})();
     log(`我方停在${SEA(f.z).name}的艦隊(${here.length>1?`${here.length} 支,`:''}合計戰力 ${Math.round(tot)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍),可能會被攻擊。${safe!=null?`最近比較安全的海域是${SEA(safe).name}。`:'附近沒有安全的海域。'}`,'warn','mil')}}
 function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
-  // 可用的部隊:不含駐守、手動下令、有進攻目標或固守的集團軍
-  const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!avail.length)return;
+  // 可用的部隊:不含駐守、手動下令、有進攻目標、固守或玩家手動指定前線的集團軍
+  const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold||A.manFront))});/* 玩家手動指定前線的集團軍(例如比利時邊境布防)也不動用 */if(!avail.length)return;
   // 從後方調兵只用:預備隊、不屬於集團軍的師、沒有指派前線的集團軍(有前線的集團軍由它自己的計畫調度)
   const mine=avail.filter(u=>{const A=u.army!=null&&Ar[u.army];return !A||A.reserve||!A.front});
   const RT=rtTrack(N);
