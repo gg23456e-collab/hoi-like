@@ -658,9 +658,12 @@ function autoDefense(N){organize(N);const tag=N.tag;
   // 交戰中:保留交戰國的前線;另外保留設為「優先」的邊境,以及兵力相當於交戰前線一半以上的大國邊境(例如打芬蘭時不清空德國邊境)
   if(N.war.length){const topW=Math.max(0,...fr.filter(f=>f.war).map(f=>f.w0));fr=fr.filter(f=>f.war||pref[f.tgt]==='pri'||(N_(head(f.tgt)).major&&f.w0>=topW*.5));
     /* 沒有交戰的邊境分到的兵力最多約為主要戰線的 1/3(設為優先的除外) */const topWW=Math.max(0,...fr.filter(f=>f.war).map(f=>f.w));for(const f of fr)if(!f.war&&pref[f.tgt]!=='pri')f.w=Math.min(f.w,topWW*.35)}
+  // 本土被入侵:交戰國佔著我國核心省份(首都 1500 公里內)時,那條戰線加重 3 倍,和平邊境(設為優先的除外)暫時不分配
+  {const inv={};for(let i=0;i<NL;i++)if(P[i].tag===tag&&(cap==null||km(i,cap)<1500)&&atWar(tag,S.prov[i].c)){const c=S.prov[i].c;inv[c]=(inv[c]||0)+1;const h=OVERLORD[c];if(h)inv[h]=(inv[h]||0)+1}
+    if(Object.keys(inv).length){for(const f of fr)if(f.war&&inv[f.tgt])f.w*=3;fr=fr.filter(f=>f.war||pref[f.tgt]==='pri')}}
   fr.sort((a,b)=>b.w-a.w);if(!N.war.length){const top=Math.max(0,...fr.map(x=>x.w0));fr=fr.filter(x=>x.w>=top*.25&&x.w>1).slice(0,3)}
   if(!fr.length)return{ok:false,msg:N.war.length?'沒有與交戰國陸地接壤的前線(可能需要經海路作戰),部隊維持原位。':'沒有接壤的潛在威脅,部隊維持原位。'};
-  const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null&&!A.hold);if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標或固守的不會變動)。'};
+  const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null&&!A.hold&&!A.manFront);if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標、固守,或手動指定前線的不會變動)。'};
   const ctr=A=>{const us=armyUnits(N,A).filter(u=>!u.sea);return us.length?us[0].p:N.capital};
   const dist=(A,t)=>{const p=ctr(A);let d=1e9;for(const q of bm[t]){const x=km(p,q);if(x<d)d=x}return d};
   const pool=Ar.slice();let reserve=null;
@@ -670,8 +673,9 @@ function autoDefense(N){organize(N);const tag=N.tag;
   if(pool.length>=fr.length+2&&N.capital!=null){const sz=A=>armyUnits(N,A).length;pool.sort((a,b)=>sz(a)-sz(b)||km(ctr(a),N.capital)-km(ctr(b),N.capital));
     reserve=prevR&&sz(prevR)>=4?prevR:(pool.find(A=>sz(A)>=8)||pool[pool.length-1]);pool.splice(pool.indexOf(reserve),1);reserve.front=null;reserve.reserve=true}
   const got={};for(const f of fr)got[f.tgt]=0;const plan={};
+  /* 手動指定前線的集團軍不重新分配,但它的兵力算進那個方向 */for(const A of N.armies||[])if(A.manFront&&A.front&&got[A.front.tgt]!=null){got[A.front.tgt]+=armyUnits(N,A).length;(plan[A.front.tgt]=plan[A.front.tgt]||[]).push(A.n+'(手動)')}
   const give=f=>{if(!pool.length)return;pool.sort((a,b)=>dist(a,f.tgt)-dist(b,f.tgt));const A=pool.shift();A.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};got[f.tgt]+=armyUnits(N,A).length;(plan[f.tgt]=plan[f.tgt]||[]).push(A.n)};
-  for(const f of fr)give(f);
+  for(const f of fr)if(!got[f.tgt])give(f);
   while(pool.length){const f=fr.slice().sort((a,b)=>got[a.tgt]/a.w-got[b.tgt]/b.w)[0];give(f)}
   const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
   const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向 ${plan[f.tgt].join('、')}(${got[f.tgt]} 師)`).join(';');
@@ -682,7 +686,7 @@ function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   const cur=o=>A.front&&A.front.tgt===o.tgt&&!!A.front.border===!!o.border;
   const btn=(o,i)=>`<button class="sm${cur(o)?' pri':''}" data-act="afset" data-k="${A.id}" data-i="${i}">${o.tgt?flagHTML(o.tgt,'s')+' '+esc(nm(o.tgt)):'全部交戰前線'}</button>`;
   const W=O.map((o,i)=>[o,i]).filter(([o])=>!o.border),B=O.map((o,i)=>[o,i]).filter(([o])=>o.border);
-  return `<div style="margin-top:4px;padding:6px;border:1px solid var(--line);border-radius:6px">${W.length?`<div class="small mut">作戰前線</div><div class="btns">${W.map(([o,i])=>btn(o,i)).join('')}</div>`:''}${B.length?`<div class="small mut">邊境布防(和平時期)</div><div class="btns">${B.map(([o,i])=>btn(o,i)).join('')}</div>`:''}</div>`}
+  return `<div style="margin-top:4px;padding:6px;border:1px solid var(--line);border-radius:6px">${A.manFront?`<div class="small" style="color:#9fc3e0">這個集團軍的前線是你手動指定的,持續自動防禦不會改掉。<button class="sm ghost" data-act="afauto" data-k="${A.id}">交給自動防禦</button></div>`:''}${W.length?`<div class="small mut">作戰前線</div><div class="btns">${W.map(([o,i])=>btn(o,i)).join('')}</div>`:''}${B.length?`<div class="small mut">邊境布防(和平時期)</div><div class="btns">${B.map(([o,i])=>btn(o,i)).join('')}</div>`:''}</div>`}
 // 陸地分塊(以陸路相連的省份為一塊),用來判斷進攻目標是否只能經海路到達
 let LANDC=null;
 function landComp(){if(LANDC)return LANDC;LANDC=new Int32Array(NL).fill(-1);let c=0;for(let i=0;i<NL;i++){if(LANDC[i]>=0)continue;const q=[i];LANDC[i]=c;
@@ -813,9 +817,10 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'tcancel':UI.ted=null;break;
     case'tdelt':{if(k==='inf'||k==='arm'){toast('預設範本不能刪除。','warn');break}if(tplInUse(N,k)){toast('還有部隊使用這個範本。','warn');break}delete N.tpl[k];break}
     case'afront':{UI.frontPick=UI.frontPick===+k?null:+k;break}
+    case'afauto':{const A=(N.armies||[]).find(a=>a.id===+k);UI.frontPick=null;if(!A)break;A.manFront=false;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}else toast(`${A.n}的前線改回由自動防禦分配。`,'good');break}
     case'afset':{const A=(N.armies||[]).find(a=>a.id===+k);UI.frontPick=null;if(!A)break;const o=frontOpts(N)[i];
       if(!o){A.front=null;A.obj=null;toast(`${A.n}:取消前線。`,'');break}
-      A.front={...o};let clr='';if(A.obj!=null){const c=S.prov[A.obj].c;if(o.border?true:(!atWar(S.player,c)||(o.tgt&&c!==o.tgt))){clr=`舊的進攻目標${pname(A.obj)}已清除。`;A.obj=null}}
+      A.front={...o};if(N.autoDef)A.manFront=true;/* 手動指定的前線:持續自動防禦不會改掉 */let clr='';if(A.obj!=null){const c=S.prov[A.obj].c;if(o.border?true:(!atWar(S.player,c)||(o.tgt&&c!==o.tgt))){clr=`舊的進攻目標${pname(A.obj)}已清除。`;A.obj=null}}
       toast(`${A.n}:${o.border?`沿${nm(o.tgt)}邊境布防`:o.tgt?`對${nm(o.tgt)}作戰`:'負責所有交戰前線'}。${clr}`,'good');break}
     case'aobj':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;if(!N.war.length){toast('目前沒有交戰國。','warn');break}UI.planArmy=A.id;planHint(A);break}
     case'astop':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;A.obj=null;A.front=null;A._atk=null;A._why=null;A._fail={};A._give={};A._stop={};A._stopR={};/* 卡片不再顯示舊目標 */for(const x of armyUnits(N,A)){x.path=[];x.att=null}break}

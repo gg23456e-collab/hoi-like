@@ -99,7 +99,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_navair',n:'海軍航空隊',branch:'mil',line:'air',tier:'m',x:9,y:2,reqAny:['jap_zero','jap_kido'],ai:23,d:'以陸基與艦載航空兵力打擊敵方艦隊。',fx:[['stock','nav',80],['spirit','jap_navair']]},
   // 外交與戰略
   {id:'jap_huabei',n:'華北分離工作',branch:'dip',tier:'m',x:12,y:0,ai:1.5,d:'在華北扶植親日的地方政權,擴大日本的勢力範圍。',
-    fx:[['claim','CHI'],['fn','與中國接壤的日本、滿洲國省份要塞 +1',japNorthForts],['fn','之後會觸發「盧溝橋事變」(最早 1937 年)',()=>{}]]},
+    fx:[['claim','CHI'],['fn','與中國接壤的日本、滿洲國省份要塞 +1',japNorthForts],['fn','之後會觸發「盧溝橋事變」(最早 1937 年 7 月 7 日)',()=>{}]]},
   {id:'jap_anticom',n:'防共協定',branch:'dip',tier:'s',x:10.5,y:0,avail:J_ANTI_OK,bypass:{f:()=>!!S.fired.anticomOK,t:'已與德國簽訂防共協定'},ai:6.5,d:'與德國共同對抗共產國際。',
     fx:[['event','anticom','事件:與德國簽訂防共協定(德國顧問團撤出中國)'],['decision','jap_border','解鎖決議「張鼓峰試探」(結果影響「北進」的天數)']]},
   {id:'jap_north',n:'北進',branch:'dip',tier:'l',x:10,y:1,req:['jap_anticom'],excl:['jap_south'],hist:false,d:'向西伯利亞擴張,奪取蘇聯遠東的資源。',
@@ -138,8 +138,8 @@ const jFocusDone=id=>{const J=N_('JAP');return !!(J&&J.focus&&J.focus.done.inclu
 // 日、蘇在滿洲與蒙古邊境的兵力
 function jBorderPow(tag,foes){let p=0;for(let i=0;i<NL;i++){if(!NB[i].some(x=>x<NL&&foes.has(S.prov[x].c)))continue;for(const u of S.at[i]||[])if(u.tag===tag)p+=unitPow(u,i,false)}return p}
 Object.assign(EVX,{
-  // 盧溝橋事變:日本完成「華北分離工作」;電腦約在 1937 年中動手,玩家可以提早
-  marco:{early:[1937,1,1],trig:mo=>jFocusDone('jap_huabei')&&(!N_('JAP').ai||mo>=5.5),lapse:()=>!alive('JAP')||!alive('CHI')},
+  // 盧溝橋事變:日本完成「華北分離工作」,最早 1937/7/7(史實日期);玩家和電腦相同
+  marco:{early:[1937,7,7],trig:()=>jFocusDone('jap_huabei'),lapse:()=>!alive('JAP')||!alive('CHI')},
   // 第二次上海事變:中日開戰約 40 天後(史實 1937/8/13),日本可以在上海一帶登陸,開闢第二戰場
   shanghai:{early:[1937,1,1],trig:()=>jWarDays('CHI')>=40,lapse:()=>{const p=provByCity('上海');return !alive('JAP')||!alive('CHI')||p<0||S.prov[p].c!=='CHI'||jWarDays('CHI')>365}},
   indo1:{byFocus:true,lapse:()=>!alive('JAP')||(S.evReq&&S.evReq.indo1!=null&&!alive('VIC')),run(){

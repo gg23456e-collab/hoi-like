@@ -352,7 +352,7 @@ function step(){
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&N.autoDef&&S.day%15===0&&typeof window!=='undefined'&&window.autoDefense)window.autoDefense(N);if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;back++}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&N.autoDef&&(S.day%15===0||N._adNow)&&(N._adNow=false,true)&&typeof window!=='undefined'&&window.autoDefense){const k=()=>(N.armies||[]).map(A=>A.id+':'+(A.front?A.front.tgt+(A.front.border?'b':''):'-')).join(',');const k0=k();const r=window.autoDefense(N);if(r&&r.ok&&k()!==k0)log(r.msg.replace(/^自動防禦:/,'持續自動防禦重新分配前線:'),'','mil')}if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;back++}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
@@ -474,7 +474,7 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
     if(typeof PR!=='undefined'&&PR[p])for(const k in PR[p])if(PR[p][k]>=.5)pt.push(`${RES[k]||k} ${Math.round(PR[p][k])}`);if(PV[p])pt.push(`勝利點 ${PV[p]}`);
     log(`我軍收復${pname(p)},交還${nm(q.c)}`+(pt.length?`:${nm(q.c)}拿回${pt.join('、')},${nm(old)}失去這些產能。`:'。'),pt.length&&(q.mil||q.civ||PV[p]>=5)?'good':'')}
   // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
-  if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。`,'bad');window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
+  if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。`,'bad');window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);relocateCapital(old)}
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
 // 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上
