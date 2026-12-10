@@ -844,6 +844,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;if(S.exp&&typeof surrend
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
   if(!main){return}
+  evacAllies(t);
   // 海外殖民地:維琪法國或交給盟友
   let colTo=null;
   if(t==='FRA'&&(factionOf(main)===S.fac.AX||main==='GER'||main==='ITA')){makeNation('VIC');colTo='VIC';
@@ -866,6 +867,18 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;if(S.exp&&typeof surrend
   if(t!==S.player&&main!==t)try{peaceConference(t,main,owned0)}catch(e){console.error(e)}
   if(t===S.player)gameOver(`${nm(t)}已經投降。`);
   else if(S.player&&N_(S.player).alive&&N_(S.player).war.length===0&&tally[S.player])log('目前沒有任何戰爭,你贏得了這一階段的勝利!','big')}
+// 投降國境內的盟軍:旁邊有自己或盟友的省份就退過去;在沿海或離海岸一步以內、附近海域不是敵方優勢就撤回本國(重裝備丟失,兵力剩一半),其餘被俘(所有國家相同)
+function evacAllies(t){const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const out={};
+  const okZone=(tag,z)=>{const c=seaControl(tag,z);return c.en<=c.mine};
+  for(const u of S.units.slice()){if(u.tag===t||u.sea||!inT(u.p)||!allied(u.tag,t))continue;const X=N_(u.tag);if(!X||!X.alive)continue;const r=out[u.tag]=out[u.tag]||{land:0,sea:0,lost:0};
+    const nb=NB[u.p].find(q=>q<NL&&!inT(q)&&(S.prov[q].c===u.tag||(allied(u.tag,S.prov[q].c)&&S.prov[q].c!==t)));
+    if(nb!=null){u.p=nb;u.org=0;u.path=[];u.att=null;r.land++;continue}
+    const coast=[u.p,...NB[u.p]].filter(q=>q<NL&&inT(q)&&P[q].s.length&&P[q].s.some(z=>okZone(u.tag,z)));const home=deployProv(X);
+    if(coast.length&&home>=0&&!inT(home)){u.p=home;u.str*=.5;u.org=0;u.path=[];u.att=null;r.sea++;continue}
+    S.units.splice(S.units.indexOf(u),1);r.lost++}
+  for(const[k,r]of Object.entries(out)){const me=k===S.player||allied(S.player,k);
+    log(`${nm(t)}投降:${nm(k)}在當地的部隊${r.land?`退回己方戰線 ${r.land} 師、`:''}${r.sea?`從海上撤回本國 ${r.sea} 師(重裝備丟失,兵力剩一半)、`:''}被俘 ${r.lost} 師。`,me?'big':'')}
+  rebuildIndex()}
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   S.prov.forEach(q=>{if(q.o===b)q.o=a;if(q.c===b)q.c=a});
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
