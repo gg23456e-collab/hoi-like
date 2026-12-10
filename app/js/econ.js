@@ -123,6 +123,7 @@ function weather(p){const d=dateOf(S.day),m=d.m,dd=d.d,q=P[p];
   if(m>=6&&m<=9&&q.lon>68&&q.lon<125&&q.lat>5&&q.lat<32)return 'monsoon';
   if((m===7||m===8)&&PT[p]==='desert')return 'heat';
   return null}
-const WX={winter:{n:'嚴冬',c:'#e8eef2',d:'進攻 −40%(冬季作戰將領除外),組織恢復減半'},mud:{n:'泥濘期',c:'#7a5a3a',d:'行軍速度 −50%,進攻 −20%'},monsoon:{n:'雨季',c:'#3c7f86',d:'行軍速度 −35%,進攻 −15%,空軍效果減半'},heat:{n:'酷暑',c:'#d88a3a',d:'進攻 −10%,組織恢復 −20%'}};
+const WINTER_ATT=.003/* 冬季非戰鬥損耗:每天兵力 0.3% */;
+const WX={winter:{n:'嚴冬',c:'#e8eef2',d:'進攻 −40%(冬季作戰將領除外),組織恢復減半;在本土以外作戰的部隊每天損失 0.3% 兵力(缺補給加倍)'},mud:{n:'泥濘期',c:'#7a5a3a',d:'行軍速度 −50%,進攻 −20%'},monsoon:{n:'雨季',c:'#3c7f86',d:'行軍速度 −35%,進攻 −15%,空軍效果減半'},heat:{n:'酷暑',c:'#d88a3a',d:'進攻 −10%,組織恢復 −20%'}};
 function wxMove(p){const w=weather(p);return w==='mud'?.5:w==='monsoon'?.65:1}
 function wxAtk(p){const w=weather(p);return w==='mud'?.8:w==='monsoon'?.85:w==='heat'?.9:1}
