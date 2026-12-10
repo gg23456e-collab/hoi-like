@@ -866,6 +866,12 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
       <div class="cf-pb"><span style="width:${c.pts0[t]/mx*100}%;background:${col[t]}"></span><b>${t===me?myLeft:c.pts[t]}</b><small>/ ${c.pts0[t]}</small></div></div>`}
   h+=`<p class="cf-note">貢獻點來自對${esc(nm(c.t))}的擊傷(40%)、投入兵力(20%)、援助(15%)、自身損失(10%)、擊沉(10%)、擊落(5%),總共 ${CONF_PTS} 點。點數只能在這場和會用,沒用完就作廢。</p>`;
   if(c.hist.length){h+=`<h3>開標紀錄</h3>`;for(const x of c.hist)h+=`<div class="cf-hist"><b>第 ${x.r} 輪</b> ${x.won.length?x.won.map(id=>{const L=c.lots[id];return `${esc(L.n)} → ${esc(nm(L.win))} ${L.price}`}).join('<br>'):'沒有成交'}</div>`}
+  {const my=(c.deals||[]).filter(d=>d.a===me||d.b===me),of=c.stage==='bid'?(c.offers||[]):[];
+    if(my.length||of.length){h+=`<h3>私下協議</h3>`;
+      of.forEach((o,k)=>{const L=c.lots[o.l];h+=`<div class="cf-deal in">${flagHTML(o.a,'s')} <b>${esc(nm(o.a))}</b>提議:你不標<b>${esc(L.n)}</b>,它給你 <b>${o.p}</b> 點<div class="cf-dbtn"><button class="sm pri" data-cf="oacc" data-id="${k}">答應</button><button class="sm" data-cf="orej" data-id="${k}">拒絕</button></div></div>`});
+      for(const d of my){const L=c.lots[d.l],B=d.s!=null?c.lots[d.s]:null,o=d.a===me?d.b:d.a;
+        h+=`<div class="cf-deal">${flagHTML(o,'s')} 與${esc(nm(o))}(第 ${d.r} 輪前):${d.b===me?'你':esc(nm(d.b))}不標${esc(L.n)}${B?`,${d.a===me?'你':esc(nm(d.a))}不標${esc(B.n)}`:`,${d.a===me?'你':esc(nm(d.a))}付 ${d.p} 點`}</div>`}
+      h+=`<p class="cf-note">協議只有雙方知道,答應了就自動執行,不能反悔。</p>`}}
   h+=`</aside><section class="cf-lots">`;
   for(const L of c.lots){const kind=L.kind==='land'&&L.col?'col':L.kind;const won=L.win;const min=Math.ceil(L.base*CONF_MIN);const myH=L.hold[me]||0;
     const cashed=c.keep[me]?.[L.id]===false||c.stage==='decl'&&cf.cash[L.id];
@@ -876,12 +882,20 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
     const ds=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0).sort((a,b)=>(c.decl[b][L.id]-c.decl[a][L.id]));
     if(ds.length||c.decl[me])h+=`<div class="cf-decl">${ds.map(t=>`<span class="${c.decl[t][L.id]===2?'v2':'v1'}" title="${esc(nm(t))}:${c.decl[t][L.id]===2?'非常想要':'想要'}">${flagHTML(t,'s')} ${c.decl[t][L.id]===2?'非常想要':'想要'}</span>`).join('')}${c.decl[me]&&c.decl[me][L.id]?`<span class="mine ${c.decl[me][L.id]===2?'v2':'v1'}">我國 ${c.decl[me][L.id]===2?'非常想要':'想要'}</span>`:''}</div>`;
     if(won)h+=`<div class="cf-won">${flagHTML(won,'s')} ${esc(nm(won))} 以 <b>${L.price}</b> 點得標(第 ${L.rd} 輪)</div>`;
+    else if(c.ban?.[me]?.[L.id]){const d=(c.deals||[]).find(d=>d.b===me&&d.l===L.id||d.a===me&&d.s===L.id);h+=`<div class="cf-won mut">你在私下協議中答應${d?esc(nm(d.a===me?d.b:d.a)):''}不標這塊</div>`}
+    else if(L.kind==='gov'&&confSubj(me))h+=`<div class="cf-won mut">你是${esc(nm(N_(me).over))}的附庸國,不能扶植傀儡政權</div>`;
     else if(L.kind==='gov'&&!confCan(me,L,c))h+=`<div class="cf-won mut">剩下的地都由不是你盟友的國家佔著,傀儡收不回任何土地,不能標</div>`;
     else if(!confCan(me,L,c))h+=`<div class="cf-won mut">${flagHTML(L.by,'s')} ${esc(nm(L.by))}實際佔著這裡,你們不是盟友,不能標${myH>0?(cashed?`(已兌現 +${Math.round(CONF_CASH*L.base*myH)} 點)`:`;可以兌現持有權 +${Math.round(CONF_CASH*L.base*myH)} 點`):''}</div>${myH>0&&c.stage==='decl'?`<div class="cf-ctl"><div class="seg">${[['keep','不兌現'],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div></div>`:''}`;
     else if(cashed)h+=`<div class="cf-won mut">你已兌現這塊(+${Math.round(CONF_CASH*L.base*myH)} 點),不能再標</div>`;
     else if(c.stage==='decl'){h+=`<div class="cf-ctl"><div class="seg">${[['0','不要'],['1','想要'],['2','非常想要']].map(([v,n])=>`<button class="sm${+cf.decl[L.id]===+v?' on':''}" data-cf="decl" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>
         ${myH>0?`<div class="seg">${[['keep',`保留(七折 ×${Math.round(myH*100)}%)`],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>`:''}</div>`}
-    else if(c.stage==='bid')h+=`<div class="cf-ctl"><label>出價 <input type="number" min="0" step="1" data-cfbid="${L.id}" value="${cf.bids[L.id]??''}" placeholder="底價 ${min}"></label>${myH>0&&c.keep[me]?.[L.id]!==false?`<small class="mut">你有 ${Math.round(myH*100)}% 持有權:出 ${min} 點算 ${Math.round(confEff(c,me,L,min))}</small>`:''}</div>`;
+    else if(c.stage==='bid'){const rivals=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0&&confCan(t,L,c));const D=UI.cfDeal&&UI.cfDeal.l===L.id?UI.cfDeal:null;
+      if(rivals.length&&!D)h+=`<div class="cf-talk"><span class="mut">私下談:</span>${rivals.map(t=>`<button class="sm" data-cf="talk" data-id="${L.id}" data-v="${t}"${c.tried?.[t+':'+L.id]===c.round?' disabled title="這輪已經談過了"':''}>${flagHTML(t,'s')} ${esc(nm(t))}</button>`).join('')}</div>`;
+      if(D){const gives=c.lots.filter(x=>x!==L&&!x.win&&confCan(me,x,c)&&(c.decl[D.b]||{})[x.id]>0);
+        h+=`<div class="cf-dform"><div><b>請${esc(nm(D.b))}不要標這塊</b>,交換條件:</div><div class="seg"><button class="sm${D.t==='buy'?' on':''}" data-cf="dt" data-v="buy">補償點數</button><button class="sm${D.t==='swap'?' on':''}" data-cf="dt" data-v="swap"${gives.length?'':' disabled title="對方想要的其他拍賣品你都不能標"'}>我不標別塊</button></div>
+          ${D.t==='buy'?`<label>給 <input type="number" min="1" step="1" data-cfdeal="p" value="${esc(String(D.p))}" style="width:70px"> 點(你有 ${c.pts[me]})</label>`:`<label>我不標 <select data-cfdeal="s"><option value="">選一塊</option>${gives.map(x=>`<option value="${x.id}"${+D.s===x.id&&D.s!==''?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`}
+          <div class="cf-dbtn"><button class="sm pri" data-cf="dsend">提出</button><button class="sm" data-cf="dcancel">取消</button></div><small class="mut">每輪每個國家每塊只能談一次;答應了就自動執行,不能反悔。</small></div>`}
+      h+=`<div class="cf-ctl"><label>出價 <input type="number" min="0" step="1" data-cfbid="${L.id}" value="${cf.bids[L.id]??''}" placeholder="底價 ${min}"></label>${myH>0&&c.keep[me]?.[L.id]!==false?`<small class="mut">你有 ${Math.round(myH*100)}% 持有權:出 ${min} 點算 ${Math.round(confEff(c,me,L,min))}</small>`:''}</div>`}
     else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'?(H.length?`:由${esc(nm(H[0][0]))}暫管 3 年後歸還`:`:留給${esc(nm(c.t))}`):''}</div>`;
     h+='</div>'}
   h+=`</section></div>`;
@@ -895,16 +909,27 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
 function confClick(e){const b=e.target.closest('[data-cf]');const c=S.conf;if(!b||!c)return;const me=S.player,cf=UI.cf;const a=b.dataset.cf,id=+b.dataset.id,v=b.dataset.v;
   if(a==='decl'){cf.decl[id]=+v;confRender();return}
   if(a==='cash'){cf.cash[id]=v==='cash';confRender();return}
+  if(a==='talk'){UI.cfDeal={l:id,b:v,t:'buy',p:'',s:''};confRender();return}
+  if(a==='dt'){UI.cfDeal.t=v;confRender();return}
+  if(a==='dcancel'){UI.cfDeal=null;confRender();return}
+  if(a==='dsend'){const D=UI.cfDeal;if(!D)return;const L=c.lots[D.l],B=D.t==='swap'&&D.s!==''?c.lots[+D.s]:null;const p=D.t==='buy'?Math.floor(+D.p||0):0;
+    if(D.t==='swap'&&!B){toast('請選一塊你願意不標的拍賣品','warn');return}if(D.t==='buy'&&!(p>0)){toast('請填補償的點數','warn');return}
+    (c.tried=c.tried||{})[D.b+':'+L.id]=c.round;const w=confDealAns(c,me,D.b,L,p,B);
+    if(w)toast(`${nm(D.b)}拒絕了:${w}`,'warn');else{confDealDo(c,me,D.b,L,p,B);delete cf.bids[L.id];if(B)delete cf.bids[B.id];toast(`${nm(D.b)}答應了:它不標${L.n}${B?`,你不標${B.n}`:`,你付 ${p} 點`}`,'good')}
+    UI.cfDeal=null;confRender();return}
+  if(a==='oacc'||a==='orej'){const o=(c.offers||[])[id];if(!o)return;c.offers.splice(id,1);const L=c.lots[o.l];
+    if(a==='oacc'){if(L.win||c.pts[o.a]<o.p){toast('這個提議已經失效','warn')}else{confDealDo(c,o.a,me,L,o.p);delete cf.bids[L.id];toast(`你答應不標${L.n},得到 ${o.p} 點`,'good')}}
+    confRender();return}
   if(a==='go'||a==='skip'){
-    if(c.stage==='decl'){c.decl[me]={...cf.decl};c.keep[me]={};for(const L of c.lots)if(L.hold[me]>0){c.keep[me][L.id]=true;if(cf.cash[L.id])confCash(c,me,L)}c.stage='bid';confRender();return}
+    if(c.stage==='decl'){c.decl[me]={...cf.decl};c.keep[me]={};for(const L of c.lots)if(L.hold[me]>0){c.keep[me][L.id]=true;if(cf.cash[L.id])confCash(c,me,L)}c.stage='bid';confDealsAI(c);confRender();return}
     if(c.stage==='bid'){const mine={};if(a==='go')for(const k in cf.bids){const x=Math.floor(+cf.bids[k]||0);if(x>0)mine[k]=x}
       const w=confCheck(c,me,mine);if(w){toast(w,'warn');return}
       const bids={[me]:mine};for(const X of c.parts)if(X!==me)bids[X]=confBidsAI(c,X);const won=confRound(c,bids);cf.bids={};
       const mineWon=won.filter(id=>c.lots[id].win===me).map(id=>c.lots[id].n);toast(`第 ${c.round} 輪開標:成交 ${won.length} 項${mineWon.length?`,你標到 ${mineWon.join('、')}`:''}。`,mineWon.length?'good':'');
-      if(c.round>=CONF_ROUNDS||!c.lots.some(L=>!L.win))c.stage='res';confRender();return}
+      UI.cfDeal=null;if(c.round>=CONF_ROUNDS||!c.lots.some(L=>!L.win))c.stage='res';else confDealsAI(c);confRender();return}
     if(c.stage==='res'){c.wait=false;confApply(c);UI.confOn=false;UI.hl=null;$('conf').hidden=true;UI.dirty=true;refreshAll();renderPane(true);renderTop();
       showEvent(null,`${nm(c.t)}的和平會議`,(c.out||[]).map(x=>'・'+x).join('\n'),[['了解',()=>{}]]);return}}}
-function confInput(e){const r=e.target.closest('[data-cfbid]');if(!r)return;UI.cf.bids[r.dataset.cfbid]=r.value;const c=S.conf;const s=Object.values(UI.cf.bids).reduce((a,v)=>a+(+v||0),0);const t=$('conf').querySelector('.cf-tip b');if(t){t.textContent=s;t.className=s>c.pts[S.player]?'bad':''}}
+function confInput(e){const dv=e.target.closest('[data-cfdeal]');if(dv&&UI.cfDeal){UI.cfDeal[dv.dataset.cfdeal]=dv.value;return}const r=e.target.closest('[data-cfbid]');if(!r)return;UI.cf.bids[r.dataset.cfbid]=r.value;const c=S.conf;const s=Object.values(UI.cf.bids).reduce((a,v)=>a+(+v||0),0);const t=$('conf').querySelector('.cf-tip b');if(t){t.textContent=s;t.className=s>c.pts[S.player]?'bad':''}}
 function confHover(e){const L=e.target.closest('[data-lot]');const c=S.conf;const ps=L&&c?c.lots[+L.dataset.lot].ps:null;if((ps||null)!==(UI.hl||null)){UI.hl=ps||null;UI.dirty=true}}
 // 援助區塊(外交頁選取的國家)
 function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:'inf',n:'',f:'',m:3,rk:'inf',rn:'',rf:''};

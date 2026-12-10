@@ -846,6 +846,8 @@ function makePeace(a,b){const A=N_(a),B=N_(b);A.war=A.war.filter(x=>x!==b);B.war
   S.prov.forEach((q,i)=>{if((q.o===a&&q.c===b)||(q.o===b&&q.c===a))q.o=q.c});
   for(const u of S.units){if((u.tag===a||u.tag===b)&&!friendly(u.tag,u.p)){const p=deployProv(N_(u.tag));if(p>=0)u.p=p}u.path=[];if(u.att!=null&&!atWar(u.tag,S.prov[u.att].c))u.att=null}
   S.peaceT[[a,b].sort().join('-')]=S.day;
+  // 宗主國停戰,附庸國跟著停戰
+  for(const X of Object.values(S.nations))if(X.alive&&(X.over===a&&atWar(X.tag,b)||X.over===b&&atWar(X.tag,a)))makePeace(X.tag,X.over===a?b:a);
   refreshAll();log(`${nm(a)}與${nm(b)}簽訂和約。`,(a===S.player||b===S.player)?'big':'')}
 function warScore(t,other){// 正值代表 t 佔優
   const T=N_(t),O=N_(other);let tl=0,ol=0;S.prov.forEach((q,i)=>{if(q.o===t&&q.c===other)tl+=PV[i];if(q.o===other&&q.c===t)ol+=PV[i]});
@@ -890,7 +892,9 @@ function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已�
   const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;const w=inviteWhy(t,fk);if(!w)return '';
   return `${nm(f.leader)}(陣營領袖)不接受:${w}。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
-function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();
+// 附庸國的戰爭由宗主國決定:宗主國還在打,附庸國不單獨投降(本土全部被佔領除外)
+function subjBound(N){return!!(N.over&&alive(N.over)&&N_(N.over).war.length&&N.provs>0)}
+function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();if(subjBound(N))return;
   if(S.exp){const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(t);return}
   const capLost=S.prov[N.capital].c!==t&&!allied(t,S.prov[N.capital].c);const ratio=N.vpLost/Math.max(1,N.vpOwn);
   const big=t==='SOV'||t==='CHI';const sb=N.stab!=null&&N.stab<.5&&t!=='CHI'?(.5-N.stab)*.3:0;
@@ -910,7 +914,7 @@ function surrenderInfo(N){const vp=N.vpLost/Math.max(1,N.vpOwn);
   return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost}}
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
 function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
-  for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length)continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
+  for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length||subjBound(N))continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
 function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice();const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
@@ -935,7 +939,8 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   refreshAll();
   log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');
   (S.caps=S.caps||[]).push({d:S.day,t,main});
-  for(const X of Object.values(S.nations))if(X.over===t)X.over=null;
+  // 宗主國投降:附庸國跟著停戰,恢復獨立
+  for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}
   if(t==='FRA'&&alive('VIC'))log('法國政府遷往維琪,與德國簽訂停戰協定;海外殖民地由維琪法國管理。','big');
   if(useConf){try{confStart(t,wars0,pot,main)}catch(e){console.error(e);confFallback(t,pot,main)}}
   else if(t!==S.player&&main!==t)try{peaceConference(t,main,owned0)}catch(e){console.error(e)}

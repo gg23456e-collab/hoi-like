@@ -31,9 +31,11 @@ function confLand(t,pot){const grp=i=>(S.prov[i].c===t?'_':S.prov[i].c)+(colonia
     const cv={};for(const i of c.ps){const x=S.prov[i].c;if(x!==t)cv[x]=(cv[x]||0)+val.get(i)}const by=Object.keys(cv).sort((a,b)=>cv[b]-cv[a])[0]||null;
     return{kind:'land',n:pname(big)+'地區',ps:c.ps,raw:c.v,col:c.g.endsWith('|c'),by}})}
 // 能不能標:不是盟友的戰勝國,不能標走對方實際佔著的地
+const confSubj=X=>{const O=N_(X)&&N_(X).over;return!!(O&&alive(O))};
 const confMine=(X,L)=>!L.by||L.by===X||!alive(L.by)||allied(X,L.by);
 // 政府:還有地能回到這個國家的傀儡手上(沒人佔、或自己陣營佔著)才能標
-function confCan(X,L,c){if(L.kind==='land')return confMine(X,L);if(L.kind==='gov'&&(c=c||S.conf))return c.lots.some(x=>x.kind==='land'&&!x.win&&confMine(X,x));return true}
+function confCan(X,L,c){c=c||S.conf;if(c&&c.ban&&c.ban[X]&&c.ban[X][L.id])return false/* 私下協議答應不標 */;if(L.kind==='land')return confMine(X,L);
+  if(L.kind==='gov'&&confSubj(X))return false/* 附庸國不能扶植傀儡政權 */;if(L.kind==='gov'&&c)return c.lots.some(x=>x.kind==='land'&&!x.win&&confMine(X,x));return true}
 // 建立和會:拍賣品與各國點數
 function confBuild(t,wars,pot){const N=N_(t);
   const parts=wars.filter(x=>alive(x)&&x!==t&&(S.ctb&&S.ctb[t]&&S.ctb[t][x]&&S.ctb[t][x].some(v=>v>0)||pot.some(i=>{const h=confHS(i,t);return h&&h[x]>0})));
@@ -86,8 +88,26 @@ function confRound(c,bids){c.round++;const res=[];
     if(best){const b=bids[best][L.id];L.win=best;L.price=b;L.rd=c.round;c.pts[best]-=b;res.push(L.id)}}
   c.hist.push({r:c.round,won:res});return res}
 // 出價合法性(玩家):總和不超過點數、每項不低於底價
-function confCheck(c,X,b){let s=0;for(const id in b){const L=c.lots[id];if(!L||L.win)return '這塊已經被標走了';if(b[id]>0&&b[id]<Math.ceil(L.base*CONF_MIN))return `${L.n}的出價低於底價 ${Math.ceil(L.base*CONF_MIN)}`;if(c.keep[X]?.[L.id]===false&&b[id]>0)return `${L.n}已經兌現,不能再標`;s+=b[id]||0}
+function confCheck(c,X,b){let s=0;for(const id in b){const L=c.lots[id];if(!L||L.win)return '這塊已經被標走了';if(b[id]>0&&b[id]<Math.ceil(L.base*CONF_MIN))return `${L.n}的出價低於底價 ${Math.ceil(L.base*CONF_MIN)}`;if(c.keep[X]?.[L.id]===false&&b[id]>0)return `${L.n}已經兌現,不能再標`;if(b[id]>0&&!confCan(X,L,c))return `${L.n}你不能標`;s+=b[id]||0}
   if(s>c.pts[X])return `出價總和 ${s} 超過你的點數 ${c.pts[X]}`;return ''}
+// ---- 私下協議:「你不標 A,我補償你點數」或「你不標 A,我不標 B」;答應了就自動執行,不能反悔 ----
+const CONF_DEAL={1:.4,2:.7}/* 對方「想要」要估價 40%、「非常想要」要 70% 才答應 */;
+// b 答不答應 a 的提議(L:b 不標的;B:交換時 a 不標的)。回傳空字串 = 答應,否則是拒絕的理由
+function confDealAns(c,a,b,L,pts,B){if(L.win||!confCan(b,L,c))return `${nm(b)}本來就不能標${L.n}`;const d=(c.decl[b]||{})[L.id]||0;if(!d)return `${nm(b)}本來就沒打算標${L.n}`;
+  if(B){if(B.win||!confCan(a,B,c))return `你本來就不能標${B.n}`;if(!((c.decl[b]||{})[B.id]>0)||confVal(b,B,c)<=confVal(b,L,c))return `${nm(b)}比較想要${L.n}`;return ''}
+  if(!(pts>0)||pts>c.pts[a])return '點數不夠';const need=Math.ceil(CONF_DEAL[d]*confVal(b,L,c));return pts<need?`${nm(b)}覺得太少(至少要 ${need} 點)`:''}
+function confDealDo(c,a,b,L,pts,B){pts=pts||0;c.pts[a]-=pts;c.pts[b]+=pts;c.ban=c.ban||{};(c.ban[b]=c.ban[b]||{})[L.id]=1;if(B)(c.ban[a]=c.ban[a]||{})[B.id]=1;(c.deals=c.deals||[]).push({a,b,l:L.id,p:pts,s:B?B.id:null,r:c.round+1})}
+// 電腦主動談:對「非常想要」的地,找點數夠多的對手;先試交換,再試補償(補償不超過自己估價的一半)。對玩家的提議放進 c.offers 等玩家決定
+function confDealsAI(c){const me=S.player,human=me&&c.parts.includes(me)&&!N_(me).ai;c.offers=[];
+  for(const a of c.parts){if(human&&a===me)continue;let n=0;
+    for(const L of c.lots){if(n>=2)break;if(L.win||(c.decl[a]||{})[L.id]!==2||!confCan(a,L,c))continue;const va=confVal(a,L,c);
+      for(const b of c.parts){if(n>=2||b===a||!((c.decl[b]||{})[L.id]>0)||!confCan(b,L,c)||c.pts[b]<.5*c.pts[a])continue;const d=c.decl[b][L.id];
+        if(human&&b===me){const p=Math.ceil(CONF_DEAL[d]*L.base);if(p<=.5*va&&c.pts[a]-p>=Math.ceil(L.base*CONF_MIN))c.offers.push({a,l:L.id,p});n++;continue}
+        const B=c.lots.find(x=>x!==L&&!x.win&&(c.decl[b]||{})[x.id]===2&&confCan(a,x,c)&&(c.decl[a]||{})[x.id]>0&&confVal(a,x,c)<va);
+        if(B&&!confDealAns(c,a,b,L,0,B)){confDealDo(c,a,b,L,0,B);n++;continue}
+        const p=Math.ceil(CONF_DEAL[d]*confVal(b,L,c));if(p>.5*va||c.pts[a]-p<Math.ceil(L.base*CONF_MIN))continue;
+        if(!confDealAns(c,a,b,L,p)){confDealDo(c,a,b,L,p);n++}}}}
+  return c.offers}
 // ---- 開始、進行、結算 ----
 function confStart(t,wars,pot,main){const c=confBuild(t,wars,pot);if(!c){confFallback(t,pot,main);return}
   for(const X of c.parts)if(N_(X).ai||X!==S.player){c.decl[X]=confDeclAI(c,X);c.keep[X]=confKeepAI(c,X);for(const L of c.lots)if(c.keep[X][L.id]===false){c.keep[X][L.id]=true;confCash(c,X,L)}}
@@ -95,7 +115,7 @@ function confStart(t,wars,pot,main){const c=confBuild(t,wars,pot);if(!c){confFal
   if(me){c.wait=true;c.stage='decl';S.conf=c;if(typeof confOpen==='function')confOpen();return}
   confAuto(c)}
 // 電腦之間自動完成
-function confAuto(c){while(c.round<CONF_ROUNDS&&c.lots.some(L=>!L.win)){const bids={};for(const X of c.parts)bids[X]=confBidsAI(c,X);confRound(c,bids)}confApply(c)}
+function confAuto(c){while(c.round<CONF_ROUNDS&&c.lots.some(L=>!L.win)){confDealsAI(c);const bids={};for(const X of c.parts)bids[X]=confBidsAI(c,X);confRound(c,bids)}confApply(c)}
 // 沒有人可以參加(例如沒有交戰國存活):照舊規則由主要佔領國接管
 function confFallback(t,pot,main){for(const i of pot){const q=S.prov[i];if(q.c===t)q.c=main;q.o=q.c;delete q.hs}refreshAll()}
 // 結算:領土、政府、物資
@@ -133,7 +153,7 @@ function confApply(c){const t=c.t,N=N_(t);const out=[];S.conf=null;
   const el=c.lots.find(L=>L.kind==='eq');if(el&&el.win&&alive(el.win)){const W=N_(el.win);for(const k in el.amt)W.stock[k]=(W.stock[k]||0)+el.amt[k];out.push(`${nm(el.win)}得到${el.n}(${el.price} 點)`)}
   const rl=c.lots.find(L=>L.kind==='res');if(rl&&rl.win&&alive(rl.win)&&alive(t)){(S.resSup=S.resSup||[]).push({from:t,to:rl.win,k:rl.k,amt:rl.amt,until:S.day+CONF_RES_D});out.push(`${nm(rl.win)}得到${rl.n}(每天 ${rl.amt})`)}
   for(const L of c.lots)if(!L.win&&L.kind!=='land')out.push(`${L.n}流標`);
-  c.out=out;(S.confs=S.confs||[]).push({d:S.day,t,parts:c.parts,pts:c.pts0,lots:c.lots.map(L=>({n:L.n,kind:L.kind,win:L.win,price:L.price,base:L.base})),out});
+  c.out=out;(S.confs=S.confs||[]).push({d:S.day,t,parts:c.parts,pts:c.pts0,lots:c.lots.map(L=>({n:L.n,kind:L.kind,win:L.win,price:L.price,base:L.base})),deals:(c.deals||[]).map(d=>`${d.a}→${d.b}:${c.lots[d.l].n}${d.s!=null?'⇄'+c.lots[d.s].n:' '+d.p}`),out});
   if(S.ctb)delete S.ctb[t];
   refreshAll();S.dirtyMap=true;
   const seen=c.parts.includes(S.player)||allied(S.player,c.parts[0]);log(`${nm(t)}的和平會議結束:${out.join(';')}。`,seen?'big':'');
