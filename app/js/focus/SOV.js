@@ -15,6 +15,7 @@ Object.assign(SPIRITS,{
   sov_deepop:{n:'縱深作戰理論',d:'圖哈切夫斯基的縱深作戰理論。大清洗越重,懂得運用它的軍官越少(效果 = 10% ×(1 − 大清洗等級))。',m:{armAtk:.1},
     sync:(N,s)=>{const p=N.spirits.find(x=>x.id==='purge');const lv=+(p?Math.max(0,1-spiritLvEff(p)):1).toFixed(2);if(s.lv!==lv){s.lv=lv;N._m=null}}},
   sov_t34:{n:'T-34 量產',d:'T-34 設計簡單,適合大量生產。',m:{armCost:-.1}},
+  sov_bigfleet:{n:'大艦隊計畫',d:'戰艦與巡洋艦的建造優先取得鋼材與工業產能。',m:{shipOut:.15,milOut:-.05}},
   sov_il2:{n:'空中坦克',d:'伊爾-2 裝甲厚重,是紅軍地面部隊最重要的空中支援。',m:{cas:.15}},
   sov_stakh:{n:'生產競賽',d:'勞動模範帶動生產衝刺。',m:{milOut:.1}},
   sov_church:{n:'宗教寬容',d:'東正教會號召信徒保衛祖國。',m:{mpm:.1}},
@@ -38,8 +39,11 @@ const S_FINWAR={f:N=>!!(S.warStart&&S.warStart[['FIN',N.tag].sort().join('-')]!=
 const S_SIB={f:N=>hasNap(N.tag,'JAP')&&atWar(N.tag,'GER'),t:'與日本有互不侵犯條約,且與德國交戰中'};
 // 烏拉爾山以東的本土省份
 const sovEast=(N,lon)=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].tag===N.tag&&P[i].lon>=lon)L.push(i);return L};
-// 在指定城市部署步兵師
-function sovDivAt(N,n,city){const p=provByCity(city);if(p<0||S.prov[p].c!==N.tag){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+// 西伯利亞援軍:遠東現有陸軍的三分之二經鐵路立刻送到莫斯科
+function sovSiberia(N){const p=provByCity('莫斯科');if(p<0||S.prov[p].c!==N.tag){if(N.tag===S.player)log('西伯利亞援軍:莫斯科不在我方手中,無法調動。','warn');return}
+  const us=S.units.filter(u=>u.tag===N.tag&&!u.sea&&u.p<NL&&P[u.p].lon>=100&&u.att==null);const n=Math.floor(us.length*2/3);
+  for(const u of us.slice(0,n)){u.p=p;u.path=[];u.prog=0;u.hg=null;u.rd=null}rebuildIndex();
+  if(N.tag===S.player)log(n?`西伯利亞援軍:${n} 個師從遠東送到莫斯科,遠東留下 ${us.length-n} 個師。`:'西伯利亞援軍:遠東沒有可以調動的部隊。',n?'good':'warn')}
 // 工業東遷:離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東離敵軍最遠的省份;搬遷的軍工廠停工 60 天(與中國「工廠內遷」同一套做法)
 function sovRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i].c))en.push(i);
   const dmin=i=>{let d=1e9;for(const e of en){const x=km(i,e);if(x<d)d=x}return d};
@@ -79,21 +83,21 @@ FOCUS2.SOV=()=>[
   {id:'sov_navy',n:'海軍優先',branch:'mil',tier:'s',x:8.5,y:0,excl:['sov_army','sov_air'],hist:false,d:'建設遠洋艦隊。',fx:[['spirit','sov_navy_first'],['main','navy']]},
   {id:'sov_air',n:'空軍優先',branch:'mil',tier:'s',x:9.5,y:0,excl:['sov_army','sov_navy'],hist:false,d:'重建紅軍空軍。',fx:[['spirit','sov_air_first'],['main','air']]},
   {id:'sov_mech',n:'機械化軍團',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:S_MAINS,ai:6,d:'組建機械化軍團。',fx:[['tech','mot1'],['stock','mot',200],['fn','精神「縱深作戰理論」:裝甲師攻擊 +10% ×(1 − 大清洗等級)',N=>{addSpirit(N,'sov_deepop');const s=N.spirits.find(x=>x.id==='sov_deepop');if(s)SPIRITS.sov_deepop.sync(N,s)}]]},
-  {id:'sov_t34',n:'T-34 計畫',branch:'mil',line:'army',tier:'l',x:6,y:2,req:['sov_mech'],avail:CND.tension(25),ai:13,d:'研製中型戰車 T-34。',fx:[['tech','arm2'],['rboost','arm',.5],['spirit','sov_t34']]},
+  {id:'sov_t34',n:'T-34 計畫',branch:'mil',line:'army',tier:'l',x:6,y:2,req:['sov_mech'],avail:CND.tension(25),ai:13,d:'研製中型戰車 T-34。',fx:[['rboost','arm',.5],['spirit','sov_t34']]},
   {id:'sov_fwd',n:'前沿部署',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['sov_mech'],excl:['sov_deep'],ai:7,d:'把兵力與要塞推到新的邊界上。',
     fx:[['fort',['GER','POL','ROM','FIN','EST','LAT','LIT'],1],['div',4],['fn','巴巴羅薩發生時,邊境部隊的組織度 −50%(事件「邊境的潰敗」)',N=>{N.fwd=1}]]},
   {id:'sov_deep',n:'縱深防禦',branch:'mil',line:'army',tier:'m',x:8,y:2,req:['sov_mech'],excl:['sov_fwd'],hist:false,d:'不在邊境決戰,以縱深換取時間。',
     fx:[['tech','dfn2'],['fn','遭到突襲時的懲罰減半;不會發生「邊境的潰敗」',N=>{N.deepDef=1}]]},
   {id:'sov_wprep',n:'冬季戰備',branch:'mil',line:'army',tier:'m',x:7,y:3,reqAny:['sov_fwd','sov_deep'],ai:14,d:'配發禦寒裝備。',fx:[['spirit','sov_winter']]},
-  {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'建造戰艦與巡洋艦。',fx:[['build','dock',2],['ships',{cl:2}]]},
-  {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',150],['tech','cas2'],['spirit','sov_il2']]},
+  {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'1938 年開工建造蘇維埃聯盟級戰艦,大量鋼材與工業產能投入造船,到戰爭結束一艘也沒有完成。',fx:[['build','dock',2],['spirit','sov_bigfleet']]},
+  {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',50],['tech','cas2'],['spirit','sov_il2']]},
   // 外交
   {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5],['fn','內戰期間西班牙共和政府獲得 2 座軍工廠的援助(蘇聯軍工廠 −1);「西班牙黃金」:政治點數 +75',N=>{scwAid(N,2);FX.pp(N,75)}]]},
   {id:'sov_molotov',n:'莫洛托夫外交',branch:'dip',tier:'m',x:12,y:1,excl:['sov_cs'],avail:CND.gone('AUS'),ai:11,d:'與德國談判,用條約換取時間與勢力範圍。',
     fx:[['pp',100],['fn','德國提出互不侵犯條約時,蘇聯(玩家也一樣)自動簽署,不會再詢問',N=>{N.molotov=1}]]},
   {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
     fx:[['event','winter','事件:冬季戰爭(列寧格勒安全)'],['event','baltic','事件:兼併波羅的海三國(法國首都失守,或德國與英法開戰滿 180 天後)'],['event','bess','事件:比薩拉比亞(同上)']]},
-  {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科)',N=>sovDivAt(N,6,'莫斯科')]]},
+  {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'情報確認日本將南進,遠東的部隊經西伯利亞鐵路調往西線,正好趕上 1941 年 12 月的莫斯科反攻。',fx:[['fn','遠東(東經 100 度以東)現有陸軍的三分之二立刻送到莫斯科;不會新增部隊,遠東的邊境會因此變空',N=>sovSiberia(N)]]},
   {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
     fx:[['fn','加入英法所在的陣營;不再與德國簽訂互不侵犯條約',N=>{FX.joinAllies(N);N.altCS=1}]]},
   // ---- 戰前準備(1939~41)----
