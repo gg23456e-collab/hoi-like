@@ -587,5 +587,5 @@ function ask(tag,title,text,opts,def,informTag){if(!alive(tag))return;
   if(!N_(tag).ai){if(typeof showEvent==='function')showEvent(tag,title,text,opts);else opts[def][1]();return}
   opts[def][1]();if(informTag&&informTag===S.player)notify(title,`${nm(tag)}:${opts[def][0]}。`)}
 // 某一國的事件:不是玩家本國時,標題前加上國名(例如「蘇聯:邊境的潰敗」),免得玩家以為是自己出事
-function notifyT(tag,title,text){notify(tag&&tag!==S.player?nm(tag)+':'+title:title,text)}
+function notifyT(tag,title,text){if(tag&&tag!==S.player){/* 別國的事件:寫進日誌並在側邊提示,不用全螢幕視窗打斷玩家 */const t=nm(tag)+':'+title;log(t+':'+text,'big');return}notify(title,text)}
 function notify(title,text){log(title+':'+text,'big');if(typeof showEvent==='function')showEvent(null,title,text,[['了解',()=>{}]])}

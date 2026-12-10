@@ -72,3 +72,8 @@ function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!de
 
 // 冷卻天數:有 cdN 時依國家狀態(例如完成國策後減半)
 function decCdDays(N,D){return D.cdN?D.cdN(N):D.cd}
+
+// 玩家用過的決議冷卻結束、而且現在可以執行時提醒一次(例如殖民地徵兵:忘了按就少拿人力)
+function decCdNotify(N){if(!N.decCd)return;for(const k in N.decCd){if(N.decCd[k]!==S.day)continue;const i=k.indexOf(':');const id=i<0?k:k.slice(0,i),t=i<0?null:k.slice(i+1);const D=DECISIONS[id];if(!D)continue;
+  if(D.targets&&t!=null&&!D.targets(N).includes(t))continue;const c=decCheck(N,id,t);const pp=!c.ok&&/^政治點數不足/.test(c.why||'');if(!c.ok&&!pp)continue;const n=decName(D,t);
+  const m=`決議「${n}」冷卻結束,${pp?`可以再執行(目前${c.why})`:'可以再執行了'}`;log(m+'。','good');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('dec',m)}}
