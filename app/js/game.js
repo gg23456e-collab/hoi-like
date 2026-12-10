@@ -737,7 +737,7 @@ function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof o
   const d=new Int16Array(NL).fill(-1);const pen=new Uint8Array(NL),seen=new Uint8Array(NL);const lv=[[]];const hubOK=supRegions(tag);
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
     const held=!S.exp||q.o===q.c||allied(q.c,q.o)||q.capD==null||S.day-q.capD>=SUP_HUB_DAYS;
-    if(held&&(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])){d[i]=0;lv[0].push(i)}
+    if(held&&(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])){d[i]=0;lv[0].push(i);if(RS){seen[i]=1;if(RS[i]>=.6&&occupiedForeign(i))pen[i]=1}}
     else if(navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
   for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;
       for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y))continue;const kk=k+(S.exp?(SUP_COST[PT[y]]||1):1);(lv[kk]=lv[kk]||[]).push(y);
