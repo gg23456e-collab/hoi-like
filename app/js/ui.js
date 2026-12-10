@@ -785,7 +785,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'addline':N.lineW=null;N.lines.push({eq:k,f:0,eff:.15*(1-(mods(N).lineReset||0))});break;
     case'autoline':autoLines(N);break;
     case'autoship':{const n=autoShips(N);toast(n>0?`已排入 ${n} 艘艦艇(重複建造)。`:n<0?'還沒有研究任何可建造的艦種。':'沒有閒置的造船廠。',n>0?'good':'warn');break}
-    case'sd':{const s=N.ships[i];if(s)s.d=clamp(s.d+v,1,10);break}
+    case'sd':{const s=N.ships[i];if(s){s.d=clamp(s.d+v,1,10);s.d0=null}break}
     case'sdel':N.ships.splice(i,1);break;
     case'logf':UI.logF=k;break;
     case'dec':{const r=execDecision(N,k,b.dataset.t||null);if(r!==true)toast(r,'warn');break}
@@ -834,7 +834,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
     case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){fillIdleDocks(N,true);const n=fillIdleLines(N,true);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
     case'autoret':N.autoRetake=N.autoRetake===false;renderPane(true);break;
-    case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}break;
+    case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}else toast('已關閉持續自動防禦:之後不會再自動分配前線,但各集團軍現有的前線計畫仍保留、照常運作。要停住部隊請按「固守」,或清除該集團軍的前線。','warn');break;
     case'selmore':UI.selMore=!UI.selMore;renderSel();break;
     case'autodef':{askYes('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?').then(ok=>{if(!ok)return;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');renderPane(true)});break}
     case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;for(const u of us)u.gar=false;const A=newArmy(N,us);A.keep=true;organize(N);toast(`已組成${A.n}。`,'good');break}
@@ -894,7 +894,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
         showEvent(null,'回母港路線危險',txt,[...(sp?[['走安全路線',()=>go(sp,`艦隊改走安全路線返回母港(${hz}),約 ${days(sp)} 天。`)]]:[]),['照原路線',()=>go(p0,`艦隊照原路線返回母港(${hz}),約 ${days(p0)} 天。`)],['取消',()=>{if(wasSp)setSpeed(wasSp)}]]);break}
       toast(`艦隊返回母港(${hz}),約 ${days(f.path)} 天。`,'good');UI.dirty=true;break}
     case'fsplit':{const f=UI.fleet;if(!f)break;const nf=addFleet(f.tag,f.z,{dd:0,cl:0,bb:0,cv:0,ss:0});for(const s of SHIP_KEYS){const h=Math.floor(f.ships[s]/2);f.ships[s]-=h;nf.ships[s]=h}if(!SHIP_KEYS.some(s=>nf.ships[s]))S.fleets=S.fleets.filter(x=>x!==nf);UI.dirty=true;break}
-    case'fmerge':{const f=UI.fleet;if(!f)break;for(const g of S.fleets.filter(g=>g!==f&&g.tag===f.tag&&g.z===f.z&&!g.path.length)){for(const s of SHIP_KEYS){f.ships[s]+=g.ships[s];f.dmg[s]+=g.dmg[s]}g.ships={dd:0,cl:0,bb:0,cv:0,ss:0}}S.fleets=S.fleets.filter(g=>SHIP_KEYS.some(s=>g.ships[s]));UI.dirty=true;break}
+    case'fmerge':{const f=UI.fleet;if(!f)break;for(const g of S.fleets.filter(g=>g!==f&&g.tag===f.tag&&g.z===f.z&&!g.path.length)){for(const s of SHIP_KEYS){f.ships[s]+=g.ships[s];f.dmg[s]+=g.dmg[s]}g.ships={dd:0,cl:0,bb:0,cv:0,ss:0}}S.fleets=S.fleets.filter(g=>SHIP_KEYS.some(s=>g.ships[s]));renderSel();UI.dirty=true;break}
     case'dipsel':UI.dipSel=k;UI.tab='dip';if(b.closest('#dipres')){UI.dipQ='';const p=N_(k).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}break;
     case'dipgo':UI.dipSel=k;UI.tab='dip';break;
     case'justify':{const t=UI.dipSel;const T=N_(t);const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
@@ -1027,9 +1027,9 @@ function decisionsHTML(N){const L=decListUI(N);let h=`<h2 id="decH">決議</h2><
   const grp={};for(const x of L)if(x.D.targets&&!x.done)(grp[x.id]=grp[x.id]||[]).push(x.t);UI.decSel=UI.decSel||{};
   for(const{id,t,D,done}of L){
     if(grp[id]&&grp[id].length>3){if(seenD.has(id))continue;seenD.add(id);const ts=grp[id];let cur=ts.includes(UI.decSel[id])?UI.decSel[id]:(ts.find(x=>decCheck(N,id,x).ok)||ts[0]);UI.decSel[id]=cur;const c=decCheck(N,id,cur);
-      h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,cur))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div><div class="small">對象:<select data-decsel="${id}">${ts.map(x=>`<option value="${x}"${x===cur?' selected':''}>${esc(nm(x))}${decCheck(N,id,x).ok?'':'(不能執行)'}</option>`).join('')}</select>(共 ${ts.length} 國)</div><div class="small">效果:${esc(fxText(decFx(D,cur)))}${D.cd?` · 冷卻 ${D.cd} 天(每個對象分開計算)`:''}${D.once?' · 每個對象只能一次':''}</div>${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(nm(cur))}:${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${cur}" ${c.ok?'':'disabled'}>執行(${D.cost||0})</button></div>`;continue}
+      h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,cur))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(D.d||'')}</div><div class="small">對象:<select data-decsel="${id}">${ts.map(x=>`<option value="${x}"${x===cur?' selected':''}>${esc(nm(x))}${decCheck(N,id,x).ok?'':'(不能執行)'}</option>`).join('')}</select>(共 ${ts.length} 國)</div><div class="small">效果:${esc(fxText(decFx(D,cur)))}${D.cd?` · 冷卻 ${decCdDays(N,D)} 天(每個對象分開計算)`:''}${D.once?' · 每個對象只能一次':''}</div>${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(nm(cur))}:${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${cur}" ${c.ok?'':'disabled'}>執行(${D.cost||0})</button></div>`;continue}
     const c=decCheck(N,id,t);const dTxt=seenD.has(id)?'(說明同上一張)':(D.d||'');seenD.add(id);
-    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,t))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(dTxt)}</div>${D.note?`<div class="small" style="color:#e0c070">${esc(D.note(t,N))}</div>`:''}<div class="small">效果:${esc(fxText(decFx(D,t)))}${D.cd?` · 冷卻 ${D.cd} 天`:''}${D.once?' · 只能一次':''}</div>${(()=>{if(!c.ok)return '';/* 不能執行(冷卻中、條件未達)時不顯示預覽,免得看起來可以按 */const pv=decPreview(N,D,t);return pv?`<div class="small" style="color:#9fc3e0">執行後:${esc(pv)}</div>`:''})()}${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${t||''}" ${c.ok&&!done?'':'disabled'}>${done?'已執行':`執行(${D.cost||0})`}</button></div>`}
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(decName(D,t))}</b> <span class="tag">${DEC_CAT[D.cat]||''}</span><div class="small mut">${esc(dTxt)}</div>${D.note?`<div class="small" style="color:#e0c070">${esc(D.note(t,N))}</div>`:''}<div class="small">效果:${esc(fxText(decFx(D,t)))}${D.cd?` · 冷卻 ${decCdDays(N,D)} 天`:''}${D.once?' · 只能一次':''}</div>${(()=>{if(!c.ok)return '';/* 不能執行(冷卻中、條件未達)時不顯示預覽,免得看起來可以按 */const pv=decPreview(N,D,t);return pv?`<div class="small" style="color:#9fc3e0">執行後:${esc(pv)}</div>`:''})()}${c.ok?'':`<div class="small" style="color:#e8a07a">${esc(c.why)}</div>`}</span><button class="sm${c.ok?' pri':''}" data-act="dec" data-k="${id}" data-t="${t||''}" ${c.ok&&!done?'':'disabled'}>${done?'已執行':`執行(${D.cost||0})`}</button></div>`}
   return h}
 // 國家精神列表(實驗模式)
 function spiritsHTML(N){const L=N.spirits||[];let h='<h2>國家精神</h2>';if(!L.length)return h+'<p class="small mut">目前沒有國家精神。</p>';

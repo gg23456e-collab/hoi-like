@@ -56,7 +56,7 @@ FOCUS2.FRA=()=>[
   {id:'fra_resist',n:'帝國的抵抗',branch:'pol',tier:'m',x:2,y:3,avail:{f:()=>!!S.fired.fraFight,t:'停戰事件中選擇「遷往阿爾及爾,繼續作戰」'},ai:20,d:'以北非與殖民地為基地繼續作戰。',
     fx:[['mp',300],['fn','步兵師 +4(部署在北非)',N=>fraDivAfrica(N,4)],['decision','fra_colconsc','解鎖決議「殖民地徵兵」']]},
   {id:'fra_free',n:'自由法國',branch:'pol',tier:'s',x:2,y:4,req:['fra_resist'],avail:CND.allied('ENG'),ai:21,d:'與盟國並肩作戰,直到解放本土。',
-    fx:[['ws',.15],['pp',100],['fn','「殖民地徵兵」冷卻減半',N=>{N.fraFastConsc=1}]]},
+    fx:[['ws',.15],['pp',100],['fn','「殖民地徵兵」冷卻減半(120 → 60 天;正在冷卻的剩餘天數也減半)',N=>{N.fraFastConsc=1;const c=N.decCd&&N.decCd.fra_colconsc;if(c&&c>S.day)N.decCd.fra_colconsc=S.day+Math.ceil((c-S.day)/2)}]]},
   // 工業
   {id:'fra_nat',n:'軍工國有化',branch:'ind',tier:'m',x:4,y:0,ai:2,d:'把主要的兵工廠收歸國有。',fx:[['build','mil',1],['pp',50]]},
   {id:'fra_4yp',n:'四年重整軍備計畫',branch:'ind',tier:'l',x:3,y:1,req:['fra_nat'],avail:CND.tension(15),ai:5,d:'撥出鉅額預算擴充軍備。',fx:[['build','mil',3]]},
@@ -110,8 +110,8 @@ Object.assign(DECISIONS,{
   fra_cash:{n:'現購自運',d:'付現金、自己運送,向美國購買戰鬥機。',cat:'econ',cost:30,cd:90,
     avail:{f:N=>{const U=N_('USA');if(!U||!U.alive||atWar(N.tag,'USA')||hasSpirit(U,'usa_neutral'))return false;const d=(U.focus&&U.focus.done)||[];return d.includes('u_cash')||d.includes('u_inter')||U.war.length>0},t:'美國開放軍售(美國完成「現購自運」或「介入主義」,或美國已參戰),且沒有中立法'},
     fx:[['stock','ftr',80]],ai:N=>N.war.length>0&&(N.pp||0)>60},
-  fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵。',cat:'war',cost:40,cd:120,
-    fx:[['mp',100],['fn','步兵師 +1(部署在北非)',N=>{fraDivAfrica(N,1);if(N.fraFastConsc&&N.decCd&&N.decCd.fra_colconsc)N.decCd.fra_colconsc-=60}]],ai:N=>N.mp<N.mpm*4},
+  fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵。',cat:'war',cost:40,cd:120,cdN:N=>N.fraFastConsc?60:120,
+    fx:[['mp',100],['fn','步兵師 +1(部署在北非)',N=>fraDivAfrica(N,1)]],ai:N=>N.mp<N.mpm*4},
 });
 
 // ---------- 事件 ----------

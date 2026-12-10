@@ -6,6 +6,8 @@
 const pdF=(t,id)=>p2Focus(N_(t),id);
 const pdFD=(t,id)=>{const N=N_(t);const v=N&&N.focus&&N.focus.doneD&&N.focus.doneD[id];return v==null?null:v};
 const pdEV=id=>!!(S.firedD&&S.firedD[id]>=0);
+// 法國接受停戰(停戰事件發生、而且沒有選「遷往阿爾及爾,繼續作戰」)
+const pdArm=()=>pdEV('armistice')&&!S.fired.fraFight;
 const pdWar=(a,b)=>{if(!atWar(a,b))return -1;const st=S.warStart[[a,b].sort().join('-')];return st==null?0:S.day-st};
 const pdVP=t=>{const N=N_(t);return N?N.vpLost/Math.max(1,N.vpOwn):0};
 const pdLd=(t,n)=>{const N=N_(t);const v=N&&N.p2&&N.p2.ld&&N.p2.ld[n];return v==null?null:v};
@@ -149,8 +151,8 @@ PEOPLE2.FRA={
     {n:'達拉第',tr:'重整軍備',c:N=>p2Focus(N,'fra_daladier')||p2Date(1938),msg:'達拉第出任法國總理,推動重整軍備。'},
     {n:'雷諾',tr:'繼續作戰',c:N=>pdWar(N.tag,'GER')>=180||!!S.fired.fraFight,msg:'雷諾出任法國總理,主張繼續作戰。'}],
   adv:[
-    {id:'FRA_mandel',role:'pol',n:'曼德爾',cost:150,m:{ws:.05},out:{c:()=>pdEV('armistice'),t:'「停戰」時被維琪政府逮捕'},ai:1},
-    {id:'FRA_laval',role:'pol',n:'賴伐爾',cost:150,m:{ws:-.05},fd:{branch:{dip:-.15}},out:{c:()=>pdEV('armistice'),t:'「停戰」時轉投維琪'}},
+    {id:'FRA_mandel',role:'pol',n:'曼德爾',cost:150,m:{ws:.05},out:{c:()=>pdArm(),t:'「停戰」時被維琪政府逮捕'},ai:1},
+    {id:'FRA_laval',role:'pol',n:'賴伐爾',cost:150,m:{ws:-.05},fd:{branch:{dip:-.15}},out:{c:()=>pdArm(),t:'「停戰」時轉投維琪'}},
     {id:'FRA_dautry',role:'ind',n:'多特里',cost:150,m:{milOut:.1},in:{c:N=>p2Focus(N,'fra_armmin'),t:'完成「軍備部」',f:'fra_armmin'},ai:1},
     {id:'FRA_rueff',role:'ind',n:'呂夫',cost:150,m:{consumer:-.03},once:{t:'穩定度 +2.5%(抵銷「財政緊縮」一半的穩定度懲罰)',run:N=>FX.stab(N,.025)},in:{c:N=>p2Focus(N,'fra_austerity'),t:'完成「財政緊縮」',f:'fra_austerity'}},
     {id:'FRA_joliot',role:'res',n:'約里奧-居禮',cost:150,m:{res:.08},ai:1},
@@ -159,7 +161,7 @@ PEOPLE2.FRA={
     {id:'FRA_georges',role:'army',n:'喬治',cost:150,m:{allDef:.06},ai:2},
     {id:'FRA_vuillemin',role:'air',n:'維耶曼',cost:150,m:{air:.08},ai:1},
     {id:'FRA_cot',role:'air',n:'科特',cost:150,m:{res_air:.1,stab:-.02},fd:{focus:{fra_usplanes:-.25}},in:{c:N=>p2Focus(N,'fra_front'),t:'完成「人民陣線政府」',f:'fra_front'}},
-    {id:'FRA_darlan',role:'nav',n:'達爾朗',cost:150,m:{nav:.05},fd:{focus:{fra_rich:-.25}},out:{c:()=>pdEV('armistice'),t:'「停戰」時轉投維琪'},ai:1},
+    {id:'FRA_darlan',role:'nav',n:'達爾朗',cost:150,m:{nav:.05},fd:{focus:{fra_rich:-.25}},out:{c:()=>pdArm(),t:'「停戰」時轉投維琪'},ai:1},
     {id:'FRA_gensoul',role:'nav',n:'讓蘇爾',cost:100,fd:{focus:{fra_medfleet:-.25}},ai:2},
   ],
   delGens:['莫里斯·甘末林'],
@@ -167,7 +169,7 @@ PEOPLE2.FRA={
 PEOPLE2.VIC={leaders:[{n:'貝當',tr:'國民革命'}],adv:[]};
 Object.assign(GSP,{
   'FRA:馬克西姆·魏剛':{sp:'刺蝟防線:法國失去 10% 勝利點後,防禦 +10%',out:'「停戰」時轉投維琪',pow:(u,E,att)=>!att&&pdVP(u.tag)>=.1?1.1:1,
-    rules:[{act:'gone',c:()=>pdEV('armistice'),t:'停戰時轉投維琪'}]},
+    rules:[{act:'gone',c:()=>pdArm(),t:'停戰時轉投維琪'}]},
   'FRA:夏爾·戴高樂':{sp:'裝甲師反擊:攻擊 30 天內被敵軍奪走的我方省份時,攻擊 +15%',out:'不會離開(停戰後仍繼續作戰)',
     pow:(u,E,att)=>att&&u.type==='arm'&&S.prov[E].capD>S.day-30&&S.prov[E].lost===u.tag?1.15:1},
   'FRA:讓·德拉特·德塔西尼':{sp:'收復本國省份時攻擊 +15%',pow:(u,E,att)=>att&&S.prov[E].o===u.tag?1.15:1},
@@ -263,9 +265,9 @@ PEOPLE2.ENG={
     {id:'ENG_tizard',role:'res',n:'蒂澤德',cost:150,m:{res_air:.1},fd:{focus:{e_radar:-.25,e_tizard:-.25}},out:{c:()=>pdChurchill(),notice:1,t:'邱吉爾上台,與林德曼不合而辭職'},ai:1},
     {id:'ENG_lindemann',role:'res',n:'林德曼',cost:150,m:{res:.06},in:{c:()=>pdChurchill(),t:'邱吉爾上台'},ai:2},
     {id:'ENG_ironside',role:'army',n:'艾恩賽德',cost:100,m:{allDef:.06},
-      out:{c:()=>pdDead('FRA')||pdEV('armistice')||(()=>{const F=N_('FRA');if(!F||!F.war.length)return false;const si=surrenderInfo(F);return si.total>=si.thr/2})(),
-        at:()=>pdDead('FRA')||pdEV('armistice'),notice:1,t:'法國投降時撤換(預告:法國投降進度過半)'},ai:1},
-    {id:'ENG_brooke',role:'army',n:'布魯克',cost:150,m:{allAtk:.05},fd:{line:{army:-.15}},in:{c:()=>pdDead('FRA')||pdEV('armistice')||p2Date(1941),t:'法國投降後,或 1941 年起'},ai:2},
+      out:{c:()=>pdDead('FRA')||pdArm()||(()=>{const F=N_('FRA');if(!F||!F.war.length)return false;const si=surrenderInfo(F);return si.total>=si.thr/2})(),
+        at:()=>pdDead('FRA')||pdArm(),notice:1,t:'法國投降時撤換(預告:法國投降進度過半)'},ai:1},
+    {id:'ENG_brooke',role:'army',n:'布魯克',cost:150,m:{allAtk:.05},fd:{line:{army:-.15}},in:{c:()=>pdDead('FRA')||pdArm()||p2Date(1941),t:'法國投降後,或 1941 年起'},ai:2},
     {id:'ENG_dowding',role:'air',n:'道丁',cost:150,m:{homeAir:.1},fd:{focus:{e_fighter:-.25}},out:{c:N=>pdWar(N.tag,'GER')>=335,at:N=>pdWar(N.tag,'GER')>=365,notice:1,t:'英德交戰滿 1 年後退休'},ai:1},
     {id:'ENG_harris',role:'air',n:'哈里斯',cost:150,m:{bomb:.15,cas:-.1},fd:{focus:{e_bomber:-.25}},in:{c:N=>p2Focus(N,'e_bomber'),t:'完成「轟炸機司令部」',f:'e_bomber'},ai:2},
     {id:'ENG_pound',role:'nav',n:'龐德',cost:150,m:{convoy:-.1},fd:{focus:{e_asw:-.2,e_convoy:-.2}},ai:1},
