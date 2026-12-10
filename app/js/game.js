@@ -214,7 +214,11 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
    else if(over<0)for(const s of N.ships){if(over>=0)break;if(s.d0!=null&&s.d<s.d0){const add=Math.min(-over,s.d0-s.d);s.d+=add;over+=add;if(s.d>=s.d0)s.d0=null}}}
   let docks=N.cDock;
   for(const s of N.ships){if(docks<=0)break;const d=Math.min(docks,s.d||5);docks-=d;s.prog+=d*mult*dockResMult(N)*(1+(m.shipOut||0));
-    if(s.prog>=SHIPS[s.t].cost){s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}}}
+    if(s.prog>=SHIPS[s.t].cost){
+      // 沒有安全的本國海域時,完工的船留在港內,等到有安全海域才下水(這段期間這條船台不再累積進度)
+      if(S.exp&&launchZone(N).danger){s.prog=SHIPS[s.t].cost;if(!s.hold&&N.tag===S.player)log(`新的${SHIPS[s.t].n}已完工,但附近海域都由較強的敵方艦隊控制,先留在港內,等有安全的海域再下水。`,'warn');s.hold=1;continue}
+      if(s.hold&&N.tag===S.player)log(`留在港內的${SHIPS[s.t].n}可以下水了。`,'good');s.hold=0;
+      s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}}}
   N.ships=N.ships.filter(s=>!s.done);
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
@@ -765,9 +769,10 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 保證獨立是對特定國家的承諾,照舊一定參戰
   const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>{if(warRelevant(t,a))callers.add(t)});
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
-  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。`,true)}}
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。`,true)}}
   // 攻方盟友是否加入
-  if(opt.call){const fa=factionOf(a);if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'')}}
+  if(opt.call){const fa=factionOf(a);const pj=[];if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(t===S.player)pj.push(nm(e))}
+    if(pj.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`同陣營的${nm(a)}宣戰,我國依陣營規則自動與${pj.join('、')}進入戰爭。這不是可以選擇的事件;只有和對方有互不侵犯條約,或對方是不與我國接壤的小國時,才不會被拉進去。`,true)}
   syncSubjects();
   for(const N of Object.values(S.nations))if(N.alive&&N.ai)autoLines(N);
 }
