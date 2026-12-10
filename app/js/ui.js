@@ -851,7 +851,7 @@ function confLotInfo(L,c){if(L.kind==='land'){let vp=0,mil=0,civ=0;const rs={};f
     const r=Object.entries(rs).filter(([,v])=>v>=.5).map(([k,v])=>`${RES[k]} ${Math.round(v)}`);
     return `${L.ps.length} 個省份 · 勝利點 ${vp} · 軍工 ${mil} · 民用 ${civ}${r.length?' · '+r.join('、'):''}`}
   if(L.kind==='gov')return `標到的國家讓${nm(c.t)}成為傀儡(剩下的本土歸它,加入你的陣營)。沒人標:成為中立小國,5 年內軍隊不超過 10 個師。`;
-  if(L.kind==='eq')return Object.entries(L.amt).map(([k,v])=>`${EQ[k].n} ${fmt(v)}`).join('、');
+  if(L.kind==='eq')return '戰敗國交出一半庫存,其中約五成能用(繳獲的武器要另外的彈藥與零件)。實際得到:'+Object.entries(L.amt).map(([k,v])=>`${EQ[k].n} ${fmt(v)}`).join('、');
   if(L.kind==='fac')return `從${nm(c.t)}各地拆走 ${L.f} 座軍工廠(從工廠最多的省份拆),運回後得到一半,約 ${Math.ceil(L.f/2)} 座。`;
   if(L.kind==='res')return `每天 ${L.amt} ${RES[L.k]},由${nm(c.t)}供應 12 個月。`;return ''}
 function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}const me=S.player,cf=UI.cf;const st=confStageKey(c);

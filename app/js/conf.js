@@ -43,7 +43,7 @@ function confBuild(t,wars,pot){const N=N_(t);
   const lots=confLand(t,pot);const R=lots.reduce((s,L)=>s+L.raw,0)||1;
   const vic=t==='FRA'&&alive('VIC');
   if(!vic)lots.push({kind:'gov',n:`${nm(t)}政府`,raw:.12*R});
-  {const amt={};let ic=0;for(const k in EQ){const a=Math.floor((N.stock[k]||0)/2);if(a>0){amt[k]=a;ic+=a*EQ[k].cost}}if(ic>=300)lots.push({kind:'eq',n:'裝備一批',amt,raw:.06*R})}
+  {/* 交出庫存一半,繳獲的武器要另外的彈藥與零件,只有約五成能用:實際得到四分之一 */const amt={};let ic=0;for(const k in EQ){const a=Math.floor((N.stock[k]||0)/4);if(a>0){amt[k]=a;ic+=a*EQ[k].cost}}if(ic>=150)lots.push({kind:'eq',n:'裝備一批',amt,raw:.03*R})}
   {const m=pot.reduce((s,i)=>s+(S.prov[i].mil||0),0);const n=Math.floor(.3*m);if(n>=2)lots.push({kind:'fac',n:'拆走軍工廠',f:n,raw:.06*R})}
   {const rs={};for(const i of pot)if(S.prov[i].c===t&&PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k];const k=Object.keys(rs).sort((a,b)=>rs[b]-rs[a])[0];
     if(k&&rs[k]*.5>=2)lots.push({kind:'res',n:`${RES[k]}供應 12 個月`,k,amt:Math.round(rs[k]*.5*10)/10,raw:.05*R})}
