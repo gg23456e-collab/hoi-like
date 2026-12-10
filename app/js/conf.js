@@ -117,6 +117,10 @@ function confApply(c){const t=c.t,N=N_(t);const out=[];S.conf=null;
     const back=gw&&(!h||h[0]===gw||allied(gw,h[0]));
     for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(h&&!back){q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
     if(h&&!back)(adm[h[0]]=adm[h[0]]||[]).push(L.n)}
+  // 暫管會讓戰敗國一塊地都不剩時,不暫管:地直接還給它(戰敗國一定存在,除非土地全被永久拿走)
+  if(Object.keys(adm).length&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
+    for(const i of all){const q=S.prov[i];if(q.o!==t||!q.adm)continue;const by=q.adm.by;delete q.adm;q.c=t;confEvict(i,by)}
+    for(const x in adm)delete adm[x]}
   for(const x in adm)out.push(`${nm(x)}暫管${adm[x].join('、')} 3 年`);
   // 政府:有標到 → 傀儡;沒有 → 中立小國(軍隊上限)
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);
@@ -135,8 +139,10 @@ function confApply(c){const t=c.t,N=N_(t);const out=[];S.conf=null;
   const seen=c.parts.includes(S.player)||allied(S.player,c.parts[0]);log(`${nm(t)}的和平會議結束:${out.join(';')}。`,seen?'big':'');
   return c}
 // 每月:暫管到期歸還;軍隊上限到期
+// 把某國的部隊從歸還的省份撤回本土
+function confEvict(i,by){if(!alive(by))return;for(const u of S.units)if(u.p===i&&u.tag===by&&!u.sea){const d=deployProv(N_(by));if(d>=0){S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=d;(S.at[d]=S.at[d]||[]).push(u);u.path=[];u.att=null}}}
 function confMonthly(){for(let i=0;i<NL;i++){const q=S.prov[i];if(!q.adm||S.day<q.adm.until)continue;const by=q.adm.by;delete q.adm;
-    if(alive(q.o)&&!atWar(q.o,by)){q.c=q.o;for(const u of S.units)if(u.p===i&&u.tag===by&&!u.sea){const d=deployProv(N_(by));if(d>=0){S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=d;(S.at[d]=S.at[d]||[]).push(u);u.path=[];u.att=null}}
+    if(alive(q.o)&&!atWar(q.o,by)){q.c=q.o;confEvict(i,by);
       if(q.o===S.player||by===S.player)log(`${nm(by)}暫管期滿,${pname(i)}歸還${nm(q.o)}。`)}
     else if(!alive(q.o)){q.o=by;q.c=by}}
   for(const N of Object.values(S.nations))if(N.armyCap&&S.day>=N.armyCap.until)delete N.armyCap;
