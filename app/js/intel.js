@@ -11,9 +11,13 @@ function garrisonAt(tag,i){let g=0;for(const u of (S.at[i]||[]))if(u.tag===tag&&
 function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
     const q=S.prov[i],core=P[i].tag,C=N_(q.c);if(!C)continue;const pol=OCC_POL[C.occPol||'std'];
-    const g=garrisonAt(q.c,i);const exile=alive(core)?(atWar(core,q.c)?.3:.8):1;const front=hostileAdj(q.c,i)?.5:1;
-    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
-    if(R[i]>.6)for(const u of (S.at[i]||[]))if(u.tag===q.c&&!u.sea)u.str=Math.max(.3,u.str-.004*(R[i]-.5)*10);
+    const g=garrisonAt(q.c,i);const front=hostileAdj(q.c,i)?.5:1;
+    /* 流亡政府在打仗時抵抗最強;本國已經講和(殘存國、附庸)時最弱 */const exile=alive(core)?(atWar(core,q.c)?1.2:.5):1;
+    /* 佔領時間:前 6 個月 ×0.5,之後逐漸增強,滿 18 個月 ×2 */const mo=q.capD==null?10:(S.day-q.capD)/30;const tm=mo<6?.5:Math.min(2,.5+(mo-6)/12*1.5);
+    /* 佔領國在輸:失去的勝利點比例 ×2,上限 ×2 */const lose=1+2*Math.min(.5,Math.max(0,(C.vpLost||0)/Math.max(1,C.vpOwn||1)));
+    /* 和會劃走或託管的地:有條約與行政機關,比軍事佔領穩定 */const trt=(q.adm||q.trt)?.6:1;
+    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front*tm*lose*trt/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
+    if(R[i]>.6)for(const u of (S.at[i]||[]))if(u.tag===q.c&&!u.sea&&u.str>.7)u.str=Math.max(.7,u.str-.001*(R[i]-.5)*10);/* 襲擊駐軍:最多每 5 天 −0.5%,兵力最低到七成 */
     if(R[i]>.85&&g<.5&&!alive(core))(up[core]=up[core]||[]).push(i)}
   for(const N of Object.values(S.nations))if(N.alive&&N.occPol==='hard'&&S.day%30===0&&S.prov.some((q,i)=>i<NL&&q.c===N.tag&&occupiedForeign(i)))N.stab=Math.max(0,(N.stab||0)-.05);
   // 起義

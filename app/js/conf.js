@@ -132,7 +132,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
   // 領土
   const adm={};
   for(const L of c.lots){if(L.kind!=='land')continue;
-    if(L.win&&alive(L.win)){for(const i of L.ps){const q=S.prov[i];q.o=L.win;q.c=L.win;delete q.hs;delete q.adm}out.push(`${nm(L.win)}得到${L.n}(${L.price} 點)`);continue}
+    if(L.win&&alive(L.win)){for(const i of L.ps){const q=S.prov[i];q.o=L.win;q.c=L.win;delete q.hs;delete q.adm;q.trt=S.day}out.push(`${nm(L.win)}得到${L.n}(${L.price} 點)`);continue}
     // 流標的地:實際佔著的國家暫管;傀儡政府只收回自己陣營佔著(或沒人佔)的地
     const h=L.by&&alive(L.by)?[L.by]:Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)).sort((a,b)=>b[1]-a[1])[0];
     const back=gw&&(!h||h[0]===gw||allied(gw,h[0]));
@@ -182,7 +182,7 @@ function confNeg(a,b){const s=warScore(a,b);const W=s>=0?a:b,L=W===a?b:a;const s
 // makePeace(a,b,true) 會先走這裡:開得成小型和會就回傳 true
 function confNegStart(a,b){if(S.conf||window.CAPT==='oldconf')return false;const c=confNeg(a,b);if(!c)return false;confRun(c);return true}
 function confApplyNeg(c){const L=c.t,g=c.neg;const out=[];S.conf=null;const sw=new Set(g.sw.filter(alive)),sl=new Set(g.sl.filter(alive));
-  for(const x of c.lots){if(x.kind!=='land'||!x.win||!alive(x.win))continue;for(const i of x.ps){const q=S.prov[i];q.o=x.win;q.c=x.win;delete q.hs;delete q.adm}out.push(`${nm(x.win)}得到${x.n}(${x.price} 點)`)}
+  for(const x of c.lots){if(x.kind!=='land'||!x.win||!alive(x.win))continue;for(const i of x.ps){const q=S.prov[i];q.o=x.win;q.c=x.win;delete q.hs;delete q.adm;q.trt=S.day}out.push(`${nm(x.win)}得到${x.n}(${x.price} 點)`)}
   // 其餘雙方互相佔領的地全部歸還
   let back=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===q.c)continue;const ow=sw.has(q.o)&&sl.has(q.c),ol=sl.has(q.o)&&sw.has(q.c);if(!ow&&!ol)continue;const by=q.c;q.c=q.o;delete q.hs;back++;confEvict(i,by)}
   if(back)out.push(`其餘 ${back} 個佔領的省份歸還原本的國家`);
