@@ -95,7 +95,7 @@ FOCUS2.GER=()=>[
   {id:'ger_danzig',n:'但澤或戰爭',branch:'dip',tier:'m',x:10,y:5,req:['ger_pact'],bypass:{f:N=>!alive('POL')||!!(N_('POL').over&&N_('POL').over!==N.tag)||atWar(N.tag,'POL'),t:'波蘭已不存在、成為別國的傀儡,或已經和波蘭開戰'},ai:21,d:'要求收回但澤自由市與波蘭走廊。',
     fx:[['claim','POL'],['event','weiss','觸發「白色方案」']]},
   {id:'ger_east',n:'東方生存空間',branch:'dip',tier:'m',x:9.5,y:6,req:['ger_danzig'],excl:['ger_west'],avail:EAST_READY,ai:28,d:'向東擴張,消滅布爾什維克。',
-    fx:[['claim','SOV'],['ws',.1],['fn','開始在蘇聯邊境集結部隊',N=>{N.plan={t:'SOV',d:S.day}}],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月;電腦操控時,要等邊境集結四成兵力或準備滿 150 天,且不在 11 月~3 月發動)']]},
+    fx:[['claim','SOV'],['ws',.1],['fn','開始在蘇聯邊境集結部隊',N=>{N.plan={t:'SOV',d:S.day}}],['event','barbarossa','觸發「巴巴羅薩行動」(最早 1941 年 1 月;電腦操控時,要等邊境集結四成兵力或準備滿 150 天,且邊境不是泥濘或冬季)']]},
   {id:'ger_west',n:'西方優先',branch:'dip',tier:'m',x:10.5,y:6,req:['ger_danzig'],excl:['ger_east'],avail:FRA_OUT,hist:false,d:'先迫使英國退出戰爭,再考慮東方。',
     fx:[['decision','ger_sealion','解鎖決議「海獅計畫準備」:登陸艇與制空']]},
 ];
@@ -127,7 +127,7 @@ Object.assign(DECISIONS,{
 // 電腦操控的德國:擴張事件照史實日期前後觸發(最早在史實日期前 30 天);玩家操控時照原本的最早日期,可以提早
 const gHist=(y,m,d)=>{const G=N_('GER');return !G||!G.ai||S.day>=dayOf(y,m,d)-30};
 // 電腦操控的德國:發動攻勢前先在目標邊境集結(N.plan),集結到全軍的一定比例或準備滿一定天數才發動
-const gPlan=(t,ready,days)=>{const G=N_('GER');if(!G||!G.ai)return true;if(!G.plan||G.plan.t!==t)G.plan={t,d:S.day};return planReady(G)>=ready||S.day-G.plan.d>=days};
+const gPlan=(t,ready,days)=>{const G=N_('GER');if(!G||!G.ai)return true;if(!G.plan||G.plan.t!==t)G.plan={t,d:S.day};if(!planWxOK(G,t))return false;return planReady(G)>=ready||S.day-G.plan.d>=days};
 const dw=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 Object.assign(EVX,{
   rhine:{early:[1936,3,7],byFocus:true,run(){
@@ -175,7 +175,7 @@ Object.assign(EVX,{
   tripartite:{early:[1940,6,1],trig:mo=>!alive('FRA')||mo>=6},
   // 電腦操控的德國:避開嚴冬,並等邊境集結到全軍四成(或準備滿 150 天)才發動
   barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV')||everWar('GER','SOV'),trig:()=>{const G=N_('GER');if(!G||!G.ai)return true;const m=dateOf(S.day).m;if(m>=11||m<=3)return false;
-    return planReady(G)>=.4||!G.plan||S.day-G.plan.d>=150}},
+    if(!planWxOK(G,'SOV'))return false;/* 邊境還在泥濘或冬季 */return planReady(G)>=.4||!G.plan||S.day-G.plan.d>=150}},
 });
 EXP_EVENTS.push(
   // 誰發起就問另一方:德國走親日路線 → 問日本;日本國策發起 → 問德國(德國正在或已經走親華路線時,AI 德國會拒絕)
