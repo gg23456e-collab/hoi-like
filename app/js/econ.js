@@ -27,12 +27,13 @@ function buildResources(){PR=P.slice(0,NL).map(()=>({}));
 const RES_NEED={inf:{steel:.4},art:{steel:.5,tungsten:.15},tank:{steel:.6,chromium:.3,oil:.3},ftr:{steel:.2,rubber:.2,oil:.2},bmb:{steel:.25,rubber:.2,oil:.25},cas:{steel:.2,rubber:.2,oil:.2},nav:{steel:.2,rubber:.2,oil:.2},trp:{rubber:.2,oil:.1},mot:{steel:.3,rubber:.3,oil:.1}};
 const DOCK_NEED={steel:.5,chromium:.15};
 const TRADE_UNIT=4,CIV_PER=8;// 每 8 單位資源需要 1 座民用工廠
-function resProd(N){const o={};for(const k of RES_KEYS)o[k]=0;
+function resProd(N,raw){const o={};for(const k of RES_KEYS)o[k]=0;
   for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag)continue;const f=q.o===N.tag||P[i].tag===N.tag?1:.5;for(const k in PR[i])o[k]+=PR[i][k]*f}
   if(S.resSup)for(const r of S.resSup){if(r.until<=S.day)continue;if(r.to===N.tag)o[r.k]+=r.amt;if(r.from===N.tag)o[r.k]=Math.max(0,o[r.k]-r.amt)}/* 和會:資源供應 */
   if(has(N,'steel1'))o.steel*=1.2;if(has(N,'oil1'))o.oil*=1.2;
   if(has(N,'synth')){o.oil+=Math.min(12,N.cCiv*.12);o.rubber+=Math.min(6,N.cCiv*.06)}
   {const m=mods(N);for(const k of RES_KEYS)if(m['add_'+k])o[k]+=m['add_'+k]}/* 國家精神給的資源 */
+  if(!raw&&typeof tribRes==='function')tribRes(N,o);/* 傀儡國的徵收 */
   return o}
 function fuelNeed(N){let arm=0;for(const u of S.units)if(u.tag===N.tag&&u.type==='arm')arm++;let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k);let nv=0;for(const f of S.fleets)if(f.tag===N.tag)nv+=navStr(f);
   return arm*.12*(has(N,'rel1')?.8:1)+pl/300+nv/250}
@@ -93,6 +94,7 @@ function moraleParts(N){const war=N.war.length>0;const attacked=war&&N.war.some(
   ts.push([`基礎值(${ST_OVR[N.tag]!=null?nm(N.tag)+'的國家設定':'依政體'})`,ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55]);if(!S.exp&&advHired(N).some(a=>a.role==='pol'))ts.push(['政治顧問',.06]);
   ts.push(['戰爭疲勞',-N.weary*.4]);ts.push([`失去勝利點(${Math.round(lostF*100)}%)`,-lostF*.5]);if(war&&N.ws<.3)ts.push(['戰時戰爭支持低於 30%',-.1]);if(war&&(N.ideo==='fas'||N.ideo==='com'))ts.push(['威權政體戰時團結',.04]);
   if(!S.exp&&N.tag==='SOV'&&S.day<PURGE_END&&!N.unpurge)ts.push(['大清洗',-.08]);for(const x of modSources(N,'stab'))ts.push(x);
+  if(typeof tribLv==='function'&&tribLv(N))ts.push([`向${nm(N.over)}進貢(${TRIB[tribLv(N)].n})`,-TRIB[tribLv(N)].st]);
   return {tw,ts}}
 // 修正值的來源(穩定度、戰爭支持等):逐項列出精神、領袖、顧問各加減多少,總和與 mods(N) 一致
 function modSources(N,key){const out=[];const add=(n,v)=>{if(v&&Math.abs(v)>=.0005)out.push([n,v])};

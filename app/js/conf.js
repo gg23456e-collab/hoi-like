@@ -20,13 +20,18 @@ function confLand(t,pot){const grp=i=>(S.prov[i].c===t?'_':S.prov[i].c)+(colonia
   const left=new Set(pot),chunks=[];
   while(left.size){const seed=[...left].sort((a,b)=>val.get(b)-val.get(a))[0];const g=grp(seed);const ch=[seed];left.delete(seed);let v=val.get(seed);
     for(let k=0;k<ch.length&&v<tv;k++)for(const y of NB[ch[k]]){if(v>=tv)break;if(left.has(y)&&grp(y)===g){left.delete(y);ch.push(y);v+=val.get(y)}}
-    chunks.push({ps:ch,v,g})}
+    chunks.push({ps:ch,v,g,cs:new Set(g[0]==='_'?[]:[g.split('|')[0]])})}
+  // 不同陣營的佔領國不能併成同一塊(各自的地只能自己和盟友標)
+  const okMerge=(a,b)=>[...a.cs].every(x=>[...b.cs].every(y=>x===y||allied(x,y)));
   // 太小的塊併進相鄰的塊(優先同一個佔領國)
   for(let pass=0;pass<2;pass++)for(const c of chunks.slice().sort((a,b)=>a.v-b.v)){if(!c.ps.length||c.v>=.4*tv)continue;
     const nb=chunks.filter(o=>o!==c&&o.ps.length&&o.ps.some(i=>c.ps.some(j=>NB[j].includes?NB[j].includes(i):[...NB[j]].includes(i))));if(!nb.length)continue;
-    const to=nb.sort((a,b)=>(b.g===c.g)-(a.g===c.g)||a.v-b.v)[0];to.ps.push(...c.ps);to.v+=c.v;c.ps=[];c.v=0}
+    const ok=nb.filter(o=>okMerge(o,c));if(!ok.length)continue;const to=ok.sort((a,b)=>(b.g===c.g)-(a.g===c.g)||a.v-b.v)[0];to.ps.push(...c.ps);to.v+=c.v;for(const x of c.cs)to.cs.add(x);c.ps=[];c.v=0}
   return chunks.filter(c=>c.ps.length).map(c=>{const big=c.ps.slice().sort((a,b)=>PV[b]-PV[a]||val.get(b)-val.get(a))[0];
-    return{kind:'land',n:pname(big)+'地區',ps:c.ps,raw:c.v,col:c.g.endsWith('|c')}})}
+    const cv={};for(const i of c.ps){const x=S.prov[i].c;if(x!==t)cv[x]=(cv[x]||0)+val.get(i)}const by=Object.keys(cv).sort((a,b)=>cv[b]-cv[a])[0]||null;
+    return{kind:'land',n:pname(big)+'地區',ps:c.ps,raw:c.v,col:c.g.endsWith('|c'),by}})}
+// 能不能標:不是盟友的戰勝國,不能標走對方實際佔著的地
+function confCan(X,L){return!(L.kind==='land'&&L.by&&L.by!==X&&alive(L.by)&&!allied(X,L.by))}
 // 建立和會:拍賣品與各國點數
 function confBuild(t,wars,pot){const N=N_(t);
   const parts=wars.filter(x=>alive(x)&&x!==t&&(S.ctb&&S.ctb[t]&&S.ctb[t][x]&&S.ctb[t][x].some(v=>v>0)||pot.some(i=>{const h=confHS(i,t);return h&&h[x]>0})));
@@ -45,17 +50,18 @@ function confBuild(t,wars,pot){const N=N_(t);
   return{t,d:S.day,parts,pts,pts0:{...pts},lots,decl:{},keep:{},round:0,hist:[],vic,ideo:N.ideo}}
 // ---- 電腦的估價、表態、出價 ----
 function confVal(X,L,c){const N=N_(X);let v=L.base;
-  if(L.kind==='land'){const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));if(adj)v*=1.5;else if(!S.fleets.some(f=>f.tag===X))v*=.6;
+  if(L.kind==='land'){/* 吞併別國本土要駐軍、會有抵抗運動、沒有人力:打折;重要的地(平均勝利點高)比較值得 */const home=L.ps.filter(i=>!colonial(c.t,i)).length;if(home){const vpAvg=L.ps.reduce((s,i)=>s+PV[i],0)/L.ps.length;v*=1-.4*home/L.ps.length;if(vpAvg>=5)v*=1.3}
+    const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));if(adj)v*=1.5;else if(!S.fleets.some(f=>f.tag===X))v*=.6;
     if(N.rp&&N.rd){for(const k in RES)if(L.ps.some(i=>PR[i]&&PR[i][k]>0)&&N.rd[k]>N.rp[k]){v*=1.3;break}}}
-  else if(L.kind==='gov'){/* 傀儡政府管的是沒被標走的地:自己想要的地越多,政府越不值錢 */const land=c.lots.filter(x=>x.kind==='land'&&!(x.win&&x.win!==X));const tb=land.reduce((s,x)=>s+x.base,0)||1;const rest=land.filter(x=>!x.win&&confVal(X,x,c)/x.base<1).reduce((s,x)=>s+x.base,0);v*=(N.ideo===c.ideo?1.4:.9)*(N.major?1.1:1)*(.25+.75*rest/tb)}
+  else if(L.kind==='gov'){/* 傀儡政府管的是沒被標走的地:自己想要的地越多,政府越不值錢 */const land=c.lots.filter(x=>x.kind==='land'&&!(x.win&&x.win!==X));const tb=land.reduce((s,x)=>s+x.base,0)||1;const rest=land.filter(x=>!x.win&&confVal(X,x,c)/x.base<1).reduce((s,x)=>s+x.base,0);v*=(N.ideo===c.ideo?1.4:.9)*(N.major?1.1:1)*(.25+.75*rest/tb)*1.2/* 傀儡可以徵收產出 */}
   else if(L.kind==='fac')v*=N.major?1.1:.9;
   else if(L.kind==='res')v*=N.rp&&N.rd&&N.rd[L.k]>N.rp[L.k]?1.3:.8;
   return v}
-function confDeclAI(c,X){const d={};for(const L of c.lots){const r=confVal(X,L,c)/L.base;d[L.id]=r>=1.3?2:r>=1?1:0}return d}
+function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;d[L.id]=r>=1.3?2:r>=1?1:0}return d}
 // 佔領的地:不太想要就兌現
-function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0)k[L.id]=confVal(X,L,c)/L.base>=.8;return k}
+function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0)k[L.id]=confCan(X,L)&&confVal(X,L,c)/L.base>=.8;return k}
 function confBidsAI(c,X){const P=c.pts[X];if(!(P>=1))return{};const r=c.round;
-  let cand=c.lots.filter(L=>!L.win&&c.keep[X]?.[L.id]!==false).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(r>=3?.6:.8));
+  let cand=c.lots.filter(L=>!L.win&&c.keep[X]?.[L.id]!==false&&confCan(X,L)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢) */:r>=3?.6:.8));
   // 第一輪避開:別國「非常想要」而且點數比我多,我自己又沒那麼想要
   if(r===1)cand=cand.filter(o=>!((c.decl[X]||{})[o.L.id]<2&&c.parts.some(Y=>Y!==X&&(c.decl[Y]||{})[o.L.id]===2&&c.pts[Y]>P)));
   // 集中火力:從最想要的開始挑,預估價格(基本價值 × 競爭)加起來不超過預算為止;點數按估價分給挑中的
@@ -71,8 +77,10 @@ function confCash(c,X,L){if(!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(
 const confEff=(c,X,L,b)=>b/(1-CONF_KEEP*(c.keep[X]?.[L.id]!==false?(L.hold[X]||0):0));
 // 一輪出價結算(bids: {國家:{拍賣品:點數}})
 function confRound(c,bids){c.round++;const res=[];
-  for(const L of c.lots){if(L.win)continue;let best=null,be=-1;const min=Math.ceil(L.base*CONF_MIN);
-    for(const X of c.parts){const b=(bids[X]||{})[L.id];if(!(b>=min)||c.keep[X]?.[L.id]===false)continue;const e=confEff(c,X,L,b);if(e>be||e===be&&c.pts0[X]>c.pts0[best]){be=e;best=X}}
+  // 政府最後開標:土地都被標走、沒有剩下的地時,政府流標(不扣點數)
+  const order=c.lots.filter(L=>L.kind!=='gov').concat(c.lots.filter(L=>L.kind==='gov'));
+  for(const L of order){if(L.win)continue;if(L.kind==='gov'&&!c.lots.some(x=>x.kind==='land'&&!x.win)){L.void=1;continue}let best=null,be=-1;const min=Math.ceil(L.base*CONF_MIN);
+    for(const X of c.parts){const b=(bids[X]||{})[L.id];if(!(b>=min)||c.keep[X]?.[L.id]===false||!confCan(X,L))continue;const e=confEff(c,X,L,b);if(e>be||e===be&&c.pts0[X]>c.pts0[best]){be=e;best=X}}
     if(best){const b=bids[best][L.id];L.win=best;L.price=b;L.rd=c.round;c.pts[best]-=b;res.push(L.id)}}
   c.hist.push({r:c.round,won:res});return res}
 // 出價合法性(玩家):總和不超過點數、每項不低於底價
@@ -102,15 +110,17 @@ function confApply(c){const t=c.t,N=N_(t);const out=[];S.conf=null;
   const adm={};
   for(const L of c.lots){if(L.kind!=='land')continue;
     if(L.win&&alive(L.win)){for(const i of L.ps){const q=S.prov[i];q.o=L.win;q.c=L.win;delete q.hs;delete q.adm}out.push(`${nm(L.win)}得到${L.n}(${L.price} 點)`);continue}
-    const h=Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)).sort((a,b)=>b[1]-a[1])[0];
-    for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(h&&!gw){q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
-    if(h&&!gw)(adm[h[0]]=adm[h[0]]||[]).push(L.n)}
+    // 流標的地:實際佔著的國家暫管;傀儡政府只收回自己陣營佔著(或沒人佔)的地
+    const h=L.by&&alive(L.by)?[L.by]:Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)).sort((a,b)=>b[1]-a[1])[0];
+    const back=gw&&(!h||h[0]===gw||allied(gw,h[0]));
+    for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(h&&!back){q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
+    if(h&&!back)(adm[h[0]]=adm[h[0]]||[]).push(L.n)}
   for(const x in adm)out.push(`${nm(x)}暫管${adm[x].join('、')} 3 年`);
   // 政府:有標到 → 傀儡;沒有 → 中立小國(軍隊上限)
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);
   if(c.vic){for(const i of rump){S.prov[i].o='VIC';S.prov[i].c='VIC'}for(const i of all)if(S.prov[i].o===t){S.prov[i].o='VIC'}}
   else if(rump.length){const R=reviveNation(t,rump,gw||null,gw?N_(gw).ideo:null,gw?N_(gw).fac:null);R.leader=gw?'臨時政府':R.leader;
-    if(gw)out.push(`${nm(t)}成為${nm(gw)}的傀儡(${gov.price} 點)`);else{R.armyCap={n:CONF_CAP_N,until:S.day+CONF_CAP_D};out.push(`${nm(t)}成為中立小國,5 年內軍隊不能超過 ${CONF_CAP_N} 個師`)}}
+    if(gw){R.trib=1;out.push(`${nm(t)}成為${nm(gw)}的傀儡(${gov.price} 點),徵收程度預設「一般」,可在外交頁調整`)}else{R.armyCap={n:CONF_CAP_N,until:S.day+CONF_CAP_D};out.push(`${nm(t)}成為中立小國,5 年內軍隊不能超過 ${CONF_CAP_N} 個師`)}}
   else{// 沒有剩下的本土:暫管的地直接歸暫管國
     for(const i of all){const q=S.prov[i];if(q.o===t){q.o=q.adm?q.adm.by:q.c;delete q.adm}}out.push(`${nm(t)}的領土全部被瓜分,不再存在`)}
   // 裝備、資源

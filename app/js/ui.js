@@ -807,6 +807,14 @@ function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.p
   for(const f of fl){const comp=SHIP_KEYS.filter(k=>f.ships[k]).map(k=>`${SHIPS[k].n} ${f.ships[k]}`).join('、');const hp=fleetHP(f),dm=SHIP_KEYS.reduce((a,k)=>a+f.dmg[k],0);
     h+=`<div class="row"><span class="grow"><b>${esc(SEA(f.z).name)}</b>${f.path.length?' <span class="tag">航行中</span>':''}<div class="small mut">${comp} · 戰力 ${Math.round(navStr(f))}</div>${fleetEnemyHTML(f)}</span>${bar(1-dm/Math.max(1,hp))}<button class="sm${lose(f)?' pri':''}" data-act="selfleet" data-k="${f.id}" title="選取艦隊,地圖移到它所在的海域">選取</button></div>`}
   return h}
+// 傀儡國的徵收程度(只有宗主國看得到)
+function tribHTML(N,T){if(T.over!==N.tag||!S.exp)return '';const lv=T.trib||0;
+  const raw=resProd(T,true);let h=`<div class="ctb"><h4>👑 傀儡國:${esc(nm(T.tag))}</h4><div class="sub">${esc(nm(T.tag))}跟著我國參戰、加入我國陣營;它的土地不會有抵抗運動。可以向它徵收軍工廠產能與資源,但交得越多它越不穩定,穩定度低於 ${Math.round(TRIB_INDEP*100)}% 會出現獨立運動。</div>`;
+  h+=`<div class="cf-ctl" style="border:0;padding:0"><div class="seg">${TRIB.map((x,i)=>`<button class="sm${i===lv?' on':''}" data-act="trib" data-k="${i}" title="徵收 ${Math.round(x.r*100)}%;穩定度 −${Math.round(x.st*100)}%">${x.n} ${Math.round(x.r*100)}%</button>`).join('')}</div></div>`;
+  const rows=TRIB.map((x,i)=>{const f=Math.round(x.r*T.cMil);const rs=Object.entries(raw).filter(([,v])=>v*x.r>=.5).map(([k,v])=>`${RES[k]} ${(v*x.r).toFixed(1)}`);const st=tribStabTarget(T,i);
+    return `<tr${i===lv?' class="me"':''}><td>${x.n}</td><td>${f} 座</td><td style="text-align:left">${rs.join('、')||'—'}</td><td style="${st<TRIB_INDEP?'color:#e8806a':''}">約 ${Math.round(st*100)}%${st<TRIB_INDEP?' ⚠':''}</td></tr>`}).join('');
+  h+=`<table><tr><th>程度</th><th>軍工廠</th><th style="text-align:left">資源(每天)</th><th>穩定度會趨向</th></tr>${rows}</table>`;
+  h+=`<div class="ft"><span>目前穩定度 ${Math.round((T.stab||0)*100)}%${T.indep>0?` · <b style="color:#e8806a">獨立運動 ${Math.round(T.indep*100)}%</b>(降低徵收或派兵進駐可以讓它退回去)`:''}</span></div></div>`;return h}
 // 戰爭貢獻卡(外交頁選取的國家):各國對這個國家的貢獻,一項一條分色長條
 function ctbHTML(en){const c=ctbOf(en);if(!c)return '';const{tot}=c;
   // 份量小的國家(每一項都不到 3%)合併成「其他」,最多單獨列 7 國,顏色才不會重複
@@ -868,6 +876,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
     const ds=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0).sort((a,b)=>(c.decl[b][L.id]-c.decl[a][L.id]));
     if(ds.length||c.decl[me])h+=`<div class="cf-decl">${ds.map(t=>`<span class="${c.decl[t][L.id]===2?'v2':'v1'}" title="${esc(nm(t))}:${c.decl[t][L.id]===2?'非常想要':'想要'}">${flagHTML(t,'s')} ${c.decl[t][L.id]===2?'非常想要':'想要'}</span>`).join('')}${c.decl[me]&&c.decl[me][L.id]?`<span class="mine ${c.decl[me][L.id]===2?'v2':'v1'}">我國 ${c.decl[me][L.id]===2?'非常想要':'想要'}</span>`:''}</div>`;
     if(won)h+=`<div class="cf-won">${flagHTML(won,'s')} ${esc(nm(won))} 以 <b>${L.price}</b> 點得標(第 ${L.rd} 輪)</div>`;
+    else if(!confCan(me,L))h+=`<div class="cf-won mut">${flagHTML(L.by,'s')} ${esc(nm(L.by))}實際佔著這裡,你們不是盟友,不能標${myH>0?(cashed?`(已兌現 +${Math.round(CONF_CASH*L.base*myH)} 點)`:`;可以兌現持有權 +${Math.round(CONF_CASH*L.base*myH)} 點`):''}</div>${myH>0&&c.stage==='decl'?`<div class="cf-ctl"><div class="seg">${[['keep','不兌現'],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div></div>`:''}`;
     else if(cashed)h+=`<div class="cf-won mut">你已兌現這塊(+${Math.round(CONF_CASH*L.base*myH)} 點),不能再標</div>`;
     else if(c.stage==='decl'){h+=`<div class="cf-ctl"><div class="seg">${[['0','不要'],['1','想要'],['2','非常想要']].map(([v,n])=>`<button class="sm${+cf.decl[L.id]===+v?' on':''}" data-cf="decl" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>
         ${myH>0?`<div class="seg">${[['keep',`保留(七折 ×${Math.round(myH*100)}%)`],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>`:''}</div>`}
@@ -933,7 +942,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
     h+='</div>';
     if(S.exp&&T.war.length)h+=surrenderHTML(T,true);
-    h+=aidHTML(N,T)+ctbHTML(T.tag)}
+    h+=tribHTML(N,T)+aidHTML(N,T)+ctbHTML(T.tag)}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
     for(const[k,O]of Object.entries(SPY_OPS)){const ok=opAllowed(N,t,k);h+=`<div class="row"><span class="grow"><b>${O.n}</b> <span class="small mut">${O.days} 天</span><div class="small mut">${O.d}${ok!==true?` · <span style="color:#e8a07a">${esc(ok)}</span>`:''}</div></span><button class="sm" data-act="spyop" data-k="${k}" ${ok!==true?'disabled':''}>派遣</button></div>`}}
@@ -1081,6 +1090,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
         const join=[...call].filter(x=>x!==t&&x!==S.player&&!allied(x,S.player)&&!hasNap(x,S.player)&&!atWar(x,S.player)&&alive(x));
         askYes(`確定要向${nm(t)}宣戰嗎?\n${join.length?`以下國家會跟著對我國宣戰:${join.map(nm).join('、')}`:'沒有其他國家會因為陣營或保證跟著參戰'}\n世界緊張度 +${T.major?12:5}%${hasNap(S.player,t)?'\n會撕毀與對方的互不侵犯條約':''}`,'宣戰','取消').then(ok=>{if(!ok)return;declareWar(S.player,t);N.justDone=null;UI.dirty=true;renderPane(true)})}break}
     case'ctbnum':UI.ctbNum=!UI.ctbNum;break;
+    case'trib':{const T=N_(UI.dipSel);if(T&&T.over===S.player){T.trib=+k;resTick();toast(`${nm(T.tag)}的徵收程度改為「${TRIB[+k].n}」。`,'good')}break}
     case'aidpct':{const A=UI.aid;A.n=Math.floor(aidFree(N,A.e)*+k);break}
     case'aideq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.n||0);if(!(n>0)){toast('請先輸入數量。','warn');break}
       const go=()=>{const r=aidSendEq(N,T,A.e,n);if(!r.ok){toast(r.why,'warn');log(`援助${nm(T.tag)}沒有成功:${r.why}。`,'warn');return}A.n='';
