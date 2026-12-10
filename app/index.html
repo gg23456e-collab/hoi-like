@@ -77,6 +77,49 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .ctb .ft{display:flex;justify-content:space-between;align-items:center;margin-top:6px;font-size:11.5px;color:var(--mute)}
 .hsbar{display:flex;flex-direction:column;gap:3px}
 .hsbar .stk{height:8px}
+/* 和平會議:右側大面板,左邊留地圖(滑鼠移到拍賣品,地圖亮起那塊地) */
+#conf{position:fixed;top:44px;right:0;bottom:0;width:min(940px,74vw);z-index:52;display:flex;flex-direction:column;background:linear-gradient(180deg,#20251d 0%,#191c16 100%);border-left:2px solid #6e5a2c;box-shadow:-18px 0 40px rgba(0,0,0,.55)}
+#conf[hidden]{display:none}
+.cf-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;padding:14px 20px 12px;border-bottom:1px solid var(--line);background:repeating-linear-gradient(90deg,rgba(255,255,255,.012) 0 2px,transparent 2px 6px)}
+.cf-k{font-size:11px;letter-spacing:.35em;color:#c9a55a}
+.cf-head h2{margin:2px 0 0;font:900 26px/1.1 "Noto Serif TC",serif;display:flex;align-items:center;gap:10px}
+.cf-sub{color:var(--mute);font-size:12.5px;margin-top:3px}
+.cf-steps{display:flex;gap:4px;list-style:none;margin:0;padding:0;font-size:12px}
+.cf-steps li{display:flex;align-items:center;gap:5px;padding:4px 9px;border-radius:14px;color:var(--mute);border:1px solid #343b2e}
+.cf-steps li span{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:50%;background:#2c3227;font-size:10.5px}
+.cf-steps li.on{color:#1b1f19;background:#e0b456;border-color:#e0b456;font-weight:700}.cf-steps li.on span{background:#1b1f19;color:#e0b456}
+.cf-steps li.done{color:#c9c1a8}.cf-steps li.done span{background:#5a6b48;color:#fff}
+.cf-body{flex:1;min-height:0;display:grid;grid-template-columns:240px 1fr}
+.cf-parts{overflow-y:auto;padding:12px 14px;border-right:1px solid var(--line);background:rgba(0,0,0,.12)}
+.cf-parts h3{font:700 13px "Noto Sans TC";color:#c9a55a;margin:4px 0 8px;letter-spacing:.08em}
+.cf-p{padding:6px 0;border-bottom:1px solid #2a2f25}.cf-p.me .cf-pn{color:var(--warn);font-weight:700}
+.cf-pn{display:flex;align-items:center;gap:5px;font-size:13px}.cf-pn i{width:8px;height:8px;border-radius:2px;display:inline-block}
+.cf-pb{position:relative;display:flex;align-items:center;gap:5px;margin-top:3px;font-variant-numeric:tabular-nums}
+.cf-pb span{height:6px;border-radius:3px;flex:none;max-width:120px}
+.cf-pb b{font-size:14px;margin-left:auto}.cf-pb small{color:var(--mute);font-size:11px}
+.cf-note{font-size:11.5px;color:var(--mute);line-height:1.6;margin:10px 0}
+.cf-hist{font-size:12px;padding:4px 0;border-top:1px dashed #343b2e;line-height:1.6}
+.cf-lots{overflow-y:auto;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-content:start}
+.cf-lot{border:1px solid #3c4434;border-radius:8px;padding:9px 11px;background:#22271f;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:border-color .12s,background .12s}
+.cf-lot:hover{border-color:#c9a55a;background:#272c22}
+.cf-lot.won{opacity:.72;background:#1d211a}.cf-lot.cashed{opacity:.6}
+.cf-lt{display:flex;align-items:center;gap:7px}.cf-lt b{font:700 15px "Noto Serif TC",serif;flex:1}
+.cf-base{font:700 18px "Noto Serif TC",serif;color:#e8cf8e;font-variant-numeric:tabular-nums}.cf-base small{font-size:11px;color:var(--mute)}
+.cf-kind{font-size:10.5px;padding:1px 6px;border-radius:3px;background:#3a4232;color:#dfe8cf;flex:none}
+.cf-kind.k-col{background:#2e4a52}.cf-kind.k-gov{background:#6b3a2c}.cf-kind.k-eq,.cf-kind.k-fac{background:#4c4330}.cf-kind.k-res{background:#3d3a5c}
+.cf-info{font-size:12px;color:#cfc8b0;line-height:1.5}
+.cf-hold{display:grid;grid-template-columns:40px 1fr;gap:2px 6px;align-items:center;font-size:11.5px}.cf-hold>span{color:var(--mute)}.cf-hold .stk{height:8px}.cf-hold small{grid-column:2;color:var(--mute)}
+.cf-decl{display:flex;flex-wrap:wrap;gap:4px}.cf-decl span{font-size:11px;padding:1px 6px;border-radius:10px;border:1px solid #4a5440;display:inline-flex;align-items:center;gap:3px}
+.cf-decl .v2{border-color:#c9553a;color:#f0a58e}.cf-decl .mine{border-color:#e0a63a;color:#e0a63a}
+.cf-won{font-size:12.5px;padding-top:4px;border-top:1px dashed #3c4434}.cf-won b{color:#e8cf8e}
+.cf-ctl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px dashed #3c4434;padding-top:6px}
+.cf-ctl .seg{display:inline-flex}.cf-ctl .seg button{border-radius:0;margin-left:-1px}.cf-ctl .seg button:first-child{border-radius:5px 0 0 5px}.cf-ctl .seg button:last-child{border-radius:0 5px 5px 0}
+.cf-ctl .seg button.on{background:#7a6230;border-color:#c9a55a;color:#fff3d0}
+.cf-ctl input{width:84px;padding:4px 6px;background:#151813;color:var(--ink);border:1px solid #556048;border-radius:4px;font:inherit}
+.cf-ctl label{font-size:12.5px;display:flex;align-items:center;gap:6px}
+.cf-foot{display:flex;align-items:center;gap:10px;padding:10px 18px;border-top:1px solid var(--line);background:#151813}
+.cf-tip{flex:1;font-size:12.5px;color:#cfc8b0;line-height:1.5}.cf-tip b.bad{color:#e8806a}
+.cf-foot button.pri{padding:7px 18px;font-weight:700}
 /* 省份資訊開著時,選取列與通知移到它右邊的空間置中,避免重疊 */
 @media (min-width:901px){
   #mapwrap:has(#pinfo:not([hidden])) #selbar{left:330px;right:60px;margin:0 auto;width:calc(100% - 390px);transform:none;max-width:640px}
@@ -217,6 +260,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 </div>
 <div id="toasts"></div>
 <div class="modal" id="modal" hidden></div>
+<div id="conf" hidden></div>
 <script src="js/topojson-client.min.js"></script>
 <script src="js/data.js"></script>
 <script src="js/flags.js"></script>
@@ -246,6 +290,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 <script src="js/ai.js"></script>
 <script src="js/aid.js"></script>
 <script src="js/ctb.js"></script>
+<script src="js/conf.js"></script>
 <script src="js/version.js"></script>
 <script src="js/save.js"></script>
 <script src="js/ui.js"></script>

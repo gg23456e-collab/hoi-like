@@ -368,7 +368,7 @@ function isWinter(p,tag){const m=dateOf(S.day).m;if(!(m===12||m<=2)||P[p].lat<=4
 function inSupply(u){const s=S.sup&&S.sup[u.tag];return !s||s[u.p]>0}
 
 // ---------- 每日推進 ----------
-function step(){
+function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.over)return;
   S.day++;
   const dt=dateOf(S.day);
@@ -407,7 +407,7 @@ function step(){
   if(typeof aidDay==='function'){aidDay();for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%30===7)aiAid(N)}}
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player)log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');N.just=null}}}
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
-  if(dt.d===1){histTick();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
+  if(dt.d===1){histTick();if(typeof confMonthly==='function')confMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
   runEvents();
@@ -911,7 +911,7 @@ function surrenderInfo(N){const vp=N.vpLost/Math.max(1,N.vpOwn);
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
 function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length)continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
-function capitulate(t){const N=N_(t);if(!N.alive)return;if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
+function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice();const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
   if(!main){return}
@@ -924,7 +924,9 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;if(S.exp&&typeof surrend
   else{const f=factionOf(t);if(f){const al=f.m.filter(m=>m!==t&&alive(m)).sort((a,b)=>N_(b).cMil-N_(a).cMil);if(al.length)colTo=al[0]}}
   if(colTo)S.prov.forEach((q,i)=>{if(q.o===t&&q.c===t&&colonial(t,i)){q.o=colTo;q.c=colTo}});
   for(const u of S.units)if(u.tag===t&&colTo&&S.prov[u.p].c===colTo&&colTo!=='VIC'){u.tag=colTo;u.path=[];u.att=null}
-  S.prov.forEach((q,i)=>{if(q.o===t){if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
+  // 和會:戰敗國的本土與殖民地留給和會分配;其中別國的核心領土(原主還在)直接還給原主
+  let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=P[i].tag;if(X&&X!==t&&alive(X)&&!atWar(X,q.c===t?main:q.c)&&X!==main&&!allied(X,t)){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
+  S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
   S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
   for(const e of N.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==t)}N.war=[];
   leaveFaction(t);N.alive=false;
@@ -935,7 +937,8 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;if(S.exp&&typeof surrend
   (S.caps=S.caps||[]).push({d:S.day,t,main});
   for(const X of Object.values(S.nations))if(X.over===t)X.over=null;
   if(t==='FRA'&&alive('VIC'))log('法國政府遷往維琪,與德國簽訂停戰協定;海外殖民地由維琪法國管理。','big');
-  if(t!==S.player&&main!==t)try{peaceConference(t,main,owned0)}catch(e){console.error(e)}
+  if(useConf){try{confStart(t,wars0,pot,main)}catch(e){console.error(e);confFallback(t,pot,main)}}
+  else if(t!==S.player&&main!==t)try{peaceConference(t,main,owned0)}catch(e){console.error(e)}
   if(t===S.player)gameOver(`${nm(t)}已經投降。`);
   else if(S.player&&N_(S.player).alive&&N_(S.player).war.length===0&&tally[S.player])log('目前沒有任何戰爭,你贏得了這一階段的勝利!','big')}
 // 投降國境內的盟軍:旁邊有自己或盟友的省份就退過去;在沿海或離海岸一步以內、附近海域不是敵方優勢就撤回本國(重裝備丟失,兵力剩一半),其餘被俘(所有國家相同)

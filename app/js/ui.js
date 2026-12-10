@@ -109,6 +109,7 @@ function drawWorld(k,ox,vx0,vy0,vx1,vy1){
   ctx.setTransform(dpr*k,0,0,dpr*k,dpr*(UI.tx+ox*k),dpr*UI.ty);
   const vis=i=>{const b=RB[i];return b&&b[2]>=vx0&&b[0]<=vx1&&b[3]>=vy0&&b[1]<=vy1};
   paintWorld(k,vis);
+  if(UI.hl&&UI.hl.length){ctx.fillStyle='rgba(240,196,90,.38)';ctx.strokeStyle='#ffd877';ctx.lineWidth=2.2/k;for(const i of UI.hl){ctx.fill(RP[i]);ctx.stroke(RP[i])}}/* 和會:滑鼠移到拍賣品上,地圖亮起那塊地 */
   if(UI.prov>=0){ctx.lineWidth=2.6/k;ctx.strokeStyle='#fff6d8';ctx.stroke(RP[UI.prov])}}
 function paintWorld(k,vis){
   // 海域
@@ -308,6 +309,7 @@ function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)
 let last=performance.now(),acc=0;
 function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(UI.started&&S.speed&&!UI.evOpen&&!S.over){acc+=dt*SPEEDS[S.speed];let n=0;const t0=performance.now();/* 每幀最多花約 12 毫秒推進,電腦算不快時降速而不是卡住畫面 */while(acc>=1&&n<4&&S.speed&&(n===0||performance.now()-t0<12)){acc-=1;step();n++;UI.dirty=true}if(acc>2)acc=2;if(n)UI.tick=true}else acc=0;
+  if(S&&S.conf&&S.conf.wait&&!UI.confOn&&UI.started)confOpen();/* 和會進行中(含讀檔) */
   pauseBadge();if(UI.dirty)draw();
   if(UI.tick&&(now-UI.lastPane>600||!S.speed||UI.evOpen)){/* 暫停或跳出事件時立刻更新,頂部日期才不會比日誌慢一天 */UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down&&!(UI.paneHover&&now-(UI.paneT||0)<3000))renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
   requestAnimationFrame(loop)}
@@ -333,6 +335,7 @@ function buildChrome(){
   $('reportb').onclick=()=>{if(UI.started)showReport()};
   $('pane').addEventListener('pointerdown',()=>UI.down=true);addEventListener('pointerup',()=>setTimeout(()=>UI.down=false,50));
   $('pane').addEventListener('click',paneClick);
+  $('conf').addEventListener('click',confClick);$('conf').addEventListener('input',confInput);$('conf').addEventListener('mouseover',confHover);$('conf').addEventListener('click',e=>{const L=e.target.closest('[data-lot]');if(!L||e.target.closest('button,input'))return;const c=S.conf;const ps=c&&c.lots[+L.dataset.lot].ps;if(ps&&ps.length)confFocus(ps)});
   // 空軍:直接輸入部署數量;閒置不夠時從其他空域調(由部署最多的空域開始)
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-decsel]');if(!r||!S.player)return;UI.decSel=UI.decSel||{};UI.decSel[r.dataset.decsel]=r.value;renderPane(true)});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-aidv]');if(!r||!S.player)return;UI.aid=UI.aid||{};UI.aid[r.dataset.aidv]=r.value;if(r.tagName==='SELECT')renderPane(true)});
@@ -823,6 +826,76 @@ function ctbHTML(en){const c=ctbOf(en);if(!c)return '';const{tot}=c;
 function hsHTML(q){if(!q.hs||q.c===q.o)return '';const E=Object.entries(q.hs).filter(([t,v])=>v>0&&alive(t)).sort((a,b)=>b[1]-a[1]);if(!E.length)return '';
   const tw=E.reduce((s,x)=>s+x[1],0);const pal=E.map((x,i)=>x[0]===q.c?'#e0a63a':CTB_PAL[(i+1)%CTB_PAL.length]);
   return `<span title="打下這個省份時各國的份額:佔領者先拿 20%,其餘按在這裡造成的傷害分。和會時用來分配這個省份。">持有權</span><span class="hsbar"><span class="stk">${E.map(([t,v],i)=>`<i style="width:${(v/tw*100).toFixed(1)}%;background:${pal[i]}" title="${esc(nm(t))} ${Math.round(v/tw*100)}%"></i>`).join('')}</span><span class="small">${E.map(([t,v],i)=>`<i class="d" style="background:${pal[i]}"></i> ${esc(nm(t))} ${Math.round(v/tw*100)}%`).join(' · ')}</span></span>`}
+// ---------- 和平會議畫面 ----------
+const CONF_KIND={land:'領土',col:'殖民地',gov:'政府',eq:'物資',fac:'工廠',res:'資源'};
+const CONF_STAGE=[['decl','表態'],['r1','第一輪'],['r2','第二輪'],['r3','第三輪'],['res','結果']];
+function confStageKey(c){return c.stage==='decl'?'decl':c.stage==='res'?'res':'r'+(c.round+1)}
+function confOpen(){const c=S.conf;if(!c)return;UI.confOn=true;UI.cf={decl:{},cash:{},bids:{}};const me=S.player;
+  for(const L of c.lots){UI.cf.decl[L.id]=0}
+  if(S.speed)setSpeed(0);$('conf').hidden=false;confRender();confFocus(c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps))}
+// 地圖移到這些省份,放在面板左邊看得到的地方
+function confFocus(ps){if(!ps||!ps.length)return;let x=0,y=0;for(const i of ps){x+=P[i].x;y+=P[i].y}x/=ps.length;y/=ps.length;const r=cv.getBoundingClientRect();const w=$('conf').getBoundingClientRect().width||0;
+  centerOn(x,y,Math.max(UI.k,1.1));UI.tx-=Math.min(w,r.width-120)/2;UI.dirty=true}
+window.confOpen=confOpen;
+function confLotInfo(L,c){if(L.kind==='land'){let vp=0,mil=0,civ=0;const rs={};for(const i of L.ps){const q=S.prov[i];vp+=PV[i];mil+=q.mil||0;civ+=q.civ||0;if(PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k]}
+    const r=Object.entries(rs).filter(([,v])=>v>=.5).map(([k,v])=>`${RES[k]} ${Math.round(v)}`);
+    return `${L.ps.length} 個省份 · 勝利點 ${vp} · 軍工 ${mil} · 民用 ${civ}${r.length?' · '+r.join('、'):''}`}
+  if(L.kind==='gov')return `標到的國家讓${nm(c.t)}成為傀儡(剩下的本土歸它,加入你的陣營)。沒人標:成為中立小國,5 年內軍隊不超過 10 個師。`;
+  if(L.kind==='eq')return Object.entries(L.amt).map(([k,v])=>`${EQ[k].n} ${fmt(v)}`).join('、');
+  if(L.kind==='fac')return `從${nm(c.t)}各地拆走 ${L.f} 座軍工廠(從工廠最多的省份拆),運回後得到一半,約 ${Math.ceil(L.f/2)} 座。`;
+  if(L.kind==='res')return `每天 ${L.amt} ${RES[L.k]},由${nm(c.t)}供應 12 個月。`;return ''}
+function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}const me=S.player,cf=UI.cf;const st=confStageKey(c);
+  const col={};c.parts.slice().sort((a,b)=>c.pts0[b]-c.pts0[a]).forEach((t,i)=>col[t]=t===me?'#e0a63a':CTB_PAL[(i+1)%CTB_PAL.length]);
+  const myLeft=c.pts[me]+(c.stage==='decl'?c.lots.reduce((s,L)=>s+(cf.cash[L.id]?Math.round(CONF_CASH*L.base*(L.hold[me]||0)):0),0):0);
+  const bidSum=Object.values(cf.bids).reduce((s,v)=>s+(+v||0),0);
+  let h=`<div class="cf-head"><div><div class="cf-k">和平會議</div><h2>${flagHTML(c.t,'s')} ${esc(nm(c.t))}投降</h2><div class="cf-sub">${dstr(c.d)} · ${c.parts.length} 國參加 · 戰果按貢獻點競標</div></div>
+    <ol class="cf-steps">${CONF_STAGE.map(([k,n],i)=>{const idx=CONF_STAGE.findIndex(x=>x[0]===st);return `<li class="${k===st?'on':i<idx?'done':''}"><span>${i+1}</span>${n}</li>`}).join('')}</ol></div>`;
+  // 左欄:參加國
+  h+=`<div class="cf-body"><aside class="cf-parts"><h3>參加國與貢獻點</h3>`;
+  const mx=Math.max(...c.parts.map(t=>c.pts0[t]),1);
+  for(const t of c.parts.slice().sort((a,b)=>c.pts0[b]-c.pts0[a])){const E=(S.ctb&&S.ctb[c.t]||{})[t];
+    h+=`<div class="cf-p${t===me?' me':''}"><div class="cf-pn"><i style="background:${col[t]}"></i>${flagHTML(t,'s')} ${esc(nm(t))}${t===me?'(我國)':''}</div>
+      <div class="cf-pb"><span style="width:${c.pts0[t]/mx*100}%;background:${col[t]}"></span><b>${t===me?myLeft:c.pts[t]}</b><small>/ ${c.pts0[t]}</small></div></div>`}
+  h+=`<p class="cf-note">貢獻點來自對${esc(nm(c.t))}的擊傷(40%)、投入兵力(20%)、援助(15%)、自身損失(10%)、擊沉(10%)、擊落(5%),總共 ${CONF_PTS} 點。點數只能在這場和會用,沒用完就作廢。</p>`;
+  if(c.hist.length){h+=`<h3>開標紀錄</h3>`;for(const x of c.hist)h+=`<div class="cf-hist"><b>第 ${x.r} 輪</b> ${x.won.length?x.won.map(id=>{const L=c.lots[id];return `${esc(L.n)} → ${esc(nm(L.win))} ${L.price}`}).join('<br>'):'沒有成交'}</div>`}
+  h+=`</aside><section class="cf-lots">`;
+  for(const L of c.lots){const kind=L.kind==='land'&&L.col?'col':L.kind;const won=L.win;const min=Math.ceil(L.base*CONF_MIN);const myH=L.hold[me]||0;
+    const cashed=c.keep[me]?.[L.id]===false||c.stage==='decl'&&cf.cash[L.id];
+    const H=Object.entries(L.hold).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+    h+=`<div class="cf-lot${won?' won':''}${cashed?' cashed':''}" data-lot="${L.id}"><div class="cf-lt"><span class="cf-kind k-${kind}">${CONF_KIND[kind]}</span><b>${esc(L.n)}</b><span class="cf-base" title="基本價值(依勝利點、工廠、資源);底價 ${min}">${L.base}<small> 點</small></span></div>
+      <div class="cf-info">${esc(confLotInfo(L,c))}</div>`;
+    if(H.length)h+=`<div class="cf-hold" title="佔領時的持有權:佔領者 20% 起,其餘按在那裡造成的傷害分。保留:自己標時打七折(乘上份額);兌現:當場拿點數,放棄這塊。"><span>持有權</span><div class="stk">${H.map(([t,v])=>`<i style="width:${v*100}%;background:${col[t]||'#6b6f63'}" title="${esc(nm(t))} ${Math.round(v*100)}%"></i>`).join('')}</div><small>${H.map(([t,v])=>`${esc(nm(t))} ${Math.round(v*100)}%`).join(' · ')}</small></div>`;
+    const ds=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0).sort((a,b)=>(c.decl[b][L.id]-c.decl[a][L.id]));
+    if(ds.length||c.decl[me])h+=`<div class="cf-decl">${ds.map(t=>`<span class="${c.decl[t][L.id]===2?'v2':'v1'}" title="${esc(nm(t))}:${c.decl[t][L.id]===2?'非常想要':'想要'}">${flagHTML(t,'s')} ${c.decl[t][L.id]===2?'非常想要':'想要'}</span>`).join('')}${c.decl[me]&&c.decl[me][L.id]?`<span class="mine ${c.decl[me][L.id]===2?'v2':'v1'}">我國 ${c.decl[me][L.id]===2?'非常想要':'想要'}</span>`:''}</div>`;
+    if(won)h+=`<div class="cf-won">${flagHTML(won,'s')} ${esc(nm(won))} 以 <b>${L.price}</b> 點得標(第 ${L.rd} 輪)</div>`;
+    else if(cashed)h+=`<div class="cf-won mut">你已兌現這塊(+${Math.round(CONF_CASH*L.base*myH)} 點),不能再標</div>`;
+    else if(c.stage==='decl'){h+=`<div class="cf-ctl"><div class="seg">${[['0','不要'],['1','想要'],['2','非常想要']].map(([v,n])=>`<button class="sm${+cf.decl[L.id]===+v?' on':''}" data-cf="decl" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>
+        ${myH>0?`<div class="seg">${[['keep',`保留(七折 ×${Math.round(myH*100)}%)`],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>`:''}</div>`}
+    else if(c.stage==='bid')h+=`<div class="cf-ctl"><label>出價 <input type="number" min="0" step="1" data-cfbid="${L.id}" value="${cf.bids[L.id]??''}" placeholder="底價 ${min}"></label>${myH>0&&c.keep[me]?.[L.id]!==false?`<small class="mut">你有 ${Math.round(myH*100)}% 持有權:出 ${min} 點算 ${Math.round(confEff(c,me,L,min))}</small>`:''}</div>`;
+    else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'?(H.length?`:由${esc(nm(H[0][0]))}暫管 3 年後歸還`:`:留給${esc(nm(c.t))}`):''}</div>`;
+    h+='</div>'}
+  h+=`</section></div>`;
+  // 底部
+  let tip='',btn='';
+  if(c.stage==='decl'){tip='先公開你想要哪些(其他國家看得到,電腦出價時會參考)。你佔領的地可以選「保留」(自己標時打折)或「兌現」(當場換點數)。';btn='公開表態,開始出價'}
+  else if(c.stage==='bid'){tip=`第 ${c.round+1} 輪(共 ${CONF_ROUNDS} 輪):密封出價,出價最高的得標、付自己出的價;同價時貢獻點高的優先。沒標到的點數留到下一輪。出價總和 <b class="${bidSum>c.pts[me]?'bad':''}">${bidSum}</b> / ${c.pts[me]}`;btn=`送出第 ${c.round+1} 輪出價`}
+  else{tip='三輪結束。按下後套用結果:得標的領土、物資交給得標國;流標的地由持有權最大的國家暫管 3 年。';btn='完成和會'}
+  h+=`<div class="cf-foot"><div class="cf-tip">${tip}</div>${c.stage==='bid'?`<button data-cf="skip">這輪不出價</button>`:''}<button class="pri" data-cf="go">${btn}</button></div>`;
+  el.innerHTML=h}
+function confClick(e){const b=e.target.closest('[data-cf]');const c=S.conf;if(!b||!c)return;const me=S.player,cf=UI.cf;const a=b.dataset.cf,id=+b.dataset.id,v=b.dataset.v;
+  if(a==='decl'){cf.decl[id]=+v;confRender();return}
+  if(a==='cash'){cf.cash[id]=v==='cash';confRender();return}
+  if(a==='go'||a==='skip'){
+    if(c.stage==='decl'){c.decl[me]={...cf.decl};c.keep[me]={};for(const L of c.lots)if(L.hold[me]>0){c.keep[me][L.id]=true;if(cf.cash[L.id])confCash(c,me,L)}c.stage='bid';confRender();return}
+    if(c.stage==='bid'){const mine={};if(a==='go')for(const k in cf.bids){const x=Math.floor(+cf.bids[k]||0);if(x>0)mine[k]=x}
+      const w=confCheck(c,me,mine);if(w){toast(w,'warn');return}
+      const bids={[me]:mine};for(const X of c.parts)if(X!==me)bids[X]=confBidsAI(c,X);const won=confRound(c,bids);cf.bids={};
+      const mineWon=won.filter(id=>c.lots[id].win===me).map(id=>c.lots[id].n);toast(`第 ${c.round} 輪開標:成交 ${won.length} 項${mineWon.length?`,你標到 ${mineWon.join('、')}`:''}。`,mineWon.length?'good':'');
+      if(c.round>=CONF_ROUNDS||!c.lots.some(L=>!L.win))c.stage='res';confRender();return}
+    if(c.stage==='res'){c.wait=false;confApply(c);UI.confOn=false;UI.hl=null;$('conf').hidden=true;UI.dirty=true;refreshAll();renderPane(true);renderTop();
+      showEvent(null,`${nm(c.t)}的和平會議`,(c.out||[]).map(x=>'・'+x).join('\n'),[['了解',()=>{}]]);return}}}
+function confInput(e){const r=e.target.closest('[data-cfbid]');if(!r)return;UI.cf.bids[r.dataset.cfbid]=r.value;const c=S.conf;const s=Object.values(UI.cf.bids).reduce((a,v)=>a+(+v||0),0);const t=$('conf').querySelector('.cf-tip b');if(t){t.textContent=s;t.className=s>c.pts[S.player]?'bad':''}}
+function confHover(e){const L=e.target.closest('[data-lot]');const c=S.conf;const ps=L&&c?c.lots[+L.dataset.lot].ps:null;if((ps||null)!==(UI.hl||null)){UI.hl=ps||null;UI.dirty=true}}
 // 援助區塊(外交頁選取的國家)
 function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:'inf',n:'',f:'',m:3,rk:'inf',rn:'',rf:''};
   const why=aidWhy(N,T),r=aidRoute(N.tag,T.tag);const dis=why?' disabled':'';
