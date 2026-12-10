@@ -91,7 +91,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   const have={};for(const p of F)have[p]=0;for(const u of us){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in have)have[d]++}
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
   // 測試版:每省不超過補給上限(扣掉其他集團軍與盟軍已在或正前往該省的師),多出來的分到其他省份
-  if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
+  if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;if(u.tag!==tag&&(u.str<.3||u.org<.2))continue;/* 盟軍殘兵(兵力 30% 或組織度 20% 以下)不算佔位,免得要塞被殘兵佔住、我軍不進去 */const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
     /* 和電腦相同的規則:只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度,完全被包圍的不再送兵 */
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     const cp=p=>{const n=fnb(p);return Math.max(0,Math.min(provCap(p)-oth[p],n===0?0:n===1?keepN(p):1e9))};for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}

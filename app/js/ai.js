@@ -214,7 +214,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
-    const oth={};if(S.exp)for(const p of fr){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag))n++;oth[p]=n}
+    const oth={};if(S.exp)for(const p of fr){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag)&&u.str>=.3&&u.org>=.2)n++;oth[p]=n}/* 盟軍殘兵不算佔位(和玩家相同) */
     {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,provCap(p)-oth[p]):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
       if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
     // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵

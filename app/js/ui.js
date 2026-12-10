@@ -397,7 +397,7 @@ function todoItems(N){const L=[];
   {const F=N.eqFL||(N.eqF&&S.day-N.eqF.d0>=10?{d:S.day-N.eqF.d0,...N.eqF}:null);if(F&&F.d>0&&N.war.length){let worst=null;
     for(const k of Object.keys(EQ)){const use=(F.re[k]||0)+(F.tr[k]||0),pr=F.pr[k]||0;const net=(use-pr)/F.d;if(net<=0||use<pr*1.5)continue;const days=(N.stock[k]||0)/net;if(days<60&&(!worst||days<worst[1]))worst=[k,days,pr,use]}
     if(worst)L.push(['prod',`${EQ[worst[0]].n}約 ${Math.max(0,Math.round(worst[1]))} 天後耗盡(最近 ${F.d} 天生產 ${fmt(Math.round(worst[2]))}、用掉 ${fmt(Math.round(worst[3]))})`])}}
-  const ic=idleCiv(N);if(ic>=3)L.push(['build',`閒置民用工廠 ${ic} 座(沒有建造項目)`]);
+  const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;const dd=S.day-N._icD;/* 閒置多(10 座以上或四分之一以上)或閒置超過 30 天時改成醒目的顏色 */L.push(['build',`閒置民用工廠 ${ic} 座(沒有建造項目${dd>=15?`,已 ${dd} 天`:''})`,ic>=Math.max(10,N.cCiv*.25)||dd>=30])}else N._icD=null;
   if(!N.train.length)L.push(['army','沒有師團在訓練']);
   else if(!N.train.some(t=>t.paid)){const w=trainWait(N,N.train[0]);L.push(['army',`沒有師團在訓練(${N.train.length} 個在等待:${w})`])}
   // 生產卡住:訓練等裝備超過 30 天;訓練或補充缺的裝備沒有任何生產線在做
@@ -457,7 +457,7 @@ function weakGarrison(N){if(!N.war.length)return[];const tag=N.tag;const navy=S.
     else if(navy&&P[i].s.length&&(PV[i]>=8||cap)&&D.length<3)out.push({p:i,v:PV[i],why:`沿海,只有 ${D.length} 師,可能遭到登陸`})}
   return out.sort((a,b)=>b.v-a.v)}
 function renderTodo(){const el=$('todo');if(!el||!S.player||!UI.started)return;const N=N_(S.player);if(!N||!N.alive){el.hidden=true;return}
-  const L=todoItems(N);el.hidden=!L.length;const h=L.map(([k,t])=>`<button class="sm${k==='gar'||k==='weak'||k==='rear'?' alarm':''}" data-todo="${k}" title="${k==='gar'||k==='weak'||k==='rear'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>`).join('');if(el.innerHTML!==h){if(el.childNodes.length)morphPane(el,h);else el.innerHTML=h}}/* 只改有變的部分,按鈕不會在點擊途中被換掉 */
+  const L=todoItems(N);el.hidden=!L.length;const h=L.map(([k,t,hot])=>`<button class="sm${k==='gar'||k==='weak'||k==='rear'||hot?' alarm':''}" data-todo="${k}" title="${k==='gar'||k==='weak'||k==='rear'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>`).join('');if(el.innerHTML!==h){if(el.childNodes.length)morphPane(el,h);else el.innerHTML=h}}/* 只改有變的部分,按鈕不會在點擊途中被換掉 */
 function renderTop(){if(!S.player){return}const N=N_(S.player);
   $('who').innerHTML=`${flagHTML(S.player)}<span>${esc(nm(S.player))}</span>`;
   const ships=S.fleets.filter(f=>f.tag===S.player).reduce((a,f)=>a+SHIP_KEYS.reduce((b,k)=>b+f.ships[k],0),0);
