@@ -261,7 +261,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);
         if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;assigned[p]--;k--;shifts++}}}
     // 後方被突破:就近調兵收復本土(玩家勾選「自動收復本土」時用同一套規則)
     aiRecall(N,mine,idle,INT,assigned);
-    const resp=retakeHome(N,mine,stopped);/* 電腦:兵力足夠才派、一次一處,抵達即進攻 */
+    rtTrack(N);const resp=retakeHome(N,mine,e=>stopped(e)||rtStopped(N,e));/* 電腦:兵力足夠才派、一次一處,抵達即進攻;連續 3 次收不回就暫停這一省 180 天(和玩家相同) */
     // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
     if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&u.org>.3);if(!here.length)continue;
@@ -305,6 +305,19 @@ function retakeOdds(tag,b,us,o={}){const inc=[];for(const q of NB[b])for(const d
   const dirs=Math.max(1,new Set(us.map(u=>NB[b].includes(u.p)?u.p:-1)).size);const N=N_(tag);
   const wA=Math.round((WIDTH[PT[b]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
   const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length-nr.length,nNear:nr.length,wA}}
+// 每一省的收復紀錄(玩家的自動收復與電腦相同):進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回(進攻失敗或得而復失)就暫停這一省 180 天;日誌只寫給玩家
+function rtTrack(N){const tag=N.tag,me=tag===S.player;N._rt=N._rt||{};const RT=N._rt;
+  // 每一省的自動收復紀錄:進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回來(進攻失敗或得而復失)就暫停這一省 180 天
+  for(const k of Object.keys(RT)){const b=+k,R=RT[k];const lost=!friendly(tag,b)&&atWar(tag,S.prov[b].c);
+    if(S.prov[b].o!==tag){delete RT[k];continue}
+    const fail=why=>{R.f=(R.f||0)+1;R.lastF=S.day;if(R.f>=3){R.give=S.day;if(!me)return;const m=`自動收復本土:已經連續 ${R.f} 次收不回${pname(b)}(${why}),暫停自動收復這一省 180 天。附近敵軍多時,可以多路同時進攻分散敵方的預備隊、加強這一帶的制空權,或自己設定進攻目標。`;log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,b)}};
+    if(R.on!=null){if(!lost){R.on=null;R.won=S.day}
+      else if(!S.units.some(u=>u.tag===tag&&(u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))){R.on=null;if(me)log(`自動收復本土:${pname(b)}的進攻沒有成功${R.r!=null?`(下令時勝算 ${R.r.toFixed(1)})`:''}。`,'','mil');fail('進攻失敗')}}
+    else if(R.won!=null&&lost){if(me)log(`${pname(b)}得而復失(收復後 ${S.day-R.won} 天又被奪回)。`,'warn','mil');R.won=null;fail('收復後又被奪回')}
+    else if(R.won!=null&&S.day-R.won>=60){R.f=0;R.won=null}/* 守住 60 天:重新計算 */
+    if(R.give!=null&&S.day-R.give>=180){R.give=null;R.f=0}}
+  return RT}
+const rtStopped=(N,e)=>{const R=N._rt&&N._rt[e];return !!R&&(R.give!=null||(R.lastF!=null&&S.day-R.lastF<20))};
 function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
     // 被佔的本國省份:首都最優先,其次勝利點高的、30 天內剛失守的
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
@@ -314,7 +327,7 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
     const resp=new Set();resp.none=[];resp.weak=[];let rb=0;const max=opt.max||1;
     for(const b of breach){if(rb>=max)break;if(stopped(b))continue;
       // 防守戰力和實際戰鬥一樣算:戰場寬度、地形、要塞、空優,加上正在開進的敵軍;攻方寬度看夾擊方向數
-      const ds=retakeOdds(tag,b,[]).dp;const need=ds*1.3+.5;
+      const ds=retakeOdds(tag,b,[],{near:true}).dp;const need=ds*1.3+.5;/* 旁邊省份可以增援的敵軍也算進去(只補到戰場寬度) */
       const pw=us=>retakeOdds(tag,b,us).ap;
       // 已經在旁邊或正在前往的我方部隊(避免每隔幾天又補派一批)
       const act=u=>u._rtB===b&&S.day-(u._rtD||0)<40;
@@ -340,7 +353,7 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
           if(!best)continue;best[0].k++;path=best[1]}
         else{path=findPath(tag,u.p,b,u.type,true);/* 不穿過其他敵佔省份 */if(!path||!path.length)continue}
         u.path=path;u._rtB=b;u._rtD=S.day;resp.add(u);n++}
-      if(n)rb++}
+      if(n){rb++;if(!opt.stage){const R=(N._rt=N._rt||{})[b]=(N._rt||{})[b]||{f:0};if(R.on==null){R.on=S.day;R.r=null}}}}
   return resp}
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
   const w={};let tw=0;

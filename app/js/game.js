@@ -423,16 +423,7 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
   const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold))});if(!avail.length)return;
   // 從後方調兵只用:預備隊、不屬於集團軍的師、沒有指派前線的集團軍(有前線的集團軍由它自己的計畫調度)
   const mine=avail.filter(u=>{const A=u.army!=null&&Ar[u.army];return !A||A.reserve||!A.front});
-  // 每一省的自動收復紀錄:進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回來(進攻失敗或得而復失)就暫停這一省 180 天
-  N._rt=N._rt||{};const RT=N._rt;
-  for(const k of Object.keys(RT)){const b=+k,R=RT[k];const lost=!friendly(tag,b)&&atWar(tag,S.prov[b].c);
-    if(S.prov[b].o!==tag){delete RT[k];continue}
-    const fail=why=>{R.f=(R.f||0)+1;R.lastF=S.day;if(R.f>=3){R.give=S.day;const m=`自動收復本土:已經連續 ${R.f} 次收不回${pname(b)}(${why}),暫停自動收復這一省 180 天。附近敵軍多時,可以多路同時進攻分散敵方的預備隊、加強這一帶的制空權,或自己設定進攻目標。`;log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,b)}};
-    if(R.on!=null){if(!lost){R.on=null;R.won=S.day}
-      else if(!S.units.some(u=>u.tag===tag&&(u.att===b||(u.path.length&&u.path[0]===b)))){R.on=null;log(`自動收復本土:${pname(b)}的進攻沒有成功${R.r!=null?`(下令時勝算 ${R.r.toFixed(1)})`:''}。`,'','mil');fail('進攻失敗')}}
-    else if(R.won!=null&&lost){log(`${pname(b)}得而復失(收復後 ${S.day-R.won} 天又被奪回)。`,'warn','mil');R.won=null;fail('收復後又被奪回')}
-    else if(R.won!=null&&S.day-R.won>=60){R.f=0;R.won=null}/* 守住 60 天:重新計算 */
-    if(R.give!=null&&S.day-R.give>=180){R.give=null;R.f=0}}
+  const RT=rtTrack(N);
   const stopped=e=>(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)||(RT[e]&&((RT[e].give!=null)||(RT[e].lastF!=null&&S.day-RT[e].lastF<20)));
   const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped,{stage:true,max:1});
   // 進攻:被佔省份旁邊待命的師(集結到的援軍,以及緊鄰的前線部隊)勝算夠才一起進攻;一次最多 3 處
