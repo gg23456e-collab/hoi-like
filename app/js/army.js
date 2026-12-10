@@ -35,8 +35,18 @@ function tplCanUse(N,T){for(const k of Object.keys(T.b))if(T.b[k]&&BAT[k].tech&&
 // 和平時期的邊境布防:A.front={tgt,border:true},沿著與 tgt 接壤的省份平均布防;開戰後自動轉為一般前線
 function borderNations(N){const s=new Set();for(let i=0;i<NL;i++){if(S.prov[i].c!==N.tag)continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(c&&c!==N.tag&&alive(c)&&!allied(N.tag,c))s.add(c)}}
   return [...s].sort((x,y)=>(N_(y).cMil+N_(y).cCiv)-(N_(x).cMil+N_(x).cCiv))}
+// 陸地分塊:陸路相連的省份同一塊(地圖不變,只算一次)
+let LANDID=null;function landId(){if(LANDID)return LANDID;LANDID=new Int32Array(NL).fill(-1);let c=0;for(let i=0;i<NL;i++){if(LANDID[i]>=0)continue;const q=[i];LANDID[i]=c;
+  for(let k=0;k<q.length;k++)for(const y of NB[q[k]])if(y<NL&&LANDID[y]<0){LANDID[y]=c;q.push(y)}c++}return LANDID}
+// 經我國或盟友的領土陸路走得到的區塊(中立國擋路:法國本土走不到北非、敘利亞、印度支那);每天每國算一次
+let _FC={d:-1,s:null};function friendComp(tag){if(_FC.d!==S.day||_FC.s!==S)_FC={d:S.day,s:S};if(_FC[tag])return _FC[tag];const C=new Int32Array(NL).fill(-1);let c=0;
+  for(let i=0;i<NL;i++){if(C[i]>=0||!friendly(tag,i))continue;const q=[i];C[i]=c;for(let k=0;k<q.length;k++)for(const y of NB[q[k]])if(y<NL&&C[y]<0&&friendly(tag,y)){C[y]=c;q.push(y)}c++}return _FC[tag]=C}
+// 集團軍部隊所在的區塊(在船上、在敵境的不算)
+function armyLands(N,A){const L=friendComp(N.tag),c={};for(const u of armyUnits(N,A))if(!u.sea&&L[u.p]>=0)c[L[u.p]]=(c[L[u.p]]||0)+1;const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];/* 只取大多數部隊所在的那一區 */return new Set(k==null?[]:[+k])}
 function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
-  const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)))F.push(i)}return F}
+  /* 只取集團軍走得到的陸地上的前線省份:本土的集團軍不會被分到北非、查德的邊境,殖民地的部隊也不會被算成本土前線的兵力 */
+  const Ls=armyLands(N,A),L=friendComp(tag);
+  const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(Ls.size&&!Ls.has(L[i]))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)))F.push(i)}return F}
 function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保留編制與將領,不執行前線與進攻計畫 */const tag=N.tag;const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return;
   if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}

@@ -127,12 +127,14 @@ function newArmy(N,units,name){N.armies=N.armies||[];S.aid=(S.aid||0)+1;N.aid=(N
 function armyUnits(N,A){return S.units.filter(u=>u.tag===N.tag&&u.army===A.id)}
 function freeGens(N,mar){const used=new Set();for(const A of N.armies||[]){if(A.gen)used.add(A.gen);if(A.mar)used.add(A.mar)}return gensOf(N.tag).filter(g=>!used.has(g.id)&&(!S.exp||p2GenUsable(g))&&(mar===undefined||g.mar===mar))}
 // 整編:把沒有編制的師團編入附近的集團軍,為沒有將領的集團軍指派將領
+/* 不把陸路走不到的師編進同一個集團軍(例如馬賽和阿爾及爾不到 1500 公里,但中間隔著海) */
+function sameReach(tag,a,b){if(a.sea||b.sea||typeof friendComp!=='function')return true;const C=friendComp(tag);return C[a.p]<0||C[b.p]<0||C[a.p]===C[b.p]}
 function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===N.tag);
   for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep);
   const ids=new Set(N.armies.map(a=>a.id));
   const loose=mine.filter(u=>!u.gar&&(u.army==null||!ids.has(u.army)));/* 駐守的師團不編入集團軍 */
   for(const u of loose){let best=null,bd=1e9;
-    for(const A of N.armies){if(A.hold)continue;/* 固守的集團軍不收新兵 */const us=armyUnits(N,A);if(us.length>=ARMY_MAX)continue;const c=us[0];if(!c){best=A;bd=0;break}const d=km(c.sea?c.sea.from:c.p,u.sea?u.sea.from:u.p);if(d<bd&&d<1500){bd=d;best=A}}
+    for(const A of N.armies){if(A.hold)continue;/* 固守的集團軍不收新兵 */const us=armyUnits(N,A);if(us.length>=ARMY_MAX)continue;const c=us[0];if(!c){best=A;bd=0;break}const d=km(c.sea?c.sea.from:c.p,u.sea?u.sea.from:u.p);if(d<bd&&d<1500&&sameReach(N.tag,c,u)){bd=d;best=A}}
     if(!best)best=newArmy(N,[]);u.army=best.id}
   // 將領:先把最好的將領給最大的集團軍
   const arms=N.armies.slice().sort((a,b)=>armyUnits(N,b).length-armyUnits(N,a).length);

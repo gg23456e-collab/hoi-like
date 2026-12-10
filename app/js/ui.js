@@ -681,15 +681,19 @@ function autoDefense(N){organize(N);const tag=N.tag;
     if(Object.keys(inv).length){for(const f of fr)if(f.war&&inv[f.tgt])f.w*=3;fr=fr.filter(f=>f.war||pref[f.tgt]==='pri')}}
   fr.sort((a,b)=>b.w-a.w);if(!N.war.length){const top=Math.max(0,...fr.map(x=>x.w0));fr=fr.filter(x=>x.w>=top*.25&&x.w>1).slice(0,3)}
   if(!fr.length)return{ok:false,msg:N.war.length?'沒有與交戰國陸地接壤的前線(可能需要經海路作戰),部隊維持原位。':'沒有接壤的潛在威脅,部隊維持原位。'};
-  const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null&&!A.hold&&!A.manFront);if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標、固守,或手動指定前線的不會變動)。'};
+  /* 只分配和這些前線在同一塊陸地上的集團軍;在別的陸地(殖民地、海外)的集團軍改守自己那塊陸地上的交戰前線,沒有就維持原狀 */
+  const LD=friendComp(tag),frL=new Set();for(const f of fr)for(const i of bm[f.tgt])frL.add(LD[i]);const far=[];
+  const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null&&!A.hold&&!A.manFront).filter(A=>{const ls=armyLands(N,A);if(!ls.size||[...ls].some(x=>frL.has(x)))return true;far.push(A);return false});
+  for(const A of far){A.reserve=false;const ls=armyLands(N,A);let hit=false;for(let i=0;i<NL&&!hit;i++)if(ls.has(LD[i])&&friendly(tag,i)&&NB[i].some(q=>q<NL&&atWar(tag,S.prov[q].c)))hit=true;if(hit)A.front={tgt:null}}if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標、固守,或手動指定前線的不會變動)。'};
   const ctr=A=>{const us=armyUnits(N,A).filter(u=>!u.sea);return us.length?us[0].p:N.capital};
-  const dist=(A,t)=>{const p=ctr(A);let d=1e9;for(const q of bm[t]){const x=km(p,q);if(x<d)d=x}return d};
+  const dist=(A,t)=>{const p=ctr(A),ls=armyLands(N,A);let d=1e9;for(const q of bm[t]){const x=km(p,q)+(ls.has(LD[q])?0:5000);if(x<d)d=x}return d};
   const pool=Ar.slice();let reserve=null;
   // 預備隊:留師數最少的集團軍(同樣大小時選離首都近的),不負責前線;自動收復本土時會優先調用後方部隊
   // 原本的預備隊保留身分(補滿後也不會被換掉);新選時挑 8 個師以上最小的集團軍,不會越換越小
   const prevR=pool.find(A=>A.reserve);for(const A of N.armies||[])A.reserve=false;
   if(pool.length>=fr.length+2&&N.capital!=null){const sz=A=>armyUnits(N,A).length;pool.sort((a,b)=>sz(a)-sz(b)||km(ctr(a),N.capital)-km(ctr(b),N.capital));
-    reserve=prevR&&sz(prevR)>=4?prevR:(pool.find(A=>sz(A)>=8)||pool[pool.length-1]);pool.splice(pool.indexOf(reserve),1);reserve.front=null;reserve.reserve=true}
+    const totP=pool.reduce((a,A)=>a+sz(A),0),okR=A=>sz(A)<=Math.max(4,totP*.34);/* 預備隊最多約占三分之一,不會把主力整個留在後方 */
+    reserve=prevR&&sz(prevR)>=4&&okR(prevR)?prevR:(pool.find(A=>sz(A)>=8&&okR(A))||pool.filter(okR).pop()||null);if(reserve){pool.splice(pool.indexOf(reserve),1);reserve.front=null;reserve.reserve=true}}
   const got={};for(const f of fr)got[f.tgt]=0;const plan={};
   /* 手動指定前線的集團軍不重新分配,但它的兵力算進那個方向 */for(const A of N.armies||[])if(A.manFront&&A.front&&got[A.front.tgt]!=null){got[A.front.tgt]+=armyUnits(N,A).length;(plan[A.front.tgt]=plan[A.front.tgt]||[]).push(A.n+'(手動)')}
   const give=f=>{if(!pool.length)return;pool.sort((a,b)=>dist(a,f.tgt)-dist(b,f.tgt));const A=pool.shift();A.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};got[f.tgt]+=armyUnits(N,A).length;(plan[f.tgt]=plan[f.tgt]||[]).push(A.n)};
@@ -705,7 +709,7 @@ function autoDefense(N){organize(N);const tag=N.tag;
   while(pool.length){const f=fr.slice().sort((a,b)=>got[a.tgt]/a.w-got[b.tgt]/b.w)[0];give(f)}
   const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
   const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向 ${plan[f.tgt].join('、')}(${got[f.tgt]} 師)`).join(';');
-  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
+  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
 function frontOpts(N){return [...(N.war.length?[{tgt:null},...N.war.filter(alive).map(t=>({tgt:t}))]:[]),...borderNations(N).filter(t=>!atWar(N.tag,t)).map(t=>({tgt:t,border:true}))]}
 function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   if(!O.length)return '<div class="small mut" style="margin-top:4px">沒有交戰國,也沒有接壤的國家可以布防。</div>';
