@@ -90,7 +90,7 @@ function decListUI(N){const out=[];const dd=N.decDoneD||{};for(const[id,D]of Obj
 function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!decCheck(N,id,t).ok)continue;try{if(D.ai(N,t))execDecision(N,id,t)}catch(e){console.error(e)}}}
 
 // 冷卻天數:有 cdN 時依國家狀態(例如完成國策後減半)
-function decCdDays(N,D){return D.cdN?D.cdN(N):D.cd}
+function decCdDays(N,D){const c=D.cdN?D.cdN(N):D.cd;const r=S.exp?Math.min(.75,mods(N).decCd||0):0;/* 國策:決議冷卻縮短 */return r?Math.max(1,Math.round(c*(1-r))):c}
 
 // 人力不足時還能做的事(玩家提醒用):給人力的決議、對佔領我方本土的敵國支援抵抗運動
 function mpShort(N){return N.alive&&N.war.length>0&&(N.mp||0)<Math.max(5,mpMonthly(N))}

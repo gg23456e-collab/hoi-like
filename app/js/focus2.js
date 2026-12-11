@@ -6,6 +6,8 @@ const FOCUS2={};
 const EVX={},EXP_EVENTS=[];
 // 天數三級
 const TIER_DAYS={s:35,m:70,l:105},TIER_N={s:'短',m:'標準',l:'重大'};
+// 中後期國策(late:1)的天數:短 50、標準 100、重大 150
+const TIER_DAYS_L={s:50,m:100,l:150};
 const BRANCH_N={pol:'政治',ind:'工業',mil:'軍事',dip:'外交'};
 // 效果庫:每種效果有說明文字 t 與執行 run。國策的 fx 是 [種類, 參數...] 的清單,說明由此自動產生。
 const EFX={
@@ -42,7 +44,7 @@ function fxRun(N,fx){for(const[k,...a]of fx){const E=EFX[k];if(!E)continue;try{E
 const FOCUS2C={};
 function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
   const L=src().map(f=>{const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
-    const o={days:TIER_DAYS[f.tier||'m'],tier:f.tier||'m',branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line};
+    const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line};
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(f.hist===false)o.alt=1;

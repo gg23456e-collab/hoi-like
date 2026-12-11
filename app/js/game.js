@@ -393,7 +393,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
     // 冬季非戰鬥損耗:在本土以外作戰(敵國領土或前線)的部隊,不熟悉嚴寒、缺冬裝、補給線長;缺補給加倍
-    if(!u.sea&&P[u.p]&&P[u.p].tag!==u.tag&&weather(u.p)==='winter'&&(atWar(u.tag,P[u.p].tag)||hostileAdj(u.tag,u.p)))u.str=Math.max(.1,u.str-WINTER_ATT*(inSupply(u)?1:2));
+    if(!u.sea&&P[u.p]&&P[u.p].tag!==u.tag&&weather(u.p)==='winter'&&(atWar(u.tag,P[u.p].tag)||hostileAdj(u.tag,u.p)))u.str=Math.max(.1,u.str-WINTER_ATT*(inSupply(u)?1:2)*Math.max(0,1-(mods(N_(u.tag)).winter||0)));/* 「嚴冬懲罰減輕」也減少冬季損耗 */
     // 補充
     if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u);const need=Math.min(.03,1-u.str);
       if(N.mp>=tp.mp*need&&canPay(N,tp,need)){N.mp-=tp.mp*need;pay(N,tp,need,'re');u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+tp.mp*need/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
@@ -710,9 +710,10 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
     if(!canEnter(tag,dst))continue;
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
-      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=.5}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
+      const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
+      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
       else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`登陸${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
-    else{for(const u of us){u.p=dst;if(inv&&!keep)u.org*=has(N_(tag),'lnd1')?.85:.7}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good')}}}
+    else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?.15:.3)*po2}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good')}}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
 // 測試版:佔領的城市要逐步修復才成為補給中心(見 hubStart);有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
 const SUP_HUB_DAYS=90;/* 舊規則,保留給 CAPT='oldhub' 對照 */
@@ -721,8 +722,9 @@ const HUB_OWN=30,HUB_FOR0=60,HUB_FOR1=240,HUB_STEP=45;
 // 回傳這個城市當補給中心時的起算距離;-1 = 還不能當補給中心
 function hubStart(q){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD;
   if(typeof window!=='undefined'&&window.CAPT==='oldhub')return(q.o===q.c||allied(q.c,q.o)||age>=SUP_HUB_DAYS)?0:-1;
-  if(q.o===q.c||allied(q.c,q.o))return age>=HUB_OWN?0:-1;
-  if(age<HUB_FOR0)return -1;if(age>=HUB_FOR1)return 0;return Math.ceil((HUB_FOR1-age)/HUB_STEP)}
+  const hf=1-Math.min(.9,(N_(q.c)?mods(N_(q.c)).hubFast:0)||0);/* 國策:補給中心開始運作的時間縮短 */
+  if(q.o===q.c||allied(q.c,q.o))return age>=HUB_OWN*hf?0:-1;
+  if(age<HUB_FOR0*hf)return -1;if(age>=HUB_FOR1)return 0;return Math.ceil((HUB_FOR1-age)/HUB_STEP)}
 // 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 2 格(大軍在荒漠高原走不遠;所有國家一樣)
 const SUP_COST={desert:3,mountain:2};
 // 測試版:海外補給要看制海權。己方與盟軍控制的陸地依陸路連通分成幾塊;含有我國或盟國首都的那塊照常補給。
@@ -754,7 +756,7 @@ function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof o
   const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?d[i]+1:0;
   S.sup[tag]=s;S.supPen[tag]=pen}}
 // 測試版:補給距離的戰力修正。離補給中心 3 格內不受影響,之後每格 −6%,最低 ×0.6(斷補給另外計算);補給路線經過抵抗 ≥60% 的佔領省份,每省多算 1 格(S.supPen)
-function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const pn=S.supPen&&S.supPen[u.tag];const d=s[u.p]-1+(pn?pn[u.p]:0);return Math.max(.6,1-.06*Math.max(0,d-3))}
+function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const pn=S.supPen&&S.supPen[u.tag];const d=s[u.p]-1+(pn?pn[u.p]:0)-(mods(N_(u.tag)).supStep||0);/* 國策:補給距離少算 N 格 */return Math.max(.6,1-.06*Math.max(0,d-3))}
 function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)continue;let ss=0;const zones=new Set();S.prov.forEach((q,i)=>{if(q.c===N.tag)for(const z of P[i].s)zones.add(z)});
   for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag)){const fm=mods(N_(f.tag));ss+=f.ships.ss*fm.sub*(1+(S.exp?fm.raidMul||0:0))*(N.ultra===f.tag?.9:1)}/* 國策「通商破壞」;英國「超級機密」 */
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
@@ -931,7 +933,7 @@ function surrenderInfo(N){const vp=N.vpLost/Math.max(1,N.vpOwn);
   const capOf=p=>p!=null&&S.prov[p]&&S.prov[p].c!==N.tag&&!allied(N.tag,S.prov[p].c);const capLost=capOf(N.capital)||capOf(N.cap0);
   const dead=Math.max(0,N.stat.lostDiv-(N._lw0||0)),cur=S.units.filter(u=>u.tag===N.tag).length,army=dead/Math.max(1,dead+cur);
   const st=N.stab!=null?N.stab:.5;
-  const parts={vp:vp*SURR_W.vp,cap:capLost?SURR_W.cap:0,army:army*SURR_W.army,pol:Math.min(SURR_W.pol,Math.max(0,.5-st)*50)};
+  const parts={vp:vp*SURR_W.vp,cap:capLost?SURR_W.cap*(S.exp&&mods(N).capHalf?.5:1):0,/* 國策「帝國繼續作戰」等:首都項目減半 */army:army*SURR_W.army,pol:Math.min(SURR_W.pol,Math.max(0,.5-st)*50)};
   const will=mods(N).will||0;const total=parts.vp+parts.cap+parts.army+parts.pol;
   return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost}}
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)

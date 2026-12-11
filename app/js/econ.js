@@ -56,7 +56,7 @@ function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
     N.rx=exp[N.tag]||{};N.ri=imp;N.rr={};
     for(const k of RES_KEYS){const sup=N.rp[k]+(imp[k]||0)-(N.rx[k]||0);N.rr[k]=N.rd[k]>0?clamp(sup/N.rd[k],0,1):1}
     if(N._oaD!==S.day&&S.day%5===0){N._oaD=S.day;N.oilAvg=N.oilAvg==null?1:N.oilAvg*.95+N.rr.oil*.05}/* 石油供應比的長期平均(每 5 天更新一次,約 3 個月):國策條件看長期缺油,不看開局或貿易換手時的短暫斷油 */
-    N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt,0)/CIV_PER*Math.max(.3,1+(mods(N).impCost||0)));/* impCost:進口占用民用工廠的增減(國家精神) */
+    N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt,0)/CIV_PER*Math.max(.3,1+(mods(N).impCost||0)+ecoWarOn(N)));/* impCost:進口占用民用工廠的增減(國家精神) */
     N.exportCiv=Math.floor(Object.values(N.rx).reduce((a,b)=>a+b,0)/CIV_PER/2)}}
 function lineResMult(N,eq){const nd=RES_NEED[eq];if(!nd||!N.rr)return 1;let r=1;for(const k in nd)r=Math.min(r,N.rr[k]);const rp=mods(N).resPen||0;if(rp)r=1-(1-r)*(1-Math.min(1,rp));/* resPen:缺資源懲罰減輕 */return .3+.7*r}
 function dockResMult(N){if(!N.rr)return 1;let r=1;for(const k in DOCK_NEED)r=Math.min(r,N.rr[k]);return .3+.7*r}

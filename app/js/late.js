@@ -1,0 +1,83 @@
+// 中後期國策共用的規則與工具(八國共用;設計稿見 docs/*中後期國策大綱.md)
+'use strict';
+// ---------- 新規則 ----------
+// 經濟戰(英國「經濟戰部」、日本「封鎖中國沿海」、義大利「封鎖蘇伊士」、法國「封鎖德國」):
+// 和擁有 ecoWar 的國家交戰時,進口占用的民用工廠 +ecoWar。多個敵國都有時取最大值,不疊加
+function ecoWarOn(N){if(!S.exp||!N.war.length)return 0;let v=0;for(const t of N.war){const X=N_(t);if(X&&X.alive){const e=mods(X).ecoWar||0;if(e>v)v=e}}return v}
+// 抵抗支援(英國「特別行動處」、美國「戰略情報局」):原主是擁有 soe 的國家本身或其盟友、而且該國正和佔領國交戰時,
+// 佔領省份的抵抗成長 ×(1+soe)。英美同時有時不疊加,取最大值。每天快取一次
+let _soeD=-1,_soeL=[];
+function soeMul(core,occ){if(_soeD!==S.day){_soeD=S.day;_soeL=Object.values(S.nations).filter(X=>X.alive&&(mods(X).soe||0)>0)}
+  let v=0;for(const X of _soeL){if((X.tag===core||allied(X.tag,core))&&atWar(X.tag,occ)){const s=mods(X).soe;if(s>v)v=s}}return 1+v}
+
+// 特殊效果的說明文字(精神面板)
+Object.assign(SPIRIT_TXT,{
+  supStep:x=>`補給距離少算 ${x} 格`,
+  hubFast:x=>`佔領或收復的城市,補給中心開始運作的時間 −${Math.round(x*100)}%`,
+  paraOrg:()=>'空降時組織度損失減半',
+  decCd:x=>`決議冷卻時間 −${Math.round(x*100)}%`,
+  soe:x=>`原主是本國或盟友的被佔領省份,抵抗成長 +${Math.round(x*100)}%(英美同類效果不疊加)`,
+  capHalf:()=>'首都失守時,投降計算的「首都」項目減半',
+  ecoWar:x=>`和本國交戰的國家,進口占用的民用工廠 +${Math.round(x*100)}%(多國同類效果取最大值)`,
+});
+
+// ---------- 國策送師(共通規則 6) ----------
+// 師種照史實選範本;都是精銳(攻防 +15%,有番號);數量 = 本國軍工廠 × 10 天產出 ÷ 每師裝備成本,最少 2 個
+const LATE_TPL={
+  inf:{n:'步兵師',b:{inf:5,art:1}},
+  gar:{n:'守備師',b:{inf:4}},
+  hinf:{n:'重步兵師',b:{inf:6,art:2,eng:1}},
+  mot:{n:'摩托化師',b:{mot:6,art:1},tech:'mot1'},
+  mech:{n:'機械化師',b:{mech:6,arm:2},tech:'mech1'},
+  arm:{n:'裝甲師',b:{arm:4,inf:1,art:1},tech:'arm1'},
+};
+const LATE_DIV_DAYS=10,LATE_DIV_MIN=2,LATE_DIV_MAX=12;
+function lateTplId(N,kind){let k=LATE_TPL[kind]?kind:'inf';if(LATE_TPL[k].tech&&!has(N,LATE_TPL[k].tech))k=k==='mech'?(has(N,'mot1')?'mot':'inf'):'inf';
+  const id='lt_'+k;N.tpl=N.tpl||defaultTpls();if(!N.tpl[id])N.tpl[id]={n:LATE_TPL[k].n,b:{...LATE_TPL[k].b}};return id}
+function lateDivCost(N,id){const T=tplStats(N,id);let c=0;for(const k in T.eq)c+=(T.eq[k]||0)*(EQ[k]?EQ[k].cost:1);return Math.max(1,c)}
+function lateDivN(N,kind){const id=lateTplId(N,kind);return Math.max(LATE_DIV_MIN,Math.min(LATE_DIV_MAX,Math.round((N.cMil||0)*LATE_DIV_DAYS/lateDivCost(N,id))))}
+// city:部署的城市(不在手上時放首都);nm:番號
+function lateDivs(N,kind,nmx,city){const id=lateTplId(N,kind);const n=lateDivN(N,kind);let p=-1;
+  if(city){const c=provByCity(city);if(c>=0&&S.prov[c].c===N.tag)p=c}if(p<0)p=deployProv(N);if(p<0)return 0;
+  const cat=tplStats(N,id).cat;for(let i=0;i<n;i++){const u=addUnit(N.tag,cat,p,1,.8,id);u.elite=true;u.nm=nmx}
+  if(N.tag===S.player)log(`${nmx}:${n} 個精銳${tplOf(N,id).n}在${pname(p)}成軍。`,'good');return n}
+const LATE_DIV_TXT=(kind,nmx,city)=>`送精銳${LATE_TPL[kind]?LATE_TPL[kind].n:'步兵師'}「${nmx}」(攻防 +15%;數量 = 軍工廠 × ${LATE_DIV_DAYS} 天產出 ÷ 每師裝備成本,${LATE_DIV_MIN}~${LATE_DIV_MAX} 個;不扣裝備與人力${LATE_TPL[kind]&&LATE_TPL[kind].tech?`;還沒有對應科技時改給步兵師`:''})${city?`,部署在${city}(不在手上時放在首都)`:''}`;
+// 國策效果寫法:['ldiv','hinf','X 部隊','昆明']
+EFX.ldiv={t:(k,nmx,city)=>LATE_DIV_TXT(k,nmx,city),run:(N,k,nmx,city)=>lateDivs(N,k,nmx,city)};
+
+// ---------- 其他共用效果 ----------
+// 指定城市排要塞:['lfort',['巴黎','漢斯'],2](只排還在自己手上的)
+EFX.lfort={t:(cs,lv)=>`${cs.join('、')}(還在本國手上的)各排 ${lv} 級要塞工程(排在建造佇列最前面,建造速度 +100%;要塞本身仍要花建造量)`,
+  run:(N,cs,lv)=>{const ps=cs.map(provByCity).filter(p=>p>=0&&S.prov[p].c===N.tag);if(ps.length)focusQueueForts(N,ps,lv,'國策要塞')}};
+
+// ---------- 中後期國策樹的版面(八國同一套,避免重疊) ----------
+// spec:{y0, entry:{...}, shared:[...], routes:[{n:'路線名', cond:條件, items:[...]}]}
+// 版面:入口在第 y0 列;下一列是三條路線的第一項與共通國策(這幾項連線到入口);
+// 每條路線佔 2 欄,其餘項目排在第一項下方(條件裡含「完成入口國策」,不畫線,避免線條穿過卡片)。
+// 前期國策的前置一律寫成條件(CND.focus),不畫跨樹的長線。
+function lateTree(spec){const out=[];const E=spec.entry,y0=spec.y0;let ai=spec.ai0||60;
+  const RX=[0,2.5,5],SX=[8,9,10];const W=11;
+  out.push({...E,late:1,x:(W-1)/2,y:y0,ai:E.ai!=null?E.ai:ai++});
+  const eDone=CND.focus(E.id,E.n);
+  (spec.shared||[]).forEach((f,i)=>out.push({...f,late:1,x:SX[i],y:y0+1,req:[E.id],route:'共通',ai:f.ai!=null?f.ai:ai++}));
+  spec.routes.forEach((R,ri)=>{const h0=R.items[0];R.items.forEach((f,k)=>{const head=k===0;let av;
+      if(head)av=f.avail?CND.all(R.cond,f.avail):R.cond;
+      else{/* 路線條件只在第一項寫完整,其餘寫「路線已開放」,卡片才不會擠滿重複的文字 */const rt={f:N=>eDone.f(N)&&R.cond.f(N),t:`「${R.n}」路線已開放(條件見「${h0.n}」)`};av=f.avail?CND.all(rt,f.avail):rt}
+    out.push({...f,late:1,x:RX[ri]+(k%2),y:y0+1+Math.floor(k/2),req:head?[E.id]:undefined,avail:av,route:R.n,ai:f.ai!=null?f.ai:ai++})})});
+  return out}
+
+// ---------- 共用條件 ----------
+function warDaysWith(N,t){const st=S.warStart&&S.warStart[[t,N.tag].sort().join('-')];return atWar(N.tag,t)&&st!=null?S.day-st:0}
+const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${days} 天`,v:N=>`${warDaysWith(N,t)} 天`});
+const L_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年以後`,v:()=>`${dateOf(S.day).y} 年`});
+const L_FELL=t=>({f:()=>!alive(t)||!!(N_(t)&&N_(t).capSI),t:`${nm(t)}已投降`});
+const L_ENEMY_CTRL=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&atWar(N.tag,S.prov[p].c)}),t:`敵人控制${cs.join('或')}`});
+const L_CTRL_ANY=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))}),t:`我方控制${cs.join('或')}`});
+// 在離首都 minKm 以外、自己擁有的省份蓋工廠(避開本土的轟炸;英國「帝國工業」)
+function buildAway(N,k,n,minKm){const c=N.capital;const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&q.o===N.tag&&!hostileAdj(N.tag,i)&&(c==null||km(i,c)>=minKm))ps.push(i)});
+  if(!ps.length){FX.build(N,k,n);return}ps.sort((a,b)=>PV[b]-PV[a]);const used=[];for(let j=0;j<n;j++){const i=ps[j%ps.length];const q=S.prov[i];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++;used.push(i)}
+  refreshAll();if(N.tag===S.player)log(`${{civ:'民用工廠',mil:'軍工廠',dock:'造船廠'}[k]} +${n}(蓋在${[...new Set(used.map(pname))].join('、')})。`,'good')}
+// 經海路把最多 n 個閒置的沿海師團送到某城市(決議用;敵方艦隊可以攔截)
+function seaLift(N,city,n){const t=provByCity(city);if(t<0)return 0;let k=0;
+  for(const u of S.units){if(k>=n)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p))continue;if(orderSea(u,t)===true)k++}
+  if(N.tag===S.player)log(k?`${k} 個師啟程前往${city}。`:`沒有可以派往${city}的閒置沿海部隊。`,k?'good':'warn');return k}

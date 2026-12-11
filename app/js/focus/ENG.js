@@ -39,19 +39,19 @@ FOCUS2.ENG=()=>[
   {id:'e_guar',n:'保證波蘭',branch:'pol',tier:'s',x:1,y:2,req:['e_appease'],avail:E_CZE_GONE,ai:9,d:'德國的下一個目標是波蘭。',fx:[['guar','POL'],['ws',.05]]},
   {id:'e_conscr',n:'國民兵役法',branch:'pol',tier:'m',x:2,y:2,req:['e_white'],avail:E_YEAR(1939),ai:8,d:'和平時期首次實施徵兵。',
     fx:[['mp',100],['stab',-.03],['unspirit','eng_smallarmy']]},
-  {id:'e_cabinet',n:'戰時內閣',branch:'pol',tier:'m',x:2,y:3,reqAny:['e_guar','e_czech'],avail:CND.atWar(),ai:12,d:'精簡決策,集中權力指揮戰爭。',fx:[['ws',.1],['pp',100]]},
-  {id:'e_special',n:'英美特殊關係',branch:'pol',tier:'m',x:1,y:4,req:['e_cabinet'],avail:{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'},ai:14,d:'與美國建立緊密的軍事與情報合作,引進美國的生產技術。',fx:[['build','mil',3]]},
+  {id:'e_cabinet',n:'戰時內閣',branch:'pol',tier:'m',x:2,y:3,reqAny:['e_guar','e_czech'],avail:CND.atWar(),ai:12,d:'精簡決策,集中權力指揮戰爭。',fx:[['ws',.1],['spirit','el_cabinet']]},
+  {id:'e_special',n:'英美特殊關係',branch:'pol',tier:'m',x:1,y:4,req:['e_cabinet'],avail:{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'},ai:14,d:'與美國建立緊密的軍事與情報合作,引進美國的生產技術。',fx:[['fn','英國得到 2 座軍工廠的美援(美國軍工廠 −1)',N=>{const U=N_('USA');if(U&&U.alive)FX.lend(U,N.tag,2)}],['spirit','el_special']]},
   {id:'e_ansov',n:'英蘇協定',branch:'pol',tier:'s',x:2,y:4,req:['e_cabinet'],avail:E_SOVGER,ai:13,d:'德國進攻蘇聯後,英蘇共同對抗德國。',
     fx:[['ws',.05],['fn','蘇聯獲得 2 座軍工廠的英國援助(英國軍工廠 −1)',N=>FX.lend(N,'SOV',2)]]},
   {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,d:'拉攏蘇聯,組成對抗德國的聯盟。',
-    fx:[['fn','邀請蘇聯加入同盟國',N=>{if(alive('SOV')&&N.fac&&!atWar('SOV',N.tag)){if(N_('SOV').fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')}}]]},
+    fx:[['ws',.05],['fn','發出事件邀請蘇聯加入同盟國(蘇聯可以拒絕;回覆後會跳出通知)。拒絕時解鎖決議「再次邀請蘇聯」(到「決議」分頁使用)',N=>engGrandAsk(N)]]},
   // 工業
   {id:'e_shadow',n:'影子工廠',branch:'ind',tier:'m',x:5,y:0,ai:2,d:'在平時建立可轉為軍用的影子工廠。',fx:[['build','mil',2]]},
-  {id:'e_ind',n:'帝國工業',branch:'ind',tier:'m',x:5,y:1,req:['e_shadow'],ai:4,d:'整合本土與帝國的工業。',fx:[['build','civ',2]]},
+  {id:'e_ind',n:'帝國工業',branch:'ind',tier:'m',x:5,y:1,req:['e_shadow'],ai:4,d:'整合本土與帝國的工業。',fx:[['fn','民用工廠 +2,蓋在離倫敦 1500 公里以外的英國領土(避開德國轟炸;加拿大、印度、澳洲是獨立國家,不在此列)',N=>buildAway(N,'civ',2,1500)]]},
   {id:'e_oil',n:'波斯石油',branch:'ind',tier:'m',x:4,y:2,req:['e_ind'],ai:10,d:'擴大中東的石油開採。',fx:[['spirit','eng_oil']]},
   {id:'e_pref',n:'帝國特惠制',branch:'ind',tier:'m',x:5,y:2,req:['e_ind'],ai:11,d:'從帝國屬地優先取得原料。',fx:[['spirit','eng_pref']]},
-  {id:'e_arsenal',n:'戰時生產部',branch:'ind',tier:'l',x:6,y:2,req:['e_ind'],avail:CND.atWar(),ai:15,d:'把全國工業轉為戰時生產。',fx:[['build','mil',3]]},
-  {id:'e_tizard',n:'蒂澤德科研代表團',branch:'ind',tier:'s',x:5,y:3,avail:E_YEAR(1940),ai:16,d:'把英國的科技成果交給美國,換取工業支援。',fx:[['slot']]},
+  {id:'e_arsenal',n:'戰時生產部',branch:'ind',tier:'l',x:6,y:2,req:['e_ind'],avail:CND.atWar(),ai:15,d:'把全國工業轉為戰時生產。',fx:[['build','mil',2],['spirit','el_arsenal']]},
+  {id:'e_tizard',n:'蒂澤德科研代表團',branch:'ind',tier:'s',x:5,y:3,avail:E_YEAR(1940),ai:16,d:'把英國的科技成果交給美國,換取工業支援。',fx:[['slot'],['fn','美國立即得到「雷達」科技',N=>{const U=N_('USA');if(U&&U.alive)FX.tech(U,'radar')}]]},
   {id:'e_ultra',n:'超級機密',branch:'ind',tier:'m',x:5,y:4,req:['e_tizard'],ai:17,d:'布萊切利園破解敵方密碼。',fx:[['tech','crypto'],['fn','特工 +1',N=>FX.spy(N)],['fn','破譯 Enigma:看得到德國集結登陸部隊;對德國的情報行動成功率 +20%;德國潛艇的通商破壞 −10%',N=>{N.ultra='GER'}]]},
   // 軍事:先選主力
   {id:'e_air',n:'空軍優先',branch:'mil',tier:'m',x:8,y:0,excl:['e_navy','e_army'],ai:5,d:'優先擴張戰鬥機部隊與雷達預警。',fx:[['spirit','eng_air_first'],['main','air']]},
@@ -109,3 +109,93 @@ EXP_EVENTS.push(
   {id:'eng_churchill',cond:()=>alive('ENG'),run(){const E=N_('ENG');FX.lead(E,'邱吉爾','堅持到底');FX.ws(E,.1);notifyT('ENG','邱吉爾出任首相',`${(!alive('NOR')||atWar('GER','NOR'))?'挪威戰役失利':'德軍在西線發動攻勢'},張伯倫內閣倒台,邱吉爾出任首相並組成聯合政府。`)}},
   {id:'eng_stand',cond:()=>alive('ENG'),run(){addSpirit(N_('ENG'),'eng_stand');log(alive('FRA')?'巴黎陷落,法國戰局危急。英國準備好獨自作戰,民心更加團結。':'歐洲大陸淪陷,英國孤軍奮戰。','big')}},
 );
+
+// ================= 中後期國策(設計稿:docs/英國中後期國策大綱.md) =================
+Object.assign(SPIRITS,{
+  el_soe:{n:'特別行動處',d:'訓練並空投特工,支援被佔領國家的抵抗運動。',m:{soe:.25}},
+  el_ration:{n:'戰時配給',d:'糧食、衣物與燃料實施配給。',m:{consumer:-.1}},
+  el_ftr:{n:'戰鬥機優先',d:'飛機工廠優先生產戰鬥機,轟炸機的補充變慢。',m:{homeAir:.2,bomb:-.2}},
+  el_map:{n:'飛機生產部',d:'比佛布魯克勳爵主持飛機生產,不計代價地趕工。',m:{airOut:.2,consumer:.05}},
+  el_hold:{n:'死守本土',d:'每一寸海灘都要守住。',m:{allDef:.05}},
+  el_carry:{n:'帝國繼續作戰',d:'本土失守時,政府與艦隊撤往加拿大繼續作戰。',m:{capHalf:1,allDef:-.03}},
+  el_gold:{n:'黃金外運',d:'英格蘭銀行的黃金運往加拿大,用來支付海外採購。',m:{consumer:-.05}},
+  el_homefleet:{n:'本土艦隊集結',d:'主力艦集中在本土水域,護航兵力被抽走。',m:{nav:.1,convoy:.1}},
+  el_area:{n:'區域轟炸',d:'夜間轟炸德國的工業城市。',m:{bomb:.25}},
+  el_escort:{n:'護航航艦',d:'小型航艦隨船團出航,填補大西洋中部的空中掩護空隙。',m:{convoy:-.2}},
+  el_escortb:{n:'航艦改裝',d:'商船改裝成護航航艦,占用造船廠。',m:{shipOut:-.1}},
+  el_vlr:{n:'超遠程巡邏機',d:'長程巡邏機從轟炸機司令部調來,獵殺大西洋上的潛艇。',m:{raidDef:.15,bomb:-.1}},
+  el_mew:{n:'經濟戰部',d:'以海上封鎖與搶購戰略物資,讓敵國的進口更困難。',m:{ecoWar:.2}},
+  el_desert:{n:'沙漠空軍',d:'戰術空軍與第八軍團密切協同。',m:{desertMove:.2,cas:.15}},
+  el_mobil:{n:'帝國總動員',d:'帝國各地全面徵兵。',m:{mpm:.1}},
+  el_torch:{n:'火炬行動',d:'英美聯軍在北非登陸。',m:{invAtk:.15}},
+  el_belly:{n:'歐洲的柔軟下腹',d:'從地中海進攻義大利的山地。',m:{mtnAtk:.15}},
+  el_overlord:{n:'霸王行動',d:'橫渡海峽,在諾曼第登陸。',m:{invAtk:.2}},
+  el_cruiser:{n:'巡航戰車量產',d:'克倫威爾與彗星戰車量產。',m:{armAtk:.1,armCost:.1}},
+  el_21ag:{n:'第 21 集團軍群',d:'蒙哥馬利指揮英國與加拿大的主力。',m:{genBonus:.05}},
+  el_bbc:{n:'解放的廣播',d:'BBC 對被佔領的歐洲廣播,與抵抗組織協調起義。',m:{retake:.2}},
+  el_cabinet:{n:'戰時內閣',d:'小型戰時內閣集中決策,政策推行更快。',m:{decCd:.25}},
+  el_arsenal:{n:'戰時生產部',d:'統一調度全國的軍需生產。',m:{prodCap:.1}},
+});
+const EL_SOVOK={f:()=>alive('SOV')&&allied('ENG','SOV')&&atWar('SOV','GER')&&atWar('ENG','GER'),t:'和蘇聯同陣營,且都和德國交戰'};
+const EL_USAOK={f:()=>alive('USA')&&allied('ENG','USA'),t:'美國存在,且和英國同陣營'};
+const EL_ALONE=CND.any(CND.homeDanger(),CND.all(L_FELL('FRA'),CND.atWarWith('GER')));EL_ALONE.t='本土危急,或法國已投降而且英國和德國交戰中';
+const EL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1941),CND.atWarWith('GER'),{f:N=>!homeDanger(N)&&!(N.vpLost>0),t:'英國本土沒有被佔領'}));
+const EL_LIB=CND.any(CND.warGood(),CND.all(L_YEAR(1942),EL_USAOK,{f:()=>atWar('USA','GER'),t:'美國和德國交戰中'}));
+// 海岸防衛:離倫敦最近的 5 個本國沿海省份
+function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];for(let i=0;i<NL;i++)if(P[i].tag==='ENG'&&S.prov[i].c===N.tag&&P[i].s.length&&km(i,L)<400)ps.push(i);return ps.sort((a,b)=>km(a,L)-km(b,L)).slice(0,5)}
+{const base=FOCUS2.ENG;FOCUS2.ENG=()=>base().concat(lateTree({y0:6,
+  entry:{id:'el_finest',n:'最光輝的時刻',branch:'pol',tier:'s',avail:CND.all(CND.focus('e_cabinet','戰時內閣'),CND.any(L_WAR('GER',365),L_FELL('FRA'))),d:'「如果大英帝國與聯邦能延續千年,人們仍會說:這是他們最光輝的時刻。」之後依戰況開放三條路線。',fx:[['pp',25]]},
+  shared:[
+    {id:'el_soe',n:'特別行動處',branch:'dip',tier:'m',d:'「讓歐洲燃燒起來。」',fx:[['spirit','el_soe']]},
+    {id:'el_ration',n:'戰時配給',branch:'pol',tier:'s',avail:CND.ws(.5),d:'全面實施配給制度。',fx:[['spirit','el_ration'],['stab',.05],['ws',-.05]]},
+    {id:'el_arctic',n:'北極船團',branch:'dip',tier:'m',avail:EL_SOVOK,d:'經北冰洋把物資送到摩爾曼斯克。',fx:[['fn','蘇聯得到 2 座軍工廠的援助(英國軍工廠 −1)',N=>FX.lend(N,'SOV',2)]]},
+  ],
+  routes:[
+    {n:'孤軍奮戰',cond:EL_ALONE,items:[
+      {id:'el_coast',n:'海岸防衛',branch:'mil',tier:'m',d:'在英格蘭南部的海灘構築防線。',fx:[['fn','離倫敦最近的 5 個本國沿海省份各排 1 級要塞工程(建造速度 +100%)',N=>focusFortsAt(N,engCoast(N),1,'海岸防衛')]]},
+      {id:'el_hg',n:'國民軍',branch:'pol',tier:'s',d:'組織地方志願軍,防備德軍登陸。',fx:[['decision','el_hg','解鎖決議「動員國民軍」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力']]},
+      {id:'el_ftr',n:'戰鬥機優先',branch:'mil',line:'air',tier:'m',avail:CND.focus('e_fighter','戰鬥機司令部'),d:'所有飛機工廠優先生產颶風式與噴火式。',fx:[['spirit','el_ftr',180]]},
+      {id:'el_map',n:'飛機生產部',branch:'ind',tier:'s',d:'成立飛機生產部,由比佛布魯克勳爵主持。',fx:[['spirit','el_map',365]]},
+      {id:'el_hold',n:'死守本土',branch:'pol',tier:'m',excl:['el_carry'],d:'「我們將在海灘上作戰。」',fx:[['spirit','el_hold']]},
+      {id:'el_carry',n:'帝國繼續作戰',branch:'pol',tier:'m',excl:['el_hold'],hist:false,d:'本土失守時,政府撤往加拿大繼續作戰。',fx:[['spirit','el_carry']]},
+      {id:'el_coal',n:'戰時聯合政府',branch:'pol',tier:'s',d:'保守黨、工黨與自由黨共組舉國一致政府。',fx:[['stab',.1],['pp',50]]},
+      {id:'el_gold',n:'黃金外運',branch:'ind',tier:'s',d:'把黃金運往加拿大,支付海外採購。',fx:[['pp',75],['spirit','el_gold',365],['stab',-.05]]},
+      {id:'el_homefleet',n:'本土艦隊集結',branch:'mil',line:'navy',tier:'s',d:'主力艦集中到斯卡帕灣與本土水域。',fx:[['spirit','el_homefleet',180]]},
+    ]},
+    {n:'長期戰爭',cond:EL_LONG,items:[
+      {id:'el_area',n:'區域轟炸',branch:'mil',line:'air',tier:'l',avail:CND.focus('e_bomber','轟炸機司令部'),d:'哈里斯指揮轟炸機司令部夜襲德國城市。',fx:[['spirit','el_area'],['ws',-.05]]},
+      {id:'el_escort',n:'護航航艦',branch:'mil',line:'navy',tier:'m',avail:CND.focus('e_convoy','護航體系'),d:'商船改裝成小型航艦,隨船團出航。',fx:[['spirit','el_escort'],['spirit','el_escortb',180]]},
+      {id:'el_vlr',n:'超遠程巡邏機',branch:'mil',line:'navy',tier:'m',avail:CND.focus('e_asw','反潛戰'),d:'從轟炸機司令部調撥長程巡邏機獵殺潛艇。',fx:[['spirit','el_vlr']]},
+      {id:'el_mew',n:'經濟戰部',branch:'dip',tier:'m',d:'封鎖與搶購,讓敵國買不到戰略物資。',fx:[['spirit','el_mew']]},
+      {id:'el_desert',n:'沙漠空軍',branch:'mil',line:'air',tier:'m',avail:CND.all(CND.controls('開羅'),CND.any(CND.atWarWith('ITA'),CND.atWarWith('GER'))),d:'戰術空軍與第八軍團密切協同。',fx:[['spirit','el_desert']]},
+      {id:'el_mideast',n:'中東司令部',branch:'mil',line:'army',tier:'m',avail:CND.controls('開羅'),d:'統一指揮埃及、巴勒斯坦與伊拉克的部隊。',fx:[['decision','el_mideast','解鎖決議「增援埃及」(到「決議」分頁使用):最多 4 個閒置的沿海師經海路送到開羅(亞歷山大港);敵方艦隊可以攔截']]},
+      {id:'el_lend',n:'租借物資',branch:'dip',tier:'s',avail:EL_USAOK,d:'美國的租借物資運抵英國。',fx:[['fn','英國得到 3 座軍工廠的援助(美國軍工廠 −1)',N=>{const U=N_('USA');if(U&&U.alive)FX.lend(U,N.tag,3)}]]},
+      {id:'el_mobil',n:'帝國總動員',branch:'pol',tier:'l',avail:CND.focus('e_dom','自治領動員'),d:'帝國各地全面徵兵。',fx:[['spirit','el_mobil'],['stab',-.05]]},
+    ]},
+    {n:'解放歐洲',cond:EL_LIB,items:[
+      {id:'el_torch',n:'火炬行動',branch:'mil',line:'army',tier:'l',avail:L_ENEMY_CTRL('的黎波里','班加西','突尼斯'),d:'英美聯軍在法屬北非登陸。',fx:[['spirit','el_torch',180]]},
+      {id:'el_belly',n:'歐洲的柔軟下腹',branch:'mil',line:'army',tier:'m',avail:CND.atWarWith('ITA'),d:'從西西里與義大利半島進攻軸心國。',fx:[['spirit','el_belly']]},
+      {id:'el_overlord',n:'霸王行動',branch:'mil',line:'army',tier:'l',avail:CND.all(CND.focus('e_mulberry','人工港'),EL_USAOK),d:'橫渡英吉利海峽,在諾曼第登陸。',fx:[['spirit','el_overlord',180]]},
+      {id:'el_cruiser',n:'巡航戰車量產',branch:'ind',line:'army',tier:'m',d:'克倫威爾與彗星戰車量產。',fx:[['spirit','el_cruiser']]},
+      {id:'el_para',n:'空降部隊',branch:'mil',line:'army',tier:'m',d:'第 1 與第 6 空降師成軍。',fx:[['tech','para1'],['tech','para2']]},
+      {id:'el_21ag',n:'第 21 集團軍群',branch:'mil',line:'army',tier:'m',d:'蒙哥馬利指揮英國與加拿大的主力。',fx:[['spirit','el_21ag']]},
+      {id:'el_bbc',n:'解放的廣播',branch:'pol',tier:'s',avail:CND.focus('el_soe','特別行動處'),d:'BBC 對歐洲廣播,與抵抗組織協調起義。',fx:[['spirit','el_bbc']]},
+      {id:'el_cdn',n:'加拿大第一軍',branch:'mil',line:'army',tier:'m',d:'加拿大第一軍在英國集結待命。',fx:[['ldiv','inf','加拿大第一軍']]},
+    ]},
+  ]}))}
+// 中後期決議
+Object.assign(DECISIONS,{
+  el_hg:{n:'動員國民軍',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。',cat:'war',cost:25,cd:90,
+    fx:[['fn','本土組建 2 個步兵師(扣裝備與人力)',N=>{const u=decDiv(N,2,deployProv(N));if(N.tag===S.player)log(`國民軍:${u.length} 個師成軍。`,u.length?'good':'warn')}]],ai:N=>homeDanger(N)},
+  el_mideast:{n:'增援埃及',d:'把最多 4 個閒置、在沿海省份的師經海路送到開羅(亞歷山大港)。敵方艦隊可以攔截。',cat:'war',cost:25,cd:180,
+    avail:CND.controls('開羅'),fx:[['fn','最多 4 個閒置的沿海師經海路前往開羅',N=>seaLift(N,'開羅',4)]],ai:N=>atWar(N.tag,'ITA')&&!homeDanger(N)},
+});
+Object.assign(SPIRITS,{el_special:{n:'英美特殊關係',d:'與美國分享情報與技術。',m:{res:.05}}});
+// 大同盟:邀請蘇聯(蘇聯決定;電腦蘇聯在和德國交戰時才接受)
+function engGrandAsk(N){const V=N_('SOV');if(!V||!V.alive||!N.fac||atWar('SOV',N.tag))return;
+  const yes=()=>{if(V.fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')};
+  const no=()=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');log('蘇聯拒絕加入同盟國。英國可以在「決議」分頁再次邀請。','big')};
+  ask('SOV','大同盟','英國邀請蘇聯加入同盟國,共同對抗德國。',[['加入',yes],['拒絕',no]],atWar('SOV','GER')?0:1,N.tag)}
+DECISIONS.el_grand2={n:'再次邀請蘇聯',d:'再次邀請蘇聯加入同盟國(蘇聯可以拒絕;回覆後會跳出通知)。',cat:'dip',cost:50,cd:180,
+  avail:{f:N=>alive('SOV')&&!allied(N.tag,'SOV')&&!atWar(N.tag,'SOV'),t:'蘇聯存在、不在同盟國,且沒有和英國交戰'},
+  fx:[['fn','邀請蘇聯加入同盟國',N=>engGrandAsk(N)]],ai:N=>atWar('SOV','GER')};
