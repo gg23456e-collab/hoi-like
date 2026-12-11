@@ -5,7 +5,10 @@ const CONF_PTS=1000,CONF_POT=800;
 const CONF_W=[.4,.1,.2,.15,.1,.05];/* 擊傷、自身損失、投入兵力、援助、擊沉、擊落(順序同 CTB_K) */
 const CONF_MIN=.2/* 底價 = 基本價值 20% */,CONF_KEEP=.3/* 保留:自己標時打七折(乘上持有權份額) */,CONF_CASH=.3/* 兌現:基本價值 30% × 份額 */;
 const CONF_ADM=3*365/* 流標的地暫管 3 年 */,CONF_CAP_N=10,CONF_CAP_D=5*365/* 中立小國:軍隊上限 10 個師、5 年 */,CONF_RES_D=365;
-const CONF_ROUNDS=3;
+const CONF_ROUNDS=4;
+// 分類拍賣:第 1 輪土地、第 2 輪資源、第 3 輪裝備與拆工廠、第 4 輪流拍品(土地除外)。政府不拍賣:佔著首都的國家在表態時決定要不要買
+function confLotRound(L){return L.kind==='land'?1:L.kind==='res'?2:L.kind==='eq'||L.kind==='fac'?3:0}
+function confInRound(L,r){if(L.win||L.resv||L.kind==='gov')return false;return r===4?L.kind!=='land':confLotRound(L)===r}
 // 省份的原始價值:勝利點、工廠、資源
 function confPV(i){const q=S.prov[i];let r=0;if(typeof PR!=='undefined'&&PR[i])for(const k in PR[i])r+=PR[i][k];return 1+PV[i]+1.5*((q.mil||0)+(q.civ||0))+.5*r}
 // 貢獻點:每一項按佔比換算,沒人做過的項目比重平均分給其他項目;總和固定 1000
@@ -34,15 +37,18 @@ function confLand(t,pot){const grp=i=>(S.prov[i].c===t?'_':S.prov[i].c)+(colonia
 const confSubj=X=>{const O=N_(X)&&N_(X).over;return!!(O&&alive(O))};
 const confMine=(X,L)=>!L.by||L.by===X||!alive(L.by)||allied(X,L.by);
 // 政府:還有地能回到這個國家的傀儡手上(沒人佔、或自己陣營佔著)才能標
-function confCan(X,L,c){c=c||S.conf;if(c&&c.ban&&c.ban[X]&&c.ban[X][L.id])return false/* 私下協議答應不標 */;if(L.kind==='land')return confMine(X,L);
-  if(L.kind==='gov'&&confSubj(X))return false/* 附庸國不能扶植傀儡政權 */;if(L.kind==='gov'&&c)return c.lots.some(x=>x.kind==='land'&&!x.win&&confMine(X,x));return true}
+function confCan(X,L,c){c=c||S.conf;if(c&&c.ban&&c.ban[X]&&c.ban[X][L.id])return false/* 私下協議答應不標 */;if(L.resv)return false/* 首都地區保留給傀儡 */;if(L.kind==='land')return confMine(X,L);
+  if(L.kind==='gov')return X===L.capBy&&!confSubj(X)/* 只有自己佔著首都的國家能扶植傀儡;附庸國不行 */;return true}
 // 建立和會:拍賣品與各國點數
 function confBuild(t,wars,pot){const N=N_(t);
   const parts=wars.filter(x=>alive(x)&&x!==t&&(S.ctb&&S.ctb[t]&&S.ctb[t][x]&&S.ctb[t][x].some(v=>v>0)||pot.some(i=>{const h=confHS(i,t);return h&&h[x]>0})));
   if(!parts.length)return null;
   const lots=confLand(t,pot);const R=lots.reduce((s,L)=>s+L.raw,0)||1;
   const vic=t==='FRA'&&alive('VIC');
-  if(!vic)lots.push({kind:'gov',n:`${nm(t)}政府`,raw:.12*R});
+  // 政府:投降時首都由哪個戰勝國親自佔著(盟友不算);沒有就不能扶植傀儡,直接成為中立小國
+  const cap=N.capital,capBy=cap!=null&&S.prov[cap]&&S.prov[cap].c!==t&&parts.includes(S.prov[cap].c)&&!confSubj(S.prov[cap].c)?S.prov[cap].c:null;
+  const capLot=cap!=null?lots.findIndex(L=>L.ps.includes(cap)):-1;
+  if(!vic&&capBy)lots.push({kind:'gov',n:`${nm(t)}政府`,raw:.12*R,capBy,capLot});
   {/* 交出庫存一半,繳獲的武器要另外的彈藥與零件,只有約五成能用:實際得到四分之一 */const amt={};let ic=0;for(const k in EQ){const a=Math.floor((N.stock[k]||0)/4);if(a>0){amt[k]=a;ic+=a*EQ[k].cost}}if(ic>=150)lots.push({kind:'eq',n:'裝備一批',amt,raw:.03*R})}
   {const m=pot.reduce((s,i)=>s+(S.prov[i].mil||0),0);const n=Math.floor(.3*m);if(n>=2)lots.push({kind:'fac',n:'拆走軍工廠',f:n,raw:.06*R})}
   {const rs={};for(const i of pot)if(S.prov[i].c===t&&PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k];const k=Object.keys(rs).sort((a,b)=>rs[b]-rs[a])[0];
@@ -63,32 +69,43 @@ function confVal(X,L,c){const N=N_(X);let v=L.base;
   return v}
 function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L,c)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;d[L.id]=r>=1.3?2:r>=1?1:0}return d}
 // 佔領的地:不太想要就兌現
-function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0)k[L.id]=confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8;return k}
-function confBidsAI(c,X){const P=c.pts[X];if(!(P>=1))return{};const r=c.round;
-  let cand=c.lots.filter(L=>!L.win&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'&&!c.neg?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢);和談只談邊境一小塊,門檻同其他拍賣品 */:r>=3?.6:.8));
+function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0&&!L.resv)k[L.id]=confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8;return k}
+function confBidsAI(c,X){const r=c.round+1/* 這次要開標的輪次 */;
+  // 第 1 輪(土地)預留後面幾輪想要的物品的點數
+  const resv=r===1?c.lots.filter(L=>L.kind!=='land'&&L.kind!=='gov'&&!L.win&&confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8).reduce((s,L)=>s+L.base,0):0;
+  const P=Math.max(0,c.pts[X]-Math.min(resv,c.pts[X]*.4));if(!(P>=1))return{};
+  let cand=c.lots.filter(L=>confInRound(L,r)&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'&&!c.neg?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢);和談只談邊境一小塊,門檻同其他拍賣品 */:r>=4?.6:.8));
   // 第一輪避開:別國「非常想要」而且點數比我多,我自己又沒那麼想要
   if(r===1)cand=cand.filter(o=>!((c.decl[X]||{})[o.L.id]<2&&c.parts.some(Y=>Y!==X&&(c.decl[Y]||{})[o.L.id]===2&&c.pts[Y]>P)));
   // 集中火力:從最想要的開始挑,預估價格(基本價值 × 競爭)加起來不超過預算為止;點數按估價分給挑中的
-  cand.sort((a,b)=>b.v/b.L.base-a.v/a.L.base);const f=r===1?.9:1,budget=P*f,ex=r===1?1.15:r===2?1:.8;const pick=[];let cost=0;
+  cand.sort((a,b)=>b.v/b.L.base-a.v/a.L.base);const f=r===1?.9:1,budget=P*f,ex=r>=4?.8:1.15;const pick=[];let cost=0;
   for(const o of cand){const e=o.L.base*ex;if(cost+e>budget&&pick.length)continue;pick.push(o);cost+=e}cand=pick;
   const sv=cand.reduce((s,o)=>s+o.v,0);if(!sv)return{};
-  const out={};let left=P;const cap=r>=3?3:1.6;
+  const out={};let left=P;const cap=r>=4?3:1.6;
   for(const o of cand){const min=Math.ceil(o.L.base*CONF_MIN);let b=Math.min(Math.round(budget*o.v/sv),Math.round(o.v*cap),left);if(b<min){if(left>=min)b=min;else continue}out[o.L.id]=b;left-=b}
   return out}
 // 兌現:當場拿到點數,放棄這塊
-function confCash(c,X,L){if(!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(c.keep[X]=c.keep[X]||{})[L.id]=false;const g=Math.round(CONF_CASH*L.base*L.hold[X]);c.pts[X]+=g;return g}
+function confCash(c,X,L){if(L.resv||!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(c.keep[X]=c.keep[X]||{})[L.id]=false;const g=Math.round(CONF_CASH*L.base*L.hold[X]);c.pts[X]+=g;return g}
 // 有效出價:保留持有權的國家打折
 const confEff=(c,X,L,b)=>b/(1-CONF_KEEP*(c.keep[X]?.[L.id]!==false?(L.hold[X]||0):0));
 // 一輪出價結算(bids: {國家:{拍賣品:點數}})
 function confRound(c,bids){c.round++;const res=[];
-  // 政府最後開標:土地都被標走、沒有剩下的地時,政府流標(不扣點數)
-  const order=c.lots.filter(L=>L.kind!=='gov').concat(c.lots.filter(L=>L.kind==='gov'));
-  for(const L of order){if(L.win)continue;if(L.kind==='gov'&&!c.lots.some(x=>x.kind==='land'&&!x.win)){L.void=1;continue}let best=null,be=-1;const min=Math.ceil(L.base*CONF_MIN);
+  for(const L of c.lots){if(!confInRound(L,c.round))continue;let best=null,be=-1;const min=Math.ceil(L.base*CONF_MIN);
     for(const X of c.parts){const b=(bids[X]||{})[L.id];if(!(b>=min)||c.keep[X]?.[L.id]===false||!confCan(X,L,c))continue;const e=confEff(c,X,L,b);if(e>be||e===be&&c.pts0[X]>c.pts0[best]){be=e;best=X}}
     if(best){const b=bids[best][L.id];L.win=best;L.price=b;L.rd=c.round;c.pts[best]-=b;res.push(L.id)}}
-  c.hist.push({r:c.round,won:res});return res}
+  c.hist.push({r:c.round,won:res,none:!c.lots.some(L=>!L.resv&&L.kind!=='gov'&&(c.round===4?L.kind!=='land':confLotRound(L)===c.round))});if(c.round===1)confGovSettle(c);return res}
+// ---- 政府(傀儡):佔著首都的國家在表態時先付全價;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回(可以用在後面幾輪) ----
+// 傀儡管到的地:首都地區,加上土地輪沒賣出、而且由自己陣營佔著(或沒人佔)的地
+function confRumpLots(c,X){return c.lots.filter(L=>L.kind==='land'&&(L.resv||!L.win&&(()=>{const h=L.by&&alive(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];return !h||h===X||allied(X,h)})()))}
+function confGovBuy(c,X){const G=c.lots.find(L=>L.kind==='gov');if(!G||G.win||!confCan(X,G,c)||c.pts[X]<G.base)return false;
+  c.pts[X]-=G.base;G.win=X;G.paid=G.base;G.price=G.base;G.rd=0;if(G.capLot>=0)c.lots[G.capLot].resv=1;return true}
+function confGovSettle(c){const G=c.lots.find(L=>L.kind==='gov');if(!G||!G.win||G.settled)return;G.settled=1;
+  const tot=c.lots.filter(L=>L.kind==='land').reduce((s,L)=>s+L.raw,0)||1,rv=confRumpLots(c,G.win).reduce((s,L)=>s+L.raw,0);
+  G.price=Math.max(1,Math.round(G.paid*Math.min(1,rv/tot)));G.refund=G.paid-G.price;c.pts[G.win]+=G.refund}
+// 電腦:傀儡值這個價才買(估價同前:傀儡管的地越多、意識形態相同越值錢)
+function confGovAI(c,X){const G=c.lots.find(L=>L.kind==='gov');if(!G||G.win||!confCan(X,G,c)||c.pts[X]<G.base)return;if(confVal(X,G,c)>=G.base)confGovBuy(c,X)}
 // 出價合法性(玩家):總和不超過點數、每項不低於底價
-function confCheck(c,X,b){let s=0;for(const id in b){const L=c.lots[id];if(!L||L.win)return '這塊已經被標走了';if(b[id]>0&&b[id]<Math.ceil(L.base*CONF_MIN))return `${L.n}的出價低於底價 ${Math.ceil(L.base*CONF_MIN)}`;if(c.keep[X]?.[L.id]===false&&b[id]>0)return `${L.n}已經兌現,不能再標`;if(b[id]>0&&!confCan(X,L,c))return `${L.n}你不能標`;s+=b[id]||0}
+function confCheck(c,X,b){let s=0;for(const id in b){const L=c.lots[id];if(!L||L.win)return '這塊已經被標走了';if(b[id]>0&&!confInRound(L,c.round+1))return `${L.n}不在這一輪拍賣`;if(b[id]>0&&b[id]<Math.ceil(L.base*CONF_MIN))return `${L.n}的出價低於底價 ${Math.ceil(L.base*CONF_MIN)}`;if(c.keep[X]?.[L.id]===false&&b[id]>0)return `${L.n}已經兌現,不能再標`;if(b[id]>0&&!confCan(X,L,c))return `${L.n}你不能標`;s+=b[id]||0}
   if(s>c.pts[X])return `出價總和 ${s} 超過你的點數 ${c.pts[X]}`;return ''}
 // ---- 私下協議:「你不標 A,我補償你點數」或「你不標 A,我不標 B」;答應了就自動執行,不能反悔 ----
 const CONF_DEAL={1:.4,2:.7}/* 對方「想要」要估價 40%、「非常想要」要 70% 才答應 */;
@@ -100,7 +117,7 @@ function confDealDo(c,a,b,L,pts,B){pts=pts||0;c.pts[a]-=pts;c.pts[b]+=pts;c.ban=
 // 電腦主動談:對「非常想要」的地,找點數夠多的對手;先試交換,再試補償(補償不超過自己估價的一半)。對玩家的提議放進 c.offers 等玩家決定
 function confDealsAI(c){const me=S.player,human=me&&c.parts.includes(me)&&!N_(me).ai;c.offers=[];
   for(const a of c.parts){if(human&&a===me)continue;let n=0;
-    for(const L of c.lots){if(n>=2)break;if(L.win||(c.decl[a]||{})[L.id]!==2||!confCan(a,L,c))continue;const va=confVal(a,L,c);
+    for(const L of c.lots){if(n>=2)break;if(L.win||L.kind==='gov'||(c.decl[a]||{})[L.id]!==2||!confCan(a,L,c))continue;const va=confVal(a,L,c);
       for(const b of c.parts){if(n>=2||b===a||!((c.decl[b]||{})[L.id]>0)||!confCan(b,L,c)||c.pts[b]<.5*c.pts[a])continue;const d=c.decl[b][L.id];
         if(human&&b===me){const p=Math.ceil(CONF_DEAL[d]*L.base);if(p<=.5*va&&c.pts[a]-p>=Math.ceil(L.base*CONF_MIN))c.offers.push({a,l:L.id,p});n++;continue}
         const B=c.lots.find(x=>x!==L&&!x.win&&(c.decl[b]||{})[x.id]===2&&confCan(a,x,c)&&(c.decl[a]||{})[x.id]>0&&confVal(a,x,c)<va);
@@ -111,12 +128,12 @@ function confDealsAI(c){const me=S.player,human=me&&c.parts.includes(me)&&!N_(me
 // ---- 開始、進行、結算 ----
 function confStart(t,wars,pot,main){const c=confBuild(t,wars,pot);if(!c){confFallback(t,pot,main);return}confRun(c)}
 function confRun(c){
-  for(const X of c.parts)if(N_(X).ai||X!==S.player){c.decl[X]=confDeclAI(c,X);c.keep[X]=confKeepAI(c,X);for(const L of c.lots)if(c.keep[X][L.id]===false){c.keep[X][L.id]=true;confCash(c,X,L)}}
+  for(const X of c.parts)if(N_(X).ai||X!==S.player){confGovAI(c,X);c.decl[X]=confDeclAI(c,X);c.keep[X]=confKeepAI(c,X);for(const L of c.lots)if(c.keep[X][L.id]===false){c.keep[X][L.id]=true;confCash(c,X,L)}}
   const me=S.player&&c.parts.includes(S.player)&&alive(S.player)&&!N_(S.player).ai;
   if(me){c.wait=true;c.stage='decl';S.conf=c;if(typeof confOpen==='function')confOpen();return}
   confAuto(c)}
 // 電腦之間自動完成
-function confAuto(c){while(c.round<CONF_ROUNDS&&c.lots.some(L=>!L.win)){confDealsAI(c);const bids={};for(const X of c.parts)bids[X]=confBidsAI(c,X);confRound(c,bids)}confApply(c)}
+function confAuto(c){while(c.round<CONF_ROUNDS){if(c.round===0)confDealsAI(c)/* 私下協議只在土地那一輪之前 */;const bids={};for(const X of c.parts)bids[X]=confBidsAI(c,X);confRound(c,bids)}confApply(c)}
 // 沒有人可以參加(例如沒有交戰國存活):照舊規則由主要佔領國接管
 function confFallback(t,pot,main){for(const i of pot){const q=S.prov[i];if(q.c===t)q.c=main;q.o=q.c;delete q.hs}refreshAll()}
 // 結算:領土、政府、物資
@@ -147,7 +164,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);
   if(c.vic){for(const i of rump){S.prov[i].o='VIC';S.prov[i].c='VIC'}for(const i of all)if(S.prov[i].o===t){S.prov[i].o='VIC'}}
   else if(rump.length){const R=reviveNation(t,rump,gw||null,gw?N_(gw).ideo:null,gw?N_(gw).fac:null);R.leader=gw?'臨時政府':R.leader;
-    if(gw){R.trib=1;out.push(`${nm(t)}成為${nm(gw)}的傀儡(${gov.price} 點),徵收程度預設「一般」,可在外交頁調整`)}else{R.armyCap={n:CONF_CAP_N,until:S.day+CONF_CAP_D};out.push(`${nm(t)}成為中立小國,5 年內軍隊不能超過 ${CONF_CAP_N} 個師`)}}
+    if(gw){R.trib=1;out.push(`${nm(t)}成為${nm(gw)}的傀儡(${gov.price} 點${gov.refund?`,退回 ${gov.refund} 點`:''}),徵收程度預設「一般」,可在外交頁調整`)}else{R.armyCap={n:CONF_CAP_N,until:S.day+CONF_CAP_D};out.push(`${nm(t)}成為中立小國,5 年內軍隊不能超過 ${CONF_CAP_N} 個師`)}}
   else{// 沒有剩下的本土:暫管的地直接歸暫管國
     for(const i of all){const q=S.prov[i];if(q.o===t){q.o=q.adm?q.adm.by:q.c;delete q.adm}}out.push(`${nm(t)}的領土全部被瓜分,不再存在`)}
   // 裝備、資源
