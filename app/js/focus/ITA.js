@@ -160,7 +160,7 @@ Object.assign(SPIRITS,{
   il_suez:{n:'封鎖蘇伊士',d:'切斷英國經蘇伊士運河的航線。',m:{ecoWar:.2}},
   il_women:{n:'婦女與青年勞動',d:'婦女與青年進入工廠。',m:{milOut:.05,stab:-.03}},
   il_escort:{n:'護航驅逐艦',d:'更多驅逐艦投入護航。',m:{convoy:-.1}},
-  il_desert:{n:'沙漠戰經驗',d:'部隊熟悉了沙漠作戰。',m:{org:.05}},
+  il_desert:{n:'沙漠戰經驗',d:'部隊熟悉了沙漠作戰。',m:{orgDesert:.2}},
   il_disperse:{n:'工業疏散',d:'工廠分散到鄉間。',m:{bombRed:.25}},
   il_gustav:{n:'古斯塔夫與哥德防線',d:'沿半島的山脊構築一道道防線。',m:{hillDefHome:.25}},
   il_homeair:{n:'本土防空',d:'記取塔蘭托夜襲的教訓,加強軍港與沿岸的防空和防雷網。',m:{coastNav:.4}},

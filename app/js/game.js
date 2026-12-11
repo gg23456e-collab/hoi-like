@@ -576,7 +576,10 @@ function withDefOrg(D,eta,fn){if(typeof window!=='undefined'&&window.CAPT==='noo
       if(eta>0&&d.att==null&&!(S.battles||[]).some(b=>b.E===d.p&&b.dt===d.tag)){/* 只有守軍自己正在被攻擊時不會恢復(剛打下這一省的部隊會恢復) */const m=mods(N_(d.tag));d.org=Math.min(1+(m.orgMax||0),d.org+orgRec(d,m)*eta)}}
     return fn()}finally{D.forEach((d,i)=>d.org=keep[i]);for(const[s,p,v]of sk.reverse())s[p]=v}}
 function etaTo(us,b){let t=0;for(const u of us){if(u.p===b)continue;const n=u.path.length&&u.path[u.path.length-1]===b?u.path:[b];let x=u.p,s=0;for(const y of n){s+=travelDays(x,y,u.type);x=y}t=Math.max(t,s-(u.prog||0))}return t}
-function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*m.org*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
+// 只在某些地方有效的組織恢復:陸軍總司令部(雲南、廣西)、沙漠戰經驗(沙漠)、英法聯合參謀部(旁邊有英軍)
+function orgArea(u,m){let v=0;if(m.orgSW&&(P[u.p].tag==='YUN'||P[u.p].tag==='GXC'))v+=m.orgSW;if(m.orgDesert&&PT[u.p]==='desert')v+=m.orgDesert;
+  if(m.orgAllyEng&&u.tag!=='ENG'){const near=[u.p,...NB[u.p]];if(near.some(p=>(S.at[p]||[]).some(x=>x.tag==='ENG'&&!x.sea)))v+=m.orgAllyEng}return v}
+function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org+(S.exp?orgArea(u,m):0))*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
 // 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
 // 進攻某省最大的不利因素(戰報、僵局提醒用):地形、要塞、塹壕、制空權、天氣、嚴冬,取對攻方影響最大的一項
 function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag));
@@ -650,7 +653,7 @@ function battles(){S.battles=[];
     btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
     const s0=new Map();for(const x of pa)s0.set(x[0],x[0].str);for(const x of pd)s0.set(x[0],x[0].str);
     for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/6)));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
-    for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1));a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
+    for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/6)));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1)*(S.exp?Math.max(.2,1+(mods(N_(a.tag)).atkOrgLoss||0)):1)/* 縱深梯次進攻 */);a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     ctbBattle(E,pa,pd,s0);/* 戰爭貢獻 */
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}

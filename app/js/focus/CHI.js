@@ -251,7 +251,7 @@ Object.assign(SPIRITS,{
   cl_burma:{n:'滇西緬北反攻',d:'在高山峻嶺中反攻。',m:{mtnAtk:.1}},
   cl_cacw:{n:'中美空軍混合團',d:'中美飛行員混編作戰,要和美軍一起飛才有用。',m:{usMix:.2}},
   cl_trucks:{n:'美援卡車',d:'美國的卡車讓補給線可以拉得更長。',m:{supStep:1}},
-  cl_ghq:{n:'陸軍總司令部',d:'何應欽在昆明統一指揮反攻部隊。',m:{org:.05}},
+  cl_ghq:{n:'陸軍總司令部',d:'何應欽在昆明統一指揮反攻部隊。',m:{orgSW:.2}},
   cl_retake:{n:'收復失地',d:'游擊隊配合正規軍收復失地。',m:{retake:.1}},
   cl_repair:{n:'交通部搶修隊',d:'搶修收復地區的公路與鐵路。',m:{hubOwn:.7}},
   cl_counter:{n:'大反攻',d:'全面反攻,收復失地。',m:{retake:.2}},
