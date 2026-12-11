@@ -102,7 +102,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
     if(N.homeZone==null){const c=pl.find(p=>P[p].s.length);if(c!=null)N.homeZone=P[c].s[0]}
   }
   for(const N of Object.values(S.nations))if(N.over&&!S.nations[N.over])N.over=null;
-  if(S.nations.ITA&&S.nations.ETH){S.nations.ITA.war.push('ETH');S.nations.ETH.war.push('ITA');S.warStart['ETH-ITA']=0}
+  if(S.nations.ITA&&S.nations.ETH){S.nations.ITA.war.push('ETH');S.nations.ETH.war.push('ITA');S.warStart['ETH-ITA']=0;(S.warBy=S.warBy||{})['ETH-ITA']='ITA'}
   initGenerals();if(S.exp)initPeople2();for(const N of Object.values(S.nations)){N.pp=50;N.adv=[];N.tpl=defaultTpls();N.trade=[];N.focus={cur:null,prog:0,done:[]};initMorale(N);organize(N)}
   if(S.exp)initSpirits();
   refreshAll();resTick();
@@ -823,7 +823,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 互不侵犯條約:電腦不會主動破壞;玩家宣戰則條約失效
   if(hasNap(a,b)&&!opt.force){if(A.ai)return;S.nap=S.nap.filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));log(`${nm(a)}撕毀與${nm(b)}的互不侵犯條約。`,'big')}
   const pair=(x,y)=>{if(atWar(x,y)||allied(x,y)||!alive(x)||!alive(y))return;N_(x).war.push(y);N_(y).war.push(x);S.warStart[[x,y].sort().join('-')]=S.day};
-  pair(a,b);S.wt=Math.min(100,S.wt+(B.major?12:5));syncSubjects();
+  pair(a,b);if(atWar(a,b))(S.warBy=S.warBy||{})[[a,b].sort().join('-')]=a;/* 記下誰先宣戰:援助「被侵略的一方」用 */S.wt=Math.min(100,S.wt+(B.major?12:5));syncSubjects();
   // 奇襲:主要國家對大國或鄰國發動戰爭時,開戰初期進攻力提升;蘇聯遭奇襲時防禦下降
   {S.blitz=S.blitz||{};if(a==='GER'&&(b==='POL'||b==='SOV'))S.blitz.GER=Math.max(S.blitz.GER||0,S.day+(b==='SOV'?150:60));
   }
