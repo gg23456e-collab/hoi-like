@@ -103,7 +103,12 @@ function confGovSettle(c){const G=c.lots.find(L=>L.kind==='gov');if(!G||!G.win||
   const tot=c.lots.filter(L=>L.kind==='land').reduce((s,L)=>s+L.raw,0)||1,rv=confRumpLots(c,G.win).reduce((s,L)=>s+L.raw,0);
   G.price=Math.max(1,Math.round(G.paid*Math.min(1,rv/tot)));G.refund=G.paid-G.price;c.pts[G.win]+=G.refund}
 // 電腦:傀儡值這個價才買(估價同前:傀儡管的地越多、意識形態相同越值錢)
-function confGovAI(c,X){const G=c.lots.find(L=>L.kind==='gov');if(!G||G.win||!confCan(X,G,c)||c.pts[X]<G.base)return;if(confVal(X,G,c)>=G.base)confGovBuy(c,X)}
+// 有退款,所以比的是「預計實付」:首都地區,加上自己不打算標、而且自己陣營佔著(或沒人佔)的地,占全部土地的比例 × 全價
+function confGovAI(c,X){const G=c.lots.find(L=>L.kind==='gov');if(!G||G.win||!confCan(X,G,c)||c.pts[X]<G.base)return;
+  const land=c.lots.filter(L=>L.kind==='land'),tot=land.reduce((s,L)=>s+L.raw,0)||1;
+  const mine=L=>{const h=L.by&&alive(L.by)?L.by:null;return !h||h===X||allied(X,h)};
+  const rv=land.filter(L=>L.id===G.capLot||(confVal(X,L,c)/L.base<1&&mine(L))).reduce((s,L)=>s+L.raw,0);
+  if(confVal(X,G,c)>=G.base*Math.min(1,rv/tot))confGovBuy(c,X)}
 // 出價合法性(玩家):總和不超過點數、每項不低於底價
 function confCheck(c,X,b){let s=0;for(const id in b){const L=c.lots[id];if(!L||L.win)return '這塊已經被標走了';if(b[id]>0&&!confInRound(L,c.round+1))return `${L.n}不在這一輪拍賣`;if(b[id]>0&&b[id]<Math.ceil(L.base*CONF_MIN))return `${L.n}的出價低於底價 ${Math.ceil(L.base*CONF_MIN)}`;if(c.keep[X]?.[L.id]===false&&b[id]>0)return `${L.n}已經兌現,不能再標`;if(b[id]>0&&!confCan(X,L,c))return `${L.n}你不能標`;s+=b[id]||0}
   if(s>c.pts[X])return `出價總和 ${s} 超過你的點數 ${c.pts[X]}`;return ''}
