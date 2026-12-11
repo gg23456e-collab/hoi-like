@@ -66,7 +66,11 @@ function zoneMod(tag,p,nb){const z=PAZ[p];const sup=supAt(tag,z);let cas=0;const
   const aa=S.prov[p].c!==tag&&!allied(tag,S.prov[p].c)?(S.prov[p].aa||0):0;
   const cb=Math.min(.25,cas*sup/((nb||1)*220+220))*(1-.1*aa);
   const mon=weather(p)==='monsoon'?.5:1;
-  return .92+(.16*sup-.08+cb)*mon+.08}
+  const r0=.92+(.16*sup-.08+cb)*mon+.08;return S.exp&&wntAirNear(tag,p)?1+(r0-1)/2:r0}
+// 守望萊茵:冬季(12~2 月)德軍(有這個精神的國家)戰線上,制空權對雙方的影響都減半(壞天氣,飛機飛不起來)
+function wntAirNear(tag,p){const mo=dateOf(S.day).m;if(!(mo===12||mo<=2))return false;
+  if(S._wntD!==S.day){S._wntD=S.day;S._wnt=Object.values(S.nations).filter(n=>n.alive&&mods(n).wntAir).map(n=>n.tag)}if(!S._wnt.length)return false;
+  for(const h of S._wnt){if(h===tag||atWar(h,tag)){if(S.prov[p].c===h||NB[p].some(q=>S.prov[q].c===h))return true}}return false}
 // 舊介面相容:以對方首都所在空域估計
 function airMod(tag,other){const O=N_(other);return O?zoneMod(tag,O.capital,1):1}
 function computeAir(){S.air={};for(const N of Object.values(S.nations)){if(!N.alive)continue;S.air[N.tag]=(N.stock.ftr||0)*airQ(N)}

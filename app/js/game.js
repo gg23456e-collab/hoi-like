@@ -352,6 +352,8 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
   if(!inSupply(u))v*=p2NoSup(u);else v*=supMult(u);
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
+  if(attack&&S.exp){if(m.atkGerCore&&P[E].tag==='GER')v*=1+m.atkGerCore;/* 萊茵攻勢 */if(m.atkChina&&CHINA_AIR.has(P[E].tag))v*=1+m.atkChina;/* 一號作戰 */
+    if(m.atkWinter||m.atkSummer){const mo=dateOf(S.day).m;if(m.atkWinter&&(mo===12||mo<=2))v*=1+m.atkWinter;if(m.atkSummer&&mo>=6&&mo<=8)v*=1+m.atkSummer}}/* 守望萊茵、巴格拉季昂 */
   if((PT[E]==='mountain'||PT[E]==='hills')&&has(N,'mtn1'))v*=1.15;if(attack&&m.mtnAtk&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.mtnAtk;/* 國策「山地專家」 */
   if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
   if(attack)v*=wxAtk(E);if(u.type==='arm')v*=fuelMult(N);
