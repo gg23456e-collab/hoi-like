@@ -23,6 +23,13 @@ Object.assign(SPIRITS,{
   chi_wang:{n:'汪精衛政權',d:'日本在南京扶植的政權,動搖了部分人的抗戰意志。',m:{will:-.1}},
   chi_indocut:{n:'滇越鐵路中斷',d:'經法屬印度支那的援華路線被切斷。',m:{lend:-1}},
 });
+Object.assign(SPIRITS,{
+  jap_seisan:{n:'生產力擴充',d:'擴充基礎工業,減少對進口原料的依賴。',m:{resPen:.1}},
+  jap_senji:{n:'戰時體制',d:'民生物資讓位給軍需。',m:{consumer:-.05}},
+  jap_para:{n:'挺進部隊',d:'空降部隊的訓練與降落更熟練。',m:{paraOrg:1}},
+  jap_yamato:{n:'大和級戰艦',d:'世界上最大的戰艦,但占用大量造船產能。',m:{nav:.1,shipOut:-.1}},
+  jap_kido:{n:'機動部隊',d:'航艦集中運用。',m:{navb:.05}},
+});
 START_SPIRITS.JAP=['jap_rivalry','jap_import'];
 
 // ---------- 條件 ----------
@@ -74,14 +81,14 @@ FOCUS2.JAP=()=>[
   {id:'jap_sphere',n:'大東亞共榮圈',branch:'pol',tier:'l',x:2,y:1,avail:J_SPHERE,ai:22,d:'以「解放亞洲」為號召,建立日本主導的經濟圈。',
     fx:[['fn','日本佔領區的抵抗 −25%',N=>japPacify(N,.25)],['pp',100]]},
   // 工業
-  {id:'jap_seisan',n:'生產力擴充計畫',branch:'ind',tier:'m',x:4,y:0,ai:2,d:'以五年為期擴充基礎工業。',fx:[['build','civ',2]]},
+  {id:'jap_seisan',n:'生產力擴充計畫',branch:'ind',tier:'m',x:4,y:0,ai:2,d:'以五年為期擴充基礎工業。',fx:[['build','civ',2],['spirit','jap_seisan']]},
   {id:'jap_nanyo',n:'南洋資源開發',branch:'ind',tier:'l',x:3,y:0,avail:J_NANYO,ai:20,d:'開發南洋的油田與橡膠園。',fx:[['spirit','jap_nanyo'],JLH('jap_import',-.5)]},
   {id:'jap_manshu',n:'滿洲產業開發',branch:'ind',tier:'m',x:3,y:1,req:['jap_seisan'],ai:4,d:'開發滿洲與朝鮮北部的煤、鐵與重工業。',
     fx:[['fn','朝鮮北部(接近滿洲)民用工廠 +2、軍工廠 +1',N=>{japBuildKorea(N,'civ',2);japBuildKorea(N,'mil',1)}],JLH('jap_import',-.5)]},
   {id:'jap_zaibatsu',n:'財閥協力',branch:'ind',tier:'m',x:5,y:1,req:['jap_seisan'],ai:6,d:'財閥配合國家的產業政策。',fx:[['build','civ',2],['spirit','jap_zaibatsu']]},
   {id:'jap_synoil',n:'人造石油',branch:'ind',tier:'m',x:3,y:2,req:['jap_manshu'],ai:10,d:'以撫順的煤炭液化生產燃料。',fx:[['tech','synth'],['spirit','jap_synoil']]},
   {id:'jap_steel',n:'鋼鐵統制',branch:'ind',tier:'m',x:4,y:2,req:['jap_zaibatsu'],ai:12,d:'統一鋼鐵的生產與分配。',fx:[['spirit','jap_steel']]},
-  {id:'jap_senji',n:'戰時體制',branch:'ind',tier:'l',x:5,y:2,req:['jap_zaibatsu'],avail:J_CHI_WAR,ai:8,d:'民用工業轉為軍需生產。',fx:[['build','mil',3],['ws',.05]]},
+  {id:'jap_senji',n:'戰時體制',branch:'ind',tier:'l',x:5,y:2,req:['jap_zaibatsu'],avail:J_CHI_WAR,ai:8,d:'民用工業轉為軍需生產。',fx:[['build','mil',3],['ws',.05],['spirit','jap_senji']]},
   {id:'jap_ships',n:'計畫造船',branch:'ind',tier:'m',x:6,y:2,req:['jap_zaibatsu'],ai:13,d:'依計畫擴充造船產能。',fx:[['build','dock',2],['spirit','jap_ships']]},
   {id:'jap_oilres',n:'石油儲備',branch:'ind',tier:'s',x:3,y:3,req:['jap_synoil'],avail:{f:()=>alive('USA')&&!embargoed('USA','JAP'),t:'美國存在,且還沒有對日本禁運'},ai:15,d:'在禁運之前囤積石油。',
     fx:[['fn','遭到石油禁運時,獲得一年的「石油儲備」(石油 +8)',N=>{N.oilRes=1}]]},
@@ -92,16 +99,16 @@ FOCUS2.JAP=()=>[
     fx:[['spirit','jap_navy_first'],['main','navy'],['fn','「陸海軍對立」暫時加重 20%(180 天內消退)',N=>bumpSpirit(N,'jap_rivalry',.2,180)]]},
   {id:'jap_air',n:'航空優先',branch:'mil',tier:'s',x:9,y:0,excl:['jap_army','jap_navy'],hist:false,d:'陸海軍都以航空兵力為優先。',fx:[['spirit','jap_air_first'],['main','air']]},
   {id:'jap_kanto',n:'關東軍增強',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:J_MAINS,ai:7,d:'增派部隊到滿洲。',fx:[['fn','步兵師 +4(部署在滿洲)',N=>japKwantung(N,4)]]},
-  {id:'jap_para',n:'挺進部隊',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['jap_kanto'],ai:21,d:'組建空降部隊。',fx:[['tech','para1'],['div',2]]},
-  {id:'jap_yamato',n:'大和級戰艦',branch:'mil',line:'navy',tier:'l',x:8,y:1,reqAny:J_MAINS,ai:17,d:'建造世界上最大的戰艦。',fx:[['ships',{bb:2}],['tech','bb2']]},
-  {id:'jap_kido',n:'機動部隊',branch:'mil',line:'navy',tier:'m',x:8,y:2,reqAny:J_MAINS,ai:12,d:'把航空母艦集中成一支打擊艦隊。',fx:[['ships',{cv:2}],['rboost','nav',.5]]},
+  {id:'jap_para',n:'挺進部隊',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['jap_kanto'],ai:21,d:'組建空降部隊。',fx:[['tech','para1'],['div',2],['spirit','jap_para']]},
+  {id:'jap_yamato',n:'大和級戰艦',branch:'mil',line:'navy',tier:'l',x:8,y:1,reqAny:J_MAINS,ai:17,d:'建造世界上最大的戰艦。',fx:[['ships',{bb:2}],['tech','bb2'],['spirit','jap_yamato']]},
+  {id:'jap_kido',n:'機動部隊',branch:'mil',line:'navy',tier:'m',x:8,y:2,reqAny:J_MAINS,ai:12,d:'把航空母艦集中成一支打擊艦隊。',fx:[['ships',{cv:2}],['rboost','nav',.5],['spirit','jap_kido']]},
   {id:'jap_zero',n:'零式艦上戰鬥機',branch:'mil',line:'air',tier:'m',x:9,y:1,reqAny:J_MAINS,ai:18,d:'航程與運動性都極為出色的艦載戰鬥機。',fx:[['stock','ftr',120],['tech','ftr2'],['spirit','jap_aces']]},
   {id:'jap_navair',n:'海軍航空隊',branch:'mil',line:'air',tier:'m',x:9,y:2,reqAny:['jap_zero','jap_kido'],ai:23,d:'以陸基與艦載航空兵力打擊敵方艦隊。',fx:[['stock','nav',80],['spirit','jap_navair']]},
   // 外交與戰略
   {id:'jap_huabei',n:'華北分離工作',branch:'dip',tier:'m',x:12,y:0,ai:1.5,d:'在華北扶植親日的地方政權,擴大日本的勢力範圍。',
     fx:[['claim','CHI'],['fn','與中國接壤的日本、滿洲國省份排 1 級要塞工程(建造速度 +100%;滿洲國的由滿洲國自己蓋)',japNorthForts],['fn','之後會觸發「盧溝橋事變」(最早 1937 年 7 月 7 日)',()=>{}]]},
-  {id:'jap_anticom',n:'防共協定',branch:'dip',tier:'s',x:10.5,y:0,avail:J_ANTI_OK,bypass:{f:()=>!!S.fired.anticomOK,t:'已與德國簽訂防共協定'},ai:6.5,d:'與德國共同對抗共產國際。',
-    fx:[['event','anticom','事件:與德國簽訂防共協定(德國顧問團撤出中國)'],['decision','jap_border','解鎖決議「張鼓峰試探」(結果影響「北進」的天數)']]},
+  {id:'jap_anticom',n:'防共協定',branch:'dip',tier:'s',x:10.5,y:0,bypass:{f:()=>!!S.fired.anticomOK,t:'已與德國簽訂防共協定'},ai:6.5,d:'與德國共同對抗共產國際。',
+    fx:[['event','anticom','事件:向德國提議防共協定(德國決定;接受後德國顧問團撤出中國,回覆後會跳出通知)'],['decision','jap_border','解鎖決議「張鼓峰試探」(結果影響「北進」的天數)']]},
   {id:'jap_north',n:'北進',branch:'dip',tier:'l',x:10,y:1,req:['jap_anticom'],excl:['jap_south'],hist:false,d:'向西伯利亞擴張,奪取蘇聯遠東的資源。',
     fx:[['claim','SOV'],['spirit','jap_north']]},
   {id:'jap_tri',n:'三國同盟',branch:'dip',tier:'m',x:11,y:1,req:['jap_anticom'],avail:J_GER_WEST,ai:16.5,d:'與德國、義大利結成軍事同盟。',
@@ -204,3 +211,81 @@ EXP_EVENTS.push(
     if(jp>sp*1.2){jFdm(J,'jap_north',.75);FX.ws(J,.05);notify('諾門罕事件',`日軍在滿蒙邊境的衝突中佔了上風(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 −25%、日本戰爭支持 +5%。`)}
     else{S.fired.nomonSov=true;jFdm(J,'jap_north',1.5);FX.stab(J,-.05);addSpirit(J,'jap_nomon',365);notify('諾門罕事件',`紅軍在滿蒙邊境重創日軍(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 +50%、日本穩定度 −5%,一年內攻擊 −5%。`)}}},
 );
+
+// ================= 中後期國策(設計稿:docs/日本中後期國策大綱.md) =================
+Object.assign(SPIRITS,{
+  jl_escort:{n:'海上護衛總司令部',d:'統一指揮商船護航。',m:{raidDef:.25}},
+  jl_gakuto:{n:'學徒出陣',d:'大學生停止緩召,投入戰場。',m:{mpm:.1,res:-.1}},
+  jl_selfsup:{n:'以戰養戰',d:'就地徵收佔領區的物資。',m:{occOut:.2,occRes:.3}},
+  jl_chq:{n:'重慶轟炸',d:'轟炸中國的臨時首都。',m:{bomb:.2}},
+  jl_block:{n:'封鎖中國沿海',d:'封鎖中國的港口與海上補給線。',m:{ecoWar:.2}},
+  jl_ichigo:{n:'一號作戰',d:'打通從華北到法屬印度支那的大陸交通線。',m:{allAtk:.1}},
+  jl_rail:{n:'大陸鐵道網',d:'鐵道部隊快速修復佔領區的鐵路。',m:{hubFast:.5}},
+  jl_south:{n:'南方作戰',d:'對東南亞發動登陸作戰。',m:{invAtk:.15}},
+  jl_oil:{n:'南方油田復舊',d:'修復巨港、巴里巴板、打拉根的油田(依控制的數量)。',m:{add_oil:12}},
+  jl_1af:{n:'第一航空艦隊',d:'六艘航艦集中編成第一航空艦隊。',m:{navb:.1}},
+  jl_zengen:{n:'漸減邀擊作戰',d:'以艦隊決戰為重,輕視護航。',m:{nav:.1,convoy:.1}},
+  jl_southhq:{n:'南方軍總司令部',d:'統一指揮東南亞的陸軍。',m:{genBonus:.05}},
+  jl_gea:{n:'大東亞會議',d:'召集佔領區的政權在東京開會。',m:{ws:.05}},
+  jl_shiden:{n:'紫電改與疾風',d:'新一代戰鬥機。',m:{air:.1}},
+  jl_zone:{n:'絕對國防圈',d:'劃定必須死守的防衛圈。',m:{fortDef:.2}},
+  jl_tokko:{n:'特別攻擊隊',d:'以自殺攻擊對付敵艦;飛行員越來越少。',m:{navb:.3,air:-.1}},
+  jl_giyu:{n:'國民義勇隊',d:'動員民眾組成義勇戰鬥隊,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
+  jl_under:{n:'地下工廠',d:'把工廠搬進山洞與地下。',m:{bombRed:.4}},
+  jl_homeair:{n:'本土防空',d:'戰鬥機調回本土攔截轟炸機。',m:{homeAir:.2}},
+  jl_gyokusai:{n:'一億玉碎',d:'「一億國民總玉碎」。',m:{allDef:.1,ws:.1}},
+});
+const JL_OILC=['巨港','巴里巴板','打拉根'];
+const JL_OWN=c=>({f:N=>{const p=provByCity(c);return p>=0&&S.prov[p].c===N.tag},t:`控制${c}`});
+const JL_LONG=CND.any(CND.stalemate(),CND.all(L_WAR('CHI',1095),{f:()=>alive('CHI')&&!(N_('CHI').capSI),t:'中國還沒投降'}));
+const JL_SOUTH=CND.any(CND.warGood(),CND.controls('新加坡'));
+const JL_HOME=CND.any(CND.homeDanger(),L_ENEMY_CTRL('塞班'));
+// 東南亞:原主不是日本、中國,北緯 23 度以南、東經 90~170 度
+const jlSEA=i=>{const p=P[i];return p.tag!=='JAP'&&p.tag!=='CHI'&&p.lat<23&&p.lat>-15&&p.lon>=90&&p.lon<=170};
+function jlPeace(N){log('終戰工作:日本政府向美國、英國提出停戰。','big');
+  lateArmistice(N,{to:['USA','ENG'],title:'日本的停戰提議',why:'日本政府提議停戰:日軍撤出東南亞的佔領區(原主國還在就歸還,否則復國),雙方停止作戰。日本與中國、蘇聯的戰爭會繼續。',inReg:jlSEA,keep:['CHI','SOV']})}
+LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.includes('jl_oil'))lateCtrlSpirit(N,'jl_oil',JL_OILC,'油田失守')});
+{const base=FOCUS2.JAP;FOCUS2.JAP=()=>base().concat(lateTree({y0:6,
+  entry:{id:'jl_war',n:'大東亞戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('CHI',1095),CND.atWarWith('USA'),CND.atWarWith('ENG')),d:'把中日戰爭與對英美的戰爭合稱「大東亞戰爭」。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  shared:[
+    {id:'jl_escort',n:'海上護衛總司令部',branch:'mil',line:'navy',tier:'m',avail:CND.any(CND.atWarWith('USA'),CND.atWarWith('ENG')),d:'成立海上護衛總司令部。',fx:[['spirit','jl_escort']]},
+    {id:'jl_gakuto',n:'學徒出陣',branch:'pol',tier:'m',avail:CND.warMajor(365),d:'大學生停止緩召入伍。',fx:[['spirit','jl_gakuto']]},
+    {id:'jl_unify',n:'陸海軍航空統合',branch:'mil',line:'air',tier:'l',avail:CND.focus('jap_ighq','大本營統合'),d:'陸海軍的航空兵力統一運用。',fx:[['unspirit','jap_rivalry']]},
+  ],
+  routes:[
+    {n:'持久戰',cond:JL_LONG,items:[
+      {id:'jl_selfsup',n:'以戰養戰',branch:'ind',tier:'m',d:'就地徵收佔領區的物資。',fx:[['spirit','jl_selfsup']]},
+      {id:'jl_pacify',n:'治安肅正作戰',branch:'mil',line:'army',tier:'m',d:'掃蕩佔領區的游擊隊。',fx:[['fn','日本佔領區的抵抗 −20%',N=>japPacify(N,.2)],['stab',-.03]]},
+      {id:'jl_huabei',n:'華北治安軍',branch:'mil',line:'army',tier:'m',d:'在華北編成治安部隊。',fx:[['ldiv','gar','華北治安軍','北平']]},
+      {id:'jl_chq',n:'重慶轟炸',branch:'mil',line:'air',tier:'m',avail:CND.atWarWith('CHI'),d:'轟炸中國的臨時首都。',fx:[['spirit','jl_chq']]},
+      {id:'jl_block',n:'封鎖中國沿海',branch:'mil',line:'navy',tier:'m',avail:CND.atWarWith('CHI'),d:'封鎖中國的港口。',fx:[['spirit','jl_block']]},
+      {id:'jl_ichigo',n:'一號作戰',branch:'mil',line:'army',tier:'l',avail:L_WAR('CHI',1825),d:'打通大陸交通線,摧毀美軍在中國的機場。',fx:[['spirit','jl_ichigo',180]]},
+      {id:'jl_chqpeace',n:'對重慶和平工作',branch:'dip',tier:'m',avail:CND.atWarWith('CHI'),d:'祕密接觸重慶政府。',fx:[['stab',.05]]},
+      {id:'jl_rail',n:'大陸鐵道網',branch:'ind',tier:'m',d:'修復並連接佔領區的鐵路。',fx:[['spirit','jl_rail']]},
+    ]},
+    {n:'南方作戰',cond:JL_SOUTH,items:[
+      {id:'jl_south',n:'南方作戰',branch:'mil',line:'navy',tier:'l',d:'對東南亞發動登陸作戰。',fx:[['spirit','jl_south',180]]},
+      {id:'jl_oil',n:'南方油田復舊',branch:'ind',tier:'m',avail:L_CTRL_ANY(...JL_OILC),d:'修復被破壞的油田。',fx:[['fn','每控制巨港、巴里巴板、打拉根其中 1 處,石油 +4(最多 +12;每月依控制數量調整,油田被奪回就減少)',N=>lateCtrlSpirit(N,'jl_oil',JL_OILC)]]},
+      {id:'jl_1af',n:'第一航空艦隊',branch:'mil',line:'navy',tier:'m',avail:CND.focus('jap_kido','機動部隊'),d:'航艦集中編成第一航空艦隊。',fx:[['spirit','jl_1af']]},
+      {id:'jl_zengen',n:'漸減邀擊作戰',branch:'mil',line:'navy',tier:'m',d:'以潛艇與航空兵削弱來犯的美國艦隊,再以主力決戰。',fx:[['spirit','jl_zengen']]},
+      {id:'jl_southhq',n:'南方軍總司令部',branch:'mil',line:'army',tier:'m',d:'統一指揮東南亞的陸軍。',fx:[['spirit','jl_southhq']]},
+      {id:'jl_ina',n:'印度國民軍',branch:'dip',tier:'s',avail:JL_OWN('仰光'),d:'鮑斯在新加坡組織印度國民軍。',fx:[['ldiv','inf','印度國民軍','仰光']]},
+      {id:'jl_gea',n:'大東亞會議',branch:'dip',tier:'m',avail:CND.all(CND.focus('jap_sphere','大東亞共榮圈'),L_YEAR(1943)),d:'召集佔領區的政權在東京開會。',fx:[['fn','日本佔領區的抵抗 −15%',N=>japPacify(N,.15)],['spirit','jl_gea']]},
+      {id:'jl_shiden',n:'紫電改與疾風',branch:'mil',line:'air',tier:'m',avail:L_YEAR(1943),d:'新一代戰鬥機,抵銷熟練飛行員耗盡的影響。',fx:[['spirit','jl_shiden']]},
+    ]},
+    {n:'本土決戰',cond:JL_HOME,items:[
+      {id:'jl_zone',n:'絕對國防圈',branch:'mil',line:'army',tier:'l',d:'劃定必須死守的防衛圈。',fx:[['spirit','jl_zone'],['lfort',['塞班','帕勞','那霸','拉包爾'],2]]},
+      {id:'jl_tokko',n:'特別攻擊隊',branch:'mil',line:'air',tier:'m',d:'以自殺攻擊對付敵艦。',fx:[['spirit','jl_tokko']]},
+      {id:'jl_homearmy',n:'本土防衛總軍',branch:'mil',line:'army',tier:'m',d:'編成本土決戰的兵力。',fx:[['ldiv','inf','本土防衛總軍','東京']]},
+      {id:'jl_giyu',n:'國民義勇隊',branch:'pol',tier:'s',d:'動員民眾組成義勇戰鬥隊。',fx:[['decision','jl_giyu','解鎖決議「國民義勇戰鬥隊」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'jl_under',n:'地下工廠',branch:'ind',tier:'m',d:'把工廠搬進山洞與地下。',fx:[['spirit','jl_under']]},
+      {id:'jl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','jl_homeair']]},
+      {id:'jl_gyokusai',n:'一億玉碎',branch:'pol',tier:'l',excl:['jl_peace'],d:'「本土決戰,一億玉碎。」',fx:[['spirit','jl_gyokusai']]},
+      {id:'jl_peace',n:'終戰工作',branch:'pol',tier:'l',excl:['jl_gyokusai'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'重臣與外交官祕密尋求結束戰爭。',
+        fx:[['fn','一定成功:向美國、英國提出停戰,條件是日本撤出東南亞的佔領區(原主國還在就歸還,否則復國);和中國、蘇聯的戰爭繼續。美英可以拒絕;電腦控制的美英在日本失去的勝利點還不到 30% 時接受。對方回覆後會跳出通知',N=>jlPeace(N)]]},
+    ]},
+  ]}))}
+Object.assign(DECISIONS,{
+  jl_giyu:{n:'國民義勇戰鬥隊',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
+    fx:[['fn','本土組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>{const u=decDiv(N,2,deployProv(N));const s=(N.spirits||[]).find(x=>x.id==='jl_giyu');if(s)setSpiritLv(N,'jl_giyu',(s.lv==null?1:s.lv)+1);else addSpirit(N,'jl_giyu',0,1);if(N.tag===S.player)log(`國民義勇戰鬥隊:${u.length} 個師成軍。`,u.length?'good':'warn')}]],ai:N=>homeDanger(N)},
+});

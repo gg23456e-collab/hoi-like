@@ -81,3 +81,26 @@ function buildAway(N,k,n,minKm){const c=N.capital;const ps=[];S.prov.forEach((q,
 function seaLift(N,city,n){const t=provByCity(city);if(t<0)return 0;let k=0;
   for(const u of S.units){if(k>=n)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p))continue;if(orderSea(u,t)===true)k++}
   if(N.tag===S.player)log(k?`${k} 個師啟程前往${city}。`:`沒有可以派往${city}的閒置沿海部隊。`,k?'good':'warn');return k}
+
+// ---------- 每月 ----------
+const LATE_MONTHLY=[];
+function lateMonthly(){for(const f of LATE_MONTHLY){try{f()}catch(e){console.error('中後期每月錯誤',e)}}}
+// 依控制的城市數量調整精神等級(日本「南方油田復舊」;跟德國「高加索油田」同一種做法)
+function lateCtrlSpirit(N,id,cities,why){let n=0;for(const c of cities){const p=provByCity(c);if(p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c)))n++}
+  const s=(N.spirits||[]).find(x=>x.id===id),lv=n/cities.length;
+  if(n){if(!s)addSpirit(N,id,0,lv);else if(s.lv!==lv){s.lv=lv;N._m=null}}else if(s)removeSpirit(N,id,why||'失去控制')}
+
+// ---------- 停戰(共通規則 7b:國策一定成功,對方可以拒絕) ----------
+// o:{to:[問的國家], title, why(給對方看的條件), inReg:i=>撤出的省份, keep:[戰爭繼續的國家], after:N=>{}}
+// 電腦控制的對方:提議國失去的勝利點還不到 30% 時接受(快崩潰時要求無條件投降)
+function lateArmistice(N,o){const keep=o.keep||[];let any=false;
+  const withdraw=T=>{const by={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||!o.inReg(i))continue;const k=P[i].tag;if(k===N.tag)continue;(by[k]=by[k]||[]).push(i)}
+    for(const[k,ps]of Object.entries(by)){if(alive(k)){for(const i of ps)S.prov[i].c=k}else reviveNation(k,ps,null,'dem',T.fac||null)}};
+  const ask1=t=>{const T=N_(t);if(!T||!T.alive||!atWar(N.tag,t))return;
+    const acc=()=>{if(!any){withdraw(T);any=true}
+      for(const X of [...N.war])if(!keep.includes(X)&&(X===t||(T.fac&&N_(X)&&N_(X).fac===T.fac)))makePeace(N.tag,X);
+      refreshAll();log(`${nm(t)}接受了${nm(N.tag)}的停戰提議。`,'big');if(o.after)o.after(N,t)};
+    const no=()=>log(`${nm(t)}拒絕了${nm(N.tag)}的停戰提議,要求無條件投降。`,'big');
+    if(!T.ai)ask(t,o.title,o.why,[['接受',acc],['拒絕(要求無條件投降)',no]],0,N.tag);
+    else if(N.vpOwn>0&&N.vpLost/N.vpOwn<.3)acc();else no()};
+  for(const t of o.to)ask1(t)}

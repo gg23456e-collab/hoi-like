@@ -66,23 +66,13 @@ if(G2_ON){const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat([
   {id:'ger_nero',n:'焦土命令',branch:'pol',tier:'m',x:8.5,y:9,req:['ger_phase2'],excl:['ger_keep'],avail:CND.homeDanger(),ai:45,d:'撤退時破壞所有工業設施。',fx:[['spirit','ger_nero']]},
   {id:'ger_keep',n:'保留工業',branch:'pol',tier:'m',x:9.5,y:9,req:['ger_phase2'],excl:['ger_nero'],avail:CND.homeDanger(),hist:false,d:'拒絕破壞本國的工業設施。',fx:[['spirit','ger_keep']]},
   {id:'ger_july',n:'七月密謀',branch:'pol',tier:'l',x:10.5,y:9,req:['ger_phase2'],avail:CND.all(CND.homeDanger(),{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'}),hist:false,d:'軍中的反對派計畫推翻政權,與西方國家單獨停戰。',
-    fx:[['fn','完成時觸發政變(成功率 60%)。成功:新政府向英國、美國提出單獨停戰,條件是德國撤出西歐與北歐的佔領區;電腦控制的英美在德國失去的勝利點還不到 30% 時接受(德國已經快崩潰時拒絕)。失敗:穩定度 −15%、政治點數 −100',N=>g2July(N)]]},
+    fx:[['fn','政變一定成功:新政府向英國、美國提出單獨停戰,條件是德國撤出西歐與北歐的佔領區(德蘇戰爭繼續)。英美可以拒絕;電腦控制的英美在德國失去的勝利點還不到 30% 時接受,德國快崩潰時要求無條件投降。對方回覆後會跳出通知',N=>g2July(N)]]},
 ])}
 
 // 七月密謀
-function g2July(N){if(Math.random()>=.6){FX.stab(N,-.15);N.pp=Math.max(0,(N.pp||0)-100);log('七月密謀失敗:政變被鎮壓,參與的軍官遭到整肅。','big');return}
-  FX.lead(N,'臨時政府','堅持到底');log('七月密謀成功:德國成立臨時政府,向英國、美國提出單獨停戰。','big');
+function g2July(N){FX.lead(N,'臨時政府','堅持到底');log('七月密謀:政變成功,德國成立臨時政府,向英國、美國提出單獨停戰。','big');
   const W=['FRA','BEL','NET','LUX','DEN','NOR','ENG'];
-  const ask1=t=>{const T=N_(t);if(!T||!T.alive||!atWar(N.tag,t))return;
-    const acc=()=>{// 德國撤出西歐與北歐的佔領區
-      const by={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag)continue;const k=P[i].tag;if(W.includes(k))(by[k]=by[k]||[]).push(i)}
-      for(const[k,ps]of Object.entries(by)){if(alive(k)){for(const i of ps)S.prov[i].c=k}else reviveNation(k,ps,null,'dem',N_('ENG')&&N_('ENG').fac)}
-      for(const X of [...N.war])if(X!=='SOV'&&(X===t||(N_(X)&&N_(X).fac&&N_(X).fac===T.fac&&X!=='SOV')))makePeace(N.tag,X);
-      refreshAll();log(`${nm(t)}接受了德國臨時政府的單獨停戰,德軍撤出西歐與北歐。`,'big')};
-    const why=`德國臨時政府提議單獨停戰:德軍撤出西歐與北歐的佔領區,雙方停止作戰。德國與蘇聯的戰爭會繼續。`;
-    if(!T.ai)ask(t,'德國的停戰提議',why,[['接受',acc],['拒絕(要求無條件投降)',()=>log(`${nm(t)}拒絕了德國的停戰提議。`,'big')]],0,N.tag);
-    else if(N.vpOwn>0&&N.vpLost/N.vpOwn<.3)acc();else log(`${nm(t)}拒絕了德國的停戰提議,要求無條件投降。`,'big')};
-  ask1('ENG');ask1('USA')}
+  lateArmistice(N,{to:['ENG','USA'],title:'德國的停戰提議',why:'德國臨時政府提議單獨停戰:德軍撤出西歐與北歐的佔領區,雙方停止作戰。德國與蘇聯的戰爭會繼續。',inReg:i=>W.includes(P[i].tag),keep:['SOV']})}
 
 // 每月:藍色方案的油田
 function g2Monthly(){const N=N_('GER');if(!N||!N.alive||!N.g2blau)return;let n=0;for(const c of G2_OILC){const p=provByCity(c);if(p>=0&&(S.prov[p].c==='GER'||allied('GER',S.prov[p].c)))n++}
