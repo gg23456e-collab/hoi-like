@@ -1,4 +1,4 @@
-// 德國中後期國策(實驗模式)。大綱:docs/德國中後期國策大綱.md。數值暫定。
+// 德國中後期國策(實驗模式;預設開啟)。大綱:docs/德國中後期國策大綱.md。數值暫定。
 // 入口「戰爭的第二階段」之後依戰況開放三條路線:攻勢(攻勢有利)、消耗戰(陷入僵局)、困境(本土危急)
 'use strict';
 // ---------- 國家精神 ----------
@@ -32,42 +32,71 @@ const G2_BOMB={f:N=>(N.bombDmg||0)>=.03||homeDanger(N),t:'遭受戰略轟炸(工
 const G2_WEST={f:N=>atWar(N.tag,'ENG')||atWar(N.tag,'USA'),t:'與英國或美國交戰中'};
 const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
 
-// ---------- 國策 ----------
-// 測試開關:預設關閉。網址加上 ?g2=1(或測試程式設 window.CAPT='g2')才會出現在國策樹裡
-const G2_ON=typeof window!=='undefined'&&(/[?&]g2=1\b/.test((window.location&&window.location.search)||'')||window.CAPT==='g2');
-if(G2_ON){const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat([
-  {id:'ger_phase2',n:'戰爭的第二階段',branch:'pol',tier:'s',x:5,y:7,reqAny:['ger_totalwar','ger_speer'],avail:G2_P2,ai:41,d:'閃電戰的時代過去了,德國必須為長期戰爭重新規劃。之後依戰況開放三條路線:攻勢有利時走攻勢,陷入僵局時走消耗戰,本土危急時走困境。',
+// ---------- 國策(版面與其他七國相同:lateTree) ----------
+{const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat(lateTree({y0:8,
+  entry:{id:'ger_phase2',n:'戰爭的第二階段',branch:'pol',tier:'s',reqAny:['ger_totalwar','ger_speer'],avail:G2_P2,d:'閃電戰的時代過去了,德國必須為長期戰爭重新規劃。之後依戰況開放三條路線:攻勢有利時走「攻勢」,陷入僵局時走「消耗戰」,本土危急時走「困境」。',
     fx:[['pp',50]]},
-  // 攻勢
-  {id:'ger_blau',n:'藍色方案',branch:'mil',tier:'l',x:0,y:8,req:['ger_phase2'],avail:CND.all(CND.warGood(),CND.atWarWith('SOV')),ai:42,d:'奪取高加索的油田,讓蘇聯失去燃料,也解決德國自己的石油短缺。',
+  shared:[
+    {id:'gl_hj',n:'希特勒青年團徵召',branch:'pol',tier:'m',d:'徵召希特勒青年團的少年入伍。',fx:[['spirit','gl_hj']]},
+    {id:'gl_gauge',n:'鐵路軌距改造',branch:'ind',tier:'m',d:'把佔領區的鐵路改成德國的標準軌距。',fx:[['spirit','gl_gauge']]},
+    {id:'gl_panther',n:'豹式戰車',branch:'mil',line:'army',tier:'l',d:'對抗 T-34 的新型中型戰車。',fx:[['spirit','gl_panther']]},
+  ],
+  routes:[
+    {n:'攻勢',cond:CND.warGood(),items:[
+      {id:'ger_blau',n:'藍色方案',branch:'mil',tier:'l',avail:CND.atWarWith('SOV'),d:'奪取高加索的油田,讓蘇聯失去燃料,也解決德國自己的石油短缺。',
     fx:[['spirit','ger_blau',365],['fn','佔領巴庫、格羅茲尼、克拉斯諾達爾後,每佔一個就取得「高加索油田」的三分之一(滿額石油 +30);蘇聯會收到德軍目標的情報',N=>{N.g2blau=true;const V=N_('SOV');if(V&&!V.ai)log('情報:德軍的夏季攻勢目標是高加索油田(巴庫、格羅茲尼)。','warn')}]]},
-  {id:'ger_afrika',n:'非洲軍',branch:'mil',tier:'m',x:1,y:8,req:['ger_phase2'],avail:CND.all(CND.warGood(),CND.atWarWith('ENG'),CND.controls('的黎波里')),ai:43,d:'派遣精銳部隊支援北非的義大利軍,目標是蘇伊士運河。',
+      {id:'ger_afrika',n:'非洲軍',branch:'mil',tier:'m',avail:CND.all(CND.atWarWith('ENG'),CND.controls('的黎波里')),d:'派遣精銳部隊支援北非的義大利軍,目標是蘇伊士運河。',
     fx:[['decision','ger_afrika','解鎖決議「派遣非洲軍」:最多 6 個閒置的師經地中海運往的黎波里(英國艦隊可以攔截)']]},
-  {id:'ger_sealion2',n:'海獅作戰',branch:'mil',tier:'l',x:2,y:8,req:['ger_phase2'],avail:CND.all(CND.warGood(),CND.atWarWith('ENG'),FRA_OUT),ai:44,d:'集結全部登陸船隻,渡海進攻英國本土。',
+      {id:'ger_sealion2',n:'海獅作戰',branch:'mil',tier:'l',avail:CND.all(CND.atWarWith('ENG'),FRA_OUT),d:'集結全部登陸船隻,渡海進攻英國本土。',
     fx:[['decision','ger_sealion_go','解鎖決議「渡海準備」:90 天內登陸攻擊 +25%、運兵船團損失減半;開始時英國會收到警告']]},
-  {id:'ger_neworder',n:'新秩序',branch:'pol',tier:'s',x:1,y:9,req:['ger_phase2'],avail:CND.all(CND.warGood(),G2_OCC2),ai:45,d:'決定如何治理佔領的歐洲。下一步二選一:合作政權或直接統治。',fx:[['pp',25]]},
-  {id:'ger_collab',n:'合作政權',branch:'pol',tier:'m',x:0.5,y:10,req:['ger_neworder'],excl:['ger_direct'],hist:false,d:'透過地方的合作政府治理佔領區。',fx:[['spirit','ger_collab']]},
-  {id:'ger_direct',n:'直接統治',branch:'pol',tier:'m',x:1.5,y:10,req:['ger_neworder'],excl:['ger_collab'],ai:46,d:'由德國直接管理佔領區。',fx:[['spirit','ger_direct']]},
-  // 消耗戰
-  {id:'ger_std',n:'生產標準化',branch:'ind',tier:'l',x:4,y:8,req:['ger_phase2'],avail:CND.stalemate(),ai:42,d:'減少武器型號,集中量產定型的裝備。',fx:[['spirit','ger_std']]},
-  {id:'ger_atlwall',n:'大西洋壁壘',branch:'ind',tier:'m',x:5,y:8,req:['ger_phase2'],avail:CND.all(CND.stalemate(),G2_WEST),ai:43,d:'沿著大西洋與北海海岸構築永久防線。',
+      {id:'ger_neworder',n:'新秩序',branch:'pol',tier:'s',avail:G2_OCC2,d:'決定如何治理佔領的歐洲。下一步二選一:合作政權或直接統治。',fx:[['pp',25]]},
+      {id:'ger_collab',n:'合作政權',branch:'pol',tier:'m',avail:CND.focus('ger_neworder','新秩序'),excl:['ger_direct'],hist:false,d:'透過地方的合作政府治理佔領區。',fx:[['spirit','ger_collab']]},
+      {id:'ger_direct',n:'直接統治',branch:'pol',tier:'m',avail:CND.focus('ger_neworder','新秩序'),excl:['ger_collab'],d:'由德國直接管理佔領區。',fx:[['spirit','ger_direct']]},
+      {id:'gl_crete',n:'克里特空降',branch:'mil',line:'army',tier:'m',d:'第 7 空降師與空降突擊團。',fx:[['ldiv','inf','第 7 空降師'],['spirit','gl_crete']]},
+      {id:'gl_ss',n:'武裝親衛隊裝甲軍',branch:'mil',line:'army',tier:'l',d:'精銳的裝甲部隊。',fx:[['fn',LATE_DIV_TXT('arm','武裝親衛隊裝甲軍')+'(走「國防軍自主」時番號改為「大德意志師」)',N=>lateDivs(N,'arm',N.focus&&N.focus.done.includes('ger_wehr')?'大德意志師':'武裝親衛隊裝甲軍')]]},
+      {id:'gl_arctic',n:'北極航線攔截',branch:'mil',line:'navy',tier:'m',d:'從挪威出擊,攔截前往摩爾曼斯克的船團。',fx:[['spirit','gl_arctic']]},
+    ]},
+    {n:'消耗戰',cond:CND.stalemate(),items:[
+      {id:'ger_std',n:'生產標準化',branch:'ind',tier:'l',d:'減少武器型號,集中量產定型的裝備。',fx:[['spirit','ger_std']]},
+      {id:'ger_atlwall',n:'大西洋壁壘',branch:'ind',tier:'m',avail:G2_WEST,d:'沿著大西洋與北海海岸構築永久防線。',
     fx:[['decision','ger_wall','解鎖決議「構築海岸防線」:選離英國最近、還沒設防的 5 個己方沿海省份,在該處登陸的敵軍攻擊 −20%,並各排一項加速的要塞工程']]},
-  {id:'ger_wolf',n:'狼群戰術',branch:'mil',tier:'m',x:6,y:8,req:['ger_phase2'],reqAny:['ger_u','ger_atl'],avail:CND.stalemate(),ai:44,d:'潛艇以群體行動,集中攻擊護航船團。',fx:[['spirit','ger_wolf']]},
-  {id:'ger_wonder',n:'奇蹟武器',branch:'ind',tier:'l',x:4.5,y:9,req:['ger_phase2'],avail:CND.all(G2_Y43,CND.any(CND.stalemate(),CND.homeDanger())),ai:47,d:'把希望寄託在噴射機與火箭等新式武器上。',
+      {id:'ger_wolf',n:'狼群戰術',branch:'mil',tier:'m',avail:CND.any(CND.focus('ger_u','潛艇戰'),CND.focus('ger_atl','大西洋之戰')),d:'潛艇以群體行動,集中攻擊護航船團。',fx:[['spirit','ger_wolf']]},
+      {id:'ger_wonder',n:'奇蹟武器',branch:'ind',tier:'l',avail:G2_Y43,d:'把希望寄託在噴射機與火箭等新式武器上。',
     fx:[['rboost','air',.6],['decision','ger_vweapon','解鎖決議「V 武器攻擊」:打擊英國的工業與穩定度,但會提高英國的戰爭支持']]},
-  {id:'ger_labor',n:'佔領區勞動徵用',branch:'ind',tier:'m',x:5.5,y:9,req:['ger_phase2'],avail:CND.all(CND.stalemate(),G2_OCC10),ai:48,d:'從佔領區徵調勞動力投入德國的工廠。',fx:[['spirit','ger_labor']]},
-  // 困境
-  {id:'ger_hold',n:'死守令',branch:'mil',tier:'m',x:8,y:8,req:['ger_phase2'],excl:['ger_elastic'],avail:CND.homeDanger(),ai:42,d:'命令前線部隊寸土不讓。',fx:[['spirit','ger_hold']]},
-  {id:'ger_elastic',n:'彈性防禦',branch:'mil',tier:'m',x:9,y:8,req:['ger_phase2'],excl:['ger_hold'],avail:CND.homeDanger(),hist:false,d:'允許指揮官主動後撤,保存兵力伺機反擊。',fx:[['spirit','ger_elastic']]},
-  {id:'ger_volks',n:'國民突擊隊',branch:'pol',tier:'s',x:10,y:8,req:['ger_phase2'],avail:CND.homeDanger(),ai:43,d:'動員所有還能拿起武器的人。',
-    fx:[['decision','ger_volks','解鎖決議「動員國民突擊隊」:在本國每個還控制的城市(勝利點 3 以上,最多 12 個)產生一個民兵師(兵力與組織度只有一半),軍工產出 −5%']]},
-  {id:'ger_disperse',n:'工業疏散',branch:'ind',tier:'m',x:11,y:8,req:['ger_phase2'],avail:G2_BOMB,ai:44,d:'把工廠分散到地下與鄉間。',
+      {id:'ger_labor',n:'佔領區勞動徵用',branch:'ind',tier:'m',avail:G2_OCC10,d:'從佔領區徵調勞動力投入德國的工廠。',fx:[['spirit','ger_labor']]},
+      {id:'gl_fstaff',n:'戰鬥機參謀部',branch:'ind',line:'air',tier:'m',d:'集中資源生產戰鬥機。',fx:[['spirit','gl_fstaff']]},
+      {id:'gl_ostwall',n:'東方壁壘',branch:'mil',line:'army',tier:'m',d:'在東線後方構築防線。',fx:[['fn','跟蘇聯接壤、勝利點最高的 4 個自己的省份各排 1 級要塞工程(建造速度 +100%)',N=>focusFortsAt(N,glOstwall(N),1,'東方壁壘')]]},
+      {id:'gl_buna',n:'布納橡膠',branch:'ind',tier:'m',d:'擴建合成橡膠工廠。',fx:[['spirit','gl_buna']]},
+    ]},
+    {n:'困境',cond:CND.homeDanger(),items:[
+      {id:'ger_hold',n:'死守令',branch:'mil',tier:'m',excl:['ger_elastic'],d:'命令前線部隊寸土不讓。',fx:[['spirit','ger_hold']]},
+      {id:'ger_elastic',n:'彈性防禦',branch:'mil',tier:'m',excl:['ger_hold'],hist:false,d:'允許指揮官主動後撤,保存兵力伺機反擊。',fx:[['spirit','ger_elastic']]},
+      {id:'ger_volks',n:'國民突擊隊',branch:'pol',tier:'s',d:'動員所有還能拿起武器的人。',
+    fx:[['decision','ger_volks','解鎖決議「動員國民突擊隊」(到「決議」分頁使用):組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'ger_disperse',n:'工業疏散',branch:'ind',tier:'m',avail:G2_BOMB,d:'把工廠分散到地下與鄉間。',
     fx:[['spirit','ger_disperse'],['spirit','ger_dispersing',60]]},
-  {id:'ger_nero',n:'焦土命令',branch:'pol',tier:'m',x:8.5,y:9,req:['ger_phase2'],excl:['ger_keep'],avail:CND.homeDanger(),ai:45,d:'撤退時破壞所有工業設施。',fx:[['spirit','ger_nero']]},
-  {id:'ger_keep',n:'保留工業',branch:'pol',tier:'m',x:9.5,y:9,req:['ger_phase2'],excl:['ger_nero'],avail:CND.homeDanger(),hist:false,d:'拒絕破壞本國的工業設施。',fx:[['spirit','ger_keep']]},
-  {id:'ger_july',n:'七月密謀',branch:'pol',tier:'l',x:10.5,y:9,req:['ger_phase2'],avail:CND.all(CND.homeDanger(),{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'}),hist:false,d:'軍中的反對派計畫推翻政權,與西方國家單獨停戰。',
+      {id:'ger_nero',n:'焦土命令',branch:'pol',tier:'m',excl:['ger_keep'],d:'撤退時破壞所有工業設施。',fx:[['spirit','ger_nero']]},
+      {id:'ger_keep',n:'保留工業',branch:'pol',tier:'m',excl:['ger_nero'],hist:false,d:'拒絕破壞本國的工業設施。',fx:[['spirit','ger_keep']]},
+      {id:'ger_july',n:'七月密謀',branch:'pol',tier:'l',avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},hist:false,d:'軍中的反對派計畫推翻政權,與西方國家單獨停戰。',
     fx:[['fn','政變一定成功:新政府向英國、美國提出單獨停戰,條件是德國撤出西歐與北歐的佔領區(德蘇戰爭繼續)。英美可以拒絕;電腦控制的英美在德國失去的勝利點還不到 30% 時接受,德國快崩潰時要求無條件投降。對方回覆後會跳出通知',N=>g2July(N)]]},
-])}
+      {id:'gl_reichair',n:'帝國防空',branch:'mil',line:'air',tier:'m',d:'戰鬥機調回本土攔截轟炸機。',fx:[['spirit','gl_reichair']]},
+      {id:'gl_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'補充軍編成新的師。',fx:[['ldiv','inf','本土預備軍','柏林']]},
+      {id:'gl_rhine',n:'守望萊茵',branch:'mil',line:'army',tier:'l',d:'集中最後的預備隊發動反攻。',fx:[['spirit','gl_rhine',90],['ws',-.05]]},
+    ]},
+  ]}))}
+// 東方壁壘:跟蘇聯接壤、勝利點最高的 4 個自己的省份
+function glOstwall(N){const ps=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&NB[i].some(q=>q<NL&&S.prov[q].c==='SOV'))ps.push(i);return ps.sort((a,b)=>PV[b]-PV[a]).slice(0,4)}
+Object.assign(SPIRITS,{
+  gl_hj:{n:'希特勒青年團徵召',d:'少年也被徵召入伍,學校與研究機構缺人。',m:{mpm:.1,res:-.05}},
+  gl_gauge:{n:'鐵路軌距改造',d:'佔領區的鐵路改成德國的標準軌距。',m:{hubFast:.5}},
+  gl_panther:{n:'豹式戰車',d:'性能優秀但結構複雜的新型戰車。',m:{armAtk:.1,armCost:.05}},
+  gl_crete:{n:'空降部隊',d:'空降部隊的集結與降落更有效率。',m:{paraOrg:1}},
+  gl_arctic:{n:'北極航線攔截',d:'潛艇與飛機攔截北極船團。',m:{raidMul:.15}},
+  gl_fstaff:{n:'戰鬥機參謀部',d:'集中資源生產戰鬥機。',m:{airOut:.15}},
+  gl_buna:{n:'布納橡膠',d:'合成橡膠工廠擴建。',m:{add_rubber:6}},
+  gl_reichair:{n:'帝國防空',d:'戰鬥機與高射砲集中保衛本土。',m:{homeAir:.2}},
+  gl_rhine:{n:'守望萊茵',d:'最後一次大規模反攻。',m:{allAtk:.1}},
+});
 
 // 七月密謀
 function g2July(N){FX.lead(N,'臨時政府','堅持到底');log('七月密謀:政變成功,德國成立臨時政府,向英國、美國提出單獨停戰。','big');
@@ -98,8 +127,6 @@ Object.assign(DECISIONS,{
     avail:CND.all(CND.atWarWith('ENG'),CND.alive('ENG')),
     fx:[['fn','打擊英國的城市',N=>{const E=N_('ENG');if(!E)return;E.bombDmg=Math.min(.35,(E.bombDmg||0)+.04);FX.stab(E,-.02);FX.ws(E,.02);if(S.player==='ENG'||N.tag===S.player)log('V 武器擊中了英國的城市。','warn')}]],
     ai:N=>(N.pp||0)>60},
-  ger_volks:{n:'動員國民突擊隊',d:'在本國每個還控制的城市(勝利點 3 以上,最多 12 個)產生一個民兵師,兵力與組織度只有一半;工廠勞動力被抽走,軍工產出 −5%。',cat:'war',cost:25,once:true,
-    avail:CND.homeDanger(),
-    fx:[['fn','產生民兵師',N=>{const ps=[];for(let i=0;i<NL;i++)if(P[i].tag===N.tag&&S.prov[i].c===N.tag&&PV[i]>=3)ps.push(i);ps.sort((a,b)=>PV[b]-PV[a]);
-      for(const p of ps.slice(0,12))addUnit(N.tag,'inf',p,.5,.5);if(N.tag===S.player)log(`國民突擊隊:${Math.min(12,ps.length)} 個民兵師成軍。`,'good')}],['spirit','ger_volks']],ai:()=>true},
+  ger_volks:{n:'動員國民突擊隊',d:'組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
+    fx:[['fn','組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>lateMobDiv(N,'ger_volks','國民突擊隊')]],ai:N=>homeDanger(N)},
 });
