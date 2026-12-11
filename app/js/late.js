@@ -72,6 +72,7 @@ const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${da
 const L_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年以後`,v:()=>`${dateOf(S.day).y} 年`});
 const L_FELL=t=>({f:()=>!alive(t)||!!(N_(t)&&N_(t).capSI),t:`${nm(t)}已投降`});
 const L_ENEMY_CTRL=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&atWar(N.tag,S.prov[p].c)}),t:`敵人控制${cs.join('或')}`});
+const L_OWN=c=>({f:N=>{const p=provByCity(c);return p>=0&&S.prov[p].c===N.tag},t:`本國控制${c}`});
 const L_CTRL_ANY=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))}),t:`我方控制${cs.join('或')}`});
 // 在離首都 minKm 以外、自己擁有的省份蓋工廠(避開本土的轟炸;英國「帝國工業」)
 function buildAway(N,k,n,minKm){const c=N.capital;const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&q.o===N.tag&&!hostileAdj(N.tag,i)&&(c==null||km(i,c)>=minKm))ps.push(i)});

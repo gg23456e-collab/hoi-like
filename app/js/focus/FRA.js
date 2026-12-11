@@ -14,6 +14,11 @@ Object.assign(SPIRITS,{
   fra_saar:{n:'薩爾攻勢',d:'趁德軍主力在東線,向薩爾地區發動攻勢。',m:{allAtk:.15}},
   fra_gold:{n:'外匯支付',d:'向美國購買武器要付現金與黃金,能投入建造的資金變少。',m:{consumer:.12}},
   fra_rail:{n:'鐵路調度',d:'稠密的鐵路網讓預備隊能迅速趕到被突破的地段。',m:{homeMove:.2}},
+  fra_natx:{n:'國營兵工廠',d:'國營兵工廠統一管理,產線效率更高。',m:{prodCap:.05}},
+  fra_4ypx:{n:'重整軍備',d:'大規模訂購重裝備,單價下降。',m:{heavyCost:-.05}},
+  fra_austx:{n:'財政紀律',d:'壓縮民間消費,把資金留給工業。',m:{consumer:-.05}},
+  fra_richx:{n:'黎塞留級戰艦',d:'新一代快速戰艦。',m:{nav:.05}},
+  fra_medx:{n:'地中海艦隊',d:'加強後的地中海艦隊。',m:{medNav:.05}},
   fra_med:{n:'地中海主場',d:'土倫與比塞大的基地讓法國艦隊在地中海有地利。',m:{medNav:.15}},
   fra_verdun:{n:'凡爾登精神',d:'「他們不得通過。」守住每一寸國土,失去的也要奪回來。',m:{fortDef:.1,retake:.1}},
   fra_empire:{n:'帝國的抵抗',d:'政府撤到北非,依託殖民地繼續作戰。',m:{will:.3,stab:-.1}},
@@ -49,7 +54,7 @@ FOCUS2.FRA=()=>[
   {id:'fra_front',n:'人民陣線政府',branch:'pol',tier:'s',x:0.5,y:0,ai:1,d:'左翼聯合政府上台,布魯姆出任總理。',fx:[FLH('fra_unstable',-.5),['pp',50],['event','blum','事件:布魯姆出任總理']]},
   {id:'fra_matignon',n:'馬提尼翁協議',branch:'pol',tier:'m',x:0,y:1,req:['fra_front'],excl:['fra_austerity'],ai:3,d:'政府、資方與工會達成協議:加薪、帶薪休假、每週四十小時。',
     fx:[['stab',.1],['spirit','fra_40h']]},
-  {id:'fra_austerity',n:'財政緊縮',branch:'pol',tier:'m',x:1,y:1,req:['fra_front'],excl:['fra_matignon'],hist:false,d:'優先平衡預算、穩定法郎,把資金留給工業。',fx:[['stab',-.05],['build','civ',2]]},
+  {id:'fra_austerity',n:'財政緊縮',branch:'pol',tier:'m',x:1,y:1,req:['fra_front'],excl:['fra_matignon'],hist:false,d:'優先平衡預算、穩定法郎,把資金留給工業。',fx:[['stab',-.05],['build','civ',2],['spirit','fra_austx']]},
   {id:'fra_daladier',n:'達拉第法令',branch:'pol',tier:'m',x:0.5,y:2,reqAny:['fra_matignon','fra_austerity'],avail:F_ANSCH,ai:7,d:'政府以行政命令推動重整軍備,放寬工時限制。',
     fx:[['unspirit','fra_40h'],FLH('fra_unstable',-.5),['event','dala','事件:達拉第出任總理']]},
   {id:'fra_defense',n:'國防與安全',branch:'pol',tier:'m',x:0.5,y:3,req:['fra_daladier'],ai:12,d:'凝聚國內對國防的共識。',fx:[['ws',.1],['spirit','fra_verdun']]},
@@ -59,8 +64,8 @@ FOCUS2.FRA=()=>[
   {id:'fra_free',n:'自由法國',branch:'pol',tier:'s',x:2,y:4,req:['fra_resist'],avail:CND.allied('ENG'),ai:21,d:'與盟國並肩作戰,直到解放本土。',
     fx:[['ws',.15],['pp',100],['fn','「殖民地徵兵」冷卻減半(120 → 60 天;正在冷卻的剩餘天數也減半)',N=>{N.fraFastConsc=1;const c=N.decCd&&N.decCd.fra_colconsc;if(c&&c>S.day)N.decCd.fra_colconsc=S.day+Math.ceil((c-S.day)/2)}]]},
   // 工業
-  {id:'fra_nat',n:'軍工國有化',branch:'ind',tier:'m',x:4,y:0,ai:2,d:'把主要的兵工廠收歸國有。',fx:[['build','mil',1],['pp',50]]},
-  {id:'fra_4yp',n:'四年重整軍備計畫',branch:'ind',tier:'l',x:3,y:1,req:['fra_nat'],avail:CND.tension(15),ai:5,d:'撥出鉅額預算擴充軍備。',fx:[['build','mil',3]]},
+  {id:'fra_nat',n:'軍工國有化',branch:'ind',tier:'m',x:4,y:0,ai:2,d:'把主要的兵工廠收歸國有。',fx:[['build','mil',1],['pp',50],['spirit','fra_natx']]},
+  {id:'fra_4yp',n:'四年重整軍備計畫',branch:'ind',tier:'l',x:3,y:1,req:['fra_nat'],avail:CND.tension(15),ai:5,d:'撥出鉅額預算擴充軍備。',fx:[['build','mil',3],['spirit','fra_4ypx']]},
   {id:'fra_colind',n:'殖民地工業',branch:'ind',tier:'m',x:4,y:1,req:['fra_nat'],ai:9,d:'在北非建立工業。',fx:[['fn','北非 民用工廠 +2',N=>fraBuildIn(N,fraNAfrica(N),'civ',2)]]},
   {id:'fra_steel',n:'洛林鋼鐵',branch:'ind',tier:'m',x:5,y:1,req:['fra_nat'],ai:8,d:'擴大洛林的鐵礦與鋼廠。',fx:[['spirit','fra_steel']]},
   {id:'fra_usplanes',n:'向美國採購飛機',branch:'ind',tier:'m',x:2.5,y:2,req:['fra_4yp'],avail:CND.all(CND.alive('USA'),CND.tension(30)),ai:11,d:'向美國訂購戰鬥機,彌補國內產能的不足。',fx:[['decision','fra_cash','解鎖決議「現購自運」:美國解除中立法後,可以重複向美國購買戰鬥機']]},
@@ -78,8 +83,8 @@ FOCUS2.FRA=()=>[
     fx:[['tech','mot1'],['stock','mot',150],['rboost','arm',.5],['spirit','fra_rail']]},
   {id:'fra_dcr',n:'裝甲預備師',branch:'mil',line:'army',tier:'m',x:7,y:2,reqAny:['fra_maginot','fra_mech'],ai:10,d:'組建裝甲預備師。',fx:[['tech','arm1b'],['stock','tank',100]]},
   {id:'fra_colmob',n:'殖民地動員',branch:'mil',line:'army',tier:'m',x:7,y:3,req:['fra_dcr'],avail:CND.atWar(),ai:13,d:'動員殖民地的兵力。',fx:[['mp',200],['div',2],['decision','fra_colconsc','提早解鎖決議「殖民地徵兵」']]},
-  {id:'fra_rich',n:'黎塞留級戰艦',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:F_MAINS,ai:18,d:'建造新一代的快速戰艦。',fx:[['ships',{bb:1}],['tech','bb2']]},
-  {id:'fra_medfleet',n:'地中海艦隊',branch:'mil',line:'navy',tier:'m',x:8.5,y:2,req:['fra_rich'],ai:22,d:'加強地中海的艦隊,壓制義大利海軍。',fx:[['ships',{cl:2,dd:4},[43.1,5.9,'土倫(地中海)']],['spirit','fra_med']]},
+  {id:'fra_rich',n:'黎塞留級戰艦',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:F_MAINS,ai:18,d:'建造新一代的快速戰艦。',fx:[['ships',{bb:1}],['tech','bb2'],['spirit','fra_richx']]},
+  {id:'fra_medfleet',n:'地中海艦隊',branch:'mil',line:'navy',tier:'m',x:8.5,y:2,req:['fra_rich'],ai:22,d:'加強地中海的艦隊,壓制義大利海軍。',fx:[['ships',{cl:2,dd:4},[43.1,5.9,'土倫(地中海)']],['spirit','fra_med'],['spirit','fra_medx']]},
   {id:'fra_dewo',n:'新型戰鬥機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:F_MAINS,ai:19,d:'量產新型戰鬥機。',fx:[['stock','ftr',100],['rboost','air',.5]]},
   // 外交
   {id:'fra_little',n:'小協約國',branch:'dip',tier:'m',x:11,y:0,ai:2.5,d:'與東歐的小國維持同盟。',fx:[['guar','CZE'],['pp',50]]},
@@ -133,3 +138,69 @@ EXP_EVENTS.push(
       ['遷往阿爾及爾,繼續作戰',()=>{S.fired.fraFight=true;const a=provByCity('阿爾及爾');if(a>=0&&S.prov[a].c==='FRA'){F.capital=a;S.dirtyMap=true}
         addSpirit(F,'fra_empire');log('法國政府遷往阿爾及爾,依託殖民地繼續作戰。','big')}]],0)}},
 );
+
+// ================= 中後期國策(設計稿:docs/法國中後期國策大綱.md) =================
+Object.assign(SPIRITS,{
+  fl_reserve:{n:'預備役總動員',d:'動員所有預備役。',m:{mpm:.1,stab:-.03}},
+  fl_block:{n:'封鎖德國',d:'英法海軍封鎖德國的海上貿易。',m:{ecoWar:.2}},
+  fl_rhine:{n:'萊茵攻勢',d:'向萊茵河發動攻勢。',m:{allAtk:.1}},
+  fl_b1:{n:'B1 bis 重戰車',d:'裝甲厚重的重戰車。',m:{armAtk:.1,armCost:.05}},
+  fl_d520:{n:'D.520 戰鬥機',d:'法國最好的戰鬥機。',m:{air:.1}},
+  fl_med:{n:'地中海攻勢',d:'法國艦隊在地中海轉守為攻。',m:{medNav:.1}},
+  fl_lowc:{n:'解放低地國家',d:'與當地的抵抗組織合作收復失地。',m:{retake:.1}},
+  fl_rhineland:{n:'萊茵蘭佔領行政',d:'在萊茵蘭建立軍政府。',m:{occOut:.15,occRes:.2}},
+  fl_gen:{n:'朱安與戴高樂',d:'新一代將領取代舊將。',m:{genBonus:.05}},
+  fl_staff:{n:'英法聯合參謀部',d:'英法統一作戰計畫。',m:{org:.05}},
+  fl_mil:{n:'軍工總動員',d:'工廠全面轉向軍需。',m:{milOut:.05,stab:-.03}},
+  fl_colres:{n:'殖民地資源 II',d:'擴大殖民地的橡膠與礦產開發。',m:{add_rubber:3,add_tungsten:2}},
+  fl_rail:{n:'鐵路調度 II',d:'更完善的鐵路調度。',m:{homeMove:.2}},
+  fl_air:{n:'空軍重建計畫',d:'加速生產新型飛機。',m:{airOut:.1}},
+  fl_weygand:{n:'魏剛刺蝟陣地',d:'以村莊與森林為據點,全方位防禦。',m:{allDef:.1}},
+  fl_bordeaux:{n:'政府遷往波爾多',d:'政府遷往波爾多,巴黎失守也能繼續指揮戰爭。',m:{capHalf:1}},
+  fl_arm:{n:'全民武裝',d:'動員民眾,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
+  fl_homeair:{n:'本土防空',d:'戰鬥機調回本土。',m:{homeAir:.2}},
+  fl_pass:{n:'他們不得通過',d:'「他們不得通過!」',m:{will:.2,ws:.1}},
+});
+// 長期封鎖:和德國交戰滿 1 年,雙方都沒有佔領對方的核心省份
+const FL_NOOCC={f:N=>{if(N.vpLost>0)return false;for(let i=0;i<NL;i++)if(P[i].tag==='GER'&&S.prov[i].c===N.tag)return false;return true},t:'雙方都沒有佔領對方的核心省份'};
+{const base=FOCUS2.FRA;FOCUS2.FRA=()=>base().concat(lateTree({y0:6,
+  entry:{id:'fl_total',n:'全面戰爭',branch:'pol',tier:'s',avail:CND.all(L_WAR('GER',365),L_OWN('巴黎')),d:'法國投入全面戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  shared:[
+    {id:'fl_afr',n:'非洲軍團',branch:'mil',line:'army',tier:'m',d:'北非的殖民地部隊編成精銳的師。',fx:[['ldiv','inf','非洲軍團','阿爾及爾']]},
+    {id:'fl_reserve',n:'預備役總動員',branch:'pol',tier:'m',d:'動員所有預備役。',fx:[['spirit','fl_reserve']]},
+    {id:'fl_block',n:'封鎖德國',branch:'dip',tier:'m',d:'英法海軍封鎖德國的海上貿易。',fx:[['spirit','fl_block']]},
+  ],
+  routes:[
+    {n:'萊茵攻勢',cond:CND.any(CND.warGood(),L_OWN('薩爾布呂肯')),items:[
+      {id:'fl_rhine',n:'萊茵攻勢',branch:'mil',line:'army',tier:'l',d:'向萊茵河發動攻勢。',fx:[['spirit','fl_rhine',180]]},
+      {id:'fl_dg',n:'戴高樂裝甲師',branch:'mil',line:'army',tier:'m',avail:CND.focus('fra_dcr','裝甲預備師'),d:'戴高樂指揮的第 4 裝甲預備師。',fx:[['ldiv','arm','戴高樂裝甲師']]},
+      {id:'fl_b1',n:'B1 bis 重戰車',branch:'ind',line:'army',tier:'m',d:'量產 B1 bis 重戰車。',fx:[['spirit','fl_b1']]},
+      {id:'fl_d520',n:'D.520 戰鬥機',branch:'mil',line:'air',tier:'m',d:'量產 D.520 戰鬥機。',fx:[['spirit','fl_d520']]},
+      {id:'fl_med',n:'地中海攻勢',branch:'mil',line:'navy',tier:'m',d:'法國艦隊在地中海轉守為攻。',fx:[['spirit','fl_med']]},
+      {id:'fl_lowc',n:'解放低地國家',branch:'mil',line:'army',tier:'m',d:'解放比利時與荷蘭。',fx:[['spirit','fl_lowc']]},
+      {id:'fl_rhineland',n:'萊茵蘭佔領行政',branch:'pol',tier:'m',d:'在萊茵蘭建立軍政府。',fx:[['spirit','fl_rhineland']]},
+      {id:'fl_gen',n:'朱安與戴高樂',branch:'mil',line:'army',tier:'m',d:'新一代將領取代舊將。',fx:[['spirit','fl_gen']]},
+    ]},
+    {n:'長期封鎖',cond:CND.any(CND.stalemate(),CND.all(L_WAR('GER',365),FL_NOOCC)),items:[
+      {id:'fl_naind',n:'北非工業 II',branch:'ind',tier:'m',d:'擴大北非的工業。',fx:[['fn','北非 民用工廠 +2',N=>fraBuildIn(N,fraNAfrica(N),'civ',2)]]},
+      {id:'fl_staff',n:'英法聯合參謀部',branch:'mil',tier:'m',avail:CND.allied('ENG'),d:'英法統一作戰計畫。',fx:[['spirit','fl_staff']]},
+      {id:'fl_mil',n:'軍工總動員',branch:'ind',tier:'m',d:'工廠全面轉向軍需。',fx:[['spirit','fl_mil']]},
+      {id:'fl_bureau',n:'第二局擴編',branch:'dip',tier:'s',d:'擴編情報機關。',fx:[['fn','特工 +1',N=>FX.spy(N)]]},
+      {id:'fl_colres',n:'殖民地資源 II',branch:'ind',tier:'m',d:'擴大殖民地的資源開發。',fx:[['spirit','fl_colres']]},
+      {id:'fl_north',n:'北方防線',branch:'mil',line:'army',tier:'m',d:'加強北部與東部的防線。',fx:[['lfort',['里爾','梅斯','史特拉斯堡'],1]]},
+      {id:'fl_rail',n:'鐵路調度 II',branch:'ind',tier:'m',d:'更完善的鐵路調度。',fx:[['spirit','fl_rail']]},
+      {id:'fl_air',n:'空軍重建計畫',branch:'ind',line:'air',tier:'m',d:'加速生產新型飛機。',fx:[['spirit','fl_air']]},
+    ]},
+    {n:'保衛巴黎',cond:CND.any(CND.homeDanger(),L_ENEMY_CTRL('里爾','梅斯')),items:[
+      {id:'fl_paris',n:'巴黎防衛',branch:'mil',line:'army',tier:'m',d:'在巴黎與漢斯周圍構築工事。',fx:[['lfort',['巴黎','漢斯'],2]]},
+      {id:'fl_weygand',n:'魏剛刺蝟陣地',branch:'mil',line:'army',tier:'l',d:'以村莊與森林為據點,全方位防禦。',fx:[['spirit','fl_weygand']]},
+      {id:'fl_bordeaux',n:'政府遷往波爾多',branch:'pol',tier:'m',d:'政府遷往波爾多。',fx:[['spirit','fl_bordeaux']]},
+      {id:'fl_brittany',n:'布列塔尼堡壘',branch:'mil',line:'army',tier:'m',d:'在布列塔尼構築最後的據點。',fx:[['lfort',['布雷斯特','雷恩'],2]]},
+      {id:'fl_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛祖國。',fx:[['decision','fl_arm','解鎖決議「全民武裝」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'fl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','fl_homeair']]},
+      {id:'fl_south',n:'工業南遷 II',branch:'ind',tier:'m',d:'再把前線附近的工廠搬到南部。',fx:[['fn','離敵軍 300 公里內的工廠搬到南部;搬遷的軍工廠停工 60 天',N=>fraRelocate(N)]]},
+      {id:'fl_pass',n:'他們不得通過',branch:'pol',tier:'l',d:'「他們不得通過!」',fx:[['spirit','fl_pass']]},
+    ]},
+  ]}))}
+DECISIONS.fl_arm={n:'全民武裝',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
+  fx:[['fn','本土組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>lateMobDiv(N,'fl_arm','全民武裝')]],ai:N=>homeDanger(N)};
