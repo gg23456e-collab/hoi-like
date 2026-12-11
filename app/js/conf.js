@@ -177,7 +177,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
   const seen=c.parts.includes(S.player)||allied(S.player,c.parts[0]);log(`${nm(t)}的和平會議結束:${out.join(';')}。`,seen?'big':'');
   return c}
 // ---- 和談(第 4 階段):兩國之間停戰時開小型和會 ----
-// 戰況佔優的一方(加上它參戰的附庸國)用談判點標戰敗方的地;沒有政府、沒有拆工廠;沒標走的地全部還回去
+// 戰況佔優的一方(加上它參戰的附庸國)用談判點標自己陣營實際佔著的戰敗方土地;沒有政府、沒有拆工廠;沒標走的地全部還回去
 const NEG_MAX=.6/* 談判點最多 600(投降是 1000) */;
 const sideOf=t=>[t,...Object.values(S.nations).filter(X=>X.alive&&X.over===t).map(X=>X.tag)];
 function confNeg(a,b){const s=warScore(a,b);const W=s>=0?a:b,L=W===a?b:a;const sw=sideOf(W),sl=sideOf(L);
@@ -185,7 +185,7 @@ function confNeg(a,b){const s=warScore(a,b);const W=s>=0?a:b,L=W===a?b:a;const s
   const parts=sw.filter(x=>atWar(x,L)&&(S.ctb&&S.ctb[L]&&S.ctb[L][x]&&S.ctb[L][x].some(v=>v>0)||S.prov.some(q=>q.o===L&&q.c===x)));
   const occ=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===L&&parts.includes(q.c))occ.push(i)}
   if(!parts.length||!occ.length||pts<10)return null;
-  const occS=new Set(occ),pot=occ.slice();for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===L&&q.c===L&&[...NB[i]].some(y=>y<NL&&occS.has(y)))pot.push(i)}
+  const pot=occ.slice()/* 只談戰勝方實際佔著的地(停戰線就是戰線);前線附近還在戰敗方手上的地不拿 */;
   const N=N_(L);let Rall=0;for(let i=0;i<NL;i++)if(S.prov[i].o===L)Rall+=confPV(i);Rall*=1.29/* 和投降時同一把尺:全國土地加上政府、物資的總價值 */;
   const lots=confLand(L,pot);
   // 和談沒有裝備拍賣品:戰敗方沒被解除武裝,軍隊和武器還要自己用
