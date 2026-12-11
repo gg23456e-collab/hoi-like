@@ -312,7 +312,7 @@ function focusList(t){if(typeof hasFocus2==='function'&&hasFocus2(t))return comp
 function focusById(t,id){return focusList(t).find(f=>f[0]===id)}
 function focusOpt(f){return f[8]||{}}
 // 天數;新版國策的軍事方向(line)不是主力時 ×1.5
-function focusDays(f,N,raw){const o=focusOpt(f);let d=o.days||FOCUS_DAYS;if(o.line&&N&&N.mainForce&&o.line!==N.mainForce)d=Math.round(d*1.5);if(o.theater&&N&&N.theaterPri&&o.theater!==N.theaterPri)d=Math.round(d*1.5);/* 美國:另一個戰區的優先國策完成後 ×1.5 */if(N&&N.fdm&&N.fdm[f[0]])d=Math.round(d*N.fdm[f[0]]);
+function focusDays(f,N,raw){const o=focusOpt(f);let d=o.days||FOCUS_DAYS;if(o.line&&N&&N.mainForce&&o.line!==N.mainForce||o.theater&&N&&N.theaterPri&&o.theater!==N.theaterPri)d=Math.round(d*1.5);/* 非主力方向,或美國另一個戰區(優先國策完成後):×1.5;兩種都符合時也只算一次 */if(N&&N.fdm&&N.fdm[f[0]])d=Math.round(d*N.fdm[f[0]]);
   // 測試版:人物的天數增減(相加,最多 −50%);進行中的國策用開始時鎖定的天數
   if(N&&S.exp&&!raw){if(N.focus&&N.focus.cur===f[0]&&N.focus.lockD)return N.focus.lockD;const pm=p2FocusMod(N,f).pct;if(pm)d=Math.max(1,Math.round(d*(1+pm)))}
   return d}

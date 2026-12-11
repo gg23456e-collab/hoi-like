@@ -74,7 +74,7 @@ function lateTree(spec){const out=[];const E=spec.entry,y0=spec.y0;let ai=spec.a
 
 // ---------- 共用條件 ----------
 function warDaysWith(N,t){const st=S.warStart&&S.warStart[[t,N.tag].sort().join('-')];return atWar(N.tag,t)&&st!=null?S.day-st:0}
-const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${days} 天`,v:N=>`${warDaysWith(N,t)} 天`});
+const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${days} 天`,v:N=>{const d=warDaysWith(N,t);return d<0?`沒有與${nm(t)}交戰`:`${d} 天`}});
 const L_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年以後`,v:()=>`${dateOf(S.day).y} 年`});
 const L_FELL=t=>({f:()=>!alive(t)||!!(N_(t)&&N_(t).capSI),t:`${nm(t)}已投降`});
 const L_ENEMY_CTRL=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&atWar(N.tag,S.prov[p].c)}),t:`敵人控制${cs.join('或')}`});

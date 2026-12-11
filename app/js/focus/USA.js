@@ -58,7 +58,7 @@ FOCUS2.USA=()=>[
   {id:'u_gradual',n:'漸進援助',branch:'dip',tier:'s',x:3,y:3,req:['u_quar'],excl:['u_inter'],ai:9,d:'在不參戰的前提下,一步步援助民主國家。',fx:[['pp',50],['decision','u_llalloc','解鎖決議「租借分配」:對每個和軸心國交戰的國家各一個;政治點數 25、冷卻 60 天,給該國 +1 座軍工廠的援助(這個決議合計最多 6 座;中立法生效期間不能用)']]},
   {id:'u_cash',n:'現購自運',branch:'dip',tier:'s',x:3,y:4,req:['u_gradual'],avail:U_GERENG,ai:12,d:'交戰國可以付現金、自己運走美國的武器。',fx:[['unspirit','usa_neutral'],['fn','英國、法國各獲得 2 座軍工廠的援助(美國軍工廠各 −1,共 −2)',N=>{FX.lend(N,'ENG',2);FX.lend(N,'FRA',2)}]]},
   {id:'u_dest',n:'驅逐艦換基地',branch:'dip',tier:'s',x:3,y:5,req:['u_cash'],avail:U_FRAOUT,ai:16,d:'以舊驅逐艦換取英國在西半球的基地租借權。',fx:[['fn','英國獲得 1 座軍工廠的援助(美國軍工廠 −1)',N=>FX.lend(N,'ENG',1,'驅逐艦換基地')],['fn','英國獲得美國的 4 艘驅逐艦(美國艦隊 −4)',N=>FX.giveShips(N,'ENG',{dd:4})]]},
-  {id:'u_lend',n:'租借法案',branch:'dip',tier:'m',x:3,y:6,req:['u_dest'],ai:18,d:'美國成為「民主國家的兵工廠」。',
+  {id:'u_lend',n:'租借法案',branch:'dip',tier:'m',x:3,y:6,reqAny:['u_dest','u_inter'],/* 介入主義的代價在政治,不該連援助工具一起鎖掉 */ai:18,d:'美國成為「民主國家的兵工廠」。',
     fx:[['fn','軍工廠援助:英國 +4;中國 +4(與日本交戰中);蘇聯 +4、法國 +4(與德國交戰中)。中國、蘇聯、法國之後才符合的,符合時獲得。美國每援助一國,軍工廠 −2(援助方付出援助量的一半)',N=>{FX.lend(N,'ENG',4,'租借法案');N.llAct=1}]]},
   {id:'u_charter',n:'大西洋憲章',branch:'dip',tier:'s',x:3,y:7,req:['u_lend'],avail:U_GERENG,ai:20,d:'羅斯福與邱吉爾共同宣示戰後世界的原則,給被佔領的人民帶來希望。',fx:[['ws',.1],['pp',100],['fn','美國參戰後才有效:美國的敵國所佔領的地區,抵抗運動成長 +25%',()=>{S.charter=true}]]},
   {id:'u_atl',n:'大西洋護航',branch:'dip',tier:'m',x:3,y:8,req:['u_charter'],ai:21,d:'美國海軍為大西洋的商船護航。',fx:[['tech','asw1'],['ships',{dd:4},[37,-76,'美國東岸']],['event','usa_atl','事件:大西洋上的衝突(90 天後,德國與英國仍在交戰)']]},

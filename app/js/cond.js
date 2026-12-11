@@ -33,7 +33,7 @@ const CND={
   borders:t=>({f:N=>alive(t)&&neighborTags(N).includes(t),t:`與${nm(t)}接壤`}),
   allied:t=>({f:N=>alive(t)&&allied(N.tag,t),t:`與${nm(t)}同陣營`}),
   // 進度
-  focus:(id,name)=>({f:N=>!!(N.focus&&N.focus.done.includes(id)),t:`完成國策「${name||id}」`}),
+  focus:(id,name)=>({f:N=>!!(N.focus&&N.focus.done.includes(id)),t:`完成國策「${name||id}」`,fid:id}),
   tech:id=>({f:N=>has(N,id),t:`完成研究「${TECH[id]?TECH[id].n:id}」`}),
   // 組合
   not:c=>({f:N=>!c.f(N),t:`不是:${c.t}`}),

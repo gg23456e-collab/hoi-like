@@ -169,7 +169,7 @@ FOCUS2.CHI=()=>[
     fx:[['tech','art2'],['fn','德國沒有走「親日路線」、也還沒和日本簽防共協定時,獲得精神「德國軍事顧問團」(之後德日簽約會撤走)',N=>{if(C_GER_OK.f(N))addSpirit(N,'ger_advisors')}]]},
   {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,效果可以疊加。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
   {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'向國際聯盟控訴日本的侵略。國際聯盟沒有軍隊,能做的只有譴責;但譴責的國家越多,日本買資源越難。',fx:[['pp',50],['fn','事件:英國、法國、美國各自決定「譴責日本」或「保持沉默」',chiLeague]]},
-  {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all({f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天',v:N=>`${cWarDays(N.tag,'JAP')} 天`},{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
+  {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all({f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天',v:N=>{const d=cWarDays(N.tag,'JAP');return d<0?'沒有與日本交戰':`${d} 天`}},{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
   {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助(取代「美國援助」)。',fx:[['unspirit','chi_us_aid'],['spirit','chi_lendlease']]},
 ];
 
@@ -278,7 +278,7 @@ const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作�
     {n:'抗戰到底',cond:CND.any(CND.homeDanger(),L_ENEMY_CTRL('長沙','桂林')),items:[
       {id:'cl_reloc2',n:'第二次工廠內遷',branch:'ind',tier:'m',avail:CND.focus('chi_reloc','工廠內遷'),d:'再把前線附近的工廠搬到大後方。',fx:[['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到大後方;搬遷的軍工廠停工 60 天',N=>chiRelocate(N)]]},
       {id:'cl_scorch',n:'堅壁清野',branch:'pol',tier:'m',d:'撤退時不留給敵人任何東西。',fx:[['spirit','cl_scorch'],['stab',-.05]]},
-      {id:'cl_hengyang',n:'衡陽保衛戰',branch:'mil',line:'fort',tier:'m',avail:CND.controls('長沙'),d:'死守城市,拖住日軍。',fx:[['spirit','cl_hengyang']]},
+      {id:'cl_hengyang',n:'衡陽保衛戰',branch:'mil',line:'fort',tier:'m',/* 衡陽和長沙在同一個省份,不另設城市條件:路線本身已經要求本土危急 */d:'死守城市,拖住日軍。',fx:[['spirit','cl_hengyang']]},
       {id:'cl_local',n:'地方團隊整編',branch:'mil',line:'army',tier:'m',d:'把地方保安團隊整編成正規師。',fx:[['ldiv','inf','地方團隊']]},
       {id:'cl_mil',n:'國民兵團',branch:'pol',tier:'s',d:'動員民眾保衛家鄉。',fx:[['decision','cl_mil','解鎖決議「國民兵團」(到總覽的「決議」區塊使用):組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'cl_shelter',n:'防空洞與疏散',branch:'ind',tier:'m',d:'城市挖掘防空洞,工廠分散。',fx:[['spirit','cl_shelter']]},

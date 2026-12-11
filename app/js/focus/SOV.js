@@ -38,7 +38,8 @@ const S_WAR_GER=CND.atWarWith('GER');
 const S_PACT={f:()=>!!S.fired.pactOK,t:'德蘇條約已簽署'};
 const S_EUWAR={f:()=>alive('GER')&&N_('GER').war.some(t=>N_(t)&&N_(t).major),t:'德國與任一大國交戰中'};
 const S_FINWAR={f:N=>!!(S.warStart&&S.warStart[['FIN',N.tag].sort().join('-')]!=null),t:'曾經與芬蘭交戰'};
-const S_SIB={f:N=>hasNap(N.tag,'JAP')&&atWar(N.tag,'GER'),t:'與日本有互不侵犯條約,且與德國交戰中'};
+/* 看局勢判斷日本不會北進(史實:確認日本南進後才調兵西援),不等日本做選擇;中立條約也算 */
+const S_SIB={f:N=>atWar(N.tag,'GER')&&(hasNap(N.tag,'JAP')||!alive('JAP')||!atWar(N.tag,'JAP')&&(atWar('JAP','USA')||atWar('JAP','ENG'))),t:'與德國交戰中,且日本不威脅東方(與蘇聯有中立條約,或沒有和蘇聯交戰、正在和美國或英國交戰)'};
 // 烏拉爾山以東的本土省份
 const sovEast=(N,lon)=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].tag===N.tag&&P[i].lon>=lon)L.push(i);return L};
 // 在指定城市部署步兵師

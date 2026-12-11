@@ -42,8 +42,12 @@ function fxRun(N,fx){for(const[k,...a]of fx){const E=EFX[k];if(!E)continue;try{E
 // 編譯:新格式 → 舊格式 [id, 名稱, 說明, 欄, 列, 前置, 互斥, 效果, 選項]
 // 新格式欄位:id n d(敘述) x y branch tier req(全部) reqAny(其一) excl avail(可開始的條件) bypass(條件達成即跳過) fx hist(false=非歷史,AI 不選) ai(AI 優先順序,小的先)
 const FOCUS2C={};
+// 前期國策 → 需要它的中後期國策名稱(卡片上提醒,避免到了中後期才發現前期錯過了)
+const FOCUS2NEED={};
+function condFids(c,o){if(!c)return o;if(c.fid)o.push(c.fid);if(c.cs)for(const x of c.cs)condFids(x,o);return o}
 function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
-  const L=src().map(f=>{const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
+  const NB2=FOCUS2NEED[tag]={};
+  const L=src().map(f=>{if(f.late&&f.avail)for(const id of condFids(f.avail,[]))(NB2[id]=NB2[id]||[]).push(f.n);const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
     const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null};
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
