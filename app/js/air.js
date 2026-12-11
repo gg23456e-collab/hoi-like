@@ -62,6 +62,8 @@ function supAt(tag,z){if(z==null||z<0)return .5;const r=S.zair&&S.zair[z];if(!r)
 function supProv(tag,p){return supAt(tag,PAZ[p])}
 // 地面戰鬥的空軍修正:制空權 + 近接支援
 // 國策的空域條件:中美空軍混合團(usMix:空域裡有美國戰鬥機)、馬基 C.202(medAir:地中海與北非空域)
+// 針對目標的轟炸加成:B-29(日本本土空域)、重慶轟炸(敵國首都所在空域)
+function bombVs(N,B,z){const m=mods(N);let v=0;if(m.bombJap&&B.tag==='JAP'&&homeZone('JAP',z))v+=m.bombJap;if(m.bombCap&&B.capital!=null&&PAZ[B.capital]===z)v+=m.bombCap;return v}
 function zoneFtr(N,z){if(!S.exp)return 1;const m=mods(N);let r=1;
   if(m.usMix&&N.tag!=='USA'){const U=N_('USA');if(U&&U.alive&&!atWar(N.tag,'USA')&&U.wing&&U.wing[z]&&U.wing[z].ftr>0)r+=m.usMix}
   if(m.medAir&&medZone(z))r+=m.medAir;return r}
@@ -102,9 +104,9 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
       if(w.bmb>0&&N.war.length){const fac={};let aa=0,tot=0;
         for(const p of A.p){const q=S.prov[p];if(!atWar(N.tag,q.c))continue;const f=q.civ+q.mil+q.dock;if(!f)continue;fac[q.c]=(fac[q.c]||0)+f;tot+=f;aa+=q.aa||0}
         if(tot>0){for(const[t,f]of Object.entries(fac)){const B=N_(t);const all=Math.max(1,B.cCiv+B.cMil+B.cDock);
-            B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*bq*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1)*(1-(mods(B).bombRed||0)))}
+            const bv=S.exp?bombVs(N,B,z):0;B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*(bq+bv)*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1)*(1-(mods(B).bombRed||0)))}
           let bi=0;if(S.exp)for(const t in fac){const v=mods(N_(t)).bmbInt||0;if(v>bi&&homeZone(t,z))bi=v}/* 日本「本土防空」:攔截來襲轟炸機 */
-          loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)*(1+bi)])}}
+          loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)*(1+bi)*(S.exp?Math.max(.2,1+(mods(N).bmbLoss||0)):1)/* 區域轟炸、第八航空軍 */])}}
       if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;
           const dmg=w.nav*mods(N).navb*sup*.012/en.length*(S.exp&&MED_SEAS.has(s)?1+(mods(N).medTorp||0):1);/* 國策「魚雷轟炸」 */for(const g of en){const cn=S.exp?(mods(N_(g.tag)).coastNav||0):0;applyNavDmg(g,cn&&homeZone(g.tag,z)?dmg*(1-cn):dmg,N.tag);/* 義大利「本土防空」:本國沿岸艦隊 */
             const aaS=g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5;loss.push([N,zs,'nav',Math.min(w.nav*.02,aaS*.03)])}}}
