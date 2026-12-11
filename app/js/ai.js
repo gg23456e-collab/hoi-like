@@ -96,10 +96,13 @@ function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0;const ne
 function aiTrain(N){const war=N.war.length>0;const maxQ=war?(S.exp&&typeof homeDanger==='function'&&homeDanger(N)?15:6):3;/* 戰時緊急動員:本土被佔 5% 以上時,同時訓練上限 6→15(所有國家同一規則;兵力上限、人力、裝備限制不變) */let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
-  while(N.train.filter(t=>!t.paid).length<1&&N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0)&&guard++<3){
+  /* 測試版:不用固定的佇列數與師數上限,改看資源:付完新師的裝備後,還要留給現有部隊的補充儲備(每師:平時一成、戰時兩成的步兵師裝備);人力也要保留每師 1,000 人(所有國家同一規則) */
+  const resv=S.exp&&window.CAPT!=='oldtrain';const rf=war?.2:.1,base=resv?tplStats(N,'inf').eq:null;
+  while(N.train.filter(t=>!t.paid).length<1&&(resv||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
     const t=(has(N,'arm1')&&N.stock.tank>=70&&arms<divs/5)?'arm':'inf';const tp=tplStats(N,t);
     if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
+    if(resv){const nd=divs+N.train.length;if(N.mp<tp.mp+nd*1)break;let ok=true;for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&base[k]&&N.stock[k]<v+base[k]*rf*nd){ok=false;break}if(!ok)break}
     N.train.push({t,days:tp.days,paid:false})}}
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
 // 登陸目標的防守兵力:目標本身加上陸路 R 格內的敵軍(上岸後很快會趕來增援);所有國家同一規則
