@@ -3,13 +3,15 @@
 'use strict';
 const SAVE_FMT=5,SAVE_SLOTS=['m1','m2','m3','m4','m5'],SAVE_AUTO='auto';
 const SAVE_NOTE='目前為實驗版本,更新可能使舊存檔無法載入,或無法正確套用新規則。';
-let _sdb=null;
+let _sdb=null,_sdbDb=null;
 function sdbOpen(){if(_sdb)return _sdb;_sdb=new Promise((ok,bad)=>{if(!window.indexedDB){bad(new Error('這個瀏覽器不支援 IndexedDB'));return}
   const r=indexedDB.open('wf1936',1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(!db.objectStoreNames.contains('data'))db.createObjectStore('data')};
-  r.onsuccess=()=>ok(r.result);r.onerror=()=>bad(r.error||new Error('無法開啟存檔資料庫'));r.onblocked=()=>bad(new Error('存檔資料庫被其他分頁占用,請關掉其他分頁再試'))});
+  r.onsuccess=()=>{const db=r.result;/* 瀏覽器可能在閒置後關掉連線:關掉或版本變更時清掉快取,下次重新開 */db.onclose=()=>{if(_sdbDb===db){_sdb=null;_sdbDb=null}};db.onversionchange=()=>{db.close();if(_sdbDb===db){_sdb=null;_sdbDb=null}};_sdbDb=db;ok(db)};r.onerror=()=>bad(r.error||new Error('無法開啟存檔資料庫'));r.onblocked=()=>bad(new Error('存檔資料庫被其他分頁占用,請關掉其他分頁再試'))});
   _sdb.catch(()=>{_sdb=null});return _sdb}
 // 一次交易:mode 'readonly' / 'readwrite';fn(meta,data) 回傳要等的結果
-async function sdbTx(mode,fn){const db=await sdbOpen();return new Promise((ok,bad)=>{const tx=db.transaction(['meta','data'],mode);let out;
+async function sdbTx(mode,fn,retry){let db=await sdbOpen(),tx;
+  try{tx=db.transaction(['meta','data'],mode)}catch(e){/* 連線已關閉(閒置後常見):丟掉快取重開一次 */if(retry||e.name!=='InvalidStateError')throw e;_sdb=null;_sdbDb=null;return sdbTx(mode,fn,true)}
+  return new Promise((ok,bad)=>{let out;
   try{out=fn(tx.objectStore('meta'),tx.objectStore('data'))}catch(e){bad(e);return}
   tx.oncomplete=()=>ok(out instanceof IDBRequest?out.result:out);tx.onerror=()=>bad(tx.error||new Error('存檔失敗'));tx.onabort=()=>bad(tx.error||new Error('存檔被中止(可能是空間不足)'))})}
 const sdbGet=(store,k)=>sdbTx('readonly',(m,d)=>(store==='meta'?m:d).get(k));

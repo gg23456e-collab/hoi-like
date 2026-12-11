@@ -330,7 +330,7 @@ function buildChrome(){
   try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold','good','dec'])if(UI.ap[k]==null)UI.ap[k]=true;/* 預設開啟;新項目對舊設定也預設開啟 */
   for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
   $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
-  $('saveb').onclick=()=>{if(!UI.started)return;showSaves()};
+  $('saveb').onclick=()=>showSaves()/* 選國畫面也能開(只能載入) */;
   $('helpb').onclick=showHelp;$('verb').textContent='v'+VERSION;$('verb').onclick=showChanges;{const sv=$('startver');if(sv)sv.textContent='版本 v'+VERSION+' · 右上角版號按鈕可查看更新內容';}
   $('reportb').onclick=()=>{if(UI.started)showReport()};
   $('pane').addEventListener('pointerdown',()=>UI.down=true);addEventListener('pointerup',()=>setTimeout(()=>UI.down=false,50));
@@ -1326,7 +1326,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
 
 // ---------- 開始畫面 ----------
 const PICKS=[['GER','大量工業與先進學說,處於擴張起點','進攻'],['ENG','日不落帝國,海軍最強但戰線遍布全球','海權'],['FRA','龐大陸軍,需要撐過德國的攻勢','防守'],['SOV','廣大國土與人力,工業正在起飛','持久'],['USA','世界最大的工業國,但民意孤立','潛力'],['JAP','亞洲最強的海空軍,資源匱乏','擴張'],['ITA','地中海的強權,裝備較落後','進階'],['CHI','人力龐大但工業薄弱,強敵環伺','困難'],['POL','夾在兩強之間,必須奮力求生','困難']];
-function renderStart(){const el=$('start');if(UI.started){el.remove();return}
+function renderStart(){const el=$('start');if(UI.started){if(el)el.remove()/* 遊戲中再載入存檔時,選國畫面早已移除 */;return}
   const t=UI.pick;const T=t&&N_(t);
   el.innerHTML=`<h1>烽火大地 1936</h1><p class="sub">1936 年 1 月 1 日,全世界。選擇一個國家,帶領它走過戰爭的年代。</p>
   <div class="picks">${PICKS.map(([k,d,l])=>`<button class="pick ${t===k?'on':''}" data-pick="${k}">${flagHTML(k)}<span><b>${esc(nm(k))}</b><small>${l}</small></span></button>`).join('')}</div>
