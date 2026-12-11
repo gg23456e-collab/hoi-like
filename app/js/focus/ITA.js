@@ -23,6 +23,13 @@ Object.assign(SPIRITS,{
   ita_coal:{n:'德國煤炭',d:'向德國購買煤炭,維持鋼鐵生產。',m:{add_steel:6}},
   ita_warprod:{n:'戰時生產',d:'工業全面轉向軍需。',m:{prodCap:.05}},
 });
+Object.assign(SPIRITS,{
+  ita_corpx:{n:'統合主義經濟',d:'由國家協調勞資,壓低民生消費。',m:{consumer:-.05}},
+  ita_totalx:{n:'總動員',d:'擴大徵兵。',m:{mpm:.1}},
+  ita_heavyx:{n:'北部重工業',d:'米蘭、杜林、熱那亞的重工業。',m:{heavyCost:-.05}},
+  ita_ansaldo:{n:'安薩爾多火砲',d:'安薩爾多大量生產火砲。',m:{artCost:-.1}},
+  ita_littorio:{n:'利托里奧級戰艦',d:'新一代快速戰艦坐鎮地中海。',m:{medNav:.05}},
+});
 START_SPIRITS.ITA=['ita_unready','ita_sanction','ita_respoor'];
 
 // ---------- 條件與小工具 ----------
@@ -51,7 +58,7 @@ const I_MAINS=['ita_army','ita_navy','ita_air'];
 FOCUS2.ITA=()=>[
   // 政治
   {id:'ita_empire',n:'帝國宣言',branch:'pol',tier:'s',x:1,y:0,avail:I_ETH_DONE,ai:2,d:'墨索里尼宣布義大利帝國成立。',fx:[['ws',.05],['pp',50],['decision','ita_gold','解鎖決議「黃金獻給祖國」']]},
-  {id:'ita_corp',n:'統合主義國家',branch:'pol',tier:'m',x:0,y:1,req:['ita_empire'],ai:6,d:'以統合主義組織經濟與社會。',fx:[['stab',.05],['build','civ',1]]},
+  {id:'ita_corp',n:'統合主義國家',branch:'pol',tier:'m',x:0,y:1,req:['ita_empire'],ai:6,d:'以統合主義組織經濟與社會。',fx:[['stab',.05],['build','civ',1],['spirit','ita_corpx']]},
   {id:'ita_mvsn',n:'黑衫軍',branch:'pol',tier:'m',x:1,y:1,req:['ita_empire'],ai:10,d:'擴充國家安全志願民兵。',fx:[['mp',100],['decision','ita_mvsn_mob','解鎖決議「黑衫軍動員」']]},
   {id:'ita_aoi',n:'東非總督府',branch:'pol',tier:'m',x:2,y:1,req:['ita_empire'],ai:14,d:'整頓義屬東非的統治與建設。',
     fx:[['fn','「東非游擊」減輕 50%',N=>{N.itaGov=1;const s=N.spirits&&N.spirits.find(x=>x.id==='ita_guerrilla');if(s)setSpiritLv(N,'ita_guerrilla',+((s.lv||1)-.5).toFixed(2))}],
@@ -59,13 +66,13 @@ FOCUS2.ITA=()=>[
   {id:'ita_nonbel',n:'非交戰國',branch:'pol',tier:'s',x:0,y:2,req:['ita_corp'],avail:I_NONBEL,ai:15,d:'暫不參戰,利用中立地位整備。',fx:[['spirit','ita_nonbel']]},
   {id:'ita_badoglio',n:'巴多格里奧改革',branch:'pol',tier:'m',x:1,y:2,req:['ita_corp'],avail:CND.warMajor(180),ai:22,d:'在戰爭的教訓下改革軍隊。',fx:[ILH('ita_unready',-.5),['stab',-.05]]},
   {id:'ita_parallel',n:'平行戰爭',branch:'pol',tier:'m',x:0,y:3,avail:I_AT_WAR_WEST,ai:18,d:'在地中海與非洲發動獨立於德國的戰爭。',fx:[['ws',.1],['spirit','ita_parallel',60]]},
-  {id:'ita_total',n:'全國總動員',branch:'pol',tier:'l',x:0,y:4,req:['ita_parallel'],ai:21,d:'動員全國投入戰爭。',fx:[['build','mil',2],['ws',.1]]},
+  {id:'ita_total',n:'全國總動員',branch:'pol',tier:'l',x:0,y:4,req:['ita_parallel'],ai:21,d:'動員全國投入戰爭。',fx:[['build','mil',2],['ws',.1],['spirit','ita_totalx']]},
   // 工業
   {id:'ita_autarky',n:'自給自足',branch:'ind',tier:'m',x:3.5,y:0,ai:1,d:'在制裁下推動經濟自給。',fx:[['build','civ',2],['tech','synth'],ILH('ita_respoor',-.5)]},
-  {id:'ita_heavy',n:'重工業',branch:'ind',tier:'m',x:5,y:0,ai:4,d:'擴充北部的重工業。',fx:[['build','mil',2]]},
+  {id:'ita_heavy',n:'重工業',branch:'ind',tier:'m',x:5,y:0,ai:4,d:'擴充北部的重工業。',fx:[['build','mil',2],['spirit','ita_heavyx']]},
   {id:'ita_terni',n:'特爾尼鋼鐵廠',branch:'ind',tier:'m',x:3,y:1,req:['ita_autarky'],ai:8,d:'擴充國營鋼廠。',fx:[['spirit','ita_terni'],['build','civ',1]]},
   {id:'ita_south',n:'南方工業化',branch:'ind',tier:'m',x:4,y:1,req:['ita_autarky'],ai:12,d:'在南部建立工業。',fx:[['fn','南部 民用工廠 +2',N=>fraBuildIn(N,itaSouth(N),'civ',2)]]},
-  {id:'ita_ansaldo',n:'安薩爾多兵工廠',branch:'ind',tier:'m',x:5,y:1,req:['ita_heavy'],avail:CND.tension(15),ai:9,d:'擴大安薩爾多的兵器生產。',fx:[['build','mil',2]]},
+  {id:'ita_ansaldo',n:'安薩爾多兵工廠',branch:'ind',tier:'m',x:5,y:1,req:['ita_heavy'],avail:CND.tension(15),ai:9,d:'擴大安薩爾多的兵器生產,特別是火砲。',fx:[['build','mil',2],['spirit','ita_ansaldo']]},
   {id:'ita_fiat',n:'飛雅特卡車',branch:'ind',tier:'m',x:6,y:1,req:['ita_heavy'],ai:13,d:'量產軍用卡車。',fx:[['tech','mot1'],['stock','mot',100],['spirit','ita_desert']]},
   {id:'ita_alboil',n:'阿爾巴尼亞石油',branch:'ind',tier:'s',x:3.5,y:2,avail:I_ALB,ai:16,d:'開採阿爾巴尼亞的油田。',fx:[['spirit','ita_alboil']]},
   {id:'ita_warprod',n:'戰時生產',branch:'ind',tier:'l',x:5,y:2,req:['ita_ansaldo'],avail:CND.atWar(),ai:19,d:'工業全面轉向軍需。',fx:[['build','mil',3],['spirit','ita_warprod']]},
@@ -77,7 +84,7 @@ FOCUS2.ITA=()=>[
   {id:'ita_officer',n:'軍官團改革',branch:'mil',line:'army',tier:'m',x:7.5,y:2,req:['ita_alpini'],ai:17,d:'改革軍官的訓練與晉升。',fx:[ILH('ita_unready',-.5),['rboost','doc',.5]]},
   {id:'ita_ariete',n:'公羊裝甲師',branch:'mil',line:'army',tier:'m',x:7.5,y:3,req:['ita_officer'],ai:23,d:'組建裝甲師。',fx:[['tech','arm1b'],['stock','tank',80]]},
   {id:'ita_mare',n:'我們的海',branch:'mil',line:'navy',tier:'m',x:9,y:1,reqAny:I_MAINS,ai:5,d:'讓地中海成為義大利的內海。',fx:[['build','dock',2],['ships',{ss:4}],['spirit','ita_medhome']]},
-  {id:'ita_littorio',n:'利托里奧級戰艦',branch:'mil',line:'navy',tier:'l',x:8.5,y:2,req:['ita_mare'],ai:7,d:'建造新一代的快速戰艦。',fx:[['ships',{bb:1}],['tech','bb2']]},
+  {id:'ita_littorio',n:'利托里奧級戰艦',branch:'mil',line:'navy',tier:'l',x:8.5,y:2,req:['ita_mare'],ai:7,d:'建造新一代的快速戰艦。',fx:[['ships',{bb:1}],['tech','bb2'],['spirit','ita_littorio']]},
   {id:'ita_mas',n:'MAS 突擊艇隊',branch:'mil',line:'navy',tier:'m',x:9.5,y:2,req:['ita_mare'],ai:20,d:'以快艇與蛙人襲擊敵方港口。',fx:[['ships',{dd:4}],['decision','ita_frog','解鎖決議「蛙人突襲」']]},
   {id:'ita_sm79',n:'SM.79 魚雷轟炸機',branch:'mil',line:'air',tier:'m',x:10.5,y:1,reqAny:I_MAINS,ai:24,d:'量產魚雷轟炸機。',fx:[['stock','nav',100],['tech','navb1'],['spirit','ita_torp']]},
   // 外交
@@ -138,3 +145,75 @@ EXP_EVENTS.push(
       ['罷黜墨索里尼,請求停戰',()=>{S.fired.itaDepose=true;log('義大利國王罷黜墨索里尼,新政府請求停戰。','big');capitulate('ITA')}],
       ['繼續作戰',()=>{FX.stab(I,-.1);FX.ws(I,.1);log('墨索里尼壓下大議會的反對,義大利繼續作戰。','big')}]],0)}},
 );
+
+// ================= 中後期國策(設計稿:docs/義大利中後期國策大綱.md) =================
+Object.assign(SPIRITS,{
+  il_convoy:{n:'利比亞船團護航',d:'加強往利比亞的運輸船團護航。',m:{convoy:-.2}},
+  il_comando:{n:'最高統帥部',d:'統一指揮陸海空軍。',m:{genBonus:.05}},
+  il_ration:{n:'糧食配給',d:'實施麵包與糧食配給。',m:{consumer:-.05,stab:-.03}},
+  il_balbia:{n:'巴爾比亞大道',d:'沿利比亞海岸的公路,補給可以送得更遠。',m:{supStep:1}},
+  il_xmas:{n:'第十 MAS 艦隊',d:'蛙人與人操魚雷襲擊敵方港口。',m:{medNav:.1}},
+  il_folgore:{n:'福爾戈雷傘兵',d:'精銳的傘兵部隊。',m:{paraOrg:1}},
+  il_c202:{n:'馬基 C.202',d:'性能優秀的新戰鬥機。',m:{air:.1}},
+  il_medair:{n:'地中海航空軍',d:'魚雷轟炸機集中攻擊英國船團。',m:{medTorp:.15}},
+  il_balkan:{n:'巴爾幹佔領行政',d:'在巴爾幹的佔領區徵收物資。',m:{occOut:.15,occRes:.2}},
+  il_suez:{n:'封鎖蘇伊士',d:'切斷英國經蘇伊士運河的航線。',m:{ecoWar:.2}},
+  il_women:{n:'婦女與青年勞動',d:'婦女與青年進入工廠。',m:{milOut:.05,stab:-.03}},
+  il_escort:{n:'護航驅逐艦',d:'更多驅逐艦投入護航。',m:{convoy:-.1}},
+  il_desert:{n:'沙漠戰經驗',d:'部隊熟悉了沙漠作戰。',m:{org:.05}},
+  il_disperse:{n:'工業疏散',d:'工廠分散到鄉間。',m:{bombRed:.25}},
+  il_gustav:{n:'古斯塔夫與哥德防線',d:'沿半島構築一道道防線。',m:{fortDef:.2}},
+  il_homeair:{n:'本土防空',d:'戰鬥機調回本土。',m:{homeAir:.2}},
+  il_arm:{n:'全民武裝',d:'動員民眾,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
+  il_rsi:{n:'社會共和國',d:'墨索里尼在北部成立社會共和國,繼續作戰。',m:{allDef:.1,ws:.1}},
+});
+const IL_LIBYA=L_CTRL_ANY('的黎波里','班加西');
+const IL_EAFR=L_ENEMY_CTRL('阿斯馬拉','摩加迪休');
+// 大議會表決:停戰後,義大利選中立或加入同盟國
+function ilAfter(N){if(N._ilAsk)return;N._ilAsk=1;
+  ask('ITA','停戰之後','英美接受了停戰。義大利新政府要怎麼做?\n・中立:退出軸心,不再參戰。\n・加入同盟國:退出軸心,加入同盟國,並參加同盟國的戰爭(包括對德國)。',[
+    ['中立',()=>{if(N.fac)leaveFaction(N.tag);log('義大利退出軸心,宣布中立。','big')}],
+    ['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag);FX.joinAllies(N);FX.joinWars(N);log('義大利加入同盟國,對德國宣戰。','big')}]],1)}
+function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨索里尼被罷黜,巴多格里奧政府向英國、美國提出停戰。','big');
+  lateArmistice(N,{to:['ENG','USA'],title:'義大利的停戰提議',why:'義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),雙方停止作戰。之後義大利自己選擇中立或加入同盟國。',inReg:i=>P[i].tag!==N.tag,after:N=>ilAfter(N)})}
+{const base=FOCUS2.ITA;FOCUS2.ITA=()=>base().concat(lateTree({y0:6,
+  entry:{id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('ENG',180),L_WAR('FRA',180)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  shared:[
+    {id:'il_convoy',n:'利比亞船團護航',branch:'mil',line:'navy',tier:'m',d:'加強往利比亞的運輸船團護航。',fx:[['spirit','il_convoy']]},
+    {id:'il_comando',n:'最高統帥部',branch:'mil',tier:'m',d:'成立最高統帥部統一指揮三軍。',fx:[['spirit','il_comando']]},
+    {id:'il_ration',n:'糧食配給',branch:'pol',tier:'m',d:'實施糧食配給。',fx:[['spirit','il_ration']]},
+  ],
+  routes:[
+    {n:'地中海帝國',cond:CND.any(CND.warGood(),L_CTRL_ANY('雅典','開羅')),items:[
+      {id:'il_balbia',n:'巴爾比亞大道',branch:'ind',tier:'l',avail:IL_LIBYA,d:'擴建沿利比亞海岸的公路。',fx:[['spirit','il_balbia']]},
+      {id:'il_xmas',n:'第十 MAS 艦隊',branch:'mil',line:'navy',tier:'m',avail:CND.focus('ita_mas','MAS 突擊艇隊'),d:'蛙人與人操魚雷部隊。',fx:[['spirit','il_xmas']]},
+      {id:'il_ariete',n:'公羊與半人馬',branch:'mil',line:'army',tier:'m',avail:CND.focus('ita_ariete','公羊裝甲師'),d:'第 131 半人馬裝甲師成軍。',fx:[['ldiv','arm','公羊與半人馬']]},
+      {id:'il_folgore',n:'福爾戈雷傘兵師',branch:'mil',line:'army',tier:'s',d:'第 185 福爾戈雷傘兵師成軍。',fx:[['ldiv','inf','福爾戈雷'],['spirit','il_folgore']]},
+      {id:'il_c202',n:'馬基 C.202',branch:'mil',line:'air',tier:'m',avail:L_YEAR(1941),d:'裝上德國引擎的新戰鬥機。',fx:[['spirit','il_c202']]},
+      {id:'il_medair',n:'地中海航空軍',branch:'mil',line:'air',tier:'m',avail:CND.focus('ita_sm79','SM.79 魚雷轟炸機'),d:'魚雷轟炸機集中攻擊英國船團。',fx:[['spirit','il_medair']]},
+      {id:'il_balkan',n:'巴爾幹佔領行政',branch:'pol',tier:'m',avail:CND.controls('雅典'),d:'在希臘與南斯拉夫建立佔領行政。',fx:[['spirit','il_balkan']]},
+      {id:'il_suez',n:'封鎖蘇伊士',branch:'mil',line:'navy',tier:'l',avail:CND.controls('開羅'),d:'切斷英國經蘇伊士運河的航線。',fx:[['spirit','il_suez']]},
+    ]},
+    {n:'地中海僵局',cond:CND.any(CND.stalemate(),IL_EAFR),items:[
+      {id:'il_autarky',n:'資源統制',branch:'ind',tier:'l',avail:CND.focus('ita_autarky','自給自足'),d:'全面統制戰略物資。',fx:[['unspirit','ita_respoor']]},
+      {id:'il_nafort',n:'北非防線',branch:'mil',line:'army',tier:'m',d:'在利比亞構築防線。',fx:[['lfort',['的黎波里','班加西'],2]]},
+      {id:'il_guerrilla',n:'東非游擊',branch:'pol',tier:'s',avail:IL_EAFR,d:'留在東非的義軍轉入游擊戰。',fx:[['fn','被佔領的義大利領土抵抗 +25%',N=>FX.resist(N.tag,.25)]]},
+      {id:'il_women',n:'婦女與青年勞動',branch:'ind',tier:'m',d:'婦女與青年進入工廠。',fx:[['spirit','il_women']]},
+      {id:'il_escort',n:'護航驅逐艦',branch:'mil',line:'navy',tier:'m',d:'建造更多護航驅逐艦。',fx:[['ships',{dd:4}],['spirit','il_escort']]},
+      {id:'il_desert',n:'沙漠戰經驗',branch:'mil',line:'army',tier:'m',avail:IL_LIBYA,d:'部隊熟悉了沙漠作戰。',fx:[['spirit','il_desert']]},
+      {id:'il_disperse',n:'工業疏散',branch:'ind',tier:'m',d:'工廠分散到鄉間。',fx:[['spirit','il_disperse']]},
+      {id:'il_cavallero',n:'卡瓦列羅動員',branch:'mil',line:'army',tier:'m',d:'參謀總長卡瓦列羅擴編新的師。',fx:[['ldiv','inf','卡瓦列羅動員']]},
+    ]},
+    {n:'本土防衛',cond:CND.any(CND.homeDanger(),L_ENEMY_CTRL('巴勒摩')),items:[
+      {id:'il_coast',n:'沿岸要塞',branch:'mil',line:'army',tier:'m',d:'在西西里、薩丁尼亞與拿坡里構築海岸要塞。',fx:[['lfort',['巴勒摩','卡利亞里','拿坡里'],2]]},
+      {id:'il_gustav',n:'古斯塔夫與哥德防線',branch:'mil',line:'army',tier:'l',d:'沿半島構築一道道防線。',fx:[['spirit','il_gustav']]},
+      {id:'il_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','il_homeair']]},
+      {id:'il_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'在本土編成預備部隊。',fx:[['ldiv','inf','本土預備軍','羅馬']]},
+      {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},
+      {id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'法西斯大議會表決罷黜墨索里尼。',
+        fx:[['fn','一定成功:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;電腦控制的英美在義大利失去的勝利點還不到 30% 時接受。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},
+    ]},
+  ]}))}
+DECISIONS.il_arm={n:'全民武裝',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
+  fx:[['fn','本土組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>lateMobDiv(N,'il_arm','全民武裝')]],ai:N=>homeDanger(N)};

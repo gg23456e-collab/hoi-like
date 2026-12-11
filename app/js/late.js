@@ -93,14 +93,18 @@ function lateCtrlSpirit(N,id,cities,why){let n=0;for(const c of cities){const p=
 // ---------- 停戰(共通規則 7b:國策一定成功,對方可以拒絕) ----------
 // o:{to:[問的國家], title, why(給對方看的條件), inReg:i=>撤出的省份, keep:[戰爭繼續的國家], after:N=>{}}
 // 電腦控制的對方:提議國失去的勝利點還不到 30% 時接受(快崩潰時要求無條件投降)
-function lateArmistice(N,o){const keep=o.keep||[];let any=false;
+function lateArmistice(N,o){const keep=o.keep||[];let any=false;const back=[];/* 歸還領土的國家也一起停戰 */
   const withdraw=T=>{const by={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||!o.inReg(i))continue;const k=P[i].tag;if(k===N.tag)continue;(by[k]=by[k]||[]).push(i)}
-    for(const[k,ps]of Object.entries(by)){if(alive(k)){for(const i of ps)S.prov[i].c=k}else reviveNation(k,ps,null,'dem',T.fac||null)}};
+    for(const[k,ps]of Object.entries(by)){if(alive(k)){for(const i of ps)S.prov[i].c=k}else reviveNation(k,ps,null,'dem',T.fac||null);back.push(k)}};
   const ask1=t=>{const T=N_(t);if(!T||!T.alive||!atWar(N.tag,t))return;
     const acc=()=>{if(!any){withdraw(T);any=true}
-      for(const X of [...N.war])if(!keep.includes(X)&&(X===t||(T.fac&&N_(X)&&N_(X).fac===T.fac)))makePeace(N.tag,X);
+      for(const X of [...N.war])if(!keep.includes(X)&&(X===t||back.includes(X)||(T.fac&&N_(X)&&N_(X).fac===T.fac)))makePeace(N.tag,X);
       refreshAll();log(`${nm(t)}接受了${nm(N.tag)}的停戰提議。`,'big');if(o.after)o.after(N,t)};
     const no=()=>log(`${nm(t)}拒絕了${nm(N.tag)}的停戰提議,要求無條件投降。`,'big');
     if(!T.ai)ask(t,o.title,o.why,[['接受',acc],['拒絕(要求無條件投降)',no]],0,N.tag);
     else if(N.vpOwn>0&&N.vpLost/N.vpOwn<.3)acc();else no()};
   for(const t of o.to)ask1(t)}
+
+// 付費動員(國民義勇隊、全民武裝):照常扣裝備與人力,每次使用軍工產出 −5%(精神等級疊加)
+function lateMobDiv(N,sid,name,n){const u=decDiv(N,n||2,deployProv(N));const s=(N.spirits||[]).find(x=>x.id===sid);if(s)setSpiritLv(N,sid,(s.lv==null?1:s.lv)+1);else addSpirit(N,sid,0,1);
+  if(N.tag===S.player)log(`${name}:${u.length} 個師成軍。`,u.length?'good':'warn');return u.length}

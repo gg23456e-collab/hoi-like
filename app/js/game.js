@@ -197,7 +197,7 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
   N.lines=N.lines.filter(l=>l.f>0||!N.ai);N.lineW=null}
 // 裝備生產成本(重裝備受國家精神 heavyCost 影響)
 const HEAVY_EQ={art:1,tank:1,ftr:1,bmb:1,cas:1,nav:1,trp:1};
-function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.3,1+(m.heavyCost||0)):1)*(eq==='tank'?1+(m.armCost||0):1)}
+function eqCost(N,eq,m){m=m||mods(N);return EQ[eq].cost*(HEAVY_EQ[eq]?Math.max(.3,1+(m.heavyCost||0)):1)*(eq==='tank'?1+(m.armCost||0):1)*(eq==='art'?Math.max(.3,1+(m.artCost||0)):1)}
 function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFactories(N);
   // 工廠不夠(失地、搬遷):按比例縮減,餘數給小數部分最大的產線,剛好扣掉缺的數量(以前每條都捨去,小產線會被縮成 0);記住縮減前的比例,工廠回來時照原比例補
   if(tot>avail&&tot>0){if(!N.lineW){N.lineW={};for(const l of N.lines)if(l.f>0)N.lineW[l.eq]=l.f}
