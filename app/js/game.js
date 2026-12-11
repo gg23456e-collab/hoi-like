@@ -851,7 +851,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   if(S.exp&&typeof addSpirit==='function'&&(A.spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)&&S.units.filter(u=>u.tag===b&&!u.sea).length>=10){
     const mine=c=>c===a||(N_(c)&&N_(c).over===a);let touch=false;for(let i=0;i<NL&&!touch;i++){if(S.prov[i].c!==b)continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c)){touch=true;break}}
     if(touch){const ex=(A.spirits||[]).find(s=>s.id==='blitz_off');const had=ex&&ex.until>S.day+115;addSpirit(A,'blitz_off',120);if((a===S.player||b===S.player)&&!had)log(ex?`${nm(a)}的閃擊攻勢期限重新計算為 120 天(效果不疊加)。`:`${nm(a)}發動閃擊攻勢:120 天內攻擊 +20%、裝甲攻擊再 +40%。`,'warn')}}
-  log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');
+  log(`${nm(a)}向${nm(b)}宣戰!`,(a===S.player||b===S.player||allied(S.player,a)||allied(S.player,b))?'big':'');if(a!==S.player&&b!==S.player&&(HIST_TAGS.includes(a)||HIST_TAGS.includes(b)))apWorld(`${nm(a)}向${nm(b)}宣戰。`);
   if(b===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向我國宣戰!`,true);else if(S.player&&a!==S.player&&allied(S.player,b)&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`${nm(a)}向盟國${nm(b)}宣戰。`,true);
   if(opt.silent)return;
   // 防守方陣營與保證國
@@ -899,11 +899,13 @@ function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].s
 function peaceWhy(ai,other){const s=Math.round(warScore(ai,other)*100);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
   return `${nm(ai)}拒絕和談:他們認為自己還能打下去。${nm(ai)}的戰況是 ${s>0?'+':''}${s};要 −30 以下,或交戰滿 365 天後 −10 以下才會接受(目前交戰 ${len} 天);首都被佔領時也會接受。歷史事件提出的和約是另一套條件,不受這裡影響。`}
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
+// 自動暫停「外交與世界大事」:別國的宣戰(牽涉大國)、加入陣營、投降、大國換領導人;和我國直接有關的已經由「開戰」等類別處理
+function apWorld(msg){if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('world',msg,false)}
 function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
   if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
   /* 傀儡國的外交跟著宗主國:宗主國加入陣營,傀儡國一起加入 */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac!==fk)joinFaction(X.tag,fk,true);
   // 防禦性同盟:加入陣營不會自動加入盟友進行中的戰爭(之後遭到攻擊時盟友才會參戰);要不要參戰由國策或事件決定
-  if(!quiet)log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');
+  if(!quiet){log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');if(t!==S.player)apWorld(`${nm(t)}加入了${S.fac[fk].n}。`)}
   for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk,quiet);
   evictStranded()}
 function leaveFaction(t,keep){const N=N_(t);if(!N.fac)return;const fk0=N.fac;
@@ -984,7 +986,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
-  log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');
+  log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');if(t!==S.player)apWorld(`${nm(t)}投降了。`);
   (S.caps=S.caps||[]).push({d:S.day,t,main});
   // 宗主國投降:附庸國跟著停戰,恢復獨立
   for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}
