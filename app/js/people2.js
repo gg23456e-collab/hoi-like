@@ -70,7 +70,7 @@ function p2FocusMod(N,f){const src=[];if(!p2On(N))return{pct:0,src};const lt=LTR
 // leaders:[{n,tr,c(N),msg}],由後往前找第一個條件成立的人
 function p2LeaderCheck(N){const D=PEOPLE2[N.tag];if(!D||!D.leaders)return;let L=null;for(let i=D.leaders.length-1;i>=0;i--){const x=D.leaders[i];if(!x.c||x.c(N)){L=x;break}}
   if(!L||(N.leader===L.n&&N.ltr===L.tr))return;const first=N._p2l==null;N.leader=L.n;N.ltr=L.tr;N._p2l=1;N._m=null;const st=p2St(N);(st.ld=st.ld||{})[L.n]=S.day;
-  if(!first&&L.msg){if(N.tag===S.player||allied(S.player,N.tag))log(L.msg,'big');else log(L.msg)}}
+  if(!first&&L.msg){if(N.tag===S.player||allied(S.player,N.tag))log(L.msg,'big');else log(L.msg,HIST_TAGS.includes(N.tag)?'lead':'')}}
 // ---------- 每日 ----------
 function p2Day(N){if(!p2On(N))return;const st=p2St(N);p2LeaderCheck(N);
   for(const a of p2Adv(N.tag)){

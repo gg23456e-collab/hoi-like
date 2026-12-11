@@ -22,7 +22,7 @@ const LEADER_TRAIT={
 };
 const LEADERS={GER:'元首原則',ITA:'領袖',SOV:'鋼鐵意志',ENG:'穩健保守',FRA:'第三共和',USA:'新政',JAP:'現人神',CHI:'委員長',TUR:'國父',PRC:'游擊戰略',GXC:'地方軍閥',SHX:'地方軍閥',YUN:'地方軍閥',XSM:'地方軍閥',FIN:'民族英雄',POL:'民族英雄'};
 function leaderTrait(N){if(S&&S.exp&&LTRAIT2[N.ltr])return LTRAIT2[N.ltr];const k=N.ltr!==undefined?N.ltr:LEADERS[N.tag];return k?LEADER_TRAIT[k]:null}
-function setLeader(t,name,trait,msg){const N=N_(t);if(!N||!N.alive)return;N.leader=name;N.ltr=trait;N._m=null;if(msg&&(t===S.player||allied(S.player,t)))log(msg,'big');else if(msg)log(msg)}
+function setLeader(t,name,trait,msg){const N=N_(t);if(!N||!N.alive)return;N.leader=name;N.ltr=trait;N._m=null;if(msg&&(t===S.player||allied(S.player,t)))log(msg,'big');else if(msg)log(msg,HIST_TAGS.includes(t)?'lead':'')}
 // ---------- 顧問 ----------
 const ADV_ROLE={pol:'政治顧問',ind:'工業部長',res:'科學顧問',army:'參謀總長',air:'空軍司令',nav:'海軍司令'};
 const ADV_TRAIT={

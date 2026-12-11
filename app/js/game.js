@@ -106,7 +106,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
   initGenerals();if(S.exp)initPeople2();for(const N of Object.values(S.nations)){N.pp=50;N.adv=[];N.tpl=defaultTpls();N.trade=[];N.focus={cur:null,prog:0,done:[]};initMorale(N);organize(N)}
   if(S.exp)initSpirits();
   refreshAll();resTick();
-  log(`${dstr(0)}:你開始以${nm(player)}進行遊戲。`,'big');
+  log(`你開始以${nm(player)}進行遊戲。`,'big');
 }
 function makeNation(tag){if(S.nations[tag]){S.nations[tag].alive=true;return S.nations[tag]}const d=NATION_DEF[tag];
   const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0},airAuto:true,wing:{},
