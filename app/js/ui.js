@@ -568,7 +568,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return (LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${esc(l.msg)}${l.n>1?` <b class="mut">×${l.n}</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
   return foldSecs(h,N)}
 function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil(N);
-  let h=`<h2>軍工廠生產線</h2><p class="small mut">已分配 ${used} / ${av} 座軍工廠。效率會隨時間提高(上限 ${pct(mods(N).prodCap)})。${N.raid+N.bombDmg>0?`目前因破交與轟炸減產 ${pct(1-(1-N.raid)*(1-N.bombDmg))}。`:''}</p>`;
+  let h=`<h2>軍工廠生產線</h2><p class="small mut">已分配 ${used} / ${av} 座軍工廠。效率會隨時間提高(上限 ${pct(mods(N).prodCap)})。${N.raid+N.bombDmg>0?`目前因破交與轟炸減產 ${pct(1-(1-N.raid)*(1-N.bombDmg))}。`:''}</p>`+mobHtml(N);
   for(const l of N.lines){const rm=lineResMult(N,l.eq),out=l.f*l.eff*(1-N.raid)*(1-N.bombDmg)*(1+(mods(N).milOut||0))*rm/eqCost(N,l.eq);
     // 缺資源時直接寫出缺什麼、產量剩幾成(玩家才能決定要繼續造,還是把工廠轉去別的產線)
     const nd=RES_NEED[l.eq]||{},sh=N.rr?Object.keys(nd).filter(k=>N.rr[k]<.999):[];
@@ -620,9 +620,15 @@ function paneRes(){const N=N_(S.player);const m=mods(N);
   const avAll=TECHS.filter(t=>techAvail(N,t.id)||just(t.id)).sort((a,b)=>a.y-b.y);const av=UI.resAll?avAll:avAll.slice(0,10);
   h+=`<h2>可研究</h2><p class="small mut">共 ${avAll.length} 項${avAll.length>10?(UI.resAll?',全部顯示':`,依年份顯示最早的 10 項`):''}。完整的分支與前置關係請看<a href="#" data-act="tree">科技樹</a>。${avAll.length>10?` <button class="sm ghost" data-act="resall" style="${tw('只顯示 10 項','顯示全部')}">${UI.resAll?'只顯示 10 項':'顯示全部'}</button>`:''}</p>`+av.map(t=>`<div class="row"><span class="grow"><b>${t.n}</b> <span class="tag">${t.y}</span><div class="small mut">${t.d}</div></span><span class="small mut num">${techCost(N,t.id)} 天</span>${just(t.id)?'<button class="sm" disabled>已排入</button>':`<button class="sm" data-act="research" data-k="${t.id}" ${N.res.length>=m.slots?'style="opacity:.5" title="研究槽已滿,請先取消一項研究"':''}>研究</button>`}</div>`).join('');
   return h}
+// 動員率說明(陸軍頁、生產頁共用)
+function mobHtml(N,next){if(!S.exp||typeof mobInfo!=='function')return '';const m=mobInfo(N),P=x=>Math.round(x*100)+'%';
+  let h=`<div class="small" style="margin:4px 0 6px">動員率 <b style="color:${m.pen>0?'#e8a07a':'inherit'}">${P(m.r)}</b> / 門檻 ${P(m.thr)}${m.pen>0?`:<span style="color:#e8a07a">軍工產出與建造速度 −${P(Math.min(1,m.pen))}</span>(工人被徵去當兵)`:',沒有影響工業'}
+  <div class="mut">現役兵力 ${Math.round(m.sol)}k(含訓練中)÷ 可動員人口 ${Math.round(m.pop)}k(每月徵兵量 × ${MOB_POP})。門檻 = 20% + 戰爭支持 × 20%;超過門檻每 10 個百分點,產出 −5%。`;
+  if(next){const t=tplStats(N,'inf'),n=mobInfo(N,t.mp);h+=`再練 1 個步兵師:動員率 ${P(n.r)}${n.pen>0?`,產出 −${P(Math.min(1,n.pen))}`:''}。`}
+  return h+'</div></div>'}
 function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.player);
   const inf=us.filter(u=>u.type==='inf').length,arm=us.length-inf;
-  let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`;
+  let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`+mobHtml(N,true);
   h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autodeft"${N.autoDef?' checked':''}> <b>持續自動防禦</b><div class="small mut">每 15 天依威脅重新分配集團軍到各條前線(已設定進攻目標或駐守的不變)。</div></label><button class="sm" data-act="autodef">立刻分配</button></div>`;
   h+=`<div class="row"><label class="grow" style="cursor:pointer${N.autoDef?'':';opacity:.55'}"><input type="checkbox" data-act="autoret"${N.autoRetake!==false?' checked':''}${N.autoDef?'':' disabled'}> 自動收復本土${N.autoDef?'':'(要先開啟上面的「持續自動防禦」才會運作)'}<div class="small mut">本土省份被敵軍佔領時,先估算勝算:兵力夠才從預備隊、未編組的師與沒有指派前線的集團軍調兵,在失地旁集結,到齊再一起進攻;一次收復一處。緊鄰失地的前線部隊勝算夠時也會就近收復。不動駐守、手動下令的師,也不動已設定進攻目標或固守的集團軍。</div></label></div>`;
   // 「沒有師團在訓練」的提示放在範本下方(訓練佇列的位置),按下訓練時上面的範本按鈕不會移動

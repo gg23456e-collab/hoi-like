@@ -93,17 +93,20 @@ const AI_REFILL_STR=.85;
 function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0;const need={};
   for(const u of S.units){if(u.tag!==N.tag||u.sea)continue;n++;sum+=u.str;if(u.str<1){const tp=UT(u),f=1-u.str;for(const k in tp.eq)if(!OPT_EQ[k])need[k]=(need[k]||0)+tp.eq[k]*f}}
   if(!n||sum/n>=AI_REFILL_STR)return false;for(const k in need)if((N.stock[k]||0)<need[k])return true;return false}
-function aiTrain(N){const war=N.war.length>0;const maxQ=war?(S.exp&&typeof homeDanger==='function'&&homeDanger(N)?15:6):3;/* 戰時緊急動員:本土被佔 5% 以上時,同時訓練上限 6→15(所有國家同一規則;兵力上限、人力、裝備限制不變) */let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
+function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
+  /* 新版規則:電腦的擴軍判斷看動員率(和玩家同一條規則):平時不超過門檻,戰時練完後工業懲罰不超過 10% 才繼續練;不再有固定的同時訓練數與師數上限
+     舊規則(CAPT='oldtrain' 對照用):同時訓練數平時 3、戰時 6、本土危急 15,師數上限 = 人力÷45 + 軍工廠×1.25(民主國家平時七折,戰時再加五成) */
+  const mob=S.exp&&window.CAPT!=='oldtrain';
+  const maxQ=war?(S.exp&&typeof homeDanger==='function'&&homeDanger(N)?15:6):3;
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
-  /* 測試開關(預設關閉,CAPT='newtrain' 才用;24 局對照:師數翻倍、法國 18/24 沒投降,不採用):不用固定的佇列數與師數上限,改看資源:付完新師的裝備後,還要留給現有部隊的補充儲備(每師:平時一成、戰時兩成的步兵師裝備);人力也要保留每師 1,000 人(所有國家同一規則) */
-  const resv=S.exp&&window.CAPT==='newtrain';const rf=war?.2:.1,base=resv?tplStats(N,'inf').eq:null;
-  while(N.train.filter(t=>!t.paid).length<1&&(resv||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
+  while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
     const t=(has(N,'arm1')&&N.stock.tank>=70&&arms<divs/5)?'arm':'inf';const tp=tplStats(N,t);
     if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
-    if(resv){const nd=divs+N.train.length;if(N.mp<tp.mp+nd*1)break;let ok=true;for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&base[k]&&N.stock[k]<v+base[k]*rf*nd){ok=false;break}if(!ok)break}
+    if(mob&&mobInfo(N,tp.mp).pen>(war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}
+const AI_MOB_WAR=.1;/* 電腦戰時可以接受的動員懲罰(工業產出 −10%);這是電腦的判斷習慣,不是規則 */
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
 // 登陸目標的防守兵力:目標本身加上陸路 R 格內的敵軍(上岸後很快會趕來增援);所有國家同一規則
 function enemyPowerNear(tag,t,R){const seen=new Set([t]);let q=[t],s=enemyPowerAt(tag,t);for(let d=1;d<=R;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);nq.push(y);s+=enemyPowerAt(tag,y)}q=nq}return s}

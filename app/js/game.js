@@ -204,7 +204,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     // 一座一座扣:每次從「超過原本比例最多」的產線扣(只看小數餘數的話,一次少一座時總是扣到最大的產線)
     const W=N.lineW,tw=Object.values(W).reduce((a,b)=>a+b,0)||1;let sum=tot;
     while(sum>avail){let best=null,bd=-1e9;for(const l of N.lines){if(l.f<=0)continue;const d=l.f-(W[l.eq]||0)/tw*avail;if(d>bd){bd=d;best=l}}if(!best)break;best.f--;sum--}}
-  const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N);
+  const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N)*mobMult(N);/* 動員率太高:工人被徵走 */
   for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m);N.stock[l.eq]+=g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   // 造船
   // 造船廠變少(失地、轟炸):分配超過現有造船廠時,從排在後面的項目往前縮減(每項至少 1 座),畫面與實際一致
@@ -222,7 +222,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   N.ships=N.ships.filter(s=>!s.done);
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
-  for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0));
+  for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0))*mobMult(N);
     if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player)log(`${BUILD[c.b].n}已在${pname(c.p)}完工。`,'good');}else c.done=true;refreshAll()}}
   N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const p=consSpot(N,c.b,c.p);if(p<0){if(N.tag===S.player)log(`${BUILD[c.b].n}的重複建造已停止:沒有可以再建的省份。`,'warn');return[]}return[{b:c.b,p,prog:0,f:0,rep:true}]});
   // 訓練
@@ -1002,6 +1002,16 @@ function mpTarget(N){if(typeof window!=='undefined'&&window.CAPT==='oldmp')retur
 function mpTick(N){const t=mpTarget(N);N.mpE=N.mpE==null?t:N.mpE+(t-N.mpE)/3}
 const mpNow=N=>N.mpE==null?N.mpm:N.mpE;
 const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N));
+// ---------- 動員率:徵兵把工人從工廠抽走(所有國家同一條規則,新版規則) ----------
+// 動員率 = 陸軍現役兵力(編制人數 × 目前兵力比例,訓練中的師也算) ÷ 可動員人口(每月徵兵量 × 100,國策的徵兵加成也算)
+// 門檻 = 20% + 戰爭支持 × 20%;超過門檻每 10 個百分點,軍工產出與建造速度 −5%,沒有下限(最低到產出歸零)
+const MOB_POP=100,MOB_T0=.2,MOB_TW=.2,MOB_SLOPE=.5;
+function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
+function mobPop(N){return mpNow(N)*(1+(mods(N).mpm||0))*MOB_POP}
+function mobThr(N){return MOB_T0+MOB_TW*Math.max(0,Math.min(1,N.ws||0))}
+function mobPen(r,thr){return Math.max(0,(r-thr)*MOB_SLOPE)}
+function mobInfo(N,extra){const pop=mobPop(N),sol=mobSoldiers(N)+(extra||0),r=pop>0?sol/pop:0,thr=mobThr(N),pen=mobPen(r,thr);return{sol,pop,r,thr,pen,mult:Math.max(0,1-pen)}}
+function mobMult(N){if(!S.exp||(typeof window!=='undefined'&&(window.CAPT==='nomob'||window.CAPT==='oldtrain')))return 1;if(N._mobD===S.day)return N._mobM;N._mobD=S.day;return N._mobM=mobInfo(N).mult}
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   S.prov.forEach(q=>{if(q.o===b){q.o=a;q.an=a/* 和平吞併:當地人口可以徵兵(投降後的佔領區不行) */}if(q.c===b)q.c=a});
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
