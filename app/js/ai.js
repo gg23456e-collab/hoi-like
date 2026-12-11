@@ -106,7 +106,7 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
     if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}
-const AI_MOB_WAR=.1;/* 電腦戰時可以接受的動員懲罰(工業產出 −10%);這是電腦的判斷習慣,不是規則 */
+const AI_MOB_WAR=0;/* 電腦戰時也是一有動員懲罰就停止訓練(B 方案,24 局測試通過);這是電腦的判斷習慣,不是規則 */
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
 // 登陸目標的防守兵力:目標本身加上陸路 R 格內的敵軍(上岸後很快會趕來增援);所有國家同一規則
 function enemyPowerNear(tag,t,R){const seen=new Set([t]);let q=[t],s=enemyPowerAt(tag,t);for(let d=1;d<=R;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);nq.push(y);s+=enemyPowerAt(tag,y)}q=nq}return s}
