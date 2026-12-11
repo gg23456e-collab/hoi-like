@@ -16,6 +16,10 @@ Object.assign(SPIRITS,{
   sov_t34:{n:'T-34 量產',d:'T-34 設計簡單,適合大量生產。',m:{armCost:-.1}},
   sov_il2:{n:'空中坦克',d:'伊爾-2 裝甲厚重,是紅軍地面部隊最重要的空中支援。',m:{cas:.15}},
   sov_stakh:{n:'生產競賽',d:'勞動模範帶動生產衝刺。',m:{milOut:.1}},
+  sov_nkvd:{n:'內務部',d:'內務部的秘密警察嚴密控制佔領區。',m:{occRes:-.15}},
+  sov_plan:{n:'計畫經濟',d:'國家計畫委員會統一分配生產與消費。',m:{consumer:-.05}},
+  sov_bigfleet:{n:'大艦隊',d:'造船廠優先建造大型艦艇,占用重工業。',m:{shipOut:.15,heavyCost:.05}},
+  sov_lesson:{n:'冬季戰爭的教訓',d:'改革訓練,修正對芬蘭作戰暴露的問題。',m:{trainSpd:.1}},
   sov_church:{n:'宗教寬容',d:'東正教會號召信徒保衛祖國。',m:{mpm:.1}},
   // 戰前準備(1939~41):補上與德國開戰前的空窗
   sov_draft:{n:'普遍兵役法',d:'降低徵兵年齡、延長服役期,紅軍兵力大增;工廠與農村的勞動力被抽走。',m:{mpm:.1,consumer:.03}},
@@ -54,7 +58,7 @@ function sovRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
 FOCUS2.SOV=()=>[
   // 政治
   {id:'sov_const',n:'1936 年憲法',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'史達林憲法確立了蘇維埃國家的制度。',fx:[['stab',.05],['pp',50]]},
-  {id:'sov_yezhov',n:'葉若夫主義',branch:'pol',tier:'m',x:0,y:1,req:['sov_const'],excl:['sov_halt'],ai:3,d:'擴大對黨內與軍中「人民公敵」的清洗,鞏固領袖的權力。',fx:[['stab',.1],['pp',100]]},
+  {id:'sov_yezhov',n:'葉若夫主義',branch:'pol',tier:'m',x:0,y:1,req:['sov_const'],excl:['sov_halt'],ai:3,d:'擴大對黨內與軍中「人民公敵」的清洗,鞏固領袖的權力。',fx:[['stab',.1],['pp',100],['spirit','sov_nkvd']]},
   {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹。',fx:[SLH('purge',-.5),['stab',-.1],['fn','剩下的「大清洗」可再靠「平反軍官」減輕,或在與大國交戰滿一年時移除',()=>{}]]},
   {id:'sov_beria',n:'貝利亞接掌內務部',branch:'pol',tier:'m',x:0,y:2,req:['sov_yezhov'],ai:8,d:'清洗趨緩,內務部由貝利亞接手。',fx:[SLH('purge',-.25),['fn','特工 +1',N=>FX.spy(N)]]},
   {id:'sov_rehab',n:'平反軍官',branch:'pol',tier:'s',x:0,y:3,reqAny:['sov_beria','sov_halt'],avail:CND.atWar(),ai:16,d:'釋放被捕的軍官,讓他們回到指揮崗位。',fx:[SLH('purge',-.25)]},
@@ -64,7 +68,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_partisan',n:'游擊運動',branch:'pol',tier:'m',x:1,y:5,req:['sov_patrie'],avail:CND.lostVP(.01),ai:20,d:'在敵後組織游擊隊。',fx:[['fn','被佔領的蘇聯領土抵抗 +30%',N=>FX.resist(N.tag,.3)]]},
   {id:'sov_church',n:'宗教寬容',branch:'pol',tier:'m',x:2,y:5,req:['sov_patrie'],avail:CND.warMajor(365),ai:23,d:'緩和對東正教會的壓制,凝聚民心。',fx:[['stab',.1],['ws',.05],['spirit','sov_church']]},
   // 工業
-  {id:'sov_5y2',n:'第二個五年計畫',branch:'ind',tier:'l',x:4,y:0,ai:2,d:'以重工業與交通為重點的第二個五年計畫。',fx:[['build','civ',3]]},
+  {id:'sov_5y2',n:'第二個五年計畫',branch:'ind',tier:'l',x:4,y:0,ai:2,d:'以重工業與交通為重點的第二個五年計畫。',fx:[['build','civ',3],['spirit','sov_plan']]},
   {id:'sov_stakh',n:'斯達漢諾夫運動',branch:'ind',tier:'s',x:4,y:1,req:['sov_5y2'],ai:4,d:'樹立勞動模範,推動生產競賽。',fx:[['pp',50],['rboost','ind',.5],['decision','sov_stakh','解鎖決議「生產競賽」:90 天內軍工產出 +10%,穩定度立刻 −3%']]},
   {id:'sov_5y3',n:'第三個五年計畫',branch:'ind',tier:'l',x:4,y:2,req:['sov_stakh'],avail:CND.tension(15),ai:10,d:'把資源轉向國防工業,修正前兩期計畫的失衡。',fx:[['build','mil',3],['unspirit','sov_overind']]},
   {id:'sov_baku',n:'巴庫油田',branch:'ind',tier:'m',x:3,y:1,req:['sov_5y2'],ai:9,d:'擴大高加索的石油開採與煉製。',fx:[['spirit','sov_baku']]},
@@ -84,7 +88,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_deep',n:'縱深防禦',branch:'mil',line:'army',tier:'m',x:8,y:2,req:['sov_mech'],excl:['sov_fwd'],hist:false,d:'不在邊境決戰,以縱深換取時間。',
     fx:[['tech','dfn2'],['fn','遭到突襲時的懲罰減半;不會發生「邊境的潰敗」',N=>{N.deepDef=1}]]},
   {id:'sov_wprep',n:'冬季戰備',branch:'mil',line:'army',tier:'m',x:7,y:3,reqAny:['sov_fwd','sov_deep'],ai:14,d:'配發禦寒裝備。',fx:[['spirit','sov_winter']]},
-  {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'建造戰艦與巡洋艦。',fx:[['build','dock',2],['ships',{cl:2}]]},
+  {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'建造戰艦與巡洋艦。',fx:[['build','dock',2],['ships',{cl:2}],['spirit','sov_bigfleet']]},
   {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',150],['tech','cas2'],['spirit','sov_il2']]},
   // 外交
   {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5],['fn','內戰期間西班牙共和政府獲得 2 座軍工廠的援助(蘇聯軍工廠 −1);「西班牙黃金」:政治點數 +75',N=>{scwAid(N,2);FX.pp(N,75)}]]},
@@ -93,17 +97,17 @@ FOCUS2.SOV=()=>[
   {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
     fx:[['event','winter','事件:冬季戰爭(列寧格勒安全)'],['event','baltic','事件:兼併波羅的海三國(法國首都失守,或德國與英法開戰滿 180 天後)'],['event','bess','事件:比薩拉比亞(同上)']]},
   {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科)',N=>sovDivAt(N,6,'莫斯科')]]},
-  {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
+  {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10.5,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
     fx:[['fn','加入英法所在的陣營;不再與德國簽訂互不侵犯條約',N=>{FX.joinAllies(N);N.altCS=1}]]},
   // ---- 戰前準備(1939~41)----
   {id:'sov_draft',n:'普遍兵役法',branch:'mil',tier:'m',x:8,y:3,avail:S_EUWAR,ai:13,d:'1939 年 9 月 1 日:降低徵兵年齡、延長服役期。',fx:[['spirit','sov_draft']]},
-  {id:'sov_lesson',n:'冬季戰爭的教訓',branch:'pol',tier:'s',x:1.5,y:2,avail:S_FINWAR,ai:13.5,d:'檢討對芬蘭作戰的慘重損失:指揮混亂、訓練不足、裝備不適合冬季。',fx:[['pp',50]]},
+  {id:'sov_lesson',n:'冬季戰爭的教訓',branch:'pol',tier:'s',x:1.5,y:2,avail:S_FINWAR,ai:13.5,d:'檢討對芬蘭作戰的慘重損失:指揮混亂、訓練不足、裝備不適合冬季。',fx:[['pp',50],['spirit','sov_lesson']]},
   {id:'sov_onecmd',n:'鐵木辛哥改革',branch:'pol',tier:'m',x:1,y:3,req:['sov_lesson'],excl:['sov_commissar'],ai:14.2,d:'1940 年 8 月:恢復將官軍銜,取消政治委員的雙重指揮。',fx:[['spirit','sov_onecmd']]},
   {id:'sov_commissar',n:'加強政治委員',branch:'pol',tier:'m',x:2,y:3,req:['sov_lesson'],excl:['sov_onecmd'],hist:false,d:'讓政治委員與指揮官共同簽署命令(史實上 1941 年 7 月開戰後才恢復)。',fx:[['spirit','sov_commissar']]},
   {id:'sov_labor',n:'戰時工作日法',branch:'ind',tier:'m',x:4,y:3,req:['sov_5y3'],avail:S_EUWAR,ai:15.5,d:'1940 年 6 月 26 日:八小時工作日、七天工作週,曠工判刑。',fx:[['spirit','sov_labor']]},
   {id:'sov_trade',n:'蘇德商業協定',branch:'dip',tier:'m',x:12,y:3,req:['sov_sphere'],avail:{f:()=>alive('GER')&&!atWar('SOV','GER'),t:'德國存在,且沒有與德國交戰'},ai:12.5,d:'1940 年 2 月:以石油與鉻換取德國的機床與技術。德國也因此拿到戰爭需要的原料。',
     fx:[['spirit','sov_trade'],['fn','德國獲得精神「蘇聯原料」(石油 +4、鉻 +2,與蘇聯開戰時失效)',()=>{if(alive('GER'))addSpirit(N_('GER'),'ger_sovtrade')}]]},
-  {id:'sov_czech',n:'保衛捷克與波蘭',branch:'dip',tier:'s',x:10,y:2,req:['sov_cs'],hist:false,d:'保證捷克斯洛伐克與波蘭的獨立。',fx:[['guar','CZE'],['guar','POL']]},
+  {id:'sov_czech',n:'保衛捷克與波蘭',branch:'dip',tier:'s',x:10.5,y:2,req:['sov_cs'],hist:false,d:'保證捷克斯洛伐克與波蘭的獨立。',fx:[['guar','CZE'],['guar','POL']]},
 ];
 
 // ---------- 決議 ----------
@@ -137,3 +141,75 @@ EXP_EVENTS.push(
       ['史達林留守莫斯科',()=>{FX.ws(U,.1);addSpirit(U,'sov_moscow',60);log('史達林宣布留在莫斯科,全軍死守首都。','big')}],
       ['遷都古比雪夫',()=>{const k=provByCity('古比雪夫');if(k>=0&&S.prov[k].c==='SOV'){U.capital=k;S.dirtyMap=true}FX.stab(U,-.05);log('政府撤往古比雪夫。','big')}]],0)}},
 );
+
+// ================= 中後期國策(設計稿:docs/蘇聯中後期國策大綱.md) =================
+Object.assign(SPIRITS,{
+  sl_kuib:{n:'遷都古比雪夫',d:'政府機關與外交使團遷往古比雪夫,莫斯科失守也能繼續指揮戰爭。',m:{capHalf:1,allDef:-.03}},
+  sl_ranks:{n:'軍銜與肩章',d:'恢復帝俄時代的肩章與軍官傳統。',m:{qual:.05}},
+  sl_mob:{n:'全民動員',d:'婦女與老人也投入生產與後勤。',m:{mpm:.15,consumer:.05}},
+  sl_pvo:{n:'國土防空軍',d:'獨立的國土防空軍保衛城市與工業區。',m:{homeAir:.2}},
+  sl_tankograd:{n:'坦克城',d:'車里雅賓斯克的工廠日夜生產坦克。',m:{armCost:-.1}},
+  sl_scorch:{n:'焦土政策',d:'撤退時炸毀工廠、鐵路與倉庫,不留給敵人。',m:{scorch:1}},
+  sl_tankarmy:{n:'坦克集團軍',d:'坦克集中編成坦克集團軍。',m:{armAtk:.1,armCost:.05}},
+  sl_vva:{n:'空軍集團軍',d:'航空兵集中編成空軍集團軍,配合方面軍作戰。',m:{air:.1}},
+  sl_trucks:{n:'租借卡車',d:'美國的史蒂倍克卡車讓紅軍的補給線可以拉得更長。',m:{supStep:1}},
+  sl_railtr:{n:'鐵道兵',d:'鐵道兵跟著部隊前進,快速修復鐵路。',m:{hubFast:.5}},
+  sl_okb:{n:'特別設計局',d:'被捕的工程師在內務部的設計局裡工作。',m:{res:.1,stab:-.03}},
+  sl_art:{n:'炮兵突破軍',d:'集中大量火砲,在突破點上壓倒敵軍。',m:{allAtk:.05,heavyCost:.05}},
+  sl_urban:{n:'城市防禦戰術',d:'「每一棟房子都是要塞。」',m:{fortDef:.2}},
+  sl_gulag:{n:'勞改營生產',d:'古拉格的囚犯投入礦場與工廠。',m:{milOut:.05,stab:-.05}},
+  sl_uranus:{n:'天王星行動',d:'從兩翼突破,合圍敵軍。',m:{flank:.3}},
+  sl_deep:{n:'縱深梯次進攻',d:'第二梯隊接替第一梯隊,攻勢不中斷。',m:{org:.1}},
+  sl_bagration:{n:'巴格拉季昂行動',d:'夏季大攻勢,一舉擊潰敵軍的中央集團。',m:{allAtk:.1}},
+  sl_winter:{n:'冬季攻勢',d:'紅軍善於在冬季發動攻勢。',m:{winter:.5}},
+  sl_repar:{n:'戰爭賠償',d:'拆走佔領區的工廠與物資,當作戰爭賠償。',m:{occOut:.25,occRes:.5}},
+  sl_liber:{n:'解放者',d:'以解放者的身分進入東歐,爭取當地人民的支持。',m:{occRes:-.3,occOut:-.15}},
+  sl_marsh:{n:'朱可夫與科涅夫',d:'最高統帥部大本營的代表直接指揮方面軍群。',m:{genBonus:.05}},
+});
+const SL_DANGER=CND.any(CND.homeDanger(),L_ENEMY_CTRL('莫斯科','列寧格勒','史達林格勒'));
+const SL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1942),S_WAR_GER,CND.controls('莫斯科')));
+const SL_BACK={f:N=>{const w=warTrend(N);return !!w&&w.lost<0},t:'過去 180 天收復的本國勝利點多於失去的'};
+const SL_GOOD=CND.any(CND.warGood(),CND.all(L_YEAR(1943),S_WAR_GER,SL_BACK));
+const SL_AUG=CND.all(L_YEAR(1944),CND.any({f:()=>atWar('USA','JAP'),t:'日本和美國交戰中'},CND.atWarWith('JAP')));
+// 八月風暴:還沒和日本開戰時,廢除日蘇中立條約並宣戰
+function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||[]).filter(x=>!(x.a===N.tag&&x.b==='JAP'||x.a==='JAP'&&x.b===N.tag));log('蘇聯廢除日蘇中立條約,對日本宣戰。','big');declareWar(N.tag,'JAP',{force:true})}
+{const base=FOCUS2.SOV;FOCUS2.SOV=()=>base().concat(lateTree({y0:7,
+  entry:{id:'sl_front',n:'一切為了前線',branch:'pol',tier:'s',avail:CND.all(CND.focus('sov_patrie','偉大的衛國戰爭'),L_WAR('GER',365)),d:'「一切為了前線,一切為了勝利!」之後依戰況開放三條路線。',fx:[['pp',25]]},
+  shared:[
+    {id:'sl_kuib',n:'遷都古比雪夫',branch:'pol',tier:'m',d:'政府機關遷往古比雪夫,史達林留守莫斯科。',fx:[['spirit','sl_kuib']]},
+    {id:'sl_ranks',n:'恢復軍銜與肩章',branch:'mil',tier:'m',d:'恢復軍官的肩章與傳統。',fx:[['spirit','sl_ranks'],['ws',.05],['pp',-50]]},
+    {id:'sl_partisan',n:'游擊運動中央司令部',branch:'pol',tier:'m',avail:CND.focus('sov_partisan','游擊運動'),d:'統一指揮敵後的游擊隊。',fx:[['fn','被佔領的蘇聯領土抵抗 +20%',N=>FX.resist(N.tag,.2)]]},
+  ],
+  routes:[
+    {n:'寸土不讓',cond:SL_DANGER,items:[
+      {id:'sl_cityfort',n:'城市要塞',branch:'mil',tier:'m',d:'動員市民在城市周圍挖掘反坦克壕。',fx:[['lfort',['莫斯科','列寧格勒','史達林格勒'],2]]},
+      {id:'sl_evac2',n:'第二次工業東遷',branch:'ind',tier:'m',d:'再一次把前線附近的工廠拆遷到烏拉爾以東。',fx:[['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天',N=>sovRelocate(N)]]},
+      {id:'sl_mob',n:'全民動員',branch:'pol',tier:'m',d:'婦女與老人也投入生產與後勤。',fx:[['spirit','sl_mob']]},
+      {id:'sl_pvo',n:'國土防空軍',branch:'mil',line:'air',tier:'m',d:'成立獨立的國土防空軍。',fx:[['spirit','sl_pvo']]},
+      {id:'sl_tankograd',n:'坦克城',branch:'ind',line:'army',tier:'l',d:'車里雅賓斯克的拖拉機廠改產坦克。',fx:[['spirit','sl_tankograd']]},
+      {id:'sl_scorch',n:'焦土政策',branch:'pol',tier:'m',d:'撤退時不留給敵人任何東西。',fx:[['spirit','sl_scorch'],['stab',-.05]]},
+      {id:'sl_reserve',n:'預備方面軍',branch:'mil',line:'army',tier:'m',d:'在後方組建新的預備方面軍。',fx:[['ldiv','inf','預備方面軍','莫斯科']]},
+      {id:'sl_gko',n:'國防委員會',branch:'pol',tier:'s',d:'國防委員會集中黨、政、軍的一切權力。',fx:[['pp',100],['stab',.05]]},
+    ]},
+    {n:'消耗戰',cond:SL_LONG,items:[
+      {id:'sl_tankarmy',n:'坦克集團軍',branch:'mil',line:'army',tier:'l',avail:CND.focus('sov_mech','機械化軍團'),d:'坦克集中編成坦克集團軍。',fx:[['spirit','sl_tankarmy']]},
+      {id:'sl_vva',n:'空軍集團軍',branch:'mil',line:'air',tier:'m',d:'航空兵集中編成空軍集團軍。',fx:[['spirit','sl_vva']]},
+      {id:'sl_trucks',n:'租借卡車',branch:'ind',tier:'m',avail:CND.all(CND.focus('sov_persia','波斯走廊'),{f:N=>['ENG','USA'].some(t=>alive(t)&&allied(N.tag,t)),t:'和英國或美國同陣營'}),d:'經波斯走廊運來的美國卡車。',fx:[['spirit','sl_trucks']]},
+      {id:'sl_railtr',n:'鐵道兵',branch:'mil',line:'army',tier:'m',d:'鐵道兵跟著部隊前進修復鐵路。',fx:[['spirit','sl_railtr']]},
+      {id:'sl_okb',n:'特別設計局',branch:'ind',tier:'m',d:'內務部的特別設計局。',fx:[['spirit','sl_okb']]},
+      {id:'sl_art',n:'炮兵突破軍',branch:'mil',line:'army',tier:'m',d:'編成炮兵突破軍。',fx:[['spirit','sl_art']]},
+      {id:'sl_urban',n:'城市防禦戰術',branch:'mil',line:'army',tier:'m',d:'史達林格勒巷戰的經驗。',fx:[['spirit','sl_urban']]},
+      {id:'sl_gulag',n:'勞改營生產',branch:'ind',tier:'m',d:'古拉格的囚犯投入礦場與工廠。',fx:[['spirit','sl_gulag']]},
+    ]},
+    {n:'大反攻',cond:SL_GOOD,items:[
+      {id:'sl_uranus',n:'天王星行動',branch:'mil',line:'army',tier:'l',d:'從兩翼突破,合圍敵軍。',fx:[['spirit','sl_uranus']]},
+      {id:'sl_deep',n:'縱深梯次進攻',branch:'mil',line:'army',tier:'m',avail:CND.focus('sl_tankarmy','坦克集團軍'),d:'第二梯隊接替第一梯隊,攻勢不中斷。',fx:[['spirit','sl_deep']]},
+      {id:'sl_bagration',n:'巴格拉季昂行動',branch:'mil',line:'army',tier:'l',d:'夏季大攻勢。',fx:[['spirit','sl_bagration',180]]},
+      {id:'sl_guards',n:'近衛坦克軍',branch:'mil',line:'army',tier:'m',d:'戰功卓著的坦克軍授予「近衛」稱號。',fx:[['ldiv','arm','近衛坦克軍']]},
+      {id:'sl_winter',n:'冬季攻勢',branch:'mil',line:'army',tier:'m',d:'在冬季發動攻勢。',fx:[['spirit','sl_winter']]},
+      {id:'sl_repar',n:'戰爭賠償',branch:'pol',tier:'m',excl:['sl_liber'],d:'拆走佔領區的工廠與物資。',fx:[['spirit','sl_repar']]},
+      {id:'sl_liber',n:'解放者',branch:'pol',tier:'m',excl:['sl_repar'],hist:false,d:'以解放者的身分進入東歐。',fx:[['spirit','sl_liber']]},
+      {id:'sl_august',n:'八月風暴',branch:'mil',line:'army',tier:'l',avail:SL_AUG,d:'遠東方面軍進攻滿洲。',fx:[['fn','還沒和日本開戰時:廢除日蘇中立條約,對日本宣戰',N=>sovAugust(N)],['ldiv','mech','遠東方面軍','海參崴']]},
+      {id:'sl_marsh',n:'朱可夫與科涅夫',branch:'mil',line:'army',tier:'m',d:'大本營代表直接指揮方面軍群。',fx:[['spirit','sl_marsh']]},
+    ]},
+  ]}))}
