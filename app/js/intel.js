@@ -6,7 +6,17 @@ const OCC_SAME={SPA:'NSP',NSP:'SPA',FRA:'VIC',VIC:'FRA'};
 function resArr(){if(!S.resist||S.resist.length!==NL)S.resist=new Array(NL).fill(0);return S.resist}
 // 外國本土被佔領(含已併吞)的省份
 function occupiedForeign(i){const q=S.prov[i],core=P[i].tag;if(!NATION_DEF[core]||core===q.c)return false;if(allied(core,q.c))return false;const C=N_(q.c);if(C&&C.over===core)return false;if(colonial(core,i)&&!alive(core))return false;if(CHN_SET.has(core)&&CHN_SET.has(q.c))return false;if(core==='AUS'&&q.c==='GER')return false;if(OCC_SAME[core]===q.c)return false;return true}
-function occMult(i){if(i>=NL||!S.resist)return 1;if(!occupiedForeign(i))return 1;const C=N_(S.prov[i].c);const pol=OCC_POL[(C&&C.occPol)||'std'];return pol.out*(1+(C&&S.exp?mods(C).occOut||0:0))*(1-.7*(S.resist[i]||0))}
+// 只對某些地區有效的佔領政策(國家精神的 occA:{tags,out,res}):萊茵蘭、巴爾幹、以戰養戰
+function occArea(C,i,k){if(!C||!C.spirits)return 0;let v=0;for(const s of C.spirits){const D=SPIRITS[s.id];const A=D&&D.occA;if(A&&A.tags.includes(P[i].tag))v+=A[k]||0}return v}
+// 戰爭賠償:佔領的外國省份,每省拆走 1/3 工廠(捨去),一半在本國重建,被拆的省份抵抗 +0.3
+function occForeignFac(tag){let n=0;for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&occupiedForeign(i))n+=(S.prov[i].civ||0)+(S.prov[i].mil||0);return n}
+function warRepar(N){const R=resArr();let got={civ:0,mil:0},prov=0;
+  for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||!occupiedForeign(i))continue;let hit=0;
+    for(const k of['civ','mil']){const x=Math.floor((q[k]||0)/3);if(x>0){q[k]-=x;got[k]+=x;hit=1}}if(hit){prov++;R[i]=Math.min(1,R[i]+.3)}}
+  const home=[];for(let i=0;i<NL;i++)if(P[i].tag===N.tag&&S.prov[i].c===N.tag)home.push(i);home.sort((a,b)=>(S.prov[b].civ+S.prov[b].mil)-(S.prov[a].civ+S.prov[a].mil));
+  let j=0;const put={civ:Math.floor(got.civ/2),mil:Math.floor(got.mil/2)};for(const k of['civ','mil'])for(let n=0;n<put[k]&&home.length;n++){S.prov[home[j%home.length]][k]++;j++}
+  if(typeof refreshAll==='function')refreshAll();return{prov,got,put}}
+function occMult(i){if(i>=NL||!S.resist)return 1;if(!occupiedForeign(i))return 1;const C=N_(S.prov[i].c);const pol=OCC_POL[(C&&C.occPol)||'std'];return pol.out*(1+(C&&S.exp?mods(C).occOut||0:0)+(C&&S.exp?occArea(C,i,'out'):0))*(1-.7*(S.resist[i]||0))}
 function garrisonAt(tag,i){let g=0;for(const u of (S.at[i]||[]))if(u.tag===tag&&!u.sea)g+=u.str;return g}
 function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
@@ -16,7 +26,7 @@ function occTick(){const R=resArr();const up={};
     /* 佔領時間:前 6 個月 ×0.5,之後逐漸增強,滿 18 個月 ×2 */const mo=q.capD==null?10:(S.day-q.capD)/30;const tm=mo<6?.5:Math.min(2,.5+(mo-6)/12*1.5);
     /* 佔領國在輸:失去的勝利點比例 ×2,上限 ×2 */const lose=1+2*Math.min(.5,Math.max(0,(C.vpLost||0)/Math.max(1,C.vpOwn||1)));
     /* 和會劃走或託管的地:有條約與行政機關,比軍事佔領穩定 */const trt=(q.adm||q.trt)?.6:1;
-    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front*tm*lose*trt/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1)*(S.exp?soeMul(core,q.c):1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
+    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front*tm*lose*trt/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0)+occArea(N_(q.c),i,'res'))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1)*(S.exp?soeMul(core,q.c):1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
     if(R[i]>.6)for(const u of (S.at[i]||[]))if(u.tag===q.c&&!u.sea&&u.str>.7)u.str=Math.max(.7,u.str-.001*(R[i]-.5)*10);/* 襲擊駐軍:最多每 5 天 −0.5%,兵力最低到七成 */
     if(R[i]>.85&&g<.5&&!alive(core))(up[core]=up[core]||[]).push(i)}
   for(const N of Object.values(S.nations))if(N.alive&&N.occPol==='hard'&&S.day%30===0&&S.prov.some((q,i)=>i<NL&&q.c===N.tag&&occupiedForeign(i)))N.stab=Math.max(0,(N.stab||0)-.05);

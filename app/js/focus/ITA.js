@@ -156,7 +156,7 @@ Object.assign(SPIRITS,{
   il_folgore:{n:'福爾戈雷傘兵',d:'精銳的傘兵部隊。',m:{paraOrg:1}},
   il_c202:{n:'馬基 C.202',d:'性能優秀的新戰鬥機,主要在馬爾他與北非上空作戰。',m:{medAir:.15}},
   il_medair:{n:'地中海航空軍',d:'魚雷轟炸機集中攻擊英國船團。',m:{medTorp:.15}},
-  il_balkan:{n:'巴爾幹佔領行政',d:'在巴爾幹的佔領區徵收物資。',m:{occOut:.15,occRes:.2}},
+  il_balkan:{n:'巴爾幹佔領行政',d:'在巴爾幹的佔領區徵收物資。',m:{},occA:{tags:['YUG','GRE','ALB'],out:.25,res:.2},txt:'佔領的南斯拉夫、希臘、阿爾巴尼亞省份:產出 +25%,抵抗 +20%'},
   il_suez:{n:'封鎖蘇伊士',d:'切斷英國經蘇伊士運河的航線。',m:{ecoWar:.2}},
   il_women:{n:'婦女與青年勞動',d:'婦女與青年進入工廠。',m:{milOut:.05,stab:-.03}},
   il_escort:{n:'護航驅逐艦',d:'更多驅逐艦投入護航。',m:{convoy:-.1}},

@@ -162,7 +162,7 @@ Object.assign(SPIRITS,{
   sl_deep:{n:'縱深梯次進攻',d:'第二梯隊接替第一梯隊,攻勢不中斷。',m:{org:.1}},
   sl_bagration:{n:'巴格拉季昂行動',d:'夏季大攻勢,配合欺敵作戰,一舉擊潰敵軍的中央集團。',m:{atkSummer:.2}},
   sl_winter:{n:'冬季攻勢',d:'紅軍善於在冬季發動攻勢。',m:{winter:.5}},
-  sl_repar:{n:'戰爭賠償',d:'拆走佔領區的工廠與物資,當作戰爭賠償。',m:{occOut:.25,occRes:.5}},
+  sl_repar:{n:'戰爭賠償',d:'拆走佔領區的工廠與物資,當作戰爭賠償。',m:{},txt:'(一次性效果,國策完成時已執行)'},
   sl_liber:{n:'解放者',d:'以解放者的身分進入東歐,爭取當地人民的支持。',m:{occRes:-.3,occOut:-.15}},
   sl_marsh:{n:'朱可夫與科涅夫',d:'大本營代表統籌方面軍群;史達林刻意讓兩位元帥競爭,誰先打進柏林。',m:{gMarAtk:.1,gCapAtk:.1}},
 });
@@ -207,7 +207,7 @@ function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||
       {id:'sl_bagration',n:'巴格拉季昂行動',branch:'mil',line:'army',tier:'l',d:'夏季大攻勢。',fx:[['spirit','sl_bagration']]},
       {id:'sl_guards',n:'近衛坦克軍',branch:'mil',line:'army',tier:'m',d:'戰功卓著的坦克軍授予「近衛」稱號。',fx:[['ldiv','arm','近衛坦克軍']]},
       {id:'sl_winter',n:'冬季攻勢',branch:'mil',line:'army',tier:'m',d:'在冬季發動攻勢。',fx:[['spirit','sl_winter']]},
-      {id:'sl_repar',n:'戰爭賠償',branch:'pol',tier:'m',excl:['sl_liber'],d:'拆走佔領區的工廠與物資。',fx:[['spirit','sl_repar']]},
+      {id:'sl_repar',n:'戰爭賠償',branch:'pol',tier:'m',excl:['sl_liber'],avail:{f:N=>occForeignFac(N.tag)>=10,t:'佔領的外國省份共有 10 座以上工廠',v:N=>`${occForeignFac(N.tag)} 座`},d:'拆走佔領區的工廠,整廠運回蘇聯。',fx:[['fn','佔領的外國省份每省拆走 1/3 工廠(捨去),其中一半在蘇聯本土重建;被拆的省份抵抗 +30%',N=>{const r=warRepar(N);if(N.tag===S.player)log(`戰爭賠償:從 ${r.prov} 個佔領省份拆走民用工廠 ${r.got.civ}、軍用工廠 ${r.got.mil} 座,在本土重建民用 ${r.put.civ}、軍用 ${r.put.mil} 座。`,'good')}],['spirit','sl_repar']]},
       {id:'sl_liber',n:'解放者',branch:'pol',tier:'m',excl:['sl_repar'],hist:false,d:'以解放者的身分進入東歐。',fx:[['spirit','sl_liber']]},
       {id:'sl_august',n:'八月風暴',branch:'mil',line:'army',tier:'l',avail:SL_AUG,d:'遠東方面軍進攻滿洲。',fx:[['fn','還沒和日本開戰時:廢除日蘇中立條約,對日本宣戰',N=>sovAugust(N)],['ldiv','mech','遠東方面軍','海參崴']]},
       {id:'sl_marsh',n:'朱可夫與科涅夫',branch:'mil',line:'army',tier:'m',d:'大本營代表直接指揮方面軍群。',fx:[['spirit','sl_marsh']]},

@@ -216,7 +216,7 @@ EXP_EVENTS.push(
 Object.assign(SPIRITS,{
   jl_escort:{n:'海上護衛總司令部',d:'統一指揮商船護航。',m:{raidDef:.25}},
   jl_gakuto:{n:'學徒出陣',d:'大學生停止緩召,投入戰場。',m:{mpm:.1,res:-.1}},
-  jl_selfsup:{n:'以戰養戰',d:'就地徵收佔領區的物資。',m:{occOut:.2,occRes:.3}},
+  jl_selfsup:{n:'以戰養戰',d:'就地徵收佔領區的物資,部隊在當地取得補給。',m:{supStepChi:2},occA:{tags:['CHI','GXC','SHX','YUN','XSM','SIK','TIB','PRC','CCP','MEN'],out:.3,res:.3},txt:'佔領的中國省份:產出 +30%,抵抗 +30%;在中國境內的部隊補給距離少算 2 格'},
   jl_chq:{n:'重慶轟炸',d:'轟炸中國的臨時首都。',m:{bomb:.2}},
   jl_block:{n:'封鎖中國沿海',d:'封鎖中國的港口與海上補給線。',m:{ecoWar:.2}},
   jl_ichigo:{n:'一號作戰',d:'打通從華北到法屬印度支那的大陸交通線。',m:{atkChina:.15}},
