@@ -44,7 +44,7 @@ function fxRun(N,fx){for(const[k,...a]of fx){const E=EFX[k];if(!E)continue;try{E
 const FOCUS2C={};
 function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
   const L=src().map(f=>{const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
-    const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line};
+    const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null};
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(f.hist===false)o.alt=1;

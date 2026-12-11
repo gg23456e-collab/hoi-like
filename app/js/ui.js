@@ -1554,7 +1554,7 @@ function p2AdvPane(N){const D=PEOPLE2[N.tag];const st=p2St(N);
 function p2FocusCard(N,f,fd,st){const o={tag:'',html:'',tip:''};if(!p2On(N))return o;
   if(st==='doing'&&N.focus.lockD){o.tag=`${fd} 天(天數已鎖定)`;o.tip='國策開始時天數就鎖定,中途換顧問不影響。'}
   else if(st!=='done'){const pm=p2FocusMod(N,f);const ln=focusOpt(f).line;const LN={army:'陸軍',navy:'海軍',air:'空軍',fort:'江防與要塞'};
-    const mt=ln&&N.mainForce&&ln!==N.mainForce?`軍事主力不是${LN[ln]||ln}(目前是${LN[N.mainForce]||N.mainForce}):基本天數 ×1.5`:'';
+    const th=focusOpt(f).theater,THN={eu:'歐洲',pac:'太平洋'};const mt=ln&&N.mainForce&&ln!==N.mainForce?`軍事主力不是${LN[ln]||ln}(目前是${LN[N.mainForce]||N.mainForce}):基本天數 ×1.5`:th&&N.theaterPri&&th!==N.theaterPri?`已選擇${THN[N.theaterPri]}優先,這是${THN[th]}戰區的國策:基本天數 ×1.5`:'';
     if(pm.src.length){const base=focusDays(f,N,true);o.tag=`<s class="mut">${base}</s> → ${fd} 天`;
     o.tip=(mt?mt+'\n':'')+'天數增減(相加,最多 −50%):'+pm.src.map(([n,v])=>`${n} ${v>0?'+':''}${Math.round(v*100)}%`).join(';')}
     else if(mt){o.tag=`${fd} 天(×1.5)`;o.tip=mt}}

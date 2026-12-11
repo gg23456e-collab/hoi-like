@@ -13,6 +13,13 @@ Object.assign(SPIRITS,{
   usa_miracle:{n:'生產奇蹟',d:'標準化與大量生產讓美國的工廠越做越快。',m:{effGrow:1}},
   usa_liberty:{n:'自由輪',d:'以標準化設計大量建造的運輸船,損失得起也補得快。',m:{convoy:-.3}},
   usa_marine:{n:'兩棲作戰',d:'海軍陸戰隊發展出成熟的兩棲登陸戰術。',m:{invAtk:.15}},
+  usa_fdr:{n:'羅斯福的廣播',d:'羅斯福擅長透過廣播直接對民眾說話。',m:{},txt:'決議「爐邊談話」冷卻 −30%(90 天 → 63 天)'},
+  usa_osrd:{n:'軍事科研動員',d:'科學家投入雷達、近炸引信等軍事研究。',m:{res_ind:.1}},
+  usa_louis:{n:'路易斯安那演習',d:'數十萬人的大規模演習,暴露並修正了訓練的問題。',m:{trainSpd:.15}},
+  usa_trucks:{n:'卡車大軍',d:'大量卡車讓補給線可以拉得更長。',m:{supStep:1}},
+  usa_para:{n:'空降戰術',d:'空降部隊的集結與降落更有效率。',m:{paraOrg:1}},
+  usa_daylight:{n:'日間精準轟炸',d:'重轟炸機白天精準轟炸工業目標;轟炸機都拿去打戰略目標,近接支援變弱。',m:{bomb:.15,cas:-.1}},
+  usa_escort:{n:'長程護航',d:'野馬戰鬥機護航轟炸機深入敵境,轟炸機不必再全數投入戰略目標。',m:{bomb:.15}},
   usa_sherman:{n:'量產優先',d:'可靠、容易量產的中型戰車,但單車性能不是最強。',m:{armCost:-.15,armAD:-.05}},
 });
 START_SPIRITS.USA=['usa_iso','usa_dep','usa_unmob'];
@@ -38,7 +45,7 @@ function usaLLTargets(N){return Object.values(S.nations).filter(X=>X.alive&&X.ta
 // ---------- 國策 ----------
 FOCUS2.USA=()=>[
   // 政治
-  {id:'u_fdr',n:'羅斯福連任',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'1936 年大選,羅斯福以壓倒性勝利連任。',fx:[['stab',.05],['pp',50]]},
+  {id:'u_fdr',n:'羅斯福連任',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'1936 年大選,羅斯福以壓倒性勝利連任。',fx:[['stab',.05],['pp',50],['spirit','usa_fdr']]},
   {id:'u_neutral',n:'中立法',branch:'pol',tier:'s',x:1,y:1,req:['u_fdr'],ai:4,d:'禁止向交戰國出售武器,避免捲入戰爭。國內很支持,但之後要先走出中立,才能援助任何國家。',fx:[['spirit','usa_neutral']]},
   {id:'u_quar',n:'防疫隔離演說',branch:'pol',tier:'s',x:1,y:2,req:['u_neutral'],avail:CND.any(U_YEAR(1937),U_CHIWAR),ai:8,d:'羅斯福呼籲把侵略國「隔離」起來。說服民意是一段過程:之後可以用「爐邊談話」一點一點改變孤立主義。',fx:[['ws',.05],['decision','u_fireside','解鎖決議「爐邊談話」:政治點數 30、冷卻 90 天;每次「孤立主義」減弱 20%(5 次後消失)、戰爭支持 +2%']]},
   {id:'u_draft',n:'義務兵役法',branch:'pol',tier:'m',x:0,y:3,req:['u_quar'],avail:U_EUWAR,ai:13,d:'美國史上第一次和平時期徵兵。',fx:[['mp',300],['ws',.05],['unspirit','usa_unmob']]},
@@ -62,7 +69,7 @@ FOCUS2.USA=()=>[
   {id:'u_deal',n:'新政',branch:'ind',tier:'l',x:7,y:0,ai:3,d:'以公共工程與社會安全制度復甦經濟。',fx:[['build','civ',3],['spiritLv','usa_dep',-.5]]},
   {id:'u_tva',n:'田納西河谷管理局',branch:'ind',tier:'m',x:7,y:1,req:['u_deal'],ai:7,d:'興建水壩與電力網。',fx:[['build','civ',2]]},
   {id:'u_arsenal',n:'民主兵工廠',branch:'ind',tier:'l',x:7,y:2,req:['u_tva'],avail:U_EUWAR,ai:14,d:'把民用工業轉為軍需生產:現有的工廠改產軍火,而不是憑空多出新工廠。',fx:[['fn','轉產:4 座民用工廠改成軍工廠',N=>usaConvert(N,4)],['build','mil',2],['unspirit','usa_dep']]},
-  {id:'u_osrd',n:'科學研究發展局',branch:'ind',tier:'s',x:6,y:3,req:['u_arsenal'],avail:U_YEAR(1941),ai:19,d:'統籌全國的軍事科研。',fx:[['slot']]},
+  {id:'u_osrd',n:'科學研究發展局',branch:'ind',tier:'s',x:6,y:3,req:['u_arsenal'],avail:U_YEAR(1941),ai:19,d:'統籌全國的軍事科研:雷達、近炸引信等。',fx:[['slot'],['spirit','usa_osrd']]},
   {id:'u_wpb',n:'戰時生產局',branch:'ind',tier:'l',x:8,y:3,req:['u_arsenal'],avail:CND.warMajor(),ai:22,d:'統一調度全國的戰時生產。美國的優勢是越做越快。',fx:[['spirit','usa_miracle'],['stab',.05]]},
   {id:'u_liberty',n:'自由輪',branch:'ind',tier:'m',x:8,y:4,req:['u_wpb'],ai:24,d:'以標準化設計大量建造運輸船。',fx:[['build','dock',3],['tech','convoy'],['spirit','usa_liberty']]},
   {id:'u_rubber',n:'合成橡膠計畫',branch:'ind',tier:'m',x:7,y:4,req:['u_wpb'],avail:CND.atWarWith('JAP'),ai:25,d:'東南亞的橡膠斷絕後,改用合成橡膠。',fx:[['spirit','usa_rubber']]},
@@ -74,19 +81,19 @@ FOCUS2.USA=()=>[
   {id:'u_twoocean',n:'兩洋海軍法',branch:'mil',line:'navy',tier:'l',x:11,y:2,req:['u_vinson'],avail:U_FRAOUT,ai:15,d:'法國淪陷後,國會通過史上最大的造艦案。',fx:[['build','dock',3],['ships',{cv:1}]]},
   {id:'u_essex',n:'艾塞克斯級航艦',branch:'mil',line:'navy',tier:'m',x:11,y:3,req:['u_twoocean'],ai:17,d:'大量建造新一代艦隊航艦。',fx:[['tech','cv2'],['rboost','nav',.5]]},
   {id:'u_marine',n:'海軍陸戰隊',branch:'mil',line:'navy',tier:'m',x:10,y:2,req:['u_vinson'],ai:11,d:'發展兩棲登陸作戰。',fx:[['tech','lnd1'],['spirit','usa_marine']]},
-  {id:'u_armyx',n:'陸軍擴編',branch:'mil',line:'army',tier:'m',x:13,y:1,reqAny:U_MAINS,ai:26,d:'擴大陸軍的規模。',fx:[['div',4]]},
-  {id:'u_motor',n:'全摩托化陸軍',branch:'mil',line:'army',tier:'m',x:13,y:2,req:['u_armyx'],ai:27,d:'以卡車取代騾馬。',fx:[['tech','mot1'],['stock','mot',300]]},
+  {id:'u_armyx',n:'陸軍擴編',branch:'mil',line:'army',tier:'m',x:13,y:1,reqAny:U_MAINS,ai:26,d:'擴大陸軍的規模,並在路易斯安那舉行大規模演習。',fx:[['div',4],['spirit','usa_louis']]},
+  {id:'u_motor',n:'全摩托化陸軍',branch:'mil',line:'army',tier:'m',x:13,y:2,req:['u_armyx'],ai:27,d:'以卡車取代騾馬。',fx:[['tech','mot1'],['stock','mot',300],['spirit','usa_trucks']]},
   {id:'u_sherman',n:'雪曼戰車',branch:'mil',line:'army',tier:'m',x:13,y:3,req:['u_motor'],ai:28,d:'可靠、容易量產的中型戰車:數量取勝,單車不是最強。',fx:[['tech','arm2'],['spirit','usa_sherman']]},
-  {id:'u_airborne',n:'空降師',branch:'mil',line:'army',tier:'m',x:13,y:4,req:['u_sherman'],ai:31,d:'組建空降部隊。',fx:[['tech','para1'],['stock','trp',100]]},
+  {id:'u_airborne',n:'空降師',branch:'mil',line:'army',tier:'m',x:13,y:4,req:['u_sherman'],ai:31,d:'組建空降部隊。',fx:[['tech','para1'],['stock','trp',100],['spirit','usa_para']]},
   {id:'u_aac',n:'陸軍航空隊',branch:'mil',line:'air',tier:'m',x:15,y:1,reqAny:U_MAINS,ai:29,d:'擴編陸軍航空隊。',fx:[['stock','ftr',200],['stock','bmb',80]]},
-  {id:'u_b17',n:'空中堡壘',branch:'mil',line:'air',tier:'m',x:15,y:2,req:['u_aac'],ai:30,d:'四引擎的重型轟炸機。',fx:[['tech','bmb2'],['tech','sb1']]},
-  {id:'u_p51',n:'野馬戰鬥機',branch:'mil',line:'air',tier:'m',x:15,y:3,req:['u_b17'],avail:U_YEAR(1942),ai:32,d:'航程足以護航轟炸機深入德國。',fx:[['tech','ftr2b'],['stock','ftr',200]]},
+  {id:'u_b17',n:'空中堡壘',branch:'mil',line:'air',tier:'m',x:15,y:2,req:['u_aac'],ai:30,d:'四引擎的重型轟炸機。',fx:[['tech','bmb2'],['tech','sb1'],['spirit','usa_daylight']]},
+  {id:'u_p51',n:'野馬戰鬥機',branch:'mil',line:'air',tier:'m',x:15,y:3,req:['u_b17'],avail:U_YEAR(1942),ai:32,d:'航程足以護航轟炸機深入德國。',fx:[['tech','ftr2b'],['stock','ftr',200],['unspirit','usa_daylight'],['spirit','usa_escort']]},
 ];
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
   u_bonds:{n:'戰爭債券',d:'向民眾發行戰爭債券。',cat:'war',cost:40,cd:180,fx:[['ws',.03],['stab',.03]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)},
-  u_fireside:{n:'爐邊談話',d:'羅斯福透過廣播向全國說明國際局勢。每次「孤立主義」減弱 20%(5 次後消失),戰爭支持 +2%。',cat:'pol',cost:30,cd:90,
+  u_fireside:{n:'爐邊談話',d:'羅斯福透過廣播向全國說明國際局勢。每次「孤立主義」減弱 20%(5 次後消失),戰爭支持 +2%。',cat:'pol',cost:30,cd:90,cdN:N=>hasSpirit(N,'usa_fdr')?63:90,
     vis:CND.spirit('usa_iso'),avail:CND.spirit('usa_iso'),
     fx:[['fn','「孤立主義」減弱 20%',N=>{const s=(N.spirits||[]).find(x=>x.id==='usa_iso');if(s){setSpiritLv(N,'usa_iso',+((s.lv==null?1:s.lv)-.2).toFixed(2));if(N.tag===S.player)log(hasSpirit(N,'usa_iso')?'爐邊談話:孤立主義的聲浪減弱了。':'爐邊談話:孤立主義已經不再左右國會。','good')}}],['ws',.02]],
     // 電腦照歷史節奏:法國淪陷或德英交戰半年後才開始說服民意
@@ -126,3 +133,60 @@ EXP_EVENTS.push(
   {id:'usa_ll_sov',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'SOV',4,'租借法案')}},
   {id:'usa_ll_fra',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'FRA',4,'租借法案')}},
 );
+
+// ================= 中後期國策(設計稿:docs/美國中後期國策大綱.md) =================
+Object.assign(SPIRITS,{
+  ul_women:{n:'婦女投入生產',d:'「鉚釘女工蘿西」:數百萬婦女進入工廠。',m:{milOut:.05,mpm:.05,consumer:.05}},
+  ul_lend:{n:'租借擴大',d:'租借物資大量運往盟國,國內的軍需生產要讓出一部分。',m:{lendGive:.25,milOut:-.05}},
+  ul_oss:{n:'戰略情報局',d:'多諾萬的戰略情報局支援被佔領地區的抵抗運動。',m:{soe:.25}},
+  ul_8af:{n:'第八航空軍',d:'從英國起飛,日間轟炸德國的工業。',m:{bomb:.2}},
+  ul_90div:{n:'九十師計畫',d:'陸軍只維持 90 個師,把人力留給工廠。',m:{milOut:.1,mpm:-.1}},
+  ul_bigarmy:{n:'大陸軍',d:'把陸軍擴充到 200 個師以上,工廠的人手變少。',m:{mpm:.15,milOut:-.05}},
+  ul_winter:{n:'冬季裝備與後勤',d:'冬季服裝與後勤體系到位。',m:{winter:.5}},
+  ul_3army:{n:'第三軍團',d:'巴頓的裝甲部隊高速突破。',m:{armAtk:.1,armCost:.05}},
+  ul_p47:{n:'P-47 戰鬥轟炸機',d:'雷霆式戰鬥轟炸機直接支援地面部隊。',m:{cas:.2}},
+  ul_shaef:{n:'盟軍遠征軍最高司令部',d:'艾森豪統一指揮英美聯軍。',m:{genBonus:.05}},
+  ul_owi:{n:'戰時新聞局',d:'統一戰時宣傳,鞏固國內民心。',m:{ws:.1,stab:.05}},
+  ul_tf58:{n:'快速航艦特遣艦隊',d:'艾塞克斯級航艦組成的快速特遣艦隊。',m:{navb:.2}},
+  ul_hop:{n:'跳島戰術',d:'繞過堅固據點,奪取關鍵島嶼。',m:{invAtk:.1}},
+  ul_sub:{n:'無限制潛艇戰',d:'潛艇攻擊所有敵國商船。',m:{raidMul:.5}},
+  ul_seabee:{n:'海蜂工兵營',d:'海軍工兵營快速修建機場、港口與道路。',m:{cons:.1,hubFast:.5}},
+  ul_b29:{n:'B-29 超級堡壘',d:'航程更遠、載彈更多的重轟炸機。',m:{bomb:.2}},
+});
+// 戰區優先:先完成的那一個為準,另一個戰區的國策天數 ×1.5
+function usaTheater(N,t){if(!N.theaterPri)N.theaterPri=t}
+const UL_GER=CND.atWarWith('GER'),UL_JAP=CND.atWarWith('JAP');
+{const base=FOCUS2.USA;FOCUS2.USA=()=>base().concat(lateTree({y0:10,
+  entry:{id:'ul_victory',n:'勝利計畫',branch:'pol',tier:'s',avail:CND.any(CND.warMajor(365),L_YEAR(1942)),d:'陸軍計畫處估算打贏戰爭需要的兵力與物資。之後依交戰對象開放兩條路線。',fx:[['pp',25]]},
+  shared:[
+    {id:'ul_women',n:'婦女投入生產',branch:'ind',tier:'m',avail:CND.warMajor(),d:'「我們做得到!」',fx:[['spirit','ul_women']]},
+    {id:'ul_lend',n:'租借擴大',branch:'dip',tier:'m',avail:CND.focus('u_lend','租借法案'),d:'擴大租借法案的規模。',fx:[['spirit','ul_lend']]},
+    {id:'ul_oss',n:'戰略情報局',branch:'dip',tier:'m',avail:CND.any(UL_GER,UL_JAP),d:'成立戰略情報局(OSS)。',fx:[['spirit','ul_oss']]},
+  ],
+  routes:[
+    {n:'歐洲優先',cond:UL_GER,theater:'eu',items:[
+      {id:'ul_eu',n:'歐洲優先',branch:'dip',tier:'s',d:'先打敗德國。之後太平洋優先路線的國策天數 ×1.5(太平洋優先先完成則不生效)。',
+        fx:[['fn','英國、蘇聯各得到 2 座軍工廠的援助(和德國交戰中才給;美國軍工廠各 −1)',N=>{for(const t of['ENG','SOV'])if(alive(t)&&atWar(t,'GER'))FX.lend(N,t,2,'歐洲優先')}],
+          ['fn','之後太平洋優先路線的國策天數 ×1.5(已選太平洋優先則不變)',N=>usaTheater(N,'eu')]]},
+      {id:'ul_8af',n:'第八航空軍',branch:'mil',line:'air',tier:'l',avail:CND.focus('u_b17','空中堡壘'),d:'第八航空軍進駐英國。',fx:[['spirit','ul_8af']]},
+      {id:'ul_90div',n:'九十師計畫',branch:'pol',tier:'m',excl:['ul_bigarmy'],d:'陸軍只維持 90 個師,人力留給工廠。',fx:[['spirit','ul_90div']]},
+      {id:'ul_bigarmy',n:'大陸軍',branch:'pol',tier:'m',excl:['ul_90div'],hist:false,d:'把陸軍擴充到 200 個師以上。',fx:[['spirit','ul_bigarmy']]},
+      {id:'ul_winter',n:'冬季裝備與後勤',branch:'mil',line:'army',tier:'m',d:'準備歐洲的冬季作戰。',fx:[['spirit','ul_winter']]},
+      {id:'ul_3army',n:'第三軍團',branch:'mil',line:'army',tier:'m',d:'巴頓指揮第三軍團。',fx:[['spirit','ul_3army']]},
+      {id:'ul_p47',n:'P-47 戰鬥轟炸機',branch:'mil',line:'air',tier:'m',d:'雷霆式戰鬥轟炸機量產。',fx:[['spirit','ul_p47']]},
+      {id:'ul_shaef',n:'盟軍遠征軍最高司令部',branch:'mil',line:'army',tier:'m',avail:{f:N=>alive('ENG')&&allied(N.tag,'ENG'),t:'英國是盟友'},d:'艾森豪出任盟軍最高統帥。',fx:[['spirit','ul_shaef']]},
+      {id:'ul_owi',n:'戰時新聞局',branch:'pol',tier:'m',d:'成立戰時新聞局。',fx:[['spirit','ul_owi']]},
+    ]},
+    {n:'太平洋優先',cond:UL_JAP,theater:'pac',items:[
+      {id:'ul_pac',n:'太平洋優先',branch:'dip',tier:'s',d:'先打敗日本。之後歐洲優先路線的國策天數 ×1.5(歐洲優先先完成則不生效)。',
+        fx:[['fn','中國得到 2 座軍工廠的援助(和日本交戰中才給;美國軍工廠 −1)',N=>{if(alive('CHI')&&atWar('CHI','JAP'))FX.lend(N,'CHI',2,'太平洋優先')}],
+          ['fn','之後歐洲優先路線的國策天數 ×1.5(已選歐洲優先則不變)',N=>usaTheater(N,'pac')]]},
+      {id:'ul_tf58',n:'快速航艦特遣艦隊',branch:'mil',line:'navy',tier:'l',avail:CND.focus('u_essex','艾塞克斯級航艦'),d:'快速航艦組成特遣艦隊。',fx:[['spirit','ul_tf58']]},
+      {id:'ul_hop',n:'跳島戰術',branch:'mil',line:'navy',tier:'l',d:'繞過堅固據點,奪取關鍵島嶼。',fx:[['spirit','ul_hop']]},
+      {id:'ul_sub',n:'無限制潛艇戰',branch:'mil',line:'navy',tier:'m',d:'潛艇攻擊所有敵國商船。潛艇要夠多才有效。',fx:[['spirit','ul_sub']]},
+      {id:'ul_seabee',n:'海蜂工兵營',branch:'ind',tier:'m',d:'組建海軍工兵營。',fx:[['spirit','ul_seabee']]},
+      {id:'ul_b29',n:'B-29 超級堡壘',branch:'mil',line:'air',tier:'l',avail:CND.focus('u_b17','空中堡壘'),d:'B-29 量產。',fx:[['spirit','ul_b29']]},
+      {id:'ul_usmc',n:'海軍陸戰隊擴編',branch:'mil',line:'navy',tier:'m',d:'海軍陸戰隊擴編成多個師。',fx:[['ldiv','inf','海軍陸戰隊']]},
+      {id:'ul_hump',n:'駝峰航線',branch:'dip',tier:'m',avail:U_CHIWAR,d:'從印度飛越喜馬拉雅山運補中國。',fx:[['fn','中國得到 3 座軍工廠的援助(美國軍工廠 −1)',N=>{if(alive('CHI'))FX.lend(N,'CHI',3,'駝峰航線')}]]},
+    ]},
+  ]}))}
