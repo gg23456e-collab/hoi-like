@@ -209,7 +209,7 @@ function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨
       {id:'il_gustav',n:'古斯塔夫與哥德防線',branch:'mil',line:'army',tier:'l',d:'沿半島構築一道道防線。',fx:[['spirit','il_gustav']]},
       {id:'il_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'加強軍港與沿岸的防空,保護停在本國沿岸的艦隊。',fx:[['spirit','il_homeair']]},
       {id:'il_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'在本土編成預備部隊。',fx:[['ldiv','inf','本土預備軍','羅馬']]},
-      {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},
       {id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'法西斯大議會表決罷黜墨索里尼。',
         fx:[['fn','表決一定通過:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;因為停戰後義大利可以倒戈,電腦控制的英美會接受(被拒絕時義大利獲得精神「沒有退路」,戰爭支持 +5%,一年)。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},

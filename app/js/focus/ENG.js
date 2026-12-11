@@ -44,7 +44,7 @@ FOCUS2.ENG=()=>[
   {id:'e_ansov',n:'英蘇協定',branch:'pol',tier:'s',x:2,y:4,req:['e_cabinet'],avail:E_SOVGER,ai:13,d:'德國進攻蘇聯後,英蘇共同對抗德國。',
     fx:[['ws',.05],['fn','蘇聯獲得 2 座軍工廠的英國援助(英國軍工廠 −1)',N=>FX.lend(N,'SOV',2)]]},
   {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,d:'拉攏蘇聯,組成對抗德國的聯盟。',
-    fx:[['ws',.05],['fn','發出事件邀請蘇聯加入同盟國(蘇聯可以拒絕;回覆後會跳出通知)。拒絕時解鎖決議「再次邀請蘇聯」(到「決議」分頁使用)',N=>engGrandAsk(N)]]},
+    fx:[['ws',.05],['fn','發出事件邀請蘇聯加入同盟國(蘇聯可以拒絕;回覆後會跳出通知)。拒絕時解鎖決議「再次邀請蘇聯」(到總覽的「決議」區塊使用)',N=>engGrandAsk(N)]]},
   // 工業
   {id:'e_shadow',n:'影子工廠',branch:'ind',tier:'m',x:5,y:0,ai:2,d:'在平時建立可轉為軍用的影子工廠。',fx:[['build','mil',2]]},
   {id:'e_ind',n:'帝國工業',branch:'ind',tier:'m',x:5,y:1,req:['e_shadow'],ai:4,d:'整合本土與帝國的工業。',fx:[['fn','民用工廠 +2,蓋在離倫敦 1500 公里以外的英國領土(避開德國轟炸;加拿大、印度、澳洲是獨立國家,不在此列)',N=>buildAway(N,'civ',2,1500)]]},
@@ -153,7 +153,7 @@ function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];fo
   routes:[
     {n:'孤軍奮戰',cond:EL_ALONE,items:[
       {id:'el_coast',n:'海岸防衛',branch:'mil',tier:'m',d:'在英格蘭南部的海灘構築防線。',fx:[['fn','離倫敦最近的 5 個本國沿海省份各排 1 級要塞工程(建造速度 +100%)',N=>focusFortsAt(N,engCoast(N),1,'海岸防衛')]]},
-      {id:'el_hg',n:'國民軍',branch:'pol',tier:'s',d:'組織地方志願軍,防備德軍登陸。',fx:[['decision','el_hg','解鎖決議「動員國民軍」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力']]},
+      {id:'el_hg',n:'國民軍',branch:'pol',tier:'s',d:'組織地方志願軍,防備德軍登陸。',fx:[['decision','el_hg','解鎖決議「動員國民軍」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力']]},
       {id:'el_ftr',n:'戰鬥機優先',branch:'mil',line:'air',tier:'m',avail:CND.focus('e_fighter','戰鬥機司令部'),d:'所有飛機工廠優先生產颶風式與噴火式。',fx:[['spirit','el_ftr',180]]},
       {id:'el_map',n:'飛機生產部',branch:'ind',tier:'s',d:'成立飛機生產部,由比佛布魯克勳爵主持。',fx:[['spirit','el_map',365]]},
       {id:'el_hold',n:'死守本土',branch:'pol',tier:'m',excl:['el_carry'],d:'「我們將在海灘上作戰。」',fx:[['spirit','el_hold']]},
@@ -168,7 +168,7 @@ function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];fo
       {id:'el_vlr',n:'超遠程巡邏機',branch:'mil',line:'navy',tier:'m',avail:CND.focus('e_asw','反潛戰'),d:'從轟炸機司令部調撥長程巡邏機獵殺潛艇。',fx:[['spirit','el_vlr']]},
       {id:'el_mew',n:'經濟戰部',branch:'dip',tier:'m',d:'封鎖與搶購,讓敵國買不到戰略物資。',fx:[['spirit','el_mew']]},
       {id:'el_desert',n:'沙漠空軍',branch:'mil',line:'air',tier:'m',avail:CND.all(CND.controls('開羅'),CND.any(CND.atWarWith('ITA'),CND.atWarWith('GER'))),d:'戰術空軍與第八軍團密切協同。',fx:[['spirit','el_desert']]},
-      {id:'el_mideast',n:'中東司令部',branch:'mil',line:'army',tier:'m',avail:CND.controls('開羅'),d:'統一指揮埃及、巴勒斯坦與伊拉克的部隊。',fx:[['decision','el_mideast','解鎖決議「增援埃及」(到「決議」分頁使用):最多 4 個閒置的沿海師經海路送到開羅(亞歷山大港);敵方艦隊可以攔截']]},
+      {id:'el_mideast',n:'中東司令部',branch:'mil',line:'army',tier:'m',avail:CND.controls('開羅'),d:'統一指揮埃及、巴勒斯坦與伊拉克的部隊。',fx:[['decision','el_mideast','解鎖決議「增援埃及」(到總覽的「決議」區塊使用):最多 4 個閒置的沿海師經海路送到開羅(亞歷山大港);敵方艦隊可以攔截']]},
       {id:'el_lend',n:'租借物資',branch:'dip',tier:'s',avail:EL_USAOK,d:'美國的租借物資運抵英國。',fx:[['fn','英國得到 3 座軍工廠的外援(租借欠下的債由英國自己承擔,不扣美國的工廠)',N=>{N.lend+=3}],['spirit','el_lldebt']]},
       {id:'el_mobil',n:'帝國總動員',branch:'pol',tier:'l',avail:CND.focus('e_dom','自治領動員'),d:'帝國各地全面徵兵。',fx:[['spirit','el_mobil'],['stab',-.05]]},
     ]},
@@ -196,7 +196,7 @@ Object.assign(SPIRITS,{el_special:{n:'英美特殊關係',d:'與美國分享情�
 // 大同盟:邀請蘇聯(蘇聯決定;電腦蘇聯在和德國交戰時才接受)
 function engGrandAsk(N){const V=N_('SOV');if(!V||!V.alive||!N.fac||atWar('SOV',N.tag))return;
   const yes=()=>{if(V.fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')};
-  const no=()=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');log('蘇聯拒絕加入同盟國。英國可以在「決議」分頁再次邀請。','big')};
+  const no=()=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');log('蘇聯拒絕加入同盟國。英國可以在總覽的「決議」區塊再次邀請。','big')};
   ask('SOV','大同盟','英國邀請蘇聯加入同盟國,共同對抗德國。',[['加入',yes],['拒絕',no]],atWar('SOV','GER')?0:1,N.tag)}
 DECISIONS.el_grand2={n:'再次邀請蘇聯',d:'再次邀請蘇聯加入同盟國(蘇聯可以拒絕;回覆後會跳出通知)。',cat:'dip',cost:50,cd:180,
   avail:{f:N=>alive('SOV')&&!allied(N.tag,'SOV')&&!atWar(N.tag,'SOV'),t:'蘇聯存在、不在同盟國,且沒有和英國交戰'},

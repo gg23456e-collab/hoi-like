@@ -72,7 +72,7 @@ const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
       {id:'ger_hold',n:'死守令',branch:'mil',tier:'m',excl:['ger_elastic'],d:'命令前線部隊寸土不讓。',fx:[['spirit','ger_hold']]},
       {id:'ger_elastic',n:'彈性防禦',branch:'mil',tier:'m',excl:['ger_hold'],hist:false,d:'允許指揮官主動後撤,保存兵力伺機反擊。',fx:[['spirit','ger_elastic']]},
       {id:'ger_volks',n:'國民突擊隊',branch:'pol',tier:'s',d:'動員所有還能拿起武器的人。',
-    fx:[['decision','ger_volks','解鎖決議「動員國民突擊隊」(到「決議」分頁使用):組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+    fx:[['decision','ger_volks','解鎖決議「動員國民突擊隊」(到總覽的「決議」區塊使用):組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'ger_disperse',n:'工業疏散',branch:'ind',tier:'m',avail:G2_BOMB,d:'把工廠分散到地下與鄉間。',
     fx:[['spirit','ger_disperse'],['spirit','ger_dispersing',60]]},
       {id:'ger_nero',n:'焦土命令',branch:'pol',tier:'m',excl:['ger_keep'],d:'撤退時破壞所有工業設施。',fx:[['spirit','ger_nero']]},

@@ -245,6 +245,7 @@ function bindMap(){let st=null;
   $('zout').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1/1.35)};
   addEventListener('change',e=>{if(e.target&&e.target.type==='checkbox')e.target.blur()},true);
   addEventListener('keydown',e=>{if(e.target.closest&&e.target.closest('textarea,input:not([type=checkbox])'))return;
+    if(e.key==='Escape'&&$('apm')&&!$('apm').hidden){e.preventDefault();$('apm').hidden=true;return}/* Esc 關掉自動暫停選單 */
     if(e.key==='Escape'){const m=$('modal');const c=m&&!m.hidden&&m.querySelector('[data-close]');if(c){e.preventDefault();c.click();return}}
     if(!UI.started)return;
     if(e.code==='Space'){e.preventDefault();setSpeed(S.speed?0:(UI.lastSpd||2))}
@@ -820,7 +821,7 @@ const TPL_PRESETS=[
   {id:'p_mech',n:'機械化師',b:{mech:6,arm:2},d:'快速又有一定的裝甲',tech:'mech1'},
 ];
 function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.player);
-  let h=`${N.cDock>0?(()=>{const used=N.ships.reduce((a,x)=>a+Math.min(10,x.d||5),0),idle=Math.max(0,N.cDock-used);return `<div class="row"><span class="grow small mut">造船廠 ${N.cDock} 座,建造中 ${N.ships.length} 艘${idle?`,<span style="color:#e8c07a">閒置 ${idle} 座</span>`:''}</span><button class="sm" data-act="gotoyard">造船廠排程</button></div>`})():''}<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
+  let h=`<h2>海軍</h2>${N.cDock>0?(()=>{const used=N.ships.reduce((a,x)=>a+Math.min(10,x.d||5),0),idle=Math.max(0,N.cDock-used);return `<div class="row"><span class="grow small mut">造船廠 ${N.cDock} 座,建造中 ${N.ships.length} 艘${idle?`,<span style="color:#e8c07a">閒置 ${idle} 座</span>`:''}</span><button class="sm" data-act="gotoyard">造船廠排程</button></div>`})():''}<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
   {const Ls=[...launchZones(N)];if(Ls.length){const cur=N.rally!=null&&Ls.includes(N.rally)?N.rally:null;const LZ=launchZone(N);
     h+=`<div class="row"><span class="grow"><b>新艦下水海域</b><div class="small mut">新造的船在這裡下水、加入艦隊。預定海域的敵方艦隊比我方強時,會自動改到最近的安全本國海域。${LZ.z!=null?`目前:${esc(SEA(LZ.z).name)}${LZ.moved!=null?`(${esc(SEA(LZ.moved).name)}危險,已改道)`:LZ.danger?'(危險,附近沒有安全海域)':''}`:''}</div></span>
     <select data-rally="1" style="background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><option value=""${cur==null?' selected':''}>母港${N.homeZone!=null?'('+esc(SEA(N.homeZone).name)+')':''}</option>${Ls.map(z=>{const c=seaControl(N.tag,z);return `<option value="${z}"${cur===z?' selected':''}>${esc(SEA(z).name)}${c.en>c.mine?'(危險)':''}</option>`}).join('')}</select></div>`+`<div class="row"><label class="grow small"><input type="checkbox" data-joinmain="1"${N.joinMain?' checked':''}> 新造的水面艦下水後,自動開往主力艦隊(戰力最大的那支)合併。航線上有較強的敵方艦隊時會先留在下水海域。潛艇不受影響。</label></div>`}}
@@ -1435,7 +1436,8 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   // 「前期/中後期」分頁:中後期國策(late)放另一頁,各自記住捲動位置與縮放;入口完成後預設打開中後期
   const LL=L.filter(f=>focusOpt(f).late),LE=L.filter(f=>!focusOpt(f).late);
   const ent=LL.find(f=>!focusOpt(f).route),entDone=!!ent&&F.done.includes(ent[0]);
-  if(!LL.length)UI.ftab=null;else if(UI.ftab==null||UI.ftabTag!==S.player){UI.ftab=entDone||(F.cur&&LL.some(f=>f[0]===F.cur))?'late':'early';UI.ftabTag=S.player}
+  if(!LL.length)UI.ftab=null;else if(UI.ftab==null||UI.ftabTag!==S.player||!UI.evOpen){/* 每次重新打開國策樹(不是切換分頁):停在有國策可以選的那一頁;進行中的國策在哪一頁就停哪一頁 */
+    const av=X=>X.some(f=>focusAvail(N,f));UI.ftab=F.cur?(LL.some(f=>f[0]===F.cur)?'late':'early'):(entDone&&av(LL))||!av(LE)&&entDone?'late':av(LE)?'early':entDone?'late':'early';UI.ftabTag=S.player}
   const isL=UI.ftab==='late',Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
   const x0=Math.floor(Math.min(...Lv.map(f=>f[3]))),y0=Math.min(...Lv.map(f=>f[4]));
   let tabs='';if(LL.length){const heads=[...new Set(LL.map(f=>focusOpt(f).route).filter(r=>r&&r!=='共通'))].map(r=>LL.find(f=>focusOpt(f).route===r));
@@ -1519,16 +1521,18 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
 // ---------- 新手教學 ----------
 const TUT=[
  [null,'歡迎','這是一場從 1936 年開始的世界大戰。遊戲現在是暫停的,教學會帶你看過主要的操作。隨時可以按「結束教學」離開。'],
- ['chips','國力','最上方是你的國力:政治點數、戰爭支持、穩定度、人力、工廠、師團與飛機。滑鼠移到地圖省份上,左下角會顯示省份資訊。'],
+ ['chips','國力','最上方是你的國力:政治點數、戰爭支持、穩定度、人力、工廠、師團與飛機。滑鼠移到地圖省份上,左上角會顯示省份資訊。'],
  ['spd','時間','用這裡(或鍵盤 1–5)調整速度,空白鍵暫停。遊戲是即時進行的,暫停時也可以下指令。'],
  ['[data-tab="overview"]','國策','總覽分頁的「國策樹」是國家的長期方針。先選一項國策,它會在 35~105 天後完成,帶來工廠、科技或戰爭藉口。這裡也能聘用顧問、招募特工。'],
- ['[data-tab="prod"]','生產','生產分頁把軍工廠分配到步兵裝備、火砲、戰車與飛機。電腦預設會自動分配,你可以手動調整,也能看資源與貿易。'],
+ ['[data-tab="prod"]','生產','生產分頁把軍工廠分配到步兵裝備、火砲、戰車與飛機。開局已經排好幾條生產線;新蓋好的軍工廠要自己分配,或勾選「新工廠自動補進生產線」(預設關閉)。這裡也能看資源與貿易。'],
  ['[data-tab="build"]','建造','建造分頁用民用工廠興建新的工廠、要塞與防空。早期多蓋民用工廠,戰前再轉向軍工廠。'],
  ['[data-tab="res"]','研究','研究分頁可以開啟科技樹。研究槽有限,提前研究未來年份的科技會比較慢。'],
  ['[data-tab="army"]','陸軍','陸軍分頁訓練新師團、設計師團編制,把師團編成集團軍、指派將領,並設定前線與進攻目標。'],
  ['map','指揮部隊','地圖上的方塊是師團標記:左邊的字是兵種(步=步兵、摩=摩托化或機械化、裝=裝甲),右邊數字是師團數,下方綠條是兵力、黃條是組織度。點選標記(Shift 可多選、Shift+拖曳框選),再用右鍵點目標省份,部隊就會移動或進攻。'],
+ ['[data-tab="air"]','空軍','空軍分頁把戰鬥機、轟炸機與近接支援機分配到各個空域。空域的制空權會影響地面戰鬥;也可以交給電腦自動部署。'],
+ ['[data-tab="navy"]','海軍','海軍分頁管理艦隊與造船廠。點選地圖上的艦隊,再右鍵點海域移動;有制海權時,沿海部隊可以登陸敵方海岸;潛艇停在敵方沿岸海域可以破壞其生產。'],
  ['[data-tab="dip"]','外交','外交分頁可以製造戰爭藉口、宣戰、結盟、保證他國獨立、派遣志願軍與特工。點地圖上的國家也會打開它。'],
- ['modes','地圖模式','左下角切換地圖模式:陣營、補給、工業、資源、空域、天氣與抵抗運動。'],
+ ['modes','地圖模式','左下角切換地圖模式:政治、敵我、陣營、地形、補給、工業、資源、空域、天氣與抵抗運動。'],
  ['reportb','戰爭報告','「戰報」按鈕可以看各大國工業、師團與飛機的變化曲線,以及投降紀錄與大事記。'],
  [null,'準備好了','歷史上的重大事件會依時間發生,輪到你決定時會跳出選項。按「說明」可以隨時查看完整操作說明。祝你好運!'],
 ];

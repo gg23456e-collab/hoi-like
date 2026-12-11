@@ -255,7 +255,7 @@ LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.in
   routes:[
     {n:'持久戰',cond:JL_LONG,items:[
       {id:'jl_selfsup',n:'以戰養戰',branch:'ind',tier:'m',d:'就地徵收佔領區的物資。',fx:[['spirit','jl_selfsup']]},
-      {id:'jl_chqpeace',n:'對重慶和平工作',branch:'dip',tier:'m',avail:CND.atWarWith('CHI'),d:'祕密接觸重慶政府(桐工作)。',fx:[['stab',.05],['decision','jl_chqtalk','解鎖決議「向重慶提出和談」(到「決議」分頁使用):日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕,回覆後會跳出通知']]},
+      {id:'jl_chqpeace',n:'對重慶和平工作',branch:'dip',tier:'m',avail:CND.atWarWith('CHI'),d:'祕密接觸重慶政府(桐工作)。',fx:[['stab',.05],['decision','jl_chqtalk','解鎖決議「向重慶提出和談」(到總覽的「決議」區塊使用):日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕,回覆後會跳出通知']]},
       {id:'jl_pacify',n:'治安肅正作戰',branch:'mil',line:'army',tier:'m',d:'掃蕩佔領區的游擊隊。',fx:[['fn','日本佔領區的抵抗 −20%',N=>japPacify(N,.2)],['stab',-.03]]},
       {id:'jl_huabei',n:'華北治安軍',branch:'mil',line:'army',tier:'m',d:'在華北編成治安部隊。',fx:[['ldiv','gar','華北治安軍','北平']]},
       {id:'jl_chq',n:'重慶轟炸',branch:'mil',line:'air',tier:'m',avail:CND.atWarWith('CHI'),d:'轟炸中國的臨時首都。',fx:[['spirit','jl_chq']]},
@@ -277,7 +277,7 @@ LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.in
       {id:'jl_zone',n:'絕對國防圈',branch:'mil',line:'army',tier:'l',d:'劃定必須死守的防衛圈。',fx:[['spirit','jl_zone'],['lfort',['塞班','帕勞','那霸','拉包爾'],2]]},
       {id:'jl_tokko',n:'特別攻擊隊',branch:'mil',line:'air',tier:'m',d:'以自殺攻擊對付敵艦。',fx:[['spirit','jl_tokko']]},
       {id:'jl_homearmy',n:'本土防衛總軍',branch:'mil',line:'army',tier:'m',d:'編成本土決戰的兵力。',fx:[['ldiv','inf','本土防衛總軍','東京']]},
-      {id:'jl_giyu',n:'國民義勇隊',branch:'pol',tier:'s',d:'動員民眾組成義勇戰鬥隊。',fx:[['decision','jl_giyu','解鎖決議「國民義勇戰鬥隊」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'jl_giyu',n:'國民義勇隊',branch:'pol',tier:'s',d:'動員民眾組成義勇戰鬥隊。',fx:[['decision','jl_giyu','解鎖決議「國民義勇戰鬥隊」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'jl_under',n:'地下工廠',branch:'ind',tier:'m',d:'把工廠搬進山洞與地下。',fx:[['spirit','jl_under']]},
       {id:'jl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土攔截來襲的轟炸機。',fx:[['spirit','jl_homeair']]},
       {id:'jl_gyokusai',n:'一億玉碎',branch:'pol',tier:'l',excl:['jl_peace'],d:'「本土決戰,一億玉碎。」',fx:[['spirit','jl_gyokusai']]},

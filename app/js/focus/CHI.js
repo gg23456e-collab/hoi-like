@@ -280,7 +280,7 @@ const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作�
       {id:'cl_scorch',n:'堅壁清野',branch:'pol',tier:'m',d:'撤退時不留給敵人任何東西。',fx:[['spirit','cl_scorch'],['stab',-.05]]},
       {id:'cl_hengyang',n:'衡陽保衛戰',branch:'mil',line:'fort',tier:'m',avail:CND.controls('長沙'),d:'死守城市,拖住日軍。',fx:[['spirit','cl_hengyang']]},
       {id:'cl_local',n:'地方團隊整編',branch:'mil',line:'army',tier:'m',d:'把地方保安團隊整編成正規師。',fx:[['ldiv','inf','地方團隊']]},
-      {id:'cl_mil',n:'國民兵團',branch:'pol',tier:'s',d:'動員民眾保衛家鄉。',fx:[['decision','cl_mil','解鎖決議「國民兵團」(到「決議」分頁使用):組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'cl_mil',n:'國民兵團',branch:'pol',tier:'s',d:'動員民眾保衛家鄉。',fx:[['decision','cl_mil','解鎖決議「國民兵團」(到總覽的「決議」區塊使用):組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'cl_shelter',n:'防空洞與疏散',branch:'ind',tier:'m',d:'城市挖掘防空洞,工廠分散。',fx:[['spirit','cl_shelter']]},
       {id:'cl_14af',n:'第十四航空隊',branch:'mil',line:'air',tier:'m',avail:CND.all(CND.focus('chi_volair','志願航空隊'),CL_USA),d:'陳納德的第十四航空隊。',fx:[['spirit','cl_14af']]},
       {id:'cl_last',n:'最後關頭',branch:'pol',tier:'l',d:'「最後關頭一到,我們只有犧牲到底。」',fx:[['spirit','cl_last']]},
