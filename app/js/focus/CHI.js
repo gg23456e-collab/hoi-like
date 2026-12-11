@@ -165,8 +165,8 @@ FOCUS2.CHI=()=>[
   {id:'chi_yangtze',n:'長江要塞線',branch:'mil',line:'fort',tier:'m',x:9,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:30,d:'沿長江與海岸構築要塞。',
     fx:[['fn','上海、南京各排 2 級要塞工程(吳福線、錫澄線),安慶(馬當要塞)、武漢各排 1 級;排在建造佇列最前面,建造速度 +100%,要塞本身仍要花建造量',chiRiverForts]]},
   // 外交
-  {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,avail:C_GER_OK,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
-    fx:[['spirit','ger_advisors'],['tech','art2']]},
+  {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
+    fx:[['tech','art2'],['fn','德國沒有走「親日路線」、也還沒和日本簽防共協定時,獲得精神「德國軍事顧問團」(之後德日簽約會撤走)',N=>{if(C_GER_OK.f(N))addSpirit(N,'ger_advisors')}]]},
   {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,效果可以疊加。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
   {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'向國際聯盟控訴日本的侵略。國際聯盟沒有軍隊,能做的只有譴責;但譴責的國家越多,日本買資源越難。',fx:[['pp',50],['fn','事件:英國、法國、美國各自決定「譴責日本」或「保持沉默」',chiLeague]]},
   {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all({f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天',v:N=>`${cWarDays(N.tag,'JAP')} 天`},{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
@@ -229,3 +229,72 @@ EXP_EVENTS.push(
 // 蘇聯援助中國
 const SOV_AID_F=6;
 function sovAidOver(){const C=N_('CHI'),V=N_('SOV');return !C||!C.alive||!V||!V.alive||!atWar('CHI','JAP')||hasNap('JAP','SOV')||V.war.some(t=>N_(t)&&N_(t).major)}
+
+// ================= 中後期國策(設計稿:docs/中國中後期國策大綱.md) =================
+Object.assign(SPIRITS,{
+  cl_grain:{n:'田賦徵實',d:'田賦改收實物糧食,支應軍糧。',m:{consumer:-.05,stab:-.03}},
+  cl_train:{n:'中央訓練團',d:'在重慶輪訓軍官與幹部。',m:{trainSpd:.1}},
+  cl_theater:{n:'中國戰區',d:'盟軍成立中國戰區,統一指揮。',m:{genBonus:.05}},
+  cl_draft:{n:'新兵役法',d:'修訂兵役法,擴大徵兵。',m:{mpm:.1,stab:-.03}},
+  cl_std:{n:'兵工廠標準化',d:'統一槍砲的規格。',m:{milOut:.05}},
+  cl_sichuan:{n:'天府之國',d:'四川的糧食與人力支撐抗戰。',m:{stab:.05,consumer:-.03}},
+  cl_ledo:{n:'中印公路',d:'從印度經緬北通往雲南的公路。',m:{lend:3},
+    end:N=>{const p=provByCity('密支那');return p>=0&&atWar(N.tag,S.prov[p].c)},endTxt:'密支那被敵方控制(中印公路中斷)'},
+  cl_furnace:{n:'天爐戰法',d:'誘敵深入,三面合圍。',m:{allDef:.1}},
+  cl_youth:{n:'十萬青年十萬軍',d:'知識青年投筆從戎,大學裡的研究人員變少。',m:{res:-.05}},
+  cl_scorch:{n:'堅壁清野',d:'撤退時不留給敵人任何東西。',m:{scorch:1}},
+  cl_hengyang:{n:'衡陽保衛戰',d:'死守城市,拖住日軍。',m:{fortDef:.2}},
+  cl_mil:{n:'國民兵團',d:'動員民眾,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
+  cl_shelter:{n:'防空洞與疏散',d:'城市挖掘防空洞,工廠分散。',m:{bombRed:.25}},
+  cl_14af:{n:'第十四航空隊',d:'陳納德的第十四航空隊保衛中國的天空。',m:{homeAir:.15}},
+  cl_last:{n:'最後關頭',d:'「最後關頭一到,我們只有犧牲到底,抗戰到底。」',m:{will:.2,ws:.1}},
+  cl_burma:{n:'滇西緬北反攻',d:'在高山峻嶺中反攻。',m:{mtnAtk:.1}},
+  cl_cacw:{n:'中美空軍混合團',d:'中美飛行員混編作戰。',m:{air:.1}},
+  cl_trucks:{n:'美援卡車',d:'美國的卡車讓補給線可以拉得更長。',m:{supStep:1}},
+  cl_ghq:{n:'陸軍總司令部',d:'何應欽在昆明統一指揮反攻部隊。',m:{org:.05}},
+  cl_retake:{n:'收復失地',d:'游擊隊配合正規軍收復失地。',m:{retake:.1}},
+  cl_repair:{n:'交通部搶修隊',d:'搶修收復地區的公路與鐵路。',m:{hubFast:.5}},
+  cl_counter:{n:'大反攻',d:'全面反攻。',m:{allAtk:.1}},
+});
+const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作戰'};
+{const base=FOCUS2.CHI;FOCUS2.CHI=()=>base().concat(lateTree({y0:6,
+  entry:{id:'cl_war',n:'持久抗戰',branch:'pol',tier:'s',avail:CND.any(L_WAR('JAP',1095),CND.focus('chi_cq','戰時首都重慶')),d:'「以空間換取時間。」之後依戰況開放三條路線。',fx:[['pp',25]]},
+  shared:[
+    {id:'cl_grain',n:'田賦徵實',branch:'ind',tier:'m',d:'田賦改收實物糧食。',fx:[['spirit','cl_grain']]},
+    {id:'cl_train',n:'中央訓練團',branch:'mil',tier:'m',d:'在重慶輪訓軍官與幹部。',fx:[['spirit','cl_train']]},
+    {id:'cl_theater',n:'中國戰區',branch:'dip',tier:'m',avail:CL_USA,d:'盟軍成立中國戰區。',fx:[['spirit','cl_theater']]},
+  ],
+  routes:[
+    {n:'持久戰',cond:CND.any(CND.stalemate(),CND.all(L_WAR('JAP',1095),CND.controls('重慶'))),items:[
+      {id:'cl_guerrilla',n:'敵後游擊區',branch:'mil',line:'army',tier:'l',avail:CND.focus('chi_guerrilla','游擊戰'),d:'擴大敵後的游擊根據地。',fx:[['fn','被佔領的中國領土抵抗 +25%',N=>FX.resist(N.tag,.25)]]},
+      {id:'cl_draft',n:'新兵役法',branch:'pol',tier:'m',d:'修訂兵役法,擴大徵兵。',fx:[['spirit','cl_draft']]},
+      {id:'cl_std',n:'兵工廠標準化',branch:'ind',tier:'m',avail:CND.focus('chi_arsenal','兵工署擴建'),d:'統一槍砲的規格。',fx:[['spirit','cl_std']]},
+      {id:'cl_swfort',n:'西南要塞',branch:'mil',line:'fort',tier:'m',d:'在西南的大城市周圍構築工事。',fx:[['lfort',['重慶','昆明','貴陽'],2]]},
+      {id:'cl_sichuan',n:'天府之國',branch:'pol',tier:'m',avail:CND.controls('成都'),d:'四川的糧食與人力支撐抗戰。',fx:[['spirit','cl_sichuan']]},
+      {id:'cl_ledo',n:'中印公路',branch:'ind',tier:'l',avail:CND.all(L_YEAR(1943),{f:N=>chiPartner(N,'USA')||chiPartner(N,'ENG'),t:'和美國或英國同陣營,或一起對日作戰'},CND.controls('密支那')),d:'從印度雷多經緬北修路到雲南。',fx:[['spirit','cl_ledo']]},
+      {id:'cl_furnace',n:'天爐戰法',branch:'mil',line:'army',tier:'m',avail:CND.controls('長沙'),d:'薛岳在長沙誘敵深入、三面合圍。',fx:[['spirit','cl_furnace']]},
+      {id:'cl_youth',n:'知識青年從軍',branch:'pol',tier:'m',avail:L_YEAR(1943),d:'「一寸山河一寸血,十萬青年十萬軍。」',fx:[['ldiv','hinf','青年軍'],['spirit','cl_youth']]},
+    ]},
+    {n:'抗戰到底',cond:CND.any(CND.homeDanger(),L_ENEMY_CTRL('長沙','桂林')),items:[
+      {id:'cl_reloc2',n:'第二次工廠內遷',branch:'ind',tier:'m',avail:CND.focus('chi_reloc','工廠內遷'),d:'再把前線附近的工廠搬到大後方。',fx:[['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到大後方;搬遷的軍工廠停工 60 天',N=>chiRelocate(N)]]},
+      {id:'cl_scorch',n:'堅壁清野',branch:'pol',tier:'m',d:'撤退時不留給敵人任何東西。',fx:[['spirit','cl_scorch'],['stab',-.05]]},
+      {id:'cl_hengyang',n:'衡陽保衛戰',branch:'mil',line:'fort',tier:'m',avail:CND.controls('長沙'),d:'死守城市,拖住日軍。',fx:[['spirit','cl_hengyang']]},
+      {id:'cl_local',n:'地方團隊整編',branch:'mil',line:'army',tier:'m',d:'把地方保安團隊整編成正規師。',fx:[['ldiv','inf','地方團隊']]},
+      {id:'cl_mil',n:'國民兵團',branch:'pol',tier:'s',d:'動員民眾保衛家鄉。',fx:[['decision','cl_mil','解鎖決議「國民兵團」(到「決議」分頁使用):組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
+      {id:'cl_shelter',n:'防空洞與疏散',branch:'ind',tier:'m',d:'城市挖掘防空洞,工廠分散。',fx:[['spirit','cl_shelter']]},
+      {id:'cl_14af',n:'第十四航空隊',branch:'mil',line:'air',tier:'m',avail:CND.all(CND.focus('chi_volair','志願航空隊'),CL_USA),d:'陳納德的第十四航空隊。',fx:[['spirit','cl_14af']]},
+      {id:'cl_last',n:'最後關頭',branch:'pol',tier:'l',d:'「最後關頭一到,我們只有犧牲到底。」',fx:[['spirit','cl_last']]},
+    ]},
+    {n:'反攻',cond:CND.any(CND.warGood(),CND.all(L_YEAR(1944),{f:()=>atWar('USA','JAP'),t:'日本和美國交戰中'})),items:[
+      {id:'cl_xy',n:'X/Y 部隊',branch:'mil',line:'army',tier:'l',avail:CND.all(CND.focus('chi_exped','中國遠征軍'),CL_USA),d:'美式裝備與訓練的駐印軍與遠征軍。',fx:[['ldiv','hinf','駐印軍','昆明']]},
+      {id:'cl_burma',n:'滇西緬北反攻',branch:'mil',line:'army',tier:'m',avail:CND.focus('chi_exped','中國遠征軍'),d:'在高山峻嶺中反攻。',fx:[['spirit','cl_burma']]},
+      {id:'cl_cacw',n:'中美空軍混合團',branch:'mil',line:'air',tier:'m',avail:CL_USA,d:'中美飛行員混編作戰。',fx:[['spirit','cl_cacw']]},
+      {id:'cl_trucks',n:'美援卡車',branch:'ind',tier:'m',avail:CL_USA,d:'美國的卡車經中印公路運來。',fx:[['spirit','cl_trucks']]},
+      {id:'cl_ghq',n:'陸軍總司令部',branch:'mil',line:'army',tier:'m',d:'在昆明成立陸軍總司令部。',fx:[['spirit','cl_ghq']]},
+      {id:'cl_retake',n:'收復失地',branch:'mil',line:'army',tier:'m',avail:CND.focus('chi_guerrilla','游擊戰'),d:'游擊隊配合正規軍收復失地。',fx:[['spirit','cl_retake']]},
+      {id:'cl_repair',n:'交通部搶修隊',branch:'ind',tier:'m',d:'搶修收復地區的公路與鐵路。',fx:[['spirit','cl_repair']]},
+      {id:'cl_counter',n:'大反攻',branch:'mil',line:'army',tier:'l',d:'全面反攻。',fx:[['spirit','cl_counter',180]]},
+    ]},
+  ]}))}
+DECISIONS.cl_mil={n:'國民兵團',d:'組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
+  fx:[['fn','組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>lateMobDiv(N,'cl_mil','國民兵團')]],ai:N=>homeDanger(N)};
