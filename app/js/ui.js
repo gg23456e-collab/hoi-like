@@ -510,7 +510,8 @@ function surrenderHTML(N,other){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo
   h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,'+'+Math.round(si.parts.vp));
   h+=row(N.cap0!=null&&N.cap0!==N.capital?`首都失守(遷都後,原首都${esc(pname(N.cap0))}被佔也算)`:'首都失守',si.capLost?'是':'否','+'+Math.round(si.parts.cap));
   h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${Math.round(si.army*100)}% × ${SURR_W.army}`,'+'+Math.round(si.parts.army));
-  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0?`;計算用 ${Math.round(si.st*100)}%(扣掉失去勝利點造成的下降,因為失地已經另外算過)${si.st>=.5?',高於 50%,所以 +0':''}`:''}`,'+'+Math.round(si.parts.pol));
+  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0&&Math.round(si.st*100)!==Math.round((N.stab||0)*100)?`,扣掉失地的影響後 ${Math.round(si.st*100)}%`:''}`,'+'+Math.round(si.parts.pol));
+  {const d=Math.round(si.st*100)-Math.round((N.stab||0)*100);if(si.vp>0&&d>0)h+=`<p class="small mut" style="margin:2px 0 4px">穩定度 ${Math.round((N.stab||0)*100)}% 裡,有 ${d} 個百分點是失去勝利點造成的,這部分已經算在上面「失去勝利點」(+${Math.round(si.parts.vp)})裡,不重複算;扣掉後是 ${Math.round(si.st*100)}%${si.st>=.5?',沒有低於 50%,所以政治崩潰 +0':`,低於 50% 的部分才算進政治崩潰`}。</p>`}
   h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`門檻 ${si.will>=0?'+':'−'}${Math.round(Math.abs(si.will)*100)}`);
   if(other&&N.alive){/* 敵國:列出還在對方手上的主要城市,讓玩家知道往哪裡推最有效 */
     const L=[];S.prov.forEach((q,i)=>{if(P[i].tag===N.tag&&PV[i]>0&&!(q.c!==N.tag&&!allied(N.tag,q.c)))L.push(i)});
