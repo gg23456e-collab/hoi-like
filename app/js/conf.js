@@ -96,7 +96,7 @@ function confRound(c,bids){c.round++;const res=[];
   c.hist.push({r:c.round,won:res,none:!c.lots.some(L=>!L.resv&&L.kind!=='gov'&&(c.round===4?L.kind!=='land':confLotRound(L)===c.round))});if(c.round===1)confGovSettle(c);return res}
 // ---- 政府(傀儡):佔著首都的國家在表態時先付全價;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回(可以用在後面幾輪) ----
 // 傀儡管到的地:首都地區,加上土地輪沒賣出、而且由自己陣營佔著(或沒人佔)的地
-function confRumpLots(c,X){return c.lots.filter(L=>L.kind==='land'&&(L.resv||!L.win&&(()=>{const h=L.by&&alive(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];return !h||h===X||allied(X,h)})()))}
+function confRumpLots(c,X){return c.lots.filter(L=>L.kind==='land'&&(L.resv||!L.win&&(()=>{const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&alive(L.by)&&!cz(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];return !h||h===X||allied(X,h)})()))}
 function confGovBuy(c,X){const G=c.lots.find(L=>L.kind==='gov');if(!G||G.win||!confCan(X,G,c)||c.pts[X]<G.base)return false;
   c.pts[X]-=G.base;G.win=X;G.paid=G.base;G.price=G.base;G.rd=0;if(G.capLot>=0)c.lots[G.capLot].resv=1;return true}
 function confGovSettle(c){const G=c.lots.find(L=>L.kind==='gov');if(!G||!G.win||G.settled)return;G.settled=1;
@@ -142,6 +142,9 @@ function confAuto(c){while(c.round<CONF_ROUNDS){if(c.round===0)confDealsAI(c)/* 
 // 沒有人可以參加(例如沒有交戰國存活):照舊規則由主要佔領國接管
 function confFallback(t,pot,main){for(const i of pot){const q=S.prov[i];if(q.c===t)q.c=main;q.o=q.c;delete q.hs}refreshAll()}
 // 結算:領土、政府、物資
+// 流標土地的去向(和 confApply 同一套規則,介面的主欄與側欄都用這個):兌現過的國家不算;傀儡政府和佔領國同陣營(或沒人佔)就直接歸還
+function confLandDest(c,L){const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&alive(L.by)&&!cz(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];
+  const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h));return h&&!back?{adm:h,gw}:{adm:null,gw}}
 function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const out=[];S.conf=null;
   const all=c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps);
   const gov=c.lots.find(L=>L.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;
@@ -156,14 +159,17 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
   for(const L of c.lots){if(L.kind!=='land')continue;
     if(L.win&&alive(L.win)){for(const i of L.ps){const q=S.prov[i];q.o=L.win;q.c=L.win;delete q.hs;delete q.adm;q.trt=S.day}out.push(`${nm(L.win)}得到${L.n}(${L.price} 點)`);continue}
     // 流標的地:實際佔著的國家暫管;傀儡政府只收回自己陣營佔著(或沒人佔)的地
-    const h=L.by&&alive(L.by)?[L.by]:Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)).sort((a,b)=>b[1]-a[1])[0];
+    /* 兌現過的國家已經放棄這塊:不再由它暫管 */const cz=x=>c.keep[x]?.[L.id]===false,cs=Object.keys(L.hold).filter(x=>L.hold[x]>0&&cz(x));
+    const h=L.by&&alive(L.by)&&!cz(L.by)?[L.by]:Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0];
     const back=gw&&(!h||h[0]===gw||allied(gw,h[0]));
+    if(cs.length)out.push(`${L.n}(${cs.map(nm).join('、')}已兌現):${h&&!back?`由${nm(h[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
+    else if(!h||back)out.push(`${L.n}流標,歸還${nm(t)}${gw?'(傀儡政府)':''}`);
     for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(h&&!back){q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
     if(h&&!back)(adm[h[0]]=adm[h[0]]||[]).push(L.n)}
   // 暫管會讓戰敗國一塊地都不剩時,不暫管:地直接還給它(戰敗國一定存在,除非土地全被永久拿走)
   if(Object.keys(adm).length&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
     for(const i of all){const q=S.prov[i];if(q.o!==t||!q.adm)continue;const by=q.adm.by;delete q.adm;q.c=t;confEvict(i,by)}
-    for(const x in adm)delete adm[x]}
+    out.push(`${nm(t)}沒有剩下的土地,原本要暫管的${Object.values(adm).flat().join('、')}改為直接歸還`);for(const x in adm)delete adm[x]}
   for(const x in adm)out.push(`${nm(x)}暫管${adm[x].join('、')} 3 年`);
   // 政府:有標到 → 傀儡;沒有 → 中立小國(軍隊上限)
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);

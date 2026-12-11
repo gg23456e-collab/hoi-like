@@ -111,8 +111,8 @@ function moraleDay(N){if(N.ws==null)initMorale(N);
   if(N.stab<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!','bad');
     if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
 function coup(N){N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N._m=null;
-  const ws=N.war.slice();for(const e of ws)if(alive(e))makePeace(N.tag,e,true);if(N.fac)leaveFaction(N.tag);
-  log(`${nm(N.tag)}爆發政變!新政府退出戰爭${N.fac?'':'並保持中立'}。`,'big')}
+  const ws=N.war.slice(),hadF=!!N.fac;for(const e of ws)if(alive(e))makePeace(N.tag,e,true);if(N.fac)leaveFaction(N.tag);
+  /* 沒有在打仗、也沒有陣營的國家(例如投降後的中立小國)不寫「退出戰爭」 */log(`${nm(N.tag)}爆發政變!軍事委員會接管政府${ws.length?',退出戰爭':''}${hadF?',退出陣營':''}${ws.length||hadF?'並保持中立':''}。`,'big')}
 function stabMult(N){return N.stab==null?1:.75+.25*Math.min(1,N.stab/.5)}
 function wsOrg(N){return N.ws==null?1:.7+.3*Math.min(1,N.ws/.5)}
 function wsMP(N){return N.ws==null?1:.6+.8*N.ws}

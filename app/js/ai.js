@@ -96,8 +96,8 @@ function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0;const ne
 function aiTrain(N){const war=N.war.length>0;const maxQ=war?(S.exp&&typeof homeDanger==='function'&&homeDanger(N)?15:6):3;/* 戰時緊急動員:本土被佔 5% 以上時,同時訓練上限 6→15(所有國家同一規則;兵力上限、人力、裝備限制不變) */let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
-  /* 測試版:不用固定的佇列數與師數上限,改看資源:付完新師的裝備後,還要留給現有部隊的補充儲備(每師:平時一成、戰時兩成的步兵師裝備);人力也要保留每師 1,000 人(所有國家同一規則) */
-  const resv=S.exp&&window.CAPT!=='oldtrain';const rf=war?.2:.1,base=resv?tplStats(N,'inf').eq:null;
+  /* 測試開關(預設關閉,CAPT='newtrain' 才用;24 局對照:師數翻倍、法國 18/24 沒投降,不採用):不用固定的佇列數與師數上限,改看資源:付完新師的裝備後,還要留給現有部隊的補充儲備(每師:平時一成、戰時兩成的步兵師裝備);人力也要保留每師 1,000 人(所有國家同一規則) */
+  const resv=S.exp&&window.CAPT==='newtrain';const rf=war?.2:.1,base=resv?tplStats(N,'inf').eq:null;
   while(N.train.filter(t=>!t.paid).length<1&&(resv||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
     const t=(has(N,'arm1')&&N.stock.tank>=70&&arms<divs/5)?'arm':'inf';const tp=tplStats(N,t);

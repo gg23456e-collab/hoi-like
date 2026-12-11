@@ -163,7 +163,7 @@ Object.assign(EVX,{
     else czeAsk('英法同意把蘇台德割讓給德國。你要接受嗎?')}},
   prague:{early:[1939,1,1],trig:()=>gHist(1939,3,15),lapse:()=>!alive('CZE')},
   guarPOL:{early:[1939,1,1],trig:mo=>!alive('CZE')||atWar('GER','CZE')||mo>=6,lapse:()=>!alive('POL')},
-  pact:{early:[1939,3,1],byFocus:true,trig:()=>gHist(1939,8,23),run(){
+  pact:{early:[1938,1,1]/* 國策完成就提出(國策本身要先完成蘇台德);原本最早 1939/3,玩家提早打波蘭時條約會在戰後才簽。電腦的時機仍看 gHist */,byFocus:true,trig:()=>gHist(1939,8,23),run(){
     const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};
     // 蘇聯已經和英國或法國同陣營(例如英國的「大同盟」):不會和德國瓜分東歐
     if(allied('SOV','ENG')||allied('SOV','FRA')){log('蘇聯已加入對抗德國的同盟,拒絕了德國的互不侵犯提議。','big');return}

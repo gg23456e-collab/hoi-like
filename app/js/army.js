@@ -46,7 +46,7 @@ function armyLands(N,A){const L=friendComp(N.tag),c={};for(const u of armyUnits(
 function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   /* 只取集團軍走得到的陸地上的前線省份:本土的集團軍不會被分到北非、查德的邊境,殖民地的部隊也不會被算成本土前線的兵力 */
   const Ls=armyLands(N,A),L=friendComp(tag);
-  const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(Ls.size&&!Ls.has(L[i]))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)))F.push(i)}return F}
+  const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(Ls.size&&!Ls.has(L[i]))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)&&(bd||canStrike(tag,i,q))))F.push(i)}return F}/* 交戰前線不含「沒有參戰的盟友」的省份:從那裡不能進攻,敵軍也不會打那裡(例如沒對蘇聯參戰的羅馬尼亞) */
 function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保留編制與將領,不執行前線與進攻計畫 */const tag=N.tag;const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return;
   if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
@@ -110,20 +110,21 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   let launched=false,best=null;
   const base2=Math.min(...F.map(p=>km(p,A.obj)))+50;
   for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)&&A._give[e]==null&&km(e,A.obj)<=base2).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
-    const us2=[];for(const q of NB[e])for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}
+    const us2=[];for(const q of NB[e]){if(q>=NL||!canStrike(tag,q,e))continue;/* 站在沒有參戰的盟友省份上不能從那裡進攻(和電腦同一條規則),不算進這次進攻 */for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}}
     if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     // 借兵:前線省份常被其他集團軍的師佔滿補給上限,它們不會參加這次進攻。自己的兵力不夠時,借用相鄰省份裡「沒有進攻目標」的本國集團軍的閒置師
     // (組織度、兵力門檻相同;每個省份至少留 1 個師,或那個集團軍自己設的留守數)
     const lend=[];{const AM={};for(const B of N.armies||[])AM[B.id]=B;
-      for(const q of NB[e]){if(q>=NL)continue;const st=(S.at[q]||[]).filter(u=>u.tag===tag&&!u.sea&&idle(u)&&!used.has(u)&&!us2.includes(u));
+      for(const q of NB[e]){if(q>=NL||!canStrike(tag,q,e))continue;const st=(S.at[q]||[]).filter(u=>u.tag===tag&&!u.sea&&idle(u)&&!used.has(u)&&!us2.includes(u));
         for(const u of st){const B=AM[u.army];if(!B||B===A||B.obj!=null||B.hold||u.man||u.org<=.55||u.str<=.4)continue;const kp=Math.max(1,B.keep||0);
           if(st.filter(x=>!lend.includes(x)).length<=kp)break;lend.push(u)}}}
     // 戰力比也算進:已經在打這一省的我方師,以及這個集團軍裡下一步就抵達旁邊省份的師(組織度足夠),避免援軍陸續到時一個一個不敢打
-    const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e))||(u.army===A.id&&!u.man&&u.path.length===1&&NB[u.path[0]].includes(e)&&u.org>.55&&u.str>.4)));
+    const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e)&&canStrike(tag,u.p,e))));/* 還在路上、走到旁邊省份的師不算:它們這一波不會一起進攻,算進去會高估(例如預估 1.05、開打 0.63) */
     // 和實際戰鬥同一套寬度:從幾個方向進攻決定可上場的師數(1 個方向 1 倍、2 個方向 1.5 倍、3 個以上 2 倍);正在走進目標省份的敵軍也算進守方
     const inc=[];for(const q of NB[e])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===e)inc.push(d);
     const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)};
-    const ds=withDefOrg(D.concat(inc),etaTo(us2,e),()=>widthPow(D.concat(inc),e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
+    /* 旁邊省份沒在進攻、組織度 30% 以上的敵軍也算進守方(只補到戰場寬度):它們一兩天內就能增援,不算會高估(例如預估 0.92、隔天增援到 13 師後只剩 0.37)。和自動收復同一套算法 */const nr=[];for(const q of NB[e]){if(q>=NL)continue;for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&!inc.includes(d)&&d.att==null&&d.org>.3)nr.push(d)}const DD=D.concat(inc,nr);
+    const ds=withDefOrg(DD,etaTo(us2,e),()=>widthPow(DD,e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
     if(lend.length&&(D.length||inc.length)&&!(ap>dz*.9)){const ap2=odds(us2.concat(lend));if(ap2>dz*.9){ap=ap2;bor=lend.length;us2.push(...lend)}}
     if(!D.length&&!inc.length||ap>dz*.9){for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;
       if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day};if(D.length||inc.length)predNote(tag,e,ap/Math.max(.1,dz))}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r){

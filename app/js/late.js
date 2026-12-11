@@ -63,8 +63,8 @@ function lateTree(spec){const out=[];const E=spec.entry,y0=spec.y0;let ai=spec.a
   (spec.shared||[]).forEach((f,i)=>out.push({...f,late:1,x:SX[i],y:y0+1,req:[E.id],route:'共通',ai:f.ai!=null?f.ai:ai++}));
   spec.routes.forEach((R,ri)=>{const h0=R.items[0];R.items.forEach((f,k)=>{const head=k===0;let av;
       if(head)av=f.avail?CND.all(R.cond,f.avail):R.cond;
-      else{/* 路線條件只在第一項寫完整,其餘寫「路線已開放」,卡片才不會擠滿重複的文字 */const rt={f:N=>eDone.f(N)&&R.cond.f(N),t:`「${R.n}」路線已開放(條件見「${h0.n}」)`};av=f.avail?CND.all(rt,f.avail):rt}
-    out.push({...f,late:1,x:RX[ri]+(k%2),y:y0+1+Math.floor(k/2),req:head?[E.id]:undefined,avail:av,route:R.n,theater:f.theater||R.theater,ai:f.ai!=null?f.ai:ai++})})});
+      else{/* 路線條件只在第一項寫完整,其餘寫「路線已開放」,卡片才不會擠滿重複的文字 */const rt={f:N=>eDone.f(N)&&R.cond.f(N),t:`「${R.n}」路線的條件:${R.cond.t}`}/* 直接寫路線條件:原本寫「條件見第一項」,第一項另有自己的條件(例如藍色方案要和蘇聯交戰),玩家會以為整條路線都要 */;av=f.avail?CND.all(rt,f.avail):rt}
+    out.push({...f,late:1,x:RX[ri]+(k%2),y:y0+1+Math.floor(k/2),req:head?[E.id]:undefined,avail:av,route:R.n,rcond:R.cond,theater:f.theater||R.theater,ai:f.ai!=null?f.ai:ai++})})});
   return out}
 
 // ---------- 共用條件 ----------

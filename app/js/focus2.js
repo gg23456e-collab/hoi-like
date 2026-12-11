@@ -17,7 +17,7 @@ const EFX={
   build:{t:(k,n)=>`${{civ:'民用工廠',mil:'軍工廠',dock:'造船廠'}[k]} +${n}`,run:(N,k,n)=>FX.build(N,k,n)},
   tech:{t:id=>`完成研究「${TECH[id].n}」(已完成或正在研究時,另外讓下一項同類研究時間減半)`,run:(N,id)=>FX.tech(N,id)},
   rboost:{t:(l,mul)=>`下一項${{ind:'工業',inf:'步兵',arm:'裝甲',air:'空軍',nav:'海軍',doc:'學說'}[l]}研究時間 −${Math.round((1-(mul||.5))*100)}%`,run:(N,l,mul)=>FX.rb(N,l,mul)},
-  pp:{t:v=>`政治點數 +${v}`,run:(N,v)=>FX.pp(N,v)},
+  pp:{t:v=>`政治點數 ${v<0?'−'+(-v):'+'+v}`,run:(N,v)=>FX.pp(N,v)},
   ws:{t:v=>`戰爭支持 ${v>0?'+':''}${Math.round(v*100)}%(一次性,之後數個月內逐漸回到原本水準)`,run:(N,v)=>FX.ws(N,v)},
   stab:{t:v=>`穩定度 ${v>0?'+':''}${Math.round(v*100)}%(一次性,之後數個月內逐漸回到原本水準)`,run:(N,v)=>FX.stab(N,v)},
   mp:{t:v=>`人力 +${v}k`,run:(N,v)=>FX.mp(N,v)},

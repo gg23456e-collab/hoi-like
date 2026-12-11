@@ -78,7 +78,7 @@ const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
       {id:'ger_nero',n:'焦土命令',branch:'pol',tier:'m',excl:['ger_keep'],d:'撤退時破壞所有工業設施。',fx:[['spirit','ger_nero']]},
       {id:'ger_keep',n:'保留工業',branch:'pol',tier:'m',excl:['ger_nero'],hist:false,d:'拒絕破壞本國的工業設施。',fx:[['spirit','ger_keep']]},
       {id:'ger_july',n:'七月密謀',branch:'pol',tier:'l',avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},hist:false,d:'軍中的反對派計畫推翻政權,與西方國家單獨停戰。',
-    fx:[['fn','政變一定成功:新政府向英國、美國提出單獨停戰,條件是德國撤出西歐與北歐的佔領區(德蘇戰爭繼續)。英美可以拒絕;電腦控制的英美只有在自己本土危急時才接受,否則要求無條件投降,這時德國獲得精神「沒有退路」(戰爭支持 +5%,一年)。對方回覆後會跳出通知',N=>g2July(N)]]},
+    fx:[['fn','政變本身一定成功(停戰提案一定送出,但對方可以拒絕):新政府向英國、美國提出單獨停戰,條件是德國撤出西歐與北歐的佔領區(德蘇戰爭繼續)。英美可以拒絕;電腦控制的英美只有在自己本土危急時才接受,否則要求無條件投降,這時德國獲得精神「沒有退路」(戰爭支持 +5%,一年)。對方回覆後會跳出通知',N=>g2July(N)]]},
       {id:'gl_reichair',n:'帝國防空',branch:'mil',line:'air',tier:'m',d:'戰鬥機調回本土攔截轟炸機。',fx:[['spirit','gl_reichair']]},
       {id:'gl_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'補充軍編成新的師。',fx:[['ldiv','inf','本土預備軍','柏林']]},
       {id:'gl_rhine',n:'守望萊茵',branch:'mil',line:'army',tier:'l',d:'集中最後的預備隊發動反攻。',fx:[['spirit','gl_rhine',90],['ws',-.05]]},

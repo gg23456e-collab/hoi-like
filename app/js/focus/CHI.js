@@ -33,7 +33,7 @@ const C_XIAN_F={f:()=>!!S.fired.xianFight,t:'西安事變中選擇「繼續剿�
 const C_WAR_JAP=CND.atWarWith('JAP');
 const cWarDays=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 const cEnemyCtrl=(N,city)=>{const p=provByCity(city);return p>=0&&atWar(N.tag,S.prov[p].c)};
-const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天',v:N=>`與日本交戰 ${cWarDays(N.tag,'JAP')} 天`};
+const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天',v:N=>cWarDays(N.tag,'JAP')<0?'尚未與日本交戰':`與日本交戰 ${cWarDays(N.tag,'JAP')} 天`};
 const C_GER_OK={f:()=>alive('GER')&&!(N_('GER').focus&&N_('GER').focus.done.includes('ger_japan'))&&!S.fired.anticomOK,t:'德國存在,且沒有走「親日路線」'};
 const C_AID={f:N=>['chi_sov_aid','chi_us_aid','chi_lendlease'].some(id=>hasSpirit(N,id)),t:'有蘇聯或美國的援助'};
 // 抗日盟友:同陣營,或雙方都在和日本交戰(中國留在自己的陣營時,仍算並肩作戰)
@@ -213,11 +213,11 @@ EXP_EVENTS.push(
   {id:'kmt_ccp',cond:()=>alive('PRC')&&alive('CHI')&&!atWar('CHI','PRC'),run(){
     ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
   {id:'lushan',cond:()=>alive('CHI'),run(){const C=N_('CHI');addSpirit(C,'chi_survival');
-    notifyT('CHI','廬山談話','蔣中正在廬山發表談話:「地無分南北,人無分老幼,無論何人,皆有守土抗戰之責任。」中華民國獲得精神「中華民族存亡之際」(抗戰意志 +30%)。')}},
+    notifyT('CHI','廬山談話','蔣中正在廬山發表談話:「地無分南北,人無分老幼,無論何人,皆有守土抗戰之責任。」中華民國獲得精神「中華民族存亡之際」(抗戰意志 +30:投降門檻 +30)。')}},
   {id:'sinosov',cond:()=>alive('CHI')&&alive('SOV'),run(){
     ask('SOV','中蘇互不侵犯條約','中華民國提議簽訂互不侵犯條約,並請求蘇聯提供武器援助對抗日本。要援助中國嗎?(中國獲得 6 座軍工廠的援助,蘇聯軍工廠 −3(援助方付出援助量的一半);另一次撥出 100 架戰鬥機;蘇日簽訂中立條約、蘇聯參戰或中國停止抗戰時結束)',[
       ['援助中國',()=>{const C=N_('CHI'),V=N_('SOV');if(!C||!C.alive)return;S.sovAid=SOV_AID_F;S.sovAidC=aidCost(SOV_AID_F);C.lend+=SOV_AID_F;V.lend-=S.sovAidC;/* 援助方扣一半(所有國家同一規則) */const f=Math.min(100,V.stock.ftr||0);V.stock.ftr-=f;C.stock.ftr+=f;
-        notify('中蘇互不侵犯條約',`中蘇簽訂互不侵犯條約。蘇聯以貸款提供武器:中國獲得 ${SOV_AID_F} 座軍工廠的援助(蘇聯軍工廠 −${S.sovAidC})${f?`,以及 ${f} 架戰鬥機(蘇聯志願航空隊)`:''}。`)}],
+        (['CHI','SOV'].includes(S.player)?notify:(t,x)=>notifyT('CHI',t,x)/* 和玩家無關:寫進日誌,不跳全螢幕視窗 */)('中蘇互不侵犯條約',`中蘇簽訂互不侵犯條約。蘇聯以貸款提供武器:中國獲得 ${SOV_AID_F} 座軍工廠的援助(蘇聯軍工廠 −${S.sovAidC})${f?`,以及 ${f} 架戰鬥機(蘇聯志願航空隊)`:''}。`)}],
       ['拒絕',()=>{log('蘇聯拒絕援助中國。','')}]],0,'CHI')}},
   {id:'sinosov_end',cond:()=>!!S.sovAid,run(){const C=N_('CHI'),V=N_('SOV');const k=S.sovAid,kc=S.sovAidC!=null?S.sovAidC:k;S.sovAid=0;S.sovAidC=null;if(C)C.lend-=k;if(V)V.lend+=kc;
     if(C&&C.alive)notifyT('CHI','蘇聯援助結束',`蘇聯停止援助中國(${hasNap('JAP','SOV')?'蘇日簽訂中立條約':N_('SOV')&&N_('SOV').alive&&N_('SOV').war.length?'蘇聯自己參戰':'中國已停止抗戰'}),中國失去 ${k} 座軍工廠的援助。`)}},

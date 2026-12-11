@@ -404,6 +404,8 @@ function todoItems(N){const L=[];
     for(const k of Object.keys(EQ)){const use=(F.re[k]||0)+(F.tr[k]||0),pr=F.pr[k]||0;const net=(use-pr)/F.d;if(net<=0||use<pr*1.5)continue;const days=(N.stock[k]||0)/net;if(days<60&&(!worst||days<worst[1]))worst=[k,days,pr,use]}
     if(worst)L.push(['prod',`${EQ[worst[0]].n}約 ${Math.max(0,Math.round(worst[1]))} 天後耗盡(最近 ${F.d} 天生產 ${fmt(Math.round(worst[2]))}、用掉 ${fmt(Math.round(worst[3]))})`])}}
   const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;const dd=S.day-N._icD;/* 閒置多(10 座以上或四分之一以上)或閒置超過 30 天時改成醒目的顏色 */L.push(['build',`閒置民用工廠 ${ic} 座(沒有建造項目${dd>=15?`,已 ${dd} 天`:''})`,ic>=Math.max(10,N.cCiv*.25)||dd>=30])}else N._icD=null;
+  /* 交戰前線上、沒有進攻目標超過 30 天的集團軍:只會防守,不會主動進攻 */{const no=[];for(const A of N.armies||[]){const on=N.war.length&&A.front&&!A.front.border&&A.obj==null&&!A.reserve&&!A.hold&&armyUnits(N,A).length>=8;if(!on){A._no0=null;continue}if(A._no0==null)A._no0=S.day;if(S.day-A._no0>=30)no.push(A.n)}
+    if(no.length)L.push(['army',`${no.length} 個集團軍在交戰前線上沒有進攻目標,只會防守(${no.slice(0,2).join('、')}${no.length>2?' 等':''});要推進請在陸軍頁「設定進攻目標」`])}
   if(!N.train.length)L.push(['army','沒有師團在訓練']);
   else if(!N.train.some(t=>t.paid)){const w=trainWait(N,N.train[0]);L.push(['army',`沒有師團在訓練(${N.train.length} 個在等待:${w})`])}
   // 生產卡住:訓練等裝備超過 30 天;訓練或補充缺的裝備沒有任何生產線在做
@@ -506,10 +508,10 @@ function surrenderHTML(N,other){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo
   <div style="height:8px;background:#2a2e27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${r*100}%;background:${col}"></div></div>
   <p class="small mut" style="margin:6px 0">進度達到門檻就投降(所有國家同一套規則)。門檻 = 100 ×(1 + 抗戰意志)。</p>`;
   h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,'+'+Math.round(si.parts.vp));
-  h+=row('首都失守',si.capLost?'是':'否','+'+Math.round(si.parts.cap));
+  h+=row(N.cap0!=null&&N.cap0!==N.capital?`首都失守(遷都後,原首都${esc(pname(N.cap0))}被佔也算)`:'首都失守',si.capLost?'是':'否','+'+Math.round(si.parts.cap));
   h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${Math.round(si.army*100)}% × ${SURR_W.army}`,'+'+Math.round(si.parts.army));
-  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0?`(不計失去勝利點的影響:${Math.round(si.st*100)}%)`:''}`,'+'+Math.round(si.parts.pol));
-  h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`${si.will>=0?'+':''}${Math.round(si.will*100)}%`);
+  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0?`;計算用 ${Math.round(si.st*100)}%(扣掉失去勝利點造成的下降,因為失地已經另外算過)${si.st>=.5?',高於 50%,所以 +0':''}`:''}`,'+'+Math.round(si.parts.pol));
+  h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`門檻 ${si.will>=0?'+':'−'}${Math.round(Math.abs(si.will)*100)}`);
   if(other&&N.alive){/* 敵國:列出還在對方手上的主要城市,讓玩家知道往哪裡推最有效 */
     const L=[];S.prov.forEach((q,i)=>{if(P[i].tag===N.tag&&PV[i]>0&&!(q.c!==N.tag&&!allied(N.tag,q.c)))L.push(i)});
     L.sort((a,b)=>PV[b]-PV[a]||(b===N.capital)-(a===N.capital));
@@ -594,7 +596,7 @@ function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p clas
   for(const k of RES_KEYS){const p=N.rp[k],d=N.rd[k],i=(N.ri&&N.ri[k])||0,x=(N.rx&&N.rx[k])||0,r=N.rr[k];
     h+=`<div class="row"><b style="width:3.5em">${RES[k]}</b><span class="grow small num">${p.toFixed(1)} / ${d.toFixed(1)}${i?` · <span style="color:#a7d38c">+${i.toFixed(0)}</span>`:''}${x?` · <span style="color:#e8a07a">−${x.toFixed(0)}</span>`:''}</span><span class="num small" style="width:3em;${r<1?'color:#e8a07a':''}">${Math.round(r*100)}%</span><button class="sm" data-act="imp" data-k="${k}" data-v="-1">−</button><button class="sm" data-act="imp" data-k="${k}" data-v="1">進口</button></div>`}
   {const w=N.tradeAuto!==false&&N.tradeWhy?RES_KEYS.filter(k=>N.rr[k]<1&&N.tradeWhy[k]):[];if(w.length)h+=`<div class="small" style="color:#e8a07a">${w.map(k=>`${RES[k]}沒有補足:${esc(N.tradeWhy[k])}`).join('<br>')}</div>`}
-  if(N.trade.length)h+=`<div class="small mut">貿易夥伴:${N.trade.map(t=>`${flagHTML(t.from,'s')} ${RES[t.r]} ${t.amt}`).join('、')}</div>`;
+  if(N.trade.length)h+=`<div class="small mut">貿易夥伴:${N.trade.map(t=>`${flagHTML(t.from,'s')} ${RES[t.r]} ${Math.round(t.amt*10)/10}`).join('、')}</div>`;
   h+=`<div class="row"><span class="grow"><b>自動貿易</b><div class="small mut">每 30 天自動補足短缺的資源(缺口 0.25 以上就進口;貿易最多占用 30% 的民用工廠)。</div></span><button class="sm${N.tradeAuto!==false?' pri':''}" data-act="tradeauto" style="${tw('自動中','改為自動')}">${N.tradeAuto!==false?'自動中':'改為自動'}</button></div>`;
   return h}
 function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const sm=stabMult(N);
@@ -704,6 +706,8 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const LD=friendComp(tag),frL=new Set();for(const f of fr)for(const i of bm[f.tgt])frL.add(LD[i]);const far=[];
   const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null&&!A.hold&&!A.manFront).filter(A=>{const ls=armyLands(N,A);if(!ls.size||[...ls].some(x=>frL.has(x)))return true;far.push(A);return false});
   for(const A of far){A.reserve=false;const ls=armyLands(N,A);let hit=false;for(let i=0;i<NL&&!hit;i++)if(ls.has(LD[i])&&friendly(tag,i)&&NB[i].some(q=>q<NL&&atWar(tag,S.prov[q].c)))hit=true;if(hit)A.front={tgt:null}}if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標、固守,或手動指定前線的不會變動)。'};
+  /* 只派兵到走得到的前線:前線和集團軍要在同一塊相連的陸地上(例如德國經日本的緬甸、滿洲國才接壤的英屬印度、蒙古,德軍走不到,不派兵) */
+  let unr=[];{const AL=new Set();for(const A of Ar)for(const x of armyLands(N,A))AL.add(x);unr=fr.filter(f=>![...bm[f.tgt]].some(i=>AL.has(LD[i])));if(unr.length&&unr.length<fr.length)fr=fr.filter(f=>!unr.includes(f));else if(unr.length)return{ok:false,msg:`${unr.map(f=>nm(f.tgt)).join('、')}的前線和集團軍不在同一塊陸地上,走不到,部隊維持原位。`}}
   const ctr=A=>{const us=armyUnits(N,A).filter(u=>!u.sea);return us.length?us[0].p:N.capital};
   const dist=(A,t)=>{const p=ctr(A),ls=armyLands(N,A);let d=1e9;for(const q of bm[t]){const x=km(p,q)+(ls.has(LD[q])?0:5000);if(x<d)d=x}return d};
   const pool=Ar.slice();let reserve=null;
@@ -738,8 +742,8 @@ function autoDefense(N){organize(N);const tag=N.tag;
       if(!PA){PA=newArmy(N,[]);PA.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};(plan[f.tgt]=plan[f.tgt]||[]).push(PA.n)}
       let k=0;for(const u of cand.slice(0,need)){/* 集團軍最多 ARMY_MAX 個師:滿了就換同一條前線還有空位的集團軍,沒有就新建 */if(armyUnits(N,PA).length>=ARMY_MAX){PA=(N.armies||[]).find(A=>!A.manFront&&!A.reserve&&A.front&&A.front.tgt===f.tgt&&!!A.front.border===!!f.border&&armyUnits(N,A).length<ARMY_MAX)||(()=>{const X=newArmy(N,[]);X.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};(plan[f.tgt]=plan[f.tgt]||[]).push(X.n);return X})()}u.army=PA.id;u.path=[];k++}got[f.tgt]+=k;got[rich.tgt]-=k;if(k)moved.push(`${nm(rich.tgt)}方向撥 ${k} 師到${nm(f.tgt)}方向`)}}
   const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
-  const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向 ${plan[f.tgt].join('、')}(${got[f.tgt]} 師)`).join(';');
-  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
+  const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向共 ${got[f.tgt]} 師:${plan[f.tgt].join('、')}`).join(';');/* 師數是這個方向的合計,寫在前面,免得看起來像最後一個集團軍的師數 */
+  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${unr.length?`;${unr.map(f=>nm(f.tgt)).join('、')}的前線走不到(只在盟友另一塊陸地上接壤),不派兵`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
 function frontOpts(N){return [...(N.war.length?[{tgt:null},...N.war.filter(alive).map(t=>({tgt:t}))]:[]),...borderNations(N).filter(t=>!atWar(N.tag,t)).map(t=>({tgt:t,border:true}))]}
 function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   if(!O.length)return '<div class="small mut" style="margin-top:4px">沒有交戰國,也沒有接壤的國家可以布防。</div>';
@@ -768,6 +772,11 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   const rest=Object.entries(A._stop||{}).filter(([e,d])=>S.day-d<20).map(([e,d])=>`${esc(pname(+e))}(上次戰力比 ${A._stopR&&A._stopR[e]!=null?A._stopR[e].toFixed(2):'低於 0.35'},再 ${20-(S.day-d)} 天才會再進攻)`);
   const rs=rest.length?`<p class="small" style="color:#9fc3e0;margin:4px 0">休整中:${rest.join('、')}。休整期間部隊原地恢復組織度;要提前進攻,可以手動選取部隊右鍵下令。</p>`:'';
   let atk='';{const g={};for(const u of armyUnits(N,A))if(u.att!=null&&!u.sea)g[u.att]=(g[u.att]||0)+1;const ks=Object.keys(g);if(ks.length)atk=`<p class="small" style="color:#e0a070;margin:4px 0">進攻中:${ks.map(e=>`${esc(pname(+e))}(${g[e]} 師)`).join('、')}。</p>`}
+  /* 全集團軍的師在做什麼:進攻、防守前線、後方待命、恢復中、移動中、站在不能出擊的盟友省份 */
+  if(A.front&&!A.front.border&&N.war.length){const us=armyUnits(N,A).filter(u=>!u.sea);const t=A.front.tgt;let a=0,mv=0,lo=0,al=0,df=0;
+    for(const u of us){if(u.att!=null){a++;continue}if(u.path.length){mv++;continue}const h=S.prov[u.p].c;if(h!==N.tag&&!N.war.some(e=>(!t||e===t)&&atWar(h,e))){al++;continue}if(!(u.org>.55&&u.str>.4)){lo++;continue}df++}
+    const rr=Math.min(df,A._rear||0);df-=rr;const parts=[a?`進攻中 ${a}`:'',df?`防守前線 ${df}`:'',rr?`後方待命 ${rr}(前線補給上限已滿)`:'',lo?`組織度或兵力不足 ${lo}`:'',mv?`移動中 ${mv}`:'',al?`在沒有參戰的盟友省份 ${al}(不能從那裡進攻)`:''].filter(Boolean);
+    atk+=`<p class="small mut" style="margin:4px 0">全集團軍 ${us.length} 師:${parts.join('、')}。${A.obj==null?'<span style="color:#e8c07a">沒有進攻目標:只防守前線,不會主動進攻。</span>':'只有和目標方向相鄰、組織度 55% 與兵力 40% 以上的師會參加進攻。'}</p>`}
   const gv=Object.entries(A._give||{}).filter(([e])=>!friendly(N.tag,+e)).map(([e])=>esc(pname(+e)));const gs=gv.length?`<p class="small" style="color:#d08080;margin:4px 0">已放棄:${gv.join('、')}(連續 3 次攻不下,不再自動進攻;重新設定進攻目標會重新嘗試)。</p>`:'';
   const scope=A.obj!=null?`<p class="small mut" style="margin:4px 0">進攻目標是${esc(pname(A.obj))}:集團軍會從前線上離目標最近的省份一路往目標推進,不一定直接打目標本身。</p>`:'';
   // 等待中:有進攻目標但這幾天沒有出手(勝算不足或部隊還沒到前線)
@@ -792,7 +801,7 @@ function paneTemplates(N){let h='<h2>師團範本與訓練</h2>';
   h+=`<div class="btns"><button class="sm pri" data-act="tnew">+ 設計新師團</button>${TPL_PRESETS.filter(p=>!(N.tpl||{})[p.id]).map(p=>{const ok=!p.tech||has(N,p.tech);return `<button class="sm" data-act="tpreset" data-k="${p.id}" ${ok?'':'disabled'} title="${esc(p.d)}${ok?'':'(需要科技「'+TECH[p.tech].n+'」)'}">+ ${esc(p.n)}</button>`}).join('')}</div><p class="small mut">範本數量不限;常用範本可以一鍵加入,加入後也能再編輯。</p>`;
   {const rear=(N.armies||[]).reduce((a,A)=>a+(A.front&&A._rear||0),0);if(rear>=3)h+=`<p class="small" style="color:#e0c070">已有 ${rear} 個師因為前線省份達到補給上限,在後方待命。再訓練的師暫時也上不了前線;可以先把人力和裝備用在補充現有部隊、建補給設施,或開新的戰線。</p>`}
   for(const[k,T]of Object.entries(N.tpl||{})){if(!tplCanUse(N,T))continue;const t=tplStats(N,k);const cost=Object.entries(t.eq).map(([e,v])=>`${EQ[e].n} ${v}`).join('、');const nu=S.units.filter(x=>x.tag===S.player&&x.tp===k).length;
-    h+=`<div class="row"><span class="grow"><b>${esc(t.n)}</b> <span class="small mut">${nu} 個師</span><div class="small mut">${Object.entries(T.b).map(([b,n])=>BAT[b].n+'×'+n).join('、')}</div><div class="small mut">攻 ${t.atk} 防 ${t.def} 寬 ${t.w} · 人力 ${t.mp}k、${cost} · ${t.days} 天</div></span><span style="display:flex;flex-direction:column;gap:4px;width:88px;flex-shrink:0"><button class="sm" data-act="train" data-k="${k}">訓練</button><button class="sm ghost" data-act="tedit" data-k="${k}" title="${tplInUse(N,k)?'已有師團使用這個範本:修改後會另存成新範本,現有的師團不會改變':'修改這個範本'}">${tplInUse(N,k)?'另存新範本':'編輯'}</button>${k!=='inf'&&k!=='arm'&&!nu?`<button class="sm ghost" data-act="tdelt" data-k="${k}">刪除</button>`:''}</span></div>`}
+    h+=`<div class="row"><span class="grow"><b>${esc(t.n)}</b> <span class="small mut">${nu} 個師${(el=>el.length?`(其中 ${el.length} 個精銳師:${[...new Set(el.map(x=>x.nm||'精銳'))].join('、')},攻防 +15%)`:'')(S.units.filter(x=>x.tag===S.player&&x.tp===k&&x.elite))}</span><div class="small mut">${Object.entries(T.b).map(([b,n])=>BAT[b].n+'×'+n).join('、')}</div><div class="small mut">攻 ${t.atk} 防 ${t.def} 寬 ${t.w} · 人力 ${t.mp}k、${cost} · ${t.days} 天</div></span><span style="display:flex;flex-direction:column;gap:4px;width:88px;flex-shrink:0"><button class="sm" data-act="train" data-k="${k}">訓練</button><button class="sm ghost" data-act="tedit" data-k="${k}" title="${tplInUse(N,k)?'已有師團使用這個範本:修改後會另存成新範本,現有的師團不會改變':'修改這個範本'}">${tplInUse(N,k)?'另存新範本':'編輯'}</button>${k!=='inf'&&k!=='arm'&&!nu?`<button class="sm ghost" data-act="tdelt" data-k="${k}">刪除</button>`:''}</span></div>`}
   return h}
 // 常用範本(玩家一鍵加入;電腦不使用)
 const TPL_PRESETS=[
@@ -849,7 +858,7 @@ const CONF_STAGE=[['decl','表態'],['r1','土地'],['r2','資源'],['r3','裝�
 const CONF_RN={1:'第 1 輪:土地',2:'第 2 輪:資源',3:'第 3 輪:裝備與工廠',4:'第 4 輪:流拍品(土地除外)'};
 function confStageKey(c){return c.stage==='decl'?'decl':c.stage==='res'?'res':'r'+(c.round+1)}
 function confOpen(){const c=S.conf;if(!c)return;UI.confOn=true;UI.cf={decl:{},cash:{},bids:{},gov:false};const me=S.player;
-  for(const L of c.lots){UI.cf.decl[L.id]=0}
+  for(const L of c.lots){UI.cf.decl[L.id]=L.kind==='land'&&(L.hold[me]||0)>=.5?1:0}/* 自己佔一半以上的地預設「想要」,其他預設「不要」 */
   if(S.speed)setSpeed(0);spdLock();$('conf').hidden=false;confRender();confFocus(c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps))}
 // 地圖移到這些省份,放在面板左邊看得到的地方
 function confFocus(ps){if(!ps||!ps.length)return;let x=0,y=0;for(const i of ps){x+=P[i].x;y+=P[i].y}x/=ps.length;y/=ps.length;const r=cv.getBoundingClientRect();const w=$('conf').getBoundingClientRect().width||0;
@@ -868,7 +877,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
   const myLeft=c.pts[me]+(c.stage==='decl'?c.lots.reduce((s,L)=>s+(cf.cash[L.id]&&!(cf.gov&&G&&G.capLot===L.id)?Math.round(CONF_CASH*L.base*(L.hold[me]||0)):0),0)-(cf.gov&&G?G.base:0):0);
   const bidSum=Object.values(cf.bids).reduce((s,v)=>s+(+v||0),0);
   let h=`<div class="cf-head"><div><div class="cf-k">${c.neg?'和談':'和平會議'}</div><h2>${flagHTML(c.t,'s')} ${esc(nm(c.t))}${c.neg?'和談':'投降'}</h2><div class="cf-sub">${dstr(c.d)} · ${c.parts.length} 國參加 · 戰果按貢獻點競標</div></div>
-    <ol class="cf-steps">${CONF_STAGE.map(([k,n],i)=>{const idx=CONF_STAGE.findIndex(x=>x[0]===st);return `<li class="${k===st?'on':i<idx?'done':''}"><span>${i+1}</span>${n}</li>`}).join('')}</ol></div>`;
+    <ol class="cf-steps">${CONF_STAGE.map(([k,n],i)=>{const idx=CONF_STAGE.findIndex(x=>x[0]===st);return `<li class="${k===st?'on':i<idx?'done':''}"><span>${/^r\d$/.test(k)?k[1]:'·'}</span>${n}</li>`}).join('')}</ol></div>`;
   // 左欄:參加國
   h+=`<div class="cf-body"><aside class="cf-parts"><h3>參加國與貢獻點</h3>`;
   const mx=Math.max(...c.parts.map(t=>c.pts0[t]),1);
@@ -888,7 +897,8 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
   const rN=c.round+1,show=c.stage==='bid'?c.lots.filter(L=>confInRound(L,rN)):c.lots;
   if(c.stage==='bid')h+=`<div class="cf-rhead">${CONF_RN[rN]}${show.length?'':':這一輪沒有拍品'}</div>`;
   for(const L of show){const kind=L.kind==='land'&&L.col?'col':L.kind;const won=L.win;const min=Math.ceil(L.base*CONF_MIN);const myH=L.hold[me]||0;
-    const cashed=c.keep[me]?.[L.id]===false||c.stage==='decl'&&cf.cash[L.id];
+    const capP=c.stage==='decl'&&cf.gov&&G&&G.capLot===L.id/* 選了扶植傀儡:首都地區會保留給傀儡,不能兌現 */;
+    const cashed=c.keep[me]?.[L.id]===false||c.stage==='decl'&&cf.cash[L.id]&&!capP;
     const H=Object.entries(L.hold).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
     h+=`<div class="cf-lot${won?' won':''}${cashed?' cashed':''}" data-lot="${L.id}"><div class="cf-lt"><span class="cf-kind k-${kind}">${CONF_KIND[kind]}</span><b>${esc(L.n)}</b><span class="cf-base" title="基本價值(依勝利點、工廠、資源);底價 ${min}">${L.base}<small> 點</small></span></div>
       <div class="cf-info">${esc(confLotInfo(L,c))}</div>`;
@@ -897,7 +907,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
     if(ds.length||c.decl[me])h+=`<div class="cf-decl">${ds.map(t=>`<span class="${c.decl[t][L.id]===2?'v2':'v1'}" title="${esc(nm(t))}:${c.decl[t][L.id]===2?'非常想要':'想要'}">${flagHTML(t,'s')} ${c.decl[t][L.id]===2?'非常想要':'想要'}</span>`).join('')}${c.decl[me]&&c.decl[me][L.id]?`<span class="mine ${c.decl[me][L.id]===2?'v2':'v1'}">我國 ${c.decl[me][L.id]===2?'非常想要':'想要'}</span>`:''}</div>`;
     if(won&&L.kind==='gov')h+=`<div class="cf-won">${flagHTML(won,'s')} ${esc(nm(won))}扶植傀儡:${L.settled?`實付 <b>${L.price}</b> 點(預付 ${L.paid},退回 ${L.refund})`:`已預付 <b>${L.paid}</b> 點,土地那一輪結束後按傀儡管到的地退款`}</div>`;
     else if(won)h+=`<div class="cf-won">${flagHTML(won,'s')} ${esc(nm(won))} 以 <b>${L.price}</b> 點得標(第 ${L.rd} 輪)</div>`;
-    else if(L.resv)h+=`<div class="cf-won mut">首都地區:保留給${esc(nm(c.t))}的傀儡政府,不拍賣</div>`;
+    else if(L.resv||capP)h+=`<div class="cf-won mut">首都地區:${capP?'你選了扶植傀儡,這塊會':''}保留給${esc(nm(c.t))}的傀儡政府,不拍賣${capP?'、不能兌現':''}</div>`;
     else if(c.ban?.[me]?.[L.id]){const d=(c.deals||[]).find(d=>d.b===me&&d.l===L.id||d.a===me&&d.s===L.id);h+=`<div class="cf-won mut">你在私下協議中答應${d?esc(nm(d.a===me?d.b:d.a)):''}不標這塊</div>`}
     else if(L.kind==='gov'&&L.capBy!==me)h+=`<div class="cf-won mut">首都由${esc(nm(L.capBy))}佔著,只有它能扶植傀儡</div>`;
     else if(L.kind==='gov'&&confSubj(me))h+=`<div class="cf-won mut">你是${esc(nm(N_(me).over))}的附庸國,不能扶植傀儡政權</div>`;
@@ -913,7 +923,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
           ${D.t==='buy'?`<label>給 <input type="number" min="1" step="1" data-cfdeal="p" value="${esc(String(D.p))}" style="width:70px"> 點(你有 ${c.pts[me]})</label>`:`<label>我不標 <select data-cfdeal="s"><option value="">選一塊</option>${gives.map(x=>`<option value="${x.id}"${+D.s===x.id&&D.s!==''?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`}
           <div class="cf-dbtn"><button class="sm pri" data-cf="dsend">提出</button><button class="sm" data-cf="dcancel">取消</button></div><small class="mut">每輪每個國家每塊只能談一次;答應了就自動執行,不能反悔。</small></div>`}
       h+=`<div class="cf-ctl"><label>出價 <input type="number" min="0" step="1" data-cfbid="${L.id}" value="${cf.bids[L.id]??''}" placeholder="底價 ${min}"></label>${myH>0&&c.keep[me]?.[L.id]!==false?`<small class="mut">你有 ${Math.round(myH*100)}% 持有權:出 ${min} 點算 ${Math.round(confEff(c,me,L,min))}</small>`:''}</div>`}
-    else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'&&c.neg?`:歸還${esc(nm(c.t))}`:L.kind==='land'?(H.length?`:由${esc(nm(H[0][0]))}暫管 3 年後歸還`:`:留給${esc(nm(c.t))}`):''}</div>`;
+    else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'&&c.neg?`:歸還${esc(nm(c.t))}`:L.kind==='land'?(d=>d.adm?`:由${esc(nm(d.adm))}暫管 3 年後歸還${esc(nm(c.t))}`:`:歸還${esc(nm(c.t))}${d.gw?'(傀儡政府)':''}`)(confLandDest(c,L)):''}</div>`;
     h+='</div>'}
   h+=`</section>`+confAllHTML(c,col)+`</div>`;
   // 底部
@@ -939,7 +949,7 @@ function confAllHTML(c,col){const off=UI.cfAllOff;let h=`<aside class="cf-all${o
       else if(c.stage==='decl'||c.round<r)st=`第 ${r} 輪`;
       else if(c.stage==='bid'&&confInRound(L,c.round+1))st='<b>本輪</b>';
       else if(L.kind!=='land'&&c.round<4)st='流拍 → 第 4 輪';
-      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const H=L.by&&alive(L.by)?L.by:(Object.entries(L.hold).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1])[0]||[])[0];const gw=G&&G.win;st=H&&!(gw&&(H===gw||allied(gw,H)))?`流拍 → ${esc(nm(H))}暫管`:gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`}
+      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const d=confLandDest(c,L);st=d.adm?`流拍 → ${esc(nm(d.adm))}暫管`:d.gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`}
       else st='流拍';
       const ds=c.parts.filter(t=>(c.decl[t]||{})[L.id]>0);
       h+=`<div class="cf-ar${L.win?' won':''}" data-lot="${L.id}"><span class="cf-an">${esc(L.n)}</span><span class="cf-as">${st}</span>${ds.length&&!L.win?`<span class="cf-ad">${ds.map(t=>flagHTML(t,'s')).join('')}</span>`:''}</div>`}}
@@ -978,7 +988,7 @@ function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:
   const kinds=Object.keys(EQ).filter(k=>aidFree(N,k)>0||k===A.e);
   const opt=(k,sel)=>`<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}</option>`;
   const free=aidFree(N,A.e);
-  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>送裝備</b><div class="small mut">可送 ${free}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · 部隊缺額 ${Math.round(eqNeed(N).d[A.e]||0)}</div></span>
+  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>送裝備</b><div class="small mut">可送 ${free}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · 部隊缺額 ${eqShortTxt(eqNeed(N),A.e)}</div></span>
     <select data-aidv="e">${kinds.map(k=>opt(k,A.e)).join('')}</select><input type="number" min="0" data-aidv="n" value="${esc(String(A.n))}" style="width:56px">
     ${[.1,.25,.5].map(x=>`<button class="sm" data-act="aidpct" data-k="${x}">${x*100}%</button>`).join('')}<button class="sm pri" data-act="aideq"${dis}>送出</button></div>`;
   const room=aidFacRoom(N);
@@ -1156,23 +1166,24 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'war':{const t=UI.dipSel;if(S.exp&&mods(N).noDeclare){toast('國家精神限制(例如孤立主義):目前不能主動宣戰。','warn');break}if((N.ws||0)<.25&&!N.war.length){toast('戰爭支持度不足 25%,民眾不支持開戰。','warn');break}// 宣戰是不可逆的大決定:先確認,並列出會跟著參戰的國家(防守方陣營、保證國)與世界緊張度變化
       {const T=N_(t);const call=new Set();const fb=factionOf(t);if(fb)fb.m.forEach(x=>call.add(x));for(const X of Object.values(S.nations))if(X.alive&&X.guar.includes(t))call.add(X.tag);
         const join=[...call].filter(x=>x!==t&&x!==S.player&&!allied(x,S.player)&&!hasNap(x,S.player)&&!atWar(x,S.player)&&alive(x));
-        askYes(`確定要向${nm(t)}宣戰嗎?\n${join.length?`以下國家會跟著對我國宣戰:${join.map(nm).join('、')}`:'沒有其他國家會因為陣營或保證跟著參戰'}\n世界緊張度 +${T.major?12:5}%${hasNap(S.player,t)?'\n會撕毀與對方的互不侵犯條約':''}`,'宣戰','取消').then(ok=>{if(!ok)return;declareWar(S.player,t);N.justDone=null;UI.dirty=true;renderPane(true)})}break}
+        /* 我方陣營盟友:和電腦宣戰同一條規則(declareWar 的 call) */const fa=factionOf(S.player);const mj=fa?fa.m.filter(x=>x!==S.player&&alive(x)&&warRelevant(x,t)&&!atWar(x,t)&&!allied(x,t)&&!hasNap(x,t)):[];
+        askYes(`確定要向${nm(t)}宣戰嗎?\n${join.length?`以下國家會跟著對我國宣戰:${join.map(nm).join('、')}`:'沒有其他國家會因為陣營或保證跟著對我國宣戰'}\n${mj.length?`以下盟友會跟著我國參戰:${mj.map(nm).join('、')}(陣營成員,而且這場戰爭和它有關:對方是大國或和它陸地接壤)\n`:''}世界緊張度 +${T.major?12:5}%${hasNap(S.player,t)?'\n會撕毀與對方的互不侵犯條約':''}`,'宣戰','取消').then(ok=>{if(!ok)return;declareWar(S.player,t,{call:true});N.justDone=null;UI.dirty=true;renderPane(true)})}break}
     case'ctbnum':UI.ctbNum=!UI.ctbNum;break;
     case'trib':{const T=N_(UI.dipSel);if(T&&T.over===S.player){T.trib=+k;resTick();toast(`${nm(T.tag)}的徵收程度改為「${TRIB[+k].n}」。`,'good')}break}
     case'aidpct':{const A=UI.aid;A.n=Math.floor(aidFree(N,A.e)*+k);break}
     case'aideq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.n||0);if(!(n>0)){toast('請先輸入數量。','warn');break}
-      const go=()=>{const r=aidSendEq(N,T,A.e,n);if(!r.ok){toast(r.why,'warn');log(`援助${nm(T.tag)}沒有成功:${r.why}。`,'warn');return}A.n='';
-        const m=`送出${EQ[A.e].n} ${r.n} 給${nm(T.tag)},約 ${r.days} 天後送達。`+(r.back>0?`${nm(T.tag)}婉拒了剩下的 ${r.back}:目前用不到。`:'');log(m,'good');toast(m,'good');renderPane(true)};
+      const go=()=>{const r=aidSendEq(N,T,A.e,n);if(!r.ok){log(`援助${nm(T.tag)}沒有成功:${r.why}。`,'warn');return}A.n='';
+        const m=`送出${EQ[A.e].n} ${r.n} 給${nm(T.tag)},約 ${r.days} 天後送達。`+(r.back>0?`${nm(T.tag)}婉拒了剩下的 ${r.back}:目前用不到。`:'');log(m,'good');renderPane(true)};
       const short=eqNeed(N).d[A.e]||0,left=(N.stock[A.e]||0)-Math.min(n,aidFree(N,A.e));
       if(short>0&&left<short)askYes(`送出後,我國${EQ[A.e].n}剩 ${Math.floor(left)},不夠補滿自己部隊的缺額(${Math.round(short)})。\n確定要送嗎?`,'送出','取消').then(ok=>{if(ok)go()});else go();break}
     case'aidfac':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.f||0);if(!(n>0)){toast('請先輸入座數。','warn');break}const r=aidLend(N,T,n,+A.m||3);
-      if(!r.ok){toast(r.why,'warn');log(`借工廠給${nm(T.tag)}沒有成功:${r.why}。`,'warn');break}A.f='';const m=`借給${nm(T.tag)} ${r.n} 座軍工廠 ${+A.m||3} 個月,約 ${r.days} 天後開始生產。`;log(m,'good');toast(m,'good');break}
+      if(!r.ok){log(`借工廠給${nm(T.tag)}沒有成功:${r.why}。`,'warn');break}A.f='';const m=`借給${nm(T.tag)} ${r.n} 座軍工廠 ${+A.m||3} 個月,約 ${r.days} 天後開始生產。`;log(m,'good');break}
     case'aidrecall':{if(aidRecall(+k))toast('已收回。','good');break}
     case'aidreq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.rn||0);if(!(n>0)){toast('請先輸入數量。','warn');break}const fac=A.rk==='fac';
-      const r=aidAsk(N,T,fac?'fac':'eq',A.rk,n);if(!r.ok){const m=`${nm(T.tag)}拒絕了援助請求:${r.why}。`;toast(m,'warn');log(m,'warn');break}
+      const r=aidAsk(N,T,fac?'fac':'eq',A.rk,n);if(!r.ok){const m=`${nm(T.tag)}拒絕了援助請求:${r.why}。`;log(m,'warn');break}
       const what=fac?`軍工廠 ${r.n} 座(3 個月)`:`${EQ[A.rk].n} ${r.n}`;
       const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
-        if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');toast(m,'good');renderPane(true)};
+        if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');renderPane(true)};
       if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
     case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t,true);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
@@ -1242,7 +1253,7 @@ function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};f
       for(const[x,c]of ae.sort((a,b)=>b[1]-a[1])){if(x==='g')continue;const A=x[0]==='a'&&(N.armies||[]).find(a=>a.id===+x.slice(1));h+=`<button class="sm" data-act="selown" data-k="${x}">只留${esc(A?A.n:'未編入集團軍')}(${c})</button>`}}}
   h+=`<button class="sm" data-act="selhalf">分成兩半(留 ${Math.ceil(us.length/2)})</button><button class="sm${UI.selList?' pri':''}" data-act="sellist" style="${tw('收起清單','逐一挑選')}">${UI.selList?'收起清單':'逐一挑選'}</button></div>`;
   if(UI.selList){h+='<div style="flex-basis:100%;max-height:180px;overflow:auto;border-top:1px solid #3a4234">';
-    us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)}${u.elite?` <span class="tag" title="精銳師:攻防 +15%">${esc(u.nm||'精銳')}</span>`:''} · ${esc(pname(u.p))} · ${u.gar?'<span style="color:#8fb0e0">駐守</span>':esc(((N_(S.player).armies||[]).find(a=>a.id===u.army)||{}).n||'未編入集團軍')} · <span style="color:#c8b88a">${esc(unitOrder(u))}</span></span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
+    us.forEach((u,i)=>{h+=`<div class="row" style="padding:2px 0"><span class="grow small">${esc(UT(u).n)}${u.elite?` <span class="tag" title="精銳師:攻防 +15%">${esc(u.nm||'精銳')} 攻防+15%</span>`:''} · ${esc(pname(u.p))} · ${u.gar?'<span style="color:#8fb0e0">駐守</span>':esc(((N_(S.player).armies||[]).find(a=>a.id===u.army)||{}).n||'未編入集團軍')} · <span style="color:#c8b88a">${esc(unitOrder(u))}</span></span><span class="small mut">兵力 ${pct(u.str)} · 組織 ${pct(u.org)}</span><button class="sm ghost" data-act="seldrop" data-i="${i}" aria-label="移出選取">✕</button></div>`});h+='</div>'}
   return h}
 // 戰鬥資訊:雙方兵力、組織、優勢與各項因素(數值取自今天的戰鬥結算)
 function lastBattle(p,at){const L=S.btLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].E===p&&(!at||L[i].at===at||allied(L[i].at,at)))return L[i];return null}
@@ -1325,7 +1336,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}`;el.hidden=false}
 
 // ---------- 開始畫面 ----------
-const PICKS=[['GER','大量工業與先進學說,處於擴張起點','進攻'],['ENG','日不落帝國,海軍最強但戰線遍布全球','海權'],['FRA','龐大陸軍,需要撐過德國的攻勢','防守'],['SOV','廣大國土與人力,工業正在起飛','持久'],['USA','世界最大的工業國,但民意孤立','潛力'],['JAP','亞洲最強的海空軍,資源匱乏','擴張'],['ITA','地中海的強權,裝備較落後','進階'],['CHI','人力龐大但工業薄弱,強敵環伺','困難'],['POL','夾在兩強之間,必須奮力求生','困難']];
+const PICKS=[['GER','大量工業與先進學說,處於擴張起點','進攻'],['ENG','日不落帝國,海軍最強但戰線遍布全球','海權'],['FRA','龐大陸軍,需要撐過德國的攻勢','防守'],['SOV','廣大國土與人力,工業正在起飛','持久'],['USA','世界最大的工業國,但民意孤立','潛力'],['JAP','亞洲最強的海空軍,資源匱乏','擴張'],['ITA','地中海的強權,裝備較落後','進階'],['CHI','人力龐大但工業薄弱,強敵環伺','困難'],['POL','夾在兩強之間,必須奮力求生。注意:波蘭還沒有專屬國策樹,目前用的是通用小國國策','困難·國策未完成']];
 function renderStart(){const el=$('start');if(UI.started){if(el)el.remove()/* 遊戲中再載入存檔時,選國畫面早已移除 */;return}
   const t=UI.pick;const T=t&&N_(t);
   el.innerHTML=`<h1>烽火大地 1936</h1><p class="sub">1936 年 1 月 1 日,全世界。選擇一個國家,帶領它走過戰爭的年代。</p>
@@ -1420,15 +1431,15 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   const isL=UI.ftab==='late',Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
   const x0=Math.floor(Math.min(...Lv.map(f=>f[3]))),y0=Math.min(...Lv.map(f=>f[4]));
   let tabs='';if(LL.length){const heads=[...new Set(LL.map(f=>focusOpt(f).route).filter(r=>r&&r!=='共通'))].map(r=>LL.find(f=>focusOpt(f).route===r));
-    const open=heads.filter(f=>F.done.includes(f[0])||(()=>{const o=focusOpt(f);return !o.cond||o.cond()})()).length;
-    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${entDone?`(${open}/${heads.length} 條路線已開放)`:'(入口國策未完成)'}</button></div>`}
+    const open=heads.filter(f=>{const o=focusOpt(f);/* 只看路線本身的條件,不看第一項自己的額外條件 */return o.rcond?o.rcond.f(N_(S.player)):(F.done.includes(f[0])||!o.cond||o.cond())}).length;
+    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${entDone?`(${open}/${heads.length} 條路線已開放${LL.some(f=>focusOpt(f).route==='共通')?',共通國策隨時可選':''}${(n=>n?`,目前可推行 ${n} 項`:',目前沒有可推行的國策(要等前置國策完成或條件達成)')(LL.filter(f=>focusAvail(N_(S.player),f)).length)})`:'(入口國策未完成)'}</button></div>`}
   const sc=Lv.some(f=>f[3]%1)?2:1,cols=(Math.max(...Lv.map(f=>f[3]))-x0+1)*sc,rows=Math.max(...Lv.map(f=>f[4]))-y0+1;
   let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead(tzk)}<button data-close="1">關閉</button></div>${tabs}<div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天(中後期國策 50、100、150 天) · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;
   for(const f of Lv){const st=F.done.includes(f[0])?'done':F.cur===f[0]?'doing':focusAvail(N,f)&&!F.cur?'':'lock';
     const o=focusOpt(f),fd=focusDays(f,N);const lost=st==='done'||st==='doing'?[]:focusLockOut(N,L,f);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}${lost.length?`(選了這項,連同後續共 ${lost.length} 項國策將無法選擇)`:''}</span>`:'';
     const pre=f[5].some(Array.isArray)?`<br><span class="mut">前置:${f[5].map(r=>Array.isArray(r)?r.map(x=>(focusById(S.player,x)||[0,x])[1]).join(' 或 '):(focusById(S.player,r)||[0,r])[1]).join('、')}</span>`:'';
-    const cnd=(o.ct?`<br><span style="color:${o.cond&&!o.cond()?'#e8a07a':'#a7d38c'}">條件:${esc(o.ct)}</span>`:'')+(o.bt?`<br><span style="color:#9fc3e0">已達成即略過:${esc(o.bt)}</span>`:'');
+    const cnd=(o.ct?`<br><span style="color:${o.cond&&!o.cond()?'#e8a07a':'#a7d38c'}">條件:${esc(o.ct)}</span>`:'')+(o.bt?`<br><span style="color:#9fc3e0">已達成即略過:${esc(o.bt)}(${o.bypass()?'已達成':'目前還沒達成'})</span>`:'');
     // 前置國策本身的條件(還沒完成的前置,往上找到最多 3 層):避免只看到「前置:X」卻不知道 X 要等交戰
     const pc=[];if(st!=='done'&&st!=='doing'&&!o.late){/* 中後期國策:入口的條件只寫在入口卡片上,不在每張卡片重複 */const seen=new Set();const walk=(ids,dep)=>{if(dep>3)return;for(const r of ids.flat()){if(seen.has(r)||F.done.includes(r))continue;seen.add(r);const g=focusById(S.player,r);if(!g)continue;const go=focusOpt(g);if(go.ct&&go.cond&&!go.cond())pc.push(`${g[1]}:${go.ct}`);walk(g[5],dep+1)}};walk(f[5],1)}
     const pcH=pc.length?`<br><span style="color:#d9b36c">前置國策的條件:${esc(pc.join(';'))}</span>`:'';
@@ -1618,7 +1629,7 @@ function p2AdvPane(N){const D=PEOPLE2[N.tag];const st=p2St(N);
     {const nC=L.filter(a=>!(cur&&a.id===cur.id)).length;const op=UI.advOpen===r;if(nC)h+=`<div style="margin-top:3px"><button class="sm${op?' pri':''}" data-act="advopen" data-k="${r}">${op?'收起候選人':(cur?'換人':'任用')+`…(${nC} 位候選人)`}</button></div>`;if(!op){h+=`</span></div>`;continue}}
     for(const a of L){if(cur&&a.id===cur.id)continue;const s=p2AdvState(N,a);const c=p2Cost(N,a);
       h+=`<div style="margin-top:4px;padding-left:8px;border-left:2px solid #445${s!=='avail'?';opacity:.55':''}"><span class="small"><b>${esc(a.n)}</b>${a.sub?` <span class="tag">${esc(a.sub)}</span>`:''}</span> `+
-        (s==='avail'?`<button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<c||lock?`disabled title="${lock?`這個職位剛解聘,${lock} 天後才能再聘`:`政治點數不足(需要 ${c},目前 ${Math.floor(N.pp||0)})`}"`:''}>聘用(${c})</button>${lock?` <span class="small mut">(剛解聘,${lock} 天後才能再聘)</span>`:(N.pp||0)<c?` <span class="small mut">(政治點數不足,目前 ${Math.floor(N.pp||0)})</span>`:''}${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}`:s==='hidden'?`<span class="small mut">尚未登場:${esc(a.in.t)}</span>`:'')+
+        (s==='avail'?`<button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<c||lock?`disabled title="${lock?`這個職位剛解聘,${lock} 天後才能再聘`:`政治點數不足(需要 ${c},目前 ${Math.floor(N.pp||0)})`}"`:''}>聘用(${c}${c<(a.cost||150)?`,原價 ${a.cost||150},半價只適用這個職位的下一位`:''})</button>${lock?` <span class="small mut">(剛解聘,${lock} 天後才能再聘)</span>`:(N.pp||0)<c?` <span class="small mut">(政治點數不足,目前 ${Math.floor(N.pp||0)})</span>`:''}${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}`:s==='hidden'?`<span class="small mut">尚未登場:${esc(a.in.t)}</span>`:'')+
         p2EffHTML(N,a)+(s==='gone'?p2OutHTML(N,a):a.out?`<div class="small" style="color:${P2R}">離開:${esc(a.out.t)}</div>`:'')+`</div>`}
     h+=`</span></div>`}
   return h}

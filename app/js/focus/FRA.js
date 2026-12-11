@@ -164,7 +164,7 @@ Object.assign(SPIRITS,{
 // 長期封鎖:和德國交戰滿 1 年,雙方都沒有佔領對方的核心省份
 const FL_NOOCC={f:N=>{if(N.vpLost>0)return false;for(let i=0;i<NL;i++)if(P[i].tag==='GER'&&S.prov[i].c===N.tag)return false;return true},t:'雙方都沒有佔領對方的核心省份'};
 {const base=FOCUS2.FRA;FOCUS2.FRA=()=>base().concat(lateTree({y0:6,
-  entry:{id:'fl_total',n:'全面戰爭',branch:'pol',tier:'s',avail:CND.all(CND.any(L_WAR('GER',365),L_YEAR(1942)),L_OWN('巴黎')),d:'法國投入全面戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'fl_total',n:'全面戰爭',branch:'pol',tier:'s',avail:CND.all(CND.any(L_WAR('GER',365),L_YEAR(1942),CND.homeDanger()),CND.any(L_OWN('巴黎'),L_OWN('波爾多'))),/* 本土危急也能進入:開戰第一年最需要防守路線;巴黎失守時政府還在波爾多也算 */d:'法國投入全面戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'fl_afr',n:'非洲軍團',branch:'mil',line:'army',tier:'m',d:'北非的殖民地部隊編成精銳的師。',fx:[['ldiv','inf','非洲軍團','阿爾及爾']]},
     {id:'fl_reserve',n:'預備役總動員',branch:'pol',tier:'m',d:'動員所有預備役。',fx:[['spirit','fl_reserve']]},

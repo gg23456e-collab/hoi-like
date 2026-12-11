@@ -462,6 +462,8 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
   const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold||A.manFront))});/* 玩家手動指定前線的集團軍(例如比利時邊境布防)也不動用 */if(!avail.length)return;
   // 從後方調兵只用:預備隊、不屬於集團軍的師、沒有指派前線的集團軍(有前線的集團軍由它自己的計畫調度)
   const mine=avail.filter(u=>{const A=u.army!=null&&Ar[u.army];return !A||A.reserve||!A.front});
+  /* 另外:有前線的集團軍裡,因為前線補給上限已滿而在後方待命的師(不在前線上、沒有任務),最多它的待命數;本來就閒著,調走不影響前線 */
+  {const set=new Set(avail);for(const A of N.armies||[]){if(!A.front||A.reserve||!(A._rear>0))continue;const xs=armyUnits(N,A).filter(u=>set.has(u)&&!u.path.length&&u.att==null&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))).slice(0,A._rear);for(const u of xs)if(!mine.includes(u))mine.push(u)}}
   const RT=rtTrack(N);
   const stopped=e=>(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)||(RT[e]&&((RT[e].give!=null)||(RT[e].lastF!=null&&S.day-RT[e].lastF<20)));
   const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped,{stage:true,max:1});
@@ -481,8 +483,8 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
     const fromA={};for(const u of go){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length||O2.nNear?rAll.toFixed(1):'無守軍'}${O2.nNear?`,已算進旁邊可以增援的敵軍 ${O2.nNear} 師;只算省內守軍是 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'}`:''}${RT[b].f?`;第 ${RT[b].f+1} 次嘗試`:''};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}
   /* 提示只寫最優先的一處,而且全部合計每 20 天最多一則(避免每個被佔省份各跳一則) */N._rtN=N._rtN||{};const once=(b,msg)=>{if(!(N._rtN.all>S.day)&&!(N._rtN[b]>S.day)){N._rtN.all=S.day+30;N._rtN[b]=S.day+180;log(msg,'warn')}};
-  for(const b of (resp.none||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}附近沒有可調動的部隊(只從預備隊、未編組的師與沒有指派前線的集團軍調兵;前線的師不會被抽走),請自行決定是否調兵。`);
-  for(const[b,r,x]of (resp.weak||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}的敵軍太強(約需目前可調兵力的 ${r.toFixed(1)} 倍),沒有派兵。${x?`算法:守軍 ${x.nD} 師${x.nNear?`,加上旁邊可以增援的 ${x.nNear} 師`:''};我方可調 ${x.n} 師(只算預備隊、未編組的師與沒有指派前線的集團軍;有進攻目標、手動指揮、駐守的師不算)。自己選部隊右鍵預估時,只算省內守軍、而且用你選的所有部隊,所以數字會不一樣。`:''}`);
+  for(const b of (resp.none||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}附近沒有可調動的部隊(只從預備隊、未編組的師、沒有指派前線的集團軍,以及前線補給上限已滿而在後方待命的師調兵;前線的師不會被抽走),請自行決定是否調兵。`);
+  for(const[b,r,x]of (resp.weak||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}的敵軍太強(約需目前可調兵力的 ${r.toFixed(1)} 倍),沒有派兵。${x?`算法:守軍 ${x.nD} 師${x.nNear?`,加上旁邊可以增援的 ${x.nNear} 師`:''};我方可調 ${x.n} 師(只算預備隊、未編組的師、沒有指派前線的集團軍,以及前線補給上限已滿而在後方待命的師;有進攻目標、手動指揮、駐守的師不算)。自己選部隊右鍵預估時,只算省內守軍、而且用你選的所有部隊,所以數字會不一樣。`:''}`);
   const sent=[...resp].filter(u=>!before.get(u)&&u.path.length&&friendly(tag,u.path[u.path.length-1]));
   if(sent.length){const b=sent[0]._rtB;const fromA={};for(const u of sent){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:調 ${sent.length} 個師到${b!=null?pname(b):'失地'}旁集結,到齊後一起進攻(${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}}

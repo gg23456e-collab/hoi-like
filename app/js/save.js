@@ -32,7 +32,7 @@ function saveCompat(meta){if(!meta)return{ok:false,why:'這格是空的。'};if(
 async function loadFrom(slot){const meta=await sdbGet('meta',slot);const c=saveCompat(meta);if(!c.ok)return c;
   const s=await sdbGet('data',slot);if(typeof s!=='string')return{ok:false,why:'讀不到存檔資料。'};
   if(!applySaveText(s))return{ok:false,why:'存檔內容無法讀取,可能已損壞或需要重新開局。'};return c}
-function applySaveText(s){try{const o=JSON.parse(s);if(o.v!==SAVE_FMT)return false;S=o;if(typeof btRestore==='function')btRestore();if(S.seed==null)S.seed=(Math.random()*4294967296)>>>0;applyTechReq();S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();computeSupply();rebuildIndex();computeAir();return true}catch(e){console.error(e);return false}}
+function applySaveText(s){try{const o=JSON.parse(s);if(o.v!==SAVE_FMT)return false;S=o;if(typeof UI!=='undefined'){UI.pauseWhy=null;UI.pauseList=null;UI._pb=null}/* 不留上一局的自動暫停訊息 */if(typeof btRestore==='function')btRestore();if(S.seed==null)S.seed=(Math.random()*4294967296)>>>0;applyTechReq();S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();computeSupply();rebuildIndex();computeAir();return true}catch(e){console.error(e);return false}}
 // 匯出成檔案
 async function saveExport(slot){const meta=await sdbGet('meta',slot);const data=await sdbGet('data',slot);if(!meta||typeof data!=='string')throw new Error('這格是空的');
   const blob=new Blob([JSON.stringify({kind:'wf1936-save',meta,data})],{type:'application/json'});const a=document.createElement('a');

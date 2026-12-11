@@ -10,7 +10,9 @@ function aidS(){return S.aidQ||(S.aidQ=[])}
 function coreLost(N){if(N._clD===S.day&&N._clS===S)return N._cl;let a=0,b=0;for(let i=0;i<NL;i++){if(P[i].tag!==N.tag)continue;const w=(PV[i]||0)+1,c=S.prov[i].c;b+=w;if(c!==N.tag&&!allied(N.tag,c))a+=w}
   Object.defineProperty(N,'_clD',{value:S.day,writable:true,configurable:true,enumerable:false});Object.defineProperty(N,'_clS',{value:S,writable:true,configurable:true,enumerable:false});Object.defineProperty(N,'_cl',{value:b?a/b:0,writable:true,configurable:true,enumerable:false});return N._cl}
 // 部隊的裝備需求:d=缺額,full=滿編總量
-function eqNeed(N){const d={},full={};for(const u of S.units){if(u.tag!==N.tag)continue;const tp=UT(u);for(const k in tp.eq){full[k]=(full[k]||0)+tp.eq[k];if(u.str<1)d[k]=(d[k]||0)+tp.eq[k]*(1-u.str)}}return{d,full}}
+function eqNeed(N){const d={},full={},ns={};for(const u of S.units){if(u.tag!==N.tag)continue;const tp=UT(u);const out=u.str<1&&!u.sea&&typeof inSupply==='function'&&!inSupply(u);for(const k in tp.eq){full[k]=(full[k]||0)+tp.eq[k];if(u.str<1){const x=tp.eq[k]*(1-u.str);d[k]=(d[k]||0)+x;if(out)ns[k]=(ns[k]||0)+x}}}return{d,full,ns}}
+// 缺額文字:其中缺乏補給的師(補給恢復前補不了)占多少
+function eqShortTxt(nd,k){const d=Math.round(nd.d[k]||0),o=Math.round(nd.ns[k]||0);return o>0?`${d}(其中 ${o} 來自缺乏補給的師,補給恢復前補不了)`:`${d}`}
 // 自己需要保留的量:缺額 + 交戰中約 60 天戰損(滿編需求的 10%)
 function eqKeep(N,k,nd){nd=nd||eqNeed(N);return (nd.d[k]||0)+(N.war.length?.1*(nd.full[k]||0):0)}
 const aidRcv=(N,k)=>N.rcv&&N.rcv[k]||0;
@@ -24,6 +26,8 @@ const coBell=(a,b)=>allied(a,b)&&a!==b||shareEnemy(a,b);
 function victimAid(D,R){if(!S.exp||D.war.length||hasSpirit(D,'usa_neutral')||!S.warBy)return '';
   for(const e of R.war){const E=N_(e);if(!E||!E.alive)continue;if(S.warBy[[e,R.tag].sort().join('-')]!==e)continue;if(allied(D.tag,e)||E.ideo===D.ideo)continue;return e}return ''}
 const aidOK=(D,R)=>coBell(D,R)||!!victimAid(N_(D),N_(R));
+// 「沒有共同的敵人」說明雙方各自在跟誰打
+function aidNoEnemy(D,R){const en=R.war.filter(alive).map(nm).join('、');const de=D.war.filter(alive).map(nm).join('、');return `我們沒有共同的敵人(${en?`${nm(D.tag)}沒有和${en}交戰`:`${nm(R.tag)}目前沒有交戰`}${de?`;${nm(D.tag)}的敵人是${de}`:''})`}
 // 路線(同一天同一對國家只算一次)
 let _AR={d:-1,s:null,m:null};
 function aidHub(N){const p=deployProv(N);if(p>=0)return p;for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag)return i;return -1}
@@ -38,7 +42,7 @@ function aidRoute(a,b){if(_AR.d!==S.day||_AR.s!==S)_AR={d:S.day,s:S,m:new Map()}
 function aidKm(i,j){const R=Math.PI/180,a=P[i],b=P[j];const x=Math.sin((b.lat-a.lat)*R/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin((b.lon-a.lon)*R/2)**2;return 12742*Math.asin(Math.sqrt(x))}
 // 能不能援助對方(送裝備/借工廠共用)
 function aidWhy(D,R){if(!R||!R.alive)return '對方已經不存在';if(D.tag===R.tag)return '不能援助自己';if(atWar(D.tag,R.tag))return '我們正在交戰';
-  if(hasSpirit(D,'usa_neutral'))return '中立法生效中,不能援助';if(D.war.length&&!coBell(D.tag,R.tag))return '我們沒有共同的敵人';
+  if(hasSpirit(D,'usa_neutral'))return '中立法生效中,不能援助';if(D.war.length&&!coBell(D.tag,R.tag))return aidNoEnemy(D,R);
   const r=aidRoute(D.tag,R.tag);if(!r.days)return '路線不通:'+r.why;return ''}
 // 受援國願意收多少裝備(電腦只收用得到的;玩家另外用事件決定)
 function aidTransit(t,k){let s=0;for(const a of aidS())if(a.k==='eq'&&a.t===t&&a.e===k)s+=a.n;return s}
@@ -95,7 +99,7 @@ const aidWeak=D=>coreLost(D)>.2||typeof mpShort==='function'&&mpShort(D)||aidNee
 function aidAsk(R,D,kind,k,n,months){S.aidCd=S.aidCd||{};const key=R.tag+'>'+D.tag;const cd=S.aidCd[key];
   if(cd!=null&&S.day-cd<AID_CD)return{ok:false,why:`上次請求還不到 ${AID_CD} 天(還要 ${AID_CD-(S.day-cd)} 天)`};
   if(!coBell(D.tag,R.tag)&&hasSpirit(D,'usa_neutral'))return{ok:false,why:'中立法生效中,不能援助'};
-  if(!aidOK(D.tag,R.tag))return{ok:false,why:D.war.length?'我們沒有共同的敵人':'我們沒有共同的敵人,你也不是遭到不同意識形態國家攻擊的一方'};
+  if(!aidOK(D.tag,R.tag))return{ok:false,why:aidNoEnemy(D,R)+(D.war.length?'':',你也不是遭到不同意識形態國家攻擊的一方')};
   const r=aidRoute(D.tag,R.tag);if(!r.days)return{ok:false,why:'路線不通:'+r.why};
   S.aidCd[key]=S.day;
   if(aidWeak(D))return{ok:false,why:'我們自己也撐不住'};
@@ -117,14 +121,17 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
         .sort((a,b)=>(dv[b.tag]||0)*(1+coreLost(b))-(dv[a.tag]||0)*(1+coreLost(a)));
       if(F[0])aidLend(D,F[0],n,3)}}
   // 向玩家請求
-  const Pl=S.player&&N_(S.player);if(!Pl||!Pl.alive||Pl.ai||!aidNeedy(D)||!aidOK(D.tag,Pl.tag)||!aidRoute(Pl.tag,D.tag).days)return;
+  const Pl=S.player&&N_(S.player);if(!Pl||!Pl.alive||Pl.ai||aidWeak(Pl)/* 玩家自己也撐不住時不來要(和電腦援助方同一條規則) */||!aidNeedy(D)||!aidOK(D.tag,Pl.tag)||!aidRoute(Pl.tag,D.tag).days)return;
   S.aidCd=S.aidCd||{};const key=D.tag+'>'+Pl.tag;if(S.aidCd[key]!=null&&S.day-S.aidCd[key]<AID_CD)return;
+  /* 所有國家合計 90 天內最多請求玩家一次;同時有好幾國缺,由本土被佔最多(其次部隊缺額最多)的那一國開口 */
+  if(S.aidAskPl!=null&&S.day-S.aidAskPl<90)return;
+  {const top=Object.values(S.nations).filter(X=>X.alive&&X.ai&&X.tag!==Pl.tag&&aidNeedy(X)&&aidOK(X.tag,Pl.tag)&&!(S.aidCd[X.tag+'>'+Pl.tag]!=null&&S.day-S.aidCd[X.tag+'>'+Pl.tag]<AID_CD)&&aidRoute(Pl.tag,X.tag).days).sort((a,b)=>coreLost(b)-coreLost(a)||S.units.filter(u=>u.tag===b.tag).length-S.units.filter(u=>u.tag===a.tag).length)[0];if(top&&top.tag!==D.tag)return}
   const ndP=eqNeed(Pl);let best=null;
   for(const k of AID_LAND_EQ){const want=Math.floor(eqKeep(D,k,ndD)-(D.stock[k]||0)-aidTransit(D.tag,k));const s=Math.max(0,Math.floor(aidFree(Pl,k)-eqKeep(Pl,k,ndP)));const n=Math.min(want,Math.floor(s/2));if(n>0&&aidIC(k,n)>=20&&(!best||aidIC(k,n)>aidIC(best.k,best.n)))best={k,n}}
   if(!best){if(coreLost(D)>.2&&!aidS().some(a=>a.k==='fac'&&a.f===Pl.tag&&a.t===D.tag)){const n=Math.min(3,aidFacRoom(Pl));if(n>0)best={fac:1,n}}}
-  if(!best)return;S.aidCd[key]=S.day;
+  if(!best){S.aidCd[key]=S.day/* 沒東西可要:先換別國開口 */;return}S.aidCd[key]=S.day;S.aidAskPl=S.day;
   const why=coreLost(D)>.2?`${nm(D.tag)}本土已被佔約 ${Math.round(coreLost(D)*100)}%`:`${nm(D.tag)}的部隊缺裝備`;const en=D.war.filter(e=>alive(e)&&atWar(Pl.tag,e)).map(nm).join('、');
-  const want=best.fac?`借 ${best.n} 座軍工廠 3 個月(你有 ${Pl.cMil} 座)`:`${EQ[best.k].n} ${best.n}(約 ${Math.round(aidIC(best.k,best.n))} 工廠日)。你目前的庫存:${aidFree(Pl,best.k)}(部隊缺額 ${Math.round(ndP.d[best.k]||0)})`;
+  const want=best.fac?`借 ${best.n} 座軍工廠 3 個月(你有 ${Pl.cMil} 座)`:`${EQ[best.k].n} ${best.n}(約 ${Math.round(aidIC(best.k,best.n))} 工廠日)。你目前的庫存:${aidFree(Pl,best.k)}(部隊缺額 ${eqShortTxt(ndP,best.k)})`;
   const yes=()=>{const r=best.fac?aidLend(Pl,D,best.n,3):aidSendEq(Pl,D,best.k,best.n);if(r.ok)log(best.fac?`你借給${nm(D.tag)} ${r.n} 座軍工廠,約 ${r.days} 天後開始生產。`:`你送出${EQ[best.k].n} ${r.n} 給${nm(D.tag)},約 ${r.days} 天後送達。`,'good');else log(`援助${nm(D.tag)}沒有成功:${r.why}。`,'warn')};
   /* 下次請求的間隔:答應後 60 天(先讓物資送到),拒絕後 180 天(被拒絕不會下個月又來) */
-  const vic=en?'':victimAid(Pl,D);ask(Pl.tag,`${nm(D.tag)}請求援助`,`${why},${en?`正和我們一起對抗${en}`:`正遭到${nm(vic)}攻擊`}。\n他們希望得到:${want}。\n(答應後 60 天、拒絕後 180 天內不會再來請求)`,[['答應',()=>{S.aidCd[key]=S.day-AID_CD+60;yes()}],['拒絕',()=>{S.aidCd[key]=S.day-AID_CD+180;log(`你拒絕了${nm(D.tag)}的援助請求。`)}]],1)}
+  const vic=en?'':victimAid(Pl,D);(typeof showEvent==='function'&&!Pl.ai?(t,ti,tx,o)=>showEvent(D.tag/* 視窗顯示請求國的國旗(玩家才會收到請求) */,ti,tx,o):ask)(Pl.tag,`${nm(D.tag)}請求援助`,`${why},${en?`正和我們一起對抗${en}`:`正遭到${nm(vic)}攻擊`}。\n他們希望得到:${want}。\n(答應後 60 天、拒絕後 180 天內不會再來請求)`,[['答應',()=>{S.aidCd[key]=S.day-AID_CD+60;yes()}],['拒絕',()=>{S.aidCd[key]=S.day-AID_CD+180;log(`你拒絕了${nm(D.tag)}的援助請求。`)}]],1)}

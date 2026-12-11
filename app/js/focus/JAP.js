@@ -125,7 +125,7 @@ FOCUS2.JAP=()=>[
 Object.assign(DECISIONS,{
   jap_wang_gov:{n:'建立南京國民政府',d:'由汪精衛在南京成立政府,協助日本治理佔領區。',cat:'pol',cost:75,once:true,
     vis:CND.alive('CHI'),avail:CND.controls('南京'),
-    fx:[['fn','日本佔領區的抵抗 −20%',N=>japPacify(N,.2)],['fn','中華民國獲得精神「汪精衛政權」(抗戰意志 −10%)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'chi_wang')}]],ai:()=>true},
+    fx:[['fn','日本佔領區的抵抗 −20%',N=>japPacify(N,.2)],['fn','中華民國獲得精神「汪精衛政權」(抗戰意志 −10:投降門檻 −10)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'chi_wang')}]],ai:()=>true},
   jap_indo_n:{n:'進駐北部印度支那',d:'要求維琪法國允許日軍進駐,切斷滇越鐵路。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),CND.atWarWith('CHI')),
     fx:[['event','indo1','事件:維琪法國決定是否接受']],ai:()=>true},
@@ -282,7 +282,7 @@ LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.in
       {id:'jl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','jl_homeair']]},
       {id:'jl_gyokusai',n:'一億玉碎',branch:'pol',tier:'l',excl:['jl_peace'],d:'「本土決戰,一億玉碎。」',fx:[['spirit','jl_gyokusai']]},
       {id:'jl_peace',n:'終戰工作',branch:'pol',tier:'l',excl:['jl_gyokusai'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'重臣與外交官祕密尋求結束戰爭。',
-        fx:[['fn','一定成功:向美國、英國提出停戰,條件是日本撤出東南亞的佔領區(原主國還在就歸還,否則復國);和中國、蘇聯的戰爭繼續。美英可以拒絕;電腦控制的美英只有在自己本土危急時才接受,否則要求無條件投降,這時日本獲得精神「沒有退路」(戰爭支持 +5%,一年)。對方回覆後會跳出通知',N=>jlPeace(N)]]},
+        fx:[['fn','停戰提案一定送出:向美國、英國提出停戰,條件是日本撤出東南亞的佔領區(原主國還在就歸還,否則復國);和中國、蘇聯的戰爭繼續。美英可以拒絕;電腦控制的美英只有在自己本土危急時才接受,否則要求無條件投降,這時日本獲得精神「沒有退路」(戰爭支持 +5%,一年)。對方回覆後會跳出通知',N=>jlPeace(N)]]},
     ]},
   ]}))}
 Object.assign(DECISIONS,{
@@ -297,7 +297,7 @@ function jlChqProv(){const L=[];for(let i=0;i<NL;i++){if(P[i].tag!=='CHI'||P[i].
 function jlChqAiOK(C){const ally=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));return !ally&&((C.hOwn>0&&C.hLost/C.hOwn>=.3)||(C.ws||0)<.4)}
 function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))return;const L=jlChqProv();
   const big=L.slice().sort((a,b)=>PV[b]-PV[a]).slice(0,5).map(pname).join('、');
-  const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・日中停戰。\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5%,一年)。`;
+  const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・日中停戰。\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5:投降門檻 +5,一年)。`;
   const acc=()=>{for(const i of jlChqProv())S.prov[i].c='CHI';makePeace(N.tag,'CHI');refreshAll();log(`中國接受了日本的和談:黃河以南的佔領區歸還中國,日中停戰。`,'big')};
   const no=()=>{addSpirit(C,'cl_refuse',365);log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
   ask('CHI','日本的和談提議',why,[['接受',acc],['拒絕',no]],jlChqAiOK(C)?0:1,N.tag)}
