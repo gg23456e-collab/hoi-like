@@ -23,7 +23,7 @@ const CND={
   // 戰況(每月記錄一次,比較 180 天前後;門檻是本國勝利點總數的比例,大小國都適用)
   warGood:()=>({f:N=>{const w=warTrend(N);return !!w&&warDaysWithMajor(N)>0&&w.gain>=.05&&w.lost<=0&&!homeDanger(N)},t:'攻勢有利:和大國交戰中,過去 180 天佔領的敵方勝利點增加(本國總數的 5% 以上),且沒有失去本國領土'}),
   stalemate:()=>({f:N=>{const w=warTrend(N);return !!w&&warDaysWithMajor(N)>=365&&Math.abs(w.gain)<.05&&Math.abs(w.lost)<.05&&!homeDanger(N)},t:'陷入僵局:和大國交戰滿 1 年,過去 180 天雙方勝利點變化都很小(本國總數的 5% 以內)'}),
-  homeDanger:()=>({f:N=>homeDanger(N),t:'本土危急:本國核心勝利點被敵方佔領 5% 以上'}),
+  homeDanger:()=>({f:N=>homeDanger(N),t:'本土危急:本國本土(不含殖民地)的勝利點被敵方佔領 5% 以上',v:N=>`${N.hOwn>0?Math.round(N.hLost/N.hOwn*100):0}%`}),
   lostVP:x=>({f:N=>N.vpOwn>0&&N.vpLost/N.vpOwn>=x,t:`失去 ${Math.round(x*100)}% 以上的勝利點`,v:N=>`${N.vpOwn>0?Math.round(N.vpLost/N.vpOwn*100):0}%`}),
   // 外交
   inFaction:()=>({f:N=>!!N.fac,t:'已加入陣營'}),
@@ -51,4 +51,4 @@ function warStateTick(){for(const N of Object.values(S.nations)){if(!N.alive||!N
   (N._vh=N._vh||[]).push([g,N.vpLost||0]);if(N._vh.length>8)N._vh.shift()}}
 function warTrend(N){const h=N._vh;if(!h||h.length<7)return null;const a=h[h.length-7],b=h[h.length-1],o=Math.max(1,N.vpOwn||1);return{gain:(b[0]-a[0])/o,lost:(b[1]-a[1])/o}}
 // 只看「敵方實際控制」的本國核心勝利點(原本只要有一個敵軍師站在本國核心省份上就算,德國 1940 年初、1941 年就常被誤判為危急)
-function homeDanger(N){return N.vpOwn>0&&N.vpLost/N.vpOwn>=.05}
+function homeDanger(N){return N.hOwn>0&&N.hLost/N.hOwn>=.05}/* 只算本土,不算殖民地 */

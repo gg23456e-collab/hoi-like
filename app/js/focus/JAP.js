@@ -260,7 +260,7 @@ LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.in
       {id:'jl_chq',n:'重慶轟炸',branch:'mil',line:'air',tier:'m',avail:CND.atWarWith('CHI'),d:'轟炸中國的臨時首都。',fx:[['spirit','jl_chq']]},
       {id:'jl_block',n:'封鎖中國沿海',branch:'mil',line:'navy',tier:'m',avail:CND.atWarWith('CHI'),d:'封鎖中國的港口。',fx:[['spirit','jl_block']]},
       {id:'jl_ichigo',n:'一號作戰',branch:'mil',line:'army',tier:'l',avail:L_WAR('CHI',1825),d:'打通大陸交通線,摧毀美軍在中國的機場。',fx:[['spirit','jl_ichigo',180]]},
-      {id:'jl_chqpeace',n:'對重慶和平工作',branch:'dip',tier:'m',avail:CND.atWarWith('CHI'),d:'祕密接觸重慶政府。',fx:[['stab',.05]]},
+      {id:'jl_chqpeace',n:'對重慶和平工作',branch:'dip',tier:'m',avail:CND.atWarWith('CHI'),d:'祕密接觸重慶政府(桐工作)。',fx:[['stab',.05],['decision','jl_chqtalk','解鎖決議「向重慶提出和談」(到「決議」分頁使用):日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕,回覆後會跳出通知']]},
       {id:'jl_rail',n:'大陸鐵道網',branch:'ind',tier:'m',d:'修復並連接佔領區的鐵路。',fx:[['spirit','jl_rail']]},
     ]},
     {n:'南方作戰',cond:JL_SOUTH,items:[
@@ -282,10 +282,25 @@ LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.in
       {id:'jl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','jl_homeair']]},
       {id:'jl_gyokusai',n:'一億玉碎',branch:'pol',tier:'l',excl:['jl_peace'],d:'「本土決戰,一億玉碎。」',fx:[['spirit','jl_gyokusai']]},
       {id:'jl_peace',n:'終戰工作',branch:'pol',tier:'l',excl:['jl_gyokusai'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'重臣與外交官祕密尋求結束戰爭。',
-        fx:[['fn','一定成功:向美國、英國提出停戰,條件是日本撤出東南亞的佔領區(原主國還在就歸還,否則復國);和中國、蘇聯的戰爭繼續。美英可以拒絕;電腦控制的美英在日本失去的勝利點還不到 30% 時接受。對方回覆後會跳出通知',N=>jlPeace(N)]]},
+        fx:[['fn','一定成功:向美國、英國提出停戰,條件是日本撤出東南亞的佔領區(原主國還在就歸還,否則復國);和中國、蘇聯的戰爭繼續。美英可以拒絕;電腦控制的美英只有在自己本土危急時才接受,否則要求無條件投降,這時日本獲得精神「沒有退路」(戰爭支持 +5%,一年)。對方回覆後會跳出通知',N=>jlPeace(N)]]},
     ]},
   ]}))}
 Object.assign(DECISIONS,{
   jl_giyu:{n:'國民義勇戰鬥隊',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
     fx:[['fn','本土組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>{const u=decDiv(N,2,deployProv(N));const s=(N.spirits||[]).find(x=>x.id==='jl_giyu');if(s)setSpiritLv(N,'jl_giyu',(s.lv==null?1:s.lv)+1);else addSpirit(N,'jl_giyu',0,1);if(N.tag===S.player)log(`國民義勇戰鬥隊:${u.length} 個師成軍。`,u.length?'good':'warn')}]],ai:N=>homeDanger(N)},
 });
+
+// 對重慶和談:黃河以北(北緯 35 度以北)與滿洲歸日本,以南的佔領區歸還中國,日中停戰。中國決定
+const JL_HUANGHE=35;
+function jlChqProv(){const L=[];for(let i=0;i<NL;i++){if(P[i].tag!=='CHI'||P[i].lat>=JL_HUANGHE)continue;const c=S.prov[i].c;if(c==='JAP'||OVERLORD[c]==='JAP')L.push(i)}return L}
+// 中國(電腦)接受:沒有英美一起對日作戰,而且自己撐不下去(本土失去 30% 以上,或戰爭支持低於 40%)
+function jlChqAiOK(C){const ally=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));return !ally&&((C.hOwn>0&&C.hLost/C.hOwn>=.3)||(C.ws||0)<.4)}
+function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))return;const L=jlChqProv();
+  const big=L.slice().sort((a,b)=>PV[b]-PV[a]).slice(0,5).map(pname).join('、');
+  const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・日中停戰。\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5%,一年)。`;
+  const acc=()=>{for(const i of jlChqProv())S.prov[i].c='CHI';makePeace(N.tag,'CHI');refreshAll();log(`中國接受了日本的和談:黃河以南的佔領區歸還中國,日中停戰。`,'big')};
+  const no=()=>{addSpirit(C,'cl_refuse',365);log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
+  ask('CHI','日本的和談提議',why,[['接受',acc],['拒絕',no]],jlChqAiOK(C)?0:1,N.tag)}
+Object.assign(SPIRITS,{cl_refuse:{n:'拒絕和談',d:'拒絕日本的和談提議,全國更加團結。',m:{will:.05}}});
+DECISIONS.jl_chqtalk={n:'向重慶提出和談',d:'日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕;電腦控制的中國在沒有英美一起對日作戰、而且自己撐不下去(本土失去 30% 以上,或戰爭支持低於 40%)時才接受。',cat:'dip',cost:100,cd:180,
+  avail:CND.atWarWith('CHI'),fx:[['fn','向中國提出和談(中國決定,回覆後會跳出通知)',N=>jlChqTalk(N)]],ai:N=>{const C=N_('CHI');return !!C&&C.alive&&jlChqAiOK(C)}};

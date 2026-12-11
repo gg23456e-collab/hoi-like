@@ -146,10 +146,10 @@ function techAvail(N,id){const t=TECH[id];return !has(N,id)&&t.r.every(r=>has(N,
 
 // ---------- 工業 ----------
 function refreshAll(){
-  for(const N of Object.values(S.nations)){N.cMil=0;N.cCiv=0;N.cDock=0;N.vp=0;N.vpOwn=0;N.vpLost=0;N.provs=0}
+  for(const N of Object.values(S.nations)){N.cMil=0;N.cCiv=0;N.cDock=0;N.vp=0;N.vpOwn=0;N.vpLost=0;N.hOwn=0;N.hLost=0;N.provs=0}
   S.prov.forEach((q,i)=>{const C=S.nations[q.c],O=S.nations[q.o];
     if(C){const f=(q.c===q.o?1:.3)*occMult(i);C.cMil+=q.mil*f;C.cCiv+=q.civ*f;C.cDock+=q.dock*f;C.vp+=PV[i];C.provs++}
-    const K=S.nations[P[i].tag];if(K&&K.alive){K.vpOwn+=PV[i];if(q.c!==P[i].tag&&!allied(P[i].tag,q.c))K.vpLost+=PV[i]}});
+    const K=S.nations[P[i].tag];if(K&&K.alive){K.vpOwn+=PV[i];const ls=q.c!==P[i].tag&&!allied(P[i].tag,q.c);if(ls)K.vpLost+=PV[i];/* 本土(不含殖民地):本土危急用 */if(!colonial(P[i].tag,i)){K.hOwn+=PV[i];if(ls)K.hLost+=PV[i]}}});
   for(const N of Object.values(S.nations)){N.cMil=Math.floor(N.cMil);N.cCiv=Math.floor(N.cCiv);N.cDock=Math.floor(N.cDock)}
   S.dirtyMap=true;
 }

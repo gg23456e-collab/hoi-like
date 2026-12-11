@@ -11,6 +11,7 @@ function soeMul(core,occ){if(_soeD!==S.day){_soeD=S.day;_soeL=Object.values(S.na
   let v=0;for(const X of _soeL){if((X.tag===core||allied(X.tag,core))&&atWar(X.tag,occ)){const s=mods(X).soe;if(s>v)v=s}}return 1+v}
 
 // 特殊效果的說明文字(精神面板)
+Object.assign(SPIRITS,{l_noret:{n:'沒有退路',d:'停戰提議被拒絕,對方要求無條件投降。國內知道只能打到底。',m:{ws:.05}}});
 Object.assign(SPIRIT_TXT,{
   supStep:x=>`補給距離少算 ${x} 格`,
   hubFast:x=>`佔領或收復的城市,補給中心開始運作的時間 −${Math.round(x*100)}%`,
@@ -93,7 +94,8 @@ function lateCtrlSpirit(N,id,cities,why){let n=0;for(const c of cities){const p=
 
 // ---------- 停戰(共通規則 7b:國策一定成功,對方可以拒絕) ----------
 // o:{to:[問的國家], title, why(給對方看的條件), inReg:i=>撤出的省份, keep:[戰爭繼續的國家], after:N=>{}}
-// 電腦控制的對方:提議國失去的勝利點還不到 30% 時接受(快崩潰時要求無條件投降)
+// 電腦控制的對方看自己划不划算:自己本土危急(撐不下去),或提議國停戰後會倒戈(o.defect,義大利)才接受;否則要求無條件投降
+// 被拒絕:提議國獲得「沒有退路」(戰爭支持 +5%,一年)
 function lateArmistice(N,o){const keep=o.keep||[];let any=false;const back=[];/* 歸還領土的國家也一起停戰 */
   const withdraw=T=>{const by={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||!o.inReg(i))continue;const k=P[i].tag;if(k===N.tag)continue;(by[k]=by[k]||[]).push(i)}
     for(const[k,ps]of Object.entries(by)){if(alive(k)){for(const i of ps)S.prov[i].c=k}else reviveNation(k,ps,null,'dem',T.fac||null);back.push(k)}};
@@ -101,9 +103,9 @@ function lateArmistice(N,o){const keep=o.keep||[];let any=false;const back=[];/*
     const acc=()=>{if(!any){withdraw(T);any=true}
       for(const X of [...N.war])if(!keep.includes(X)&&(X===t||back.includes(X)||(T.fac&&N_(X)&&N_(X).fac===T.fac)))makePeace(N.tag,X);
       refreshAll();log(`${nm(t)}接受了${nm(N.tag)}的停戰提議。`,'big');if(o.after)o.after(N,t)};
-    const no=()=>log(`${nm(t)}拒絕了${nm(N.tag)}的停戰提議,要求無條件投降。`,'big');
+    const no=()=>{log(`${nm(t)}拒絕了${nm(N.tag)}的停戰提議,要求無條件投降。${nm(N.tag)}獲得精神「沒有退路」。`,'big');addSpirit(N,'l_noret',365)};
     if(!T.ai)ask(t,o.title,o.why,[['接受',acc],['拒絕(要求無條件投降)',no]],0,N.tag);
-    else if(N.vpOwn>0&&N.vpLost/N.vpOwn<.3)acc();else no()};
+    else if(homeDanger(T)||o.defect)acc();else no()};
   for(const t of o.to)ask1(t)}
 
 // 付費動員(國民義勇隊、全民武裝):照常扣裝備與人力,每次使用軍工產出 −5%(精神等級疊加)

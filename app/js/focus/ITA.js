@@ -175,7 +175,7 @@ function ilAfter(N){if(N._ilAsk)return;N._ilAsk=1;
     ['中立',()=>{if(N.fac)leaveFaction(N.tag);log('義大利退出軸心,宣布中立。','big')}],
     ['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag);FX.joinAllies(N);FX.joinWars(N);log('義大利加入同盟國,對德國宣戰。','big')}]],1)}
 function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨索里尼被罷黜,巴多格里奧政府向英國、美國提出停戰。','big');
-  lateArmistice(N,{to:['ENG','USA'],title:'義大利的停戰提議',why:'義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),雙方停止作戰。之後義大利自己選擇中立或加入同盟國。',inReg:i=>P[i].tag!==N.tag,after:N=>ilAfter(N)})}
+  lateArmistice(N,{to:['ENG','USA'],title:'義大利的停戰提議',why:'義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),雙方停止作戰。之後義大利自己選擇中立或加入同盟國。',inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 {const base=FOCUS2.ITA;FOCUS2.ITA=()=>base().concat(lateTree({y0:6,
   entry:{id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('ENG',180),L_WAR('FRA',180)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
@@ -212,7 +212,7 @@ function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨
       {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},
       {id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'法西斯大議會表決罷黜墨索里尼。',
-        fx:[['fn','一定成功:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;電腦控制的英美在義大利失去的勝利點還不到 30% 時接受。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},
+        fx:[['fn','一定成功:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;因為停戰後義大利可以倒戈,電腦控制的英美會接受(被拒絕時義大利獲得精神「沒有退路」,戰爭支持 +5%,一年)。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},
     ]},
   ]}))}
 DECISIONS.il_arm={n:'全民武裝',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
