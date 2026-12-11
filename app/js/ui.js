@@ -502,15 +502,16 @@ function renderPane(force){if(!UI.started)return;renderTodo();if(!force&&UI.pane
   if(UI.tab==='dip'&&UI.dipSel!==UI._dipShown){if(UI._dipShown!==undefined&&UI.dipSel)$('pane').scrollTo({top:0,behavior:'smooth'});UI._dipShown=UI.dipSel}}
 // 投降進度(測試版):四項來源 + 抗戰意志的來源,全部寫在畫面上
 function surrenderHTML(N,other){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo(N);const r=Math.min(1,si.total/si.thr);const col=r>=.8?'#e0664a':r>=.5?'#d9a441':'#8dbb72';
+  /* 不足 10 點時顯示一位小數:例如被殲滅 3 師只有 +0.4,不要顯示成 +0 看起來像沒算 */const spt=x=>'+'+(x>0&&x<10?x.toFixed(1):Math.round(x));
   const row=(a,b,c)=>`<div class="row" style="padding:2px 0"><span class="grow small">${a}</span><span class="small mut">${b}</span><b class="small" style="width:44px;text-align:right">${c}</b></div>`;
   const srcs=(N.spirits||[]).filter(s=>SPIRITS[s.id]&&SPIRITS[s.id].m.will).map(s=>{const x=SPIRITS[s.id].m.will*spiritLvEff(s);return `${SPIRITS[s.id].n} ${x>0?'+':''}${Math.round(x*100)}%`});
   let h=`<h2>${other?esc(nm(N.tag))+'的投降進度':'投降進度'}</h2><div class="row" style="border:0"><span class="grow"><b style="color:${col}">${Math.round(si.total)}</b> / 門檻 ${Math.round(si.thr)}</span></div>${!N.alive&&N.capSI?`<p class="small" style="color:#e07a6a">已於${dstr(N.capSI.d)}投降。以下是投降當下的進度(投降後領土與部隊已清空,不再重新計算)。</p>`:si.total>=si.thr?`<p class="small" style="color:#e07a6a">已達投降門檻。投降每週結算一次(${((3-S.day%7)+7)%7||'今'}${((3-S.day%7)+7)%7?' 天後':'天'});結算前降回門檻以下就不會投降。</p>`:''}
   <div style="height:8px;background:#2a2e27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${r*100}%;background:${col}"></div></div>
   <p class="small mut" style="margin:6px 0">進度達到門檻就投降(所有國家同一套規則)。門檻 = 100 ×(1 + 抗戰意志)。</p>`;
-  h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,'+'+Math.round(si.parts.vp));
-  h+=row(N.cap0!=null&&N.cap0!==N.capital?`首都失守(遷都後,原首都${esc(pname(N.cap0))}被佔也算)`:'首都失守',si.capLost?'是':'否','+'+Math.round(si.parts.cap));
-  h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${Math.round(si.army*100)}% × ${SURR_W.army}`,'+'+Math.round(si.parts.army));
-  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0&&Math.round(si.st*100)!==Math.round((N.stab||0)*100)?`,扣掉失地的影響後 ${Math.round(si.st*100)}%`:''}`,'+'+Math.round(si.parts.pol));
+  h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,spt(si.parts.vp));
+  h+=row(N.cap0!=null&&N.cap0!==N.capital?`首都失守(遷都後,原首都${esc(pname(N.cap0))}被佔也算)`:'首都失守',si.capLost?'是':'否',spt(si.parts.cap));
+  h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${si.army>0&&si.army<.1?(si.army*100).toFixed(1):Math.round(si.army*100)}% × ${SURR_W.army}`,spt(si.parts.army));
+  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0&&Math.round(si.st*100)!==Math.round((N.stab||0)*100)?`,扣掉失地的影響後 ${Math.round(si.st*100)}%`:''}`,spt(si.parts.pol));
   {const d=Math.round(si.st*100)-Math.round((N.stab||0)*100);if(si.vp>0&&d>0)h+=`<p class="small mut" style="margin:2px 0 4px">穩定度 ${Math.round((N.stab||0)*100)}% 裡,有 ${d} 個百分點是失去勝利點造成的,這部分已經算在上面「失去勝利點」(+${Math.round(si.parts.vp)})裡,不重複算;扣掉後是 ${Math.round(si.st*100)}%${si.st>=.5?',沒有低於 50%,所以政治崩潰 +0':`,低於 50% 的部分才算進政治崩潰`}。</p>`}
   h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`門檻 ${si.will>=0?'+':'−'}${Math.round(Math.abs(si.will)*100)}`);
   if(other&&N.alive){/* 敵國:列出還在對方手上的主要城市,讓玩家知道往哪裡推最有效 */
@@ -1192,7 +1193,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
         if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');renderPane(true)};
       if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
-    case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t,true);UI.dirty=true}else toast(`${nm(t)}拒絕和談:他們認為自己還能打下去。`,'warn');break}
+    case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t,true);UI.dirty=true}else log(peaceWhy(t,S.player),'warn');/* log 的 warn 也會跳提示,同時留在戰報 */break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
     case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}

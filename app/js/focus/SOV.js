@@ -137,7 +137,7 @@ EXP_EVENTS.push(
     for(const u of S.units){if(u.tag!=='SOV'||u.sea)continue;if(NB[u.p].some(q=>q<NL&&atWar('SOV',S.prov[q].c))){u.org*=.5;n++}}
     if(n)notifyT('SOV','邊境的潰敗','德軍突然發動進攻,部署在新邊界上的紅軍來不及展開,'+n+' 個師的組織度大減。')}},
   {id:'sov_moscow',cond:()=>alive('SOV'),run(){const U=N_('SOV');
-    ask('SOV','莫斯科危急','德軍已經逼近莫斯科。要怎麼做?',[
+    ask('SOV','莫斯科危急','德軍已經逼近莫斯科。要怎麼做?\n・史達林留守莫斯科:戰爭支持度 +10%;60 天內全軍防禦 +10%(精神「莫斯科保衛戰」)。首都不變,莫斯科失守照常算首都失守。\n・遷都古比雪夫:首都改成古比雪夫(還在我方手上時);穩定度 −5%。原首都莫斯科被佔一樣會算進投降進度。',[
       ['史達林留守莫斯科',()=>{FX.ws(U,.1);addSpirit(U,'sov_moscow',60);log('史達林宣布留在莫斯科,全軍死守首都。','big')}],
       ['遷都古比雪夫',()=>{const k=provByCity('古比雪夫');if(k>=0&&S.prov[k].c==='SOV'){U.capital=k;S.dirtyMap=true}FX.stab(U,-.05);log('政府撤往古比雪夫。','big')}]],0)}},
 );
@@ -183,7 +183,7 @@ function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||
   routes:[
     {n:'寸土不讓',cond:SL_DANGER,items:[
       {id:'sl_cityfort',n:'城市要塞',branch:'mil',tier:'m',d:'動員市民在城市周圍挖掘反坦克壕。',fx:[['lfort',['莫斯科','列寧格勒','史達林格勒'],2]]},
-      {id:'sl_evac2',n:'第二次工業東遷',branch:'ind',tier:'m',d:'再一次把前線附近的工廠拆遷到烏拉爾以東。',fx:[['fn','離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天',N=>sovRelocate(N)]]},
+      {id:'sl_evac2',n:'第二次工業東遷',branch:'ind',tier:'m',d:'再一次把前線附近的工廠拆遷到烏拉爾以東。',fx:[['fn','離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',N=>sovRelocate(N)]]},
       {id:'sl_mob',n:'全民動員',branch:'pol',tier:'m',d:'婦女與老人也投入生產與後勤。',fx:[['spirit','sl_mob']]},
       {id:'sl_pvo',n:'國土防空軍',branch:'mil',line:'air',tier:'m',d:'成立獨立的國土防空軍。',fx:[['spirit','sl_pvo']]},
       {id:'sl_tankograd',n:'坦克城',branch:'ind',line:'army',tier:'l',d:'車里雅賓斯克的拖拉機廠改產坦克。',fx:[['spirit','sl_tankograd']]},

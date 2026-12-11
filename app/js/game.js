@@ -895,6 +895,9 @@ function warScore(t,other){// 正值代表 t 佔優
   return ol/Math.max(1,O.vpOwn)-tl/Math.max(1,T.vpOwn)}
 function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
   if(S.prov[N_(ai).capital].c!==ai)return true;return s<-.3||(len>365&&s<-.1)}
+// 電腦拒絕和談時告訴玩家卡在哪個條件(條件和 aiAcceptPeace 相同)
+function peaceWhy(ai,other){const s=Math.round(warScore(ai,other)*100);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
+  return `${nm(ai)}拒絕和談:他們認為自己還能打下去。${nm(ai)}的戰況是 ${s>0?'+':''}${s};要 −30 以下,或交戰滿 365 天後 −10 以下才會接受(目前交戰 ${len} 天);首都被佔領時也會接受。歷史事件提出的和約是另一套條件,不受這裡影響。`}
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
 function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
   if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
