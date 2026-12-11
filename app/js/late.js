@@ -3,7 +3,11 @@
 // ---------- 新規則 ----------
 // 經濟戰(英國「經濟戰部」、日本「封鎖中國沿海」、義大利「封鎖蘇伊士」、法國「封鎖德國」):
 // 和擁有 ecoWar 的國家交戰時,進口占用的民用工廠 +ecoWar。多個敵國都有時取最大值,不疊加
-function ecoWarOn(N){if(!S.exp||!N.war.length)return 0;let v=0;for(const t of N.war){const X=N_(t);if(X&&X.alive){const e=mods(X).ecoWar||0;if(e>v)v=e}}return v}
+function ecoWarOn(N,r){if(!S.exp||!N.war.length)return 0;let v=0;for(const t of N.war){const X=N_(t);if(!X||!X.alive)continue;const e=mods(X).ecoWar||0;if(e>v)v=e;
+    /* 有對象或資源限制的經濟戰(國家精神的 eco:{tags,res,v}):經濟戰部只針對鎢、鉻;封鎖德國只對德國;封鎖蘇伊士只對英國 */
+    for(const s of X.spirits||[]){const E=SPIRITS[s.id]&&SPIRITS[s.id].eco;if(!E||!E.v)continue;if(E.tags&&!E.tags.includes(N.tag))continue;if(E.res&&!(r&&E.res.includes(r)))continue;if(E.v>v)v=E.v}}return v}
+// 封鎖切斷海上援助(eco.lend):封鎖中國沿海 → 中國外援軍工 −2。多國取最大值
+function ecoLend(N){if(!S.exp||!N.war.length)return 0;let v=0;for(const t of N.war){const X=N_(t);if(!X||!X.alive)continue;for(const s of X.spirits||[]){const E=SPIRITS[s.id]&&SPIRITS[s.id].eco;if(E&&E.lend&&(!E.tags||E.tags.includes(N.tag))&&E.lend>v)v=E.lend}}return v}
 // 抵抗支援(英國「特別行動處」、美國「戰略情報局」):原主是擁有 soe 的國家本身或其盟友、而且該國正和佔領國交戰時,
 // 佔領省份的抵抗成長 ×(1+soe)。英美同時有時不疊加,取最大值。每天快取一次
 let _soeD=-1,_soeL=[];
