@@ -43,14 +43,14 @@ const S_SIB={f:N=>hasNap(N.tag,'JAP')&&atWar(N.tag,'GER'),t:'與日本有互不�
 const sovEast=(N,lon)=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].tag===N.tag&&P[i].lon>=lon)L.push(i);return L};
 // 在指定城市部署步兵師
 function sovDivAt(N,n,city){const p=provByCity(city);if(p<0||S.prov[p].c!==N.tag){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
-// 工業東遷:離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東離敵軍最遠的省份;搬遷的軍工廠停工 60 天(與中國「工廠內遷」同一套做法)
+// 工業東遷:離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東離敵軍最遠的省份;搬遷的軍工廠停工 60 天(與中國「工廠內遷」同一套做法)
 function sovRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i].c))en.push(i);
   const dmin=i=>{let d=1e9;for(const e of en){const x=km(i,e);if(x<d)d=x}return d};
   const own=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&q.o===N.tag&&P[i].tag===N.tag)own.push([i,dmin(i)])}
   const src=own.filter(x=>x[1]<300&&(S.prov[x[0]].mil+S.prov[x[0]].civ)).sort((a,b)=>a[1]-b[1]);
   const dst=own.filter(x=>x[1]>=600&&P[x[0]].lon>=56).sort((a,b)=>b[1]-a[1]).map(x=>x[0]);
   if(!src.length||!dst.length){if(N.tag===S.player)log('工業東遷:前線附近沒有需要搬遷的工廠,或烏拉爾以東沒有安全的後方。','warn');return}
-  let left=(mods(N).relocN||0)+8,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
+  let left=(mods(N).relocN||0)+20,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
   refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
   if(N.tag===S.player)log(`工業東遷:${mil} 座軍工廠、${civ} 座民用工廠搬到烏拉爾以東${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 
@@ -75,7 +75,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_ural',n:'烏拉爾工業區',branch:'ind',tier:'m',x:3,y:3,req:['sov_5y3'],ai:15,d:'在烏拉爾山區建立第二個工業基地。',fx:[['fn','烏拉爾山以東 軍工廠 +2',N=>fraBuildIn(N,sovEast(N,56),'mil',2)]]},
   {id:'sov_sibrail',n:'西伯利亞鐵路複線',branch:'ind',tier:'m',x:3,y:4,req:['sov_ural'],ai:21,d:'鐵路複線化,把西伯利亞的資源送往西方。',fx:[['fn','西伯利亞 民用工廠 +1、軍工廠 +1',N=>{const L=sovEast(N,68);fraBuildIn(N,L,'civ',1);fraBuildIn(N,L,'mil',1)}]]},
   {id:'sov_evac',n:'工業東遷',branch:'ind',tier:'m',x:5,y:3,req:['sov_5y3'],avail:S_WAR_GER,ai:18,d:'把前線附近的工廠整廠拆遷到烏拉爾以東。',
-    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',sovRelocate]]},
+    fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',sovRelocate]]},
   {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(S_WAR_GER,CND.any(CND.allied('ENG'),{f:()=>atWar('ENG','GER'),t:'英國與德國交戰中'})),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
   // 軍事:先選主力
   {id:'sov_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['sov_navy','sov_air'],ai:5,d:'資源優先投入陸軍的步兵與裝甲。',fx:[['spirit','sov_army_first'],['main','army']]},
@@ -183,7 +183,7 @@ function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||
   routes:[
     {n:'寸土不讓',cond:SL_DANGER,items:[
       {id:'sl_cityfort',n:'城市要塞',branch:'mil',tier:'m',d:'動員市民在城市周圍挖掘反坦克壕。',fx:[['lfort',['莫斯科','列寧格勒','史達林格勒'],2]]},
-      {id:'sl_evac2',n:'第二次工業東遷',branch:'ind',tier:'m',d:'再一次把前線附近的工廠拆遷到烏拉爾以東。',fx:[['fn','離敵軍 300 公里內的工廠(最多 8 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天',N=>sovRelocate(N)]]},
+      {id:'sl_evac2',n:'第二次工業東遷',branch:'ind',tier:'m',d:'再一次把前線附近的工廠拆遷到烏拉爾以東。',fx:[['fn','離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天',N=>sovRelocate(N)]]},
       {id:'sl_mob',n:'全民動員',branch:'pol',tier:'m',d:'婦女與老人也投入生產與後勤。',fx:[['spirit','sl_mob']]},
       {id:'sl_pvo',n:'國土防空軍',branch:'mil',line:'air',tier:'m',d:'成立獨立的國土防空軍。',fx:[['spirit','sl_pvo']]},
       {id:'sl_tankograd',n:'坦克城',branch:'ind',line:'army',tier:'l',d:'車里雅賓斯克的拖拉機廠改產坦克。',fx:[['spirit','sl_tankograd']]},

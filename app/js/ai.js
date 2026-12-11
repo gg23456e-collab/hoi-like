@@ -93,7 +93,7 @@ const AI_REFILL_STR=.85;
 function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0;const need={};
   for(const u of S.units){if(u.tag!==N.tag||u.sea)continue;n++;sum+=u.str;if(u.str<1){const tp=UT(u),f=1-u.str;for(const k in tp.eq)if(!OPT_EQ[k])need[k]=(need[k]||0)+tp.eq[k]*f}}
   if(!n||sum/n>=AI_REFILL_STR)return false;for(const k in need)if((N.stock[k]||0)<need[k])return true;return false}
-function aiTrain(N){const war=N.war.length>0;const maxQ=war?6:3;let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
+function aiTrain(N){const war=N.war.length>0;const maxQ=war?(S.exp&&typeof homeDanger==='function'&&homeDanger(N)?15:6):3;/* 戰時緊急動員:本土被佔 5% 以上時,同時訓練上限 6→15(所有國家同一規則;兵力上限、人力、裝備限制不變) */let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
   while(N.train.filter(t=>!t.paid).length<1&&N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0)&&guard++<3){
