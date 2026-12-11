@@ -163,7 +163,7 @@ Object.assign(SPIRITS,{
   il_desert:{n:'沙漠戰經驗',d:'部隊熟悉了沙漠作戰。',m:{org:.05}},
   il_disperse:{n:'工業疏散',d:'工廠分散到鄉間。',m:{bombRed:.25}},
   il_gustav:{n:'古斯塔夫與哥德防線',d:'沿半島構築一道道防線。',m:{fortDef:.2}},
-  il_homeair:{n:'本土防空',d:'戰鬥機調回本土。',m:{homeAir:.2}},
+  il_homeair:{n:'本土防空',d:'記取塔蘭托夜襲的教訓,加強軍港與沿岸的防空和防雷網。',m:{coastNav:.4}},
   il_arm:{n:'全民武裝',d:'動員民眾,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
   il_rsi:{n:'社會共和國',d:'墨索里尼在北部成立社會共和國,繼續作戰。',m:{allDef:.1,ws:.1}},
 });
@@ -207,7 +207,7 @@ function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨
     {n:'本土防衛',cond:CND.any(CND.homeDanger(),L_ENEMY_CTRL('巴勒摩')),items:[
       {id:'il_coast',n:'沿岸要塞',branch:'mil',line:'army',tier:'m',d:'在西西里、薩丁尼亞與拿坡里構築海岸要塞。',fx:[['lfort',['巴勒摩','卡利亞里','拿坡里'],2]]},
       {id:'il_gustav',n:'古斯塔夫與哥德防線',branch:'mil',line:'army',tier:'l',d:'沿半島構築一道道防線。',fx:[['spirit','il_gustav']]},
-      {id:'il_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','il_homeair']]},
+      {id:'il_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'加強軍港與沿岸的防空,保護停在本國沿岸的艦隊。',fx:[['spirit','il_homeair']]},
       {id:'il_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'在本土編成預備部隊。',fx:[['ldiv','inf','本土預備軍','羅馬']]},
       {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},

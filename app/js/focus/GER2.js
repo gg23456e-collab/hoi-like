@@ -79,7 +79,7 @@ const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
       {id:'ger_keep',n:'保留工業',branch:'pol',tier:'m',excl:['ger_nero'],hist:false,d:'拒絕破壞本國的工業設施。',fx:[['spirit','ger_keep']]},
       {id:'ger_july',n:'七月密謀',branch:'pol',tier:'l',avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},hist:false,d:'軍中的反對派計畫推翻政權,與西方國家單獨停戰。',
     fx:[['fn','政變本身一定成功(停戰提案一定送出,但對方可以拒絕):新政府向英國、美國提出單獨停戰,條件是德國撤出西歐與北歐的佔領區(德蘇戰爭繼續)。英美可以拒絕;電腦控制的英美只有在自己本土危急時才接受,否則要求無條件投降,這時德國獲得精神「沒有退路」(戰爭支持 +5%,一年)。對方回覆後會跳出通知',N=>g2July(N)]]},
-      {id:'gl_reichair',n:'帝國防空',branch:'mil',line:'air',tier:'m',d:'戰鬥機調回本土攔截轟炸機。',fx:[['spirit','gl_reichair']]},
+      {id:'gl_reichair',n:'帝國防空',branch:'mil',line:'air',tier:'m',d:'戰鬥機與高射砲調回本土保護工業,前線因此缺砲。',fx:[['spirit','gl_reichair']]},
       {id:'gl_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'補充軍編成新的師。',fx:[['ldiv','inf','本土預備軍','柏林']]},
       {id:'gl_rhine',n:'守望萊茵',branch:'mil',line:'army',tier:'l',d:'集中最後的預備隊發動反攻。',fx:[['spirit','gl_rhine',90],['ws',-.05]]},
     ]},
@@ -94,7 +94,7 @@ Object.assign(SPIRITS,{
   gl_arctic:{n:'北極航線攔截',d:'潛艇與飛機攔截北極船團。',m:{raidMul:.15}},
   gl_fstaff:{n:'戰鬥機參謀部',d:'集中資源生產戰鬥機。',m:{airOut:.15}},
   gl_buna:{n:'布納橡膠',d:'合成橡膠工廠擴建。',m:{add_rubber:6}},
-  gl_reichair:{n:'帝國防空',d:'戰鬥機與高射砲集中保衛本土。',m:{homeAir:.2}},
+  gl_reichair:{n:'帝國防空',d:'戰鬥機與上萬門 88 砲集中保衛本土,前線因此缺砲。',m:{homeAir:.1,bombRed:.25,artCost:.1}},
   gl_rhine:{n:'守望萊茵',d:'最後一次大規模反攻。',m:{allAtk:.1}},
 });
 

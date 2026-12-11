@@ -158,7 +158,7 @@ Object.assign(SPIRITS,{
   fl_weygand:{n:'魏剛刺蝟陣地',d:'以村莊與森林為據點,全方位防禦。',m:{allDef:.1}},
   fl_bordeaux:{n:'政府遷往波爾多',d:'政府遷往波爾多,巴黎失守也能繼續指揮戰爭。',m:{capHalf:1}},
   fl_arm:{n:'全民武裝',d:'動員民眾,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
-  fl_homeair:{n:'本土防空',d:'戰鬥機調回本土。',m:{homeAir:.2}},
+  fl_homeair:{n:'本土防空',d:'戰鬥機留在本土,1940 年大批戰鬥機停在後方沒上前線。',m:{homeAir:.25,awayAir:-.1}},
   fl_pass:{n:'他們不得通過',d:'「他們不得通過!」',m:{will:.2,ws:.1}},
 });
 // 長期封鎖:和德國交戰滿 1 年,雙方都沒有佔領對方的核心省份
@@ -197,7 +197,7 @@ const FL_NOOCC={f:N=>{if(N.vpLost>0)return false;for(let i=0;i<NL;i++)if(P[i].ta
       {id:'fl_bordeaux',n:'政府遷往波爾多',branch:'pol',tier:'m',d:'政府遷往波爾多。',fx:[['spirit','fl_bordeaux']]},
       {id:'fl_brittany',n:'布列塔尼堡壘',branch:'mil',line:'army',tier:'m',d:'在布列塔尼構築最後的據點。',fx:[['lfort',['布雷斯特','雷恩'],2]]},
       {id:'fl_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛祖國。',fx:[['decision','fl_arm','解鎖決議「全民武裝」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
-      {id:'fl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','fl_homeair']]},
+      {id:'fl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機留守本土,前線的空中掩護變少。',fx:[['spirit','fl_homeair']]},
       {id:'fl_south',n:'工業南遷 II',branch:'ind',tier:'m',d:'再把前線附近的工廠搬到南部。',fx:[['fn','離敵軍 300 公里內的工廠搬到南部;搬遷的軍工廠停工 60 天',N=>fraRelocate(N)]]},
       {id:'fl_pass',n:'他們不得通過',branch:'pol',tier:'l',d:'「他們不得通過!」',fx:[['spirit','fl_pass']]},
     ]},

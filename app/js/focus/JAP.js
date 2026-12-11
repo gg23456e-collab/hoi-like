@@ -232,7 +232,7 @@ Object.assign(SPIRITS,{
   jl_tokko:{n:'特別攻擊隊',d:'以自殺攻擊對付敵艦;飛行員越來越少。',m:{navb:.3,air:-.1}},
   jl_giyu:{n:'國民義勇隊',d:'動員民眾組成義勇戰鬥隊,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
   jl_under:{n:'地下工廠',d:'把工廠搬進山洞與地下。',m:{bombRed:.4}},
-  jl_homeair:{n:'本土防空',d:'戰鬥機調回本土攔截轟炸機。',m:{homeAir:.2}},
+  jl_homeair:{n:'本土防空',d:'戰鬥機調回本土,專門攔截來襲的轟炸機。',m:{bmbInt:.6}},
   jl_gyokusai:{n:'一億玉碎',d:'「一億國民總玉碎」。',m:{allDef:.1,ws:.1}},
 });
 const JL_OILC=['巨港','巴里巴板','打拉根'];
@@ -279,7 +279,7 @@ LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.in
       {id:'jl_homearmy',n:'本土防衛總軍',branch:'mil',line:'army',tier:'m',d:'編成本土決戰的兵力。',fx:[['ldiv','inf','本土防衛總軍','東京']]},
       {id:'jl_giyu',n:'國民義勇隊',branch:'pol',tier:'s',d:'動員民眾組成義勇戰鬥隊。',fx:[['decision','jl_giyu','解鎖決議「國民義勇戰鬥隊」(到「決議」分頁使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'jl_under',n:'地下工廠',branch:'ind',tier:'m',d:'把工廠搬進山洞與地下。',fx:[['spirit','jl_under']]},
-      {id:'jl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土。',fx:[['spirit','jl_homeair']]},
+      {id:'jl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機調回本土攔截來襲的轟炸機。',fx:[['spirit','jl_homeair']]},
       {id:'jl_gyokusai',n:'一億玉碎',branch:'pol',tier:'l',excl:['jl_peace'],d:'「本土決戰,一億玉碎。」',fx:[['spirit','jl_gyokusai']]},
       {id:'jl_peace',n:'終戰工作',branch:'pol',tier:'l',excl:['jl_gyokusai'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'重臣與外交官祕密尋求結束戰爭。',
         fx:[['fn','停戰提案一定送出:向美國、英國提出停戰,條件是日本撤出東南亞的佔領區(原主國還在就歸還,否則復國);和中國、蘇聯的戰爭繼續。美英可以拒絕;電腦控制的美英只有在自己本土危急時才接受,否則要求無條件投降,這時日本獲得精神「沒有退路」(戰爭支持 +5%,一年)。對方回覆後會跳出通知',N=>jlPeace(N)]]},

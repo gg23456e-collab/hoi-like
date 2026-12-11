@@ -77,7 +77,7 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
     const homeR=has(N,'radar')&&AZ[z]&&AZ[z].p.some(p=>S.prov[p].c===N.tag)?1.2:1;
     r.F[N.tag]=(w.ftr||0)*airQ(N)*homeR*fuelMult(N)*p2HomeAir(N,+z);r.T.push(N.tag)}
   for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z];const sup=supAt(N.tag,+z);
-    r.C[N.tag]=(w.cas||0)*mods(N).cas*(.35+.65*sup)}
+    r.C[N.tag]=(w.cas||0)*(mods(N).cas+(S.exp&&mods(N).casChina&&inChinaAir(z)?mods(N).casChina:0))*(.35+.65*sup)}
   if(noLoss)return;
   // 空戰損失
   for(const[z,r]of Object.entries(S.zair)){if(r.T.length<2)continue;
@@ -94,9 +94,10 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
         for(const p of A.p){const q=S.prov[p];if(!atWar(N.tag,q.c))continue;const f=q.civ+q.mil+q.dock;if(!f)continue;fac[q.c]=(fac[q.c]||0)+f;tot+=f;aa+=q.aa||0}
         if(tot>0){for(const[t,f]of Object.entries(fac)){const B=N_(t);const all=Math.max(1,B.cCiv+B.cMil+B.cDock);
             B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*bq*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1)*(1-(mods(B).bombRed||0)))}
-          loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)])}}
+          let bi=0;if(S.exp)for(const t in fac){const v=mods(N_(t)).bmbInt||0;if(v>bi&&homeZone(t,z))bi=v}/* 日本「本土防空」:攔截來襲轟炸機 */
+          loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)*(1+bi)])}}
       if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;
-          const dmg=w.nav*mods(N).navb*sup*.012/en.length*(S.exp&&MED_SEAS.has(s)?1+(mods(N).medTorp||0):1);/* 國策「魚雷轟炸」 */for(const g of en){applyNavDmg(g,dmg,N.tag);
+          const dmg=w.nav*mods(N).navb*sup*.012/en.length*(S.exp&&MED_SEAS.has(s)?1+(mods(N).medTorp||0):1);/* 國策「魚雷轟炸」 */for(const g of en){const cn=S.exp?(mods(N_(g.tag)).coastNav||0):0;applyNavDmg(g,cn&&homeZone(g.tag,z)?dmg*(1-cn):dmg,N.tag);/* 義大利「本土防空」:本國沿岸艦隊 */
             const aaS=g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5;loss.push([N,zs,'nav',Math.min(w.nav*.02,aaS*.03)])}}}
       if(w.cas>0&&N.war.length){// 近接支援只在有戰鬥時承受防空損失
         let aa=0,bt=0;for(const b of (S.battles||[]))if(PAZ[b.E]===z&&(allied(N.tag,b.at)||allied(N.tag,b.dt))){bt++;aa+=S.prov[b.E].aa||0}

@@ -179,4 +179,16 @@ function p2MedNav(f){const N=N_(f.tag);if(!S.exp||!N||!N.alive)return 1;const v=
   if(!P2_MED){P2_MED=new Set();Z.forEach((z,i)=>{if(/地中海|阿爾沃蘭|第勒尼安|利古里亞|利比亞海|愛琴|愛奧尼亞|亞得里亞/.test(z.name||''))P2_MED.add(i+NL)})}
   return P2_MED.has(f.z)?1+v:1}
 // 本土空域的戰鬥機(道丁):空域內有本國原有的省份
-function p2HomeAir(N,z){if(!S.exp)return 1;const v=mods(N).homeAir;if(!v)return 1;return AZ[z]&&AZ[z].p.some(p=>P[p].tag===N.tag&&S.prov[p].c===N.tag)?1+v:1}
+function p2HomeAir(N,z){if(!S.exp)return 1;const m=mods(N);const v=m.homeAir||0,aw=m.awayAir||0,pv=m.pvoAir||0;if(!v&&!aw&&!pv)return 1;
+  const home=AZ[z]&&AZ[z].p.some(p=>P[p].tag===N.tag&&S.prov[p].c===N.tag);let r=home?1+v:1+aw;/* awayAir:本國以外空域(法國「本土防空」) */
+  if(pv&&home&&pvoZones(N).includes(+z))r+=pv;/* 國土防空軍:首都空域 + 本國工廠最多的 3 個空域 */
+  return Math.max(.1,r)}
+// 國土防空軍保護的空域:首都所在空域,加上本國(核心且自己控制)工廠最多的 3 個空域;每天算一次
+function pvoZones(N){if(N._pvoD===S.day&&Array.isArray(N._pvo))return N._pvo;/* 用陣列:存檔後讀回也不會壞 */const f={};
+  for(let p=0;p<S.prov.length;p++){const q=S.prov[p];if(q.c!==N.tag||P[p].tag!==N.tag)continue;const n=(q.civ||0)+(q.mil||0)+(q.dock||0);if(n)f[PAZ[p]]=(f[PAZ[p]]||0)+n}
+  const s=new Set(Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,3).map(x=>+x[0]));if(N.capital!=null&&PAZ[N.capital]!=null)s.add(PAZ[N.capital]);N._pvo=[...s];N._pvoD=S.day;return N._pvo}
+// 第十四航空隊:中國境內空域(滿洲國以外)
+const CHINA_AIR=new Set([...CHINA_AREA].filter(t=>t!=='MAN'));
+function inChinaAir(z){return !!(AZ[z]&&AZ[z].p.some(p=>CHINA_AIR.has(P[p].tag)))}
+// 日本「本土防空」/義大利「本土防空」:空域裡有這個國家的本國核心領土
+function homeZone(tag,z){return !!(AZ[z]&&AZ[z].p.some(p=>P[p].tag===tag&&S.prov[p].c===tag))}
