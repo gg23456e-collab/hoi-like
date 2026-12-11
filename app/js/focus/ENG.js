@@ -40,7 +40,7 @@ FOCUS2.ENG=()=>[
   {id:'e_conscr',n:'國民兵役法',branch:'pol',tier:'m',x:2,y:2,req:['e_white'],avail:E_YEAR(1939),ai:8,d:'和平時期首次實施徵兵。',
     fx:[['mp',100],['stab',-.03],['unspirit','eng_smallarmy']]},
   {id:'e_cabinet',n:'戰時內閣',branch:'pol',tier:'m',x:2,y:3,reqAny:['e_guar','e_czech'],avail:CND.atWar(),ai:12,d:'精簡決策,集中權力指揮戰爭。',fx:[['ws',.1],['spirit','el_cabinet']]},
-  {id:'e_special',n:'英美特殊關係',branch:'pol',tier:'m',x:1,y:4,req:['e_cabinet'],avail:{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'},ai:14,d:'與美國建立緊密的軍事與情報合作,引進美國的生產技術。',fx:[['fn','英國得到 2 座軍工廠的美援(美國軍工廠 −1)',N=>{const U=N_('USA');if(U&&U.alive)FX.lend(U,N.tag,2)}],['spirit','el_special']]},
+  {id:'e_special',n:'英美特殊關係',branch:'pol',tier:'m',x:1,y:4,req:['e_cabinet'],avail:{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'},ai:14,d:'與美國建立緊密的軍事與情報合作,引進美國的生產技術。',fx:[['fn','英國得到 2 座軍工廠的外援(變賣黃金與海外資產向美國購買,不扣美國的工廠)',N=>{N.lend+=2}],['spirit','el_special'],['spirit','el_cashdebt']]},
   {id:'e_ansov',n:'英蘇協定',branch:'pol',tier:'s',x:2,y:4,req:['e_cabinet'],avail:E_SOVGER,ai:13,d:'德國進攻蘇聯後,英蘇共同對抗德國。',
     fx:[['ws',.05],['fn','蘇聯獲得 2 座軍工廠的英國援助(英國軍工廠 −1)',N=>FX.lend(N,'SOV',2)]]},
   {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,d:'拉攏蘇聯,組成對抗德國的聯盟。',
@@ -169,7 +169,7 @@ function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];fo
       {id:'el_mew',n:'經濟戰部',branch:'dip',tier:'m',d:'封鎖與搶購,讓敵國買不到戰略物資。',fx:[['spirit','el_mew']]},
       {id:'el_desert',n:'沙漠空軍',branch:'mil',line:'air',tier:'m',avail:CND.all(CND.controls('開羅'),CND.any(CND.atWarWith('ITA'),CND.atWarWith('GER'))),d:'戰術空軍與第八軍團密切協同。',fx:[['spirit','el_desert']]},
       {id:'el_mideast',n:'中東司令部',branch:'mil',line:'army',tier:'m',avail:CND.controls('開羅'),d:'統一指揮埃及、巴勒斯坦與伊拉克的部隊。',fx:[['decision','el_mideast','解鎖決議「增援埃及」(到「決議」分頁使用):最多 4 個閒置的沿海師經海路送到開羅(亞歷山大港);敵方艦隊可以攔截']]},
-      {id:'el_lend',n:'租借物資',branch:'dip',tier:'s',avail:EL_USAOK,d:'美國的租借物資運抵英國。',fx:[['fn','英國得到 3 座軍工廠的援助(美國軍工廠 −1)',N=>{const U=N_('USA');if(U&&U.alive)FX.lend(U,N.tag,3)}]]},
+      {id:'el_lend',n:'租借物資',branch:'dip',tier:'s',avail:EL_USAOK,d:'美國的租借物資運抵英國。',fx:[['fn','英國得到 3 座軍工廠的外援(租借欠下的債由英國自己承擔,不扣美國的工廠)',N=>{N.lend+=3}],['spirit','el_lldebt']]},
       {id:'el_mobil',n:'帝國總動員',branch:'pol',tier:'l',avail:CND.focus('e_dom','自治領動員'),d:'帝國各地全面徵兵。',fx:[['spirit','el_mobil'],['stab',-.05]]},
     ]},
     {n:'解放歐洲',cond:EL_LIB,items:[
@@ -190,7 +190,9 @@ Object.assign(DECISIONS,{
   el_mideast:{n:'增援埃及',d:'把最多 4 個閒置、在沿海省份的師經海路送到開羅(亞歷山大港)。敵方艦隊可以攔截。',cat:'war',cost:25,cd:180,
     avail:CND.controls('開羅'),fx:[['fn','最多 4 個閒置的沿海師經海路前往開羅',N=>seaLift(N,'開羅',4)]],ai:N=>atWar(N.tag,'ITA')&&!homeDanger(N)},
 });
-Object.assign(SPIRITS,{el_special:{n:'英美特殊關係',d:'與美國分享情報與技術。',m:{res:.05}}});
+Object.assign(SPIRITS,{el_special:{n:'英美特殊關係',d:'與美國分享情報與技術。',m:{res:.05}},
+  el_cashdebt:{n:'變賣海外資產',d:'現購自運:英國用黃金和海外投資付款買美國的武器,出口賺來的錢都拿去還帳。',m:{consumer:.03}},
+  el_lldebt:{n:'租借債務',d:'租借物資不是白送的,英國戰後還了六十年。',m:{consumer:.03}}});
 // 大同盟:邀請蘇聯(蘇聯決定;電腦蘇聯在和德國交戰時才接受)
 function engGrandAsk(N){const V=N_('SOV');if(!V||!V.alive||!N.fac||atWar('SOV',N.tag))return;
   const yes=()=>{if(V.fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')};

@@ -9,7 +9,7 @@ Object.assign(SPIRITS,{
   sov_baku:{n:'巴庫油田',d:'擴大高加索的石油開採與煉製。',m:{add_oil:6}},
   sov_227:{n:'不後退一步',d:'第 227 號命令:擅自後撤者以軍法論處。',m:{allDef:.1,stab:-.05}},
   sov_winter:{n:'冬季戰備',d:'配發禦寒裝備,訓練部隊在嚴寒中作戰。',m:{winter:.25,orgMax:.05}},
-  sov_persia:{n:'波斯走廊',d:'經伊朗運入的英美援助物資。',m:{lend:3}},
+  sov_persia:{n:'波斯走廊',d:'經伊朗運入的英美援助物資。蘇聯以石油供應走廊運輸並部分抵償。',m:{lend:3,add_oil:-5}},
   sov_moscow:{n:'莫斯科保衛戰',d:'史達林留守莫斯科,全軍死守首都。',m:{allDef:.1}},
   sov_deepop:{n:'縱深作戰理論',d:'圖哈切夫斯基的縱深作戰理論。大清洗越重,懂得運用它的軍官越少(效果 = 10% ×(1 − 大清洗等級))。',m:{armAtk:.1},
     sync:(N,s)=>{const p=N.spirits.find(x=>x.id==='purge');const lv=+(p?Math.max(0,1-spiritLvEff(p)):1).toFixed(2);if(s.lv!==lv){s.lv=lv;N._m=null}}},
