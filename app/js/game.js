@@ -936,10 +936,10 @@ const SURR_W={vp:90,cap:20,army:30,pol:25};
 function surrenderInfo(N){const vp=N.vpLost/Math.max(1,N.vpOwn);
   const capOf=p=>p!=null&&S.prov[p]&&S.prov[p].c!==N.tag&&!allied(N.tag,S.prov[p].c);const capLost=capOf(N.capital)||capOf(N.cap0);
   const dead=Math.max(0,N.stat.lostDiv-(N._lw0||0)),cur=S.units.filter(u=>u.tag===N.tag).length,army=dead/Math.max(1,dead+cur);
-  const st=N.stab!=null?N.stab:.5;
+  const st=Math.min(1,(N.stab!=null?N.stab:.5)+vp*.5)/* 投降的政治項目不再算「失去勝利點」造成的穩定度下降:勝利點已經在上面的 vp 項目算過一次 */;
   const parts={vp:vp*SURR_W.vp,cap:capLost?SURR_W.cap*(S.exp&&mods(N).capHalf?.5:1):0,/* 國策「帝國繼續作戰」等:首都項目減半 */army:army*SURR_W.army,pol:Math.min(SURR_W.pol,Math.max(0,.5-st)*50)};
   const will=mods(N).will||0;const total=parts.vp+parts.cap+parts.army+parts.pol;
-  return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost}}
+  return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost,st}}
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
 function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length||subjBound(N))continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}

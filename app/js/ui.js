@@ -508,7 +508,7 @@ function surrenderHTML(N,other){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo
   h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,'+'+Math.round(si.parts.vp));
   h+=row('首都失守',si.capLost?'是':'否','+'+Math.round(si.parts.cap));
   h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${Math.round(si.army*100)}% × ${SURR_W.army}`,'+'+Math.round(si.parts.army));
-  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%`,'+'+Math.round(si.parts.pol));
+  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0?`(不計失去勝利點的影響:${Math.round(si.st*100)}%)`:''}`,'+'+Math.round(si.parts.pol));
   h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`${si.will>=0?'+':''}${Math.round(si.will*100)}%`);
   if(other&&N.alive){/* 敵國:列出還在對方手上的主要城市,讓玩家知道往哪裡推最有效 */
     const L=[];S.prov.forEach((q,i)=>{if(P[i].tag===N.tag&&PV[i]>0&&!(q.c!==N.tag&&!allied(N.tag,q.c)))L.push(i)});
