@@ -156,7 +156,7 @@ Object.assign(SPIRITS,{
   sl_railtr:{n:'鐵道兵',d:'鐵道兵跟著部隊前進,快速修復鐵路並改回寬軌。',m:{hubFast:.5,hubFull:.1667}},
   sl_okb:{n:'特別設計局',d:'被捕的工程師在內務部的設計局裡工作。',m:{res:.1,stab:-.03}},
   sl_art:{n:'炮兵突破軍',d:'集中大量火砲,在突破點上壓倒敵軍。',m:{allAtk:.05,heavyCost:.05}},
-  sl_urban:{n:'城市防禦戰術',d:'「每一棟房子都是要塞。」',m:{fortDef:.2}},
+  sl_urban:{n:'城市防禦戰術',d:'「每一棟房子都是要塞。」',m:{cityDef:.25}},
   sl_gulag:{n:'勞改營生產',d:'古拉格的囚犯投入礦場與工廠。',m:{milOut:.05,stab:-.05}},
   sl_uranus:{n:'天王星行動',d:'從兩翼突破,合圍敵軍。',m:{flank:.3}},
   sl_deep:{n:'縱深梯次進攻',d:'第二梯隊接替第一梯隊,攻勢不中斷。',m:{org:.1}},

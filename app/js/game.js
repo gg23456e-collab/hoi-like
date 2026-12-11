@@ -355,7 +355,8 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
   v*=attack?m.allAtk:m.allDef;
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
-  if(!inSupply(u))v*=p2NoSup(u);else v*=supMult(u);
+  if(!inSupply(u)){const ns=p2NoSup(u);v*=!attack&&S.exp&&m.nosupDef?1-(1-ns)*(1-m.nosupDef):ns/* 衡陽保衛戰 */}else v*=supMult(u);
+  if(!attack&&S.exp){if(m.hillDefHome&&P[E].tag===u.tag&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.hillDefHome;/* 古斯塔夫防線 */if(m.cityDef&&PV[E]>=3)v*=1+m.cityDef;/* 城市防禦戰術 */}
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
   if(attack&&S.exp){if(m.atkGerCore&&P[E].tag==='GER')v*=1+m.atkGerCore;/* 萊茵攻勢 */if(m.atkChina&&CHINA_AIR.has(P[E].tag))v*=1+m.atkChina;/* 一號作戰 */
     if(m.atkWinter||m.atkSummer){const mo=dateOf(S.day).m;if(m.atkWinter&&(mo===12||mo<=2))v*=1+m.atkWinter;if(m.atkSummer&&mo>=6&&mo<=8)v*=1+m.atkSummer}}/* 守望萊茵、巴格拉季昂 */
@@ -702,7 +703,7 @@ function flushAnnih(){if(!S.annQ)return;for(const q of Object.values(S.annQ)){co
     if(q.mine)log(tot===1?`一個${det}在${pname(q.p)}被包圍殲滅!`:`${tot} 個師在${pname(q.p)}被包圍殲滅!(${det})`,'bad');
     else log(tot===1?`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
 // 登陸的攻守戰力(抵達時結算和下令時預估共用):登陸戰力要超過守軍防禦的 0.8 倍才能成功
-function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false);return{ap,dp,nD:D.length}}
+function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false)*(S.exp?1+(mods(N_(d.tag)).invDef||0):1);/* 絕對國防圈:防守登陸 */return{ap,dp,nD:D.length}}
 function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once.has(k))return;once.add(k);log(t,c)};for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
   const cf=Math.max(0,1+(mods(N_(u.tag)).convoy||0));
   if(convoyOld()){if(u.sea.danger){u.str*=1-.25*cf;if(u.tag===S.player)lg('hit'+u.sea.dst,'運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}arr.push(u);continue}

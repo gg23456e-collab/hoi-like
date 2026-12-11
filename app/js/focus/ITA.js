@@ -162,7 +162,7 @@ Object.assign(SPIRITS,{
   il_escort:{n:'護航驅逐艦',d:'更多驅逐艦投入護航。',m:{convoy:-.1}},
   il_desert:{n:'沙漠戰經驗',d:'部隊熟悉了沙漠作戰。',m:{org:.05}},
   il_disperse:{n:'工業疏散',d:'工廠分散到鄉間。',m:{bombRed:.25}},
-  il_gustav:{n:'古斯塔夫與哥德防線',d:'沿半島構築一道道防線。',m:{fortDef:.2}},
+  il_gustav:{n:'古斯塔夫與哥德防線',d:'沿半島的山脊構築一道道防線。',m:{hillDefHome:.25}},
   il_homeair:{n:'本土防空',d:'記取塔蘭托夜襲的教訓,加強軍港與沿岸的防空和防雷網。',m:{coastNav:.4}},
   il_arm:{n:'全民武裝',d:'動員民眾,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
   il_rsi:{n:'社會共和國',d:'墨索里尼在北部成立社會共和國,繼續作戰。',m:{allDef:.1,ws:.1}},
