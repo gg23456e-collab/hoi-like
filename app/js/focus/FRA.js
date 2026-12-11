@@ -149,7 +149,7 @@ Object.assign(SPIRITS,{
   fl_med:{n:'地中海攻勢',d:'法國艦隊在地中海轉守為攻。',m:{medNav:.1}},
   fl_lowc:{n:'解放低地國家',d:'與當地的抵抗組織合作收復失地。',m:{retake:.1}},
   fl_rhineland:{n:'萊茵蘭佔領行政',d:'在萊茵蘭建立軍政府。',m:{occOut:.15,occRes:.2}},
-  fl_gen:{n:'朱安與戴高樂',d:'新一代將領取代舊將。',m:{genBonus:.05}},
+  fl_gen:{n:'朱安與戴高樂',d:'戴高樂主張集中使用裝甲;朱安率北非山地部隊從山區突破。',m:{gArmAtk:.1,gHill:.1}},
   fl_staff:{n:'英法聯合參謀部',d:'英法統一作戰計畫。',m:{org:.05}},
   fl_mil:{n:'軍工總動員',d:'工廠全面轉向軍需。',m:{milOut:.05,stab:-.03}},
   fl_colres:{n:'殖民地資源 II',d:'擴大殖民地的橡膠與礦產開發。',m:{add_rubber:3,add_tungsten:2}},

@@ -164,7 +164,7 @@ Object.assign(SPIRITS,{
   sl_winter:{n:'冬季攻勢',d:'紅軍善於在冬季發動攻勢。',m:{winter:.5}},
   sl_repar:{n:'戰爭賠償',d:'拆走佔領區的工廠與物資,當作戰爭賠償。',m:{occOut:.25,occRes:.5}},
   sl_liber:{n:'解放者',d:'以解放者的身分進入東歐,爭取當地人民的支持。',m:{occRes:-.3,occOut:-.15}},
-  sl_marsh:{n:'朱可夫與科涅夫',d:'最高統帥部大本營的代表直接指揮方面軍群。',m:{genBonus:.05}},
+  sl_marsh:{n:'朱可夫與科涅夫',d:'大本營代表統籌方面軍群;史達林刻意讓兩位元帥競爭,誰先打進柏林。',m:{gMarAtk:.1,gCapAtk:.1}},
 });
 const SL_DANGER=CND.any(CND.homeDanger(),L_ENEMY_CTRL('莫斯科','列寧格勒','史達林格勒'));
 const SL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1942),S_WAR_GER,CND.controls('莫斯科')));

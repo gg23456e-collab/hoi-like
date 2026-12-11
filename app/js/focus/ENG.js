@@ -131,7 +131,7 @@ Object.assign(SPIRITS,{
   el_belly:{n:'歐洲的柔軟下腹',d:'從地中海進攻義大利的山地。',m:{mtnAtk:.15}},
   el_overlord:{n:'霸王行動',d:'橫渡海峽,在諾曼第登陸。',m:{invAtk:.2}},
   el_cruiser:{n:'巡航戰車量產',d:'克倫威爾與彗星戰車量產。',m:{armAtk:.1,armCost:.1}},
-  el_21ag:{n:'第 21 集團軍群',d:'蒙哥馬利指揮英國與加拿大的主力。',m:{genBonus:.05}},
+  el_21ag:{n:'第 21 集團軍群',d:'蒙哥馬利只打準備充分的仗:先取得制空權,再發動進攻(阿拉曼、諾曼第)。',m:{gAirAtk:.12}},
   el_bbc:{n:'解放的廣播',d:'BBC 對被佔領的歐洲廣播,與抵抗組織協調起義。',m:{retake:.2}},
   el_cabinet:{n:'戰時內閣',d:'小型戰時內閣集中決策,政策推行更快。',m:{decCd:.25}},
   el_arsenal:{n:'戰時生產部',d:'統一調度全國的軍需生產。',m:{prodCap:.1}},

@@ -107,10 +107,24 @@ function gensOf(t){return Object.values(S.gens||{}).filter(g=>g.tag===t)}
 function genericGen(t,mar){const L=gensOf(t);const id='g'+Object.keys(S.gens).length+'_'+t;const k=L.filter(g=>g.generic).length+1;
   const g={id,tag:t,n:`${nm(t)}${mar?'元帥':'將軍'}(${k})`,mar:!!mar,sk:mar?2:1,tr:[],xp:0,generic:true};S.gens[id]=g;return g}
 function armyOfU(u){if(u.army==null)return null;const N=N_(u.tag);return N&&N.armies?N.armies.find(a=>a.id===u.army)||null:null}
+// 有條件的將領加成(中後期國策的精神;所有國家同一套鍵,條件寫在精神說明裡)
+const CHINA_AREA=new Set(['CHI','GXC','SHX','YUN','XSM','SIK','TIB','PRC','CCP','MEN','MAN']);
+function genCond(u,E,attack,g){const m=mods(N_(u.tag));let b=0;const own=P[E]&&P[E].tag;
+  if(attack&&m.gMarAtk&&g.mar)b+=m.gMarAtk;/* 元帥指揮的進攻 */
+  if(attack&&m.gCapAtk){const c=S.prov[E].c,C=N_(c);if(C&&(C.capital===E||C.cap0===E))b+=m.gCapAtk}/* 進攻敵國首都 */
+  if(attack&&m.gAirAtk&&typeof supAt==='function'&&PAZ&&supAt(u.tag,PAZ[E])>=.6)b+=m.gAirAtk;/* 制空權 60% 以上 */
+  if(attack&&m.gArmAtk&&u.type==='arm')b+=m.gArmAtk;/* 裝甲師進攻 */
+  if(m.gHill&&(PT[E]==='mountain'||PT[E]==='hills'))b+=m.gHill;/* 山地、丘陵 */
+  if(m.gAlly||m.gGer){const near=t=>(S.at[E]||[]).concat(...NB[E].filter(q=>q<NL).map(q=>S.at[q]||[])).some(x=>!x.sea&&x.tag!==u.tag&&t(x.tag));
+    if(m.gAlly&&near(t=>allied(u.tag,t)))b+=m.gAlly;if(m.gGer&&near(t=>t==='GER'))b+=m.gGer}/* 戰場或相鄰省份有盟軍/德軍 */
+  if(m.gSouth&&own&&!CHINA_AREA.has(own)&&own!=='SOV'&&own!=='MON')b+=m.gSouth;/* 中國、滿洲、蘇聯、蒙古以外 */
+  if(!attack&&m.gManDef&&own==='MAN')b+=m.gManDef;/* 滿洲國領土上防守(負值) */
+  if(attack&&m.gAtk)b+=m.gAtk;/* 進攻(不分地點) */
+  return b}
 // 將領對單一師團的戰力修正
 function genMod(u,E,attack){const A=armyOfU(u);if(!A)return 1;let v=1;
   const g=A.gen&&S.gens[A.gen];
-  if(g){v*=1+.03*g.sk+(S.exp?mods(N_(u.tag)).genBonus||0:0);const t=g.tr;/* genBonus:國策的將領指揮加成,不受 5 星上限 */
+  if(g){v*=1+.03*g.sk+(S.exp?mods(N_(u.tag)).genBonus||0:0)+(S.exp?genCond(u,E,attack,g):0);const t=g.tr;/* genBonus:國策的將領指揮加成,不受 5 星上限;genCond:有條件的將領加成(中後期國策) */
     if(t.includes('off')&&attack)v*=1.1;if(t.includes('def')&&!attack)v*=1.15;
     if(t.includes('armor')&&attack&&u.type==='arm')v*=1.15;if(t.includes('inf')&&u.type==='inf')v*=1.08;
     const tr=PT[E];if(t.includes('jungle')&&(tr==='jungle'||tr==='mountain'||tr==='hills'))v*=1.15;

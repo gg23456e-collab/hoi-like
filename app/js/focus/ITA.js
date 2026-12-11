@@ -149,7 +149,7 @@ EXP_EVENTS.push(
 // ================= 中後期國策(設計稿:docs/義大利中後期國策大綱.md) =================
 Object.assign(SPIRITS,{
   il_convoy:{n:'利比亞船團護航',d:'加強往利比亞的運輸船團護航。',m:{convoy:-.2}},
-  il_comando:{n:'最高統帥部',d:'統一指揮陸海空軍。',m:{genBonus:.05}},
+  il_comando:{n:'最高統帥部',d:'與德軍聯合作戰,北非的義軍實際上歸隆美爾指揮;聽命於德國有損國家顏面。',m:{gGer:.1,stab:-.03}},
   il_ration:{n:'糧食配給',d:'實施麵包與糧食配給。',m:{consumer:-.05,stab:-.03}},
   il_balbia:{n:'巴爾比亞大道',d:'沿利比亞海岸的公路,補給可以送得更遠。',m:{supStep:1}},
   il_xmas:{n:'第十 MAS 艦隊',d:'蛙人與人操魚雷襲擊敵方港口。',m:{medNav:.1}},

@@ -234,7 +234,7 @@ function sovAidOver(){const C=N_('CHI'),V=N_('SOV');return !C||!C.alive||!V||!V.
 Object.assign(SPIRITS,{
   cl_grain:{n:'田賦徵實',d:'田賦改收實物糧食,支應軍糧。',m:{consumer:-.05,stab:-.03}},
   cl_train:{n:'中央訓練團',d:'在重慶輪訓軍官與幹部。',m:{trainSpd:.1}},
-  cl_theater:{n:'中國戰區',d:'盟軍成立中國戰區,統一指揮。',m:{genBonus:.05}},
+  cl_stil:{n:'史迪威指揮',d:'史迪威指揮駐印軍與遠征軍,美式訓練提升攻擊力;但和蔣中正的指揮權之爭讓政局緊張。',m:{gAtk:.1,stab:-.05}},cl_stilout:{n:'撤換史迪威',d:'蔣中正堅持撤換史迪威,保住了統帥權。',m:{stab:.05}},
   cl_draft:{n:'新兵役法',d:'修訂兵役法,擴大徵兵。',m:{mpm:.1,stab:-.03}},
   cl_std:{n:'兵工廠標準化',d:'統一槍砲的規格。',m:{milOut:.05}},
   cl_sichuan:{n:'天府之國',d:'四川的糧食與人力支撐抗戰。',m:{stab:.05,consumer:-.03}},
@@ -262,7 +262,7 @@ const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作�
   shared:[
     {id:'cl_grain',n:'田賦徵實',branch:'ind',tier:'m',d:'田賦改收實物糧食。',fx:[['spirit','cl_grain']]},
     {id:'cl_train',n:'中央訓練團',branch:'mil',tier:'m',d:'在重慶輪訓軍官與幹部。',fx:[['spirit','cl_train']]},
-    {id:'cl_theater',n:'中國戰區',branch:'dip',tier:'m',avail:CL_USA,d:'盟軍成立中國戰區。',fx:[['spirit','cl_theater']]},
+    {id:'cl_theater',n:'中國戰區',branch:'dip',tier:'m',avail:CL_USA,d:'盟軍成立中國戰區,蔣中正任最高統帥,美國派史迪威任參謀長。',fx:[['event','chi_stil','180 天後觸發「史迪威事件」:讓史迪威指揮(有將領的集團軍進攻 +10%,穩定度 −5%),或撤換史迪威(穩定度 +5%)']]},
   ],
   routes:[
     {n:'持久戰',cond:CND.any(CND.stalemate(),CND.all(L_WAR('JAP',1095),CND.controls('重慶'))),items:[
@@ -298,3 +298,8 @@ const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作�
   ]}))}
 DECISIONS.cl_mil={n:'國民兵團',d:'組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
   fx:[['fn','組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>lateMobDiv(N,'cl_mil','國民兵團')]],ai:N=>homeDanger(N)};
+
+// 史迪威事件:完成國策「中國戰區」180 天後
+EXP_EVENTS.push({id:'chi_stil',x:{byFocus:true,trig:()=>S.evReq&&S.day-S.evReq.chi_stil>=180,lapse:()=>!alive('CHI')},cond:()=>alive('CHI'),run(){const C=N_('CHI');
+  ask('CHI','史迪威事件','史迪威要求指揮全部中國軍隊,並把美援分給共軍;他和蔣中正的衝突已經公開。\n・讓史迪威指揮駐印軍與遠征軍:精神「史迪威指揮」(有將領的集團軍進攻 +10%,穩定度 −5%)。\n・撤換史迪威:精神「撤換史迪威」(穩定度 +5%)。',
+    [['讓史迪威指揮',()=>{addSpirit(C,'cl_stil');log('史迪威出任中國駐印軍與遠征軍指揮。','big')}],['撤換史迪威',()=>{addSpirit(C,'cl_stilout');log('蔣中正要求撤換史迪威,美國召回史迪威。','big')}]],1)}});
