@@ -154,7 +154,7 @@ Object.assign(SPIRITS,{
   il_balbia:{n:'巴爾比亞大道',d:'沿利比亞海岸的公路,補給可以送得更遠。',m:{supStep:1}},
   il_xmas:{n:'第十 MAS 艦隊',d:'蛙人與人操魚雷襲擊敵方港口。',m:{medNav:.1}},
   il_folgore:{n:'福爾戈雷傘兵',d:'精銳的傘兵部隊。',m:{paraOrg:1}},
-  il_c202:{n:'馬基 C.202',d:'性能優秀的新戰鬥機。',m:{air:.1}},
+  il_c202:{n:'馬基 C.202',d:'性能優秀的新戰鬥機,主要在馬爾他與北非上空作戰。',m:{medAir:.15}},
   il_medair:{n:'地中海航空軍',d:'魚雷轟炸機集中攻擊英國船團。',m:{medTorp:.15}},
   il_balkan:{n:'巴爾幹佔領行政',d:'在巴爾幹的佔領區徵收物資。',m:{occOut:.15,occRes:.2}},
   il_suez:{n:'封鎖蘇伊士',d:'切斷英國經蘇伊士運河的航線。',m:{ecoWar:.2}},

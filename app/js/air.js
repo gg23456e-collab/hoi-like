@@ -61,6 +61,11 @@ function supAt(tag,z){if(z==null||z<0)return .5;const r=S.zair&&S.zair[z];if(!r)
   if(own+en<1)return .5;return (own+1)/(own+en+2)}
 function supProv(tag,p){return supAt(tag,PAZ[p])}
 // 地面戰鬥的空軍修正:制空權 + 近接支援
+// 國策的空域條件:中美空軍混合團(usMix:空域裡有美國戰鬥機)、馬基 C.202(medAir:地中海與北非空域)
+function zoneFtr(N,z){if(!S.exp)return 1;const m=mods(N);let r=1;
+  if(m.usMix&&N.tag!=='USA'){const U=N_('USA');if(U&&U.alive&&!atWar(N.tag,'USA')&&U.wing&&U.wing[z]&&U.wing[z].ftr>0)r+=m.usMix}
+  if(m.medAir&&medZone(z))r+=m.medAir;return r}
+function medZone(z){const A=AZ[z];if(!A)return false;if(A._med==null)A._med=(A.seas||[]).some(s=>MED_SEAS.has(s))||A.p.some(p=>PT[p]==='desert'&&P[p].lat>22&&P[p].lat<38&&P[p].lon>-18&&P[p].lon<36)?1:0;return !!A._med}
 function zoneMod(tag,p,nb){const z=PAZ[p];const sup=supAt(tag,z);let cas=0;const r=S.zair&&S.zair[z];
   if(r)for(const t in r.C)if(allied(tag,t))cas+=r.C[t];
   const aa=S.prov[p].c!==tag&&!allied(tag,S.prov[p].c)?(S.prov[p].aa||0):0;
@@ -79,7 +84,7 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
   const loss=[];
   for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z]||(S.zair[z]={F:{},C:{},T:[]});
     const homeR=has(N,'radar')&&AZ[z]&&AZ[z].p.some(p=>S.prov[p].c===N.tag)?1.2:1;
-    r.F[N.tag]=(w.ftr||0)*airQ(N)*homeR*fuelMult(N)*p2HomeAir(N,+z);r.T.push(N.tag)}
+    r.F[N.tag]=(w.ftr||0)*airQ(N)*homeR*fuelMult(N)*p2HomeAir(N,+z)*zoneFtr(N,+z);r.T.push(N.tag)}
   for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z];const sup=supAt(N.tag,+z);
     r.C[N.tag]=(w.cas||0)*(mods(N).cas+(S.exp&&mods(N).casChina&&inChinaAir(z)?mods(N).casChina:0))*(.35+.65*sup)}
   if(noLoss)return;
