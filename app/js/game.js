@@ -346,8 +346,13 @@ function navSup(u,E){if(!S.exp||u.tag!=='JAP'||!P[E].s.length)return false;const
 function provCap(p){return Math.floor((WIDTH[PT[p]]||8)*2.5)+Math.floor(PV[p]/2)}
 function sideCount(tag,p){let n=0;for(const u of S.at[p]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))n++;return n}
 function stackF(u){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nopen'))return 1;/* CAPT:測試用開關 */if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.7,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
+// 坦克集團軍:同一場進攻有 3 個以上(同國)裝甲師時,這些裝甲師的攻擊 +armMass(只在戰鬥結算時算)
+function armMass(pa){if(!S.exp)return;const by={};for(const x of pa)if(x[0].type==='arm')(by[x[0].tag]=by[x[0].tag]||[]).push(x);
+  for(const t in by){const v=mods(N_(t)).armMass||0;if(v&&by[t].length>=3)for(const x of by[t])x[1]*=1+v}}
+// 裝甲師移動:巡航戰車(armMove)、B1 重戰車(負值)、第三軍團(本國以外的領土 armAbroad)
+function armMoveMult(u,nx){if(!S.exp||u.type!=='arm')return 1;const m=mods(N_(u.tag));let r=1+(m.armMove||0);if(m.armAbroad&&P[nx].tag!==u.tag)r+=m.armAbroad;return Math.max(.3,r)}
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org);
-  if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm}
+  if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
   v*=attack?m.allAtk:m.allDef;
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
   if(!inSupply(u))v*=p2NoSup(u);else v*=supMult(u);
@@ -515,7 +520,7 @@ function moveUnits(){
       say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師的戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
-    u.prog+=(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1);/* 國策「內線機動」、「沙漠機動」(北非沙漠) */u.entr=0;
+    u.prog+=armMoveMult(u,nx)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1);/* 國策「內線機動」、「沙漠機動」(北非沙漠) */u.entr=0;
     const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
@@ -635,7 +640,7 @@ function battles(){S.battles=[];
     const wd=WIDTH[PT[E]]||8;const dirs=new Set(A.map(a=>a.p)).size;
     const fl=S.prov[E].fort||0;const wA=Math.max(1,Math.round(wd*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N_(at)).flank||0)))*(1-FORT_W*fl))),wD=wd;
     const fit=(arr,cap)=>{const r=[];let used=0;for(const x of arr){const w=UT(x[0]).w;if(r.length&&used+w>cap)continue;r.push(x);used+=w}return r};
-    const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13),pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
+    const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13);armMass(pa);const pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
     const apA=pa.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pa.length),apD=pd.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pd.length);
     A=pa.map(x=>x[0]);const Dall=D;D=pd.map(x=>x[0]);
     let ap=0,dp=0;for(const x of pa)ap+=x[1];for(const x of pd)dp+=x[1];

@@ -144,7 +144,7 @@ Object.assign(SPIRITS,{
   fl_reserve:{n:'預備役總動員',d:'動員所有預備役。',m:{mpm:.1,stab:-.03}},
   fl_block:{n:'封鎖德國',d:'英法海軍封鎖德國的海上貿易。',m:{ecoWar:.2}},
   fl_rhine:{n:'萊茵攻勢',d:'向萊茵河發動攻勢,目標是德國本土。',m:{atkGerCore:.15}},
-  fl_b1:{n:'B1 bis 重戰車',d:'裝甲厚重的重戰車。',m:{armAtk:.1,armCost:.05}},
+  fl_b1:{n:'B1 bis 重戰車',d:'裝甲厚重的重戰車,守得住但跑不快、很耗油。',m:{armDef:.15,armMove:-.1,armCost:.05}},
   fl_d520:{n:'D.520 戰鬥機',d:'法國最好的戰鬥機。',m:{air:.1}},
   fl_med:{n:'地中海攻勢',d:'法國艦隊在地中海轉守為攻。',m:{medNav:.1}},
   fl_lowc:{n:'解放低地國家',d:'與當地的抵抗組織合作收復失地。',m:{retake:.1}},
