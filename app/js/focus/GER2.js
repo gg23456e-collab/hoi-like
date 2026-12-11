@@ -88,7 +88,7 @@ const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
 function glOstwall(N){const ps=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&NB[i].some(q=>q<NL&&S.prov[q].c==='SOV'))ps.push(i);return ps.sort((a,b)=>PV[b]-PV[a]).slice(0,4)}
 Object.assign(SPIRITS,{
   gl_hj:{n:'希特勒青年團徵召',d:'少年也被徵召入伍,學校與研究機構缺人。',m:{mpm:.1,res:-.05}},
-  gl_gauge:{n:'鐵路軌距改造',d:'佔領區的鐵路改成德國的標準軌距。',m:{hubFast:.5}},
+  gl_gauge:{n:'鐵路軌距改造',d:'蘇聯的寬軌鐵路改成德國的標準軌距。',m:{hubFullSov:.375}},
   gl_panther:{n:'豹式戰車',d:'性能優秀但結構複雜、難以量產的新型戰車。',m:{armAtk:.15,armCost:.2}},
   gl_crete:{n:'空降部隊',d:'空降部隊的集結與降落更有效率。',m:{paraOrg:1}},
   gl_arctic:{n:'北極航線攔截',d:'潛艇與飛機攔截北極船團。',m:{raidMul:.15}},

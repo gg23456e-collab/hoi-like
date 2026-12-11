@@ -14,6 +14,7 @@ function soeMul(core,occ){if(_soeD!==S.day){_soeD=S.day;_soeL=Object.values(S.na
 Object.assign(SPIRITS,{l_noret:{n:'沒有退路',d:'停戰提議被拒絕,對方要求無條件投降。國內知道只能打到底。',m:{ws:.05}}});
 Object.assign(SPIRIT_TXT,{
   supStep:x=>`補給距離少算 ${x} 格`,
+  hubOwn:x=>`收復本國或盟國的城市,補給中心啟用時間 −${Math.round(x*100)}%`,hubChi:x=>`在中國境內佔領的城市,補給中心開始運作的時間 −${Math.round(x*100)}%`,hubPort:x=>`佔領或收復的沿海城市,補給中心啟用時間 −${Math.round(x*100)}%`,hubFull:x=>`佔領的外國城市,補給中心完全修好的時間 −${Math.round(x*100)}%`,hubFullSov:x=>`蘇聯領土上佔領的城市,補給中心完全修好的時間 −${Math.round(x*100)}%(240 天 → ${Math.round(240*(1-x))} 天)`,
   hubFast:x=>`佔領或收復的城市,補給中心開始運作的時間 −${Math.round(x*100)}%`,
   paraOrg:()=>'空降時組織度損失減半',
   decCd:x=>`決議冷卻時間 −${Math.round(x*100)}%`,

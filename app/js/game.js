@@ -729,11 +729,14 @@ const SUP_HUB_DAYS=90;/* 舊規則,保留給 CAPT='oldhub' 對照 */
 // 補給中心的修復:收復自己(或盟友)的城市 30 天恢復;佔領外國城市 60 天後才開始運作,起算距離 4 格,之後每 45 天近 1 格,240 天完全修好(改軌、修橋)
 const HUB_OWN=30,HUB_FOR0=60,HUB_FOR1=240,HUB_STEP=45;
 // 回傳這個城市當補給中心時的起算距離;-1 = 還不能當補給中心
-function hubStart(q){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD;
+function hubStart(q,idx){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD;
   if(typeof window!=='undefined'&&window.CAPT==='oldhub')return(q.o===q.c||allied(q.c,q.o)||age>=SUP_HUB_DAYS)?0:-1;
-  const hf=1-Math.min(.9,(N_(q.c)?mods(N_(q.c)).hubFast:0)||0);/* 國策:補給中心開始運作的時間縮短 */
-  if(q.o===q.c||allied(q.c,q.o))return age>=HUB_OWN*hf?0:-1;
-  if(age<HUB_FOR0*hf)return -1;if(age>=HUB_FOR1)return 0;return Math.ceil((HUB_FOR1-age)/HUB_STEP)}
+  const C=N_(q.c),m=C?mods(C):{},i=idx!=null?idx:S.prov.indexOf(q),core=i>=0?P[i].tag:null,own=q.o===q.c||allied(q.c,q.o);
+  /* 國策:補給中心開始運作的時間縮短。hubFast 全域(鐵道兵);hubOwn 只限收復本國或盟國城市(搶修隊);hubChi 只限中國境內(大陸鐵道網);hubPort 只限沿海城市(海蜂) */
+  let cut=(m.hubFast||0)+(own?(m.hubOwn||0):0)+(!own&&core&&CHINA_AIR.has(core)?(m.hubChi||0):0)+(i>=0&&P[i].s&&P[i].s.length?(m.hubPort||0):0);const hf=1-Math.min(.9,cut);
+  if(own)return age>=HUB_OWN*hf?0:-1;
+  /* 完全修好的時間縮短:hubFull 全域(鐵道兵);hubFullSov 只限蘇聯領土(軌距改造) */const full=HUB_FOR1*(1-Math.min(.8,(m.hubFull||0)+(core==='SOV'?(m.hubFullSov||0):0)));
+  if(age<HUB_FOR0*hf)return -1;if(age>=full)return 0;return Math.max(1,Math.ceil((full-age)/HUB_STEP))}
 // 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 2 格(大軍在荒漠高原走不遠;所有國家一樣)
 const SUP_COST={desert:3,mountain:2};
 // 測試版:海外補給要看制海權。己方與盟軍控制的陸地依陸路連通分成幾塊;含有我國或盟國首都的那塊照常補給。
@@ -756,7 +759,7 @@ function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof o
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||f.tag===N.over||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);/* 附屬國可以靠宗主國的海軍補給沿海省份(例如菲律賓的離島) */
   const d=new Int16Array(NL).fill(-1);const pen=new Uint8Array(NL),seen=new Uint8Array(NL);const lv=[[]];const hubOK=supRegions(tag);
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
-    const h0=(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])?hubStart(q):-1;
+    const h0=(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])?hubStart(q,i):-1;
     if(h0>=0){(lv[h0]=lv[h0]||[]).push(i);if(RS){seen[i]=1;if(RS[i]>=.6&&occupiedForeign(i))pen[i]=1}}
     if((h0<0||h0>3)&&navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
   for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;

@@ -153,7 +153,7 @@ Object.assign(SPIRITS,{
   sl_tankarmy:{n:'坦克集團軍',d:'坦克集中編成坦克集團軍,在突破點形成壓倒性兵力。',m:{armMass:.15,armCost:.05}},
   sl_vva:{n:'空軍集團軍',d:'航空兵集中編成空軍集團軍,配合方面軍作戰。',m:{cas:.2}},
   sl_trucks:{n:'租借卡車',d:'美國的史蒂倍克卡車讓紅軍的補給線可以拉得更長。',m:{supStep:1}},
-  sl_railtr:{n:'鐵道兵',d:'鐵道兵跟著部隊前進,快速修復鐵路。',m:{hubFast:.5}},
+  sl_railtr:{n:'鐵道兵',d:'鐵道兵跟著部隊前進,快速修復鐵路並改回寬軌。',m:{hubFast:.5,hubFull:.1667}},
   sl_okb:{n:'特別設計局',d:'被捕的工程師在內務部的設計局裡工作。',m:{res:.1,stab:-.03}},
   sl_art:{n:'炮兵突破軍',d:'集中大量火砲,在突破點上壓倒敵軍。',m:{allAtk:.05,heavyCost:.05}},
   sl_urban:{n:'城市防禦戰術',d:'「每一棟房子都是要塞。」',m:{fortDef:.2}},

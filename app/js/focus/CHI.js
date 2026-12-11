@@ -253,7 +253,7 @@ Object.assign(SPIRITS,{
   cl_trucks:{n:'美援卡車',d:'美國的卡車讓補給線可以拉得更長。',m:{supStep:1}},
   cl_ghq:{n:'陸軍總司令部',d:'何應欽在昆明統一指揮反攻部隊。',m:{org:.05}},
   cl_retake:{n:'收復失地',d:'游擊隊配合正規軍收復失地。',m:{retake:.1}},
-  cl_repair:{n:'交通部搶修隊',d:'搶修收復地區的公路與鐵路。',m:{hubFast:.5}},
+  cl_repair:{n:'交通部搶修隊',d:'搶修收復地區的公路與鐵路。',m:{hubOwn:.7}},
   cl_counter:{n:'大反攻',d:'全面反攻,收復失地。',m:{retake:.2}},
 });
 const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作戰'};
