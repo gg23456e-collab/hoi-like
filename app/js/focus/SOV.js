@@ -174,7 +174,7 @@ const SL_AUG=CND.all(L_YEAR(1944),CND.any({f:()=>atWar('USA','JAP'),t:'日本和
 // 八月風暴:還沒和日本開戰時,廢除日蘇中立條約並宣戰
 function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||[]).filter(x=>!(x.a===N.tag&&x.b==='JAP'||x.a==='JAP'&&x.b===N.tag));log('蘇聯廢除日蘇中立條約,對日本宣戰。','big');declareWar(N.tag,'JAP',{force:true})}
 {const base=FOCUS2.SOV;FOCUS2.SOV=()=>base().concat(lateTree({y0:7,
-  entry:{id:'sl_front',n:'一切為了前線',branch:'pol',tier:'s',avail:CND.all(CND.focus('sov_patrie','偉大的衛國戰爭'),L_WAR('GER',365)),d:'「一切為了前線,一切為了勝利!」之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'sl_front',n:'一切為了前線',branch:'pol',tier:'s',avail:CND.any(CND.all(CND.focus('sov_patrie','偉大的衛國戰爭'),L_WAR('GER',365)),L_YEAR(1942)),d:'「一切為了前線,一切為了勝利!」之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'sl_kuib',n:'遷都古比雪夫',branch:'pol',tier:'m',d:'政府機關遷往古比雪夫,史達林留守莫斯科。',fx:[['spirit','sl_kuib']]},
     {id:'sl_ranks',n:'恢復軍銜與肩章',branch:'mil',tier:'m',d:'恢復軍官的肩章與傳統。',fx:[['spirit','sl_ranks'],['ws',.05],['pp',-50]]},

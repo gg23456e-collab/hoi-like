@@ -34,7 +34,7 @@ const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
 
 // ---------- 國策(版面與其他七國相同:lateTree) ----------
 {const base=FOCUS2.GER;FOCUS2.GER=()=>base().concat(lateTree({y0:8,
-  entry:{id:'ger_phase2',n:'戰爭的第二階段',branch:'pol',tier:'s',reqAny:['ger_totalwar','ger_speer'],avail:G2_P2,d:'閃電戰的時代過去了,德國必須為長期戰爭重新規劃。之後依戰況開放三條路線:攻勢有利時走「攻勢」,陷入僵局時走「消耗戰」,本土危急時走「困境」。',
+  entry:{id:'ger_phase2',n:'戰爭的第二階段',branch:'pol',tier:'s',reqAny:['ger_totalwar','ger_speer'],avail:CND.any(G2_P2,L_YEAR(1942)),d:'閃電戰的時代過去了,德國必須為長期戰爭重新規劃。之後依戰況開放三條路線:攻勢有利時走「攻勢」,陷入僵局時走「消耗戰」,本土危急時走「困境」。',
     fx:[['pp',50]]},
   shared:[
     {id:'gl_hj',n:'希特勒青年團徵召',branch:'pol',tier:'m',d:'徵召希特勒青年團的少年入伍。',fx:[['spirit','gl_hj']]},

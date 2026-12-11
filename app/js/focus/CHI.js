@@ -258,7 +258,7 @@ Object.assign(SPIRITS,{
 });
 const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作戰'};
 {const base=FOCUS2.CHI;FOCUS2.CHI=()=>base().concat(lateTree({y0:6,
-  entry:{id:'cl_war',n:'持久抗戰',branch:'pol',tier:'s',avail:CND.any(L_WAR('JAP',1095),CND.focus('chi_cq','戰時首都重慶')),d:'「以空間換取時間。」之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'cl_war',n:'持久抗戰',branch:'pol',tier:'s',avail:CND.any(L_WAR('JAP',1095),CND.focus('chi_cq','戰時首都重慶'),L_YEAR(1942)),d:'「以空間換取時間。」之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'cl_grain',n:'田賦徵實',branch:'ind',tier:'m',d:'田賦改收實物糧食。',fx:[['spirit','cl_grain']]},
     {id:'cl_train',n:'中央訓練團',branch:'mil',tier:'m',d:'在重慶輪訓軍官與幹部。',fx:[['spirit','cl_train']]},

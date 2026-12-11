@@ -144,7 +144,7 @@ const EL_LIB=CND.any(CND.warGood(),CND.all(L_YEAR(1942),EL_USAOK,{f:()=>atWar('U
 // 海岸防衛:離倫敦最近的 5 個本國沿海省份
 function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];for(let i=0;i<NL;i++)if(P[i].tag==='ENG'&&S.prov[i].c===N.tag&&P[i].s.length&&km(i,L)<400)ps.push(i);return ps.sort((a,b)=>km(a,L)-km(b,L)).slice(0,5)}
 {const base=FOCUS2.ENG;FOCUS2.ENG=()=>base().concat(lateTree({y0:6,
-  entry:{id:'el_finest',n:'最光輝的時刻',branch:'pol',tier:'s',avail:CND.all(CND.focus('e_cabinet','戰時內閣'),CND.any(L_WAR('GER',365),L_FELL('FRA'))),d:'「如果大英帝國與聯邦能延續千年,人們仍會說:這是他們最光輝的時刻。」之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'el_finest',n:'最光輝的時刻',branch:'pol',tier:'s',avail:CND.any(CND.all(CND.focus('e_cabinet','戰時內閣'),CND.any(L_WAR('GER',365),L_FELL('FRA'))),L_YEAR(1942)),d:'「如果大英帝國與聯邦能延續千年,人們仍會說:這是他們最光輝的時刻。」之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'el_soe',n:'特別行動處',branch:'dip',tier:'m',d:'「讓歐洲燃燒起來。」',fx:[['spirit','el_soe']]},
     {id:'el_ration',n:'戰時配給',branch:'pol',tier:'s',avail:CND.ws(.5),d:'全面實施配給制度。',fx:[['spirit','el_ration'],['stab',.05],['ws',-.05]]},

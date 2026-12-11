@@ -246,7 +246,7 @@ function jlPeace(N){log('終戰工作:日本政府向美國、英國提出停戰
   lateArmistice(N,{to:['USA','ENG'],title:'日本的停戰提議',why:'日本政府提議停戰:日軍撤出東南亞的佔領區(原主國還在就歸還,否則復國),雙方停止作戰。日本與中國、蘇聯的戰爭會繼續。',inReg:jlSEA,keep:['CHI','SOV']})}
 LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.includes('jl_oil'))lateCtrlSpirit(N,'jl_oil',JL_OILC,'油田失守')});
 {const base=FOCUS2.JAP;FOCUS2.JAP=()=>base().concat(lateTree({y0:6,
-  entry:{id:'jl_war',n:'大東亞戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('CHI',1095),CND.atWarWith('USA'),CND.atWarWith('ENG')),d:'把中日戰爭與對英美的戰爭合稱「大東亞戰爭」。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'jl_war',n:'大東亞戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('CHI',1095),CND.atWarWith('USA'),CND.atWarWith('ENG'),L_YEAR(1942)),d:'把中日戰爭與對英美的戰爭合稱「大東亞戰爭」。之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'jl_escort',n:'海上護衛總司令部',branch:'mil',line:'navy',tier:'m',avail:CND.any(CND.atWarWith('USA'),CND.atWarWith('ENG')),d:'成立海上護衛總司令部。',fx:[['spirit','jl_escort']]},
     {id:'jl_gakuto',n:'學徒出陣',branch:'pol',tier:'m',avail:CND.warMajor(365),d:'大學生停止緩召入伍。',fx:[['spirit','jl_gakuto']]},

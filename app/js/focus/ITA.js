@@ -177,7 +177,7 @@ function ilAfter(N){if(N._ilAsk)return;N._ilAsk=1;
 function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨索里尼被罷黜,巴多格里奧政府向英國、美國提出停戰。','big');
   lateArmistice(N,{to:['ENG','USA'],title:'義大利的停戰提議',why:'義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),雙方停止作戰。之後義大利自己選擇中立或加入同盟國。',inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 {const base=FOCUS2.ITA;FOCUS2.ITA=()=>base().concat(lateTree({y0:6,
-  entry:{id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('ENG',180),L_WAR('FRA',180)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('ENG',180),L_WAR('FRA',180),L_YEAR(1942)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'il_convoy',n:'利比亞船團護航',branch:'mil',line:'navy',tier:'m',d:'加強往利比亞的運輸船團護航。',fx:[['spirit','il_convoy']]},
     {id:'il_comando',n:'最高統帥部',branch:'mil',tier:'m',d:'成立最高統帥部統一指揮三軍。',fx:[['spirit','il_comando']]},
