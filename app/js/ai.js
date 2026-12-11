@@ -457,18 +457,13 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
       near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t,tag);if(!rt||rt.length>lim)continue;
       if(!invOff){if(convoyOld()){if(rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue}
         else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||val>blocked.val)blocked={z:bz,val};continue}}}
-      /* 只挑這次打得下來的目標:最強的 8 個師(半數戰力)要超過守軍 1.1 倍;打不下來的當作「兵力不足」,繼續往那裡集結(所有國家相同) */
-      if(S.exp&&window.CAPT!=='oldpick'&&ds>0){const pw=near.map(x=>unitPow(x[0],t,true)).sort((a,b)=>b-a).slice(0,8).reduce((a,b)=>a+b*.5,0);if(pw<=ds*1.1){if((!needNear||val>needNear.val)&&portNear(t,dz))needNear={t,val,dz};continue}}
       if(!best||val>best.val)best={t,ds,val,us:near.map(x=>x[0]),from:near[0][0].p,rt,x}}}
-  /* 主要目標:還沒能登陸的目標中價值最高的一個;集結部隊與主力艦隊都對準它,不會艦隊在太平洋、部隊在大西洋 */
-  const main=(S.exp&&window.CAPT!=='oldpick')?((needSea&&(!needNear||needSea.val>needNear.val))?needSea:needNear):null;
-  if(main&&!main.dz)main.dz=seaDistTo(main.t,tag);
   if(window.INVDBG)INVDBG(tag,{best:best&&{t:best.t,ds:Math.round(best.ds),n:best.us.length},needSea:needSea&&needSea.t,needNear:needNear&&needNear.t,blocked:blocked&&blocked.z});
   if(best){const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
     for(const u of cand){if(go.length>=8)break;go.push(u);ap+=unitPow(u,best.t,true)*.5}
     if(ap>best.ds*1.1||best.ds===0){for(const u of go){u._stg=0;orderSea(u,best.t)}const x=best.x;if(go.some(u=>u.sea)&&(x===S.player||allied(S.player,x))){log(`偵察報告:${nm(tag)}的部隊正從${pname(best.from)}一帶出發,準備登陸${pname(best.t)}!預定航線:${best.rt.map(z=>SEA(z).name).join(' → ')}。在航線上部署比護航更強的艦隊可以攔截(潛艇算一半)。`,'warn');if(x===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('inv',`偵察報告:${nm(tag)}準備登陸${pname(best.t)}(${nm(x)})`,false,best.t)}return}}
   // 前進集結:最想打的目標附近沒有足夠部隊時,把閒置的師運到離目標最近的友方港口(所有國家同一規則)
-  const stg=main||needNear;if(stg&&!invOff&&(N._stgT||0)<=S.day){const dz=stg.dz;let sp=-1,sd=99;
+  if(needNear&&!invOff&&(N._stgT||0)<=S.day){const dz=needNear.dz;let sp=-1,sd=99;
     for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!P[i].s.length||hostileAdj(tag,i)||!(S.sup[tag]&&S.sup[tag][i]))continue;let d=99;for(const a of P[i].s){const v=dz.get(a);if(v!=null&&v<d)d=v}
       if(d+1>lim-1)continue;if(d<sd||(d===sd&&PV[i]>PV[sp])){sd=d;sp=i}}
     if(sp>=0){let n=0;const far=src.filter(u=>u.p!==sp&&!(u._stg>S.day)).sort((a,b)=>km(a.p,sp)-km(b.p,sp));
@@ -479,7 +474,7 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
   const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)return;
   const fx=navStalled(N)?1.15:1.3;/* 戰線僵局時願意打勢均力敵一點的海戰 */
   if(blocked&&!convoyOld()&&f.z!==blocked.z&&navStr(f)>seaEnemyAt(tag,blocked.z)*fx){orderFleet(f,blocked.z);f._inv=S.day+90;N._invT=S.day+12;return}
-  const tg=main||needSea||needNear;if(!tg)return;const z=P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
+  const tg=needSea||needNear;if(!tg)return;const z=P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
   if(f.z!==z&&navStr(f)>en*fx){orderFleet(f,z);f._inv=S.day+90;N._invT=S.day+12}}
 function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
   const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;
