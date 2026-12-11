@@ -1149,7 +1149,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'fmerge':{const f=UI.fleet;if(!f)break;for(const g of S.fleets.filter(g=>g!==f&&g.tag===f.tag&&g.z===f.z&&!g.path.length)){for(const s of SHIP_KEYS){f.ships[s]+=g.ships[s];f.dmg[s]+=g.dmg[s]}g.ships={dd:0,cl:0,bb:0,cv:0,ss:0}}S.fleets=S.fleets.filter(g=>SHIP_KEYS.some(s=>g.ships[s]));renderSel();UI.dirty=true;break}
     case'dipsel':UI.dipSel=k;UI.tab='dip';if(b.closest('#dipres')){UI.dipQ='';const p=N_(k).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}break;
     case'dipgo':UI.dipSel=k;UI.tab='dip';break;
-    case'justify':{const t=UI.dipSel;const T=N_(t);const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
+    case'justify':{const t=UI.dipSel;const T=N_(t);if(T.over===S.player||N.over===t){toast(T.over===S.player?'不能對自己的傀儡國製造戰爭藉口。':'傀儡國不能對宗主國製造戰爭藉口。','warn');break}const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
       if(N.ideo==='dem'&&S.wt<40&&!ally){toast('民主國家需要世界緊張度達到 40% 以上(或目標正與盟友交戰)才能製造戰爭藉口。','warn');break}
       if(N.just){toast('已經有一個正在進行的戰爭藉口。','warn');break}
       {const days=ally?7:(N.ideo==='dem'?60:30);askYes(`對${nm(t)}製造戰爭藉口?\n需要 ${days} 天,完成後才能宣戰\n世界緊張度立刻 +2%`,'開始','取消').then(ok=>{if(!ok)return;N.just={tgt:t,days};S.wt=Math.min(100,S.wt+2);toast(`開始對${nm(t)}製造戰爭藉口(${days} 天)。`,'');renderPane(true)})}break}
