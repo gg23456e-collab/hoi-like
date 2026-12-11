@@ -1358,10 +1358,19 @@ function showHelp(){showEvent(null,'操作說明','地圖:左鍵拖曳移動,滾
 function focusMissing(N,f){const F=N.focus;return f[5].filter(r=>Array.isArray(r)?!r.some(x=>F.done.includes(x)):!F.done.includes(r)).map(r=>(Array.isArray(r)?r:[r]).map(x=>(focusById(N.tag,x)||[0,x])[1]).join(' 或 ')).join('、')}
 function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S.player);const F=N.focus=N.focus||{cur:null,prog:0,done:[]};
   // 欄位可以是半格(例如 0.5,放在兩欄中間):有半格時每欄拆成兩小格
-  const sc=L.some(f=>f[3]%1)?2:1,cols=(Math.max(...L.map(f=>f[3]))+1)*sc,rows=Math.max(...L.map(f=>f[4]))+1;
-  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead('focus')}<button data-close="1">關閉</button></div><div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天(中後期國策 50、100、150 天) · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
+  // 「前期/中後期」分頁:中後期國策(late)放另一頁,各自記住捲動位置與縮放;入口完成後預設打開中後期
+  const LL=L.filter(f=>focusOpt(f).late),LE=L.filter(f=>!focusOpt(f).late);
+  const ent=LL.find(f=>!focusOpt(f).route),entDone=!!ent&&F.done.includes(ent[0]);
+  if(!LL.length)UI.ftab=null;else if(UI.ftab==null||UI.ftabTag!==S.player){UI.ftab=entDone||(F.cur&&LL.some(f=>f[0]===F.cur))?'late':'early';UI.ftabTag=S.player}
+  const isL=UI.ftab==='late',Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
+  const x0=Math.floor(Math.min(...Lv.map(f=>f[3]))),y0=Math.min(...Lv.map(f=>f[4]));
+  let tabs='';if(LL.length){const heads=[...new Set(LL.map(f=>focusOpt(f).route).filter(r=>r&&r!=='共通'))].map(r=>LL.find(f=>focusOpt(f).route===r));
+    const open=heads.filter(f=>F.done.includes(f[0])||(()=>{const o=focusOpt(f);return !o.cond||o.cond()})()).length;
+    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${entDone?`(${open}/${heads.length} 條路線已開放)`:'(入口國策未完成)'}</button></div>`}
+  const sc=Lv.some(f=>f[3]%1)?2:1,cols=(Math.max(...Lv.map(f=>f[3]))-x0+1)*sc,rows=Math.max(...Lv.map(f=>f[4]))-y0+1;
+  let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead(tzk)}<button data-close="1">關閉</button></div>${tabs}<div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天(中後期國策 50、100、150 天) · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;
-  for(const f of L){const st=F.done.includes(f[0])?'done':F.cur===f[0]?'doing':focusAvail(N,f)&&!F.cur?'':'lock';
+  for(const f of Lv){const st=F.done.includes(f[0])?'done':F.cur===f[0]?'doing':focusAvail(N,f)&&!F.cur?'':'lock';
     const o=focusOpt(f),fd=focusDays(f,N);const lost=st==='done'||st==='doing'?[]:focusLockOut(N,L,f);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}${lost.length?`(選了這項,連同後續共 ${lost.length} 項國策將無法選擇)`:''}</span>`:'';
     const pre=f[5].some(Array.isArray)?`<br><span class="mut">前置:${f[5].map(r=>Array.isArray(r)?r.map(x=>(focusById(S.player,x)||[0,x])[1]).join(' 或 '):(focusById(S.player,r)||[0,r])[1]).join('、')}</span>`:'';
     const cnd=(o.ct?`<br><span style="color:${o.cond&&!o.cond()?'#e8a07a':'#a7d38c'}">條件:${esc(o.ct)}</span>`:'')+(o.bt?`<br><span style="color:#9fc3e0">已達成即略過:${esc(o.bt)}</span>`:'');
@@ -1372,14 +1381,16 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
     const tier=o.tier?`<div style="margin-bottom:3px"><span class="tag"${p2d.tip?` title="${esc(p2d.tip)}"`:''}>${BRANCH_N[o.branch]?BRANCH_N[o.branch]+' · ':''}${TIER_N[o.tier]} ${p2d.tag||fd+' 天'}</span>${o.alt?' <span class="tag">非歷史</span>':''}${o.route?` <span class="tag" style="background:#3a3326">${esc(o.route==='共通'?'中後期共通':'路線:'+o.route)}</span>`:''}</div>`:'';
     const sv=F.saved&&F.saved[f[0]]?`(已有進度 ${Math.floor(F.saved[f[0]])} 天)`:'';
     const why=st==='done'?'已完成':st==='doing'?`進行中 ${Math.floor(F.prog)}/${fd} 天 · 再點一次可取消`:focusAvail(N,f)?(F.cur?'等待目前國策完成'+sv:`點擊開始 · ${fd} 天`+sv):(o.cond&&!o.cond()&&f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r))?'條件未達成':f[6].some(x=>F.done.includes(x)||F.cur===x)?'已選了互斥的國策':'需要前置:'+focusMissing(N,f));
-    h+=`<button class="tech ${st}${o.alt?' alt':''}${o.branch?' br-'+o.branch:''}" data-f="${f[0]}" id="f_${f[0]}" title="${esc(o.flavor||'')}" style="grid-row:${f[4]+1};grid-column:${f[3]*sc+1} / span ${sc}">${tier}${o.alt&&!o.tier?'<span class="tag" style="float:right">非歷史</span>':''}<b>${esc(f[1])}</b>${o.flavor?`<span class="mut" style="display:block;font-style:italic">${esc(o.flavor)}</span>`:''}${esc(f[2])}${ex}${pre}${cnd}${pcH}${p2d.html}<br><span class="mut">${why}</span></button>`}
-  const sc0=m.querySelector('.tscroll');const keep=sc0&&m.querySelector('#fg')?[sc0.scrollLeft,sc0.scrollTop]:null;
-  h+='</div></div></div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;treeZoomInit(m,'focus',$('fg'));
+    h+=`<button class="tech ${st}${o.alt?' alt':''}${o.branch?' br-'+o.branch:''}" data-f="${f[0]}" id="f_${f[0]}" title="${esc(o.flavor||'')}" style="grid-row:${f[4]-y0+1};grid-column:${(f[3]-x0)*sc+1} / span ${sc}">${tier}${o.alt&&!o.tier?'<span class="tag" style="float:right">非歷史</span>':''}<b>${esc(f[1])}</b>${o.flavor?`<span class="mut" style="display:block;font-style:italic">${esc(o.flavor)}</span>`:''}${esc(f[2])}${ex}${pre}${cnd}${pcH}${p2d.html}<br><span class="mut">${why}</span></button>`}
+  const sc0=m.querySelector('.tscroll');UI.fscr=UI.fscr||{};if(sc0&&m.querySelector('#fg')&&UI.ftabShown)UI.fscr[UI.ftabShown]=[sc0.scrollLeft,sc0.scrollTop];const keep=UI.fscr[tzk]&&m.querySelector('#fg')?UI.fscr[tzk]:null;
+  h+='</div></div></div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;treeZoomInit(m,tzk,$('fg'));UI.ftabShown=tzk;
   if(keep){const s2=m.querySelector('.tscroll');s2.scrollLeft=keep[0];s2.scrollTop=keep[1]}
+  else if(isL&&ent&&$('f_'+ent[0])){/* 第一次打開中後期:把入口國策捲到畫面中間 */const s2=m.querySelector('.tscroll'),e=$('f_'+ent[0]),a=e.getBoundingClientRect(),r=s2.getBoundingClientRect();s2.scrollLeft+=a.left+a.width/2-(r.left+r.width/2)}
   requestAnimationFrame(()=>{const g=$('fg'),sv=$('fsvg');if(!g)return;const z=tzGet('focus');const g0=g.getBoundingClientRect();const R=el=>{const r=el.getBoundingClientRect();return{left:(r.left-g0.left)/z,right:(r.right-g0.left)/z,top:(r.top-g0.top)/z,bottom:(r.bottom-g0.top)/z,width:r.width/z,height:r.height/z}};const gr={left:0,top:0};sv.setAttribute('width',g.scrollWidth);sv.setAttribute('height',g.scrollHeight);let p='';
-    for(const f of L)for(const r of f[5].flat()){const a=R($('f_'+r)),b=R($('f_'+f[0]));const x0=a.left+a.width/2-gr.left,y0=a.bottom-gr.top,x1=b.left+b.width/2-gr.left,y1=b.top-gr.top,ym=y1-12;p+=`<path data-a="${r}" data-b="${f[0]}" d="M${x0},${y0} V${ym} H${x1} V${y1}" stroke="#6b7560" stroke-width="2" fill="none"/>`}sv.innerHTML=p});
+    for(const f of Lv)for(const r of f[5].flat()){if(!$('f_'+r))continue;const a=R($('f_'+r)),b=R($('f_'+f[0]));const x0=a.left+a.width/2-gr.left,y0=a.bottom-gr.top,x1=b.left+b.width/2-gr.left,y1=b.top-gr.top,ym=y1-12;p+=`<path data-a="${r}" data-b="${f[0]}" d="M${x0},${y0} V${ym} H${x1} V${y1}" stroke="#6b7560" stroke-width="2" fill="none"/>`}sv.innerHTML=p});
   treeHover(m,'f',id=>{const f=focusById(S.player,id);return f?f[5].flat():[]});
   m.onclick=e=>{if(e.target.closest('[data-close]')){closeTree(m);return}
+    const tb=e.target.closest('[data-ftab]');if(tb){if(tb.dataset.ftab!==UI.ftab){UI.ftab=tb.dataset.ftab;showFocus()}return}
     if(treeDragged())return;const b=e.target.closest('[data-f]');if(!b)return;
     if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);askYes(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`).then(ok=>{if(ok){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus();renderPane(true)}});return}
     if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}
