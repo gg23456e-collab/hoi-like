@@ -941,14 +941,14 @@ function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:
   const kinds=Object.keys(EQ).filter(k=>aidFree(N,k)>0||k===A.e);
   const opt=(k,sel)=>`<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}</option>`;
   const free=aidFree(N,A.e);
-  h+=`<div class="row"><span class="grow"><b>送裝備</b><div class="small mut">可送 ${free}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · 部隊缺額 ${Math.round(eqNeed(N).d[A.e]||0)}</div></span>
-    <select data-aidv="e">${kinds.map(k=>opt(k,A.e)).join('')}</select><input type="number" min="0" data-aidv="n" value="${esc(String(A.n))}" style="width:70px">
+  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>送裝備</b><div class="small mut">可送 ${free}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · 部隊缺額 ${Math.round(eqNeed(N).d[A.e]||0)}</div></span>
+    <select data-aidv="e">${kinds.map(k=>opt(k,A.e)).join('')}</select><input type="number" min="0" data-aidv="n" value="${esc(String(A.n))}" style="width:56px">
     ${[.1,.25,.5].map(x=>`<button class="sm" data-act="aidpct" data-k="${x}">${x*100}%</button>`).join('')}<button class="sm pri" data-act="aideq"${dis}>送出</button></div>`;
   const room=aidFacRoom(N);
-  h+=`<div class="row"><span class="grow"><b>借軍工廠</b><div class="small mut">可借 ${room} 座(上限是自己軍工廠的 25%,別人借來的不能轉借);1 座借出,自己就少 1 座,到期自動收回</div></span>
+  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>借軍工廠</b><div class="small mut">可借 ${room} 座(上限是自己軍工廠的 25%,別人借來的不能轉借);1 座借出,自己就少 1 座,到期自動收回</div></span>
     <input type="number" min="1" max="${room}" data-aidv="f" value="${esc(String(A.f))}" style="width:55px">座 <select data-aidv="m"><option value="3"${+A.m===3?' selected':''}>3 個月</option><option value="6"${+A.m===6?' selected':''}>6 個月</option></select><button class="sm pri" data-act="aidfac"${dis||(room<=0?' disabled':'')}>借出</button></div>`;
   if(T.ai){const cd=S.aidCd&&S.aidCd[N.tag+'>'+T.tag];const left=cd!=null?AID_CD-(S.day-cd):0;
-    h+=`<div class="row"><span class="grow"><b>請求援助</b><div class="small mut">${left>0?`還要 ${left} 天才能再請求`:`對同一個國家 ${AID_CD} 天只能請求一次;被拒絕會告訴你原因`}</div></span>
+    h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>請求援助</b><div class="small mut">${left>0?`還要 ${left} 天才能再請求`:`對同一個國家 ${AID_CD} 天只能請求一次;被拒絕會告訴你原因`}</div></span>
     <select data-aidv="rk">${Object.keys(EQ).map(k=>opt(k,A.rk)).join('')}<option value="fac"${A.rk==='fac'?' selected':''}>軍工廠(3 個月)</option></select><input type="number" min="1" data-aidv="rn" value="${esc(String(A.rn))}" style="width:70px"><button class="sm" data-act="aidreq"${left>0?' disabled':''}>請求</button></div>`}
   const L=aidS().filter(a=>(a.f===N.tag&&a.t===T.tag)||(a.f===T.tag&&a.t===N.tag));
   for(const a of L){const out=a.f===N.tag;const txt=a.k==='eq'?`${out?'送往':'來自'}${esc(nm(out?a.t:a.f))}:${EQ[a.e].n} ${a.n},約 ${Math.max(0,a.arr-S.day)} 天後送達`:
