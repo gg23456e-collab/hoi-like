@@ -1502,17 +1502,22 @@ function tzHead(k){return `<span class="small" style="color:#e8a07a;font-weight:
 function treeZoomInit(m,k,g){const sc=m.querySelector('.tscroll');if(!sc||!g)return;const sz=document.createElement('div');sz.className='tzoom';g.parentNode.insertBefore(sz,g);sz.appendChild(g);
   g.style.margin='0';g.style.width='max-content';g.style.transformOrigin='0 0';sz.style.margin='0 auto';
   const apply=()=>{const z=tzGet(k);g.style.transform=`scale(${z})`;sz.style.width=g.offsetWidth*z+'px';sz.style.height=g.offsetHeight*z+'px';const lab=m.querySelector('[data-zlab]');if(lab)lab.textContent=Math.round(z*100)+'%'};
-  apply();
+  // 科技樹的分類欄與年份列:原本用 CSS sticky,但整棵樹有 scale,sticky 的位移不會跟著縮放而亂跑;改成捲動時依縮放比例自己算
+  const stk=[...g.querySelectorAll('.tline,.tyear')];for(const el of stk)el.style.position='relative';
+  const pin=()=>{if(!stk.length)return;const z=tzGet(k),r=sc.getBoundingClientRect(),a=sz.getBoundingClientRect();const dx=Math.max(0,(r.left-a.left)/z),dy=Math.max(0,(r.top-a.top)/z);
+    for(const el of stk){if(el.classList.contains('tline'))el.style.left=dx+'px';else el.style.top=dy+'px'}};
+  const apply0=apply;const applyP=()=>{apply0();pin()};
+  applyP();sc.addEventListener('scroll',pin,{passive:true});
   const zoomBy=(f,cx,cy)=>{const z0=tzGet(k),z1=clamp(z0*f,.4,2.2);if(Math.abs(z1-z0)<1e-3)return;const r=sc.getBoundingClientRect();if(cx==null){cx=r.width/2;cy=r.height/2}
     // 讓游標下的那一點縮放後仍在游標下(樹比視窗窄時會置中,所以用實際位置計算)
-    const a=sz.getBoundingClientRect(),ux=(cx-(a.left-r.left))/z0,uy=(cy-(a.top-r.top))/z0;UI.tz[k]=z1;apply();
+    const a=sz.getBoundingClientRect(),ux=(cx-(a.left-r.left))/z0,uy=(cy-(a.top-r.top))/z0;UI.tz[k]=z1;applyP();
     const b=sz.getBoundingClientRect();sc.scrollLeft+=(b.left-r.left)-(cx-ux*z1);sc.scrollTop+=(b.top-r.top)-(cy-uy*z1)};
   sc.onwheel=e=>{e.preventDefault();const r=sc.getBoundingClientRect();zoomBy(e.deltaY<0?1.12:1/1.12,e.clientX-r.left,e.clientY-r.top)};
   sc.onpointerdown=e=>{if(e.button!==0)return;const s={x:e.clientX,y:e.clientY,l:sc.scrollLeft,t:sc.scrollTop,mv:false};
     const mv=ev=>{const dx=ev.clientX-s.x,dy=ev.clientY-s.y;if(!s.mv&&Math.hypot(dx,dy)>6){s.mv=true;sc.style.cursor='grabbing'}if(s.mv){sc.scrollLeft=s.l-dx;sc.scrollTop=s.t-dy}};
     const up=()=>{window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);sc.style.cursor='';if(s.mv)UI.treeDrag=performance.now()};
     window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up)};
-  m.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=e=>{e.stopPropagation();const v=+b.dataset.zoom;if(!v){UI.tz[k]=TZ_DEF;apply()}else zoomBy(v)});
+  m.querySelectorAll('[data-zoom]').forEach(b=>b.onclick=e=>{e.stopPropagation();const v=+b.dataset.zoom;if(!v){UI.tz[k]=TZ_DEF;applyP()}else zoomBy(v)});
   const st=m.querySelector('[data-stay]');if(st)st.onchange=e=>{e.stopPropagation();UI.stayPaused=st.checked;try{localStorage.setItem('wf-stay',st.checked?'1':'')}catch(_){}}}
 // 拖曳後放開時不要觸發點擊
 function treeDragged(){return performance.now()-(UI.treeDrag||0)<250}
