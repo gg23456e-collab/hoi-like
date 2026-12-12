@@ -138,7 +138,7 @@ function mods(N){if(N._m&&N._mv===N.done.length)return N._m;N._m=null;const h=id
     res:1+.1*h('res1'),slots:Math.min(6,N.slots+h('res2')+h('res3')),air:1+.25*h('ftr2')+.4*h('ftr3')+.1*h('radar')+.1*(h('gci')+h('nf1')+h('ad1'))+.15*(h('ftr2b')+h('ad2')),bomb:1+.3*h('bmb2')+.4*h('bmb3')+.4*h('jetb')+.2*h('sb1')+.25*h('sb2'),cas:1+.3*h('cas2')+.3*h('cas3')+.2*h('cs1')+.25*h('cs2'),navb:1+.3*h('navb2')+.3*h('navb3')+.1*h('cv2')+.2*h('cvd1')+.25*h('cvd2'),nav:1+.2*h('nav2')+.15*h('radar')+.1*(h('bb2')+h('dd2')+h('cv2')+h('cv3')+h('fd1')+h('fd2')),sub:1+.4*h('ss2')+.3*h('ss3')+.2*h('trd1')+.25*h('trd2')};
   /* 新版科技樹(techx.js):同一批 key,換成新科技的數字 */
   if(gx)Object.assign(m,{infAD:1+.05*(h('sup1')+h('sup2')),armAD:1,
-    allAtk:1+.08*h('art4')+.05*(h('mob1')+h('mob2')+h('staff')+h('radio')+h('fp3')+h('fp6')+h('ms1')+h('ms6'))+.1*(h('mob3')+h('fp5')+h('ms5')),
+    allAtk:1+.08*h('art4')+.05*(h('mob2')+h('staff')+h('radio')+h('fp3')+h('fp6')+h('ms1')+h('ms6'))+.1*(h('mob3')+h('fp5')+h('ms5')),
     allDef:1+.1*(h('dfn1')+h('mob4')+h('fp6')+h('ms6'))+.15*(h('flexd')+h('fp2')+h('fp4')+h('ms4')),
     armAtk:1+.15*(h('mob1')+h('mob2')+h('mob4')),org:1+.1*(h('staff')+h('mob2')+h('fp3')),res:1+.1*(h('res1')+h('sci'))+(N.resB||0),/* 國策:研究速度 */
     air:1+.25*h('ftr2')+.15*h('ftr2b')+.4*h('ftr3')+.1*(h('nf1')+h('ad1')+h('airad'))+.15*h('ad2'),
