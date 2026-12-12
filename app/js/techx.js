@@ -159,7 +159,9 @@ const START_TECH_X={_all:['inf1','dd1','ss1'],_major:['art1','ftr1','bmb1','ind1
 function docOf(N){for(const id of N.done){const t=TECH[id];if(t&&t.g)return t.g}for(const r of N.res||[]){const t=TECH[r.id];if(t&&t.g)return t.g}return null}
 function docBlocked(N,id){const t=TECH[id];if(!t||!t.g)return false;const g=docOf(N);return !!g&&g!==t.g}
 // 電腦的學說路線
-function aiDoc(N){const g=docOf(N);if(g)return g;if(AI_DOC[N.tag])return AI_DOC[N.tag];return N.major&&has(N,'arm1')?'A':'B'}
+// 正在被入侵:交戰國佔領本國省份(所有國家同一條規則)
+function docInvaded(N){if(!N.war.length)return false;for(let i=0;i<NL;i++)if(P[i].tag===N.tag&&S.prov[i].c!==N.tag&&atWar(N.tag,S.prov[i].c))return true;return false}
+function aiDoc(N){const g=docOf(N);if(g)return g;if(!(typeof window!=='undefined'&&window.T_OFF&&T_OFF.dinv)&&docInvaded(N))return 'B';/* 被入侵的國家走火力優勢(防禦) */if(AI_DOC[N.tag])return AI_DOC[N.tag];return N.major&&has(N,'arm1')?'A':'B'}
 // 國策給的學說:不是本國路線時,換成本國路線的同一層(還沒選路線的,照電腦傾向決定)
 function docMapGrant(N,id){const t=TECH[id];if(!t||!t.g)return id;const g=docOf(N)||aiDoc(N);if(g===t.g)return id;const i=DOC_X[t.g].indexOf(id);return DOC_X[g][i]||id}
 // 切換科技樹(開新局、讀檔時呼叫):TECHS/TECH/TECH_LINES 的內容換成新版或舊版
