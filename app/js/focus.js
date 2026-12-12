@@ -5,7 +5,7 @@ const FX={
   build(N,k,n){const own=[];S.prov.forEach((q,i)=>{if(q.c===N.tag&&q.o===N.tag&&!hostileAdj(N.tag,i))own.push(i)});own.sort((a,b)=>PV[b]-PV[a]);
     let left=n;for(let r=0;r<4&&left>0;r++)for(const i of own){if(left<=0)break;const q=S.prov[i];if(k==='dock'&&!P[i].s.length)continue;if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++;left--}refreshAll()},
   pp(N,v){N.pp=Math.min(999,(N.pp||0)+v)},ws(N,v){N.ws=clamp((N.ws||0)+v,0,1)},stab(N,v){N.stab=clamp((N.stab||0)+v,0,1)},
-  mp(N,v){N.mp+=v},tech(N,id){const T=TECH[id];const LN=(TECH_LINES.find(x=>x[0]===T.l)||[0,''])[1];
+  mp(N,v){N.mp+=v},tech(N,id){if(S.exp&&typeof docMapGrant==='function')id=docMapGrant(N,id);/* 學說:換成本國路線的同一層 */const T=TECH[id];if(!T)return;const LN=(TECH_LINES.find(x=>x[0]===T.l)||[0,''])[1];
     // 已經研究完成:改為下一項同類研究時間減半;正在研究:直接完成,已投入的進度轉成下一項同類研究時間減半
     if(has(N,id)){FX.rb(N,T.l);if(N.tag===S.player)log(`「${T.n}」已經研究完成,改為下一項${LN}研究時間減半。`,'good');return}
     const r=N.res.find(x=>x.id===id);N.done.push(id);N.res=N.res.filter(x=>x.id!==id);N._m=null;if(typeof TECH_DONE!=='undefined'&&TECH_DONE[id])TECH_DONE[id](N);

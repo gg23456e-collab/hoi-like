@@ -58,7 +58,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
       stock:{inf:d[9]>10?400:120,art:30,tank:d[10]?80:0,ftr:d[11],bmb:d[12],cas:AIR0[tag]?AIR0[tag][0]:0,nav:AIR0[tag]?AIR0[tag][1]:0,trp:0,mot:0},airAuto:true,wing:{},
       lines:[],ships:[],cons:[],train:[],res:[],done:[],war:[],guar:[],just:null,justDone:null,ai:tag!==player,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0}};
     let cap=MAP.caps[tag];if(cap==null||P[cap].tag!==tag)cap=owned[tag].sort((a,b)=>PV[b]-PV[a])[0];N.capital=cap;N.over=OVERLORD[tag]||null;
-    const st=new Set([...START_TECH._all,...(N.major?START_TECH._major:[]),...(START_TECH[tag]||[])]);N.done=[...st];
+    const STT=startTechSet();const st=new Set([...STT._all,...(N.major?STT._major:[]),...(STT[tag]||[])]);N.done=[...st];
     S.nations[tag]=N;
     // 工廠分配
     const pl=owned[tag];
@@ -111,7 +111,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
 }
 function makeNation(tag){if(S.nations[tag]){S.nations[tag].alive=true;return S.nations[tag]}const d=NATION_DEF[tag];
   const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0},airAuto:true,wing:{},
-    lines:[],ships:[],cons:[],train:[],res:[],done:[...START_TECH._all],war:[],guar:[],just:null,justDone:null,ai:true,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0},fac:null,over:null,capital:0,cMil:0};
+    lines:[],ships:[],cons:[],train:[],res:[],done:[...startTechSet()._all],war:[],guar:[],just:null,justDone:null,ai:true,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0},fac:null,over:null,capital:0,cMil:0};
   S.nations[tag]=N;return N}
 function addUnit(tag,type,p,str=1,org=1,tp){const u={id:S.nid++,tag,type,tp:tp||type,p,str,org,path:[],prog:0,att:null,entr:0,sea:null};S.units.push(u);return u}
 function addFleet(tag,z,ships,mis){const f={id:S.nid++,tag,z,ships:{...ships},dmg:{dd:0,cl:0,bb:0,cv:0,ss:0},path:[],prog:0,mis:mis||'patrol'};S.fleets.push(f);return f}
@@ -136,7 +136,18 @@ function mods(N){if(N._m&&N._mv===N.done.length)return N._m;N._m=null;const h=id
     allAtk:1+.08*((gx?0:h('art2')+h('art3'))+h('art4'))+.1*h('mob3')+.05*h('mob4'),allDef:1+.1*h('dfn1')+.1*h('dfn2')+.15*h('dfn3')+.1*h('dfn4'),armAtk:1+.1*h('mob1')+.15*h('mob2')+.15*h('mob4'),
     org:1+.1*h('mob2')+.1*h('dfn2'),prodCap:.5+.1*(h('ind1')+h('ind2')+h('ind3')+h('ind4')+h('ind5')),cons:1+.15*(h('con1')+h('con2')+h('con3')+h('con4')),
     res:1+.1*h('res1'),slots:Math.min(6,N.slots+h('res2')+h('res3')),air:1+.25*h('ftr2')+.4*h('ftr3')+.1*h('radar')+.1*(h('gci')+h('nf1')+h('ad1'))+.15*(h('ftr2b')+h('ad2')),bomb:1+.3*h('bmb2')+.4*h('bmb3')+.4*h('jetb')+.2*h('sb1')+.25*h('sb2'),cas:1+.3*h('cas2')+.3*h('cas3')+.2*h('cs1')+.25*h('cs2'),navb:1+.3*h('navb2')+.3*h('navb3')+.1*h('cv2')+.2*h('cvd1')+.25*h('cvd2'),nav:1+.2*h('nav2')+.15*h('radar')+.1*(h('bb2')+h('dd2')+h('cv2')+h('cv3')+h('fd1')+h('fd2')),sub:1+.4*h('ss2')+.3*h('ss3')+.2*h('trd1')+.25*h('trd2')};
+  /* 新版科技樹(techx.js):同一批 key,換成新科技的數字 */
+  if(gx)Object.assign(m,{infAD:1+.05*(h('sup1')+h('sup2')),armAD:1,
+    allAtk:1+.08*h('art4')+.05*(h('staff')+h('radio')+h('fp3')+h('fp6')+h('ms1')+h('ms6'))+.1*(h('mob3')+h('fp5')+h('ms5')),
+    allDef:1+.1*(h('dfn1')+h('flexd')+h('mob4')+h('fp6')+h('ms6'))+.15*(h('fp2')+h('fp4')+h('ms4')),
+    armAtk:1+.15*(h('mob1')+h('mob2')+h('mob4')),org:1+.1*(h('staff')+h('mob2')+h('fp3')),res:1+.1*(h('res1')+h('sci')),
+    air:1+.25*h('ftr2')+.15*h('ftr2b')+.4*h('ftr3')+.1*(h('nf1')+h('ad1')+h('airad'))+.15*h('ad2'),
+    navb:1+.3*(h('navb2')+h('navb3'))+.1*(h('cv2')+h('airad'))+.2*h('cvd1')+.25*h('cvd2'),
+    nav:1+.05*(h('dd2')+h('dd3')+h('cl2')+h('cl3')+h('ca1')+h('ca2')+h('bb3')+h('refit'))+.1*(h('bb2')+h('cv2')+h('cv3')+h('radar')+h('fd1')+h('fd2')),
+    infAtk:.1*h('ms2'),artDivAtk:.1*h('fp1'),reinf:.25*h('ms2')+.15*h('std'),reinfMp:.15*h('penic'),supFloor:h('depot')?.7:.6,noSupPen:h('rrep'),lnd2:h('lnd2')});
   peopleMods(N,m);if(typeof spiritMods==='function')spiritMods(N,m);
+  if(gx){const ad=(k,v)=>{if(v)m[k]=(m[k]||0)+v};ad('supStep',h('radio')+h('truck')+h('rail'));ad('mpm',.1*h('ms1')+.05*h('women'));ad('milOut',.03*h('women'));
+    ad('consumer',-.05*h('ration'));ad('bombRed',.15*h('civd'));ad('winter',.5*h('mtn1'));ad('atkOrgLoss',-.15*h('ms3'))}
   N._m=m;N._mv=N.done.length;return m}
 function techCost(N,id){const t=TECH[id];const y=dateOf(S.day).y;const ahead=Math.max(0,t.y-y);return Math.round(90*(1+.5*ahead)*(N.major?1:1.1)*(N.rboost&&N.rboost[t.l]||1))}
 const TECH_DONE={land1(N){S.prov.forEach((q,i)=>{if(q.o===N.tag&&P[i].tag===N.tag)q.sl++})}};
@@ -144,8 +155,8 @@ const TECH_DONE={land1(N){S.prov.forEach((q,i)=>{if(q.o===N.tag&&P[i].tag===N.ta
 const TECH_REQ_EXP={art1:['inf1'],bmb1:['ftr1'],cas1:['ftr1'],navb1:['bmb1'],para1:['bmb1'],bb1:['cl1'],ss1:['dd1'],cv1:['bb1','navb1'],bb2:['bb1','nav2'],
   lnd1:['dd1'],con1:['ind1'],res1:['ind1'],aa1:['art1']};
 const TECH_REQ0=Object.fromEntries(TECHS.map(t=>[t.id,t.r.slice()]));
-function applyTechReq(){for(const t of TECHS)t.r=(S&&S.exp&&TECH_REQ_EXP[t.id]||TECH_REQ0[t.id]).slice()}
-function techAvail(N,id){const t=TECH[id];return !has(N,id)&&t.r.every(r=>has(N,r))&&!N.res.some(r=>r.id===id)}
+function applyTechReq(){if(typeof useTechSet==='function'){useTechSet(!!(S&&S.exp));/* 讀舊存檔:研究中的科技不在這套科技樹就拿掉 */if(S&&S.nations)for(const N of Object.values(S.nations))if(N.res)N.res=N.res.filter(r=>TECH[r.id]);if(S&&S.exp)return}/* 新版規則用新科技樹(techx.js) */for(const t of TECHS)t.r=(S&&S.exp&&TECH_REQ_EXP[t.id]||TECH_REQ0[t.id]).slice()}
+function techAvail(N,id){const t=TECH[id];return !!t&&!has(N,id)&&t.r.every(r=>has(N,r))&&!N.res.some(r=>r.id===id)&&!(t.g&&docBlocked(N,id))/* 陸軍學說三選一 */}
 
 // ---------- 工業 ----------
 function refreshAll(){
@@ -357,8 +368,8 @@ function armMass(pa){if(!S.exp)return;const by={};for(const x of pa)if(x[0].type
 // 裝甲師移動:巡航戰車(armMove)、B1 重戰車(負值)、第三軍團(本國以外的領土 armAbroad)
 function armMoveMult(u,nx){if(!S.exp||u.type!=='arm')return 1;const m=mods(N_(u.tag));let r=1+(m.armMove||0);if(m.armAbroad&&P[nx].tag!==u.tag)r+=m.armAbroad;return Math.max(.3,r)}
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org)*(t.gw?genMult(u,t,attack):1);/* 裝備代數 */
-  if(u.type==='inf')v*=m.infAD;else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
-  v*=attack?m.allAtk:m.allDef;
+  if(u.type==='inf')v*=m.infAD*(attack&&m.infAtk?1+m.infAtk:1);else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
+  v*=attack?m.allAtk:m.allDef;if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk;/* 火力計畫 */
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
   if(!inSupply(u)){const ns=p2NoSup(u);v*=!attack&&S.exp&&m.nosupDef?1-(1-ns)*(1-m.nosupDef):ns/* 衡陽保衛戰 */}else v*=supMult(u);
   if(!attack&&S.exp){if(m.hillDefHome&&P[E].tag===u.tag&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.hillDefHome;/* 古斯塔夫防線 */if(m.cityDef&&PV[E]>=3)v*=1+m.cityDef;/* 城市防禦戰術 */}
@@ -408,8 +419,8 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     // 冬季非戰鬥損耗:在本土以外作戰(敵國領土或前線)的部隊,不熟悉嚴寒、缺冬裝、補給線長;缺補給加倍
     if(!u.sea&&P[u.p]&&P[u.p].tag!==u.tag&&weather(u.p)==='winter'&&(atWar(u.tag,P[u.p].tag)||hostileAdj(u.tag,u.p)))u.str=Math.max(.1,u.str-WINTER_ATT*(inSupply(u)?1:2)*Math.max(0,1-(mods(N_(u.tag)).winter||0)));/* 「嚴冬懲罰減輕」也減少冬季損耗 */
     // 補充
-    if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u);const need=Math.min(.03,1-u.str);
-      if(N.mp>=tp.mp*need&&canPay(N,tp,need)){N.mp-=tp.mp*need;const gs=pay(N,tp,need,'re');for(const k in gs)genMix(u,k,u.str*tp.eq[k],need*tp.eq[k],gs[k]);u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+tp.mp*need/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
+    if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u),rm=mods(N);const need=Math.min(.03*(1+(rm.reinf||0)),1-u.str),mpc=tp.mp*need*(1-(rm.reinfMp||0));/* 人海戰術、標準化零件、盤尼西林 */
+      if(N.mp>=mpc&&canPay(N,tp,need)){N.mp-=mpc;const gs=pay(N,tp,need,'re');for(const k in gs)genMix(u,k,u.str*tp.eq[k],need*tp.eq[k],gs[k]);u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+mpc/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
   if(S.day%5===0)resTick();
   if(S.exp){genSwapTick();if(S.day%10===0)for(const N of NS)genSync(N)}/* 裝備代數:換裝;庫存各代合計對齊 */
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
@@ -712,7 +723,7 @@ function flushAnnih(){if(!S.annQ)return;for(const q of Object.values(S.annQ)){co
     if(q.mine)log(tot===1?`一個${det}在${pname(q.p)}被包圍殲滅!`:`${tot} 個師在${pname(q.p)}被包圍殲滅!(${det})`,'bad');
     else log(tot===1?`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
 // 登陸的攻守戰力(抵達時結算和下令時預估共用):登陸戰力要超過守軍防禦的 0.8 倍才能成功
-function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?.75:.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false)*(S.exp?1+(mods(N_(d.tag)).invDef||0):1);/* 絕對國防圈:防守登陸 */return{ap,dp,nD:D.length}}
+function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.9:.75):.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false)*(S.exp?1+(mods(N_(d.tag)).invDef||0):1);/* 絕對國防圈:防守登陸 */return{ap,dp,nD:D.length}}
 function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once.has(k))return;once.add(k);log(t,c)};for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
   const cf=Math.max(0,1+(mods(N_(u.tag)).convoy||0));
   if(convoyOld()){if(u.sea.danger){u.str*=1-.25*cf;if(u.tag===S.player)lg('hit'+u.sea.dst,'運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}arr.push(u);continue}
@@ -732,7 +743,7 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
       const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
       else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`登陸${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
-    else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?.15:.3)*po2}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good')}}}
+    else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.08:.15):.3)*po2}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good')}}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
 // 測試版:佔領的城市要逐步修復才成為補給中心(見 hubStart);有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
 const SUP_HUB_DAYS=90;/* 舊規則,保留給 CAPT='oldhub' 對照 */
@@ -778,11 +789,11 @@ function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof o
   const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?d[i]+1:0;
   S.sup[tag]=s;S.supPen[tag]=pen}}
 // 測試版:補給距離的戰力修正。離補給中心 3 格內不受影響,之後每格 −6%,最低 ×0.6(斷補給另外計算);補給路線經過抵抗 ≥60% 的佔領省份,每省多算 1 格(S.supPen)
-function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const pn=S.supPen&&S.supPen[u.tag];const d=s[u.p]-1+(pn?pn[u.p]:0)-(mods(N_(u.tag)).supStep||0)-(mods(N_(u.tag)).supStepChi&&CHINA_AIR.has(P[u.p].tag)?mods(N_(u.tag)).supStepChi:0);/* 國策:補給距離少算 N 格(以戰養戰:只在中國境內) */return Math.max(.6,1-.06*Math.max(0,d-3))}
+function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const pn=!mods(N_(u.tag)).noSupPen&&S.supPen&&S.supPen[u.tag];/* 鐵道修復 */const d=s[u.p]-1+(pn?pn[u.p]:0)-(mods(N_(u.tag)).supStep||0)-(mods(N_(u.tag)).supStepChi&&CHINA_AIR.has(P[u.p].tag)?mods(N_(u.tag)).supStepChi:0);/* 國策:補給距離少算 N 格(以戰養戰:只在中國境內) */return Math.max(mods(N_(u.tag)).supFloor||.6,1-.06*Math.max(0,d-3))}/* 野戰補給站 */
 function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)continue;let ss=0;const zones=new Set();S.prov.forEach((q,i)=>{if(q.c===N.tag)for(const z of P[i].s)zones.add(z)});
   for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag)){const fm=mods(N_(f.tag));ss+=f.ships.ss*fm.sub*(1+(S.exp?fm.raidMul||0:0))*(N.ultra===f.tag?.9:1)}/* 國策「通商破壞」;英國「超級機密」 */
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
-  N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)*(S.exp?1-Math.min(.9,mods(N).raidDef||0):1)}}/* 國策「護航船團」 */
+  N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)*(has(N,'de1')?.9:1)*(S.exp?1-Math.min(.9,mods(N).raidDef||0):1)}}/* 國策「護航船團」 */
 function navalDay(){
   for(const f of S.fleets){if(!f.path.length)continue;f.prog+=1;if(f.prog>=(isSubFleet(f)?1.6:1.3)){f.z=f.path.shift();f.prog=0}}
   const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}

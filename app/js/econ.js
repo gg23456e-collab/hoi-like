@@ -30,13 +30,13 @@ const TRADE_UNIT=4,CIV_PER=8;// 每 8 單位資源需要 1 座民用工廠
 function resProd(N,raw){const o={};for(const k of RES_KEYS)o[k]=0;
   for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag)continue;const f=q.o===N.tag||P[i].tag===N.tag?1:.5;for(const k in PR[i])o[k]+=PR[i][k]*f}
   if(S.resSup)for(const r of S.resSup){if(r.until<=S.day)continue;if(r.to===N.tag)o[r.k]+=r.amt;if(r.from===N.tag)o[r.k]=Math.max(0,o[r.k]-r.amt)}/* 和會:資源供應 */
-  if(has(N,'steel1'))o.steel*=1.2;if(has(N,'oil1'))o.oil*=1.2;
-  if(has(N,'synth')){o.oil+=Math.min(12,N.cCiv*.12);o.rubber+=Math.min(6,N.cCiv*.06)}
+  if(has(N,'steel1'))o.steel*=1.2;if(has(N,'steel2'))o.steel*=1.2;if(has(N,'rare')){o.chromium*=1.2;o.tungsten*=1.2}if(has(N,'oil1'))o.oil*=1.2;
+  if(has(N,'synth')){const sx=has(N,'synth2')?2:1;/* 合成燃料 II:上限加倍 */o.oil+=Math.min(12*sx,N.cCiv*.12);o.rubber+=Math.min(6*sx,N.cCiv*.06)}
   {const m=mods(N);for(const k of RES_KEYS)if(m['add_'+k])o[k]+=m['add_'+k]}/* 國家精神給的資源 */
   if(!raw&&typeof tribRes==='function')tribRes(N,o);/* 傀儡國的徵收 */
   return o}
 function fuelNeed(N){let arm=0;for(const u of S.units)if(u.tag===N.tag&&u.type==='arm')arm++;let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k);let nv=0;for(const f of S.fleets)if(f.tag===N.tag)nv+=navStr(f);
-  return arm*.12*(has(N,'rel1')?.8:1)+pl/300+nv/250}
+  return (arm*.12*(has(N,'rel1')?.8:1)+pl/300+nv/250)*(has(N,'fuel')?.85:1)/* 燃料效率 */}
 function resDemand(N){const o={};for(const k of RES_KEYS)o[k]=0;
   for(const l of N.lines){const nd=RES_NEED[l.eq];if(!nd||!l.f)continue;for(const k in nd)o[k]+=nd[k]*l.f}
   const docks=Math.min(N.cDock,N.ships.reduce((a,s)=>a+(s.d||5),0));for(const k in DOCK_NEED)o[k]+=DOCK_NEED[k]*docks;

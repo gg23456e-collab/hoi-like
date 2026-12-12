@@ -11,6 +11,7 @@ const GEN_EQ={
   htank:{f:[1,1.15],tech:['arm3','arm3b'],cost:[15,16.5],nm:['I','II']}};
 const GEN_KEYS=Object.keys(GEN_EQ);
 const GEN_SWAP=.1,GEN_SWAP_D=5,GEN_LINE_KEEP=.6;
+const genKeep=N=>N&&has(N,'modd')?.75:GEN_LINE_KEEP;/* 模組化設計 */
 function genOn(){return !!(typeof S!=='undefined'&&S&&S.exp)}
 function isGenEq(k){return genOn()&&!!GEN_EQ[k]}
 // 已解鎖生產的最新一代(-1:還不能生產)
@@ -66,7 +67,7 @@ function lineByKey(N,key){return N.lines.find(l=>lineKey(l)===key)}
 function newLine(N,eq,g){const l={eq,f:0,eff:.15*(1-(mods(N).lineReset||0))};if(isGenEq(eq))l.g=g!=null?g:Math.max(0,genMax(N,eq));return l}
 // 產線換代:效率剩六成(新一代要重新熟悉);同代數的產線已存在時合併
 function setLineGen(N,l,g){if(!isGenEq(l.eq)||l.g===g)return;const o=N.lines.find(x=>x!==l&&x.eq===l.eq&&x.g===g);
-  if(o){o.eff=(o.eff*o.f+l.eff*GEN_LINE_KEEP*l.f)/Math.max(1,o.f+l.f);o.f+=l.f;N.lines=N.lines.filter(x=>x!==l)}else{l.g=g;l.eff=Math.max(.1,l.eff*GEN_LINE_KEEP)}N.lineW=null}
+  if(o){o.eff=(o.eff*o.f+l.eff*genKeep(N)*l.f)/Math.max(1,o.f+l.f);o.f+=l.f;N.lines=N.lines.filter(x=>x!==l)}else{l.g=g;l.eff=Math.max(.1,l.eff*genKeep(N))}N.lineW=null}
 // 單價(各代不同)
 function genCost(k,g){const G=GEN_EQ[k];return G.cost[Math.max(0,Math.min(G.cost.length-1,g==null?1:g))]}
 // 電腦:裝備夠時造最新一代;部隊缺額大、新一代又來不及補時,一部分產線留在上一代(便宜、效率不掉)

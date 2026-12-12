@@ -87,7 +87,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_fwd',n:'前沿部署',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['sov_mech'],excl:['sov_deep'],ai:7,d:'把兵力推到新的邊界上,沿著對德國(與波蘭)的邊界修築莫洛托夫防線。',
     fx:[['fort',['GER','POL'],1],['div',4],['fn','巴巴羅薩發生時,邊境部隊的組織度 −50%(事件「邊境的潰敗」)',N=>{N.fwd=1}]]},
   {id:'sov_deep',n:'縱深防禦',branch:'mil',line:'army',tier:'m',x:8,y:2,req:['sov_mech'],excl:['sov_fwd'],hist:false,d:'不在邊境決戰,以縱深換取時間。',
-    fx:[['tech','dfn2'],['fn','遭到突襲時的懲罰減半;不會發生「邊境的潰敗」',N=>{N.deepDef=1}]]},
+    fx:[['tech','ms4'],['fn','遭到突襲時的懲罰減半;不會發生「邊境的潰敗」',N=>{N.deepDef=1}]]},
   {id:'sov_wprep',n:'冬季戰備',branch:'mil',line:'army',tier:'m',x:7,y:3,reqAny:['sov_fwd','sov_deep'],ai:14,d:'配發禦寒裝備。',fx:[['spirit','sov_winter']]},
   {id:'sov_bigfleet',n:'大艦隊計畫',branch:'mil',line:'navy',tier:'l',x:8.5,y:1,reqAny:S_MAINS,ai:24,d:'建造戰艦與巡洋艦。',fx:[['build','dock',2],['ships',{cl:2}],['spirit','sov_bigfleet']]},
   {id:'sov_il2',n:'伊爾-2 攻擊機',branch:'mil',line:'air',tier:'m',x:9.5,y:1,reqAny:S_MAINS,ai:25,d:'量產伊爾-2 攻擊機。',fx:[['stock','cas',150],['tech','cas2'],['spirit','sov_il2']]},

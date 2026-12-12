@@ -72,7 +72,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
 const AI_LINE_PRI={inf:0,ind:1,arm:2,air:3,doc:4,nav:5};
 function aiResearch(N){const slots=mods(N).slots;let guard=0;
   while(N.res.length<slots&&guard++<5){const naval=N.cDock>=8;
-    const c=TECHS.filter(t=>techAvail(N,t.id)).sort((a,b)=>(a.y-b.y)*3+((AI_LINE_PRI[a.l]-(naval&&a.l==='nav'?4:0))-(AI_LINE_PRI[b.l]-(naval&&b.l==='nav'?4:0)))*.6);
+    const dg=S.exp&&typeof aiDoc==='function'?aiDoc(N):null;/* 新版:陸軍學說只走一條路線 */const c=TECHS.filter(t=>techAvail(N,t.id)&&!(dg&&t.g&&t.g!==dg)).sort((a,b)=>(a.y-b.y)*3+((AI_LINE_PRI[a.l]-(naval&&a.l==='nav'?4:0))-(AI_LINE_PRI[b.l]-(naval&&b.l==='nav'?4:0)))*.6);
     if(!c.length)break;N.res.push({id:c[0].id,prog:0})}}
 // 建造選址的風險(所有國家共用):2 = 和交戰國接壤;1 = 離交戰國兩省以內,或和非盟國接壤(戰時可能變前線);0 = 後方。先選風險低的,再看勝利點
 // 從首都(或替代部署點)經自己領土陸路連得到的省份;每天快取一次

@@ -349,7 +349,7 @@ function buildChrome(){
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-joinmain]');if(!r||!S.player)return;N_(S.player).joinMain=r.checked;toast(r.checked?'新艦下水後會開往主力艦隊。':'新艦下水後留在下水海域。','good')});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-rally]');if(!r||!S.player)return;const N=N_(S.player);N.rally=r.value===''?null:+r.value;toast(N.rally==null?'新艦改回在母港下水。':`新艦將在${SEA(N.rally).name}下水。`,'good');renderPane(true)});
   $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-lfn]');if(!el||!S.player)return;const N=N_(S.player);const l=lineByKey(N,el.dataset.lfn);if(!l)return;setLineF(N,l,+el.value);el.blur();renderPane(true)});
-  $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-lgen]');if(!el||!S.player)return;const N=N_(S.player);const l=lineByKey(N,el.dataset.lgen);if(!l)return;setLineGen(N,l,+el.value);toast(`產線改造${genLabel(l.eq,+el.value)},效率剩 ${Math.round(GEN_LINE_KEEP*100)}%。`,'good');el.blur();renderPane(true)});
+  $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-lgen]');if(!el||!S.player)return;const N=N_(S.player);const l=lineByKey(N,el.dataset.lgen);if(!l)return;setLineGen(N,l,+el.value);toast(`產線改造${genLabel(l.eq,+el.value)},效率剩 ${Math.round(genKeep(N)*100)}%。`,'good');el.blur();renderPane(true)});
   $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-wingn]');if(!el||!S.player)return;const N=N_(S.player);const z=UI.az;if(z==null)return;const k=el.dataset.wingn;
     let want=Math.max(0,Math.floor(+el.value||0));const w=wingOf(N,z);const cur=Math.floor(w[k]||0);const total=Math.floor(N.stock[k]||0);want=Math.min(want,total);
     let free=Math.max(0,Math.floor(total-deployed(N,k)+1e-6));const moved=[];/* 一律用整數架數(飛機損失會留下小數,以前通知出現 956.0006… 這種數字) */
@@ -586,8 +586,8 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
     const ex=(()=>{let tot=0,nd=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){const v=UT(u).eq[l.eq];if(v){tot+=v;nd++}}if(!nd)return'';const per=tot/nd,x=Math.floor((N.stock[l.eq]||0)/per);if(x<1)return'';
       return x>=Math.max(10,nd)?`<div class="small" style="color:#e0c070">庫存夠再裝備約 ${x} 個師,比現有用這項裝備的 ${nd} 個師還多。沒有要擴軍的話,可以把工廠轉去其他產線。</div>`:` · 夠再裝備約 ${x} 個師`})();
     /* 裝備代數:可以改造哪一代;有更新的一代時提示升級(效率剩六成) */
-    const gsel=gq?(()=>{const mx=genMax(N,l.eq),lo=l.eq==='inf'?1:0;let o='';for(let g=lo;g<=mx;g++)o+=`<option value="${g}"${g===l.g?' selected':''}>${genName(l.eq,g)}</option>`;return mx>lo?` <select data-lgen="${lk}" title="改造另一代:效率剩 ${Math.round(GEN_LINE_KEEP*100)}%(新一代較貴、較強;舊一代便宜,效率不掉)" style="padding:0 2px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px">${o}</select>`:''})():'';
-    const gup=gq&&genMax(N,l.eq)>l.g?`<div class="small" style="color:#9fc3e0">可以改造 ${genLabel(l.eq,genMax(N,l.eq))}(係數 ×${GEN_EQ[l.eq].f[genMax(N,l.eq)].toFixed(2)},目前 ×${GEN_EQ[l.eq].f[l.g].toFixed(2)}) <button class="sm" data-act="lgen" data-k="${lk}" data-v="${genMax(N,l.eq)}" title="這條產線改造新一代:效率變成目前的 ${Math.round(GEN_LINE_KEEP*100)}%,之後再慢慢回升">升級到新一代</button></div>`:'';
+    const gsel=gq?(()=>{const mx=genMax(N,l.eq),lo=l.eq==='inf'?1:0;let o='';for(let g=lo;g<=mx;g++)o+=`<option value="${g}"${g===l.g?' selected':''}>${genName(l.eq,g)}</option>`;return mx>lo?` <select data-lgen="${lk}" title="改造另一代:效率剩 ${Math.round(genKeep(N)*100)}%(新一代較貴、較強;舊一代便宜,效率不掉)" style="padding:0 2px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px">${o}</select>`:''})():'';
+    const gup=gq&&genMax(N,l.eq)>l.g?`<div class="small" style="color:#9fc3e0">可以改造 ${genLabel(l.eq,genMax(N,l.eq))}(係數 ×${GEN_EQ[l.eq].f[genMax(N,l.eq)].toFixed(2)},目前 ×${GEN_EQ[l.eq].f[l.g].toFixed(2)}) <button class="sm" data-act="lgen" data-k="${lk}" data-v="${genMax(N,l.eq)}" title="這條產線改造新一代:效率變成目前的 ${Math.round(genKeep(N)*100)}%,之後再慢慢回升">升級到新一代</button></div>`:'';
     h+=`<div class="row"><span class="grow"><b>${gq?genLabel(l.eq,l.g):EQ[l.eq].n}</b>${gsel}<div class="small mut">${perDay(out,l.eq)} · 庫存 ${fmt(N.stock[l.eq])}${ex.startsWith(' ·')?ex:''}</div>${ex.startsWith(' ·')?'':ex}${rs}${gup}</span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${lk}" data-v="-1" title="減 1 座工廠(按住 Shift 減 5)">−</button><input type="number" min="0" data-lfn="${lk}" value="${l.f}" title="直接輸入工廠數,按 Enter 套用" style="width:3.2em;padding:1px 3px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px;text-align:center"><button class="sm" data-act="lf" data-k="${lk}" data-v="1" title="加 1 座工廠(按住 Shift 加 5)">+</button></div>`}
   const can=Object.keys(EQ).filter(k=>(!EQ[k].exp||S.exp)&&(isGenEq(k)?!N.lines.some(l=>l.eq===k&&l.g===genMax(N,k)):!N.lines.some(l=>l.eq===k))&&(!EQ[k].tech||has(N,EQ[k].tech)));
   if(can.length)h+=`<div class="btns">${can.map(k=>`<button class="sm" data-act="addline" data-k="${k}">+ ${isGenEq(k)?genLabel(k,genMax(N,k)):EQ[k].n}</button>`).join('')}</div>`;
@@ -1058,7 +1058,7 @@ function setLineF(N,l,want){want=Math.max(0,Math.floor(want||0));if(want>l.f){co
 function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;if(b.tagName==='A')e.preventDefault();const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
   switch(a){
     case'lf':{const l=lineByKey(N,k);if(!l)break;setLineF(N,l,l.f+v*(e.shiftKey?5:1));break}
-    case'lgen':{const l=lineByKey(N,k);if(!l)break;setLineGen(N,l,v);toast(`產線改造${genLabel(l.eq,v)},效率剩 ${Math.round(GEN_LINE_KEEP*100)}%。`,'good');break}
+    case'lgen':{const l=lineByKey(N,k);if(!l)break;setLineGen(N,l,v);toast(`產線改造${genLabel(l.eq,v)},效率剩 ${Math.round(genKeep(N)*100)}%。`,'good');break}
     case'addline':{N.lineW=null;N.lines.push(newLine(N,k));const nd=RES_NEED[k]||{},sh=N.rr?Object.keys(nd).filter(x=>N.rr[x]<.999):[];
       if(sh.length)toast(`${EQ[k].n}需要${sh.map(x=>`${RES[x]}(目前只滿足 ${Math.round(N.rr[x]*100)}%)`).join('、')}。資源不夠時產量會打折,可以先在下方「資源」進口。`,'warn');break}
     case'autoline':autoLines(N);break;
@@ -1618,7 +1618,7 @@ function showTree(){const N=N_(S.player);const m=$('modal');const years=[1936,19
   TECH_LINES.forEach(([l,n],i)=>{h+=`<div class="tband${i%2?' odd':''}" style="grid-row:${rowStart[l]}/span ${rowsPer[l]};grid-column:1/-1"></div><div class="tline" style="grid-row:${rowStart[l]}/span ${rowsPer[l]}">${n}</div>`});
   const LN=Object.fromEntries(TECH_LINES);
   for(const t of TECHS){const st=has(N,t.id)?'done':N.res.some(r=>r.id===t.id)?'doing':techAvail(N,t.id)?'':'lock';
-    h+=`<button class="tech ${st}" data-t="${t.id}" id="t_${t.id}" style="grid-row:${rowStart[t.l]+TR[t.id]};grid-column:${years.indexOf(t.y)+2}"><b>${t.n}</b>${t.d}${t.r.filter(r=>TECH[r]&&TECH[r].l!==t.l).map(r=>`<br><span class="xreq">需要:${TECH[r].n}(${LN[TECH[r].l]})</span>`).join('')}<br><span class="mut">${st==='done'?'已完成':st==='doing'?'研究中(點擊取消)':st==='lock'?'需要前置科技':techCost(N,t.id)+' 天'+(N.resKeep&&N.resKeep[t.id]?`(已有進度 ${Math.floor(N.resKeep[t.id])} 天)`:'')+(N.rboost&&N.rboost[t.l]?' <span style="color:#a7d38c">(國策加成)</span>':'')}</span></button>`}
+    h+=`<button class="tech ${st}" data-t="${t.id}" id="t_${t.id}" style="grid-row:${rowStart[t.l]+TR[t.id]};grid-column:${years.indexOf(t.y)+2}"><b>${t.n}</b>${t.d}${t.r.filter(r=>TECH[r]&&TECH[r].l!==t.l).map(r=>`<br><span class="xreq">需要:${TECH[r].n}(${LN[TECH[r].l]})</span>`).join('')}<br><span class="mut">${st==='done'?'已完成':st==='doing'?'研究中(點擊取消)':st==='lock'?(t.g&&typeof docBlocked==='function'&&docBlocked(N,t.id)?'已選其他學說路線':'需要前置科技'):techCost(N,t.id)+' 天'+(N.resKeep&&N.resKeep[t.id]?`(已有進度 ${Math.floor(N.resKeep[t.id])} 天)`:'')+(N.rboost&&N.rboost[t.l]?' <span style="color:#a7d38c">(國策加成)</span>':'')}</span></button>`}
   h+='</div></div></div>';const sc=m.querySelector('.tscroll');const keep=sc?[sc.scrollLeft,sc.scrollTop]:null;m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   treeZoomInit(m,'tech',$('tg'));
   if(keep){const s2=m.querySelector('.tscroll');s2.scrollLeft=keep[0];s2.scrollTop=keep[1]}
@@ -1633,7 +1633,7 @@ function showTree(){const N=N_(S.player);const m=$('modal');const years=[1936,19
     const w=resWhy(N,id);if(w){toast(w,has(N,id)?'':'warn');return}startRes(N,id);showTree();renderPane(true)}}
 // 研究點了沒開始時的原因(清單和科技樹共用同一套規則)
 function resWhy(N,id){const t=TECH[id];if(!t)return '找不到這項科技。';if(has(N,id))return `「${t.n}」已經研究完成。`;if(N.res.some(r=>r.id===id))return `「${t.n}」已經在研究中。`;
-  const miss=t.r.filter(r=>!has(N,r));if(miss.length)return `「${t.n}」要先完成:${miss.map(r=>'「'+(TECH[r]?TECH[r].n:r)+'」').join('、')}。`;
+  if(t.g&&typeof docBlocked==='function'&&docBlocked(N,id))return `陸軍學說只能選一條路線:你已經走「${DOC_NAME[docOf(N)]}」,不能研究「${DOC_NAME[t.g]}」路線的「${t.n}」。`;const miss=t.r.filter(r=>!has(N,r));if(miss.length)return `「${t.n}」要先完成:${miss.map(r=>'「'+(TECH[r]?TECH[r].n:r)+'」').join('、')}。`;
   if(N.res.length>=mods(N).slots)return `研究槽已滿(${N.res.length}/${mods(N).slots}),請先取消一項研究。`;return ''}
 // 研究:取消時進度保留在該科技上(N.resKeep),之後再研究會接著做
 function startRes(N,id){const kp=N.resKeep||{};N.res.push({id,prog:kp[id]||0});delete kp[id]}

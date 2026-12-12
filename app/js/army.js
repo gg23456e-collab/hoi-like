@@ -22,9 +22,9 @@ const BAT_KEYS=Object.keys(BAT);
 const MAX_LINE=10,MAX_SUP=2;
 function defaultTpls(){return{inf:{n:'步兵師',b:{inf:5,art:1}},arm:{n:'裝甲師',b:{arm:4,inf:1,art:1}}}}
 function tplOf(N,id){N.tpl=N.tpl||defaultTpls();return N.tpl[id]||N.tpl.inf||defaultTpls().inf}
-function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,motor=0;const eq={};const at2=N&&has(N,'at2')?2:0;
+function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,motor=0;const eq={};const at2=N?(has(N,'at2')?2:0)+(has(N,'at3')?3:0):0,iat=N&&has(N,'iat')?2:0,mc2=N&&has(N,'mech2')?1.15:1;/* 新版:反戰車砲 III、步兵反戰車武器、機械化步兵 II */
   const gw={a:{},d:{}};let alw=0,als=0,spw=0,sps=0;/* 代數權重、裝甲等級(按裝甲量加權)、裝甲營速度 */
-  for(const[k,n]of Object.entries(b)){if(!n)continue;const B=batOf(k);if(!B)continue;atk+=B.atk*n;def+=B.def*n;w+=B.w*n;mp+=B.mp*n;ap=Math.max(ap,B.ap+((k==='at'||k==='td')?at2:0));if(!B.sup)line+=n;if(B.armor)armor+=n*(B.armor===1?1:B.armor);if(B.motor||B.armor)motor+=n;for(const[e,v]of Object.entries(B.eq))eq[e]=(eq[e]||0)+v*n;
+  for(const[k,n]of Object.entries(b)){if(!n)continue;const B=batOf(k);if(!B)continue;const bm=k==='mech'?mc2:1;atk+=B.atk*n*bm;def+=B.def*n*bm;w+=B.w*n;mp+=B.mp*n;ap=Math.max(ap,B.ap+((k==='at'||k==='td')?at2:k==='inf'?iat:0));if(!B.sup)line+=n;if(B.armor)armor+=n*(B.armor===1?1:B.armor);if(B.motor||B.armor)motor+=n;for(const[e,v]of Object.entries(B.eq))eq[e]=(eq[e]||0)+v*n;
     /* 代數權重按裝備價值,攻防同一個權重:換新裝備時整個師攻防等比例變強 */for(const k in B.eq){const gk=typeof GEN_EQ!=='undefined'&&GEN_EQ[k]?k:'_';const v=B.eq[k]*n*(gk==='_'?(EQ[k]?EQ[k].cost:1):genCost(k,1));gw.a[gk]=(gw.a[gk]||0)+v;gw.d[gk]=(gw.d[gk]||0)+v}
     if(B.armor){const aw=n*(B.armor===1?1:B.armor);alw+=aw;als+=aw*(B.arml||6)}if(B.armor===1){spw+=n;sps+=n*(B.spd||34)}}
   if(b.eng){def*=1.08}if(b.rec){atk*=1+.05*(N&&has(N,'armcar')?2:1)}
@@ -32,8 +32,8 @@ function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,m
   return{n:T.n,atk:+atk.toFixed(1),def:+def.toFixed(1),w:Math.max(1,w),mp:+mp.toFixed(1),eq,ap,hard:+(af*.75).toFixed(2),cat:af>=.4?'arm':'inf',spd:af>=1/3?aspd:mf>=.75?30:22,days:Math.round(25+3*line+4*armor),line,af,
     gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6}}
 // 效能:範本的編成(T.b)不會原地修改(編輯與 AI 都換成新物件),先用物件本身比對,避免每次都轉成字串
-function tplStats(N,id){const T=tplOf(N,id);const a=has(N,'at2'),c=has(N,'armcar');if(T._s&&T._bRef===T.b&&T._a===a&&T._c===c)return T._s;
-  const v=JSON.stringify(T.b)+(a?1:0)+(c?1:0)+(S&&S.exp?'x':'');if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
+function tplStats(N,id){const T=tplOf(N,id);const a=(has(N,'at2')?1:0)+(has(N,'at3')?2:0)+(has(N,'iat')?4:0)+(has(N,'mech2')?8:0),c=has(N,'armcar');if(T._s&&T._bRef===T.b&&T._a===a&&T._c===c)return T._s;
+  const v=JSON.stringify(T.b)+a+(c?1:0)+(S&&S.exp?'x':'');if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
   Object.defineProperty(T,'_bRef',{value:T.b,writable:true,configurable:true,enumerable:false});T._a=a;T._c=c;return T._s}
 // 單位目前的範本數據
 function UT(u){const N=N_(u.tag);if(!N)return TPL[u.type];if(u.tp==null||!(N.tpl&&N.tpl[u.tp]))u.tp=u.type;return tplStats(N,u.tp)}
