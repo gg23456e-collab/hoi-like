@@ -31,8 +31,8 @@ function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag==
         if(P[c.p].s.length&&orderSea(c,p)===true){c.hg=p;ok=true;break}}
       if(!ok)break;have++}}}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
-  if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg))u.hg=null;if(cw.length&&us.length>=2)guardAssign(N,cw);return}
-  for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag)u.hg=null;
+  if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
+  for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag){u.hg=null;u.og=null}
   const want=[];
   if(isIsland(N)){const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
     if(cores.includes(N.capital))want.push([N.capital,2]);
@@ -61,13 +61,16 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   // 殖民地守軍跟本土清單重複時,取較多的數量,統一用可以走海路的 guardAssign 派
   const cwm=new Map(cw.map(w=>[w[0],w[1]]));for(const x of want)if(cwm.has(x[0]))cwm.set(x[0],Math.max(cwm.get(x[0]),x[1]));
   for(let k=want.length-1;k>=0;k--)if(cwm.has(want[k][0]))want.splice(k,1);const cw2=[...cwm];
-  const wantSet=new Set([...want,...cw2].map(w=>w[0]));for(const u of us)if(u.hg!=null&&!wantSet.has(u.hg))u.hg=null;
+  const wantSet=new Set([...want,...cw2].map(w=>w[0]));for(const u of us)if(u.hg!=null&&u.og==null&&!wantSet.has(u.hg))u.hg=null;/* 佔領區守軍(u.og)由 occGuardAssign 管 */
   // 每城多出來的守軍釋放
   for(const[p,n]of want){const h=us.filter(u=>u.hg===p);for(let k=n;k<h.length;k++)h[k].hg=null}
   for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;
     while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0];
       if(!c)break;c.hg=p;c.path=c.p===p?[]:(findPath(tag,c.p,p,c.type,true)||[]);have++}}
   if(cw2.length)guardAssign(N,cw2);
+  /* 新版:佔領區守備(游擊隊切斷補給,見 resCut)。不從前線抽到只剩 1 個師;最多全軍 35% */
+  if(S.exp&&typeof occGuardAssign==='function'&&window.CAPT!=='nocut'){const cnt={};for(const u of us)if(!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;
+    const pool=us.filter(u=>u.hg==null&&!(u._stg>S.day)&&(!hostileAdj(tag,u.p)||cnt[u.p]>=3));occGuardAssign(tag,pool,Math.floor(us.length*OCC_GUARD_MAX),false)}
   for(const u of us)if(u.hg!=null&&u.p!==u.hg&&!u.path.length&&u.att==null){const path=findPath(tag,u.p,u.hg,u.type,true);if(path)u.path=path}}
 const AI_LINE_PRI={inf:0,ind:1,arm:2,air:3,doc:4,nav:5};
 const T_ON=k=>!(typeof window!=='undefined'&&window.T_OFF&&window.T_OFF[k]);/* 測試用開關:window.T_OFF={ahead,slot,ares,afoc} 關掉單項(玩家看不到) */

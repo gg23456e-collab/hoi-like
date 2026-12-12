@@ -18,6 +18,30 @@ function warRepar(N){const R=resArr();let got={civ:0,mil:0},prov=0;
   if(typeof refreshAll==='function')refreshAll();return{prov,got,put}}
 function occMult(i){if(i>=NL||!S.resist)return 1;if(!occupiedForeign(i))return 1;const C=N_(S.prov[i].c);const pol=OCC_POL[(C&&C.occPol)||'std'];return pol.out*(1+(C&&S.exp?mods(C).occOut||0:0)+(C&&S.exp?occArea(C,i,'out'):0))*(1-.7*(S.resist[i]||0))}
 function garrisonAt(tag,i){let g=0;for(const u of (S.at[i]||[]))if(u.tag===tag&&!u.sea)g+=u.str;return g}
+// 新版:游擊隊切斷補給。抵抗 ≥60%、佔領國(含盟軍)守軍兵力合計不到 0.7 的佔領省份,補給線過不去,省內城市也不能當補給中心(所有國家相同)
+// 0.7 = 一個師被游擊隊襲擊時兵力最低降到七成,仍然算守住
+const RES_CUT=.6,RES_GAR=.7,OCC_GUARD_R=.5,OCC_GUARD_MAX=.35;
+function resGar(i){const c=S.prov[i].c;let g=0;for(const u of (S.at[i]||[]))if(!u.sea&&(u.tag===c||allied(c,u.tag)))g+=u.str;return g}
+function resCut(i){return !!(S.exp&&S.resist&&i<NL&&(S.resist[i]||0)>=RES_CUT&&occupiedForeign(i)&&resGar(i)<RES_GAR)}
+// 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
+function occGuardList(tag){const R=S.resist||[];const L=[];for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||(R[i]||0)<OCC_GUARD_R||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
+// 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計 0.7 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
+// 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
+function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
+  let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null)continue;if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
+  const got=[];const used=new Set();
+  for(const p of L){if(n>=cap)break;let g=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null))g+=u.str;
+    while(g<RES_GAR&&n<cap){const c=pool.filter(u=>!used.has(u)&&u.og==null&&u.type==='inf'&&!u.sea&&u.att==null&&!u.path.length).sort((a,b)=>(km(a.p,p)/400+a.str*2)-(km(b.p,p)/400+b.str*2))[0];if(!c)break;used.add(c);
+      const path=c.p===p?[]:findPath(tag,c.p,p,c.type,true);if(!path)continue;mark(c,p);c.path=path;g+=c.str;n++;got.push([c,p])}}
+  for(const u of S.units)if(u.tag===tag&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea){const path=findPath(tag,u.p,u.og,u.type,true);if(path)u.path=path}
+  return got}
+// 玩家提醒:自己的佔領區抵抗快到切斷門檻、或已經切斷補給(同一省 60 天提醒一次)
+function occCutNotify(tag){const N=N_(tag);if(!N||!S.exp||!S.resist)return;N._ocw=N._ocw||{};const warn=[],cut=[];
+  for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||!occupiedForeign(i))continue;const r=S.resist[i]||0;if(r<OCC_GUARD_R)continue;const g=resGar(i);if(g>=RES_GAR)continue;
+    const k=(r>=RES_CUT?'c':'w')+i;if(N._ocw[k]!=null&&S.day-N._ocw[k]<60)continue;N._ocw[k]=S.day;(r>=RES_CUT?cut:warn).push(i)}
+  const ls=a=>a.slice(0,4).map(pname).join('、')+(a.length>4?` 等 ${a.length} 省`:'');
+  if(warn.length)log(`佔領區抵抗升高:${ls(warn)}的抵抗已超過 50%。到 60% 時,沒有守軍(兵力合計 0.7 以上)的省份會被游擊隊切斷補給線。可以派部隊駐守,或在陸軍頁開啟「自動派守備到佔領區」。`,'warn','mil');
+  if(cut.length){const msg=`游擊隊切斷補給:${ls(cut)}的抵抗超過 60%,又沒有足夠守軍,補給線無法通過,省內城市也不能當補給中心。派一個師駐守(兵力合計 0.7 以上)就能恢復。`;log(msg,'bad','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0])}}
 function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
     const q=S.prov[i],core=P[i].tag,C=N_(q.c);if(!C)continue;const pol=OCC_POL[C.occPol||'std'];
@@ -42,6 +66,7 @@ function occTick(){const R=resArr();const up={};
       if(alive(occ)){const E=N_(occ);if(E.war.length)for(const e of E.war)if(alive(e)&&!atWar(core,e)){/* 敵人的敵人 */}
         declareWar(core,occ)}
       logI(`${nm(core)}的抵抗運動起義成功,宣布復國並向${nm(occ)}開戰!`,'big')}}
+  if(S.exp&&S.player&&S.day%10===0)occCutNotify(S.player);
   refreshAll()}
 // ---------- 間諜 ----------
 const SPY_COST=50,SPY_MAX=4,CI_COST=75;

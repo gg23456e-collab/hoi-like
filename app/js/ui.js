@@ -76,7 +76,7 @@ function provFill(i){const q=S.prov[i];
   if(UI.mode==='fac'){const N=N_(q.c);if(N&&N.fac)return S.fac[N.fac]?S.fac[N.fac].c:'#777';return '#8b8a7e'}
   if(UI.mode==='sup'){if(!S.player)return '#777';const s=S.sup&&S.sup[S.player];if(!friendly(S.player,i))return atWar(S.player,q.c)?'#6b3b30':'#55584e';return s&&s[i]?'#5f8f4e':'#b3843a'}
   if(UI.mode==='res'){const o=PR[i];let k0=null,v0=0;for(const k in o)if(o[k]>v0){v0=o[k];k0=k}if(!k0||v0<.3)return '#4a4d44';const C={oil:[40,40,40],steel:[120,130,150],rubber:[70,150,80],tungsten:[160,110,180],chromium:[200,170,60]}[k0];const a=Math.min(1,.35+v0/6);return `rgb(${C[0]*a+74*(1-a)|0},${C[1]*a+77*(1-a)|0},${C[2]*a+68*(1-a)|0})`}
-  if(UI.mode==='occ'){const r=S.resist?S.resist[i]||0:0;if(i>=NL||!occupiedForeign(i))return '#4a4d44';return `rgb(${120+130*r|0},${110-60*r|0},${70-30*r|0})`}
+  if(UI.mode==='occ'){const r=S.resist?S.resist[i]||0:0;if(i>=NL||!occupiedForeign(i))return '#4a4d44';if(S.exp&&typeof resCut==='function'&&resCut(i))return '#e0302a';/* 游擊隊切斷補給 */return `rgb(${120+130*r|0},${110-60*r|0},${70-30*r|0})`}
   if(UI.mode==='wx'){const w=weather(i);return w?WX[w].c:'#6f8f5e'}
   if(UI.mode==='air'){const z=PAZ[i];const r=S.zair&&S.zair[z];const sel=z===UI.az;if(!S.player||!r||!Object.values(r.F).some(v=>v>0))return sel?'#6f7468':'#55584e';const s=supAt(S.player,z);const g=sel?30:0;return `rgb(${(200-120*s+g)|0},${(70+120*s+g)|0},${(60+g)|0})`}
   if(UI.mode==='ind'){const n=q.civ+q.mil+q.dock;if(!n)return '#3e4238';const v=Math.min(1,n/12);return `rgb(${60+v*170|0},${66+v*110|0},${56+v*40|0})`}
@@ -554,7 +554,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   {const sp=spyOf(N);h+=`<h2>情報機構</h2><div class="row"><span class="grow">特工 <b>${sp.ag}</b> / ${SPY_MAX}(空閒 ${spyFree(N)})· 反情報等級 <b>${sp.ci}</b> / 3<div class="small mut">特工可在外交分頁對選取的國家執行任務。反情報降低敵方間諜成功率。</div>${sp.ops.map(o=>`<div class="small">${flagHTML(o.t,'s')} ${SPY_OPS[o.k].n}:剩 ${o.d} 天</div>`).join('')}</span><span style="display:flex;flex-direction:column;gap:4px"><button class="sm" data-act="spyrec" ${(N.pp||0)<SPY_COST||sp.ag>=SPY_MAX?'disabled':''}>招募特工(${SPY_COST})</button><button class="sm" data-act="spyci" ${(N.pp||0)<CI_COST||sp.ci>=3?'disabled':''}>提升反情報(${CI_COST})</button>${(()=>{const w=[];if(sp.ag>=SPY_MAX)w.push('特工已滿');else if((N.pp||0)<SPY_COST)w.push(`招募需要 ${SPY_COST} 點(目前 ${Math.floor(N.pp||0)})`);if(sp.ci<3&&(N.pp||0)<CI_COST)w.push(`反情報需要 ${CI_COST} 點`);return w.length?`<span class="small mut">${w.join(';')}</span>`:''})()}</span></div>`;
   const occN=S.prov.reduce((a,q,i)=>a+(i<NL&&q.c===S.player&&occupiedForeign(i)?1:0),0);
   if(occN){const R=resArr();let avg=0;S.prov.forEach((q,i)=>{if(i<NL&&q.c===S.player&&occupiedForeign(i))avg+=R[i]});avg/=occN;
-    h+=`<h2>佔領區</h2><p class="small mut">你控制 ${occN} 個外國省份,平均抵抗程度 ${pct(avg)}。抵抗會降低當地工廠產出;超過 60% 時游擊隊會襲擊駐軍(最多每 5 天 −0.5% 兵力,最低到七成),並破壞補給線(補給路線每經過一個這樣的省份,戰力計算多算 1 格距離)。抵抗會隨佔領時間變強;佔領國打輸、對方流亡政府還在作戰時也會變強,和會劃走的地較弱。被征服國家的抵抗超過 85%、當地沒有駐軍,而且你在戰爭中失利時,可能起義復國。在省份駐紮部隊可以壓制抵抗(地圖「抵抗」模式可查看)。</p><div class="btns">${Object.entries(OCC_POL).map(([k,o])=>`<button class="sm${(N.occPol||'std')===k?' pri':''}" data-act="occpol" data-k="${k}" title="${o.d}">${o.n}</button>`).join('')}</div><p class="small mut">${OCC_POL[N.occPol||'std'].d}</p>`}}
+    h+=`<h2>佔領區</h2><p class="small mut">你控制 ${occN} 個外國省份,平均抵抗程度 ${pct(avg)}。抵抗會降低當地工廠產出;超過 60% 時游擊隊會襲擊駐軍(最多每 5 天 −0.5% 兵力,最低到七成),並破壞補給線(補給路線每經過一個這樣的省份,戰力計算多算 1 格距離)${S.exp?';如果當地守軍兵力合計不到 0.7,游擊隊會<b>切斷補給</b>:補給線無法通過,省內城市也不能當補給中心(地圖「抵抗」模式標成紅色)。陸軍頁的「自動派守備到佔領區」可以自動派兵':''}。抵抗會隨佔領時間變強;佔領國打輸、對方流亡政府還在作戰時也會變強,和會劃走的地較弱。被征服國家的抵抗超過 85%、當地沒有駐軍,而且你在戰爭中失利時,可能起義復國。在省份駐紮部隊可以壓制抵抗(地圖「抵抗」模式可查看)。</p><div class="btns">${Object.entries(OCC_POL).map(([k,o])=>`<button class="sm${(N.occPol||'std')===k?' pri':''}" data-act="occpol" data-k="${k}" title="${o.d}">${o.n}</button>`).join('')}</div><p class="small mut">${OCC_POL[N.occPol||'std'].d}</p>`}}
   const lt=leaderTrait(N);
   h+=`<h2>${S.exp&&N.tag==='JAP'?'首相 <span class="small mut">(裕仁天皇在位)</span>':'國家首領'}</h2><div class="row"><span class="grow"><b>${esc(N.leader)}</b>${lt?` <span class="tag">${esc(N.ltr||LEADERS[N.tag])}</span><div class="small mut">${lt.d}</div>`:'<div class="small mut">沒有特殊效果</div>'}</span></div>`;
   h+=`<h2>民心</h2><div class="row"><span class="grow"><b>戰爭支持度</b> ${pct(N.ws||0)}<div class="small mut">影響人力增長與組織恢復。民主國家要靠世界緊張度與遭受攻擊來提高;低於 25% 時無法主動宣戰。</div></span>${bar(N.ws||0,'y')}</div>
@@ -643,6 +643,7 @@ function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.pl
   let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`+mobHtml(N,true);
   h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autodeft"${N.autoDef?' checked':''}> <b>持續自動防禦</b><div class="small mut">每 15 天依威脅重新分配集團軍到各條前線(已設定進攻目標或駐守的不變)。</div></label><button class="sm" data-act="autodef">立刻分配</button></div>`;
   h+=`<div class="row"><label class="grow" style="cursor:pointer${N.autoDef?'':';opacity:.55'}"><input type="checkbox" data-act="autoret"${N.autoRetake!==false?' checked':''}${N.autoDef?'':' disabled'}> 自動收復本土${N.autoDef?'':'(要先開啟上面的「持續自動防禦」才會運作)'}<div class="small mut">本土省份被敵軍佔領時,先估算勝算:兵力夠才從預備隊、未編組的師與沒有指派前線的集團軍調兵,在失地旁集結,到齊再一起進攻;一次收復一處。緊鄰失地的前線部隊勝算夠時也會就近收復。不動駐守、手動下令的師,也不動已設定進攻目標或固守的集團軍。</div></label></div>`;
+  if(S.exp)h+=`<div class="row"><label class="grow" style="cursor:pointer${N.autoDef?'':';opacity:.55'}"><input type="checkbox" data-act="autoocc"${N.autoOcc!==false?' checked':''}${N.autoDef?'':' disabled'}> 自動派守備到佔領區${N.autoDef?'':'(要先開啟上面的「持續自動防禦」才會運作)'}<div class="small mut">後方佔領區的抵抗超過 50% 時,從預備隊、未編組的師與沒有指派前線的集團軍派步兵師去駐守(優先派兵力低、距離近的),每省派到兵力合計 0.7 以上;守軍最多全軍 35%。抵抗超過 60% 又沒有守軍的省份會被游擊隊切斷補給。派出的師會標成「駐守」,抵抗降下來後自動解除。</div></label></div>`;
   // 「沒有師團在訓練」的提示放在範本下方(訓練佇列的位置),按下訓練時上面的範本按鈕不會移動
   h+=paneTemplates(N);
   if(!N.train.length)h+=`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px">目前沒有師團在訓練。在上方的師團範本旁按「訓練」就能增加部隊(需要人力與裝備)。</p>`;
@@ -1114,6 +1115,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
     case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){fillIdleDocks(N,true);const n=fillIdleLines(N,true);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
     case'autoret':N.autoRetake=N.autoRetake===false;renderPane(true);break;
+    case'autoocc':N.autoOcc=N.autoOcc===false;renderPane(true);break;
     case'autodeft':N.autoDef=!N.autoDef;if(N.autoDef){const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn')}else toast('已關閉持續自動防禦:之後不會再自動分配前線,但各集團軍現有的前線計畫仍保留、照常運作。要停住部隊請按「固守」,或清除該集團軍的前線。','warn');break;
     case'selmore':UI.selMore=!UI.selMore;renderSel();break;
     case'autodef':{askYes('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?').then(ok=>{if(!ok)return;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');renderPane(true)});break}
@@ -1475,7 +1477,7 @@ function showHelp(){const H=[
 ['陸軍','用師團範本訓練新部隊;師團設計器可以自訂師團由哪些營組成。集團軍可以換將領與元帥、指派前線(和平時沿邊境布防,開戰後轉為作戰前線)、設定進攻目標(按「設定進攻目標」後右鍵點地圖)。「自動防禦」依威脅把集團軍分配到各條前線,「自動收復本土」會就近調兵收復失地。'],
 ['空軍與海軍','把飛機派到空域:戰鬥機爭制空權,近接支援機協助地面戰鬥,轟炸機炸工廠,海軍轟炸機攻擊艦隊。研究傘兵後,選取步兵師按「空降」再右鍵點目標。'],
 ['外交','先製造戰爭藉口才能宣戰,也可以結盟或保證他國獨立。對友邦可以送裝備、借工廠,也可以請求援助;可以向交戰中的國家派志願軍,或派特工(情報、破壞、竊取科技、支援抵抗、政變)。宗主國不能對自己的傀儡宣戰;宗主國加入或退出陣營時,傀儡跟著。傀儡的徵收程度可以在這裡調整。'],
-['佔領區','佔領外國領土會產生抵抗運動,降低產出、可能起義,而且會破壞經過的補給線;駐軍可以壓制。剛佔領的城市要一段時間後,補給中心才會修好。'],
+['佔領區','佔領外國領土會產生抵抗運動,降低產出、可能起義,而且會破壞經過的補給線;抵抗超過 60% 又沒有守軍的省份(新版規則)會切斷補給。駐軍可以壓制。剛佔領的城市要一段時間後,補給中心才會修好。'],
 ['停戰與和談','有些國策和決議可以提出停戰或和談。接受的一方依自己的處境決定:通常只有本土危急(只算本土,不算殖民地)時才會接受。和談只劃走戰勝方實際佔著的土地,其餘歸還。'],
 ['和平會議','國家投降後召開和會。各國依戰爭中的貢獻(擊傷、損失、投入兵力、援助、擊沉、擊落)得到點數,分四輪密封出價:土地、資源、裝備與工廠、流拍品。只有親自佔著首都的戰勝國,能在一開始表態時先付全價扶植傀儡,土地輪後依傀儡實際分到的土地比例退款;沒有人佔著首都時,戰敗國成為中立小國。盟友之間可以在土地輪之前私下協議。右側「全部拍品」清單可以查看每件拍品的去向。'],
 ['民心與投降','戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。'+((UI.started?S.exp:UI.exp)?'「投降進度」由失去的勝利點、首都失守、軍隊被殲滅的比例、穩定度過低四項加總,達到門檻(100 ×(1 + 抗戰意志))就投降;穩定度那一項不重複計算失去勝利點的影響。總覽頁可以看各項數字。':'首都失守且失去一半以上勝利點,或失去 80% 勝利點就投降。')],
