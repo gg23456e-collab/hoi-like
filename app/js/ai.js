@@ -186,6 +186,8 @@ function aiInterest(N,fr,desired,threat,assigned){const tag=N.tag;const R={I:[],
   return R}
 // 危急時叫回:次要前線上超過守備需求的師、以及和主戰場陸路不相連的後方閒置師,每次最多 6 個,走陸路或海運到主戰場附近的港口
 // 不危急時:只把留在盟友次要前線(盟友控制、和主戰場陸路不相連)的師慢慢撤回;盟友的次要前線本來就不派兵
+// 同陣營中國勢力(自己以外、不是自己傀儡)控制的省份
+function kinFront(tag,p){const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)&&CHN_SET.has(tag)&&CHN_SET.has(c)&&allied(tag,c)}
 function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)return;const tag=N.tag;const dI=INT.dI;let n=0;const crit=N._rs==='crit';
   const allyP=p=>{const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)};
   const over={};for(const p of INT.R)over[p]=allyP(p)?(assigned[p]||0):Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
@@ -193,6 +195,7 @@ function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)
   let ports=null;
   for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}
     const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bd=1e9;for(const p of INT.I){if(dU[p]>=0&&dU[p]<bd){bd=dU[p];best=p}}
+    if(best>=0&&kinFront(tag,best)&&!kinFront(tag,u.p)){if(!((N._kinLeft||0)>=1))continue;N._kinLeft--}
     if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;n++;if(INT.R.has(u.p))over[u.p]--;continue}}
     if(!P[u.p].s.length)continue;
     if(!ports){ports=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if((c===tag||allied(tag,c))&&P[i].s.length&&dI[i]>=0&&dI[i]<=6&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i))ports.push(i)}}
@@ -229,7 +232,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 只協助盟友時,只派出遠征軍(約三成)
     if(!own.length)usable=Math.max(2,Math.floor(usable*(OVERLORD[tag]?.35:.25)));
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
-    {const kin=p=>{const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)&&ownC(c)};let kd=0;for(const p of fr)if(kin(p))kd+=desired[p];const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd}
+    {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
     const oth={};if(S.exp)for(const p of fr){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag)&&u.str>=.3&&u.org>=.2)n++;oth[p]=n}/* 盟軍殘兵不算佔位(和玩家相同) */
@@ -265,13 +268,13 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(moved>40)break;
       const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bs=-1e9;
       // 只送往還有空位的前線;全部滿了就留在後方當預備隊
-      for(const p of fr){if(dU[p]<0||desired[p]-assigned[p]<.5)continue;if(remote(p)&&rA>=rCap)continue;const sc=(desired[p]-assigned[p])-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
-      if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;totA++;moved++;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
+      for(const p of fr){if(dU[p]<0||desired[p]-assigned[p]<.5)continue;if(remote(p)&&rA>=rCap)continue;if(kinFront(tag,p)&&!kinFront(tag,u.p)&&!((N._kinLeft||0)>=1))continue;/* 同陣營中國勢力前線的上限(逐省取整會超過) */const sc=(desired[p]-assigned[p])-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
+      if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;totA++;moved++;if(kinFront(tag,best)&&!kinFront(tag,u.p))N._kinLeft--;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
       // 海運到最近前線的沿海省份
       // 先選 3000 公里內的港口(離前線步數少的優先,再看距離);近處沒有才往遠處送。遠方戰場受 15% 上限限制
-      if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4||neck.has(i)||pocket.has(i))continue;if(INT.dI&&!(INT.dI[i]>=0&&INT.dI[i]<=4))continue;/* 只運往主戰場附近的港口 */if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
+      if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4||neck.has(i)||pocket.has(i))continue;if(kinFront(tag,i)&&!((N._kinLeft||0)>=1))continue;if(INT.dI&&!(INT.dI[i]>=0&&INT.dI[i]<=4))continue;/* 只運往主戰場附近的港口 */if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
           const isR=!!dO&&(dN[i]<0||dN[i]>4);if(isR&&rA>=rCap)continue;const k=km(u.p,i);const sc=dF[i]+(k>3000?100:0)+k/1e5;if(sc<cd){cd=sc;c=i;cR=isR}}
-        if(c>=0&&orderSea(u,c)===true){moved++;totA++;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
+        if(c>=0&&orderSea(u,c)===true){moved++;totA++;if(kinFront(tag,c))N._kinLeft--;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
     // 島國本土增援:本土守軍低於需要時,從後方或威脅最小的前線抽調待命部隊,經海路運回本土港口
     if(isIsland(N)&&homeN<garrison&&(N._islT||0)<=S.day){
       const ports=[];for(let i=0;i<NL;i++)if(homeD[i]>=0&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i])ports.push(i);
