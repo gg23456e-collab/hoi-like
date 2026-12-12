@@ -24,7 +24,7 @@ function buildResources(){PR=P.slice(0,NL).map(()=>({}));
     for(const[i,w]of ps)PR[i][r]=(PR[i][r]||0)+amt*w/tw}
   for(const o of PR)for(const k in o)o[k]=Math.round(o[k]*10)/10}
 // 生產線每座工廠需要的資源
-const RES_NEED={inf:{steel:.4},art:{steel:.5,tungsten:.15},tank:{steel:.6,chromium:.3,oil:.3},ftr:{steel:.2,rubber:.2,oil:.2},bmb:{steel:.25,rubber:.2,oil:.25},cas:{steel:.2,rubber:.2,oil:.2},nav:{steel:.2,rubber:.2,oil:.2},trp:{rubber:.2,oil:.1},mot:{steel:.3,rubber:.3,oil:.1}};
+const RES_NEED={inf:{steel:.4},art:{steel:.5,tungsten:.15},tank:{steel:.6,chromium:.3,oil:.3},mtank:{steel:.7,chromium:.35,oil:.3},htank:{steel:.9,chromium:.45,oil:.3},ftr:{steel:.2,rubber:.2,oil:.2},bmb:{steel:.25,rubber:.2,oil:.25},cas:{steel:.2,rubber:.2,oil:.2},nav:{steel:.2,rubber:.2,oil:.2},trp:{rubber:.2,oil:.1},mot:{steel:.3,rubber:.3,oil:.1}};
 const DOCK_NEED={steel:.5,chromium:.15};
 const TRADE_UNIT=4,CIV_PER=8;// 每 8 單位資源需要 1 座民用工廠
 function resProd(N,raw){const o={};for(const k of RES_KEYS)o[k]=0;

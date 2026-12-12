@@ -2,34 +2,43 @@
 'use strict';
 // 營:atk 攻擊、def 防禦、w 戰鬥寬度、mp 人力(千)、eq 裝備、ap 穿甲、sup 為支援連
 const BAT={
-  inf:{n:'步兵營',atk:1.4,def:3.4,w:2,mp:1.8,eq:{inf:19},ap:0},
-  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1'},
-  arm:{n:'戰車營',atk:7.4,def:2.4,w:2,mp:2,eq:{inf:4,tank:15},ap:4,tech:'arm1',armor:1},
-  at:{n:'反戰車營',atk:1,def:1.8,w:1,mp:.8,eq:{inf:4,art:8},ap:6,tech:'at1'},
+  inf:{n:'步兵營',atk:1.4,def:3.4,w:2,mp:1.8,eq:{inf:19},ap:0,ge:'inf'},
+  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1',ge:'art'},
+  arm:{n:'戰車營',atk:7.4,def:2.4,w:2,mp:2,eq:{inf:4,tank:15},ap:4,tech:'arm1',armor:1,ge:'tank',
+    xp:{n:'輕坦營',atk:6,def:2,arml:5,spd:36,d:'便宜、速度快;裝甲薄,敵方穿甲 5 以上就打得穿'}},
+  marm:{n:'中坦營',atk:9,def:3,w:2,mp:2,eq:{inf:4,mtank:15},ap:5,tech:'arm2',armor:1,ge:'mtank',arml:6,spd:34,exp:1,d:'主力突破,攻守與速度均衡;敵方穿甲 6 以上打得穿'},
+  harm:{n:'重坦營',atk:11,def:5,w:2,mp:2.2,eq:{inf:4,htank:15},ap:7,tech:'arm3',armor:1,ge:'htank',arml:9,spd:26,exp:1,d:'攻堅用,裝甲厚(敵方穿甲 9 以上才打得穿);很貴、很慢,不擅長追擊'},
+  at:{n:'反戰車營',atk:1,def:1.8,w:1,mp:.8,eq:{inf:4,art:8},ap:6,tech:'at1',ge:'art'},
   eng:{n:'工兵連',atk:.3,def:1,w:0,mp:.5,eq:{inf:8},ap:0,sup:1,d:'防禦 +8%,構築工事加快'},
   rec:{n:'偵察連',atk:.6,def:.4,w:0,mp:.3,eq:{inf:6},ap:0,sup:1,d:'攻擊 +5%'},
-  mot:{n:'摩托化步兵營',atk:1.5,def:3.2,w:2,mp:1.8,eq:{inf:19,mot:6},ap:0,tech:'mot1',motor:1},
-  mech:{n:'機械化步兵營',atk:2,def:4,w:2,mp:1.8,eq:{inf:16,mot:4,tank:3},ap:1,tech:'mech1',motor:1,armor:.5},
-  td:{n:'戰車殲擊營',atk:1.6,def:2.6,w:2,mp:.8,eq:{inf:4,tank:6,art:4},ap:8,tech:'td1',motor:1},
-  sg:{n:'突擊砲營',atk:4,def:2.6,w:2,mp:1,eq:{inf:4,tank:6,art:6},ap:3,tech:'sg1',motor:1,armor:.6},
+  mot:{n:'摩托化步兵營',atk:1.5,def:3.2,w:2,mp:1.8,eq:{inf:19,mot:6},ap:0,tech:'mot1',motor:1,ge:'inf'},
+  mech:{n:'機械化步兵營',atk:2,def:4,w:2,mp:1.8,eq:{inf:16,mot:4,tank:3},ap:1,tech:'mech1',motor:1,armor:.5,ge:'inf'},
+  td:{n:'戰車殲擊營',atk:1.6,def:2.6,w:2,mp:.8,eq:{inf:4,tank:6,art:4},ap:8,tech:'td1',motor:1,ge:'art',xp:{eq:{inf:4,mtank:6,art:4},ge:'mtank'}},
+  sg:{n:'突擊砲營',atk:4,def:2.6,w:2,mp:1,eq:{inf:4,tank:6,art:6},ap:3,tech:'sg1',motor:1,armor:.6,ge:'art',xp:{eq:{inf:4,mtank:6,art:6},ge:'mtank'}},
 };
+// 新版規則的營數據(xp 覆蓋;exp:1 的營只有新版規則才有)
+function batOf(k){const B=BAT[k];if(!B)return null;if(typeof S!=='undefined'&&S&&S.exp)return B.xp?Object.assign({},B,B.xp):B;return B.exp?null:B}
 const BAT_KEYS=Object.keys(BAT);
 const MAX_LINE=10,MAX_SUP=2;
 function defaultTpls(){return{inf:{n:'步兵師',b:{inf:5,art:1}},arm:{n:'裝甲師',b:{arm:4,inf:1,art:1}}}}
 function tplOf(N,id){N.tpl=N.tpl||defaultTpls();return N.tpl[id]||N.tpl.inf||defaultTpls().inf}
 function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,motor=0;const eq={};const at2=N&&has(N,'at2')?2:0;
-  for(const[k,n]of Object.entries(b)){if(!n)continue;const B=BAT[k];if(!B)continue;atk+=B.atk*n;def+=B.def*n;w+=B.w*n;mp+=B.mp*n;ap=Math.max(ap,B.ap+((k==='at'||k==='td')?at2:0));if(!B.sup)line+=n;if(B.armor)armor+=n*(B.armor===1?1:B.armor);if(B.motor||B.armor)motor+=n;for(const[e,v]of Object.entries(B.eq))eq[e]=(eq[e]||0)+v*n}
+  const gw={a:{},d:{}};let alw=0,als=0,spw=0,sps=0;/* 代數權重、裝甲等級(按裝甲量加權)、裝甲營速度 */
+  for(const[k,n]of Object.entries(b)){if(!n)continue;const B=batOf(k);if(!B)continue;atk+=B.atk*n;def+=B.def*n;w+=B.w*n;mp+=B.mp*n;ap=Math.max(ap,B.ap+((k==='at'||k==='td')?at2:0));if(!B.sup)line+=n;if(B.armor)armor+=n*(B.armor===1?1:B.armor);if(B.motor||B.armor)motor+=n;for(const[e,v]of Object.entries(B.eq))eq[e]=(eq[e]||0)+v*n;
+    const gk=B.ge||'_';gw.a[gk]=(gw.a[gk]||0)+B.atk*n;gw.d[gk]=(gw.d[gk]||0)+B.def*n;
+    if(B.armor){const aw=n*(B.armor===1?1:B.armor);alw+=aw;als+=aw*(B.arml||6)}if(B.armor===1){spw+=n;sps+=n*(B.spd||34)}}
   if(b.eng){def*=1.08}if(b.rec){atk*=1+.05*(N&&has(N,'armcar')?2:1)}
-  const af=line?armor/line:0,mf=line?motor/line:0;
-  return{n:T.n,atk:+atk.toFixed(1),def:+def.toFixed(1),w:Math.max(1,w),mp:+mp.toFixed(1),eq,ap,hard:+(af*.75).toFixed(2),cat:af>=.4?'arm':'inf',spd:af>=1/3?34:mf>=.75?30:22,days:Math.round(25+3*line+4*armor),line,af}}
+  const af=line?armor/line:0,mf=line?motor/line:0;const aspd=spw?Math.round(sps/spw):34;
+  return{n:T.n,atk:+atk.toFixed(1),def:+def.toFixed(1),w:Math.max(1,w),mp:+mp.toFixed(1),eq,ap,hard:+(af*.75).toFixed(2),cat:af>=.4?'arm':'inf',spd:af>=1/3?aspd:mf>=.75?30:22,days:Math.round(25+3*line+4*armor),line,af,
+    gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6}}
 // 效能:範本的編成(T.b)不會原地修改(編輯與 AI 都換成新物件),先用物件本身比對,避免每次都轉成字串
 function tplStats(N,id){const T=tplOf(N,id);const a=has(N,'at2'),c=has(N,'armcar');if(T._s&&T._bRef===T.b&&T._a===a&&T._c===c)return T._s;
-  const v=JSON.stringify(T.b)+(a?1:0)+(c?1:0);if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
+  const v=JSON.stringify(T.b)+(a?1:0)+(c?1:0)+(S&&S.exp?'x':'');if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
   Object.defineProperty(T,'_bRef',{value:T.b,writable:true,configurable:true,enumerable:false});T._a=a;T._c=c;return T._s}
 // 單位目前的範本數據
 function UT(u){const N=N_(u.tag);if(!N)return TPL[u.type];if(u.tp==null||!(N.tpl&&N.tpl[u.tp]))u.tp=u.type;return tplStats(N,u.tp)}
 function tplInUse(N,id){return S.units.some(u=>u.tag===N.tag&&u.tp===id)||N.train.some(t=>t.t===id)}
-function tplCanUse(N,T){for(const k of Object.keys(T.b))if(T.b[k]&&BAT[k].tech&&!has(N,BAT[k].tech))return false;return true}
+function tplCanUse(N,T){for(const k of Object.keys(T.b))if(T.b[k]&&(!batOf(k)||BAT[k].tech&&!has(N,BAT[k].tech)))return false;return true}
 // ---------- 作戰計畫 ----------
 // A.front={tgt:國家代碼或 null(所有交戰國)};A.obj=進攻目標省份(null 為只防守)
 // 和平時期的邊境布防:A.front={tgt,border:true},沿著與 tgt 接壤的省份平均布防;開戰後自動轉為一般前線

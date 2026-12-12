@@ -4,7 +4,7 @@
 // ・受援國只收用得到的量(補滿部隊缺額,加約 60 天戰損);多的退回,不算貢獻
 // ・收到的裝備、別人借來的工廠都不能轉送/轉借;補充部隊時先用掉收到的裝備
 const AID_LAND=14,AID_SEA=20,AID_SEA_MAX=60,AID_CD=30,AID_FAC_CAP=.25,AID_AI_FAC_CAP=.15,AID_DIV_IC=172/* 約 2 個步兵師的裝備 */,AID_FAC_MIN_DIV=5;
-const AID_LAND_EQ=['inf','art','tank','mot'];
+const AID_LAND_EQ=['inf','art','tank','mtank','htank','mot'];
 function aidS(){return S.aidQ||(S.aidQ=[])}
 // 本土被佔比例(以勝利點加權):本國核心省份不在本國或盟友手上的比例
 function coreLost(N){if(N._clD===S.day&&N._clS===S)return N._cl;let a=0,b=0;for(let i=0;i<NL;i++){if(P[i].tag!==N.tag)continue;const w=(PV[i]||0)+1,c=S.prov[i].c;b+=w;if(c!==N.tag&&!allied(N.tag,c))a+=w}
@@ -19,7 +19,7 @@ const aidRcv=(N,k)=>N.rcv&&N.rcv[k]||0;
 // 可以送出去的量(收到的不能轉送)
 function aidFree(N,k){return Math.max(0,Math.floor((N.stock[k]||0)-aidRcv(N,k)))}
 function aidUse(N,k,x){if(N.rcv&&N.rcv[k])N.rcv[k]=Math.max(0,N.rcv[k]-x)}
-function aidGift(N,k,v){N.stock[k]=(N.stock[k]||0)+v;N.rcv=N.rcv||{};N.rcv[k]=(N.rcv[k]||0)+v}
+function aidGift(N,k,v,ga){if(ga&&isGenEq(k))genAddArr(N,k,ga);else genAdd(N,k,v);N.rcv=N.rcv||{};N.rcv[k]=(N.rcv[k]||0)+v}
 const shareEnemy=(a,b)=>N_(a).war.some(e=>alive(e)&&atWar(b,e));
 const coBell=(a,b)=>allied(a,b)&&a!==b||shareEnemy(a,b);
 // 援助被侵略的一方:沒有一起作戰的國家,也願意援助遭到攻擊的國家,條件是:自己沒有在打仗、沒有中立法、和侵略國不是盟友、意識形態和侵略國不同(例如 1937~41 年蘇聯援助中國;所有國家相同)
@@ -56,7 +56,7 @@ function aidCredit(f,t,ic){const en=N_(t).war.filter(alive);if(!en.length||!(ic>
 const aidNewId=()=>(S.aidId=(S.aidId||0)+1);
 const aidSeen=(...t)=>S.player&&t.some(x=>x===S.player);
 // 送裝備(呼叫前已確定對方要收 n)
-function aidShip(D,R,k,n){const r=aidRoute(D.tag,R.tag);D.stock[k]-=n;aidS().push({id:aidNewId(),k:'eq',f:D.tag,t:R.tag,e:k,n,arr:S.day+r.days});(S.aidN=S.aidN||{eq:0,fac:0,ic:0}).eq++;return r.days}
+function aidShip(D,R,k,n){const r=aidRoute(D.tag,R.tag);/* 裝備代數:送最新的一代,到貨時保留代數 */let ga=null;if(isGenEq(k)){genSync1(D,k,0);const a=genArr(D,k).slice();D.stock[k]-=n;ga=a.map(()=>0);let left=n;for(let g=a.length-1;g>=0&&left>1e-9;g--){const t=Math.min(a[g],left);ga[g]=t;left-=t}const A=genArr(D,k);for(let g=0;g<A.length;g++)A[g]-=ga[g]}else D.stock[k]-=n;aidS().push({id:aidNewId(),k:'eq',f:D.tag,t:R.tag,e:k,n,arr:S.day+r.days,ga});(S.aidN=S.aidN||{eq:0,fac:0,ic:0}).eq++;return r.days}
 // 玩家/電腦送裝備的完整流程。回傳 {ok,n,back,days,why}
 function aidSendEq(D,R,k,n){const w=aidWhy(D,R);if(w)return{ok:false,why:w};n=Math.min(Math.floor(n),aidFree(D,k));if(!(n>0))return{ok:false,why:aidRcv(D,k)>0?'沒有可送的量(收到的援助不能轉送)':'庫存不夠'};
   const acc=aidAccept(R,k,n);if(acc<=0)return{ok:false,why:`${nm(R.tag)}婉拒:目前用不到${EQ[k].n}`};const days=aidShip(D,R,k,acc);return{ok:true,n:acc,back:n-acc,days}}
@@ -74,9 +74,9 @@ function aidRecall(id){const L=aidS(),i=L.findIndex(a=>a.id===id);if(i<0)return 
 // 每天:到貨、到期、路線斷了退回
 function aidDay(){if(!S.aidQ||!S.aidQ.length){aidClamp();return}const L=S.aidQ;
   for(let i=L.length-1;i>=0;i--){const a=L[i],F=N_(a.f),T=N_(a.t);const gone=!F||!F.alive||!T||!T.alive||atWar(a.f,a.t);
-    if(a.k==='eq'){if(gone){if(F&&F.alive)F.stock[a.e]+=a.n;L.splice(i,1);continue}if(S.day<a.arr)continue;L.splice(i,1);
-      const r=aidRoute(a.f,a.t);if(!r.days){F.stock[a.e]+=a.n;if(aidSeen(a.f,a.t))log(`送往${nm(a.t)}的${EQ[a.e].n} ${a.n} 因路線中斷(${r.why})退回${nm(a.f)}。`,'warn');continue}
-      aidGift(T,a.e,a.n);const ic=aidIC(a.e,a.n);aidCredit(a.f,a.t,ic);S.aidN.ic+=ic;(S.aidLog=S.aidLog||[]).push({d:S.day,f:a.f,t:a.t,e:a.e,n:a.n});if(S.aidLog.length>400)S.aidLog.splice(0,100);
+    if(a.k==='eq'){if(gone){if(F&&F.alive){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n}L.splice(i,1);continue}if(S.day<a.arr)continue;L.splice(i,1);
+      const r=aidRoute(a.f,a.t);if(!r.days){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n;if(aidSeen(a.f,a.t))log(`送往${nm(a.t)}的${EQ[a.e].n} ${a.n} 因路線中斷(${r.why})退回${nm(a.f)}。`,'warn');continue}
+      aidGift(T,a.e,a.n,a.ga);const ic=aidIC(a.e,a.n);aidCredit(a.f,a.t,ic);S.aidN.ic+=ic;(S.aidLog=S.aidLog||[]).push({d:S.day,f:a.f,t:a.t,e:a.e,n:a.n});if(S.aidLog.length>400)S.aidLog.splice(0,100);
       if(aidSeen(a.f,a.t)||allied(S.player,a.t))log(`${nm(a.f)}援助的${EQ[a.e].n} ${a.n} 已送達${nm(a.t)}。`,a.t===S.player?'good':'');continue}
     // 工廠
     if(gone){L.splice(i,1);continue}

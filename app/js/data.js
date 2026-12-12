@@ -106,7 +106,9 @@ const FLEET_BASES = {
 const EQ = {
   inf:{n:'步兵裝備',cost:.5,tech:null},
   art:{n:'火砲',cost:3,tech:'art1'},
-  tank:{n:'坦克',cost:8,tech:'arm1'},
+  tank:{n:'輕型坦克',cost:8,tech:'arm1'},
+  mtank:{n:'中型坦克',cost:9,tech:'arm2',exp:1},
+  htank:{n:'重型坦克',cost:15,tech:'arm3',exp:1},
   ftr:{n:'戰鬥機',cost:12,tech:'ftr1'},
   bmb:{n:'轟炸機',cost:20,tech:'bmb1'},
   cas:{n:'近接支援機',cost:14,tech:'cas1'},

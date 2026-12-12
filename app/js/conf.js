@@ -49,7 +49,7 @@ function confBuild(t,wars,pot){const N=N_(t);
   const cap=N.capital,capBy=cap!=null&&S.prov[cap]&&S.prov[cap].c!==t&&parts.includes(S.prov[cap].c)&&!confSubj(S.prov[cap].c)?S.prov[cap].c:null;
   const capLot=cap!=null?lots.findIndex(L=>L.ps.includes(cap)):-1;
   if(!vic&&capBy)lots.push({kind:'gov',n:`${nm(t)}政府`,raw:.12*R,capBy,capLot});
-  {/* 交出庫存一半,繳獲的武器要另外的彈藥與零件,只有約五成能用:實際得到四分之一 */const amt={};let ic=0;for(const k in EQ){const a=Math.floor((N.stock[k]||0)/4);if(a>0){amt[k]=a;ic+=a*EQ[k].cost}}if(ic>=150)lots.push({kind:'eq',n:'裝備一批',amt,raw:.03*R})}
+  {/* 交出庫存一半,繳獲的武器要另外的彈藥與零件,只有約五成能用:實際得到四分之一 */const amt={},ga={};let ic=0;for(const k in EQ){const a=Math.floor((N.stock[k]||0)/4);if(a>0){amt[k]=a;ic+=a*EQ[k].cost;if(isGenEq(k)){const s=genStock(N,k),t=s.reduce((p,q)=>p+q,0)||1;ga[k]=s.map(x=>x/t)}}}if(ic>=150)lots.push({kind:'eq',n:'裝備一批',amt,ga,raw:.03*R})/* ga:各代比例(繳獲保留代數) */}
   {const m=pot.reduce((s,i)=>s+(S.prov[i].mil||0),0);const n=Math.floor(.3*m);if(n>=2)lots.push({kind:'fac',n:'拆走軍工廠',f:n,raw:.06*R})}
   {const rs={};for(const i of pot)if(S.prov[i].c===t&&PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k];const k=Object.keys(rs).sort((a,b)=>rs[b]-rs[a])[0];
     if(k&&rs[k]*.5>=2)lots.push({kind:'res',n:`${RES[k]}供應 12 個月`,k,amt:Math.round(rs[k]*.5*10)/10,raw:.05*R})}
@@ -179,7 +179,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
   else{// 沒有剩下的本土:暫管的地直接歸暫管國
     for(const i of all){const q=S.prov[i];if(q.o===t){q.o=q.adm?q.adm.by:q.c;delete q.adm}}out.push(`${nm(t)}的領土全部被瓜分,不再存在`)}
   // 裝備、資源
-  const el=c.lots.find(L=>L.kind==='eq');if(el&&el.win&&alive(el.win)){const W=N_(el.win);for(const k in el.amt)W.stock[k]=(W.stock[k]||0)+el.amt[k];out.push(`${nm(el.win)}得到${el.n}(${el.price} 點)`)}
+  const el=c.lots.find(L=>L.kind==='eq');if(el&&el.win&&alive(el.win)){const W=N_(el.win);for(const k in el.amt){if(el.ga&&el.ga[k]&&isGenEq(k))genAddArr(W,k,el.ga[k].map(x=>x*el.amt[k]));else W.stock[k]=(W.stock[k]||0)+el.amt[k]}out.push(`${nm(el.win)}得到${el.n}(${el.price} 點)`)}
   const rl=c.lots.find(L=>L.kind==='res');if(rl&&rl.win&&alive(rl.win)&&alive(t)){(S.resSup=S.resSup||[]).push({from:t,to:rl.win,k:rl.k,amt:rl.amt,until:S.day+CONF_RES_D});out.push(`${nm(rl.win)}得到${rl.n}(每天 ${rl.amt})`)}
   for(const L of c.lots)if(!L.win&&L.kind!=='land')out.push(`${L.n}流標`);
   c.out=out;(S.confs=S.confs||[]).push({d:S.day,t,parts:c.parts,pts:c.pts0,lots:c.lots.map(L=>({n:L.n,kind:L.kind,win:L.win,price:L.price,base:L.base})),deals:(c.deals||[]).map(d=>`${d.a}→${d.b}:${c.lots[d.l].n}${d.s!=null?'⇄'+c.lots[d.s].n:' '+d.p}`),out});
@@ -214,7 +214,7 @@ function confApplyNeg(c){const L=c.t,g=c.neg;const out=[];S.conf=null;const sw=n
   // 其餘雙方互相佔領的地全部歸還
   let back=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===q.c)continue;const ow=sw.has(q.o)&&sl.has(q.c),ol=sl.has(q.o)&&sw.has(q.c);if(!ow&&!ol)continue;const by=q.c;q.c=q.o;delete q.hs;back++;confEvict(i,by)}
   if(back)out.push(`其餘 ${back} 個佔領的省份歸還原本的國家`);
-  const el=c.lots.find(x=>x.kind==='eq');if(el&&el.win&&alive(el.win)){const X=N_(el.win),T=N_(L);for(const k in el.amt){const m=Math.min(el.amt[k],T.stock[k]||0);T.stock[k]=(T.stock[k]||0)-m;X.stock[k]=(X.stock[k]||0)+m}out.push(`${nm(el.win)}得到${el.n}(${el.price} 點)`)}
+  const el=c.lots.find(x=>x.kind==='eq');if(el&&el.win&&alive(el.win)){const X=N_(el.win),T=N_(L);for(const k in el.amt){const m=Math.min(el.amt[k],T.stock[k]||0);if(isGenEq(k)){genAddArr(X,k,genTakeProp(T,k,m))}else{T.stock[k]=(T.stock[k]||0)-m;X.stock[k]=(X.stock[k]||0)+m}}out.push(`${nm(el.win)}得到${el.n}(${el.price} 點)`)}
   const rl=c.lots.find(x=>x.kind==='res');if(rl&&rl.win&&alive(rl.win)&&alive(L)){(S.resSup=S.resSup||[]).push({from:L,to:rl.win,k:rl.k,amt:rl.amt,until:S.day+CONF_RES_D});out.push(`${nm(rl.win)}得到${rl.n}(每天 ${rl.amt})`)}
   if(alive(g.a)&&alive(g.b))makePeace(g.a,g.b);
   c.out=out;(S.confs=S.confs||[]).push({d:S.day,t:L,neg:1,parts:c.parts,pts:c.pts0,lots:c.lots.map(x=>({n:x.n,kind:x.kind,win:x.win,price:x.price,base:x.base})),deals:(c.deals||[]).map(d=>`${d.a}→${d.b}:${c.lots[d.l].n}${d.s!=null?'⇄'+c.lots[d.s].n:' '+d.p}`),out});

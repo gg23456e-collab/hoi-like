@@ -54,7 +54,7 @@ function decFortBusy(N,tag){return N.cons.some(c=>c.dec===tag)}
 // 決議組建的師:跟正常訓練一樣從庫存扣裝備與人力(只省下訓練時間);不夠時以不滿編成軍(最少一成)
 function decDiv(N,n,p){const tp=N.tpl&&N.tpl.inf?tplStats(N,'inf'):{eq:{inf:100,art:12},mp:10};const out=[];if(p==null)p=deployProv(N);if(p<0)return out;let short=false;
   for(let i=0;i<n;i++){let f=1;for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&v>0)f=Math.min(f,(N.stock[k]||0)/v);if(tp.mp>0)f=Math.min(f,(N.mp||0)/tp.mp);f=Math.max(0,f);
-    if(f>0){pay(N,tp,f,'tr');N.mp=Math.max(0,(N.mp||0)-tp.mp*f)}if(f<1)short=true;out.push(addUnit(N.tag,'inf',p,Math.max(.1,f),.8,'inf'))}
+    let gs=null;if(f>0){gs=pay(N,tp,f,'tr');N.mp=Math.max(0,(N.mp||0)-tp.mp*f)}if(f<1)short=true;{const nu=addUnit(N.tag,'inf',p,Math.max(.1,f),.8,'inf');if(gs&&Object.keys(gs).length)nu.g=gs;out.push(nu)}}
   if(short&&N.tag===S.player)log(`裝備或人力不夠,新組建的師未滿編,之後會從庫存慢慢補齊。`,'warn');rebuildIndex();return out}
 function decKey(id,t){return t?id+':'+t:id}
 function decUnlocked(N,id){const D=DECISIONS[id];return D&&(D.open||(N.decUnl&&N.decUnl.includes(id)))}

@@ -1,0 +1,102 @@
+// 陸軍裝備代數(新版規則,S.exp 才啟用;舊版規則不變)
+// 原則:研究只解鎖「可以生產新一代」;戰力看部隊身上實際的裝備代數。庫存按代數記錄,補充與訓練先用最新一代;
+// 有較新的庫存時,部隊每 5 天換掉約一成舊裝備(約 50 天換完),換下的回到庫存。外援與繳獲保留原本的代數。所有國家同一規則。
+'use strict';
+// f:戰力係數(乘在用這項裝備的營);tech:解鎖該代生產的科技(null = 不能生產);cost:單價;nm:代數名稱
+const GEN_EQ={
+  inf:{f:[.935,1.1,1.2,1.3,1.4],tech:[null,'inf1','inf2','inf3','inf4'],cost:[.5,.5,.55,.6,.65],nm:['舊式','I','II','III','IV']},
+  art:{f:[1,1.25,1.5],tech:['art1','art2','art3'],cost:[3,3.3,3.6],nm:['I','II','III']},
+  tank:{f:[1,1.15],tech:['arm1','arm1b'],cost:[6,6.6],nm:['I','II']},
+  mtank:{f:[1,1.15,1.3],tech:['arm2','arm2b','arm4'],cost:[9,9.9,10.8],nm:['I','II','III']},
+  htank:{f:[1,1.15],tech:['arm3','arm3b'],cost:[15,16.5],nm:['I','II']}};
+const GEN_KEYS=Object.keys(GEN_EQ);
+const GEN_SWAP=.1,GEN_SWAP_D=5,GEN_LINE_KEEP=.6;
+function genOn(){return !!(typeof S!=='undefined'&&S&&S.exp)}
+function isGenEq(k){return genOn()&&!!GEN_EQ[k]}
+// 已解鎖生產的最新一代(-1:還不能生產)
+function genMax(N,k){const G=GEN_EQ[k];let g=-1;for(let i=0;i<G.tech.length;i++)if(G.tech[i]&&has(N,G.tech[i]))g=i;return g}
+function genName(k,g){const G=GEN_EQ[k];return G?G.nm[Math.max(0,Math.min(G.nm.length-1,Math.round(g)))]:''}
+function genLabel(k,g){return `${EQ[k].n} ${genName(k,g)}`}
+// 平均代數 → 戰力係數(線性內插)
+function genF(k,g){const f=GEN_EQ[k].f;if(g==null)return f[Math.min(1,f.length-1)];const a=Math.max(0,Math.min(f.length-1,g)),i=Math.floor(a);return i>=f.length-1?f[f.length-1]:f[i]+(a-i)*(f[i+1]-f[i])}
+// ---------- 庫存 ----------
+function genArr(N,k){N.sg=N.sg||{};let a=N.sg[k];const L=GEN_EQ[k].f.length;if(!a){a=N.sg[k]=new Array(L).fill(0)}else while(a.length<L)a.push(0);return a}
+// 新增時沒有指定代數:用目前能生產的最新一代(都不能生產時用最舊的一代)
+function genDef(N,k){return Math.max(0,genMax(N,k))}
+function genAdd(N,k,v,g){if(!(v>0))return;N.stock[k]=(N.stock[k]||0)+v;if(!isGenEq(k))return;genArr(N,k)[g==null?genDef(N,k):g]+=v}
+// 從庫存拿 v(最新的一代先拿),回傳拿到的平均代數;庫存不夠時拿光為止
+function genTake(N,k,v){if(!(v>0))return null;const have=N.stock[k]||0;const x=Math.min(v,have);N.stock[k]=Math.max(0,have-v);if(!isGenEq(k)||x<=0)return null;
+  genSync1(N,k,x);const a=genArr(N,k);let left=x,s=0;for(let g=a.length-1;g>=0&&left>1e-9;g--){const t=Math.min(a[g],left);a[g]-=t;left-=t;s+=t*g}return s/Math.max(1e-9,x-left)}
+// 按比例拿(繳獲、交出一半庫存):回傳各代的數量
+function genTakeProp(N,k,v){const have=N.stock[k]||0;const x=Math.min(v,have);N.stock[k]=Math.max(0,have-v);if(!isGenEq(k)||x<=0)return null;
+  genSync1(N,k,x);const a=genArr(N,k);const tot=a.reduce((p,q)=>p+q,0)||1;const out=a.map(c=>c*x/tot);for(let g=0;g<a.length;g++)a[g]=Math.max(0,a[g]-out[g]);return out}
+function genAddArr(N,k,arr){if(!arr){return}let t=0;for(let g=0;g<arr.length;g++){if(arr[g]>0){genAdd(N,k,arr[g],Math.min(g,GEN_EQ[k].f.length-1));t+=arr[g]}}return t}
+// 安全網:其他程式直接改了 N.stock(沒有經過上面的函式)時,讓各代合計等於庫存。多出來的算最新一代,少了的從最新一代扣
+// pre:即將拿走的量(拿之前呼叫時,庫存已先扣掉,這裡要加回來比對)
+function genSync1(N,k,pre){const a=genArr(N,k);const want=(N.stock[k]||0)+(pre||0);let sum=0;for(const c of a)sum+=c;let d=want-sum;if(Math.abs(d)<1e-6)return;
+  if(d>0){a[genDef(N,k)]+=d;return}d=-d;for(let g=a.length-1;g>=0&&d>1e-9;g--){const t=Math.min(a[g],d);a[g]-=t;d-=t}}
+function genSync(N){if(!genOn())return;for(const k of GEN_KEYS)genSync1(N,k,0)}
+// 各代庫存(UI)
+function genStock(N,k){genSync1(N,k,0);return genArr(N,k)}
+// ---------- 部隊 ----------
+function genU(u,k){if(u.g&&u.g[k]!=null)return u.g[k];const N=N_(u.tag);const d=N&&N.g0&&N.g0[k]!=null?N.g0[k]:(N?genDef(N,k):1);u.g=u.g||{};u.g[k]=d;return d}
+// 補充或訓練拿到 add 份(平均代數 gx)的裝備,和原本 held 份混合
+function genMix(u,k,held,add,gx){if(gx==null||!(add>0))return;const g0=genU(u,k);u.g[k]=(g0*Math.max(0,held)+gx*add)/(Math.max(0,held)+add)}
+// 範本的戰力權重:每個營的攻防算在它的主要裝備上(步兵營 → 步兵裝備、砲兵營 → 火砲、戰車營 → 該型坦克)
+function genW(T){if(T._gw)return T._gw;return null}
+// 戰力乘數:各營攻擊(或防禦)按代數係數加權
+function genMult(u,t,attack){if(!genOn()||!t.gw)return 1;const W=attack?t.gw.a:t.gw.d;let s=W._||0,tot=W._||0;for(const k in W){if(k==='_')continue;s+=W[k]*genF(k,genU(u,k));tot+=W[k]}return tot>0?s/tot:1}
+// 換裝:每 5 天,有較新一代庫存時,換掉約一成舊裝備(換下的回到庫存,記成部隊原本最舊的那一代)
+function genSwapTick(){if(!genOn()||S.day%GEN_SWAP_D)return;
+  for(const u of S.units){if(u.sea||u.str<.05)continue;const N=N_(u.tag);if(!N||!N.alive)continue;const tp=UT(u);
+    for(const k in tp.eq){if(!GEN_EQ[k])continue;const a=genArr(N,k);const g=genU(u,k);let top=-1;for(let i=a.length-1;i>=0;i--)if(a[i]>=1){top=i;break}if(top<0||top<=g+.05)continue;
+      const held=tp.eq[k]*u.str;const x=Math.min(held*GEN_SWAP,a[top]);if(x<.5)continue;const back=Math.floor(g);
+      a[top]-=x;a[back]+=x;u.g[k]=Math.min(top,(g*held-back*x+top*x)/held)}}}
+// 開局(新版規則)的裝備代數:七個列強與波蘭、捷克、瑞典、西班牙用步兵裝備 I;中國七成舊式;其他國家舊式
+const GEN_START_I=new Set(['GER','SOV','ENG','FRA','USA','ITA','JAP','POL','CZE','SWE','SPA']);
+const GEN_START_INF={CHI:.3};
+function genStart(N){if(!genOn())return;const k0=GEN_START_I.has(N.tag)?1:(GEN_START_INF[N.tag]!=null?GEN_START_INF[N.tag]:0);
+  N.g0={inf:k0,art:0,tank:0,mtank:0,htank:0};N.sg={};for(const k of GEN_KEYS){const a=genArr(N,k);const v=N.stock[k]||0;if(!v)continue;
+    if(k==='inf'){const lo=Math.floor(k0),fr=k0-lo;a[lo]+=v*(1-fr);if(fr>0)a[lo+1]+=v*fr}else a[0]+=v}
+  for(const u of S.units)if(u.tag===N.tag&&!u.sea){u.g={};for(const k of GEN_KEYS)u.g[k]=N.g0[k]}}
+// ---------- 生產線 ----------
+// 產線識別:同一種裝備可以有好幾條不同代數的產線
+function lineKey(l){return l.g!=null&&isGenEq(l.eq)?l.eq+'@'+l.g:l.eq}
+function lineByKey(N,key){return N.lines.find(l=>lineKey(l)===key)}
+function newLine(N,eq,g){const l={eq,f:0,eff:.15*(1-(mods(N).lineReset||0))};if(isGenEq(eq))l.g=g!=null?g:Math.max(0,genMax(N,eq));return l}
+// 產線換代:效率剩六成(新一代要重新熟悉);同代數的產線已存在時合併
+function setLineGen(N,l,g){if(!isGenEq(l.eq)||l.g===g)return;const o=N.lines.find(x=>x!==l&&x.eq===l.eq&&x.g===g);
+  if(o){o.eff=(o.eff*o.f+l.eff*GEN_LINE_KEEP*l.f)/Math.max(1,o.f+l.f);o.f+=l.f;N.lines=N.lines.filter(x=>x!==l)}else{l.g=g;l.eff=Math.max(.1,l.eff*GEN_LINE_KEEP)}N.lineW=null}
+// 單價(各代不同)
+function genCost(k,g){const G=GEN_EQ[k];return G.cost[Math.max(0,Math.min(G.cost.length-1,g==null?1:g))]}
+// 電腦:裝備夠時造最新一代;部隊缺額大、新一代又來不及補時,一部分產線留在上一代(便宜、效率不掉)
+function aiLineGen(N,k,share){const mx=genMax(N,k);if(mx<0)return[[Math.max(0,mx),1]];const lo=k==='inf'?1:0;if(mx<=lo)return[[mx,1]];
+  const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);let need=0;for(const u of us){const v=UT(u).eq[k];if(v)need+=(1-u.str)*v}
+  const short=need>(N.stock[k]||0)*1.5&&N.war.length;if(!short)return[[mx,1]];
+  const old=N.lines.some(l=>l.eq===k&&l.g===mx-1&&l.f>0)||N.lines.some(l=>l.eq===k&&l.g<mx);return old?[[mx,.5],[mx-1,.5]]:[[mx,1]]}
+if(typeof window!=='undefined')Object.assign(window,{genOn,genMax,genName,genLabel,genStock,genU,genMult,lineKey,lineByKey,setLineGen});
+// 產線識別字串 → 新產線
+function lineFromKey(N,key){const[eq,g]=key.split('@');return newLine(N,eq,g!=null?+g:null)}
+// 自動分配(新版規則):want 是各項裝備的工廠數。坦克按部隊與訓練中範本實際用到的型號分配;各項再依需求分到各代
+function autoLinesGen(N,want){const w=Object.assign({},want);
+  if(w.tank){const nd={tank:0,mtank:0,htank:0};for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq;for(const k in nd)if(e[k])nd[k]+=e[k]}
+    for(const t of N.train){const e=tplStats(N,t.t).eq||{};for(const k in nd)if(e[k])nd[k]+=e[k]}
+    const ks=Object.keys(nd).filter(k=>nd[k]>0&&genMax(N,k)>=0);if(ks.length){const tot=ks.reduce((a,k)=>a+nd[k],0);let left=w.tank;w.tank=0;
+      ks.forEach((k,i)=>{const n=i===ks.length-1?left:Math.round(want.tank*nd[k]/tot);w[k]=(w[k]||0)+n;left-=n})}}
+  const plan={};for(const k in w){if(!w[k])continue;if(!isGenEq(k)){plan[k]=w[k];continue}const sp=aiLineGen(N,k);let left=w[k];
+    sp.forEach(([g,s],i)=>{const n=i===sp.length-1?left:Math.round(w[k]*s);plan[k+'@'+g]=(plan[k+'@'+g]||0)+n;left-=n})}
+  for(const l of N.lines){const key=lineKey(l);if(plan[key]==null){l.f=0;continue}}
+  for(const key in plan){let l=lineByKey(N,key);if(!l){/* 同裝備換代:沿用舊產線(效率剩六成),沒有才開新線 */const[eq,g]=key.split('@');const o=g!=null?N.lines.find(x=>x.eq===eq&&plan[lineKey(x)]==null):null;if(o){setLineGen(N,o,+g);l=o}else{l=lineFromKey(N,key);N.lines.push(l)}}l.f=plan[key]}
+  N.lines=N.lines.filter(l=>l.f>0||!N.ai);N.lineW=null}
+// 電腦的裝甲師範本(新版規則):有中坦就用中坦為主力,有重坦時加 1 個重坦營;有機械化 / 摩托化步兵時用它們當步兵
+// 換範本時,部隊現有的坦克算舊型號:兵力按新舊型號的價值比例打折(不會憑空換到新坦克)
+function aiTplGen(N,T){const mk=has(N,'arm2'),hv=has(N,'arm3');const inf=has(N,'mech1')?{mech:2}:has(N,'mot1')?{mot:1}:{inf:1};
+  const b=Object.assign(mk?(hv?{marm:3,harm:1}:{marm:4}):{arm:4},inf,{art:1});if(JSON.stringify(b)===JSON.stringify(T.b))return;
+  const old=tplStats(N,'arm');T.b=b;const nw=tplStats(N,'arm');
+  const val=e=>{let s=0;for(const k in e)if(TANK_EQ[k])s+=e[k]*genCost(k,0);return s};const r=val(nw.eq)>0?Math.min(1,val(old.eq)/val(nw.eq)):1;
+  if(r<1)for(const u of S.units)if(u.tag===N.tag&&!u.sea&&u.tp==='arm')u.str=Math.max(.1,u.str*r)}
+// 選取部隊的裝備代數(介面):各項裝備的平均代數
+function genSelHTML(us){const o=[];for(const k of GEN_KEYS){let s=0,n=0;for(const u of us){const e=UT(u).eq[k];if(e){const w=e*u.str;s+=genU(u,k)*w;n+=w}}if(!n)continue;const g=s/n;
+  o.push(`${EQ[k].n} ${genName(k,Math.floor(g+1e-6))}${g-Math.floor(g+1e-6)>.05?`→${genName(k,Math.floor(g)+1)} ${Math.round((g-Math.floor(g))*100)}%`:''}`)}
+  return o.length?`<span class="small mut" title="部隊身上裝備的代數(戰力按代數計算;庫存有較新的一代時會慢慢換裝)">裝備:${o.join(' · ')}</span>`:''}
+if(typeof window!=='undefined')window.genSelHTML=genSelHTML;
