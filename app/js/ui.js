@@ -569,7 +569,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   if(!S.exp&&S.player==='SOV'&&S.day<PURGE_END)h+=`<p class="small" style="color:#e8c27a">大清洗後遺症:1942 年 6 月前,紅軍攻擊 −30%、防禦 −15%。</p>`;
   h+='<h2>戰爭</h2>';
   if(!N.war.length)h+='<p class="mut">目前和平。到「外交」分頁可以製造戰爭藉口、結盟或保證他國獨立。</p>';
-  else h+=N.war.filter(alive).map(t=>{const ws=warScore(S.player,t);return`<div class="row">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="small mut">戰況</span>${bar(.5+ws/2,ws<0?'r':'')}<span class="num small">${ws>=0?'+':''}${Math.round(ws*100)}</span></div>`}).join('');
+  else h+=N.war.filter(alive).map(t=>{const ws=warScore(S.player,t);return`<div class="row">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="small mut">戰況</span>${bar(.5+ws/2,ws<0?'r':'')}<span class="num small">${ws>=0?'+':''}${Math.round(ws*100)}</span><button class="sm ghost" data-act="ctbgo" data-k="${t}" title="到外交分頁看各國對${esc(nm(t))}的擊傷、損失、投入兵力">各國貢獻</button></div>`}).join('');
   const lf=UI.logF||'all';const cat=l=>l.c||logCat(l.msg);
   h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return (LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${esc(l.msg)}${l.n>1?` <b class="mut">×${l.n}</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
   return foldSecs(h,N)}
@@ -853,7 +853,7 @@ function ctbHTML(en){const c=ctbOf(en);if(!c)return '';const{tot}=c;
   if(rest.length)rows=rows.concat([{t:'_o',n:rest.length,v:CTB_K.map((_,i)=>rest.reduce((s,r)=>s+r.v[i],0)),who:rest.map(r=>nm(r.t)).join('、')}]);
   const col={};rows.forEach((r,i)=>col[r.t]=r.t==='_o'?'#6b6f63':CTB_PAL[i%CTB_PAL.length]);const rn=r=>r.t==='_o'?`其他 ${r.n} 國`:nm(r.t);
   const fmtv=(v,k)=>k.dg?v.toFixed(v<10?1:0):Math.round(v).toLocaleString();
-  let h=`<div class="ctb"><h4>⚔ 對${esc(nm(en))}的戰爭貢獻</h4><div class="sub">各國打${esc(nm(en))}出了多少力。打敗${esc(nm(en))}後的和會,會用這些來分配戰果(目前只記錄,還沒換算成點數)。滑鼠移到長條上看細節。</div>`;
+  let h=`<div class="ctb" id="ctbcard"><h4>⚔ 對${esc(nm(en))}的戰爭貢獻</h4><div class="sub">各國打${esc(nm(en))}出了多少力。打敗${esc(nm(en))}後的和會,會用這些來分配戰果(目前只記錄,還沒換算成點數)。滑鼠移到長條上看細節。</div>`;
   h+=`<div class="lg">${rows.map(r=>`<span${r.who?` title="${esc(r.who)}"`:''}><i style="background:${col[r.t]}"></i>${r.t==='_o'?'':flagHTML(r.t,'s')}${r.t===S.player?'<b>':''}${esc(rn(r))}${r.t===S.player?'(我國)</b>':''}</span>`).join('')}</div>`;
   CTB_K.forEach((k,i)=>{const T=tot[i];const me=rows.find(r=>r.t===S.player);
     const seg=T>0?rows.filter(r=>r.v[i]>0).map(r=>{const p=r.v[i]/T;return `<i style="width:${(p*100).toFixed(2)}%;background:${col[r.t]}" title="${esc(rn(r))}:${Math.round(p*100)}%(${fmtv(r.v[i],k)} ${k.u})"></i>`}).join(''):'';
@@ -1174,6 +1174,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'fmerge':{const f=UI.fleet;if(!f)break;for(const g of S.fleets.filter(g=>g!==f&&g.tag===f.tag&&g.z===f.z&&!g.path.length)){for(const s of SHIP_KEYS){f.ships[s]+=g.ships[s];f.dmg[s]+=g.dmg[s]}g.ships={dd:0,cl:0,bb:0,cv:0,ss:0}}S.fleets=S.fleets.filter(g=>SHIP_KEYS.some(s=>g.ships[s]));renderSel();UI.dirty=true;break}
     case'dipsel':UI.dipSel=k;UI.tab='dip';if(b.closest('#dipres')){UI.dipQ='';const p=N_(k).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}break;
     case'dipgo':UI.dipSel=k;UI.tab='dip';break;
+    case'ctbgo':UI.dipSel=k;UI._dipShown=k;openTab('dip');{const c=$('ctbcard');if(c)c.scrollIntoView({block:'start'})}break;
     case'justify':{const t=UI.dipSel;const T=N_(t);if(T.over===S.player||N.over===t){toast(T.over===S.player?'不能對自己的傀儡國製造戰爭藉口。':'傀儡國不能對宗主國製造戰爭藉口。','warn');break}const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
       if(N.ideo==='dem'&&S.wt<40&&!ally){toast('民主國家需要世界緊張度達到 40% 以上(或目標正與盟友交戰)才能製造戰爭藉口。','warn');break}
       if(N.just){toast('已經有一個正在進行的戰爭藉口。','warn');break}
