@@ -153,7 +153,7 @@ const DOC_NAME={A:'機動戰',B:'火力優勢',C:'大縱深與人海'};
 const AI_DOC={GER:'A',ENG:'B',FRA:'B',USA:'B',ITA:'B',SOV:'C',CHI:'C',JAP:'C',PRC:'C',MON:'C'};
 // 開局科技(新版):舊版的德國開局「機動戰」改成學說共用的第一項;大國有重巡
 const START_TECH_X={_all:['inf1','dd1','ss1'],_major:['art1','ftr1','bmb1','ind1','con1','bb1','cl1','ca1'],
-  GER:['arm1','cas1','at1','dfn1'],SOV:['arm1','dfn1'],FRA:['arm1','dfn1'],ENG:['arm1','cv1','dfn1','navb1'],ITA:['arm1'],
+  GER:['arm1','cas1','at1','dfn1','mob1'/* 開局就有機動戰(1935 年成立裝甲師、古德里安的裝甲集中思想),路線鎖定機動戰 */],SOV:['arm1','dfn1'],FRA:['arm1','dfn1'],ENG:['arm1','cv1','dfn1','navb1'],ITA:['arm1'],
   POL:['art1','ftr1'],JAP:['arm1','cv1','cl1','bb1','navb1'],USA:['arm1','cv1','navb1'],CHI:['art1'],CZE:['art1','arm1','ftr1'],SWE:['art1','ftr1','cl1'],SPA:['art1','ftr1','bb1','cl1'],TUR:['bb1','cl1']};
 // 學說路線:已經研究(或正在研究)的路線;沒有就是 null
 function docOf(N){for(const id of N.done){const t=TECH[id];if(t&&t.g)return t.g}for(const r of N.res||[]){const t=TECH[r.id];if(t&&t.g)return t.g}return null}
