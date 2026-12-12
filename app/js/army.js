@@ -25,7 +25,7 @@ function tplOf(N,id){N.tpl=N.tpl||defaultTpls();return N.tpl[id]||N.tpl.inf||def
 function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,motor=0;const eq={};const at2=N&&has(N,'at2')?2:0;
   const gw={a:{},d:{}};let alw=0,als=0,spw=0,sps=0;/* 代數權重、裝甲等級(按裝甲量加權)、裝甲營速度 */
   for(const[k,n]of Object.entries(b)){if(!n)continue;const B=batOf(k);if(!B)continue;atk+=B.atk*n;def+=B.def*n;w+=B.w*n;mp+=B.mp*n;ap=Math.max(ap,B.ap+((k==='at'||k==='td')?at2:0));if(!B.sup)line+=n;if(B.armor)armor+=n*(B.armor===1?1:B.armor);if(B.motor||B.armor)motor+=n;for(const[e,v]of Object.entries(B.eq))eq[e]=(eq[e]||0)+v*n;
-    const gk=B.ge||'_';gw.a[gk]=(gw.a[gk]||0)+B.atk*n;gw.d[gk]=(gw.d[gk]||0)+B.def*n;
+    /* 代數權重按裝備價值,攻防同一個權重:換新裝備時整個師攻防等比例變強 */for(const k in B.eq){const gk=typeof GEN_EQ!=='undefined'&&GEN_EQ[k]?k:'_';const v=B.eq[k]*n*(gk==='_'?(EQ[k]?EQ[k].cost:1):genCost(k,1));gw.a[gk]=(gw.a[gk]||0)+v;gw.d[gk]=(gw.d[gk]||0)+v}
     if(B.armor){const aw=n*(B.armor===1?1:B.armor);alw+=aw;als+=aw*(B.arml||6)}if(B.armor===1){spw+=n;sps+=n*(B.spd||34)}}
   if(b.eng){def*=1.08}if(b.rec){atk*=1+.05*(N&&has(N,'armcar')?2:1)}
   const af=line?armor/line:0,mf=line?motor/line:0;const aspd=spw?Math.round(sps/spw):34;
