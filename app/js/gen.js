@@ -85,8 +85,12 @@ function lineFromKey(N,key){const[eq,g]=key.split('@');return newLine(N,eq,g!=nu
 function autoLinesGen(N,want){const w=Object.assign({},want);
   if(w.tank){const nd={tank:0,mtank:0,htank:0};for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq;for(const k in nd)if(e[k])nd[k]+=e[k]}
     for(const t of N.train){const e=tplStats(N,t.t).eq||{};for(const k in nd)if(e[k])nd[k]+=e[k]}
+    {const t0=Object.keys(tplStats(N,'arm').eq||{}).find(k=>TANK_EQ[k]);if(t0&&!nd[t0])nd[t0]=.001}/* 新範本的坦克還沒人用時也要開線 */
     const ks=Object.keys(nd).filter(k=>nd[k]>0&&genMax(N,k)>=0);if(ks.length){const tot=ks.reduce((a,k)=>a+nd[k],0);let left=w.tank;w.tank=0;
-      ks.forEach((k,i)=>{const n=i===ks.length-1?left:Math.round(want.tank*nd[k]/tot);w[k]=(w[k]||0)+n;left-=n})}}
+      /* 現在裝甲師範本要用的坦克至少分一半(否則舊師都用舊坦克時,新型號永遠存不到開訓的量) */
+      const tt=Object.keys(tplStats(N,'arm').eq||{}).find(k=>TANK_EQ[k]);const sh={};for(const k of ks)sh[k]=nd[k]/tot;
+      if(tt&&ks.includes(tt)&&sh[tt]<.5&&ks.length>1){const rest=1-sh[tt];for(const k of ks)sh[k]=k===tt?.5:sh[k]*.5/rest}
+      ks.forEach((k,i)=>{const n=i===ks.length-1?left:Math.round(want.tank*sh[k]);w[k]=(w[k]||0)+n;left-=n})}}
   const plan={};for(const k in w){if(!w[k])continue;if(!isGenEq(k)){plan[k]=w[k];continue}const sp=aiLineGen(N,k);let left=w[k];
     sp.forEach(([g,s],i)=>{const n=i===sp.length-1?left:Math.round(w[k]*s);plan[k+'@'+g]=(plan[k+'@'+g]||0)+n;left-=n})}
   for(const l of N.lines){const key=lineKey(l);if(plan[key]==null){l.f=0;continue}}
