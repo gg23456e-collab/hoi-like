@@ -49,7 +49,7 @@ const SPY_OPS={
   intel:{n:'收集情報',d:'一年內進攻該國控制的省份時攻擊 +10%',days:30,base:.85},
   sabot:{n:'破壞工業',d:'摧毀目標 1 座軍工廠或民用工廠',days:75,base:.55,hostile:1},
   resist:{n:'支援抵抗運動',d:'該國佔領區的抵抗程度 +25%',days:40,base:.7,hostile:1},
-  steal:{n:'竊取科技',d:'獲得一項對方已完成、你還沒有而且用得上的科技(前置科技已完成;沒有造船廠也沒有艦隊時不偷海軍科技)',days:60,base:.5},
+  steal:{n:'竊取科技',d:'獲得一項對方已完成、你還沒有而且用得上的科技(前置科技已完成;沒有造船廠也沒有艦隊時不偷海軍科技;新規則下陸軍學說偷不走)',days:60,base:.5},
   coup:{n:'策動政變',d:'目標穩定度低於 40% 時,扶植與你意識形態相同的政府。小國會加入你的陣營;大國只會退出戰爭、離開原陣營,成為中立',days:90,base:.45,hostile:1},
 };
 function spyOf(N){N.spy=N.spy||{ag:0,ops:[],ci:0};return N.spy}
@@ -80,7 +80,7 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.op
       else{if(N.fac&&S.fac[N.fac])joinFaction(o.t,N.fac);for(const e of T.war.slice()){if(allied(o.t,e))makePeace(o.t,e)}refreshAll();
       logI(`${nm(o.t)}發生政變!新政府倒向${nm(N.tag)}。`,'big')}}}}
 // 竊取科技的候選:對方已完成、我方沒有、前置已完成;沒有造船廠也沒有艦隊時不偷海軍科技(所有國家相同)
-function stealable(N,T){const navOK=S.fleets.some(f=>f.tag===N.tag)||S.prov.some(q=>q.c===N.tag&&q.dock>0);return T.done.filter(x=>TECH[x]&&!has(N,x)&&TECH[x].r.every(r=>has(N,r))&&(navOK||TECH[x].l!=='nav'))}
+function stealable(N,T){const navOK=S.fleets.some(f=>f.tag===N.tag)||S.prov.some(q=>q.c===N.tag&&q.dock>0);return T.done.filter(x=>TECH[x]&&!has(N,x)&&TECH[x].r.every(r=>has(N,r))&&(navOK||TECH[x].l!=='nav')&&!TECH[x].g)/* 陸軍學說是思想與編制,偷不走(也避免破壞三選一) */}
 function aiSpy(N){if(!N.major)return;const s=spyOf(N);const want=N.war.length?2:1;
   if(s.ag<want&&(N.pp||0)>SPY_COST+120)recruitSpy(N);if(s.ci<1&&N.war.length&&(N.pp||0)>CI_COST+150)upgradeCI(N);
   if(spyFree(N)<1)return;const ens=N.war.filter(alive).sort((a,b)=>N_(b).cMil-N_(a).cMil);
