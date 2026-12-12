@@ -243,6 +243,7 @@ function bindMap(){let st=null;
     place()});
   cv.addEventListener('pointerleave',()=>{attackTip().hidden=true});
   cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015))},{passive:false});
+  $('zfind').onclick=()=>movePicker(true);
   $('zin').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1.35)};
   $('zout').onclick=()=>{const r=cv.getBoundingClientRect();zoomAt(r.width/2,r.height/2,1/1.35)};
   addEventListener('change',e=>{if(e.target&&e.target.type==='checkbox')e.target.blur()},true);
@@ -250,6 +251,7 @@ function bindMap(){let st=null;
     if(e.key==='Escape'&&$('apm')&&!$('apm').hidden){e.preventDefault();$('apm').hidden=true;return}/* Esc 關掉自動暫停選單 */
     if(e.key==='Escape'){const m=$('modal');const c=m&&!m.hidden&&m.querySelector('[data-close]');if(c){e.preventDefault();c.click();return}}
     if(!UI.started)return;
+    if(e.code==='KeyF'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!UI.evOpen&&!document.getElementById('mvpk')){e.preventDefault();movePicker(true);return}
     if(e.code==='Space'){e.preventDefault();setSpeed(S.speed?0:(UI.lastSpd||2))}
     else if(/^Digit[1-5]$/.test(e.code))setSpeed(+e.code.slice(5));
     else if(e.key==='Escape'){if(UI.planArmy!=null){UI.planArmy=null;planHint();renderPane(true)}UI.units=[];UI.fleet=null;UI.prov=-1;renderSel();renderPinfo();UI.dirty=true}});
@@ -1354,18 +1356,19 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
 
 // ---------- 面板下令(不用右鍵):移動到…、派兵增援 ----------
 // 移動到…:選取部隊或艦隊後,從清單選目的地;和地圖上按右鍵走同一套命令
-function movePicker(){const fl=UI.fleet&&S.fleets.includes(UI.fleet)?UI.fleet:null;const us=fl?[]:UI.units.filter(u=>S.units.includes(u));if(!fl&&!us.length)return;
-  const pos=i=>i<NL?P[i]:SEA(i);const o=pos(fl?fl.z:us[0].p);const dist=i=>{const a=pos(i);return kmLL(o.lat,o.lon,a.lat,a.lon)};
+function movePicker(find){const fl=!find&&UI.fleet&&S.fleets.includes(UI.fleet)?UI.fleet:null;const us=fl||find?[]:UI.units.filter(u=>S.units.includes(u));if(!find&&!fl&&!us.length)return;
+  /* find:查看省份(不下命令),列出全部省份,依離首都的距離排序 */
+  const pos=i=>i<NL?P[i]:SEA(i);const cap=N_(S.player).capital;const o=pos(find?(cap!=null?cap:0):fl?fl.z:us[0].p);const dist=i=>{const a=pos(i);return kmLL(o.lat,o.lon,a.lat,a.lon)};
   const ids=[];if(fl){for(let i=NL;i<RP.length;i++)if(SEA(i))ids.push(i)}else for(let i=0;i<NL;i++)ids.push(i);
-  const near=ids.map(i=>[i,dist(i)]).sort((a,b)=>a[1]-b[1]).slice(0,600);
-  const map=new Map();const labs=[];for(const[i]of near){let l;if(fl)l=SEA(i).name;else{const c=S.prov[i].c;const ex=P[i].c.slice(1).map(x=>x[0]);l=pname(i)+(ex.length?`(${ex.join('、')})`:'')+(c===S.player?'':` · ${nm(c)}${atWar(S.player,c)?'(交戰中)':''}`)}if(map.has(l))l+=` #${i}`;map.set(l,i);labs.push(l)}
+  const near=ids.map(i=>[i,dist(i)]).sort((a,b)=>a[1]-b[1]).slice(0,find?NL:600);
+  const map=new Map();const labs=[];for(const[i]of near){let l;if(fl)l=SEA(i).name;else{const c=S.prov[i].c;const ex=P[i].c.slice(1).map(x=>x[0]);l=pname(i)+(ex.length?`(${ex.join('、')})`:'')+(c===S.player?(find?' · 我國':''):` · ${nm(c)}${atWar(S.player,c)?'(交戰中)':''}`)}if(map.has(l))l+=` #${i}`;map.set(l,i);labs.push(l)}
   const prev=UI.evOpen;UI.evOpen=true;const bg=document.createElement('div');bg.id='mvpk';bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
-  bg.innerHTML=`<div role="dialog" aria-modal="true" aria-label="移動到" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;width:min(440px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.5)"><b>${fl?'艦隊要移動到哪個海域?':`${us.length} 個師團要移動到哪裡?`}</b><p class="small mut" style="margin:4px 0 8px">輸入${fl?'海域':'省份或城市'}名稱,從清單選一個(依距離排序)。效果和在地圖上按右鍵相同${fl?'':';選交戰國的省份就是進攻,選海外省份會自動安排海運'}。</p><input id="mvq" list="mvdl" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="${fl?'例如:東海':'例如:南京'}"><datalist id="mvdl">${labs.map(l=>`<option value="${esc(l)}"></option>`).join('')}</datalist><div class="small" id="mvmsg" style="color:#e8a07a;min-height:1.4em;margin-top:4px"></div><div class="btns" style="justify-content:flex-end"><button class="ghost" data-mv="0">取消</button><button class="pri" data-mv="1">前往</button></div></div>`;
+  bg.innerHTML=`<div role="dialog" aria-modal="true" aria-label="${find?'查看省份':'移動到'}" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;width:min(440px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.5)"><b>${find?'查看哪個省份?':fl?'艦隊要移動到哪個海域?':`${us.length} 個師團要移動到哪裡?`}</b><p class="small mut" style="margin:4px 0 8px">${find?'輸入省份或城市名稱,從清單選一個(依離首都的距離排序)。效果和在地圖上點一下那個省份相同:地圖移過去,並打開省份資訊。快捷鍵 F。':`輸入${fl?'海域':'省份或城市'}名稱,從清單選一個(依距離排序)。效果和在地圖上按右鍵相同${fl?'':';選交戰國的省份就是進攻,選海外省份會自動安排海運'}。`}</p><input id="mvq" list="mvdl" autocomplete="off" style="width:100%;box-sizing:border-box" placeholder="${fl?'例如:東海':'例如:南京'}"><datalist id="mvdl">${labs.map(l=>`<option value="${esc(l)}"></option>`).join('')}</datalist><div class="small" id="mvmsg" style="color:#e8a07a;min-height:1.4em;margin-top:4px"></div><div class="btns" style="justify-content:flex-end"><button class="ghost" data-mv="0">取消</button><button class="pri" data-mv="1">${find?'查看':'前往'}</button></div></div>`;
   const inp=()=>bg.querySelector('#mvq');
   const close=()=>{UI.evOpen=prev;bg.remove();removeEventListener('keydown',kd,true)};
   const go=()=>{const v=inp().value.trim();if(!v){bg.querySelector('#mvmsg').textContent='請先輸入或選擇目的地。';return}
-    let id=map.get(v);if(id==null){const hit=labs.filter(l=>l.includes(v));if(hit.length===1)id=map.get(hit[0]);else{bg.querySelector('#mvmsg').textContent=hit.length?`有 ${hit.length} 個符合,請從清單選一個。`:'找不到這個地名(清單只列最近的 600 個)。';return}}
-    close();if(fl){UI.units=[];UI.fleet=fl}else{UI.fleet=null;UI.units=us}orderRegion(id,false);renderSel();UI.dirty=true};
+    let id=map.get(v);if(id==null){const ex=labs.filter(l=>l.split(/[ (]/)[0]===v);/* 名稱完全相同的優先(柏林不會撞到都柏林) */if(ex.length===1)id=map.get(ex[0])}if(id==null){const hit=labs.filter(l=>l.includes(v));if(hit.length===1)id=map.get(hit[0]);else{bg.querySelector('#mvmsg').textContent=hit.length?`有 ${hit.length} 個符合,請從清單選一個。`:find?'找不到這個地名。':'找不到這個地名(清單只列最近的 600 個)。';return}}
+    close();if(find){UI.prov=id;centerOn(P[id].x,P[id].y,Math.max(UI.k,1.3));renderSel();renderPinfo();UI.dirty=true;return}if(fl){UI.units=[];UI.fleet=fl}else{UI.fleet=null;UI.units=us}orderRegion(id,false);renderSel();UI.dirty=true};
   const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}else e.stopPropagation()};
   bg.onclick=e=>{const b=e.target.closest('[data-mv]');if(b){if(b.dataset.mv==='1')go();else close()}else if(e.target===bg)close()};
   addEventListener('keydown',kd,true);document.body.appendChild(bg);inp().focus()}
@@ -1458,7 +1461,7 @@ function showChanges(){const m=$('modal');
 function planHint(A){let el=document.getElementById('planhint');if(!el){el=document.createElement('div');el.id='planhint';el.style.cssText='position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:8;max-width:calc(100% - 20px);background:#7a2a1a;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0008;pointer-events:none';($('mapwrap')||document.body).appendChild(el)}
   if(UI.planArmy==null){el.hidden=true;return}el.textContent=`設定${A?A.n:'集團軍'}的進攻目標:在地圖上右鍵點選敵方省份。按 Esc 取消。`;el.hidden=false}
 function showHelp(){const H=[
-['地圖與部隊','左鍵拖曳移動地圖,滾輪縮放;地圖縮得很小時不顯示部隊標記。點師團標記選取(Shift 加選,Shift+拖曳框選),右鍵點省份移動或進攻(也可以按選取列的「移動到…」輸入地名,艦隊同樣適用);下令後自動取消選取,按住 Shift 再右鍵可保留。重要城市守軍不足時,點上方的提醒選取該城,省份資訊裡有「派兵增援」。相鄰省份有敵軍時會自動發動攻擊。「駐守」讓師團留在原地,不被集團軍、前線或自動防禦調走(地圖標「駐」)。一疊部隊太多時可以「拆開」。點交戰標記(圓形 ✕)看戰鬥資訊:兵力、組織、地形、要塞、空軍等。'],
+['地圖與部隊','左鍵拖曳移動地圖,滾輪縮放;想看某個省份時,按右下角的 🔍(或快捷鍵 F)輸入省份或城市名稱。地圖縮得很小時不顯示部隊標記。點師團標記選取(Shift 加選,Shift+拖曳框選),右鍵點省份移動或進攻(也可以按選取列的「移動到…」輸入地名,艦隊同樣適用);下令後自動取消選取,按住 Shift 再右鍵可保留。重要城市守軍不足時,點上方的提醒選取該城,省份資訊裡有「派兵增援」。相鄰省份有敵軍時會自動發動攻擊。「駐守」讓師團留在原地,不被集團軍、前線或自動防禦調走(地圖標「駐」)。一疊部隊太多時可以「拆開」。點交戰標記(圓形 ✕)看戰鬥資訊:兵力、組織、地形、要塞、空軍等。'],
 ['跨海與艦隊','選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;登陸敵方沿海省份前,要先用艦隊取得附近海域的制海權。點船艦圖示選取艦隊,右鍵點海域移動。'],
 ['時間與提醒','空白鍵暫停/繼續,1–5 調整速度。開著國策樹、科技樹、和會等視窗時時間暫停。頂列「自動暫停」可以選擇哪些事件發生時自動暫停。地圖右上角的待辦提醒列出還沒處理的事(沒選國策、研究槽空著、工廠閒置等),點一下就會跳到對應的頁面。'],
 ['總覽','各區的標題可以點擊收合(會記住你的選擇)。這裡可以開國策樹、執行決議、用政治點數聘用顧問(按「任用/換人」才列出候選人)、招募特工、選擇佔領政策,並查看投降進度。'],
