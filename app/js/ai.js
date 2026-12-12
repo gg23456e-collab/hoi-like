@@ -229,6 +229,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 只協助盟友時,只派出遠征軍(約三成)
     if(!own.length)usable=Math.max(2,Math.floor(usable*(OVERLORD[tag]?.35:.25)));
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
+    {const kin=p=>{const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)&&ownC(c)};let kd=0;for(const p of fr)if(kin(p))kd+=desired[p];const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
     const oth={};if(S.exp)for(const p of fr){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag)&&u.str>=.3&&u.org>=.2)n++;oth[p]=n}/* 盟軍殘兵不算佔位(和玩家相同) */
@@ -239,6 +240,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const neck=new Set(),pocket=new Set();if(S.exp)for(const p of fr){const n=fnb(p);if(n===0)pocket.add(p);else if(n===1)neck.add(p)}
     const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     for(const p of neck)desired[p]=Math.min(desired[p],keepN(p));for(const p of pocket)desired[p]=0;
+    /* 同陣營中國勢力的前線:最多派出可用兵力的一半,另一半留守自己的地盤(史實:桂系、滇軍出省抗戰,老家仍留部隊) */
     /* 盟友快投降(投降進度過半;陸路走不到的遠方戰場三成)時,不再往它的領土送兵:到的時候多半已經亡國,部隊會被俘(例如 1939 年的波蘭) */
     if(S.exp){const sr={};const doom=c=>{if(sr[c]==null){const X=N_(c);const si=X&&X.alive?surrenderInfo(X):null;sr[c]=si?si.total/si.thr:0}return sr[c]};const dL=bfsHops(tag,mine.filter(u=>!u.sea&&S.prov[u.p].c===tag).map(u=>u.p).slice(0,1).concat(N.capital!=null?[N.capital]:[]),y=>friendly(tag,y));
       for(const p of fr){const c=S.prov[p].c;if(c===tag||!allied(tag,c))continue;if(doom(c)>=(dL[p]>=0?.5:.3))desired[p]=0}}
