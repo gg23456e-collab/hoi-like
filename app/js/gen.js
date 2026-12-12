@@ -75,6 +75,10 @@ function aiLineGen(N,k,share){const mx=genMax(N,k);if(mx<0)return[[Math.max(0,mx
   const short=need>(N.stock[k]||0)*1.5&&N.war.length;if(!short)return[[mx,1]];
   const old=N.lines.some(l=>l.eq===k&&l.g===mx-1&&l.f>0)||N.lines.some(l=>l.eq===k&&l.g<mx);return old?[[mx,.5],[mx-1,.5]]:[[mx,1]]}
 if(typeof window!=='undefined')Object.assign(window,{genOn,genMax,genName,genLabel,genStock,genU,genMult,lineKey,lineByKey,setLineGen});
+// 電腦判斷「庫存夠不夠」:部隊還沒換上最新一代時,只算最新一代的庫存(舊裝備堆在倉庫不算夠,產線要去造新的)
+function genAiStock(N,k){const st=N.stock[k]||0;if(!genOn()||!isGenEq(k))return st;const mx=genMax(N,k);if(mx<=0)return st;
+  let s=0,n=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){const v=UT(u).eq[k];if(v){s+=genU(u,k)*v;n+=v}}if(!n||s/n>=mx-.25)return st;
+  const a=genArr(N,k);let x=0;for(let g=mx;g<a.length;g++)x+=a[g];return x}
 // 產線識別字串 → 新產線
 function lineFromKey(N,key){const[eq,g]=key.split('@');return newLine(N,eq,g!=null?+g:null)}
 // 自動分配(新版規則):want 是各項裝備的工廠數。坦克按部隊與訓練中範本實際用到的型號分配;各項再依需求分到各代

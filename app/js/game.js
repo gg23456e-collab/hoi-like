@@ -187,7 +187,8 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
   if(N.war.length){w.inf+=.1}
   if(N.ai){// 庫存門檻依軍隊規模:每個師約 30 件步兵裝備、4 門火砲的儲備
     const nd=S.units.filter(u=>u.tag===N.tag&&!u.sea).length,ti=Math.max(2500,nd*30),ta=Math.max(400,nd*4);
-    if(N.stock.inf>ti)w.inf=.08;if(N.stock.art>ta)w.art=.03;if(N.stock.tank>900)w.tank*=.4;if(N.stock.inf>ti&&w.tank)w.tank+=.1}
+    const si=S.exp?genAiStock(N,'inf'):N.stock.inf,sa=S.exp?genAiStock(N,'art'):N.stock.art;/* 新版:部隊沒換上最新一代時只算新一代庫存 */
+    if(si>ti)w.inf=.08;if(sa>ta)w.art=.03;if(N.stock.tank>900)w.tank*=.4;if(si>ti&&w.tank)w.tank+=.1}
   // 補充優先:戰時部隊平均兵力不足、步兵裝備庫存又補不滿缺額時,生產線往步兵裝備集中(兵力 85% 以下開始,50% 以下全力)
   if(N.war.length){const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(us.length){const gap=us.reduce((a,u)=>a+(1-u.str),0),avg=1-gap/us.length;
     const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
