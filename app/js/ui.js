@@ -1251,7 +1251,7 @@ function readyHTML(us){const N=N_(S.player);us=us.filter(u=>u.tag===S.player&&!u
   const m=mods(N),mx=1+(m.orgMax||0);const low=us.filter(u=>u.org<mx-.01);
   if(low.length){const att=low.filter(u=>u.att!=null).length;const rest=low.filter(u=>u.att==null);const days=rest.length?Math.max(...rest.map(u=>(mx-u.org)/Math.max(.001,orgRec(u,m)))):0;
     parts.push(`組織 ${pct(us.reduce((a,u)=>a+u.org,0)/us.length)}`+(rest.length?`,最慢約 ${Math.ceil(days)} 天回滿`:'')+(att?`(${att} 師正在進攻,不恢復)`:''))}else parts.push('組織已滿');
-  const ns=us.filter(u=>!inSupply(u)).length;if(ns)parts.push(`<span style="color:#e8a07a">${ns} 師缺補給(戰力 ×0.55)</span>`);
+  const ns=us.filter(u=>!inSupply(u)).length;if(ns)parts.push(`<span style="color:#e8a07a">${ns} 師缺補給(戰力 ×0.55${S.exp?',不能推進到敵方省份':''})</span>`);
   for(const b of S.battles||[]){if(!(b.us||[]).some(u=>us.includes(u))&&!us.some(u=>u.att===b.E))continue;if(b.nAall>b.nA)parts.push(`<span style="color:#e8a07a">進攻${esc(pname(b.E))}:${b.nAall-b.nA} 師超出戰場寬度</span>`)}
   return `<div class="small" style="width:100%">準備狀況:${parts.join(' · ')}</div>`}
 // 會切換文字的按鈕:寬度固定成較長那個文字,避免旁邊的按鈕跟著移動

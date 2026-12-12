@@ -122,6 +122,9 @@ function alive(t){const n=S.nations[t];return n&&n.alive}
 function atWar(a,b){const n=S.nations[a];return !!n&&n.war.includes(b)}
 function allied(a,b){if(a===b)return true;const A=S.nations[a],B=S.nations[b];return !!(A&&B&&A.fac&&A.fac===B.fac)}
 function friendly(tag,p){const c=S.prov[p].c;return c===tag||allied(tag,c)}
+// 新版:斷補給的部隊不能進入敵方控制的省份(不能推進、佔領或進攻);例外:目標省份緊鄰我方有補給的省份(往自己的防線突圍)。所有國家相同
+function noSupBlock(u,nx){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nosupadv'))return false;if(!atWar(u.tag,S.prov[nx].c)&&!hostileAt(u.tag,nx))return false;if(inSupply(u))return false;
+  const s=S.sup&&S.sup[u.tag];if(!s)return false;for(const q of NB[nx])if(q<NL&&q!==u.p&&friendly(u.tag,q)&&s[q]>0)return false;return true}
 function canEnter(tag,p){const c=S.prov[p].c;return c===tag||allied(tag,c)||atWar(tag,c)}
 function hostileAt(tag,p){const l=S.at[p];if(!l)return false;for(const u of l)if(atWar(tag,u.tag)&&!u.sea)return true;return false}
 function hostileUnits(tag,p){return (S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag))}
@@ -544,6 +547,7 @@ function moveUnits(){
       // 3. 停下回報
       u.path=[];u.rd=null;
       say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師的戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
+    if(noSupBlock(u,nx)){u.path=[];u.rd=null;if(u.tag===S.player){S._nsL=S._nsL||{};if(!(S._nsL[u.id]>S.day)){S._nsL[u.id]=S.day+10;log(`${pname(u.p)}的部隊斷了補給,不能推進到敵方控制的${pname(nx)}(沒有彈藥、糧食與油料無法進攻)。只能往我方控制的地區移動;目標省份緊鄰我方有補給的省份時可以往那裡突圍。`,'warn','mil')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
     u.prog+=armMoveMult(u,nx)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1);/* 國策「內線機動」、「沙漠機動」(北非沙漠) */u.entr=0;
@@ -707,7 +711,7 @@ function breakout(d){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:不�
   const r=best[1];S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d);
   (N_(d.tag).stat.brk=(N_(d.tag).stat.brk||0)+1);if(d.tag===S.player)log(`一個${UT(d).n}從${pname(best[0])}突圍,退到${pname(r)}(兵力折損一半)。`,'warn');return true}
 function advanceInto(E,us){let cap=false;
-  for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E))continue;
+  for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */
     S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=0;u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
     const c0=S.prov[E].c;capture(E,u.tag);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E)}}
   return cap}
