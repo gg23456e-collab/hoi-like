@@ -29,6 +29,7 @@ Object.assign(SPIRITS,{
   ger_mefo_due:{n:'梅福券到期',d:'票據到期,政府被迫增稅與印鈔來償還。',m:{stab:-.1,consumer:.05}},
   ger_interior:{n:'內線機動',d:'高速公路與鐵路網讓部隊在本土快速調動。',m:{homeMove:.3}},
   ger_stuka:{n:'斯圖卡',d:'俯衝轟炸機為裝甲部隊提供精準的空中支援。',m:{cas:.25}},
+  ger_luftx:{n:'空軍優先',d:'戈林的空軍在軍備預算中優先分配原料與工廠。',m:{airOut:.2}},
   ger_raid:{n:'通商破壞',d:'潛艇專門攻擊敵國的商船。',m:{raidMul:.5}},
   ger_tungsten:{n:'中國鎢砂',d:'以軍火換取中國的鎢砂。',m:{add_tungsten:8}},
   // 給中華民國的(親華路線)
@@ -79,7 +80,7 @@ FOCUS2.GER=()=>[
   {id:'ger_draft',n:'擴大徵兵',branch:'mil',line:'army',tier:'m',x:5,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:8,d:'恢復普遍義務兵役。',fx:[['mp',200],['div',2],['spirit','ger_draftx']]},
   {id:'ger_panzer',n:'裝甲兵團',branch:'mil',line:'army',tier:'m',x:5,y:2,req:['ger_draft'],ai:18,d:'組建獨立的裝甲師。',fx:[['tech','arm2'],['rboost','arm',.5],['spirit','ger_panzerx']]},
   {id:'ger_mobwar',n:'機動戰的實踐',branch:'mil',line:'army',tier:'m',x:5,y:3,req:['ger_panzer'],ai:18.5,d:'在演習中驗證裝甲、步兵與空軍的協同。',fx:[['rboost','doc',.7],['fn','獲得精神「閃擊戰」:對陸地接壤、陸軍 10 個師以上的國家宣戰時,取得 120 天的「閃擊攻勢」(攻擊 +20%、裝甲攻擊再 +40%)',N=>addSpirit(N,'ger_blitz')]]},
-  {id:'ger_luft',n:'空軍擴張',branch:'mil',line:'air',tier:'m',x:6,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:20,d:'公開德國空軍的存在並大量擴編。',fx:[['stock','ftr',150],['stock','cas',80],['spirit','ger_stuka']]},
+  {id:'ger_luft',n:'空軍擴張',branch:'mil',line:'air',tier:'m',x:6,y:1,reqAny:['ger_army','ger_airf','ger_navy'],ai:20,d:'公開德國空軍的存在並大量擴編。',fx:[['stock','ftr',150],['stock','cas',80],['spirit','ger_stuka'],['spirit','ger_luftx']]},
   {id:'ger_condor',n:'禿鷹軍團',branch:'mil',line:'air',tier:'s',x:6,y:2,req:['ger_luft'],avail:SCW_ON,ai:14,d:'在西班牙測試新式飛機與戰術。',
     fx:[['decision','ger_condor','解鎖決議「派遣禿鷹軍團」:志願軍與空軍經驗']]},
   {id:'ger_z',n:'Z 計畫',branch:'mil',line:'navy',tier:'m',x:7,y:1,reqAny:['ger_army','ger_airf','ger_navy'],excl:['ger_u'],hist:false,d:'建造以戰艦為核心的大艦隊。',fx:[['ships',{bb:1,cl:2}],['spirit','ger_zx']]},

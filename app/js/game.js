@@ -196,6 +196,8 @@ function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tra
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
 function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
   if(N.war.length){w.inf+=.1}
+  /* 新版:交戰敵國的戰鬥機比自己多時,戰鬥機產線比例提高(最多兩倍;所有國家同一條規則) */
+  if(S.exp&&N.ai&&w.ftr&&N.war.length){let en=0;for(const t of N.war){const E=N_(t);if(E&&E.alive)en+=E.stock.ftr||0}const own=Math.max(50,N.stock.ftr||0);if(en>own)w.ftr*=1+Math.min(1,en/own-1)}
   if(N.ai){// 庫存門檻依軍隊規模:每個師約 30 件步兵裝備、4 門火砲的儲備
     const nd=S.units.filter(u=>u.tag===N.tag&&!u.sea).length,ti=Math.max(2500,nd*30),ta=Math.max(400,nd*4);
     const si=S.exp?genAiStock(N,'inf'):N.stock.inf,sa=S.exp?genAiStock(N,'art'):N.stock.art;/* 新版:部隊沒換上最新一代時只算新一代庫存 */
