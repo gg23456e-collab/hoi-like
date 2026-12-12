@@ -920,8 +920,8 @@ function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return false;
   if(f.m.some(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null))return false;
   if(N.ideo===L.ideo)return true;
-  // 共同敵人
-  if(N.war.some(e=>f.m.some(m=>atWar(m,e))))return true;
+  // 共同敵人(共產國家和非共產國家只並肩作戰、不結盟,例如英美與蘇聯;流亡政府不會加入共產國際)
+  if(N.war.some(e=>f.m.some(m=>atWar(m,e)))&&(N.ideo==='com')===(L.ideo==='com'))return true;
   // 受威脅
   const threat=Object.values(S.nations).some(X=>X.alive&&X.major&&X.ideo!==N.ideo&&X.war.length&&!f.m.includes(X.tag)&&borders(t,X.tag));
   if(threat&&S.wt>40&&L.ideo!=='com'&&N.ideo!=='com')return true;
@@ -935,6 +935,7 @@ function inviteWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不�
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return '共產與法西斯互不結盟';
   const fought=f.m.filter(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null);if(fought.length)return `曾經和${fought.map(nm).join('、')}交戰`;
   if(aiAcceptInvite(t,fk))return '';
+  if(N.war.some(e=>f.m.some(m=>atWar(m,e))))return '共產國家和非共產國家只會並肩作戰,不會因為共同的敵人加入對方的陣營';
   return `意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)`}
 function payInvite(N){N.pp=(N.pp||0)-INVITE_PP;S.wt=Math.min(100,S.wt+2)}
 function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;
