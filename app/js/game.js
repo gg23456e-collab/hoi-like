@@ -613,7 +613,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
   const en=avg(D,u=>u.entr);if(en>.05)f.push(`塹壕:守方 +${Math.round(en*25)}%`);
   if(b.dirs>1)f.push(`${b.dirs} 個方向夾擊:攻方寬度 ${b.wA}(守方 ${b.wD})`);
   if(b.nAall>b.nA)f.push(`攻方 ${b.nAall-b.nA} 師超出戰場寬度,沒有投入`);
-  const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);
+  const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);if(b.coA>=.001)f.push(`攻方近接支援:守軍組織度每天 −${(b.coA*100).toFixed(1)}%`);if(b.coD>=.001)f.push(`守方近接支援:攻方組織度每天 −${(b.coD*100).toFixed(1)}%`);
   const nsA=A.filter(u=>!inSupply(u)).length,nsD=D.filter(u=>!inSupply(u)).length;if(nsA)f.push(`攻方 ${nsA} 師缺補給(×0.55)`);if(nsD)f.push(`守方 ${nsD} 師缺補給(×0.55)`);
   {const sa=avg(A.filter(inSupply),supMult),sd=avg(D.filter(inSupply),supMult);if(sa&&sa<.995)f.push(`補給線延伸:攻方 ×${sa.toFixed(2)}`);if(sd&&sd<.995)f.push(`補給線延伸:守方 ×${sd.toFixed(2)}`)}
   {const sa=avg(A,stackF),sd=avg(D,stackF);if(sa&&sa<.995)f.push(`超出補給上限:攻方組織度恢復 ×${sa.toFixed(2)}`);if(sd&&sd<.995)f.push(`超出補給上限:守方組織度恢復 ×${sd.toFixed(2)}`)}
@@ -672,10 +672,11 @@ function battles(){S.battles=[];
     const s0=new Map();for(const x of pa)s0.set(x[0],x[0].str);for(const x of pd)s0.set(x[0],x[0].str);
     for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/(UT(d).arml||6))));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
     for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/(UT(a).arml||6))));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1)*(S.exp?Math.max(.2,1+(mods(N_(a.tag)).atkOrgLoss||0)):1)/* 縱深梯次進攻 */);a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
+    const coA=casOrg(at,E,nbz),coD=casOrg(dt,E,nbz);if(coA)for(const d of D)d.org=Math.max(0,d.org-coA);if(coD)for(const a of A)a.org=Math.max(0,a.org-coD);/* 近接支援打組織度 */
     ctbBattle(E,pa,pd,s0);/* 戰爭貢獻 */
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
-    S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)});genXP(A);genXP(D);
+    S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz),coA,coD});genXP(A);genXP(D);
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;
     for(const d of Dall)if(d.org<=.03){const s=d.str;retreat(d,A[0].tag);ctbHit(pa,d,d.dead?s:s-d.str,E)}

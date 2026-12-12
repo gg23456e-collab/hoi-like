@@ -654,7 +654,7 @@ function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.pl
     h+=`<div class="row"><span class="grow"><b>${p==='sea'?'海上運輸中':esc(pname(+p))}</b><div class="small mut">${l.filter(u=>u.type==='inf').length} 步兵 · ${l.filter(u=>u.type==='arm').length} 裝甲${l.some(u=>u.att!=null)?' · 進攻中':''}</div></span>${bar(str)}${p==='sea'?'':`<button class="sm" data-act="selp" data-k="${p}">選取</button>`}</div>`}
   return h}
 function paneAir(){const N=N_(S.player);
-  let h=`<h2>空軍</h2><p class="small mut">把飛機派到空域執行任務。戰鬥機決定制空權:制空權高的一方地面戰鬥加成較高,敵方制空權過高時部隊行軍變慢。地圖左下切換「空域」模式,可以看各空域的制空權。</p>`;
+  let h=`<h2>空軍</h2><p class="small mut">把飛機派到空域執行任務。戰鬥機決定制空權:制空權高的一方地面戰鬥加成較高,敵方制空權過高時部隊行軍變慢。地圖左下切換「空域」模式,可以看各空域的制空權。${S.exp?'制空權讓地面戰鬥最多 ±15%;近接支援機最多再 +15%,並且每天打掉敵軍組織度(最多 2%)。':''}</p>`;
   h+=`<div class="grid2">${AIR_KEYS.filter(k=>has(N,EQ[k].tech)||N.stock[k]>=1).map(k=>`<div class="stat"><small>${AIR_T[k].n}(已部署 / 總數)</small><b>${deployed(N,k)|0} / ${Math.floor(N.stock[k])}</b></div>`).join('')}</div>`;
   h+=`<div class="row"><span class="grow"><b>自動部署</b><div class="small mut">${N.airAuto?`參謀部每 10 天自動把飛機分配到前線、工業區與海域;前線的戰鬥機依敵機多寡分配。你手動調整過的空域會鎖定,不被改動${Object.keys(N.airLock||{}).length?`(目前鎖定 ${Object.keys(N.airLock).length} 個)`:''}。`:'手動部署中,參謀部不會改動任何空域。'}</div></span><button class="sm${N.airAuto?' pri':''}" data-act="airauto" style="${tw('自動中','改為自動')}">${N.airAuto?'自動中':'改為自動'}</button></div>`;
   const z=UI.az;

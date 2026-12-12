@@ -68,12 +68,16 @@ function zoneFtr(N,z){if(!S.exp)return 1;const m=mods(N);let r=1;
   if(m.usMix&&N.tag!=='USA'){const U=N_('USA');if(U&&U.alive&&!atWar(N.tag,'USA')&&U.wing&&U.wing[z]&&U.wing[z].ftr>0)r+=m.usMix}
   if(m.medAir&&medZone(z))r+=m.medAir;return r}
 function medZone(z){const A=AZ[z];if(!A)return false;if(A._med==null)A._med=(A.seas||[]).some(s=>MED_SEAS.has(s))||A.p.some(p=>PT[p]==='desert'&&P[p].lat>22&&P[p].lat<38&&P[p].lon>-18&&P[p].lon<36)?1:0;return !!A._med}
+// 新版:近接支援每天直接打掉敵方組織度(最多 2%;制空、防空、季風、同空域戰鬥數都會影響)
+function casOrg(tag,p,nb){if(!S.exp)return 0;const z=PAZ[p];const sup=supAt(tag,z);let cas=0;const r=S.zair&&S.zair[z];if(r)for(const t in r.C)if(allied(tag,t))cas+=r.C[t];if(!cas)return 0;
+  const aa=S.prov[p].c!==tag&&!allied(tag,S.prov[p].c)?(S.prov[p].aa||0):0;const mon=weather(p)==='monsoon'?.5:1;
+  return Math.min(.02,.08*cas*sup/((nb||1)*220+220))*(1-.1*aa)*mon}
 function zoneMod(tag,p,nb){const z=PAZ[p];const sup=supAt(tag,z);let cas=0;const r=S.zair&&S.zair[z];
   if(r)for(const t in r.C)if(allied(tag,t))cas+=r.C[t];
   const aa=S.prov[p].c!==tag&&!allied(tag,S.prov[p].c)?(S.prov[p].aa||0):0;
-  const cb=Math.min(.25,cas*sup/((nb||1)*220+220))*(1-.1*aa);
+  const cb=Math.min(S.exp?.15:.25,cas*sup/((nb||1)*220+220))*(1-.1*aa);/* 新版:近接支援加成上限 15%(另外直接打組織度,見 casOrg) */
   const mon=weather(p)==='monsoon'?.5:1;
-  const r0=.92+(.16*sup-.08+cb)*mon+.08;return S.exp&&wntAirNear(tag,p)?1+(r0-1)/2:r0}
+  const r0=S.exp?1+(.30*sup-.15+cb)*mon/* 新版:制空權 ±15% */:.92+(.16*sup-.08+cb)*mon+.08;return S.exp&&wntAirNear(tag,p)?1+(r0-1)/2:r0}
 // 守望萊茵:冬季(12~2 月)德軍(有這個精神的國家)戰線上,制空權對雙方的影響都減半(壞天氣,飛機飛不起來)
 function wntAirNear(tag,p){const mo=dateOf(S.day).m;if(!(mo===12||mo<=2))return false;
   if(S._wntD!==S.day){S._wntD=S.day;S._wnt=Object.values(S.nations).filter(n=>n.alive&&mods(n).wntAir).map(n=>n.tag)}if(!S._wnt.length)return false;
