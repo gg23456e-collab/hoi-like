@@ -45,7 +45,7 @@ function genMix(u,k,held,add,gx){if(gx==null||!(add>0))return;const g0=genU(u,k)
 // 範本的戰力權重:每個營的攻防算在它的主要裝備上(步兵營 → 步兵裝備、砲兵營 → 火砲、戰車營 → 該型坦克)
 function genW(T){if(T._gw)return T._gw;return null}
 // 戰力乘數:各營攻擊(或防禦)按代數係數加權
-function genMult(u,t,attack){if(!genOn()||!t.gw)return 1;const W=attack?t.gw.a:t.gw.d;let s=W._||0,tot=W._||0;for(const k in W){if(k==='_')continue;s+=W[k]*genF(k,genU(u,k));tot+=W[k]}return tot>0?s/tot:1}
+function genMult(u,t,attack){if(!genOn()||!t.gw)return 1;const W=attack?t.gw.a:t.gw.d;let s=W._||0,tot=W._||0;for(const k in W){if(k==='_')continue;s+=W[k]*genF(k,genU(u,k));tot+=W[k]}let m=tot>0?s/tot:1;/* 火砲:有砲兵的師,火砲每新一代全師攻擊再 +8%(只加攻擊) */if(attack&&t.eq&&t.eq.art)m*=1+.08*genU(u,'art');return m}
 // 換裝:每 5 天,有較新一代庫存時,換掉約一成舊裝備(換下的回到庫存,記成部隊原本最舊的那一代)
 function genSwapTick(){if(!genOn()||S.day%GEN_SWAP_D)return;
   for(const u of S.units){if(u.sea||u.str<.05)continue;const N=N_(u.tag);if(!N||!N.alive)continue;const tp=UT(u);
@@ -93,12 +93,14 @@ function autoLinesGen(N,want){const w=Object.assign({},want);
   for(const key in plan){let l=lineByKey(N,key);if(!l){/* 同裝備換代:沿用舊產線(效率剩六成),沒有才開新線 */const[eq,g]=key.split('@');const o=g!=null?N.lines.find(x=>x.eq===eq&&plan[lineKey(x)]==null):null;if(o){setLineGen(N,o,+g);l=o}else{l=lineFromKey(N,key);N.lines.push(l)}}l.f=plan[key]}
   N.lines=N.lines.filter(l=>l.f>0||!N.ai);N.lineW=null}
 // 電腦的裝甲師範本(新版規則):有中坦就用中坦為主力,有重坦時加 1 個重坦營;有機械化 / 摩托化步兵時用它們當步兵
-// 換範本時,部隊現有的坦克算舊型號:兵力按新舊型號的價值比例打折(不會憑空換到新坦克)
+// 換範本時,已成軍的師保留舊範本(繼續用舊坦克),新訓練的師用新範本
 function aiTplGen(N,T){const mk=has(N,'arm2'),hv=has(N,'arm3');const inf=has(N,'mech1')?{mech:2}:has(N,'mot1')?{mot:1}:{inf:1};
   const b=Object.assign(mk?(hv?{marm:3,harm:1}:{marm:4}):{arm:4},inf,{art:1});if(JSON.stringify(b)===JSON.stringify(T.b))return;
-  const old=tplStats(N,'arm');T.b=b;const nw=tplStats(N,'arm');
-  const val=e=>{let s=0;for(const k in e)if(TANK_EQ[k])s+=e[k]*genCost(k,0);return s};const r=val(nw.eq)>0?Math.min(1,val(old.eq)/val(nw.eq)):1;
-  if(r<1)for(const u of S.units)if(u.tag===N.tag&&!u.sea&&u.tp==='arm')u.str=Math.max(.1,u.str*r)}
+  /* 已成軍的師保留舊範本(繼續用舊坦克、兵力不變),新訓練的師才用新範本 */
+  const us=S.units.filter(u=>u.tag===N.tag&&!u.sea&&(UT(u),u.tp==='arm'));
+  if(us.length){const tk=Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank';const id='arm_'+tk+'_'+S.day;
+    N.tpl[id]={n:T.n+'('+EQ[tk].n.replace('型坦克','坦')+')',b:Object.assign({},T.b)};for(const u of us)u.tp=id}
+  T.b=b}
 // 選取部隊的裝備代數(介面):各項裝備的平均代數
 function genSelHTML(us){const o=[];for(const k of GEN_KEYS){let s=0,n=0;for(const u of us){const e=UT(u).eq[k];if(e){const w=e*u.str;s+=genU(u,k)*w;n+=w}}if(!n)continue;const g=s/n;
   o.push(`${EQ[k].n} ${genName(k,Math.floor(g+1e-6))}${g-Math.floor(g+1e-6)>.05?`→${genName(k,Math.floor(g)+1)} ${Math.round((g-Math.floor(g))*100)}%`:''}`)}
