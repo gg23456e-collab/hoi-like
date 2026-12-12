@@ -25,6 +25,7 @@ const EFX={
   div:{t:(n,type)=>`${type==='arm'?'裝甲師':'步兵師'} +${n}`,run:(N,n,type)=>FX.div(N,n,type)},
   ships:{t:(o,at)=>'艦艇:'+Object.entries(o).map(([k,v])=>`${SHIPS[k].n} ${v}`).join('、')+(at?`(出現在${at[2]})`:''),run:(N,o,at)=>FX.ships(N,o,at)},
   slot:{t:()=>'研究槽 +1',run:N=>FX.slot(N)},
+  resx:{t:v=>`研究速度 +${Math.round(v*100)}%`,run:(N,v)=>{N.resB=(N.resB||0)+v;N._m=null}},
   claim:{t:t=>`取得對${nm(t)}的戰爭藉口`,run:(N,t)=>FX.claim(N,t)},
   guar:{t:t=>`保證${nm(t)}的獨立`,run:(N,t)=>FX.guar(N,t)},
   fort:{t:(tags,lv)=>`與${tags.map(nm).join('、')}接壤的本土省份各排 ${lv} 級要塞工程(排在建造佇列最前面,建造速度 +100%;要塞本身仍要花建造量)`,run:(N,tags,lv)=>FX.fort(N,tags,lv)},

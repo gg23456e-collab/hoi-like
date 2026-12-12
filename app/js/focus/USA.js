@@ -69,7 +69,7 @@ FOCUS2.USA=()=>[
   {id:'u_deal',n:'新政',branch:'ind',tier:'l',x:7,y:0,ai:3,d:'以公共工程與社會安全制度復甦經濟。',fx:[['build','civ',3],['spiritLv','usa_dep',-.5]]},
   {id:'u_tva',n:'田納西河谷管理局',branch:'ind',tier:'m',x:7,y:1,req:['u_deal'],ai:7,d:'興建水壩與電力網。',fx:[['build','civ',2]]},
   {id:'u_arsenal',n:'民主兵工廠',branch:'ind',tier:'l',x:7,y:2,req:['u_tva'],avail:U_EUWAR,ai:14,d:'把民用工業轉為軍需生產:現有的工廠改產軍火,而不是憑空多出新工廠。',fx:[['fn','轉產:4 座民用工廠改成軍工廠',N=>usaConvert(N,4)],['build','mil',2],['unspirit','usa_dep']]},
-  {id:'u_osrd',n:'科學研究發展局',branch:'ind',tier:'s',x:6,y:3,req:['u_arsenal'],avail:U_YEAR(1941),ai:19,d:'統籌全國的軍事科研:雷達、近炸引信等。',fx:[['slot'],['spirit','usa_osrd']]},
+  {id:'u_osrd',n:'科學研究發展局',branch:'ind',tier:'s',x:6,y:3,req:['u_arsenal'],avail:U_YEAR(1941),ai:19,d:'統籌全國的軍事科研:雷達、近炸引信等。',fx:[[(typeof window!=='undefined'&&window.T_OFF&&T_OFF.slot)?'slot':'resx',.1],['spirit','usa_osrd']]},
   {id:'u_wpb',n:'戰時生產局',branch:'ind',tier:'l',x:8,y:3,req:['u_arsenal'],avail:CND.warMajor(),ai:22,d:'統一調度全國的戰時生產。美國的優勢是越做越快。',fx:[['spirit','usa_miracle'],['stab',.05]]},
   {id:'u_liberty',n:'自由輪',branch:'ind',tier:'m',x:8,y:4,req:['u_wpb'],ai:24,d:'以標準化設計大量建造運輸船。',fx:[['build','dock',3],['tech','convoy'],['spirit','usa_liberty']]},
   {id:'u_rubber',n:'合成橡膠計畫',branch:'ind',tier:'m',x:7,y:4,req:['u_wpb'],avail:CND.atWarWith('JAP'),ai:25,d:'東南亞的橡膠斷絕後,改用合成橡膠。',fx:[['spirit','usa_rubber']]},

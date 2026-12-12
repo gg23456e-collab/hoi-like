@@ -333,7 +333,11 @@ function focusDay(N){if(S.exp&&S.day%7===0&&N.focus)focusBypass(N);const F=N.foc
     if(f){try{f[7](N)}catch(e){console.error(e)}if(N.tag===S.player){log(`國策完成:${f[1]}(${f[2]})`,'good');if(typeof autoPauseHit==='function')autoPauseHit('focus',`國策「${f[1]}」完成`)}}}}
 // AI 選國策的順序:新版國策可指定 ai 優先順序,否則由上往下
 function aiPri(f){const o=focusOpt(f);return o.ai!=null?o.ai:f[4]}
-function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const f=focusList(N.tag).filter(x=>!focusOpt(x).alt&&focusAvail(N,x)).sort((a,b)=>aiPri(a)-aiPri(b))[0];if(f)startFocus(N,f[0])}
+// 新版:以原本的順序為準,看「有沒有用」與「局勢」前後移(所有國家同一套規則)
+function aiFocusPri(N,f,lw){let p=aiPri(f);if(!S.exp||!T_ON('afoc'))return p;const o=focusOpt(f);
+  if(o.line&&N.mainForce&&o.line!==N.mainForce||o.theater&&N.theaterPri&&o.theater!==N.theaterPri)p+=10;/* 非主力方向:天數 ×1.5 */
+  if(o.line==='navy'&&N.cDock<8)p+=10;if(o.line==='army'&&lw)p-=8;return p}
+function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const lw=S.exp&&landWar(N);const f=focusList(N.tag).filter(x=>!focusOpt(x).alt&&focusAvail(N,x)).sort((a,b)=>aiFocusPri(N,a,lw)-aiFocusPri(N,b,lw))[0];if(f)startFocus(N,f[0])}
 // ---------- 西班牙內戰 ----------
 function nationalistSide(i){const q=P[i];if(q.lat<36.1||q.lon<-9.5||q.lat<30)return true;// 摩洛哥、加那利等
   if(q.lon>.3)return false;// 加泰隆尼亞

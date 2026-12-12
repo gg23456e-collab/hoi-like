@@ -70,9 +70,18 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   if(cw2.length)guardAssign(N,cw2);
   for(const u of us)if(u.hg!=null&&u.p!==u.hg&&!u.path.length&&u.att==null){const path=findPath(tag,u.p,u.hg,u.type,true);if(path)u.path=path}}
 const AI_LINE_PRI={inf:0,ind:1,arm:2,air:3,doc:4,nav:5};
-function aiResearch(N){const slots=mods(N).slots;let guard=0;
-  while(N.res.length<slots&&guard++<5){const naval=N.cDock>=8;
-    const dg=S.exp&&typeof aiDoc==='function'?aiDoc(N):null;/* 新版:陸軍學說只走一條路線 */const c=TECHS.filter(t=>techAvail(N,t.id)&&!(dg&&t.g&&t.g!==dg)).sort((a,b)=>(a.y-b.y)*3+((AI_LINE_PRI[a.l]-(naval&&a.l==='nav'?4:0))-(AI_LINE_PRI[b.l]-(naval&&b.l==='nav'?4:0)))*.6);
+const T_ON=k=>!(typeof window!=='undefined'&&window.T_OFF&&window.T_OFF[k]);/* 測試用開關:window.T_OFF={ahead,slot,ares,afoc} 關掉單項(玩家看不到) */
+const landWar=N=>N.war.some(e=>alive(e)&&borders(N.tag,e));/* 正在打陸戰:和交戰國陸地接壤 */
+// 新版:電腦研究先看「有沒有用」與「局勢」,每一級約等於晚一年(所有國家同一套規則)
+function aiResLv(N){const v={inf:0,ind:0,arm:0,air:0,doc:0,nav:0,noNav:false};if(!S.exp||!T_ON('ares'))return v;
+  if(N.cDock<=0&&!S.fleets.some(f=>f.tag===N.tag))v.noNav=true;else if(N.cDock<8)v.nav+=2;
+  let d=0,a=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){d++;if(u.type==='arm')a++}if(!d||a/d<.05)v.arm+=2;
+  let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k)+(N.stock[k]||0);if(pl<50)v.air+=2;
+  if(landWar(N)){v.inf-=1;v.doc-=1}else if(!N.war.length)v.ind-=1;return v}
+function aiResearch(N){const slots=mods(N).slots;let guard=0;let lv=null;
+  while(N.res.length<slots&&guard++<5){const naval=N.cDock>=8;lv=lv||aiResLv(N);
+    const sc=t=>t.y*3+(AI_LINE_PRI[t.l]-(naval&&t.l==='nav'?4:0))*.6+(t.r.length?(lv[t.l]||0)*3:0);/* 每條線的第一項不往後排,不然永遠開始不了 */
+    const dg=S.exp&&typeof aiDoc==='function'?aiDoc(N):null;/* 新版:陸軍學說只走一條路線 */const c=TECHS.filter(t=>techAvail(N,t.id)&&!(dg&&t.g&&t.g!==dg)&&!(lv.noNav&&t.l==='nav')).sort((a,b)=>sc(a)-sc(b));
     if(!c.length)break;N.res.push({id:c[0].id,prog:0})}}
 // 建造選址的風險(所有國家共用):2 = 和交戰國接壤;1 = 離交戰國兩省以內,或和非盟國接壤(戰時可能變前線);0 = 後方。先選風險低的,再看勝利點
 // 從首都(或替代部署點)經自己領土陸路連得到的省份;每天快取一次

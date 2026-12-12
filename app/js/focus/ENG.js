@@ -51,7 +51,7 @@ FOCUS2.ENG=()=>[
   {id:'e_oil',n:'波斯石油',branch:'ind',tier:'m',x:4,y:2,req:['e_ind'],ai:10,d:'擴大中東的石油開採。',fx:[['spirit','eng_oil']]},
   {id:'e_pref',n:'帝國特惠制',branch:'ind',tier:'m',x:5,y:2,req:['e_ind'],ai:11,d:'從帝國屬地優先取得原料。',fx:[['spirit','eng_pref']]},
   {id:'e_arsenal',n:'戰時生產部',branch:'ind',tier:'l',x:6,y:2,req:['e_ind'],avail:CND.atWar(),ai:15,d:'把全國工業轉為戰時生產。',fx:[['build','mil',2],['spirit','el_arsenal']]},
-  {id:'e_tizard',n:'蒂澤德科研代表團',branch:'ind',tier:'s',x:5,y:3,avail:E_YEAR(1940),ai:16,d:'把英國的科技成果交給美國,換取工業支援。',fx:[['slot'],['fn','美國立即得到「雷達」科技',N=>{const U=N_('USA');if(U&&U.alive)FX.tech(U,'radar')}]]},
+  {id:'e_tizard',n:'蒂澤德科研代表團',branch:'ind',tier:'s',x:5,y:3,avail:E_YEAR(1940),ai:16,d:'把英國的科技成果交給美國,換取工業支援。',fx:[[(typeof window!=='undefined'&&window.T_OFF&&T_OFF.slot)?'slot':'resx',.1],['fn','美國立即得到「雷達」科技',N=>{const U=N_('USA');if(U&&U.alive)FX.tech(U,'radar')}]]},
   {id:'e_ultra',n:'超級機密',branch:'ind',tier:'m',x:5,y:4,req:['e_tizard'],ai:17,d:'布萊切利園破解敵方密碼。',fx:[['tech','crypto'],['fn','特工 +1',N=>FX.spy(N)],['fn','破譯 Enigma:看得到德國集結登陸部隊;對德國的情報行動成功率 +20%;德國潛艇的通商破壞 −10%',N=>{N.ultra='GER'}]]},
   // 軍事:先選主力
   {id:'e_air',n:'空軍優先',branch:'mil',tier:'m',x:8,y:0,excl:['e_navy','e_army'],ai:5,d:'優先擴張戰鬥機部隊與雷達預警。',fx:[['spirit','eng_air_first'],['main','air']]},
