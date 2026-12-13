@@ -36,7 +36,9 @@ function applySaveText(s){try{const o=JSON.parse(s);if(o.v!==SAVE_FMT)return fal
 // 匯出成檔案
 async function saveExport(slot){const meta=await sdbGet('meta',slot);const data=await sdbGet('data',slot);if(!meta||typeof data!=='string')throw new Error('這格是空的');
   /* data 直接放成物件,不再把 JSON 字串包進 JSON(省下大量跳脫字元) */let dobj;try{dobj=JSON.parse(data);delete dobj.supPen}catch(e){dobj=null}
-  const blob=new Blob([dobj?JSON.stringify({kind:'wf1936-save',meta,data:dobj}):JSON.stringify({kind:'wf1936-save',meta,data})],{type:'application/json'});const a=document.createElement('a');
+  /* 分行輸出:每個欄位、每個部隊/國家/省份各一行(手機預覽器處理不了幾十萬字元的單行) */const lines=v=>{if(Array.isArray(v))return '[\n'+v.map(x=>JSON.stringify(x)).join(',\n')+'\n]';if(v&&typeof v==='object'&&Object.keys(v).length>20)return '{\n'+Object.entries(v).map(([k,x])=>JSON.stringify(k)+':'+JSON.stringify(x)).join(',\n')+'\n}';return JSON.stringify(v)};
+  const body=dobj?'{"kind":"wf1936-save",\n"meta":'+JSON.stringify(meta)+',\n"data":{\n'+Object.entries(dobj).map(([k,v])=>JSON.stringify(k)+':'+lines(v)).join(',\n')+'\n}}':JSON.stringify({kind:'wf1936-save',meta,data});
+  const blob=new Blob([body],{type:'application/json'});const a=document.createElement('a');
   const dt=dateOf(meta.day);a.href=URL.createObjectURL(blob);a.download=`烽火大地1936_${(meta.name||nm(meta.tag)).replace(/[\\/:*?"<>|]/g,'_')}_${dt.y}-${dt.m}-${dt.d}_v${meta.ver}.json`;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 // 匯入檔案到某一格(先檢查內容,再寫入並讀回確認)
