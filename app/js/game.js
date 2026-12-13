@@ -373,9 +373,14 @@ function armMass(pa){if(!S.exp)return;const by={};for(const x of pa)if(x[0].type
   for(const t in by){const v=mods(N_(t)).armMass||0;if(v&&by[t].length>=3)for(const x of by[t])x[1]*=1+v}}
 // 裝甲師移動:巡航戰車(armMove)、B1 重戰車(負值)、第三軍團(本國以外的領土 armAbroad)
 function armMoveMult(u,nx){if(!S.exp||u.type!=='arm')return 1;const m=mods(N_(u.tag));let r=1+(m.armMove||0);if(m.armAbroad&&P[nx].tag!==u.tag)r+=m.armAbroad;return Math.max(.3,r)}
+// 天險:找出 a、b 兩省之間的天險(沒有回傳 null)
+let _BAR=null;function barrierAt(a,b){if(!_BAR){_BAR=new Map();const id=n=>{for(let i=0;i<NL;i++)if(P[i].name===n)return i;return -1};
+    for(const d of (typeof BARRIER_DEF!=='undefined'?BARRIER_DEF:[])){const x=id(d.a),y=id(d.b);if(x<0||y<0||!NB[x].includes(y)){if(typeof console!=='undefined')console.warn('天險資料找不到相鄰省份',d.a,d.b);continue}_BAR.set(x*4096+y,d);_BAR.set(y*4096+x,d)}}
+  return _BAR.get(a*4096+b)||null}
+function barMult(from,E){if(!S.exp||from===E||(typeof window!=='undefined'&&window.CAPT==='nobar'))return 1;const d=barrierAt(from,E);return d?d.m:1}
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org)*(t.gw?genMult(u,t,attack):1);/* 裝備代數 */
   if(u.type==='inf')v*=m.infAD*(attack&&m.infAtk?1+m.infAtk:1);else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
-  v*=attack?m.allAtk:m.allDef;if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk;/* 火力計畫 */
+  v*=attack?m.allAtk*barMult(u.p,E):m.allDef;/* 天險 */if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk;/* 火力計畫 */
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
   if(!inSupply(u)){const ns=p2NoSup(u);v*=!attack&&S.exp&&m.nosupDef?1-(1-ns)*(1-m.nosupDef):ns/* 衡陽保衛戰 */}else v*=supMult(u);
   if(!attack&&S.exp){if(m.hillDefHome&&P[E].tag===u.tag&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.hillDefHome;/* 古斯塔夫防線 */if(m.cityDef&&PV[E]>=3)v*=1+m.cityDef;/* 城市防禦戰術 */}

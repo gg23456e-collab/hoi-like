@@ -7,7 +7,7 @@ const fmt=n=>{n=Math.round(n);return n>=10000?(n/1000).toFixed(0)+'k':n.toLocale
 const pct=v=>Math.round(v*100)+'%';
 const UI={exp:true,stayPaused:(()=>{try{return !!localStorage.getItem('wf-stay')}catch(_){return false}})(),tab:'overview',units:[],fleet:null,prov:-1,k:1,tx:0,ty:0,mode:'pol',started:false,pick:null,evq:[],evOpen:false,down:false,dipSel:null,counters:[],fleetHits:[],box:null,lastPane:0};
 window.UI=UI;
-let cv,ctx,dpr=1,TOPO,OBJ,RP=[],RB=[],meshProv,meshCoast,meshSea,meshAir,borderP,labels=[],hitCtx;
+let cv,ctx,dpr=1,TOPO,OBJ,RP=[],RB=[],meshBarR,meshBarM,meshProv,meshCoast,meshSea,meshAir,borderP,labels=[],hitCtx;
 const SPEEDS=[0,.8,1.6,3.2,6.4,12];
 
 // ---------- 載入 ----------
@@ -31,7 +31,8 @@ function buildPaths(){const fc=topojson.feature(TOPO,OBJ);RP=[];RB=[];
   meshProv=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>a!==b&&a.id<NL&&b.id<NL));
   meshCoast=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>(a===b&&a.id<NL)||((a.id<NL)!==(b.id<NL))));
   meshSea=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>a!==b&&a.id>=NL&&b.id>=NL));
-  meshAir=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>a!==b&&a.id<NL&&b.id<NL&&PAZ[a.id]!==PAZ[b.id]))}
+  meshAir=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>a!==b&&a.id<NL&&b.id<NL&&PAZ[a.id]!==PAZ[b.id]))
+  /* 天險邊界(大河藍線、山脈褐色虛線) */const bk=(a,b)=>a!==b&&a.id<NL&&b.id<NL&&barrierAt(a.id,b.id);meshBarR=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>{const d=bk(a,b);return!!d&&d.k==='river'}));meshBarM=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>{const d=bk(a,b);return!!d&&d.k!=='river'}))}
 function meshPath(g){const p=new Path2D();for(const l of g.coordinates){l.forEach((q,i)=>i?p.lineTo(q[0],q[1]):p.moveTo(q[0],q[1]))}return p}
 function recomputeBorders(){borderP=meshPath(topojson.mesh(TOPO,OBJ,(a,b)=>a.id<NL&&b.id<NL&&a!==b&&S.prov[a.id].c!==S.prov[b.id].c));
   // 國名位置:最大連通區塊
@@ -122,6 +123,7 @@ function paintWorld(k,vis){
   ctx.lineWidth=.8/k;ctx.strokeStyle='rgba(15,12,8,.28)';ctx.stroke(meshProv);
   ctx.lineWidth=Math.max(1.6/k,.9);ctx.strokeStyle='rgba(18,14,10,.9)';ctx.stroke(borderP);
   ctx.lineWidth=1.1/k;ctx.strokeStyle='rgba(8,16,24,.7)';ctx.stroke(meshCoast);
+  if(S.exp&&meshBarR){ctx.save();ctx.lineCap='round';ctx.lineWidth=Math.max(3.2/k,1.8);ctx.strokeStyle='rgba(80,150,225,.95)';ctx.stroke(meshBarR);ctx.setLineDash([5/k,3/k]);ctx.lineWidth=Math.max(3.2/k,1.8);ctx.strokeStyle='rgba(200,140,70,.95)';ctx.stroke(meshBarM);ctx.restore()}/* 天險 */
   if(UI.mode==='air'){ctx.lineWidth=Math.max(2.2/k,1.2);ctx.strokeStyle='rgba(235,225,190,.75)';ctx.stroke(meshAir)}}
 function txt(s,x,y,font,fill,halo,align){ctx.font=font;ctx.textAlign=align||'center';ctx.textBaseline='middle';ctx.lineJoin='round';if(halo){ctx.lineWidth=3;ctx.strokeStyle=halo;ctx.strokeText(s,x,y)}ctx.fillStyle=fill;ctx.fillText(s,x,y)}
 function drawLabels(){if(UI.k>2.6)return;const a=UI.k>1.4?.35:.85;
@@ -1353,7 +1355,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   el.innerHTML=`<h3><span>${esc(pname(p))}</span><button class="sm ghost" data-act="pclose" aria-label="關閉">✕</button></h3>
   <div class="kv"><span>擁有者</span><span>${flagHTML(q.o,'s')} ${esc(nm(q.o))}</span>${q.c!==q.o?`<span>控制者</span><span>${flagHTML(q.c,'s')} ${esc(nm(q.c))}</span>`:''}
   <span>地形</span><span>${TERRAIN[PT[p]].n}(防禦 ×${TERRAIN[PT[p]].def})${S.player&&isWinter(p,S.player)?' · 嚴冬':''}</span><span>勝利點</span><span>${PV[p]}${P[p].c.length?' · '+P[p].c.map(c=>esc(c[0])).join('、'):''}</span>
-  ${hsHTML(q)}${(()=>{if(!S.exp||!(PV[p]>=3)||q.capD==null||!S.player||!friendly(S.player,p))return'';const h=hubStart(q,p);if(h===0)return'';const age=S.day-q.capD;const own=q.o===q.c||allied(q.c,q.o);const t=h<0?(own?`收復後 ${HUB_OWN-age} 天恢復`:`${HUB_FOR0-age} 天後開始運作`):`修復中:目前從 ${h} 格起算,${HUB_FOR1-age} 天後完全修好`;return `<span>補給中心</span><span>${t}</span>`})()}<span>要塞</span><span>${q.fort?'等級 '+q.fort+'(防禦 +'+Math.round(q.fort*22)+'%,守軍組織度損失 −'+Math.round(q.fort*FORT_ORG*100)+'%)':'無'}</span><span>工業</span><span>民用 ${q.civ} · 軍工 ${q.mil} · 船塢 ${q.dock}(${q.civ+q.mil+q.dock}/${q.sl} 格)</span><span>沿海</span><span>${P[p].s.length?'是':'否'}</span><span>資源</span><span>${Object.keys(PR[p]).length?Object.entries(PR[p]).filter(([,v])=>v>=.1).map(([k,v])=>RES[k]+' '+v.toFixed(1)).join('、'):'無'}</span><span>天氣</span><span>${weather(p)?WX[weather(p)].n+'('+WX[weather(p)].d+')':'良好'}</span><span>空域</span><span>${esc(AZ[PAZ[p]].name)}${S.player?' · 制空權 '+Math.round(supProv(S.player,p)*100)+'%':''}${q.aa?' · 防空砲 '+q.aa+' 級':''}</span><span>我方補給</span><span>${sup}</span>
+  ${hsHTML(q)}${(()=>{if(!S.exp||!(PV[p]>=3)||q.capD==null||!S.player||!friendly(S.player,p))return'';const h=hubStart(q,p);if(h===0)return'';const age=S.day-q.capD;const own=q.o===q.c||allied(q.c,q.o);const t=h<0?(own?`收復後 ${HUB_OWN-age} 天恢復`:`${HUB_FOR0-age} 天後開始運作`):`修復中:目前從 ${h} 格起算,${HUB_FOR1-age} 天後完全修好`;return `<span>補給中心</span><span>${t}</span>`})()}${(()=>{if(!S.exp)return'';const bs=NB[p].filter(y=>y<NL&&barrierAt(p,y));if(!bs.length)return'';return `<span>天險</span><span>${bs.map(y=>{const d=barrierAt(p,y);return `${d.n}(與${pname(y)}之間${d.k==='river'?',藍線':',褐色虛線'}):越過它進攻的一方攻擊力 ×${d.m}`}).join('<br>')}</span>`})()}<span>要塞</span><span>${q.fort?'等級 '+q.fort+'(防禦 +'+Math.round(q.fort*22)+'%,守軍組織度損失 −'+Math.round(q.fort*FORT_ORG*100)+'%)':'無'}</span><span>工業</span><span>民用 ${q.civ} · 軍工 ${q.mil} · 船塢 ${q.dock}(${q.civ+q.mil+q.dock}/${q.sl} 格)</span><span>沿海</span><span>${P[p].s.length?'是':'否'}</span><span>資源</span><span>${Object.keys(PR[p]).length?Object.entries(PR[p]).filter(([,v])=>v>=.1).map(([k,v])=>RES[k]+' '+v.toFixed(1)).join('、'):'無'}</span><span>天氣</span><span>${weather(p)?WX[weather(p)].n+'('+WX[weather(p)].d+')':'良好'}</span><span>空域</span><span>${esc(AZ[PAZ[p]].name)}${S.player?' · 制空權 '+Math.round(supProv(S.player,p)*100)+'%':''}${q.aa?' · 防空砲 '+q.aa+' 級':''}</span><span>我方補給</span><span>${sup}</span>
   <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}${(()=>{const mine=us.filter(u=>u.tag===S.player);if(!mine.length)return'';const N=N_(S.player);const g={};
     for(const u of mine){const A=u.army!=null&&(N.armies||[]).find(a=>a.id===u.army);const k=u.gar?'守備部隊':A?A.n:'未編入集團軍';g[k]=(g[k]||0)+1}
     return `<br><span class="small mut">${Object.entries(g).map(([k,n])=>`${esc(k)} ${n} 師`).join('、')}</span>`})()}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
