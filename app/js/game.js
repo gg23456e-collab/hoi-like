@@ -532,6 +532,8 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
   if(sent.length){const b=sent[0]._rtB;const fromA={};for(const u of sent){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:調 ${sent.length} 個師到${b!=null?pname(b):'失地'}旁集結,到齊後一起進攻(${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}}
 function moveUnits(){
+  /* 新版:正在被攻擊的省份,我方(含盟軍)已達補給上限時,其他部隊不能再進入增援,在原地待命,有空位才補上(所有國家一樣) */
+  const capIn=S.exp&&(typeof window==='undefined'||window.CAPT!=='nocapin');const atkd=new Set();if(capIn)for(const b of S.battles||[])atkd.add(b.E);const capN={};
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
     if(!NB[u.p].includes(nx)){u.path=[];continue}
@@ -561,7 +563,7 @@ function moveUnits(){
     const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
-    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
+    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){if(capIn&&atkd.has(nx)&&!hostileAt(u.tag,nx)){const k=u.tag+'|'+nx;if(capN[k]==null)capN[k]=sideCount(u.tag,nx);if(capN[k]>=provCap(nx)){u.prog=travelDays(u.p,nx,u.type,UT(u).spd)*tm;if(u.tag===S.player){S._ciL=S._ciL||{};if(!(S._ciL[nx]>S.day)){S._ciL[nx]=S.day+15;log(`${pname(nx)}正在交戰,我方已達補給上限 ${provCap(nx)} 師,增援的部隊在${pname(u.p)}待命,有空位時才會進入。`,'','mil')}}continue}capN[k]++}u.p=nx;u.prog=0;u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
   const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;{const W=N_(tag);if(W)(W._gain||(W._gain={}))[old]=S.day}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;q.lost=old;ctbCapture(p,old);
