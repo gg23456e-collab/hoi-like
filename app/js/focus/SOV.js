@@ -2,6 +2,7 @@
 'use strict';
 // ---------- 國家精神 ----------
 Object.assign(SPIRITS,{
+  sov_partisan:{n:'游擊運動',d:'在敵後組織游擊隊,襲擾佔領軍。',m:{gRes:1}},
   sov_overind:{n:'冒進的工業化',d:'五年計畫的指標定得太高,輕工業與民生物資短缺,民怨累積。',m:{consumer:.05,stab:-.05}},
   sov_army_first:{n:'陸軍優先',d:'資源優先投入陸軍的步兵與裝甲。',m:{res_inf:.1,res_arm:.1}},
   sov_navy_first:{n:'海軍優先',d:'建設遠洋艦隊,爭取海上的發言權。',m:{res_nav:.1,shipOut:.1}},
@@ -66,7 +67,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_patrie',n:'偉大的衛國戰爭',branch:'pol',tier:'l',x:1,y:4,avail:S_WAR_GER,ai:17,d:'號召全體人民投入衛國戰爭。',
     fx:[['ws',.15],['mp',300],['decision','sov_militia','解鎖決議「人民民兵」']]},
   {id:'sov_227',n:'不後退一步',branch:'pol',tier:'s',x:0,y:5,req:['sov_patrie'],avail:CND.lostVP(.1),ai:19,d:'第 227 號命令:不許再後退一步。',fx:[['spirit','sov_227']]},
-  {id:'sov_partisan',n:'游擊運動',branch:'pol',tier:'m',x:1,y:5,req:['sov_patrie'],avail:CND.lostVP(.01),ai:20,d:'在敵後組織游擊隊。',fx:[['fn','被佔領的蘇聯領土抵抗 +30%',N=>FX.resist(N.tag,.3)]]},
+  {id:'sov_partisan',emerg:1,n:'游擊運動',branch:'pol',tier:'m',x:1,y:5,req:['sov_patrie'],avail:CND.lostVP(.01),ai:20,d:'在敵後組織游擊隊。',fx:[['fn','本國被佔領的領土抵抗 +30%',N=>FX.resist(N.tag,.3)],['spirit','sov_partisan']]},
   {id:'sov_church',n:'宗教寬容',branch:'pol',tier:'m',x:2,y:5,req:['sov_patrie'],avail:CND.warMajor(365),ai:23,d:'緩和對東正教會的壓制,凝聚民心。',fx:[['stab',.1],['ws',.05],['spirit','sov_church']]},
   // 工業
   {id:'sov_5y2',n:'第二個五年計畫',branch:'ind',tier:'l',x:4,y:0,ai:2,d:'以重工業與交通為重點的第二個五年計畫。',fx:[['build','civ',3],['spirit','sov_plan']]},
@@ -75,7 +76,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_baku',n:'巴庫油田',branch:'ind',tier:'m',x:3,y:1,req:['sov_5y2'],ai:9,d:'擴大高加索的石油開採與煉製。',fx:[['spirit','sov_baku']]},
   {id:'sov_ural',n:'烏拉爾工業區',branch:'ind',tier:'m',x:3,y:3,req:['sov_5y3'],ai:15,d:'在烏拉爾山區建立第二個工業基地。',fx:[['fn','烏拉爾山以東 軍工廠 +2',N=>fraBuildIn(N,sovEast(N,56),'mil',2)]]},
   {id:'sov_sibrail',n:'西伯利亞鐵路複線',branch:'ind',tier:'m',x:3,y:4,req:['sov_ural'],ai:21,d:'鐵路複線化,把西伯利亞的資源送往西方。',fx:[['fn','西伯利亞 民用工廠 +1、軍工廠 +1',N=>{const L=sovEast(N,68);fraBuildIn(N,L,'civ',1);fraBuildIn(N,L,'mil',1)}]]},
-  {id:'sov_evac',n:'工業東遷',branch:'ind',tier:'m',x:5,y:3,req:['sov_5y3'],avail:S_WAR_GER,ai:18,d:'把前線附近的工廠整廠拆遷到烏拉爾以東。',
+  {id:'sov_evac',emerg:1,n:'工業東遷',branch:'ind',tier:'m',x:5,y:3,req:['sov_5y3'],avail:S_WAR_GER,ai:18,d:'把前線附近的工廠整廠拆遷到烏拉爾以東。',
     fx:[['tech','disp'],['fn','離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',sovRelocate]]},
   {id:'sov_persia',n:'波斯走廊',branch:'ind',tier:'m',x:5,y:4,avail:CND.all(S_WAR_GER,CND.any(CND.allied('ENG'),{f:()=>atWar('ENG','GER'),t:'英國與德國交戰中'})),ai:22,d:'經伊朗接收英美的援助物資。',fx:[['spirit','sov_persia']]},
   // 軍事:先選主力
@@ -184,7 +185,7 @@ function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||
   routes:[
     {n:'寸土不讓',cond:SL_DANGER,items:[
       {id:'sl_cityfort',n:'城市要塞',branch:'mil',tier:'m',d:'動員市民在城市周圍挖掘反坦克壕。',fx:[['lfort',['莫斯科','列寧格勒','史達林格勒'],2]]},
-      {id:'sl_evac2',n:'第二次工業東遷',branch:'ind',tier:'m',d:'再一次把前線附近的工廠拆遷到烏拉爾以東。',fx:[['fn','離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',N=>sovRelocate(N)]]},
+      {id:'sl_evac2',emerg:1,n:'第二次工業東遷',branch:'ind',tier:'m',d:'再一次把前線附近的工廠拆遷到烏拉爾以東。',fx:[['fn','離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',N=>sovRelocate(N)]]},
       {id:'sl_mob',n:'全民動員',branch:'pol',tier:'m',d:'婦女與老人也投入生產與後勤。',fx:[['spirit','sl_mob']]},
       {id:'sl_pvo',n:'國土防空軍',branch:'mil',line:'air',tier:'m',d:'成立獨立的國土防空軍。',fx:[['spirit','sl_pvo']]},
       {id:'sl_tankograd',n:'坦克城',branch:'ind',line:'army',tier:'l',d:'車里雅賓斯克的拖拉機廠改產坦克。',fx:[['spirit','sl_tankograd']]},

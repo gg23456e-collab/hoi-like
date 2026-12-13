@@ -336,7 +336,8 @@ function aiPri(f){const o=focusOpt(f);return o.ai!=null?o.ai:f[4]}
 // 新版:以原本的順序為準,看「有沒有用」與「局勢」前後移(所有國家同一套規則)
 function aiFocusPri(N,f,lw){let p=aiPri(f);if(!S.exp||!T_ON('afoc'))return p;const o=focusOpt(f);
   if(o.line&&N.mainForce&&o.line!==N.mainForce||o.theater&&N.theaterPri&&o.theater!==N.theaterPri)p+=10;/* 非主力方向:天數 ×1.5 */
-  if(o.line==='navy'&&N.cDock<8)p+=10;if(o.line==='army'&&lw)p-=8;return p}
+  if(o.line==='navy'&&N.cDock<8)p+=10;if(o.line==='army'&&lw)p-=8;
+  /* 戰時應急(工廠搬遷、游擊隊):本土開始失守時優先做 */if(o.emerg&&N.war.length&&(N.hLost||0)>0&&window.CAPT!=='noemerg')p-=12;return p}
 function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const lw=S.exp&&landWar(N);const f=focusList(N.tag).filter(x=>!focusOpt(x).alt&&focusAvail(N,x)).sort((a,b)=>aiFocusPri(N,a,lw)-aiFocusPri(N,b,lw))[0];if(f)startFocus(N,f[0])}
 // ---------- 西班牙內戰 ----------
 function nationalistSide(i){const q=P[i];if(q.lat<36.1||q.lon<-9.5||q.lat<30)return true;// 摩洛哥、加那利等
