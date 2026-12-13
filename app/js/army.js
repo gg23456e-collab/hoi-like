@@ -103,8 +103,27 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;if(u.tag!==tag&&(u.str<.3||u.org<.2))continue;/* 盟軍殘兵(兵力 30% 或組織度 20% 以下)不算佔位,免得要塞被殘兵佔住、我軍不進去 */const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
     /* 和電腦相同的規則:只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度,完全被包圍的不再送兵 */
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
-    const cp=p=>{const n=fnb(p);return Math.max(0,Math.min(provCap(p)-oth[p],n===0?0:n===1?keepN(p):1e9))};for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
+    /* 有被包圍危險的省份(和警告同一個判斷)也只留約一個戰場寬度 */if(window.CAPT!=='nopull'){A._risk={};for(const p of F){const n=fnb(p);if(n>=2){const R=encRisk(tag,p);if(R&&R.risky)A._risk[p]=1}}}
+    const cp=p=>{const n=fnb(p);return Math.max(0,Math.min(provCap(p)-oth[p],n===0?0:(n===1||A._risk&&A._risk[p])?keepN(p):1e9))};for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
   let moved=0;const Fs=new Set(F);
+  /* 撤出與突圍(和電腦相同的規則):瓶頸或有被包圍危險的省份,超過約一個戰場寬度的師撤出;完全被包圍的省份往己方主力方向突圍 */
+  if(S.exp&&window.CAPT!=='nopull'){const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
+    const free=u=>idle(u)&&!u.man&&!u.gar;A._pullL=A._pullL||{};const say=(p,t)=>{if(tag!==S.player||S.day-(A._pullL[p]??-99)<10)return;A._pullL[p]=S.day;log(t,'warn')};
+    const pocket=F.filter(p=>fnb(p)===0),bad=F.filter(p=>{const n=fnb(p);return n===1||(n>=2&&A._risk&&A._risk[p])});
+    for(const p of bad){const all=(S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea);let out=all.length-keepN(p);if(out<=0)continue;
+      const mine=all.filter(u=>u.army===A.id&&free(u)).sort((a,b)=>a.org*a.str-b.org*b.str);if(!mine.length)continue;
+      const exits=NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(!exits.length)continue;
+      let dest=-1,bs=-1e9;for(const q of F){if(q===p||pocket.includes(q)||bad.includes(q)||want[q]-have[q]<1)continue;const sc=(want[q]-have[q])-km(p,q)/400;if(sc>bs){bs=sc;dest=q}}
+      if(dest<0){/* 前線沒有空位:撤到通道外最安全的省份(旁邊敵省最少) */const eN=q=>NB[q].filter(x=>x<NL&&atWar(tag,S.prov[x].c)).length;dest=exits.slice().sort((a,b)=>eN(a)-eN(b))[0]}
+      let n=0;for(const u of mine){if(out<=0)break;const path=findPath(tag,u.p,dest,u.type,true);if(!path||!path.length)continue;u.path=path;u.rd=null;u.reT=S.day;have[p]--;if(dest in have)have[dest]++;out--;n++;moved++}
+      if(n)say(p,`${A.n}:${pname(p)}有被包圍的危險,撤出 ${n} 個師到${pname(dest)},留 ${all.length-n} 個師守住${exits.length===1?'通道':'這一省'}。`)}
+    if(pocket.length){const main=F.filter(p=>!pocket.includes(p)&&!bad.includes(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
+      for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&u.army===A.id&&free(u)&&u.org>.3);if(!here.length)continue;
+        const ex=NB[p].filter(q=>q<NL&&atWar(tag,S.prov[q].c)&&canStrike(tag,p,q));if(!ex.length)continue;
+        ex.sort((a,b)=>((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));const q=ex[0];
+        const cap=(WIDTH[PT[q]]||8)*13;const ap=widthPow(here,q,true,cap*1.5),dp=widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap);
+        if(ap>dp*.8){for(const u of here){u.path=[q];u.rd=null}say(p,`${A.n}:${pname(p)}已被包圍,${here.length} 個師向${pname(q)}突圍(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)})。`)}
+        else say(p,`${A.n}:${pname(p)}已被包圍,突圍勝算不足(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)}),部隊原地固守。`)}}}
   // 已在前線上的師:原地多出 1 師以上、目的地缺 1 師以上才調動,且調動後 10 天內不再調(不在前線上的師照常補位)
   for(const u of us){if(u.man||!idle(u)||moved>12)continue;const on=Fs.has(u.p);if(on&&(have[u.p]<=want[u.p]+1||(u.reT!=null&&S.day-u.reT<10)))continue;
     let best=-1,bs=-1e9;for(const p of F){const sc=(want[p]-have[p])-km(u.p,p)/600;if(sc>bs){bs=sc;best=p}}

@@ -455,16 +455,18 @@ function escapeTxt(tag,p0){const sup=S.sup&&S.sup[tag];if(!sup)return'';const pr
   const bad=path.filter(q=>!friendly(tag,q)||hostileAt(tag,q));
   return `最近有補給的我方省份是${pname(hit)}(${path.length} 個省份外)${bad.length?`,途中要先打下${bad.slice(0,3).map(pname).join('、')}`:',路上沒有敵軍,可以馬上撤過去'}。`}
 // 快被包圍的警告:我方 4 師以上的省份,大部分相鄰省份是敵方、鄰近敵軍比守軍強,往後方的通道很少。同一省 30 天內只警告一次
+// 被包圍的危險(警告與玩家集團軍撤退共用):敵方鄰省六成以上且兵力 1.2 倍以上,或往後方有補給的通道只剩一條且兵力不輸
+function encRisk(tag,p){const sup=S.sup&&S.sup[tag];if(!sup)return null;const land=NB[p].filter(q=>q<NL);if(land.length<2)return null;
+  const en=land.filter(q=>atWar(tag,S.prov[q].c)||hostileAt(tag,q));if(en.length<2)return null;
+  const esc=land.filter(q=>friendly(tag,q)&&!hostileAt(tag,q)&&sup[q]>0);
+  const E=[];for(const q of land)for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))E.push(u);if(!E.length)return null;
+  const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const w=(WIDTH[PT[p]]||8)*13;
+  const r=widthPow(E,p,true,w*1.5)/Math.max(1,widthPow(D,p,false,w));
+  return{risky:(en.length/land.length>=.6&&r>=1.2)||(esc.length<=1&&r>=1&&en.length>=2),land,en,esc,D,r}}
 function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=S.sup&&S.sup[tag];if(!sup)return;N._pk=N._pk||{};const cnt={};
   for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.dead)cnt[u.p]=(cnt[u.p]||0)+1;
   for(const k in cnt){const p=+k,n=cnt[p];if(n<4||!(sup[p]>0)||(N._pk[p]!=null&&S.day-N._pk[p]<30))continue;
-    const land=NB[p].filter(q=>q<NL);if(land.length<2)continue;
-    const en=land.filter(q=>atWar(tag,S.prov[q].c)||hostileAt(tag,q));if(en.length<2)continue;
-    const esc=land.filter(q=>friendly(tag,q)&&!hostileAt(tag,q)&&sup[q]>0);
-    const E=[];for(const q of land)for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))E.push(u);if(!E.length)continue;
-    const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const w=(WIDTH[PT[p]]||8)*13;
-    const r=widthPow(E,p,true,w*1.5)/Math.max(1,widthPow(D,p,false,w));
-    const risky=(en.length/land.length>=.6&&r>=1.2)||(esc.length<=1&&r>=1&&en.length>=2);if(!risky)continue;
+    const R=encRisk(tag,p);if(!R||!R.risky)continue;const{land,en,esc,D,r}=R;
     /* 最近 30 天在這一省守住過(攻方失敗):寫進警告,只記紀錄不暫停 */
     const held=(S.btLog||[]).filter(b=>b.E===p&&!b.won&&(b.dt===tag||allied(tag,b.dt))&&S.day-b.d1<=30).pop();
     N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const msg=`${pname(p)}的 ${n} 個${nm(tag)}師${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;下面的倍數是連盟軍一起算)`:''}有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');
