@@ -33,17 +33,26 @@ function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag==
 // 新版:受攻擊省份就近增援(所有電腦國家相同)。自己的省份被攻擊、敵方戰力比 1.2 以上時,從隔壁省份派閒置、組織度 60% 以上的師進去,
 // 補到和攻方差不多的師數(每省一次最多 4 個,一國每天最多 8 個)。派出的師在原地留守 15 天,這段時間前線分配不調動它(避免來回走動把組織度跑空);
 // 派兵的省份本身沒有被攻擊,接敵的省份至少留 2 個師
-const AI_RF_R=1.2,AI_RF_ORG=.6,AI_RF_PROV=4,AI_RF_DAY=8,AI_RF_LOCK=15;
-/* 預設關閉:測試顯示援軍離開陣地(掘壕歸零)、進入救不回來的仗,打輸後一起撤退,撤退損失是不增援時的 4–8 倍;window.CAPT='reinf' 才開啟 */
-function aiReinforce(N){if(!S.exp||!N.war.length||!(typeof window!=='undefined'&&window.CAPT==='reinf'))return;const tag=N.tag;
+const AI_RF_MAXR=1.0,AI_RF_EARLY=5,AI_RF_PROV=4,AI_RF_DAY=8,AI_RF_ORG=.6,AI_RF_LOCK=15;
+/* 就近增援(B 版):只在救得回來時才派。援軍移動後掘壕歸零,所以用「不含掘壕」的防禦力估算;加上援軍後戰力比能降到 1.0 以下才派,
+   否則不派(讓守軍撤到下一道防線,避免更多師跟著撤退受損)。每場仗只派一批(最多 4 個師),只在開打 5 天內派。所有電腦國家同一規則。
+   舊版(戰力比 1.2 以上就一直補)測試顯示撤退損失是不增援時的 4–8 倍。window.CAPT='noreinf' 關閉 */
+function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&window.CAPT==='noreinf'))return;const tag=N.tag;
+  const B0=N._rfB||(N._rfB={}),now=new Set();for(const b of S.battles||[])if(b.dt===tag){const k=b.E+':'+b.at;now.add(k);if(B0[k]==null)B0[k]=S.day}
+  for(const k in B0)if(!now.has(k)&&!(B0[k]<0&&S.day+B0[k]<30))delete B0[k];/* 負數:這場已派過(記下派的日子,30 天內同一省不再派) */
   const hit=new Set();for(const b of S.battles||[])if(b.dt===tag||allied(tag,b.dt))hit.add(b.E);
-  const bs=(S.battles||[]).filter(b=>b.dt===tag&&S.prov[b.E].c===tag&&b.r>=AI_RF_R).sort((a,b)=>(b.r*(1+PV[b.E]*.1))-(a.r*(1+PV[a.E]*.1)));let left=AI_RF_DAY;
-  for(const b of bs){if(left<=0)break;const here=(S.at[b.E]||[]).filter(u=>!u.sea&&u.tag===tag).length;let need=Math.min(AI_RF_PROV,b.nAall-here,Math.max(0,provCap(b.E)-sideCount(tag,b.E)));if(need<=0)continue;
+  const powNoEntr=(u,E)=>{const e=u.entr;u.entr=0;const v=unitPow(u,E,false);u.entr=e;return v};
+  const bs=(S.battles||[]).filter(b=>{const k=b.E+':'+b.at;return b.dt===tag&&S.prov[b.E].c===tag&&b.r>AI_RF_MAXR&&B0[k]>=0&&S.day-B0[k]<=AI_RF_EARLY}).sort((a,b)=>PV[b.E]-PV[a.E]||a.r-b.r);let left=AI_RF_DAY;
+  for(const b of bs){if(left<=0)break;let need=Math.min(AI_RF_PROV,left,Math.max(0,provCap(b.E)-sideCount(tag,b.E)));if(need<=0)continue;
     const cand=[];for(const q of NB[b.E]){if(q>=NL||S.prov[q].c!==tag||hit.has(q))continue;const us=(S.at[q]||[]).filter(u=>!u.sea&&u.tag===tag);const keep=hostileAdj(tag,q)?2:0;
       const free=us.filter(u=>u.hg==null&&u.att==null&&!u.path.length&&u.org>=AI_RF_ORG&&!(u._rf>S.day)&&!(u._stg>S.day)).sort((x,y)=>y.org*y.str-x.org*x.str);
       for(const u of free.slice(0,Math.max(0,us.length-keep)))cand.push(u)}
-    cand.sort((x,y)=>y.org*y.str-x.org*x.str);
-    for(const u of cand){if(need<=0||left<=0)break;u.path=[b.E];u._rf=S.day+AI_RF_LOCK;u._rfP=b.E;need--;left--}}}
+    if(!cand.length)continue;cand.sort((x,y)=>powNoEntr(y,b.E)-powNoEntr(x,b.E));
+    const cap=(b.wD||WIDTH[PT[b.E]]||8)*13;const cur=(S.at[b.E]||[]).filter(d=>!d.sea&&d.tag===tag).map(d=>[d,unitPow(d,b.E,false)]);const d0=capPow(cur.slice(),cap);if(d0<=0)continue;
+    const go=[];let ok=false;for(const u of cand){if(go.length>=need)break;go.push(u);const d1=capPow(cur.concat(go.map(x=>[x,powNoEntr(x,b.E)])),cap);if(b.r*d0/d1<=AI_RF_MAXR){ok=true;break}}
+    if(!ok)continue;/* 救不回來:不派 */
+    for(const u of go){u.path=[b.E];u._rf=S.day+AI_RF_LOCK;u._rfP=b.E;left--}B0[b.E+':'+b.at]=-S.day;
+    if(typeof window!=='undefined'&&window._RFLOG)window._RFLOG.push([S.day,b.E,go.length,+b.r.toFixed(2)])}}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag){u.hg=null;u.og=null}
