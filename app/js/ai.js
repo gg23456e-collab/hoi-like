@@ -103,7 +103,7 @@ function aiResLv(N){const v={inf:0,ind:0,arm:0,air:0,doc:0,nav:0,noNav:false};if
   if(N.cDock<=0&&!S.fleets.some(f=>f.tag===N.tag))v.noNav=true;else if(N.cDock<8)v.nav+=2;
   let d=0,a=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){d++;if(u.type==='arm')a++}if(!d||a/d<.05)v.arm+=2;
   let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k)+(N.stock[k]||0);if(pl<50)v.air+=2;
-  if(landWar(N)){v.inf-=1;v.doc-=1}else if(!N.war.length)v.ind-=1;return v}
+  if(landWar(N)){v.inf-=1;v.doc-=(window.CAPT==='olddoc'?1:2)/* 陸戰中:陸軍學說排在同年份的其他科技前面(學說是陸戰最直接的加成) */}else if(!N.war.length)v.ind-=1;return v}
 function aiResearch(N){const slots=mods(N).slots;let guard=0;let lv=null;
   while(N.res.length<slots&&guard++<5){const naval=N.cDock>=8;lv=lv||aiResLv(N);
     const sc=t=>t.y*3+(AI_LINE_PRI[t.l]-(naval&&t.l==='nav'?4:0))*.6+(t.r.length?(lv[t.l]||0)*3:0);/* 每條線的第一項不往後排,不然永遠開始不了 */
