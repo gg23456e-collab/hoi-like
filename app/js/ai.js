@@ -228,14 +228,18 @@ function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)
   const over={};for(const p of INT.R)over[p]=allyP(p)?(assigned[p]||0):Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
   const cand=mine.filter(u=>idle(u)&&u.org>.3&&u.hg==null&&(crit||allyP(u.p)&&!(dI[u.p]>=0))&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
   let ports=null;
+  /* 島國:抽調不能讓本土守軍低於需要(否則本土增援又把它們運回去,部隊整天在海上來回) */
+  let hD=null,spare=1e9;if(isIsland(N)&&!(typeof window!=='undefined'&&window.CAPT==='oldrecall')){hD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);spare=mine.filter(u=>!u.sea&&hD[u.p]>=0).length-homeGarrison(N,mine.length)}
   for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}
+    const atHome=!!hD&&hD[u.p]>=0;if(atHome&&spare<=0)continue;const n0=n;
     const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bd=1e9;for(const p of INT.I){if(dU[p]>=0&&dU[p]<bd){bd=dU[p];best=p}}
     if(best>=0&&kinFront(tag,best)&&!kinFront(tag,u.p)){if(!((N._kinLeft||0)>=1))continue;N._kinLeft--}
-    if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;n++;if(INT.R.has(u.p))over[u.p]--;continue}}
+    if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;n++;if(INT.R.has(u.p))over[u.p]--;if(atHome)spare--;continue}}
     if(!P[u.p].s.length)continue;
     if(!ports){ports=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if((c===tag||allied(tag,c))&&P[i].s.length&&dI[i]>=0&&dI[i]<=6&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i))ports.push(i)}}
     let pc=-1,pd=1e9;for(const i of ports){const k=km(u.p,i)+dI[i]*300;if(k<pd){pd=k;pc=i}}
-    if(pc>=0&&orderSea(u,pc)===true){n++;if(INT.R.has(u.p))over[u.p]--}}
+    if(pc>=0&&orderSea(u,pc)===true){n++;if(INT.R.has(u.p))over[u.p]--}
+    if(atHome&&n>n0)spare--}
   if(n)N._recall=(N._recall||0)+n}
 // 戰線僵局(所有國家同一規則):對某個敵國連續 120 天沒打下任何省份,就是僵局。
 // 僵局時,若我方在和它接壤的戰線上總兵力達對面 1.5 倍,就集中強攻:進攻門檻從守軍 1.25 倍降到 1.0 倍,次要前線也可以打
@@ -516,8 +520,16 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
     for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!P[i].s.length||hostileAdj(tag,i)||!(S.sup[tag]&&S.sup[tag][i]))continue;let d=99;for(const a of P[i].s){const v=dz.get(a);if(v!=null&&v<d)d=v}
       if(d+1>lim-1)continue;if(d<sd||(d===sd&&PV[i]>PV[sp])){sd=d;sp=i}}
     if(sp>=0){let n=0;const far=src.filter(u=>u.p!==sp&&!(u._stg>S.day)).sort((a,b)=>km(a.p,sp)-km(b.p,sp));
+      /* 第二戰場:陸上戰線僵持 120 天以上時,前線閒置的師也可以抽來集結(每省最多抽四成、至少留 2 個師;所有國家同一規則)
+         史實:華北受阻後的上海、杭州灣、大亞灣登陸 */
+      if(S.exp&&window.CAPT!=='no2nd'&&far.length<8&&N.war.some(x=>alive(x)&&stallSince(N,x)>=STALL_D)){const by={};
+        for(const u of S.units){if(u.tag!==tag||u.sea||u.hg!=null||u.path.length||u.att!=null||u._stg>S.day||!hostileAdj(tag,u.p)||u.str<=.7||u.org<=.7)continue;(by[u.p]=by[u.p]||[]).push(u)}
+        const pool=[];for(const k in by){const L=by[k],all=(S.at[+k]||[]).filter(x=>x.tag===tag&&!x.sea).length;const take=Math.min(Math.floor(all*.4),all-2);if(take>0)pool.push(...L.slice(0,take))}
+        pool.sort((a,b)=>km(a.p,sp)-km(b.p,sp));for(const u of pool){if(far.length>=8)break;far.push(u)}}
       /* 集結的航程最多 12 個海域:遠洋運兵要有沿途的補給與護航,不會從東京繞半個地球運到羅馬再登陸英國(所有國家相同) */
-      for(const u of far){if(n>=8)break;const rt=seaRoute(u.p,sp,tag);if(!rt||rt.length>12)continue;if(orderSea(u,sp)===true){u._stg=S.day+120;n++}}
+      for(const u of far){if(n>=8)break;
+        if(!P[u.p].s.length){/* 內陸的師(前線抽來的)走陸路到集結港 */const path=findPath(tag,u.p,sp,u.type,true);if(path&&path.length){u.path=path;u._stg=S.day+120;n++}continue}
+        const rt=seaRoute(u.p,sp,tag);if(!rt||rt.length>12)continue;if(orderSea(u,sp)===true){u._stg=S.day+120;n++}}
       if(n){N._stgT=S.day+60;if(S.player&&tag!==S.player&&atWar(S.player,tag)&&(intelOn(S.player,tag)||N_(S.player).ultra===tag))log(`情報:${nm(tag)}正在${pname(sp)}集結部隊,可能準備渡海登陸。`,'warn')}}}
   // 派主力艦隊:打得贏就先清航線上最危險的海域,否則去最想登陸的目標附近建立制海權
   const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)return;
