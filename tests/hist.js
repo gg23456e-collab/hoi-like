@@ -46,13 +46,32 @@ function sim(Y,seed,DIAG){
       for(const u of us){let w=S.prov[u.p].o;if(CN.includes(w))w='CHI';where[w]=(where[w]||0)+1}
       let mp=0,civ=0,mil=0,inf=0,lost=0,kill=0;for(const g of t==='CHI'?CN:[t]){const M=N_(g);if(!M||!M.alive)continue;mp+=M.mp||0;civ+=M.cCiv||0;mil+=M.cMil||0;inf+=(M.stock&&M.stock.inf)||0;lost+=M.stat.lostDiv;kill+=M.stat.killDiv}
       const av=k=>us.length?+(us.reduce((a,u)=>a+(u[k]||0),0)/us.length).toFixed(2):0;
-      o[t]={n:us.length,str:av('str'),org:av('org'),mp:Math.round(mp),civ,mil,inf:Math.round(inf),lost,kill,wr:+(N.weary||0).toFixed(2),war:N.war.length,at:Object.fromEntries(Object.entries(where).sort((a,b)=>b[1]-a[1]).slice(0,6))}}
-    for(const k in BTM)BTM[k].r=+BTM[k].r.toFixed(1);o.bt=BTM;BTM={};mon.push(o)};
+      let idle=0,mov=0,atk=0,nosup=0;const fr={};for(const u of us){if(u.att!=null)atk++;else if(u.path.length)mov++;else idle++;if(typeof inSupply==='function'&&!inSupply(u))nosup++;
+        const en=new Set();for(const q of NB[u.p])if(q<NL){let c=S.prov[q].c;if(atWar(u.tag,c)){if(CN.includes(c))c='CHI';en.add(c)}}for(const c of en)fr[c]=(fr[c]||0)+1;if(!en.size)fr._rear=(fr._rear||0)+1}
+      let mob=null;try{const mi=mobInfo(N,0);mob={r:+mi.r.toFixed(3),thr:+(+mi.thr).toFixed(3),pen:+(+mi.pen).toFixed(3)}}catch(e){}
+      o[t]={born:BORN[t]||0,mob,trq:(N.train||[]).length,idle,mov,atk,nosup,fr,n:us.length,str:av('str'),org:av('org'),mp:Math.round(mp),civ,mil,inf:Math.round(inf),lost,kill,wr:+(N.weary||0).toFixed(2),war:N.war.length,at:Object.fromEntries(Object.entries(where).sort((a,b)=>b[1]-a[1]).slice(0,6))}}
+    for(const k in BTM)BTM[k].r=+BTM[k].r.toFixed(1);o.bt=BTM;BTM={};
+    for(const k in ATT)for(const b in ATT[k]){const x=ATT[k][b];for(const f of ['sA','oA','sD','oD'])x[f]=+x[f].toFixed(4)}o.att=ATT;ATT={};
+    o.bend=BEND;BEND={};o.ter=TER;TER={};BORN={};mon.push(o)};
+  let BORN={},ATT={},BEND={},TER={};const prev=new Map(),live=new Map();
+  const _au=window.addUnit;window.addUnit=function(tag){const u=_au.apply(this,arguments);if(S.day>0){const t=CN.includes(tag)?'CHI':tag;BORN[t]=(BORN[t]||0)+1}return u};
+  const bk=r=>r<1?'<1':r<1.5?'1-1.5':r<2?'1.5-2':r<3?'2-3':'3+';
+  const fkey=b=>{let w=S.prov[b.E].o;if(CN.includes(w))w='CHI';let a=b.at;if(CN.includes(a))a='CHI';return a+'>'+w};
+  const attDay=()=>{const seen=new Set();
+    for(const b of S.battles||[]){const k=fkey(b);if(k!=='GER>FRA'&&k!=='JAP>CHI'&&k!=='GER>SOV'&&k!=='GER>POL')continue;
+      const B=(ATT[k]=ATT[k]||{})[bk(b.r)]=(ATT[k]||{})[bk(b.r)]||{n:0,sA:0,oA:0,sD:0,oD:0,nu:0};
+      const dl=(us,side)=>{let ds=0,dor=0,c=0;for(const u of us){const p=prev.get(u.id);if(!p)continue;ds+=p[0]-u.str;dor+=p[1]-u.org;c++}return c?[ds/c,dor/c]:null};
+      const a=dl(b.us),d=dl(b.ds);if(a&&d){B.n++;B.sA+=a[0];B.oA+=a[1];B.sD+=d[0];B.oD+=d[1]}
+      const id=b.E+'|'+b.at;seen.add(id);if(!live.has(id))live.set(id,{d0:S.day,k,E:b.E,at:b.at});
+      const T=(TER[k]=TER[k]||{});const tn=PT[b.E];T[tn]=(T[tn]||0)+1;T._fort=(T._fort||0)+(S.prov[b.E].fort||0)}
+    for(const [id,x] of live){if(seen.has(id))continue;live.delete(id);const c=S.prov[x.E].c;const won=c===x.at||allied(x.at,c);
+      const E=(BEND[x.k]=BEND[x.k]||{won:0,stop:0,len:0});E[won?'won':'stop']++;E.len+=S.day-x.d0}
+    prev.clear();for(const u of S.units)if(!u.sea)prev.set(u.id,[u.str,u.org])};
   let BTM={};const btDay=()=>{for(const b of S.battles||[]){let w=S.prov[b.E].o;if(CN.includes(w))w='CHI';let a=b.at;if(CN.includes(a))a='CHI';const k=a+'>'+w;
     const x=BTM[k]=BTM[k]||{bd:0,r:0,nA:0,nD:0,nDall:0,over:0,lose:0};x.bd++;x.r+=b.r;x.nA+=b.nAall;x.nD+=b.nD;x.nDall+=b.nDall;if(b.nDall>provCap(b.E))x.over++;
     if(!(S.at[b.E]||[]).some(d=>!d.sea&&atWar(b.at,d.tag)))x.lose++}};
   while(S.day<dayOf(Y,1,1)){step();UI.evq=[];
-    if(DIAG){btDay();const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
+    if(DIAG){btDay();attDay();const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
     for(const n in cp){if(n in city)continue;const c=S.prov[cp[n]].c;if(fall(n,c))city[n]=ym()+':'+c}
     for(const k in WARS)if(!(k in war)&&atWar(...WARS[k]))war[k]=ym();
     const cj=alive('CHI')&&alive('JAP')&&atWar('CHI','JAP');
