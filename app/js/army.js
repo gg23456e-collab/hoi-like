@@ -117,7 +117,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
       const eN=q=>NB[q].filter(x=>x<NL&&atWar(tag,S.prov[x].c)).length,safe=q=>{const l=NB[q].filter(x=>x<NL).length;return fnb(q)>=2&&eN(q)<l*.5&&!(A._riskD&&A._riskD[q]!=null)&&!(N._pk&&N._pk[q]!=null&&S.day-N._pk[q]<20)};
       let dest=-1,bs=-1e9;for(const q of F){if(q===p||pocket.includes(q)||bad.includes(q)||want[q]-have[q]<1||!safe(q))continue;const sc=(want[q]-have[q])-km(p,q)/400;if(sc>bs){bs=sc;dest=q}}
       if(dest<0){/* 前線沒有安全的空位:往後方走,到離敵軍至少 2 步、最近的友軍省份 */const dE=bfsHops(tag,(()=>{const a=[];for(let i=0;i<NL;i++)if(atWar(tag,S.prov[i].c))a.push(i);return a})(),()=>true);const dP=bfsHops(tag,[p],y=>friendly(tag,y)&&!hostileAt(tag,y));
-        let bd=1e9;for(let i=0;i<NL;i++){if(dP[i]<=0||dE[i]<2||!friendly(tag,i))continue;const sc=dP[i]*3-Math.min(dE[i],4);if(sc<bd){bd=sc;dest=i}}}
+        const cp0=N.capital,kc=cp0!=null?km(p,cp0):1e9;let bd=1e9;for(let i=0;i<NL;i++){if(dP[i]<=0||dE[i]<2||!friendly(tag,i)||fnb(i)<2)continue;if(cp0!=null&&km(i,cp0)>kc+200)continue;/* 往首都(大後方)方向撤,不撤進半島、死巷 */const sc=dP[i]*3-Math.min(dE[i],4);if(sc<bd){bd=sc;dest=i}}}
       if(dest<0)continue;
       let n=0;for(const u of mine){if(out<=0)break;const path=findPath(tag,u.p,dest,u.type,true);if(!path||!path.length)continue;u.path=path;u.rd=null;u.reT=S.day;have[p]--;if(dest in have)have[dest]++;out--;n++;moved++}
       if(n)say(p,`${A.n}:${pname(p)}有被包圍的危險,撤出 ${n} 個師到${pname(dest)},留 ${all.length-n} 個師守住${exits.length===1?'通道':'這一省'}。`)}
