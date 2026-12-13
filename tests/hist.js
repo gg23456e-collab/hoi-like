@@ -47,9 +47,12 @@ function sim(Y,seed,DIAG){
       let mp=0,civ=0,mil=0,inf=0,lost=0,kill=0;for(const g of t==='CHI'?CN:[t]){const M=N_(g);if(!M||!M.alive)continue;mp+=M.mp||0;civ+=M.cCiv||0;mil+=M.cMil||0;inf+=(M.stock&&M.stock.inf)||0;lost+=M.stat.lostDiv;kill+=M.stat.killDiv}
       const av=k=>us.length?+(us.reduce((a,u)=>a+(u[k]||0),0)/us.length).toFixed(2):0;
       o[t]={n:us.length,str:av('str'),org:av('org'),mp:Math.round(mp),civ,mil,inf:Math.round(inf),lost,kill,wr:+(N.weary||0).toFixed(2),war:N.war.length,at:Object.fromEntries(Object.entries(where).sort((a,b)=>b[1]-a[1]).slice(0,6))}}
-    mon.push(o)};
+    for(const k in BTM)BTM[k].r=+BTM[k].r.toFixed(1);o.bt=BTM;BTM={};mon.push(o)};
+  let BTM={};const btDay=()=>{for(const b of S.battles||[]){let w=S.prov[b.E].o;if(CN.includes(w))w='CHI';let a=b.at;if(CN.includes(a))a='CHI';const k=a+'>'+w;
+    const x=BTM[k]=BTM[k]||{bd:0,r:0,nA:0,nD:0,nDall:0,over:0,lose:0};x.bd++;x.r+=b.r;x.nA+=b.nAall;x.nD+=b.nD;x.nDall+=b.nDall;if(b.nDall>provCap(b.E))x.over++;
+    if(!(S.at[b.E]||[]).some(d=>!d.sea&&atWar(b.at,d.tag)))x.lose++}};
   while(S.day<dayOf(Y,1,1)){step();UI.evq=[];
-    if(DIAG){const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
+    if(DIAG){btDay();const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
     for(const n in cp){if(n in city)continue;const c=S.prov[cp[n]].c;if(fall(n,c))city[n]=ym()+':'+c}
     for(const k in WARS)if(!(k in war)&&atWar(...WARS[k]))war[k]=ym();
     const cj=alive('CHI')&&alive('JAP')&&atWar('CHI','JAP');
