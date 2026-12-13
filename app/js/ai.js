@@ -34,7 +34,8 @@ function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag==
 // 補到和攻方差不多的師數(每省一次最多 4 個,一國每天最多 8 個)。派出的師在原地留守 15 天,這段時間前線分配不調動它(避免來回走動把組織度跑空);
 // 派兵的省份本身沒有被攻擊,接敵的省份至少留 2 個師
 const AI_RF_R=1.2,AI_RF_ORG=.6,AI_RF_PROV=4,AI_RF_DAY=8,AI_RF_LOCK=15;
-function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&window.CAPT==='noreinf'))return;const tag=N.tag;
+/* 預設關閉:測試顯示援軍離開陣地(掘壕歸零)、進入救不回來的仗,打輸後一起撤退,撤退損失是不增援時的 4–8 倍;window.CAPT='reinf' 才開啟 */
+function aiReinforce(N){if(!S.exp||!N.war.length||!(typeof window!=='undefined'&&window.CAPT==='reinf'))return;const tag=N.tag;
   const hit=new Set();for(const b of S.battles||[])if(b.dt===tag||allied(tag,b.dt))hit.add(b.E);
   const bs=(S.battles||[]).filter(b=>b.dt===tag&&S.prov[b.E].c===tag&&b.r>=AI_RF_R).sort((a,b)=>(b.r*(1+PV[b.E]*.1))-(a.r*(1+PV[a.E]*.1)));let left=AI_RF_DAY;
   for(const b of bs){if(left<=0)break;const here=(S.at[b.E]||[]).filter(u=>!u.sea&&u.tag===tag).length;let need=Math.min(AI_RF_PROV,b.nAall-here,Math.max(0,provCap(b.E)-sideCount(tag,b.E)));if(need<=0)continue;
