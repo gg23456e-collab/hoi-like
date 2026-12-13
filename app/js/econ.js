@@ -108,9 +108,15 @@ function moraleDay(N){if(N.ws==null)initMorale(N);
   const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);
   const mp=moraleParts(N);let tw=0,ts=0;for(const x of mp.tw)tw+=x[1];for(const x of mp.ts)ts+=x[1];
   N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);
-  if(N.stab<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!','bad');
-    if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
-function coup(N){N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N._m=null;
+  if(N.stab<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!'+(S.exp?'('+coupTxt(N)+')':''),'bad');
+    if(N.lowStab>90&&rh('coup',N.tag,S.day)<coupChance(N)&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
+// 政變機率(每天,穩定度 <15% 連續 90 天後才開始算):和平時期 1%;戰時要人民也厭戰才有人敢發動政變求和:戰爭支持 70% 以上 0,40% 以下 1%,中間依比例;政變後 2 年內不會再發生(新規則)
+const COUP_WS_HI=.7,COUP_WS_LO=.4,COUP_CD=730;
+function coupChance(N){if(!S.exp||(typeof window!=='undefined'&&window.CAPT==='oldcoup'))return .01;if(N._coupD!=null&&S.day-N._coupD<COUP_CD)return 0;
+  if(!N.war.length)return .01;return .01*clamp((COUP_WS_HI-(N.ws||0))/(COUP_WS_HI-COUP_WS_LO),0,1)}
+function coupTxt(N){if(!S.exp)return '穩定度低於 15% 連續 90 天後,每天約 1% 機率發生政變';const cd=N._coupD!=null&&S.day-N._coupD<COUP_CD;
+  return cd?`剛發生過政變,${dstr(N._coupD+COUP_CD)}以前不會再發生`:`穩定度低於 15% 連續 90 天後可能發生政變:和平時期每天約 1%;戰時政變會退出戰爭,所以要人民也厭戰才會發生(戰爭支持 70% 以上不會政變,40% 以下每天約 1%)${N.war.length&&(N.stab||0)<.15?`。目前戰爭支持 ${Math.round((N.ws||0)*100)}%,政變機率每天約 ${(coupChance(N)*100).toFixed(2)}%`:''}`}
+function coup(N){N.lowStab=0;N._coupD=S.day;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N._m=null;
   const ws=N.war.slice(),hadF=!!N.fac;for(const e of ws)if(alive(e))makePeace(N.tag,e,true);if(N.fac)leaveFaction(N.tag);
   /* 沒有在打仗、也沒有陣營的國家(例如投降後的中立小國)不寫「退出戰爭」 */log(`${nm(N.tag)}爆發政變!軍事委員會接管政府${ws.length?',退出戰爭':''}${hadF?',退出陣營':''}${ws.length||hadF?'並保持中立':''}。`,'big')}
 function stabMult(N){return N.stab==null?1:.75+.25*Math.min(1,N.stab/.5)}
