@@ -765,7 +765,7 @@ const HUB_OWN=30,HUB_FOR0=60,HUB_FOR1=240,HUB_STEP=45;
 // 回傳這個城市當補給中心時的起算距離;-1 = 還不能當補給中心
 function hubStart(q,idx){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD;
   if(typeof window!=='undefined'&&window.CAPT==='oldhub')return(q.o===q.c||allied(q.c,q.o)||age>=SUP_HUB_DAYS)?0:-1;
-  const C=N_(q.c),m=C?mods(C):{},i=idx!=null?idx:S.prov.indexOf(q),core=i>=0?P[i].tag:null,own=q.o===q.c||allied(q.c,q.o);
+  const C=N_(q.c),m=C?mods(C):{},i=idx!=null?idx:S.prov.indexOf(q),core=i>=0?P[i].tag:null,own=(q.o===q.c||allied(q.c,q.o))&&(typeof window!=='undefined'&&window.CAPT==='oldown'||!core||core===q.c||allied(q.c,core)||CHN_SET.has(core)&&CHN_SET.has(q.c));/* 「自己的城市」看原本屬於誰(核心):和會割讓來的外國城市仍照佔領外國城市的速度修復 */
   /* 國策:補給中心開始運作的時間縮短。hubFast 全域(鐵道兵);hubOwn 只限收復本國或盟國城市(搶修隊);hubChi 只限中國境內(大陸鐵道網);hubPort 只限沿海城市(海蜂) */
   let cut=(m.hubFast||0)+(own?(m.hubOwn||0):0)+(!own&&core&&CHINA_AIR.has(core)?(m.hubChi||0):0)+(i>=0&&P[i].s&&P[i].s.length?(m.hubPort||0):0);const hf=1-Math.min(.9,cut);
   if(own)return age>=HUB_OWN*hf?0:-1;
