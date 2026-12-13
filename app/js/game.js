@@ -1094,7 +1094,7 @@ function log(msg,kind,cat){const c=cat||logCat(msg);
 function logI(msg,kind){log(msg,kind,'intel')}
 
 // ---------- 存檔 ----------
-function serialize(){const o={...S};delete o.at;delete o.sup;delete o.air;delete o.zair;delete o.battles;delete o._navLog;
+function serialize(){const o={...S};delete o.at;delete o.sup;delete o.supPen;/* 讀檔時 computeSupply 會重算(原本佔存檔一半以上,全是 0) */delete o.air;delete o.zair;delete o.battles;delete o._navLog;
   /* 進行中戰鬥的追蹤(開打日、開打時戰力比、參戰的師)也存起來:讀檔後戰報不會從頭算、不會再報一次「開始進攻」 */
   o._bt=[...BT.values()].map(t=>({...t,a:[...t.a],d:[...t.d],ta:t.ta?[...t.ta]:null,td:t.td?[...t.td]:null}));
   o.nations={};for(const[k,N]of Object.entries(S.nations)){const n={...N};delete n._m;delete n._mv;o.nations[k]=n}return JSON.stringify(o)}

@@ -35,11 +35,13 @@ async function loadFrom(slot){const meta=await sdbGet('meta',slot);const c=saveC
 function applySaveText(s){try{const o=JSON.parse(s);if(o.v!==SAVE_FMT)return false;S=o;if(typeof UI!=='undefined'){UI.pauseWhy=null;UI.pauseList=null;UI._pb=null}/* 不留上一局的自動暫停訊息 */if(typeof btRestore==='function')btRestore();if(S.seed==null)S.seed=(Math.random()*4294967296)>>>0;applyTechReq();S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();computeSupply();rebuildIndex();computeAir();return true}catch(e){console.error(e);return false}}
 // 匯出成檔案
 async function saveExport(slot){const meta=await sdbGet('meta',slot);const data=await sdbGet('data',slot);if(!meta||typeof data!=='string')throw new Error('這格是空的');
-  const blob=new Blob([JSON.stringify({kind:'wf1936-save',meta,data})],{type:'application/json'});const a=document.createElement('a');
+  /* data 直接放成物件,不再把 JSON 字串包進 JSON(省下大量跳脫字元) */let dobj;try{dobj=JSON.parse(data);delete dobj.supPen}catch(e){dobj=null}
+  const blob=new Blob([dobj?JSON.stringify({kind:'wf1936-save',meta,data:dobj}):JSON.stringify({kind:'wf1936-save',meta,data})],{type:'application/json'});const a=document.createElement('a');
   const dt=dateOf(meta.day);a.href=URL.createObjectURL(blob);a.download=`烽火大地1936_${(meta.name||nm(meta.tag)).replace(/[\\/:*?"<>|]/g,'_')}_${dt.y}-${dt.m}-${dt.d}_v${meta.ver}.json`;
   document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
 // 匯入檔案到某一格(先檢查內容,再寫入並讀回確認)
 async function saveImport(slot,text){let o;try{o=JSON.parse(text)}catch(e){throw new Error('不是這個遊戲的存檔檔案')}
+  if(o&&o.kind==='wf1936-save'&&o.data&&typeof o.data==='object'){delete o.data.supPen;o.data=JSON.stringify(o.data)}/* 新格式:data 是物件;舊格式:data 是字串,兩種都接受 */
   if(!o||o.kind!=='wf1936-save'||!o.meta||typeof o.data!=='string')throw new Error('不是這個遊戲的存檔檔案');
   const meta={...o.meta};await sdbTx('readwrite',(m,d)=>{d.put(o.data,slot);m.put(meta,slot)});
   const back=await sdbGet('data',slot);if(typeof back!=='string'||back.length!==o.data.length)throw new Error('寫入後讀回的資料不一致');return meta}
