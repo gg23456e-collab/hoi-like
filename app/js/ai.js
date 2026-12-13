@@ -5,7 +5,7 @@ function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(S.e
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
   aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
-  aiHomeGuard(N);aiArmy(N);aiDecongest(N);aiNavy(N);aiInvade(N);aiDiplo(N);
+  aiHomeGuard(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);aiInvade(N);aiDiplo(N);
 }
 // 本土守備:交戰中的電腦國家保留守軍(守軍不參與前線分配)。首都一定至少留 1 個師(即使首都已是前線);只剩 3 省以下的國家每省至少 1 個師
 // 島國(日本、英國等)的大國:照舊在首都與前 3 大沿海城市留守軍(本土另有依海軍強弱的守備)
@@ -30,6 +30,19 @@ function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag==
       for(const c of free.slice(0,12)){if(c.p===p){c.hg=p;c.path=[];ok=true;break}const path=findPath(tag,c.p,p,c.type,true);if(path&&path.length){c.hg=p;c.path=path;ok=true;break}
         if(P[c.p].s.length&&orderSea(c,p)===true){c.hg=p;ok=true;break}}
       if(!ok)break;have++}}}
+// 新版:受攻擊省份就近增援(所有電腦國家相同)。自己的省份被攻擊、敵方戰力比 1.2 以上時,從隔壁省份派閒置、組織度 60% 以上的師進去,
+// 補到和攻方差不多的師數(每省一次最多 4 個,一國每天最多 8 個)。派出的師在原地留守 15 天,這段時間前線分配不調動它(避免來回走動把組織度跑空);
+// 派兵的省份本身沒有被攻擊,接敵的省份至少留 2 個師
+const AI_RF_R=1.2,AI_RF_ORG=.6,AI_RF_PROV=4,AI_RF_DAY=8,AI_RF_LOCK=15;
+function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&window.CAPT==='noreinf'))return;const tag=N.tag;
+  const hit=new Set();for(const b of S.battles||[])if(b.dt===tag||allied(tag,b.dt))hit.add(b.E);
+  const bs=(S.battles||[]).filter(b=>b.dt===tag&&S.prov[b.E].c===tag&&b.r>=AI_RF_R).sort((a,b)=>(b.r*(1+PV[b.E]*.1))-(a.r*(1+PV[a.E]*.1)));let left=AI_RF_DAY;
+  for(const b of bs){if(left<=0)break;const here=(S.at[b.E]||[]).filter(u=>!u.sea&&u.tag===tag).length;let need=Math.min(AI_RF_PROV,b.nAall-here,Math.max(0,provCap(b.E)-sideCount(tag,b.E)));if(need<=0)continue;
+    const cand=[];for(const q of NB[b.E]){if(q>=NL||S.prov[q].c!==tag||hit.has(q))continue;const us=(S.at[q]||[]).filter(u=>!u.sea&&u.tag===tag);const keep=hostileAdj(tag,q)?2:0;
+      const free=us.filter(u=>u.hg==null&&u.att==null&&!u.path.length&&u.org>=AI_RF_ORG&&!(u._rf>S.day)&&!(u._stg>S.day)).sort((x,y)=>y.org*y.str-x.org*x.str);
+      for(const u of free.slice(0,Math.max(0,us.length-keep)))cand.push(u)}
+    cand.sort((x,y)=>y.org*y.str-x.org*x.str);
+    for(const u of cand){if(need<=0||left<=0)break;u.path=[b.E];u._rf=S.day+AI_RF_LOCK;u._rfP=b.E;need--;left--}}}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag){u.hg=null;u.og=null}
@@ -222,7 +235,7 @@ function stallSince(N,x){const g=N._gain||(N._gain={});if(g[x]==null)g[x]=S.day;
 function stallClean(N){const g=N._gain;if(!g)return;for(const k in g)if(!N.war.includes(k))delete g[k]}
 function navStalled(N){if(!S.exp)return false;const w=N.war.filter(alive);return w.length>0&&w.every(x=>stallSince(N,x)>=STALL_D)}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N);
-  const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);if(!mine.length)return;
+  const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!(u._rf>S.day&&(u.p===u._rfP||u.path[u.path.length-1]===u._rfP)&&S.prov[u._rfP].c===tag));/* 就近增援中的師(見 aiReinforce)暫不調動 */if(!mine.length)return;
   const idle=u=>!u.path.length&&u.att==null&&!u.sea&&!(u._stg>S.day&&!hostileAdj(u.tag,u.p));/* 集結中準備登陸的師不調去前線 */
   if(N.war.length){
     // 攻勢受挫:戰力比低於 0.35 的進攻停止,20 天內不再進攻該省(與玩家集團軍同一規則;斷補給的部隊在突圍,不受限)
