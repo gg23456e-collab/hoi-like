@@ -175,9 +175,12 @@ function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filte
   return L.filter(u=>near.has(u.p)).length/L.length}
 // 測試版:超出省份補給上限時,把多出來的閒置師移到附近還有空位的己方或盟軍省份(交戰時優先移到非前線省份當預備隊)
 function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null&&!(u._stg>S.day);let moved=0;
-  const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
-  const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&sideCount(tag,u.p)>provCap(u.p))over.add(u.p);
-  for(const p of over){let k=sideCount(tag,p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
+  /* 測試開關 CAPT='decong':依部隊要去的地方算人數(所有國家相同)。空位扣掉正在開往該省的己方與盟軍;擁擠程度不算正要離開的部隊 */
+  const DC=window.CAPT==='decong';const enr={},lv={};if(DC)for(const u of S.units){if(u.sea||!u.path.length||!(u.tag===tag||allied(tag,u.tag)))continue;const q=u.path[u.path.length-1];if(q!==u.p){enr[q]=(enr[q]||0)+1;lv[u.p]=(lv[u.p]||0)+1}}
+  const cnt=p=>sideCount(tag,p)-(lv[p]||0);
+  const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0)-(enr[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
+  const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&cnt(u.p)>provCap(u.p))over.add(u.p);
+  for(const p of over){let k=cnt(p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
     const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];const fp=N.war.length&&hostileAdj(tag,p);/* 前線省份(進攻集結):只往旁邊 2 格內、有空位的前線省份疏散,不往後方拉 */for(let i=0;i<NL;i++){if(!(d[i]>0))continue;if(fp){if(d[i]<=2&&hostileAdj(tag,i))cand.push(i)}else if(d[i]<=5&&(!hostileAdj(tag,i)||N.war.length===0))cand.push(i)}
     for(const u of here){if(k<=0||moved>=25)break;let best=-1,bs=-1e9;for(const q of cand){if(room(q)<1)continue;const sc=-d[q]-(N.war.length&&front(q)?3:0)+Math.min(3,room(q))*.2;if(sc>bs){bs=sc;best=q}}
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;inc[best]=(inc[best]||0)+1;k--;moved++}}}}
