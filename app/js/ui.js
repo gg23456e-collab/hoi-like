@@ -490,7 +490,7 @@ function renderTop(){spdLock();if(!S.player){return}const N=N_(S.player);
   $('chips').innerHTML=c.map(([a,b])=>`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
   $('date').textContent=dstr(S.day)}
 function stabEffTxt(N){const st=N.stab||0;const m=stabMult(N);const pol=Math.min(25,Math.max(0,.5-st)*50);
-  return `目前效果:工廠與建造 ×${m.toFixed(2)}${N.war.length?`,投降進度 +${Math.round(pol)}`:''}${st<.15?`,低穩定已 ${N.lowStab||0} 天(超過 90 天可能政變)`:''}。`}
+  return `目前效果:工廠與建造 ×${m.toFixed(2)}${N.war.length?`,投降進度 +${Math.round(pol)}`:''}${coupStab(N)<.15?`,低穩定已 ${N.lowStab||0} 天(超過 90 天可能政變)`:''}。`}
 function bar(v,cls){return`<div class="bar ${cls||''}"><i style="width:${clamp(v,0,1)*100}%"></i></div>`}
 // 面板定時更新時只改有變的文字與屬性,不整頁換掉:按鈕留在原位,點擊、滑鼠提示、自動化測試的點擊都不會因為重畫而失效
 function morphPane(el,html){const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
@@ -560,7 +560,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   const lt=leaderTrait(N);
   h+=`<h2>${S.exp&&N.tag==='JAP'?'首相 <span class="small mut">(裕仁天皇在位)</span>':'國家首領'}</h2><div class="row"><span class="grow"><b>${esc(N.leader)}</b>${lt?` <span class="tag">${esc(N.ltr||LEADERS[N.tag])}</span><div class="small mut">${lt.d}</div>`:'<div class="small mut">沒有特殊效果</div>'}</span></div>`;
   h+=`<h2>民心</h2><div class="row"><span class="grow"><b>戰爭支持度</b> ${pct(N.ws||0)}<div class="small mut">影響人力增長與組織恢復。民主國家要靠世界緊張度與遭受攻擊來提高;低於 25% 時無法主動宣戰。</div></span>${bar(N.ws||0,'y')}</div>
-    <div class="row"><span class="grow"><b>穩定度</b> ${pct(N.stab||0)}<div class="small mut">影響:低於 50% 時工廠產出與民用建造變慢(最多 ×0.75),並增加戰時投降進度(最多 +25);低於 15% 連續 90 天可能發生政變;中國的軍閥是否服從也看穩定度。<br>${stabEffTxt(N)}<br>戰爭疲勞 ${pct(N.weary||0)}:來自損失的師團(每師 +0.4%)與戰略轟炸,每天自然消退約 0.2%;會降低穩定度目標(疲勞 × 40%)與戰爭支持目標(疲勞 × 50%)。</div></span>${bar(N.stab||0,(N.stab||0)<.3?'r':'')}</div>`;
+    <div class="row"><span class="grow"><b>穩定度</b> ${pct(N.stab||0)}<div class="small mut">影響:低於 50% 時工廠產出與民用建造變慢(最多 ×0.75),並增加戰時投降進度(最多 +25);不算失地扣分的部分低於 15% 連續 90 天可能發生政變;中國的軍閥是否服從也看穩定度。<br>${stabEffTxt(N)}<br>戰爭疲勞 ${pct(N.weary||0)}:來自損失的師團(每師 +0.4%)與戰略轟炸,每天自然消退約 0.2%;會降低穩定度目標(疲勞 × 40%)與戰爭支持目標(疲勞 × 50%)。</div></span>${bar(N.stab||0,(N.stab||0)<.3?'r':'')}</div>`;
   {const mp=moraleParts(N);const sum=a=>a.reduce((x,y)=>x+y[1],0);const sg=v=>(v>=0?'+':'−')+Math.abs(Math.round(v*100))+'%';
     const det=(L,cur,lo,nm,rate)=>{const t=clamp(sum(L),lo,1);const dir=Math.abs(t-cur)<.005?'已接近目標':t>cur?'正在上升':'正在下降';
       return `<details class="small"><summary>${nm}目標值 ${pct(t)}(目前 ${pct(cur)},${dir})</summary><p class="mut" style="margin:2px 0">${nm}每天往目標值移動差距的 ${rate}。國策、決議的一次性加減會改變目前值,之後一樣會慢慢回到目標值;精神與顧問則會改變目標值本身。</p>${L.filter(x=>Math.abs(x[1])>=.005).map(x=>`<div class="row" style="padding:1px 0"><span class="grow">${esc(x[0])}</span><span class="num" style="color:${x[1]<0?'#e8866a':'#9fcf7f'}">${sg(x[1])}</span></div>`).join('')}</details>`};
