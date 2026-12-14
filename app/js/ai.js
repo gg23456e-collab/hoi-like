@@ -175,8 +175,8 @@ function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filte
   return L.filter(u=>near.has(u.p)).length/L.length}
 // 測試版:超出省份補給上限時,把多出來的閒置師移到附近還有空位的己方或盟軍省份(交戰時優先移到非前線省份當預備隊)
 function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null&&!(u._stg>S.day);let moved=0;
-  /* 測試開關 CAPT='decong':依部隊要去的地方算人數(所有國家相同)。空位扣掉正在開往該省的己方與盟軍;擁擠程度不算正要離開的部隊 */
-  const DC=window.CAPT==='decong';const enr={},lv={};if(DC)for(const u of S.units){if(u.sea||!u.path.length||!(u.tag===tag||allied(tag,u.tag)))continue;const q=u.path[u.path.length-1];if(q!==u.p){enr[q]=(enr[q]||0)+1;lv[u.p]=(lv[u.p]||0)+1}}
+  /* 測試開關 decong:依部隊要去的地方算人數(所有國家相同)。空位扣掉正在開往該省的己方與盟軍;擁擠程度不算正要離開的部隊 */
+  const DC=(','+(window.CAPT||'')+',').includes(',decong,');/* 開關可以用逗號同時開好幾個,例如 CAPT='decong,aidpeace' */const enr={},lv={};if(DC)for(const u of S.units){if(u.sea||!u.path.length||!(u.tag===tag||allied(tag,u.tag)))continue;const q=u.path[u.path.length-1];if(q!==u.p){enr[q]=(enr[q]||0)+1;lv[u.p]=(lv[u.p]||0)+1}}
   const cnt=p=>sideCount(tag,p)-(lv[p]||0);
   const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0)-(enr[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
   const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&cnt(u.p)>provCap(u.p))over.add(u.p);

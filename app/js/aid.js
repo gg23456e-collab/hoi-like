@@ -76,7 +76,7 @@ function aidDay(){if(!S.aidQ||!S.aidQ.length){aidClamp();return}const L=S.aidQ;
   for(let i=L.length-1;i>=0;i--){const a=L[i],F=N_(a.f),T=N_(a.t);const gone=!F||!F.alive||!T||!T.alive||atWar(a.f,a.t);
     if(a.k==='eq'){if(gone){if(F&&F.alive){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n}L.splice(i,1);continue}if(S.day<a.arr)continue;L.splice(i,1);
       const r=aidRoute(a.f,a.t);if(!r.days){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n;if(aidSeen(a.f,a.t))log(`送往${nm(a.t)}的${EQ[a.e].n} ${a.n} 因路線中斷(${r.why})退回${nm(a.f)}。`,'warn');continue}
-      aidGift(T,a.e,a.n,a.ga);const ic=aidIC(a.e,a.n);aidCredit(a.f,a.t,ic);S.aidN.ic+=ic;(S.aidLog=S.aidLog||[]).push({d:S.day,f:a.f,t:a.t,e:a.e,n:a.n});if(S.aidLog.length>400)S.aidLog.splice(0,100);
+      aidGift(T,a.e,a.n,a.ga);const ic=aidIC(a.e,a.n);aidCredit(a.f,a.t,ic);S.aidN.ic+=ic;(S.aidLog=S.aidLog||[]).push(a.pz?{d:S.day,f:a.f,t:a.t,e:a.e,n:a.n,pz:1}:{d:S.day,f:a.f,t:a.t,e:a.e,n:a.n});if(S.aidLog.length>400)S.aidLog.splice(0,100);
       if(aidSeen(a.f,a.t)||allied(S.player,a.t))log(`${nm(a.f)}援助的${EQ[a.e].n} ${a.n} 已送達${nm(a.t)}。`,a.t===S.player?'good':'');continue}
     // 工廠
     if(gone){L.splice(i,1);continue}
@@ -108,7 +108,17 @@ function aidAsk(R,D,kind,k,n,months){S.aidCd=S.aidCd||{};const key=R.tag+'>'+D.t
 // 電腦每 30 天:有多餘就援助處境困難的共同作戰國;自己困難時向玩家請求
 // 本土安全:自己控制的本土省份沒有跟交戰國控制的陸地省份接壤
 function aidHomeSafe(D){for(let i=0;i<NL;i++){if(P[i].tag!==D.tag||S.prov[i].c!==D.tag)continue;for(const q of NB[i])if(q<NL&&atWar(D.tag,S.prov[q].c))return false}return true}
-function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))return;
+/* 測試開關 aidpeace(CAPT 裡含 aidpeace 時開):沒參戰的電腦國家援助被侵略的一方(和玩家同一條件 victimAid;所有國家相同)
+   限制:自己撐不住時不送;只送裝備、不借工廠;先留自己部隊缺額 + 全軍需求的 10%,多出來的一半才能送;每次(每 30 天)合計最多 AID_DIV_IC 工廠日(約 2 個步兵師的裝備) */
+function aiAidPeace(D){if(aidWeak(D))return;const nd=eqNeed(D);
+  const R=Object.values(S.nations).filter(X=>X.alive&&X.tag!==D.tag&&X.ai&&victimAid(D,X)&&aidNeedy(X)&&aidRoute(D.tag,X.tag).days).sort((a,b)=>coreLost(b)-coreLost(a))[0];if(!R)return;
+  /* 受援國上限:30 天內從所有沒參戰國家收到(含運送中)的合計最多 2×AID_DIV_IC 工廠日(約 4 個步兵師的裝備),避免幾十個小國一起送 */
+  let got=0;for(const x of S.aidLog||[])if(x.t===R.tag&&S.day-x.d<30&&x.pz)got+=aidIC(x.e,x.n);for(const a of aidS())if(a.k==='eq'&&a.t===R.tag&&a.pz)got+=aidIC(a.e,a.n);
+  let left=Math.min(AID_DIV_IC,2*AID_DIV_IC-got);for(const k of AID_LAND_EQ){if(left<20)break;const keep=(nd.d[k]||0)+.1*(nd.full[k]||0);const s=Math.max(0,Math.floor((aidFree(D,k)-keep)/2));if(s<=0)continue;
+    let n=Math.min(aidAccept(R,k,s),Math.floor(left/EQ[k].cost));if(n<=0||aidIC(k,n)<20)continue;aidShip(D,R,k,n);{const L=aidS();if(L.length&&L[L.length-1].f===D.tag&&L[L.length-1].t===R.tag)L[L.length-1].pz=1}left-=aidIC(k,n);
+    if(allied(S.player,R.tag)||S.player===R.tag)log(`${nm(D.tag)}送出${EQ[k].n} ${n} 援助${nm(R.tag)}。`)}}
+function aiAid(D){if(D.alive&&D.ai&&!D.war.length&&!hasSpirit(D,'usa_neutral')&&(','+(window.CAPT||'')+',').includes(',aidpeace,'))return aiAidPeace(D);
+  if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))return;
   const ndD=eqNeed(D);
   if(!aidWeak(D)){const C=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&aidOK(D.tag,R.tag)&&aidNeedy(R)&&aidRoute(D.tag,R.tag).days).sort((a,b)=>coreLost(b)-coreLost(a));
     const R=C[0];if(R){
