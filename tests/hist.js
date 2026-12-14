@@ -50,7 +50,7 @@ function sim(Y,seed,DIAG){
         const en=new Set();for(const q of NB[u.p])if(q<NL){let c=S.prov[q].c;if(atWar(u.tag,c)){if(CN.includes(c))c='CHI';en.add(c)}}for(const c of en)fr[c]=(fr[c]||0)+1;if(!en.size)fr._rear=(fr._rear||0)+1}
       let mob=null;try{const mi=mobInfo(N,0);mob={r:+mi.r.toFixed(3),thr:+(+mi.thr).toFixed(3),pen:+(+mi.pen).toFixed(3)}}catch(e){}
       o[t]={born:BORN[t]||0,mob,trq:(N.train||[]).length,idle,mov,atk,nosup,fr,n:us.length,str:av('str'),org:av('org'),mp:Math.round(mp),civ,mil,inf:Math.round(inf),lost,kill,wr:+(N.weary||0).toFixed(2),war:N.war.length,at:Object.fromEntries(Object.entries(where).sort((a,b)=>b[1]-a[1]).slice(0,6))}}
-    for(const k in BTM)BTM[k].r=+BTM[k].r.toFixed(1);o.bt=BTM;BTM={};
+    for(const k in BTM)BTM[k].r=+BTM[k].r.toFixed(1);o.bt=BTM;BTM={};o.days=DAYS;o.bdays=SEEN;o.bnc=BNC;DAYS=0;SEEN={};BNC={};
     for(const k in ATT)for(const b in ATT[k]){const x=ATT[k][b];for(const f of ['sA','oA','sD','oD'])x[f]=+x[f].toFixed(4)}o.att=ATT;ATT={};
     o.bend=BEND;BEND={};o.ter=TER;TER={};BORN={};mon.push(o)};
   let BORN={},ATT={},BEND={},TER={};const prev=new Map(),live=new Map();
@@ -67,11 +67,13 @@ function sim(Y,seed,DIAG){
     for(const [id,x] of live){if(seen.has(id))continue;live.delete(id);const c=S.prov[x.E].c;const won=c===x.at||allied(x.at,c);
       const E=(BEND[x.k]=BEND[x.k]||{won:0,stop:0,len:0});E[won?'won':'stop']++;E.len+=S.day-x.d0}
     prev.clear();for(const u of S.units)if(!u.sea)prev.set(u.id,[u.str,u.org])};
-  let BTM={};const btDay=()=>{for(const b of S.battles||[]){let w=S.prov[b.E].o;if(CN.includes(w))w='CHI';let a=b.at;if(CN.includes(a))a='CHI';const k=a+'>'+w;
+  /* 每月:有戰鬥的天數(依 攻方>省份擁有者)、來回移動(20 天內回到剛離開的省份) */let DAYS=0,SEEN={},BNC={};const MV=new WeakMap();
+  const mvDay=()=>{for(const u of S.units){if(u.sea)continue;let m=MV.get(u);if(!m){MV.set(u,{lp:u.p,prev:-1,lt:S.day});continue}if(m.lp!==u.p){if(m.prev===u.p&&S.day-m.lt<20){const t=CN.includes(u.tag)?'CHI':u.tag;BNC[t]=(BNC[t]||0)+1}m.prev=m.lp;m.lp=u.p;m.lt=S.day}}};
+  let BTM={};const btDay=()=>{DAYS++;const seen=new Set();for(const b of S.battles||[]){let w=S.prov[b.E].o;if(CN.includes(w))w='CHI';let a=b.at;if(CN.includes(a))a='CHI';const k=a+'>'+w;seen.add(k);
     const x=BTM[k]=BTM[k]||{bd:0,r:0,nA:0,nD:0,nDall:0,over:0,lose:0};x.bd++;x.r+=b.r;x.nA+=b.nAall;x.nD+=b.nD;x.nDall+=b.nDall;if(b.nDall>provCap(b.E))x.over++;
-    if(!(S.at[b.E]||[]).some(d=>!d.sea&&atWar(b.at,d.tag)))x.lose++}};
+    if(!(S.at[b.E]||[]).some(d=>!d.sea&&atWar(b.at,d.tag)))x.lose++}for(const k of seen)SEEN[k]=(SEEN[k]||0)+1};
   while(S.day<dayOf(Y,1,1)){step();UI.evq=[];
-    if(DIAG){btDay();attDay();const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
+    if(DIAG){btDay();attDay();mvDay();const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
     for(const n in cp){if(n in city)continue;const c=S.prov[cp[n]].c;if(fall(n,c))city[n]=ym()+':'+c}
     for(const k in WARS)if(!(k in war)&&atWar(...WARS[k]))war[k]=ym();
     const cj=alive('CHI')&&alive('JAP')&&atWar('CHI','JAP');
