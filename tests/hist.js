@@ -52,7 +52,7 @@ function sim(Y,seed,DIAG){
       o[t]={born:BORN[t]||0,mob,trq:(N.train||[]).length,idle,mov,atk,nosup,fr,n:us.length,str:av('str'),org:av('org'),mp:Math.round(mp),civ,mil,inf:Math.round(inf),lost,kill,wr:+(N.weary||0).toFixed(2),war:N.war.length,at:Object.fromEntries(Object.entries(where).sort((a,b)=>b[1]-a[1]).slice(0,6))}}
     for(const k in BTM)BTM[k].r=+BTM[k].r.toFixed(1);o.bt=BTM;BTM={};o.days=DAYS;o.bdays=SEEN;o.bnc=BNC;DAYS=0;SEEN={};BNC={};o.mvby=MVBY;o.bncby=BNCBY;o.aid=AIDM;o.aidst=aidSnap();MVBY={};BNCBY={};AIDM={};
     for(const k in ATT)for(const b in ATT[k]){const x=ATT[k][b];for(const f of ['sA','oA','sD','oD'])x[f]=+x[f].toFixed(4)}o.att=ATT;ATT={};
-    o.bend=BEND;BEND={};o.ter=TER;TER={};BORN={};mon.push(o)};
+    o.bend=BEND;BEND={};o.rt=RT;RT={};o.be=BE;BE={};o.wsc=wsSnap();o.res=resSnap();o.ter=TER;TER={};BORN={};mon.push(o)};
   let BORN={},ATT={},BEND={},TER={};const prev=new Map(),live=new Map();
   const _au=window.addUnit;window.addUnit=function(tag){const u=_au.apply(this,arguments);if(S.day>0){const t=CN.includes(tag)?'CHI':tag;BORN[t]=(BORN[t]||0)+1}return u};
   const bk=r=>r<1?'<1':r<1.5?'1-1.5':r<2?'1.5-2':r<3?'2-3':'3+';
@@ -73,13 +73,29 @@ function sim(Y,seed,DIAG){
     const x=BTM[k]=BTM[k]||{bd:0,r:0,nA:0,nD:0,nDall:0,over:0,lose:0};x.bd++;x.r+=b.r;x.nA+=b.nAall;x.nD+=b.nD;x.nDall+=b.nDall;if(b.nDall>provCap(b.E))x.over++;
     if(!(S.at[b.E]||[]).some(d=>!d.sea&&atWar(b.at,d.tag)))x.lose++}for(const k of seen)SEEN[k]=(SEEN[k]||0)+1};
   /* 檢測(DIAG):每次部隊被下移動命令時記下是哪一段電腦判斷(包一層函式 + 攔截 u.path 設定),來回移動時記「出去的命令→回來的命令」;各國每月收到的援助 */
+  /* 量測(DIAG):陣營、撤退與殲滅、戰鬥結束、戰況分數、和談與政變紀錄、後期資源 */
+  const side=t=>{if(!t||!N_(t))return 'OT';for(const x of ['GER','ITA','JAP'])if(t===x||allied(t,x))return 'AX';for(const x of ['ENG','USA','SOV','FRA','CHI'])if(t===x||allied(t,x))return 'AL';return 'OT'};
+  const gtag=t=>CN.includes(t)?'CHI':KN.includes(t)?t:'other';let RT={},BE={};const EV=[];const BLV=new Map();
+  if(DIAG){const _lg=window.log;window.log=function(msg){if(EV.length<600&&/和談|和約|停戰|政變|求和|投降|退出戰爭/.test(String(msg)))EV.push(ym()+' '+String(msg).slice(0,90));return _lg.apply(this,arguments)}}
+  const beDay=()=>{const seen=new Set();for(const b of S.battles||[]){const id=b.E+'|'+b.at;seen.add(id);if(!BLV.has(id))BLV.set(id,{E:b.E,at:b.at,dt:S.prov[b.E].c})}
+    for(const[id,x]of BLV){if(seen.has(id))continue;BLV.delete(id);const c=S.prov[x.E].c;const won=c===x.at||allied(x.at,c);const k=side(x.at)+'>'+side(x.dt);const E=BE[k]=BE[k]||{won:0,stop:0};E[won?'won':'stop']++}};
+  const MAJ=['GER','ITA','JAP','ENG','FRA','SOV','USA','CHI'];
+  const wsSnap=()=>{const o={};for(let i=0;i<MAJ.length;i++)for(let j=i+1;j<MAJ.length;j++){const a=MAJ[i],b=MAJ[j];if(!alive(a)||!alive(b)||!atWar(a,b))continue;
+      const sp=t=>{try{const x=surrenderInfo(N_(t));return +(x.total/x.thr).toFixed(2)}catch(e){return null}};o[a+'-'+b]=[+warScore(a,b).toFixed(2),sp(a),sp(b)]}return o};
+  const resSnap=()=>{const o={};const TT=Object.keys(TECH).length;for(const t of MAJ){const N=N_(t);if(!N||!N.alive)continue;let av=0;for(const id in TECH)if(techAvail(N,id))av++;
+      o[t]={pp:Math.round(N.pp||0),done:N.done.length,tt:TT,avail:av,slots:N.slots,busy:(N.res||[]).length,mil:N.cMil,used:lineFactories(N),inf:Math.round(N.stock.inf||0),train:(N.train||[]).length,focus:N.focus?1:0}}
+    const C=N_('CHI');if(C&&C.alive){const lf=C.vpOwn>0?C.vpLost/C.vpOwn:0;o.CHIm={stab:+C.stab.toFixed(2),exVP:+Math.min(1,C.stab+lf*.5).toFixed(2),lostF:+lf.toFixed(2),low:C.lowStab||0,ws:+C.ws.toFixed(2),hl:C.hOwn>0?+(C.hLost/C.hOwn).toFixed(2):null}}return o};
   let STEPN=0,MVBY={},BNCBY={},AIDM={};const STK=[],PL=new WeakMap();window.__ST='';
   const curLab=()=>{const n=STK.length;if(!n)return 'step';const t=STK[n-1];const lab=x=>x==='aiArmy'?'army:'+(window.__ST||'?'):x;if(t==='orderSea'&&n>1)return lab(STK[n-2])+'+sea';return lab(t)};
   const inst=u=>{if(!DIAG||u.__pi)return;let v=u.path;Object.defineProperty(u,'__pi',{value:1,enumerable:false});
     Object.defineProperty(u,'path',{get(){return v},set(x){v=x;if(x&&x.length)PL.set(u,{l:curLab(),s:STEPN})},enumerable:true,configurable:true})};
   if(DIAG){for(const name of ['aiHomeGuard','aiReinforce','aiArmy','aiDecongest','aiInvade','aiNavy','aiRecall','retakeHome','aiPeacetime','occGuardAssign','orderSea','orderUnits','plansTick','aiTrain','aiStopBattles','aiTick']){
       const f=window[name];if(typeof f!=='function')continue;window[name]=function(){STK.push(name);if(name==='aiArmy')window.__ST='frontAssign';try{return f.apply(this,arguments)}finally{STK.pop()}}}
-    const _rt=window.retreat;window.retreat=function(d){const p0=d.p;const r=_rt.apply(this,arguments);if(d.p!==p0)PL.set(d,{l:'retreat',s:STEPN});return r};
+    const _rt=window.retreat;window.retreat=function(d,by){if(d.rtd===S.day)return _rt.apply(this,arguments);const p0=d.p;const ins=inSupply(d),again=d.rtd!=null&&S.day-d.rtd<5;
+      const r=_rt.apply(this,arguments);if(d.p!==p0)PL.set(d,{l:'retreat',s:STEPN});
+      /* 量測:被擊退的師團結果(撤走/敦克爾克/突圍/殲滅),依攻方陣營與攻方國家;殲滅時記下有沒有補給、是不是 5 天內第二次 */
+      const out=d.dead?'dead':d.p!==p0?'ret':'esc';for(const k of [side(by)+'>'+side(d.tag),'by:'+gtag(by)]){const R=RT[k]=RT[k]||{ret:0,esc:0,dead:0,dNoSup:0,dAgain:0,dBoth:0,rNoSup:0};R[out]++;
+        if(out==='dead'){if(!ins)R.dNoSup++;if(again)R.dAgain++;if(!ins&&again)R.dBoth++}else if(!ins)R.rNoSup++}return r};
     const _ad=window.advanceInto;window.advanceInto=function(E,us){const r=_ad.apply(this,arguments);for(const u of us||[])if(u.p===E)PL.set(u,{l:'advance',s:STEPN});return r};
     for(const u of S.units)inst(u);const _au2=window.addUnit;window.addUnit=function(){const u=_au2.apply(this,arguments);if(u)inst(u);return u}}
   const AIDSEEN=new WeakSet();const aidDayD=()=>{const L=S.aidLog||[];for(let i=L.length-1;i>=0&&i>=L.length-80;i--){const e=L[i];if(AIDSEEN.has(e))continue;AIDSEEN.add(e);
@@ -88,12 +104,12 @@ function sim(Y,seed,DIAG){
       const fac=(typeof aidS==='function'?aidS():[]).filter(a=>a.k==='fac'&&a.t===t).map(a=>a.f+':'+a.n+(a.on?'':'(未到)'));
       o[t]={lendOf:typeof lendOf==='function'?lendOf(N):null,lend:N.lend||0,modLend:Math.round((mods(N).lend)||0),facIn:typeof aidFacNet==='function'?aidFacNet(N):0,fac,stockInf:Math.round(N.stock.inf||0),cMil:N.cMil,lines:(()=>{const L={};for(const l of N.lines||[])if(l.f>0)L[l.eq]=(L[l.eq]||0)+l.f;return L})()}}return o};
   while(S.day<dayOf(Y,1,1)){STEPN++;step();UI.evq=[];if(DIAG)aidDayD();
-    if(DIAG){btDay();attDay();mvDay();const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
+    if(DIAG){btDay();attDay();mvDay();beDay();const m=dateOf(S.day).m;if(m!==lastM){lastM=m;snap()}}
     for(const n in cp){if(n in city)continue;const c=S.prov[cp[n]].c;if(fall(n,c))city[n]=ym()+':'+c}
     for(const k in WARS)if(!(k in war)&&atWar(...WARS[k]))war[k]=ym();
     const cj=alive('CHI')&&alive('JAP')&&atWar('CHI','JAP');
     if(cj)cw=true;else if(cw&&!cend)cend={d:ym(),why:('CHI' in cap)?'cap':(!alive('JAP')||('JAP' in cap))?'japcap':'peace',vp:+(N_('CHI').vpLost/Math.max(1,N_('CHI').vpOwn)).toFixed(2)}}
-  return{v:2,mon:DIAG?mon:undefined,war,city,cap,cend:cend||undefined,_cw:cw,
+  return{v:2,mon:DIAG?mon:undefined,ev:DIAG?EV:undefined,war,city,cap,cend:cend||undefined,_cw:cw,
     chi:{alive:alive('CHI'),vp:+(N_('CHI').vpLost/Math.max(1,N_('CHI').vpOwn)).toFixed(2)},
     divs:Object.fromEntries(['GER','SOV','FRA','JAP','CHI','ENG','USA','ITA'].map(t=>[t,S.units.filter(u=>u.tag===t&&!u.sea).length]))}
 }
