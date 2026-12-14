@@ -97,7 +97,7 @@ FOCUS2.ITA=()=>[
   {id:'ita_stresa',n:'斯特雷沙陣線',branch:'dip',tier:'m',x:14,y:0,excl:['ita_axis'],hist:false,d:'與英法站在一起對抗德國。',
     fx:[['fn','不加入軸心國,歷史上的軸心國事件不再發生',N=>{N.altStresa=1;if(N.fac&&N.fac==='AX')leaveFaction(N.tag)}],['stab',.05]]},
   {id:'ita_danube',n:'多瑙河保護',branch:'dip',tier:'s',x:14,y:1,req:['ita_stresa'],hist:false,d:'保護多瑙河流域的小國不受德國吞併。',fx:[['guar','AUS'],['guar','YUG'],['fort',['GER','AUS'],2]]},
-  {id:'ita_allies',n:'加入同盟國',branch:'dip',tier:'m',x:14,y:2,req:['ita_danube'],avail:CND.tension(30),hist:false,d:'加入英法所在的陣營。',fx:[['fn','加入英法所在的陣營',N=>FX.joinAllies(N)]]},
+  {id:'ita_allies',n:'加入同盟國',branch:'dip',tier:'m',x:14,y:2,req:['ita_danube'],avail:CND.tension(30),bypass:{f:N=>allied(N.tag,'ENG')||allied(N.tag,'FRA'),t:'已經和英法同一陣營'},hist:false,d:'加入英法所在的陣營。',fx:[['fn','加入英法所在的陣營',N=>FX.joinAllies(N)]]},
 ];
 
 // 援助佛朗哥:派出志願軍,已在西班牙的義大利志願軍一併標記
