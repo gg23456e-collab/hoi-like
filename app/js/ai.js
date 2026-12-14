@@ -126,7 +126,7 @@ function aiShips(N){if(N.cDock<=0||N.ships.length)return;const can=k=>has(N,SHIP
 // 戰時缺員:全軍平均兵力低於 85%,而且庫存補不滿現有部隊時,AI 先補現有師團、不訓練新師團(所有 AI 國家適用)
 const AI_REFILL_STR=.85;
 function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0;const need={};
-  for(const u of S.units){if(u.tag!==N.tag||u.sea)continue;n++;sum+=u.str;if(u.str<1){const tp=UT(u),f=1-u.str;for(const k in tp.eq)if(!OPT_EQ[k])need[k]=(need[k]||0)+tp.eq[k]*f*eqF(N,k)}}
+  for(const u of S.units){if(u.tag!==N.tag||u.sea)continue;n++;sum+=u.str;if(u.str<1){const tp=UT(u),f=1-u.str;for(const k in tp.eq)if(!OPT_EQ[k])need[k]=(need[k]||0)+tp.eq[k]*f}}
   if(!n||sum/n>=AI_REFILL_STR)return false;for(const k in need)if((N.stock[k]||0)<need[k])return true;return false}
 function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
