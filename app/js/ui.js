@@ -398,7 +398,7 @@ function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen
   const b=pb.querySelector('[data-pz]');if(b)b.onclick=e=>{e.stopPropagation();const p=LW.p;if(p>=NL){const z=SEA(p);if(z)centerOn(z.x,z.y,Math.max(UI.k,.9));UI.dirty=true;return}if(!P[p])return;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}}
 // 待辦提醒:常駐在地圖右上角,點一下開啟對應分頁
 // 訓練佇列卡住的原因:缺人力或缺哪些裝備
-function trainWait(N,t){const tp=tplStats(N,t.t);const miss=[];if(N.mp<tp.mp)miss.push('人力');for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v)miss.push(EQ[k].n);const opt=Object.entries(tp.eq).filter(([k,v])=>OPT_EQ[k]&&N.stock[k]<v).map(([k])=>EQ[k].n);return (miss.length?'缺'+miss.join('、'):'即將開始')+(opt.length?`(${opt.join('、')}庫存也不足,這是選配,不會擋住訓練)`:'')}
+function trainWait(N,t){const tp=tplStats(N,t.t);const miss=[];if(N.mp<tp.mp)miss.push('人力');for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&(N.stock[k]||0)<v)miss.push(EQ[k].n);const opt=Object.entries(tp.eq).filter(([k,v])=>OPT_EQ[k]&&(N.stock[k]||0)<v).map(([k])=>EQ[k].n);return (miss.length?'缺'+miss.join('、'):'即將開始')+(opt.length?`(${opt.join('、')}庫存也不足,這是選配,不會擋住訓練)`:'')}
 function autoShips(N){const used=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);let free=N.cDock-used;if(free<=0)return 0;
   /* 先補滿現有的造艦項目(每項最多 10 座) */for(const s of N.ships){if(free<=0)return N.ships.length;const add=Math.min(10-Math.min(10,s.d||5),free);if(add>0){s.d=Math.min(10,s.d||5)+add;free-=add}}if(free<=0)return N.ships.length;
   const mix=['dd','ss','cl','dd'].filter(k=>has(N,SHIPS[k].tech));if(!mix.length)return -1;let i=N.ships.length,n=0;
@@ -1247,7 +1247,7 @@ function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0
 function readyHTML(us){const N=N_(S.player);us=us.filter(u=>u.tag===S.player&&!u.sea);if(!us.length||!N)return '';const parts=[];
   const reinf=us.filter(u=>u.str<.995);if(reinf.length){const miss=new Set();let blocked=0,nosup=0;
     for(const u of reinf){if(!inSupply(u)){nosup++;continue}const tp=UT(u),need=Math.min(.03,1-u.str);let bad=false;
-      for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v*need){miss.add(EQ[k].n);bad=true}if(N.mp<tp.mp*need){miss.add('人力');bad=true}if(bad)blocked++}
+      for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&(N.stock[k]||0)<v*need){miss.add(EQ[k].n);bad=true}if(N.mp<tp.mp*need){miss.add('人力');bad=true}if(bad)blocked++}
     parts.push(`兵力 ${pct(us.reduce((a,u)=>a+u.str,0)/us.length)}:${reinf.length} 師待補充`+(blocked?`,<span style="color:#e8a07a">${blocked} 師補充受阻(缺${[...miss].join('、')})</span>`:'')+(nosup?`,<span style="color:#e8a07a">${nosup} 師沒有補給無法補充</span>`:''))}
   else parts.push('兵力滿編');
   const m=mods(N),mx=1+(m.orgMax||0);const low=us.filter(u=>u.org<mx-.01);
