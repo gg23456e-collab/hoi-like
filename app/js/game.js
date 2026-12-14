@@ -55,7 +55,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
   for(const[tag,d]of Object.entries(NATION_DEF)){
     if(!owned[tag])continue;
     const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],
-      stock:{inf:d[9]>10?400:120,art:30,tank:d[10]?80:0,ftr:d[11],bmb:d[12],cas:AIR0[tag]?AIR0[tag][0]:0,nav:AIR0[tag]?AIR0[tag][1]:0,trp:0,mot:0},airAuto:true,wing:{},
+      stock:{inf:d[9]>10?400:120,art:30,tank:d[10]?80:0,ftr:d[11],bmb:d[12],cas:AIR0[tag]?AIR0[tag][0]:0,nav:AIR0[tag]?AIR0[tag][1]:0,trp:0,mot:0,mtank:0,htank:0},airAuto:true,wing:{},
       lines:[],ships:[],cons:[],train:[],res:[],done:[],war:[],guar:[],just:null,justDone:null,ai:tag!==player,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0}};
     let cap=MAP.caps[tag];if(cap==null||P[cap].tag!==tag)cap=owned[tag].sort((a,b)=>PV[b]-PV[a])[0];N.capital=cap;N.over=OVERLORD[tag]||null;
     const STT=startTechSet();const st=new Set([...STT._all,...(N.major?STT._major:[]),...(STT[tag]||[])]);N.done=[...st];
@@ -110,7 +110,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
   log(`你開始以${nm(player)}進行遊戲。`,'big');
 }
 function makeNation(tag){if(S.nations[tag]){S.nations[tag].alive=true;return S.nations[tag]}const d=NATION_DEF[tag];
-  const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0},airAuto:true,wing:{},
+  const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0,mtank:0,htank:0},airAuto:true,wing:{},
     lines:[],ships:[],cons:[],train:[],res:[],done:[...startTechSet()._all],war:[],guar:[],just:null,justDone:null,ai:true,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0},fac:null,over:null,capital:0,cMil:0};
   S.nations[tag]=N;return N}
 function addUnit(tag,type,p,str=1,org=1,tp){const u={id:S.nid++,tag,type,tp:tp||type,p,str,org,path:[],prog:0,att:null,entr:0,sea:null};S.units.push(u);return u}
@@ -262,9 +262,14 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
 }
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠
 const OPT_EQ={art:1,mot:1};
+<<<<<<< HEAD
 /* 測試開關 CAPT='chieq':中國步兵師新建與補充只需一半步兵裝備(代表低裝備師);預設不變 */function eqF(N,k){return typeof window!=='undefined'&&window.CAPT==='chieq'&&N.tag==='CHI'&&k==='inf'?.5:1}
 function canPay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&N.stock[k]<v*f*eqF(N,k))return false;return true}
 function pay(N,tp,f,kind){const gs={};for(const[k,v0]of Object.entries(tp.eq)){const v=v0*eqF(N,k);const x=Math.min(N.stock[k],v*f);if(isGenEq(k)){const g=genTake(N,k,v*f);if(g!=null)gs[k]=g}else N.stock[k]=Math.max(0,N.stock[k]-v*f);if(N.rcv)aidUse(N,k,v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}return gs/* 拿到的各項裝備平均代數 */}
+=======
+function canPay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&(N.stock[k]||0)<v*f)return false;return true}
+function pay(N,tp,f,kind){const gs={};for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);if(isGenEq(k)){const g=genTake(N,k,v*f);if(g!=null)gs[k]=g}else N.stock[k]=Math.max(0,N.stock[k]-v*f);if(N.rcv)aidUse(N,k,v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}return gs/* 拿到的各項裝備平均代數 */}
+>>>>>>> origin/main
 // 玩家的裝備流向:每 30 天一期,顯示上一期(生產/補充/訓練)
 function eqFlow(N,kind,k,x){let F=N.eqF;if(!F||S.day-F.d0>=30){if(F)N.eqFL={d:S.day-F.d0,pr:F.pr,re:F.re,tr:F.tr};F=N.eqF={d0:S.day,pr:{},re:{},tr:{}}}F[kind][k]=(F[kind][k]||0)+x}
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
