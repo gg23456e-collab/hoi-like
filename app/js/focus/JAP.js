@@ -293,10 +293,13 @@ Object.assign(DECISIONS,{
 // 對重慶和談:黃河以北(北緯 35 度以北)與滿洲歸日本,以南的佔領區歸還中國,日中停戰。中國決定
 const JL_HUANGHE=35;
 function jlChqProv(){const L=[];for(let i=0;i<NL;i++){if(P[i].tag!=='CHI'||P[i].lat>=JL_HUANGHE)continue;const c=S.prov[i].c;if(c==='JAP'||OVERLORD[c]==='JAP')L.push(i)}return L}
-// 中國(電腦)接受:沒有英美一起對日作戰,而且自己撐不下去(本土失去 30% 以上,或戰爭支持低於 40%)
+// 中國(電腦)接受:沒有英美一起對日作戰,而且自己撐不下去(投降進度到門檻的 70% 以上,或戰爭支持低於 40%)
 // 電腦日本什麼時候提:中國處境夠差就提(不管英美有沒有對日作戰;接不接受由中國決定);中國一年內拒絕過就不再提
-function jlChqOfferOK(C){return !hasSpirit(C,'cl_refuse')&&((C.hOwn>0&&C.hLost/C.hOwn>=.3)||(C.ws||0)<.4)}
-function jlChqAiOK(C){const ally=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));return !ally&&((C.hOwn>0&&C.hLost/C.hOwn>=.3)||(C.ws||0)<.4)}
+/* 撐不下去:用所有國家共用的投降進度(到門檻 70% 以上),或戰爭支持低於 40%。原本看「本土失去 30%」,1941 年幾乎每局都成立,中國戰意很高也會接受 */
+const JL_CHQ_NEAR=.7;
+function jlChqNear(C){const s=surrenderInfo(C);return s.total>=s.thr*JL_CHQ_NEAR||(C.ws||0)<.4}
+function jlChqOfferOK(C){return !hasSpirit(C,'cl_refuse')&&jlChqNear(C)}
+function jlChqAiOK(C){const ally=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));return !ally&&jlChqNear(C)}
 function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))return;const L=jlChqProv();
   const big=L.slice().sort((a,b)=>PV[b]-PV[a]).slice(0,5).map(pname).join('、');
   const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・日中停戰。\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5:投降門檻 +5,一年)。`;
@@ -304,5 +307,5 @@ function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))ret
   const no=()=>{addSpirit(C,'cl_refuse',365);log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
   ask('CHI','日本的和談提議',why,[['接受',acc],['拒絕',no]],jlChqAiOK(C)?0:1,N.tag)}
 Object.assign(SPIRITS,{cl_refuse:{n:'拒絕和談',d:'拒絕日本的和談提議,全國更加團結。',m:{will:.05}}});
-DECISIONS.jl_chqtalk={n:'向重慶提出和談',d:'日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕;電腦控制的日本在中國撐不下去(本土失去 30% 以上,或戰爭支持低於 40%)時提出,中國一年內拒絕過就不再提;電腦控制的中國在沒有英美一起對日作戰、而且自己撐不下去時才接受。',cat:'dip',cost:100,cd:180,
+DECISIONS.jl_chqtalk={n:'向重慶提出和談',d:'日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕;電腦控制的日本在中國撐不下去(投降進度到門檻的 70% 以上,或戰爭支持低於 40%)時提出,中國一年內拒絕過就不再提;電腦控制的中國在沒有英美一起對日作戰、而且自己撐不下去時才接受。',cat:'dip',cost:100,cd:180,
   avail:CND.atWarWith('CHI'),fx:[['fn','向中國提出和談(中國決定,回覆後會跳出通知)',N=>jlChqTalk(N)]],ai:N=>{const C=N_('CHI');return !!C&&C.alive&&jlChqOfferOK(C)}};
