@@ -280,6 +280,12 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length;
     const neck=new Set(),pocket=new Set();if(S.exp)for(const p of fr){const n=fnb(p);if(n===0)pocket.add(p);else if(n===1)neck.add(p)}
+    /* 兩省寬的突出部(所有國家相同):前線省份 p 和相鄰的友軍省份 q 合起來,對外只剩 1 個友軍出口時,兩省都當瓶頸處理(例如北平+天津,保定丟了以後只靠濟南),
+       不必等到單一省份只剩一條路才撤;否則出口一斷,兩省裡堆的部隊會整批被包圍 */
+    if(S.exp&&window.CAPT!=='nosal'){const frS=new Set(fr);const fN=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
+      for(const p of fr){if(neck.has(p)||pocket.has(p))continue;const a=fN(p);
+        for(const q of a){const ex=new Set();for(const x of a)if(x!==q)ex.add(x);for(const x of fN(q))if(x!==p)ex.add(x);
+          if(ex.size<=1){neck.add(p);if(frS.has(q)&&!pocket.has(q))neck.add(q);break}}}}
     const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     for(const p of neck)desired[p]=Math.min(desired[p],keepN(p));for(const p of pocket)desired[p]=0;
     /* 同陣營中國勢力的前線:最多派出可用兵力的一半,另一半留守自己的地盤(史實:桂系、滇軍出省抗戰,老家仍留部隊) */
