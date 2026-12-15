@@ -171,10 +171,12 @@ function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filte
   const near=new Set();for(let i=0;i<NL;i++)if(S.prov[i].c===t)for(const q of NB[i])if(friendly(N.tag,q))near.add(q);
   return L.filter(u=>near.has(u.p)).length/L.length}
 // 測試版:超出省份補給上限時,把多出來的閒置師移到附近還有空位的己方或盟軍省份(交戰時優先移到非前線省份當預備隊)
+/* 裝甲集中調動中的師(見 aiArmy)暫不被其他調度拉走 */
+function ccLock(u){return S.exp&&window.CAPT!=='noconc'&&u._cc>S.day}
 function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null&&!(u._stg>S.day);let moved=0;
   const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
   const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&sideCount(tag,u.p)>provCap(u.p))over.add(u.p);
-  for(const p of over){let k=sideCount(tag,p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
+  for(const p of over){let k=sideCount(tag,p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&!ccLock(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
     const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];const fp=N.war.length&&hostileAdj(tag,p);/* 前線省份(進攻集結):只往旁邊 2 格內、有空位的前線省份疏散,不往後方拉 */for(let i=0;i<NL;i++){if(!(d[i]>0))continue;if(fp){if(d[i]<=2&&hostileAdj(tag,i))cand.push(i)}else if(d[i]<=5&&(!hostileAdj(tag,i)||N.war.length===0))cand.push(i)}
     for(const u of here){if(k<=0||moved>=25)break;let best=-1,bs=-1e9;for(const q of cand){if(room(q)<1)continue;const sc=-d[q]-(N.war.length&&front(q)?3:0)+Math.min(3,room(q))*.2;if(sc>bs){bs=sc;best=q}}
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;inc[best]=(inc[best]||0)+1;k--;moved++}}}}
@@ -226,7 +228,7 @@ function kinFront(tag,p){const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over
 function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)return;const tag=N.tag;const dI=INT.dI;let n=0;const crit=N._rs==='crit';
   const allyP=p=>{const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)};
   const over={};for(const p of INT.R)over[p]=allyP(p)?(assigned[p]||0):Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
-  const cand=mine.filter(u=>idle(u)&&u.org>.3&&u.hg==null&&(crit||allyP(u.p)&&!(dI[u.p]>=0))&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
+  const cand=mine.filter(u=>idle(u)&&!ccLock(u)&&u.org>.3&&u.hg==null&&(crit||allyP(u.p)&&!(dI[u.p]>=0))&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
   let ports=null;
   /* 島國:抽調不能讓本土守軍低於需要(否則本土增援又把它們運回去,部隊整天在海上來回) */
   let hD=null,spare=1e9;if(isIsland(N)&&!(typeof window!=='undefined'&&window.CAPT==='oldrecall')){hD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);spare=mine.filter(u=>!u.sea&&hD[u.p]>=0).length-homeGarrison(N,mine.length)}
@@ -331,7 +333,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 前線過剩調整(可跨戰區)
     let shifts=0;
     const deficit=()=>fr.filter(q=>desired[q]-assigned[q]>1).sort((x,y)=>(desired[y]-assigned[y])-(desired[x]-assigned[x]));
-    for(const p of fr){if(shifts>30)break;if(assigned[p]<=desired[p]*1.3+1)continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u));let k=Math.floor(assigned[p]-desired[p]);
+    for(const p of fr){if(shifts>30)break;if(assigned[p]<=desired[p]*1.3+1)continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&!ccLock(u));let k=Math.floor(assigned[p]-desired[p]);
       for(const u of here){if(k<=0||shifts>30)break;const dl=deficit();if(!dl.length)break;let best=-1,bs=-1e9;for(const q of dl.slice(0,8)){const sc=(desired[q]-assigned[q])-dist(p,q)/400;if(sc>bs){bs=sc;best=q}}
         if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;assigned[p]--;k--;shifts++}}}
     // 後方被突破:就近調兵收復本土(玩家勾選「自動收復本土」時用同一套規則)
@@ -346,7 +348,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         if(ap>dp*.8)for(const u of here)u.path=[q]}}
     // 進攻
     const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c)&&canStrike(tag,p,q)&&!stopped(q))targets.add(q);
-    const used=new Set();const plans=[];
+    const used=new Set();const plans=[];const weakP=[];
     const sxC={};const stallOK=x=>{if(!S.exp||window.CAPT==='nostall')return false;if(sxC[x]!=null)return sxC[x];if(stallSince(N,x)<STALL_D)return sxC[x]=false;
       let my=0,en=0;const seenE=new Set();for(const p of fr){let adj=false;for(const q of NB[p])if(q<NL&&S.prov[q].c===x){adj=true;if(!seenE.has(q)){seenE.add(q);for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag))en+=unitPow(d,q,false)}}
         if(adj)for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)my+=unitPow(u,p,false)}
@@ -372,10 +374,30 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*Math.min(2,1+.5*(dirs-1)))*13;const ex=pile&&onE[pl.e]||[];const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW);
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
-      if(ap>need){
+      if(ap<=need)weakP.push([pl,need,us,ex]);if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*1.3)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*1.3)continue;go.push(u);w+=uw}}
-        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
+        for(const u of go){if(u._ccE===pl.e&&window.CCLOG)CCLOG(tag,'hit',pl.e);u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
+
+    /* 裝甲集中(所有國家相同):沒有目標打得動時,挑一個「把 3 步內閒置裝甲調過去就過得了進攻門檻」的目標,
+       調最少的裝甲師到它旁邊的己方省份;抵達後由上面的一般進攻判斷決定打不打。每國每 8 天最多開始一次,調動中的師 20 天內不被其他調度拉走。CAPT='noconc' 關閉 */
+    if(S.exp&&window.CAPT!=='noconc'&&weakP.length&&!(N._ccT>S.day)){
+      const arms=mine.filter(u=>u.type==='arm'&&idle(u)&&!used.has(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&!neck.has(u.p)&&!pocket.has(u.p));
+      const leaveOK=(u,taken)=>{if(!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c)))return true;let k=0;for(const x of S.at[u.p]||[])if(x.tag===tag&&!x.sea&&x!==u&&!taken.includes(x))k++;return k>=1};
+      let best=null;
+      if(arms.length)for(const[pl,need,us,ex]of weakP.slice(0,12)){const e=pl.e;
+        const stg=NB[e].filter(q=>q<NL&&friendly(tag,q)&&canStrike(tag,q,e)&&!hostileAt(tag,q));if(!stg.length)continue;
+        const dq=stg.map(q=>bfsHops(tag,[q],y=>friendly(tag,y)&&!hostileAt(tag,y)));
+        const land=u=>{let b=-1,bd=99;for(let i=0;i<stg.length;i++){const v=dq[i][u.p];if(v>=1&&v<=3&&v<bd){bd=v;b=i}}return[b,bd]};
+        const near=arms.filter(u=>!us.includes(u)).map(u=>[u,...land(u)]).filter(x=>x[1]>=0).sort((a,b)=>a[2]-b[2]);if(!near.length)continue;
+        const zm=zoneMod(tag,e,1);const add=[],lp=[];let ok=false,r=0;
+        for(const[u,i]of near){if(add.length>=8)break;if(!leaveOK(u,add))continue;add.push(u);lp.push(stg[i]);
+          const dirs=new Set(us.map(x=>x.p).concat(lp)).size;const capW=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)))*13;
+          const ap=capPow(us.concat(ex,add).map(x=>[x,unitPow(x,e,true)*zm]),capW);r=ap/Math.max(1,need);if(ap>need){ok=true;break}}
+        if(ok&&(!best||add.length<best.add.length||add.length===best.add.length&&pl.score>best.pl.score))best={pl,add,lp,r}}
+      if(best){let n=0;for(let i=0;i<best.add.length;i++){const u=best.add[i];const path=findPath(tag,u.p,best.lp[i],u.type,true);if(path&&path.length){u.path=path;u._cc=S.day+20;u._ccE=best.pl.e;used.add(u);n++}}
+        if(n){N._ccT=S.day+8;if(window.CCLOG)CCLOG(tag,'start',best.pl.e,n,best.r)}}
+    }
   }else aiPeacetime(N,mine,idle,false);
 }
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
