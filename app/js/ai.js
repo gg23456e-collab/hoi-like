@@ -308,6 +308,10 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 本土:與首都相連的己方省份
     const homeD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let homeN=mine.filter(u=>homeD[u.p]>=0).length;
     let totA=0;for(const p in assigned)totA+=assigned[p];
+    /* 遠征上限(測試版,所有國家相同):只協助盟友時,已在盟友前線附近後方(或正海運過去)的師也算進上限;
+       原本只算站在前線省份的師,海運到前線附近港口的師不算,上限一直填不滿,於是持續送兵(1939–40 英軍 30–45 師堆在法國後方) */
+    if(S.exp&&window.CAPT!=='nocapfix'&&!own.length){const nearF=d=>d!=null&&!(d in assigned)&&!(homeD[d]>=0)&&dF[d]>=0&&dF[d]<=4;
+      for(const u of S.units){if(u.tag!==tag||u.hg!=null)continue;if(u.sea){if(u.sea.dst!=null&&nearF(u.sea.dst))totA++;continue}if(u.att!=null)continue;if(nearF(u.path.length?u.path[u.path.length-1]:u.p))totA++}}
     for(const u of back){if(homeD[u.p]>=0&&homeN<=garrison)continue;
       if(!own.length&&totA>=usable)break;
       if(moved>40)break;
