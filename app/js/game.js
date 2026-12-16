@@ -393,7 +393,7 @@ function barMult(from,E){if(!S.exp||from===E||(typeof window!=='undefined'&&wind
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org)*(t.gw?genMult(u,t,attack):1);/* 裝備代數 */
   if(u.type==='inf')v*=m.infAD*(attack&&m.infAtk?1+m.infAtk:1);else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
   v*=attack?m.allAtk*barMult(u.p,E):m.allDef;/* 天險 */if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk;/* 火力計畫 */
-  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
+  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+FORT_DEF*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
   if(!inSupply(u)){const ns=p2NoSup(u);v*=!attack&&S.exp&&m.nosupDef?1-(1-ns)*(1-m.nosupDef):ns/* 衡陽保衛戰 */}else v*=supMult(u);
   if(!attack&&S.exp){if(m.hillDefHome&&P[E].tag===u.tag&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.hillDefHome;/* 古斯塔夫防線 */if(m.cityDef&&PV[E]>=3)v*=1+m.cityDef;/* 城市防禦戰術 */}
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
@@ -634,7 +634,7 @@ function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org
 // 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
 // 進攻某省最大的不利因素(戰報、僵局提醒用):地形、要塞、塹壕、制空權、天氣、嚴冬,取對攻方影響最大的一項
 function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag));
-  if(T.def>1)L.push([`地形(${T.n},守方 ×${T.def})`,T.def]);if(q.fort)L.push([`要塞 ${q.fort} 級(守方 +${Math.round(q.fort*22)}%)`,1+q.fort*.22]);
+  if(T.def>1)L.push([`地形(${T.n},守方 ×${T.def})`,T.def]);if(q.fort)L.push([`要塞 ${q.fort} 級(守方 +${Math.round(q.fort*FORT_DEF*100)}%)`,1+q.fort*FORT_DEF]);
   const en=D.length?D.reduce((s,u)=>s+u.entr,0)/D.length:0;if(en>.05)L.push([`塹壕(守方 +${Math.round(en*25)}%)`,1+en*.25]);
   const dt=D[0]?D[0].tag:q.c;try{const za=zoneMod(tag,p,1),zd=zoneMod(dt,p,1);if(zd/za>1.04)L.push([`敵方制空權(守方 +${Math.round((zd/za-1)*100)}%)`,zd/za])}catch(e){}
   if(wxAtk(p)<1)L.push([`天氣(攻方 ×${wxAtk(p)})`,1/wxAtk(p)]);if(isWinter(p,tag))L.push(['嚴冬(攻方 ×0.6)',1/.6]);
@@ -642,7 +642,7 @@ function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.a
 function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
   const f=[];const q=S.prov[p];const T=TERRAIN[PT[p]];
   if(T.def!==1)f.push(`地形 ${T.n}:守方 ×${T.def}`);
-  if(q.fort)f.push(`要塞 ${q.fort} 級:守方 +${Math.round(q.fort*22)}%,守軍組織度損失 −${Math.round(q.fort*FORT_ORG*100)}%`);
+  if(q.fort)f.push(`要塞 ${q.fort} 級:守方 +${Math.round(q.fort*FORT_DEF*100)}%,守軍組織度損失 −${Math.round(q.fort*FORT_ORG*100)}%`);
   const en=avg(D,u=>u.entr);if(en>.05)f.push(`塹壕:守方 +${Math.round(en*25)}%`);
   if(b.dirs>1)f.push(`${b.dirs} 個方向夾擊:攻方寬度 ${b.wA}(守方 ${b.wD})`);
   if(b.nAall>b.nA)f.push(`攻方 ${b.nAall-b.nA} 師超出戰場寬度,沒有投入`);
@@ -685,6 +685,8 @@ function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 // 要塞實驗用(預設 0 = 不影響):FORT_ORG 每級減少守軍組織度損失的比例;FORT_W 每級減少攻方戰場寬度的比例
 var FORT_ORG=.1,FORT_W=0;/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
+/* 測試分支 test-fort-1216:要塞每級的守方防禦加成,所有國家共用。原本 .22(3 級 ×1.66),測試改 .11(3 級 ×1.33);CAPT=oldfortdef 換回 .22 */
+Object.defineProperty(window,'FORT_DEF',{get:()=>window.CAPT==='oldfortdef'?.22:.11,configurable:true});
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
