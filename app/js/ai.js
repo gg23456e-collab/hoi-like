@@ -228,9 +228,13 @@ function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)
   const over={};for(const p of INT.R)over[p]=allyP(p)?(assigned[p]||0):Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
   const cand=mine.filter(u=>idle(u)&&u.org>.3&&u.hg==null&&(crit||allyP(u.p)&&!(dI[u.p]>=0))&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
   let ports=null;
+  /* 遠征上限(測試版,所有國家相同):主戰場全是盟友的省份時(自己沒有利益前線),叫回送到盟友那邊的兵也算進遠征上限(和 aiArmy 只協助盟友時相同:可用兵力 25%,宗主國 35%)。
+     原本危急時叫回不受上限管,1939–41 英國主戰場一直判定危急,本土多出的師一批批海運到法國,大多卡在後方 */
+  const ownI=INT.I.some(p=>!allyP(p));const inExp=u=>{const d=u.sea?u.sea.dst:(u.path.length?u.path[u.path.length-1]:u.p);return d!=null&&allyP(d)&&dI[d]>=0&&dI[d]<=6};
+  let capR=1e9,expN=0;if(S.exp&&window.CAPT!=='norcap'&&!ownI){capR=Math.max(2,Math.floor((mine.length-homeGarrison(N,mine.length))*(OVERLORD[tag]?.35:.25)));for(const u of S.units)if(u.tag===tag&&u.hg==null&&inExp(u))expN++}
   /* 島國:抽調不能讓本土守軍低於需要(否則本土增援又把它們運回去,部隊整天在海上來回) */
   let hD=null,spare=1e9;if(isIsland(N)&&!(typeof window!=='undefined'&&window.CAPT==='oldrecall')){hD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);spare=mine.filter(u=>!u.sea&&hD[u.p]>=0).length-homeGarrison(N,mine.length)}
-  for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}
+  for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}const was=inExp(u);if(!was&&expN>=capR)continue;const nB=n;
     const atHome=!!hD&&hD[u.p]>=0;if(atHome&&spare<=0)continue;const n0=n;
     const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bd=1e9;for(const p of INT.I){if(dU[p]>=0&&dU[p]<bd){bd=dU[p];best=p}}
     if(best>=0&&kinFront(tag,best)&&!kinFront(tag,u.p)){if(!((N._kinLeft||0)>=1))continue;N._kinLeft--}
@@ -239,7 +243,7 @@ function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)
     if(!ports){ports=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if((c===tag||allied(tag,c))&&P[i].s.length&&dI[i]>=0&&dI[i]<=6&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i))ports.push(i)}}
     let pc=-1,pd=1e9;for(const i of ports){const k=km(u.p,i)+dI[i]*300;if(k<pd){pd=k;pc=i}}
     if(pc>=0&&orderSea(u,pc)===true){n++;if(INT.R.has(u.p))over[u.p]--}
-    if(atHome&&n>n0)spare--}
+    if(atHome&&n>n0)spare--;if(n>nB&&!was)expN++}
   if(n)N._recall=(N._recall||0)+n}
 // 戰線僵局(所有國家同一規則):對某個敵國連續 120 天沒打下任何省份,就是僵局。
 // 僵局時,若我方在和它接壤的戰線上總兵力達對面 1.5 倍,就集中強攻:進攻門檻從守軍 1.25 倍降到 1.0 倍,次要前線也可以打
