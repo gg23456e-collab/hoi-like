@@ -15,7 +15,8 @@
 - peace1dev:你原本的工作分支(含 WIP 增援上限 c19657a),沒動過。dev 是已合併的舊分支,也沒動過。
 - takeover-1217:接手期間的開發分支(從 main 開出,沒合 peace1dev):測試工具、規則開關、筆記、這份文件。
 - fix-*-1214:各個上線修正的獨立分支,已合進 main。
-- 測試分支(都沒上線,使用者已否決或停掉):test-armconc-1215(adcea85 裝甲集中)、test-capleak-1216(79eebe8 遠征上限漏算)、test-recallcap-1216(fd2bccd 叫回受上限)、test-fort-1216(e0f4173 要塞每級 +22% 改 +11%)。test-chqpeace-1215、test-salient-1215 已上線為 v0.40.8、v0.40.9。
+- 步兵產線規則(12-16,test-infline-1216 f3d4a92,沒上線;**使用者決定不論結果都保留,之後在它上面調**):打仗時不因存量高砍步兵線,用量超過產量就提早加線。3 局:裝備不再用完,但法國撐住(巴黎 2/3 局 1943 以後才丟或沒丟),德國 2/3 局到 1944 都沒打蘇聯,中國撐得比較好,里程碑 70% → 66.7%;德國庫存堆到 5–6 萬(漏洞,打仗一律不砍太粗)。下一步:存量夠撐 6 個月才砍,和/或跟要塞 +11% 一起調。詳見筆記同名一節。
+- 測試分支(都沒上線,使用者已否決或停掉):test-armconc-1215(adcea85 裝甲集中)、test-capleak-1216(79eebe8 遠征上限漏算)、test-recallcap-1216(fd2bccd 叫回受上限)、test-fort-1216(e0f4173 要塞每級 +22% 改 +11%)。test-infline-1216(f3d4a92 步兵產線規則,使用者決定保留)。test-chqpeace-1215、test-salient-1215 已上線為 v0.40.8、v0.40.9。
 
 ## 測試工具(在 takeover-1217 的 tests/)
 - headless.js:Node 直接載入 app/js。hist.js:`APP=<app> CAPT=<開關> DIAG=1 node tests/hist.js <輸出> <起> <迄> <結束年> <同時幾局>`,每局一檔,重跑只補缺的。milestones.js:20 項史實里程碑打分與中國結局。agg_diag.py:DIAG 檢測彙整(擊退與殲滅、戰況分數、和談原因、後期資源)。
