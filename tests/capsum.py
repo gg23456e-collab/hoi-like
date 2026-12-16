@@ -3,7 +3,7 @@ def load(d,s):
     return json.loads(open(f'{d}/r_{s}.out').read().strip().split('\n')[-1])
 MON=['1939/12','1940/6','1941/3','1941/9','1942/6','1943/6']
 for s in [1,2,3]:
-    A=load('base3',s);B=load('cap3',s)
+    A=load('base3',s);B=load(sys.argv[1] if len(sys.argv)>1 else 'cap3',s)
     print(f'===== seed {s}')
     for k in sorted(set(A['city'])|set(B['city'])):
         a=A['city'].get(k,'-');b=B['city'].get(k,'-')
@@ -31,7 +31,7 @@ def agg(d):
                 a=D.setdefault(k,{'n':0,'nLow':0,'sw':0})
                 a['n']+=v['n'];a['nLow']+=v['nLow'];a['sw']+=(v['avg'] or 0)*v['nLow']
     return L,D
-for d in ['base3','cap3']:
+for d in ['base3',sys.argv[1] if len(sys.argv)>1 else 'cap3']:
     L,D=agg(d);print('#####',d)
     for k,a in sorted(L.items(),key=lambda x:-x[1]['bd']):
         if a['bd']<50:continue
