@@ -197,18 +197,28 @@ function availMil(N){return N.cMil+lendOf(N)}
 function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N))}
 // 沒有分配到建造項目的民用工廠(每個項目最多 10 座)
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
-function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
+/* 步兵產線規則開關:預設開,window.CAPT 含 oldinfline 時用舊規則(測試對照用) */
+function infLineRule(){const c=(typeof window!=='undefined'&&window.CAPT)||'';return !String(c).split(',').includes('oldinfline')}
+/* 最近步兵裝備的用量(補充、訓練)和產量,換算成每 30 天;每次重算產線時結算一次,少於 10 天的區間沿用上次 */
+function infUseRate(N){const d=S.day-(N._iw0!=null?N._iw0:S.day);if(N._iw0==null){N._iw0=S.day;N._iu=0;N._ip=0;return null}
+  if(d>=10){N._iuR=(N._iu||0)*30/d;N._ipR=(N._ip||0)*30/d;N._iu=0;N._ip=0;N._iw0=S.day}
+  return N._iuR!=null?{use:N._iuR,prod:N._ipR}:null}
+function autoLines(N){const m=availMil(N);const IL=infLineRule();const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
   if(N.war.length){w.inf+=.1}
   /* 新版:交戰敵國的戰鬥機比自己多時,戰鬥機產線比例提高(最多兩倍;所有國家同一條規則) */
   if(S.exp&&N.ai&&w.ftr&&N.war.length){let en=0;for(const t of N.war){const E=N_(t);if(E&&E.alive)en+=E.stock.ftr||0}const own=Math.max(50,N.stock.ftr||0);if(en>own)w.ftr*=1+Math.min(1,en/own-1)}
   if(N.ai){// 庫存門檻依軍隊規模:每個師約 30 件步兵裝備、4 門火砲的儲備
     const nd=S.units.filter(u=>u.tag===N.tag&&!u.sea).length,ti=Math.max(2500,nd*30),ta=Math.max(400,nd*4);
     const si=S.exp?genAiStock(N,'inf'):N.stock.inf,sa=S.exp?genAiStock(N,'art'):N.stock.art;/* 新版:部隊沒換上最新一代時只算新一代庫存 */
-    if(si>ti)w.inf=.08;else if(S.exp&&N.stock.inf>ti)w.inf=.2;/* 新版:總庫存夠用、只是想換新一代時,用約一半的產能慢慢換裝 */
-    if(sa>ta)w.art=.03;else if(S.exp&&N.stock.art>ta)w.art=.08;if(N.stock.tank>900)w.tank*=.4;if((si>ti||S.exp&&N.stock.inf>ti)&&w.tank)w.tank+=.1}
+    const keepInf=IL&&N.war.length;/* 打仗時不因庫存高就砍步兵線(檢測:砍到 .08 後開打消耗是產量 3–8 倍,存量用完才轉產,法英蘇都這樣倒) */
+    if(!keepInf){if(si>ti)w.inf=.08;else if(S.exp&&N.stock.inf>ti)w.inf=.2}/* 新版:總庫存夠用、只是想換新一代時,用約一半的產能慢慢換裝 */
+    if(sa>ta)w.art=.03;else if(S.exp&&N.stock.art>ta)w.art=.08;if(N.stock.tank>900)w.tank*=.4;if(!keepInf&&(si>ti||S.exp&&N.stock.inf>ti)&&w.tank)w.tank+=.1}
   // 補充優先:戰時部隊平均兵力不足、步兵裝備庫存又補不滿缺額時,生產線往步兵裝備集中(兵力 85% 以下開始,50% 以下全力)
   if(N.war.length){const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(us.length){const gap=us.reduce((a,u)=>a+(1-u.str),0),avg=1-gap/us.length;
-    const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
+    let sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(!(N.stock.inf<gap*100))sev=0;
+    /* 用量超過產量時提早轉產(所有電腦國家同一套):最近 30 天步兵裝備用量 > 產量,而且照這個差距半年內會用完,就按差距加步兵線 */
+    if(IL&&N.ai){const r=infUseRate(N);if(r){const net=r.use-r.prod;if(net>0&&N.stock.inf<net*6)sev=Math.max(sev,Math.min(1,net/Math.max(r.prod,50)))}}
+    if(sev>0){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   // 現役部隊或訓練中的師要用到的裝備,至少留 1 座工廠(例如補充優先把戰車線縮成 0,裝甲師就再也補不到戰車)
@@ -227,7 +237,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     const W=N.lineW,tw=Object.values(W).reduce((a,b)=>a+b,0)||1;let sum=tot;
     while(sum>avail){let best=null,bd=-1e9;for(const l of N.lines){if(l.f<=0)continue;const d=l.f-(W[lineKey(l)]||0)/tw*avail;if(d>bd){bd=d;best=l}}if(!best)break;best.f--;sum--}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N)*mobMult(N);/* 動員率太高:工人被徵走 */
-  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
+  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(l.eq==='inf')N._ip=(N._ip||0)+g;if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   // 造船
   // 造船廠變少(失地、轟炸):分配超過現有造船廠時,從排在後面的項目往前縮減(每項至少 1 座),畫面與實際一致
   // 造船廠回來時,照縮減前的數量補回(和軍工廠產線相同)
@@ -263,7 +273,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠
 const OPT_EQ={art:1,mot:1};
 function canPay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&(N.stock[k]||0)<v*f)return false;return true}
-function pay(N,tp,f,kind){const gs={};for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);if(isGenEq(k)){const g=genTake(N,k,v*f);if(g!=null)gs[k]=g}else N.stock[k]=Math.max(0,N.stock[k]-v*f);if(N.rcv)aidUse(N,k,v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}return gs/* 拿到的各項裝備平均代數 */}
+function pay(N,tp,f,kind){const gs={};for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);if(k==='inf'&&kind)N._iu=(N._iu||0)+x;if(isGenEq(k)){const g=genTake(N,k,v*f);if(g!=null)gs[k]=g}else N.stock[k]=Math.max(0,N.stock[k]-v*f);if(N.rcv)aidUse(N,k,v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}return gs/* 拿到的各項裝備平均代數 */}
 // 玩家的裝備流向:每 30 天一期,顯示上一期(生產/補充/訓練)
 function eqFlow(N,kind,k,x){let F=N.eqF;if(!F||S.day-F.d0>=30){if(F)N.eqFL={d:S.day-F.d0,pr:F.pr,re:F.re,tr:F.tr};F=N.eqF={d0:S.day,pr:{},re:{},tr:{}}}F[kind][k]=(F[kind][k]||0)+x}
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
