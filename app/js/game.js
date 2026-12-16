@@ -199,8 +199,8 @@ function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tra
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
 /* 步兵產線規則開關:預設開,window.CAPT 含 oldinfline 時用舊規則(測試對照用) */
 function infLineRule(){const c=(typeof window!=='undefined'&&window.CAPT)||'';return !String(c).split(',').includes('oldinfline')}
-/* 最近步兵裝備的用量(補充、訓練)和產量,換算成每 30 天;每次重算產線時結算一次,少於 10 天的區間沿用上次 */
-function infUseRate(N){const d=S.day-(N._iw0!=null?N._iw0:S.day);if(N._iw0==null){N._iw0=S.day;N._iu=0;N._ip=0;return null}
+/* 最近步兵裝備的用量(補充、訓練)和產量,換算成每 30 天;打仗時每次重算產線結算一次,少於 10 天的區間沿用上次 */
+function infUseRate(N){const d=S.day-(N._iw0!=null?N._iw0:S.day);if(N._iw0==null||d>60){N._iw0=S.day;N._iu=0;N._ip=0;N._iuR=N._ipR=null;return null}/* 超過 60 天沒結算(和平期間不算):重新開始量,不拿舊資料 */
   if(d>=10){N._iuR=(N._iu||0)*30/d;N._ipR=(N._ip||0)*30/d;N._iu=0;N._ip=0;N._iw0=S.day}
   return N._iuR!=null?{use:N._iuR,prod:N._ipR}:null}
 function autoLines(N){const m=availMil(N);const IL=infLineRule();const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
@@ -210,7 +210,9 @@ function autoLines(N){const m=availMil(N);const IL=infLineRule();const w={inf:.3
   if(N.ai){// 庫存門檻依軍隊規模:每個師約 30 件步兵裝備、4 門火砲的儲備
     const nd=S.units.filter(u=>u.tag===N.tag&&!u.sea).length,ti=Math.max(2500,nd*30),ta=Math.max(400,nd*4);
     const si=S.exp?genAiStock(N,'inf'):N.stock.inf,sa=S.exp?genAiStock(N,'art'):N.stock.art;/* 新版:部隊沒換上最新一代時只算新一代庫存 */
-    const keepInf=IL&&N.war.length;/* 打仗時不因庫存高就砍步兵線(檢測:砍到 .08 後開打消耗是產量 3–8 倍,存量用完才轉產,法英蘇都這樣倒) */
+    /* 打仗時存量撐不到 6 個月用量就不砍步兵線(檢測:砍到 .08 後開打消耗是產量 3–8 倍,存量用完才轉產,法英蘇都這樣倒);
+       剛開戰還沒有用量資料時先不砍。存量夠撐 6 個月就照舊降線(第一版一律不砍,德國庫存堆到 5–6 萬) */
+    const ur=IL&&N.war.length?infUseRate(N):null;const keepInf=IL&&N.war.length&&!(ur&&N.stock.inf>ur.use*6);
     if(!keepInf){if(si>ti)w.inf=.08;else if(S.exp&&N.stock.inf>ti)w.inf=.2}/* 新版:總庫存夠用、只是想換新一代時,用約一半的產能慢慢換裝 */
     if(sa>ta)w.art=.03;else if(S.exp&&N.stock.art>ta)w.art=.08;if(N.stock.tank>900)w.tank*=.4;if(!keepInf&&(si>ti||S.exp&&N.stock.inf>ti)&&w.tank)w.tank+=.1}
   // 補充優先:戰時部隊平均兵力不足、步兵裝備庫存又補不滿缺額時,生產線往步兵裝備集中(兵力 85% 以下開始,50% 以下全力)
