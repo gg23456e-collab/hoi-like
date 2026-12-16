@@ -621,7 +621,7 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   h+=`<p class="small">${sp>=0?`建造地點:<b>${esc(pname(sp))}</b>(${slotsUsed(sp)} / ${S.prov[sp].sl} 格)`:'目前會自動選擇最適合的省份。先在地圖上點選你的省份,可以指定地點。'}</p>`;
   {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座${(N.tradeCiv|0)>0?`<span class="mut">(進口貿易用掉 ${N.tradeCiv|0} 座;自動貿易增減進口時,閒置數也會跟著變)</span>`:''}</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項軍工廠</button></div>`}
   h+=`<div class="row" style="border:0"><label class="grow small" style="cursor:pointer"><input type="checkbox" data-act="autocons"${N.autoCons?' checked':''}> 自動排建造:民用工廠閒置時,自動排入軍工廠(地點自動選)</label></div>`;
-  h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
+  h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +${Math.round(FORT_DEF*100)}%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
   h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
   N.cons.forEach((c,i)=>{const rate=(c.f||0)*mods(N).cons*.11*(1+(c.bst||0));const left=rate?Math.ceil((BUILD[c.b].cost-c.prog)/rate):'—';h+=`<div class="row"><span class="grow"><b>${BUILD[c.b].n}</b><div class="small mut">${esc(pname(c.p))}${c.want!=null?`<span style="color:#e0c070">(原本選${esc(pname(c.want))},無法建造而改建在此)</span>`:''} · ${c.f||0} 座工廠 · 約 ${left} 天</div></span>${bar(c.prog/BUILD[c.b].cost)}<label class="small" title="完工後自動再排一座同樣的建築(原地蓋滿就換到其他省份)"><input type="checkbox" data-act="crep" data-i="${i}" ${c.rep?'checked':''}> 重複</label><button class="sm ghost" data-act="cup" data-i="${i}" aria-label="往前移" title="往前移" ${i?'':'disabled'}>▲</button><button class="sm ghost" data-act="cdn" data-i="${i}" aria-label="往後移" title="往後移" ${i<N.cons.length-1?'':'disabled'}>▼</button><button class="sm ghost" data-act="cdel" data-i="${i}" aria-label="取消">✕</button></div>`});
@@ -785,7 +785,7 @@ const OVERSEAS_TXT='目標在海外:集團軍只會走陸路,不會自動渡海�
 function armyWhyTxt(B){const L=[`等待進攻:最有把握的是${esc(pname(B.e))},戰力比 ${B.r.toFixed(2)}(需要 0.9 以上,${B.r>=.75?'只差一點':B.r>=.5?'還差不少':'差很多'})。`];
   const mine=[`相鄰可用 ${B.n} 師`];if(B.lo)mine.push(`相鄰但組織度或兵力不足 ${B.lo} 師`);if(B.road)mine.push(`還在路上 ${B.road} 師`);if(B.kept)mine.push(`留守 ${B.kept} 師`);if(B.wide)mine.push(`超出戰場寬度 ${B.wide} 師(上不了場)`);
   L.push('我方:'+mine.join('、')+(B.dirs>1?`;從 ${B.dirs} 個方向進攻`:';只從 1 個方向進攻')+'。');
-  const en=[];if(B.fort)en.push(`要塞 ${B.fort} 級(防禦 +${B.fort*22}%)`);if(B.entr>.2)en.push(`守軍工事(防禦約 +${Math.round(B.entr*25)}%)`);if(B.tdef>1)en.push(`地形${B.tn}(防禦 ×${B.tdef})`);if(B.air<.9)en.push(`敵方空中優勢(我方戰力 ×${B.air.toFixed(2)})`);
+  const en=[];if(B.fort)en.push(`要塞 ${B.fort} 級(防禦 +${Math.round(B.fort*FORT_DEF*100)}%)`);if(B.entr>.2)en.push(`守軍工事(防禦約 +${Math.round(B.entr*25)}%)`);if(B.tdef>1)en.push(`地形${B.tn}(防禦 ×${B.tdef})`);if(B.air<.9)en.push(`敵方空中優勢(我方戰力 ×${B.air.toFixed(2)})`);
   if(en.length)L.push('敵方優勢:'+en.join('、')+'。');
   const fix=[];if(B.lo||B.road)fix.push('等部隊恢復或抵達');if(B.dirs<2&&!B.wide)fix.push('從另一個方向的相鄰省份一起進攻(寬度加大)');if(B.wide)fix.push('換上更強的師(寬度已滿,再加師沒用)');if(B.air<.9)fix.push('先爭取這個空域的制空權');if(B.fort>=2)fix.push('改打旁邊沒有要塞的省份,或換一個進攻目標');
   if(fix.length)L.push('可以:'+fix.join(';')+'。');return L.join('')}
