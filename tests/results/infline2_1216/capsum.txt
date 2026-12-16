@@ -1,0 +1,235 @@
+===== seed 1
+  上海: 1937/9:JAP -> 1937/9:JAP
+  列寧格勒: - -> 1943/10:GER   *
+  南京: 1939/5:JAP -> 1939/10:JAP   *
+  基輔: 1941/8:GER -> 1942/7:GER   *
+  巴黎: 1941/3:GER -> 1941/2:GER   *
+  武漢: 1939/7:JAP -> 1938/4:JAP   *
+  華沙: 1939/9:GER -> 1939/9:GER
+  西安: 1939/6:JAP -> 1940/5:JAP   *
+  重慶: 1941/3:JAP -> -   *
+  長沙: 1939/12:JAP -> -   *
+  cap {'SPA': '1939/4', 'PRC': '1939/4', 'POL': '1939/10', 'DEN': '1940/4', 'LUX': '1940/6', 'FRA': '1941/5'} -> {'SPA': '1939/4', 'POL': '1939/10', 'DEN': '1940/5', 'PRC': '1940/7', 'FRA': '1941/8', 'LUX': '1941/8', 'YUG': '1942/5'}
+  war {'JAP-CHI': '1937/7', 'GER-POL': '1939/8', 'GER-SOV': '1941/8', 'GER-USA': '1941/9', 'JAP-USA': '1941/9'} -> {'JAP-CHI': '1937/7', 'GER-POL': '1939/8', 'GER-USA': '1941/12', 'JAP-USA': '1941/12', 'GER-SOV': '1942/5'}
+   1939/12
+    ENG: nafme:0/7 other:0/1 pac:0/1 uk:0/11 west:11/31  ||  _sea:1 nafme:0/7 other:0/1 pac:0/1 uk:0/8 west:12/32
+    USA: _sea:1 other:0/100 pac:0/5  ||  other:0/100 pac:0/5
+    ITA: med:0/39 nafme:0/58 west:0/11  ||  med:0/40 nafme:0/58 west:0/11
+    GER: east:0/110 other:0/10 west:75/8  ||  east:0/110 other:0/10 west:75/8
+    SOV: east:12/193 other:0/26  ||  east:12/192 other:0/27
+    FRA: nafme:0/8 pac:0/2 west:43/4  ||  nafme:0/8 pac:0/2 west:43/4
+    JAP: _sea:1 china:73/16 pac:0/15  ||  china:82/10 pac:0/16
+    CHI: china:132/17  ||  china:168/23
+   1940/6
+    ENG: nafme:0/7 pac:0/2 uk:0/13 west:25/30  ||  nafme:0/7 other:0/1 pac:0/2 uk:0/13 west:14/39
+    USA: other:0/112 pac:0/6  ||  other:0/114 pac:0/6
+    ITA: med:0/41 nafme:0/59 west:0/11  ||  med:0/40 nafme:0/59 west:0/11
+    GER: east:0/15 other:26/16 west:136/14  ||  east:0/8 other:0/45 west:144/10
+    SOV: east:0/225 other:0/44 pac:0/5  ||  east:0/224 other:0/43 pac:0/6
+    FRA: _sea:1 nafme:0/8 pac:0/1 west:47/5  ||  nafme:0/8 pac:0/2 west:50/6
+    JAP: china:68/22 pac:0/19  ||  _sea:5 china:74/13 pac:0/17
+    CHI: china:128/18  ||  china:148/37
+   1941/3
+    ENG: _sea:3 med:4/4 nafme:1/7 pac:0/1 uk:0/14 west:54/0  ||  nafme:2/7 other:0/8 pac:0/2 uk:0/16 west:51/2
+    USA: other:0/127 pac:0/7  ||  other:0/125 pac:0/6
+    ITA: med:12/5 nafme:49/5 other:2/0 west:49/3  ||  med:18/10 nafme:40/1 other:0/1 west:41/16
+    GER: east:6/10 med:3/0 other:12/12 west:180/21  ||  east:1/11 med:13/7 other:0/12 west:165/34
+    SOV: east:0/203 med:0/5 other:0/51 pac:0/17  ||  east:0/203 med:0/5 other:0/50 pac:0/17
+    FRA: _sea:2 med:1/0 nafme:2/6 pac:0/2 west:60/0  ||  _sea:2 nafme:3/6 pac:0/2 west:59/0
+    JAP: china:69/24 pac:0/19  ||  china:77/19 pac:0/19
+    CHI: china:111/14  ||  china:157/19
+   1941/9
+    ENG: _sea:3 med:12/22 nafme:3/6 pac:0/1 uk:0/12 west:8/0  ||  med:0/7 nafme:2/7 other:0/8 pac:0/2 uk:0/29 west:29/0
+    USA: other:0/133 pac:0/7  ||  other:0/131 pac:0/7
+    ITA: east:6/8 med:48/14 nafme:28/13 other:0/3 west:2/6  ||  east:6/3 med:53/9 nafme:23/14 other:0/3 west:10/11
+    GER: east:82/35 med:50/10 other:0/14 west:37/17  ||  east:19/79 med:40/0 other:0/11 west:89/7
+    SOV: east:131/90 other:0/44 pac:0/12  ||  east:0/203 med:0/6 other:0/51 pac:0/16
+    FRA:   ||  
+    JAP: china:75/30 pac:2/21  ||  china:76/27 pac:2/19
+    CHI: china:105/22  ||  china:162/17
+   1942/6
+    ENG: _sea:1 med:12/12 nafme:8/2 other:0/8 pac:1/3 uk:0/14 west:22/3  ||  _sea:1 med:7/0 nafme:7/2 pac:0/3 uk:0/14 west:39/1
+    USA: _sea:7 other:0/105 pac:1/2 west:40/6  ||  other:0/88 west:28/36
+    ITA: east:28/0 med:46/6 nafme:24/10 other:2/0 west:7/0  ||  _sea:1 east:24/14 med:16/14 nafme:24/13 pac:2/0 west:19/7
+    GER: east:142/12 med:32/6 other:0/14 west:56/8  ||  _sea:3 china:9/0 east:124/51 med:7/2 other:0/11 west:38/21
+    SOV: east:267/42 other:0/2 pac:0/1  ||  east:125/110 med:4/0 other:0/36 pac:0/2
+    FRA:   ||  
+    JAP: china:61/19 pac:3/52  ||  china:65/25 pac:3/45
+    CHI: china:124/20  ||  china:170/14
+   1943/6
+    ENG: med:10/9 nafme:4/5 other:0/1 pac:1/3 uk:0/12 west:31/11  ||  med:8/1 nafme:4/2 pac:1/3 uk:0/13 west:28/16
+    USA: other:0/88 pac:2/1 west:52/21  ||  other:0/86 west:66/0
+    ITA: east:23/0 med:39/7 nafme:19/10 other:7/0 pac:0/1 west:7/0  ||  _sea:6 east:55/11 med:11/8 nafme:18/14 pac:2/0 west:10/0
+    GER: east:125/15 med:40/6 other:0/13 west:61/9  ||  china:9/0 east:145/41 med:6/2 other:0/12 west:40/14
+    SOV: east:271/61 pac:0/1  ||  east:221/42 med:8/0 pac:0/1
+    FRA:   ||  
+    JAP: _sea:4 china:63/1 pac:3/63  ||  china:71/15 pac:3/62
+    CHI: china:167/45  ||  china:181/16
+===== seed 2
+  上海: 1937/8:JAP -> 1937/8:JAP
+  列寧格勒: - -> 1941/9:FIN   *
+  南京: 1938/7:JAP -> 1938/11:JAP   *
+  基輔: 1943/8:GER -> 1941/8:GER   *
+  巴達維亞: 1942/7:JAP -> -   *
+  巴黎: 1941/1:GER -> 1941/3:GER   *
+  廣州: 1938/11:JAP -> -   *
+  武漢: 1938/5:JAP -> 1938/10:JAP   *
+  莫斯科: - -> 1942/7:GER   *
+  華沙: 1939/9:GER -> 1939/9:GER
+  西安: 1938/7:JAP -> 1938/5:JAP   *
+  重慶: 1939/11:JAP -> 1939/2:JAP   *
+  長沙: 1938/8:JAP -> 1939/1:JAP   *
+  cap {'SHX': '1938/2', 'PRC': '1938/5', 'SPA': '1939/4', 'GXC': '1939/5', 'POL': '1939/10', 'YUN': '1940/1', 'CHI': '1940/3', 'DEN': '1940/5', 'FRA': '1941/4', 'YUG': '1941/6', 'MON': '1941/9', 'LUX': '1942/10'} -> {'SHX': '1938/6', 'PRC': '1938/6', 'SPA': '1939/4', 'POL': '1939/10', 'LUX': '1940/9', 'FRA': '1941/4', 'DEN': '1941/5', 'YUG': '1941/7', 'MAN': '1943/1', 'FIN': '1943/7'}
+  war {'JAP-CHI': '1937/7', 'GER-POL': '1939/8', 'GER-SOV': '1941/8', 'GER-USA': '1942/2', 'JAP-USA': '1942/2'} -> {'JAP-CHI': '1937/7', 'GER-POL': '1939/8', 'GER-SOV': '1941/7', 'GER-USA': '1941/9', 'JAP-USA': '1941/9'}
+   1939/12
+    ENG: _sea:4 nafme:0/8 pac:0/1 uk:0/8 west:8/35  ||  _sea:1 nafme:0/8 pac:0/1 uk:0/8 west:12/33
+    USA: _sea:1 other:0/101 pac:0/6  ||  _sea:1 other:0/100 pac:0/6
+    ITA: med:0/40 nafme:0/58 west:0/11  ||  med:0/40 nafme:0/58 west:0/11
+    GER: east:0/113 other:0/10 west:75/6  ||  east:0/113 other:0/10 west:75/6
+    SOV: east:9/189 other:0/27  ||  east:11/185 other:0/28 pac:0/1
+    FRA: nafme:0/17 pac:0/1 west:29/8  ||  nafme:0/17 pac:0/1 west:32/4
+    JAP: china:60/37 pac:0/14  ||  china:72/26 pac:0/15
+    CHI: china:58/7  ||  china:110/6
+   1940/6
+    ENG: nafme:0/6 pac:0/2 uk:0/14 west:14/45  ||  nafme:0/7 pac:0/2 uk:0/8 west:11/41
+    USA: other:0/116 pac:0/7  ||  other:0/112 pac:0/7
+    ITA: med:0/42 nafme:0/59 west:0/11  ||  med:0/41 nafme:0/59 west:0/11
+    GER: east:0/18 other:0/21 west:135/35  ||  east:0/8 other:0/33 west:135/33
+    SOV: east:0/236 other:0/38 pac:0/4  ||  east:0/225 other:0/45 pac:0/5
+    FRA: nafme:0/17 pac:0/1 west:39/4  ||  nafme:0/17 pac:0/1 west:40/5
+    JAP: china:0/85 other:0/6 pac:0/22  ||  china:69/26 pac:0/18
+    CHI: china:0/31  ||  _sea:1 china:94/20
+   1941/3
+    ENG: _sea:1 med:6/0 nafme:1/7 pac:0/2 uk:0/15 west:55/0  ||  _sea:2 nafme:0/7 pac:0/1 uk:0/10 west:30/32
+    USA: other:0/125 pac:0/8  ||  other:0/126 pac:0/8
+    ITA: med:19/13 nafme:48/6 other:0/3 west:28/6  ||  _sea:2 east:7/3 med:22/9 nafme:59/0 other:0/5 west:12/6
+    GER: east:12/9 med:9/6 other:0/14 west:177/16  ||  east:20/15 med:12/3 other:0/13 west:165/15
+    SOV: east:0/206 med:0/5 other:0/51 pac:0/17  ||  east:0/209 med:0/5 other:0/48 pac:0/15
+    FRA: med:2/4 nafme:9/4 pac:0/1 uk:0/1 west:45/0  ||  med:3/0 nafme:10/6 pac:0/2 west:39/3
+    JAP: china:0/88 other:0/4 pac:0/21  ||  china:68/30 pac:0/18
+    CHI: china:0/65  ||  china:107/8
+   1941/9
+    ENG: med:8/7 nafme:1/5 pac:0/2 uk:0/15 west:32/15  ||  _sea:4 med:19/0 nafme:4/4 pac:0/1 uk:0/10 west:8/0
+    USA: other:0/132 pac:0/8  ||  other:0/133 pac:0/8
+    ITA: east:8/13 med:12/10 nafme:23/21 west:24/14  ||  _sea:5 east:6/3 med:7/43 nafme:20/19 other:0/12 west:7/5
+    GER: east:91/44 med:5/0 other:0/27 west:56/22  ||  east:129/15 med:11/12 other:0/22 west:19/36
+    SOV: east:125/99 med:6/0 other:11/27 pac:6/2  ||  east:105/128 med:3/0 other:0/37 pac:0/1
+    FRA:   ||  
+    JAP: china:0/90 other:0/4 pac:0/19  ||  _sea:1 china:75/24 pac:6/21
+    CHI: _sea:2 china:8/64 med:7/0 other:3/0 pac:6/2  ||  _sea:2 china:109/9
+   1942/6
+    ENG: _sea:12 east:21/0 med:19/2 nafme:0/5 pac:2/3 uk:0/13 west:10/0  ||  _sea:1 china:7/0 east:3/0 med:19/0 nafme:3/5 pac:2/3 uk:0/14 west:31/1
+    USA: _sea:10 east:28/0 med:1/8 other:0/95 pac:8/0  ||  _sea:2 china:4/0 other:0/88 pac:2/0 west:59/0
+    ITA: east:46/1 med:19/13 nafme:20/23 west:7/3  ||  east:59/4 med:19/6 nafme:20/19 west:5/2
+    GER: east:168/13 med:6/1 other:0/13 west:59/13  ||  east:158/24 med:6/0 other:0/12 west:56/12
+    SOV: east:234/41 other:11/20 pac:0/1  ||  east:255/35 pac:0/1
+    FRA:   ||  
+    JAP: china:33/56 pac:11/14  ||  china:55/4 pac:8/67
+    CHI: _sea:3 china:23/54 east:11/0 med:2/0 other:17/5 pac:6/0 west:2/0  ||  china:157/19 pac:1/0
+   1943/6
+    ENG: _sea:2 east:30/2 med:20/0 nafme:0/7 pac:1/3 uk:0/13  ||  _sea:1 china:10/0 east:3/0 med:7/2 nafme:4/4 pac:2/5 uk:0/13 west:37/2
+    USA: east:31/0 med:12/2 other:0/84 west:7/0  ||  china:1/0 other:0/88 pac:5/0 west:55/6
+    ITA: east:54/2 med:27/7 nafme:15/26 west:2/2  ||  east:65/9 med:11/5 nafme:16/17 west:13/0
+    GER: east:199/16 med:13/5 other:0/12 west:17/12  ||  east:111/86 med:5/4 other:3/11 west:33/15
+    SOV: east:225/43 other:12/6 pac:0/1  ||  east:257/19 other:0/2 pac:0/1
+    FRA:   ||  
+    JAP: _sea:9 china:29/10 nafme:0/8 pac:3/62  ||  _sea:8 china:49/0 pac:17/62
+    CHI: china:89/31 east:16/0 med:2/0 other:12/9 pac:4/0  ||  china:134/95
+===== seed 3
+  上海: 1937/8:JAP -> 1937/8:JAP
+  列寧格勒: 1941/6:FIN -> -   *
+  南京: 1938/7:JAP -> 1939/2:JAP   *
+  史達林格勒: - -> 1942/8:GER   *
+  基輔: 1941/5:GER -> 1941/8:GER   *
+  巴黎: 1940/12:GER -> 1941/1:GER   *
+  武漢: 1938/10:JAP -> 1939/7:JAP   *
+  莫斯科: 1943/8:GER -> 1942/11:GER   *
+  華沙: 1939/9:GER -> 1939/9:GER
+  西安: 1938/9:JAP -> 1939/2:JAP   *
+  重慶: - -> 1940/3:JAP   *
+  長沙: 1939/1:JAP -> 1939/7:JAP   *
+  cap {'PRC': '1939/1', 'SPA': '1939/4', 'POL': '1939/9', 'DEN': '1940/5', 'LUX': '1940/10', 'FRA': '1941/1', 'FIN': '1942/10', 'YUG': '1943/6'} -> {'PRC': '1939/3', 'SPA': '1939/4', 'POL': '1939/10', 'DEN': '1940/5', 'LUX': '1940/6', 'YUN': '1940/7', 'FRA': '1941/1', 'YUG': '1941/4', 'MAN': '1943/11'}
+  war {'JAP-CHI': '1937/7', 'GER-POL': '1939/8', 'GER-SOV': '1941/5', 'GER-USA': '1941/9', 'JAP-USA': '1941/9'} -> {'JAP-CHI': '1937/7', 'GER-POL': '1939/8', 'GER-SOV': '1941/8', 'GER-USA': '1941/9', 'JAP-USA': '1941/9'}
+   1939/12
+    ENG: nafme:0/7 pac:0/1 uk:0/9 west:12/34  ||  nafme:0/7 pac:0/1 uk:0/9 west:12/34
+    USA: _sea:1 other:0/100 pac:0/5  ||  _sea:1 other:0/99 pac:0/5
+    ITA: med:0/39 nafme:0/58 west:0/11  ||  med:0/39 nafme:0/58 west:0/11
+    GER: east:0/112 other:0/10 west:75/6  ||  east:0/112 other:0/10 west:75/6
+    SOV: east:12/188 other:0/26 pac:0/1  ||  east:11/191 other:0/26
+    FRA: nafme:0/17 pac:0/1 west:36/4  ||  nafme:0/17 pac:0/1 west:36/4
+    JAP: china:78/17 pac:0/15  ||  _sea:1 china:80/14 pac:0/15
+    CHI: china:131/20  ||  china:121/20
+   1940/6
+    ENG: nafme:0/7 pac:0/2 uk:0/14 west:11/45  ||  nafme:0/6 pac:0/2 uk:0/13 west:13/43
+    USA: other:0/113 pac:0/6  ||  other:0/113 pac:0/6
+    ITA: med:0/41 nafme:0/59 west:0/11  ||  med:0/41 nafme:0/59 west:0/11
+    GER: _sea:2 east:0/15 other:0/21 west:132/37  ||  east:0/19 other:0/14 west:158/17
+    SOV: east:0/219 other:0/49 pac:0/6  ||  east:0/231 other:0/40 pac:0/4
+    FRA: nafme:0/17 pac:0/1 west:36/8  ||  _sea:2 nafme:0/17 pac:0/1 west:37/5
+    JAP: china:70/22 pac:0/19  ||  china:56/36 pac:0/19
+    CHI: china:140/13  ||  china:94/9
+   1941/3
+    ENG: _sea:16 east:1/0 med:4/0 nafme:0/8 pac:0/1 uk:0/15  ||  _sea:6 med:8/12 nafme:1/7 other:0/8 pac:0/1 uk:0/24 west:4/0
+    USA: other:0/125 pac:0/6  ||  other:0/125 pac:0/6
+    ITA: east:2/10 med:51/6 nafme:44/8 other:0/1 west:0/2  ||  _sea:11 east:0/1 med:34/7 nafme:26/17 other:0/10 west:6/13
+    GER: east:20/58 med:69/0 other:0/53 west:0/44  ||  east:0/50 med:50/7 other:0/46 west:70/20
+    SOV: east:0/208 med:0/5 other:0/47 pac:0/16  ||  east:0/212 med:0/4 other:0/45 pac:0/15
+    FRA:   ||  
+    JAP: china:72/21 pac:2/19  ||  china:49/43 pac:5/17
+    CHI: china:147/9  ||  china:87/17
+   1941/9
+    ENG: east:6/0 med:4/18 nafme:3/7 pac:0/1 uk:0/30 west:5/0  ||  _sea:1 med:32/0 nafme:1/7 other:0/8 pac:0/1 uk:0/15 west:23/0
+    USA: other:0/133 pac:0/7  ||  other:0/133 pac:0/7
+    ITA: east:16/7 med:43/9 nafme:31/10 pac:0/2 west:0/10  ||  _sea:1 east:11/14 med:7/39 nafme:19/18 other:0/10 west:3/5
+    GER: east:127/57 med:29/7 other:0/10 west:7/11  ||  _sea:3 east:143/13 med:15/5 other:0/10 west:45/11
+    SOV: east:234/52 med:2/0 pac:0/1  ||  east:126/91 med:3/0 other:0/48 pac:0/9
+    FRA:   ||  
+    JAP: china:82/19 pac:2/22  ||  china:50/49 pac:9/16
+    CHI: china:150/9  ||  china:87/19
+   1942/6
+    ENG: east:6/0 med:4/0 nafme:5/5 other:0/1 pac:2/3 uk:0/16 west:40/2  ||  med:10/8 nafme:1/5 pac:0/3 uk:0/14 west:38/2
+    USA: _sea:6 med:2/1 other:0/134 pac:2/5 west:0/1  ||  _sea:3 other:0/86 west:64/2
+    ITA: east:32/2 med:45/7 nafme:24/15 pac:2/0 west:12/0  ||  east:61/3 med:12/8 nafme:16/15 other:1/0 west:8/2
+    GER: east:143/37 med:26/12 other:0/11 west:24/10  ||  east:178/30 med:7/0 other:0/13 west:23/16
+    SOV: east:242/47 med:6/0 pac:0/1  ||  east:249/43 pac:0/1
+    FRA:   ||  
+    JAP: china:59/17 pac:3/54  ||  _sea:1 china:53/20 nafme:0/3 pac:5/52
+    CHI: china:156/13  ||  china:91/22 pac:1/0
+   1943/6
+    ENG: east:6/0 med:6/0 nafme:5/3 pac:2/3 uk:0/13 west:37/9  ||  _sea:1 china:3/0 med:3/1 nafme:1/4 pac:3/3 uk:0/13 west:46/3
+    USA: med:2/20 other:0/122 pac:12/0 west:0/1  ||  china:2/0 other:0/86 pac:2/0 west:60/6
+    ITA: east:34/1 med:42/9 nafme:20/7 pac:2/0 west:13/8  ||  east:60/7 med:13/7 nafme:17/14 other:1/0 west:9/1
+    GER: east:133/45 med:22/21 nafme:0/3 other:0/12 west:26/8  ||  east:113/73 med:13/0 nafme:0/1 other:3/11 west:42/12
+    SOV: east:253/38 med:9/0 pac:0/1  ||  east:238/50 pac:0/1
+    FRA:   ||  
+    JAP: _sea:8 china:60/7 pac:5/53  ||  _sea:4 china:67/0 other:3/0 pac:8/64
+    CHI: china:120/90  ||  china:129/32 pac:1/0
+##### base3
+  battle east: bd 11224 lowDays 46% share 0.52 cross1 531 cross1.25 670 noDefLeft 1183 rNo/r med 1.52
+  battle china: bd 10261 lowDays 41% share 0.56 cross1 439 cross1.25 564 noDefLeft 1190 rNo/r med 1.504
+  battle west: bd 4817 lowDays 49% share 0.44 cross1 93 cross1.25 177 noDefLeft 246 rNo/r med 1.182
+  battle med: bd 1035 lowDays 29% share 0.53 cross1 37 cross1.25 45 noDefLeft 69 rNo/r med 1.734
+  battle other: bd 667 lowDays 27% share 0.72 cross1 7 cross1.25 10 noDefLeft 105 rNo/r med 1.399
+  battle nafme: bd 317 lowDays 27% share 0.84 cross1 11 cross1.25 12 noDefLeft 64 rNo/r med 1.643
+  battle pac: bd 289 lowDays 28% share 0.63 cross1 5 cross1.25 20 noDefLeft 28 rNo/r med 2.944
+  decide east: calls 257469 withLow 12% dsNoLow/ds 0.70
+  decide china: calls 126948 withLow 10% dsNoLow/ds 0.67
+  decide west: calls 114256 withLow 20% dsNoLow/ds 0.92
+  decide med: calls 77179 withLow 4% dsNoLow/ds 0.80
+  decide other: calls 31382 withLow 4% dsNoLow/ds 0.53
+  decide pac: calls 15740 withLow 4% dsNoLow/ds 0.50
+  decide nafme: calls 12208 withLow 1% dsNoLow/ds 0.27
+##### il2
+  battle east: bd 10985 lowDays 47% share 0.51 cross1 489 cross1.25 666 noDefLeft 1147 rNo/r med 1.489
+  battle china: bd 10134 lowDays 40% share 0.55 cross1 300 cross1.25 404 noDefLeft 1166 rNo/r med 1.4860000000000002
+  battle west: bd 4735 lowDays 51% share 0.48 cross1 117 cross1.25 187 noDefLeft 337 rNo/r med 1.35
+  battle med: bd 702 lowDays 38% share 0.60 cross1 27 cross1.25 34 noDefLeft 91 rNo/r med 1.471
+  battle other: bd 374 lowDays 32% share 0.68 cross1 3 cross1.25 8 noDefLeft 62 rNo/r med 1.641
+  battle nafme: bd 183 lowDays 27% share 0.77 cross1 10 cross1.25 9 noDefLeft 31 rNo/r med 1.938
+  decide east: calls 211260 withLow 15% dsNoLow/ds 0.68
+  decide china: calls 126808 withLow 9% dsNoLow/ds 0.67
+  decide west: calls 99833 withLow 19% dsNoLow/ds 0.87
+  decide med: calls 56158 withLow 2% dsNoLow/ds 0.61
+  decide other: calls 17490 withLow 3% dsNoLow/ds 0.46
+  decide nafme: calls 11879 withLow 1% dsNoLow/ds 0.35
+  decide pac: calls 8834 withLow 2% dsNoLow/ds 0.90
