@@ -45,7 +45,7 @@ const I_ETH_DONE={f:N=>!(alive('ETH')&&atWar(N.tag,'ETH')),t:'衣索比亞戰爭
 // 和任何大國交戰中(不寫死英法:站在英法這邊、和德國開戰的義大利也適用)
 const I_AT_WAR_WEST={f:N=>N.war.some(t=>N_(t)&&N_(t).major),t:'與大國交戰中'};
 // 測試開關 CAPT=oldstr:斯特雷沙路線維持舊版(沒有新增的國策,中後期不換內容),用來比較強度
-const I_NEWSTR={f:()=>window.CAPT!=='oldstr',t:'(測試版內容)'};
+const I_NEWSTR={f:()=>window.CAPT!=='oldstr',t:''};/* 測試用開關,不顯示條件 */
 const I_NONBEL={f:N=>['ENG','FRA'].some(t=>alive(t)&&atWar('GER',t))&&!N.war.some(t=>N_(t)&&N_(t).major),t:'德國與英法交戰中,義大利還沒和任何大國交戰'};
 const I_ALB={f:N=>{for(let i=0;i<NL;i++)if(P[i].tag==='ALB'&&S.prov[i].o===N.tag)return true;return false},t:'擁有阿爾巴尼亞'};
 const I_AUS={f:()=>!alive('AUS'),t:'德國已併入奧地利'};
