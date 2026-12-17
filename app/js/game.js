@@ -1119,7 +1119,18 @@ function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea)
 // 失地緩衝(所有國家相同):被敵軍佔領的本土,計算動員率時仍按一半算入可動員人口(難民西遷、當地早已徵召過的兵);每月人力增長照舊不算
 function mobLost(N){if(!S.exp||mobOld())return 0;if(N._mlD===S.day)return N._mlV;N._mlD=S.day;const{w}=mpW();let x=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(P[i].tag===N.tag&&q.o===N.tag&&q.c!==N.tag&&atWar(N.tag,q.c))x+=w[i]}return N._mlV=N.mpm*x*.5}
 function mobPop(N){return (mpNow(N)+mobLost(N))*(1+(mods(N).mpm||0))*MOB_POP}
-function mobThr(N){return MOB_T0+MOB_TW*Math.max(0,Math.min(1,N.ws||0))}
+// 平時門檻(所有國家相同):沒有交戰時 = 15% + 戰爭支持 × 15%;交戰中 = 20% + 戰爭支持 × 20%。各國都是開戰前後才總動員
+// 停戰後:既有部隊不受罰。門檻維持在停戰當時的動員率(最多到戰時門檻),部隊減少時跟著往下降,直到回到平時門檻;這段期間不能再往上擴軍
+const MOB_PT0=.15,MOB_PTW=.15;
+function mobPeaceOn(){return S.exp&&!mobOld()&&!(typeof window!=='undefined'&&window.CAPT==='oldthr')}
+function mobThr(N){const w=Math.max(0,Math.min(1,N.ws||0)),war=MOB_T0+MOB_TW*w;if(!mobPeaceOn())return war;
+  if(N.war.length){N._lw=S.day;N._lwR=null;return war}const pc=MOB_PT0+MOB_PTW*w;if(N._lw==null)return pc;
+  if(N._lwD!==S.day){N._lwD=S.day;const p=mobPop(N),r=p>0?mobSoldiers(N)/p:0;N._lwR=Math.min(war,N._lwR==null?r:Math.min(N._lwR,r+.005));if(N._lwR<=pc)N._lw=null}
+  return Math.max(pc,N._lwR||0)}
+function mobThrTxt(N){if(!mobPeaceOn())return '門檻 = 20% + 戰爭支持 × 20%';
+  if(N.war.length)return '戰時門檻 = 20% + 戰爭支持 × 20%(平時是 15% + 戰爭支持 × 15%)';
+  if(N._lw!=null)return `停戰後復員中:平時門檻是 15% + 戰爭支持 × 15%,但戰時已經練好的部隊不受罰,門檻暫時維持在 ${Math.round(mobThr(N)*100)}%;部隊減少時門檻跟著往下降,回到平時門檻為止,這段期間不能再往上擴軍`;
+  return '平時門檻 = 15% + 戰爭支持 × 15%;開戰後提高到 20% + 戰爭支持 × 20%'}
 // 超量動員的代價(所有國家相同):超過門檻 x 個百分點,軍工產出與建造速度 −(x + 0.2x²)%,最多 −80%;穩定度目標 −x%;人力月增長 −4x%
 function mobOld(){return typeof window!=='undefined'&&window.CAPT==='oldmob'}
 function mobPen(r,thr){if(mobOld())return Math.max(0,(r-thr)*MOB_SLOPE);const x=Math.max(0,(r-thr)*100);return Math.min(.8,(x+.2*x*x)/100)}
