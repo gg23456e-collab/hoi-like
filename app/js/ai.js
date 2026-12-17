@@ -222,7 +222,9 @@ function aiInterest(N,fr,desired,threat,assigned){const tag=N.tag;const R={I:[],
 // 危急時叫回:次要前線上超過守備需求的師、以及和主戰場陸路不相連的後方閒置師,每次最多 6 個,走陸路或海運到主戰場附近的港口
 // 不危急時:只把留在盟友次要前線(盟友控制、和主戰場陸路不相連)的師慢慢撤回;盟友的次要前線本來就不派兵
 // 同陣營中國勢力(自己以外、不是自己傀儡)控制的省份
-function kinFront(tag,p){const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)&&CHN_SET.has(tag)&&CHN_SET.has(c)&&allied(tag,c)}
+/* 新規則(CAPT='oldkin' 關閉):拿掉中國各派系互當自家前線的特例,地方軍改成附屬國後照一般的宗主國/附屬國規則;這個上限只在舊規則下使用 */
+const kinOld=()=>window.CAPT==='oldkin';
+function kinFront(tag,p){if(!kinOld())return false;const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)&&CHN_SET.has(tag)&&CHN_SET.has(c)&&allied(tag,c)}
 function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)return;const tag=N.tag;const dI=INT.dI;let n=0;const crit=N._rs==='crit';
   const allyP=p=>{const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)};
   const over={};for(const p of INT.R)over[p]=allyP(p)?(assigned[p]||0):Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
@@ -258,7 +260,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     if(!front.length){aiPeacetime(N,mine,idle,true);return}
     // 附屬國(例如滿洲國)的省份也算成宗主國自己的前線
     /* 同一個國家分裂出來的勢力(目前只有中國各派系):同陣營勢力的前線也算自己的前線——守的是自己的國家,不是出國遠征 */
-    const ownC=c=>c===tag||(N_(c)&&N_(c).over===tag)||(CHN_SET.has(tag)&&CHN_SET.has(c)&&allied(tag,c));
+    const ownC=c=>c===tag||(N_(c)&&N_(c).over===tag)||(kinOld()&&CHN_SET.has(tag)&&CHN_SET.has(c)&&allied(tag,c));/* 自家前線:自己的領土與自己的附屬國;宗主國與盟友的前線在自家也有前線時只算 1/4 */
     let own=front.filter(p=>ownC(S.prov[p].c));
     // 若己方沒有前線,協助盟友前線(只取一部分)
     const fr=own.length?front:front;
@@ -269,7 +271,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const garrison=homeGarrison(N,mine.length);
     let usable=mine.length-garrison;
     // 只協助盟友時,只派出遠征軍(約三成)
-    if(!own.length)usable=Math.max(2,Math.floor(usable*(OVERLORD[tag]?.35:.25)));
+    if(!own.length)usable=Math.max(2,Math.floor(usable*((kinOld()?OVERLORD[tag]:(N.over||OVERLORD[tag]))?.35:.25)));/* 附屬國派 35%,其他 25% */
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
     {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
