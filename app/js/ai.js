@@ -291,7 +291,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     let own=front.filter(p=>ownC(S.prov[p].c));
     // 若己方沒有前線,協助盟友前線(只取一部分)
     const fr=own.length?front:front;
-    const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p]){if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);else if(pt&&S.prov[q].c===pt)t+=1+planPowAt(pt,q)/15}if(!ownC(S.prov[p].c))t*=own.length?.25:1;threat[p]=t;tt+=t}
+    const threat={};let tt=0;for(const p of fr){let t=.6+PV[p]*.08;for(const q of NB[p]){if(atWar(tag,S.prov[q].c))t+=1+enemyPowerAt(tag,q)/15+(S.prov[q].o===tag?3+PV[q]*.3:0);else if(pt&&S.prov[q].c===pt)t+=1+planPowAt(pt,q)/15}if(!ownC(S.prov[p].c))t*=own.length?.25:1;/* 首都旁邊有敵軍時威脅加倍(多分兵守首都) */if(S.exp&&p===N.capital&&window.CAPT!=='oldcapw'&&NB[p].some(q=>q<NL&&atWar(tag,S.prov[q].c)))t*=2;threat[p]=t;tt+=t}
     const assigned={};for(const p of fr)assigned[p]=0;
     // 目的地是敵方省份(進攻中)的部隊,算在它目前所在的省份
     for(const u of mine){let d=u.path.length?u.path[u.path.length-1]:u.p;if(!(d in assigned)&&(u.att!=null||!friendly(tag,d)))d=u.p;if(d in assigned)assigned[d]++}
