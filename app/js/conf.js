@@ -67,14 +67,16 @@ function confVal(X,L,c){const N=N_(X);let v=L.base;
   else if(L.kind==='fac')v*=N.major?1.1:.9;
   else if(L.kind==='res')v*=N.rp&&N.rd&&N.rd[L.k]>N.rp[L.k]?1.3:.8;
   return v}
-function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L,c)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;d[L.id]=r>=1.3?2:r>=1?1:0}return d}
+// 領土的出價門檻:自己實際佔著(有持有權)的地 0.8,和其他拍賣品相同(點數用不完就作廢;原本一律要 1.0,蘇聯佔著利沃夫、維爾諾卻 500 點一點都不出);其他地照舊 1.0。CAPT='oldconf' 回到舊版
+function confLandTh(c,X,L){return window.CAPT!=='oldconf'&&L.hold&&L.hold[X]>0?.8:1}
+function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L,c)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;const th=L.kind==='land'?confLandTh(c,X,L):1;d[L.id]=r>=1.3?2:r>=th?1:0}return d}
 // 佔領的地:不太想要就兌現
 function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0&&!L.resv)k[L.id]=confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8;return k}
 function confBidsAI(c,X){const r=c.round+1/* 這次要開標的輪次 */;
   // 第 1 輪(土地)預留後面幾輪想要的物品的點數
   const resv=r===1?c.lots.filter(L=>L.kind!=='land'&&L.kind!=='gov'&&!L.win&&confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8).reduce((s,L)=>s+L.base,0):0;
   const P=Math.max(0,c.pts[X]-Math.min(resv,c.pts[X]*.4));if(!(P>=1))return{};
-  let cand=c.lots.filter(L=>confInRound(L,r)&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'&&!c.neg?1/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢);和談只談邊境一小塊,門檻同其他拍賣品 */:r>=4?.6:.8));
+  let cand=c.lots.filter(L=>confInRound(L,r)&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'&&!c.neg?confLandTh(c,X,o.L)/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢);和談只談邊境一小塊,門檻同其他拍賣品 */:r>=4?.6:.8));
   // 第一輪避開:別國「非常想要」而且點數比我多,我自己又沒那麼想要
   if(r===1)cand=cand.filter(o=>!((c.decl[X]||{})[o.L.id]<2&&c.parts.some(Y=>Y!==X&&(c.decl[Y]||{})[o.L.id]===2&&c.pts[Y]>P)));
   // 集中火力:從最想要的開始挑,預估價格(基本價值 × 競爭)加起來不超過預算為止;點數按估價分給挑中的
@@ -169,7 +171,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
   // 暫管會讓戰敗國一塊地都不剩時,不暫管:地直接還給它(戰敗國一定存在,除非土地全被永久拿走)
   if(Object.keys(adm).length&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
     for(const i of all){const q=S.prov[i];if(q.o!==t||!q.adm)continue;const by=q.adm.by;delete q.adm;q.c=t;confEvict(i,by)}
-    out.push(`${nm(t)}沒有剩下的土地,原本要暫管的${Object.values(adm).flat().join('、')}改為直接歸還`);for(const x in adm)delete adm[x]}
+    out.push(`原本要暫管的${Object.values(adm).flat().join('、')}改為直接歸還${nm(t)}(否則${nm(t)}會一塊地都不剩)`);for(const x in adm)delete adm[x]}
   for(const x in adm)out.push(`${nm(x)}暫管${adm[x].join('、')} 3 年`);
   // 政府:有標到 → 傀儡;沒有 → 中立小國(軍隊上限)
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);
