@@ -8,7 +8,7 @@ Object.assign(SPIRITS,{
   eth_emperor:{n:'萬王之王',d:'衣索比亞的軍隊與各地首領靠海爾·塞拉西皇帝的威望維繫。首都阿迪斯阿貝巴失守時,皇帝將流亡,政府瓦解,衣索比亞投降(抵抗轉為游擊)。',m:{}},
   ita_guerrilla:{n:'衣索比亞抵抗運動',d:'衣索比亞的抵抗運動牽制了大量部隊。',m:{mpm:-.1,stab:-.03}},
   ita_nonbel:{n:'非交戰國',d:'暫不參戰,利用中立地位整備經濟與軍隊。',m:{consumer:-.05,cons:.1},
-    end:N=>atWar(N.tag,'ENG')||atWar(N.tag,'FRA'),endTxt:'與英國或法國開戰'},
+    end:N=>N.war.some(t=>N_(t)&&N_(t).major),endTxt:'與任何大國開戰'},
   ita_parallel:{n:'平行戰爭',d:'在地中海與非洲發動獨立於德國的戰爭。',m:{allAtk:.1}},
   ita_army_first:{n:'陸軍優先',d:'資源優先投入陸軍與山地部隊。',m:{res_inf:.1,infAD:.05}},
   ita_navy_first:{n:'海軍優先',d:'皇家海軍是地中海霸權的支柱。',m:{res_nav:.1,shipOut:.1}},
@@ -18,7 +18,7 @@ Object.assign(SPIRITS,{
   ita_alpini:{n:'山地專家',d:'阿爾卑斯山地兵擅長在山地與丘陵作戰。',m:{mtnAtk:.1}},
   ita_desert:{n:'沙漠機動',d:'大量的飛雅特卡車讓部隊在北非沙漠快速移動。',m:{desertMove:.2}},
   ita_gaid:{n:'德國物資援助',d:'依照卡瓦列羅備忘錄,德國在義大利參戰前提供鋼鐵與石油。',m:{add_steel:4,add_oil:2},
-    end:N=>atWar(N.tag,'ENG')||atWar(N.tag,'FRA'),endTxt:'與英國或法國開戰'},
+    end:N=>N.war.some(t=>N_(t)&&N_(t).major),endTxt:'與任何大國開戰(包括德國)'},
   ita_terni:{n:'特爾尼鋼鐵廠',d:'擴充國營鋼廠。',m:{add_steel:4}},
   ita_alboil:{n:'阿爾巴尼亞石油',d:'開採阿爾巴尼亞的油田。',m:{add_oil:3}},
   ita_coal:{n:'德國煤炭',d:'向德國購買煤炭,維持鋼鐵生產。',m:{add_steel:6}},
@@ -40,7 +40,7 @@ const itaEastAfrica=N=>itaProvs(N,i=>P[i].lat<16&&P[i].lon>32);
 const itaSouth=N=>itaProvs(N,i=>itaHome(i)&&P[i].lat<41.5);
 const I_ETH_DONE={f:N=>!(alive('ETH')&&atWar(N.tag,'ETH')),t:'衣索比亞戰爭已經結束'};
 const I_AT_WAR_WEST=CND.any(CND.atWarWith('ENG'),CND.atWarWith('FRA'));
-const I_NONBEL={f:N=>['ENG','FRA'].some(t=>alive(t)&&atWar('GER',t))&&!atWar(N.tag,'ENG')&&!atWar(N.tag,'FRA'),t:'德國與英法交戰中,義大利還沒參戰'};
+const I_NONBEL={f:N=>['ENG','FRA'].some(t=>alive(t)&&atWar('GER',t))&&!N.war.some(t=>N_(t)&&N_(t).major),t:'德國與英法交戰中,義大利還沒和任何大國交戰'};
 const I_ALB={f:N=>{for(let i=0;i<NL;i++)if(P[i].tag==='ALB'&&S.prov[i].o===N.tag)return true;return false},t:'擁有阿爾巴尼亞'};
 const I_AUS={f:()=>!alive('AUS'),t:'德國已併入奧地利'};
 // 參戰時機:法國首都失守、法國投降進度達門檻的 30%,或法國已退出戰爭;德國與英法開戰滿一年時也會參戰
