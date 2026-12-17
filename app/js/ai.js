@@ -651,11 +651,11 @@ const EVENTS=[
  {id:'bess',d:[1940,6,28],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('ROM')&&!atWar('SOV','ROM')&&!allied('ROM','GER'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='ROM'&&((P[i].lon>27.4&&P[i].lat>45.6)||(P[i].lat>47.6&&P[i].lon>25.2)))l.push(i);/* 比薩拉比亞在多瑙河口以北:加拉茨、康斯坦察是羅馬尼亞本土 */
    ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒','蘇聯要求割讓比薩拉比亞與北布科維納。',[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM',{silent:true})]],0)],['不要',()=>{}]],0)}},
- {id:'yugo',d:[1941,4,6],cond:()=>alive('GER')&&alive('YUG')&&!atWar('GER','YUG')&&!everWar('GER','YUG')&&N_('GER').war.length>0,run(){
+ {id:'yugo',d:[1941,4,6],cond:()=>alive('GER')&&alive('YUG')&&!atWar('GER','YUG')&&!everWar('GER','YUG')&&N_('GER').war.length>0&&alive('ITA')&&allied('ITA','GER')/* 巴爾幹戰役是為了救援義大利:義大利和德國同陣營才觸發 */,run(){
    ask('GER','進攻南斯拉夫','南斯拉夫發生反德政變。要進攻南斯拉夫(並支援義大利對希臘的作戰)嗎?',[['進攻',()=>{declareWar('GER','YUG',{call:true});if(alive('GRE')&&!atWar('GER','GRE'))declareWar('GER','GRE')}],['不要',()=>{}]],0)}},
  {id:'barbarossa',d:[1941,6,22],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!everWar('GER','SOV'),run(){
    ask('GER','巴巴羅薩行動','對蘇聯發動全面進攻?',[['發動進攻',()=>{declareWar('GER','SOV',{call:true});if(alive('FIN')&&!atWar('FIN','SOV')&&!N_('FIN').fac&&N_('FIN').ai)declareWar('FIN','SOV',{silent:true})}],['暫緩',()=>{}]],0)}},
- {id:'usa',d:[1941,12,12],cond:()=>alive('GER')&&alive('USA')&&!atWar('USA','GER')&&!allied('USA','GER'),run(){
+ {id:'usa',d:[1941,12,12],cond:()=>alive('GER')&&alive('USA')&&!atWar('USA','GER')&&!allied('USA','GER')&&(!S.exp||window.CAPT==='oldusa'||atWar('USA','JAP')&&allied('JAP','GER')||!!(S.firedD&&S.firedD.usa_atl>0))/* 新規則:美日已開戰且日德同陣營(德國依盟約對美宣戰),或美國走了「大西洋護航」路線,才觸發 */,run(){
    ask('USA','對德宣戰','德國與義大利仍在歐洲作戰。美國要加入同盟國,對軸心國宣戰嗎?',[['加入同盟國',()=>{if(S.fac.AL&&!N_('USA').fac)joinFaction('USA','AL');if(!atWar('USA','GER'))declareWar('USA','GER',{call:true});if(alive('ITA')&&!atWar('USA','ITA')&&allied('ITA','GER'))declareWar('USA','ITA')}],['維持中立',()=>{}]],0)}},
 ];
 // 兩國曾經交戰過(例如波蘭投降後被扶植成傀儡,又「活」了過來):開戰類事件不再觸發
