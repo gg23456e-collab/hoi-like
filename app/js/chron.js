@@ -18,7 +18,7 @@ function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];return d!=null?`在${nm(t)}
 {const o=window.joinFaction;window.joinFaction=function(t,fk){const was=N_(t)&&N_(t).fac;const r=o.apply(this,arguments);try{if(t===S.player&&N_(t).fac===fk&&was!==fk)chron(`加入「${S.fac[fk].n}」陣營。`,'dip')}catch(e){}return r}}
 {const o=window.capitulate;window.capitulate=function(t){const me=S.player;const en=me&&atWar(me,t),al=me&&t!==me&&allied(me,t);const aidedEn=S.aidBy?Object.keys(S.aidBy).filter(x=>x!==t&&alive(x)&&atWar(x,t)):[];const r=o.apply(this,arguments);
   try{if(t===me)chron('我國投降。','loss');else if(en)chron(`敵國${nm(t)}投降。`,'win');else if(al)chron(`盟國${nm(t)}投降。`,'loss');
-    for(const x of aidedEn)if(alive(x)&&x!==me){const m=`${nm(x)}的敵人${nm(t)}投降了。${chronAidLine(x)}`;chron(m,'aid');log(m,'good')}}catch(e){}return r}}
+    /* 只在受援國現在還不是我國的敵人、投降的也不是我國盟友時才提(原本法國投降時會說「波蘭的敵人法國投降了,我國曾援助波蘭」,而波蘭已經是敵國) */if(!al&&t!==me)for(const x of aidedEn)if(alive(x)&&x!==me&&!atWar(me,x)){const m=`${nm(x)}的敵人${nm(t)}投降了。${chronAidLine(x)}`;chron(m,'aid');log(m,'good')}}catch(e){}return r}}
 {const o=window.confApply;window.confApply=function(c){const me=S.player;const before=new Set();if(me)for(let i=0;i<NL;i++)if(S.prov[i].o===me)before.add(i);const t=c&&c.t;const r=o.apply(this,arguments);
   try{if(me&&t){const got=[];for(let i=0;i<NL;i++)if(S.prov[i].o===me&&!before.has(i))got.push(i);got.sort((a,b)=>PV[b]-PV[a]);
     if(got.length)chron(`${nm(t)}和會:我國取得${got.slice(0,3).map(pname).join('、')}${got.length>3?` 等 ${got.length} 個省份`:''}。`,'win');
@@ -36,7 +36,7 @@ function chronDaily(){if(!chronOn())return;const me=S.player,M=N_(me);const W=S.
   /* 外國的重要城市(勝利點 5 以上,首都另外記):攻下、被奪回。第一次看到只記現況 */const F=W.f=W.f||{};if(M.alive)for(let i=0;i<NL;i++){if(P[i].tag===me||PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,mine=c===me;const was=F[i];if(was==null){F[i]=mine?1:0;continue}
     if(mine&&!was){F[i]=1;if(!(N_(P[i].tag)&&N_(P[i].tag).cap0===i))chron(`我軍攻佔${pname(i)}(${nm(P[i].tag)})。`,'win')}else if(!mine&&was){F[i]=0;chron(`${pname(i)}被${nm(c)}奪回。`,'loss')}}
   for(const t of M.war){const E=N_(t);if(!E||!E.alive||E.cap0==null)continue;const i=E.cap0;const k='e'+t;const mine=S.prov[i].c===me;if(W.c[k]==null){W.c[k]=mine?1:0;continue}/* 第一次看到(開戰當下、讀舊存檔):只記下現況,不寫成剛攻佔 */if(mine&&!W.c[k]){W.c[k]=1;chron(`我軍攻佔${nm(t)}的首都${pname(i)}。`,'win')}else if(!mine&&W.c[k])W.c[k]=0}
-  if(S.aidBy)for(const t in S.aidBy){const R=N_(t);if(!R||!R.alive||t===me)continue;const A=W.a[t]=W.a[t]||{};
+  if(S.aidBy)for(const t in S.aidBy){const R=N_(t);if(!R||!R.alive||t===me||atWar(me,t))continue;const A=W.a[t]=W.a[t]||{};
     for(let i=0;i<NL;i++){if(P[i].tag!==t||(i!==R.cap0&&PV[i]<CHRON_AIDCITY_PV))continue;const ok=chronCtl(i,t);const was=A[i];if(was==null){A[i]=ok?1:0;continue}
       if(was&&!ok)A[i]=0;else if(!was&&ok){A[i]=1;if(S.day>=S.aidBy[t]){const m=`${nm(t)}收復${pname(i)}${i===R.cap0?'(首都)':''}。${chronAidLine(t)}`;chron(m,'aid');log(m,'good')}}}}}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily()}catch(e){}return r}}
