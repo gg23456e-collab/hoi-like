@@ -580,7 +580,7 @@ function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N.
     break}}
 // ---------- 歷史事件 ----------
 const EVENTS=[
- {id:'eth',d:[1936,5,5],cond:()=>alive('ETH')&&alive('ITA')&&atWar('ITA','ETH')&&N_('ETH').ai&&N_('ITA').ai,run(){annex('ITA','ETH','義大利軍攻陷阿迪斯阿貝巴,衣索比亞被併入義屬東非。')}},
+ {id:'eth',d:[1936,5,5],cond:()=>alive('ETH')&&alive('ITA')&&atWar('ITA','ETH')&&(S.exp||N_('ETH').ai&&N_('ITA').ai)/* 新規則:玩家也適用(攻下首都就結束) */,run(){annex('ITA','ETH','義大利軍攻陷阿迪斯阿貝巴,衣索比亞被併入義屬東非。')}},
  {id:'xian',d:[1936,12,12],cond:()=>alive('CHI')&&!S.fac.CN,run(){
    S.fac.CN={n:'中國統一戰線',leader:'CHI',m:[],c:'#5a7fc0'};const go=t=>{if(alive(t)&&!N_(t).fac)joinFaction(t,'CN')};go('CHI');
    for(const t of['PRC','SHX','GXC','YUN','XSM'])if(alive(t)&&!N_(t).fac)ask(t,'西安事變','張學良在西安扣押蔣中正,要求停止內戰、一致抗日。要加入國共合作的統一戰線嗎?',[['加入統一戰線',()=>go(t)],['保持獨立',()=>{}]],0,'CHI');

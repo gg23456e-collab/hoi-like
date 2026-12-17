@@ -2,9 +2,10 @@
 'use strict';
 // ---------- 國家精神 ----------
 Object.assign(SPIRITS,{
-  ita_sanction:{n:'國際聯盟制裁',d:'入侵衣索比亞招來國際聯盟的經濟制裁。',m:{impCost:.1,consumer:.05},
+  ita_sanction:{n:'國際聯盟制裁',d:'入侵衣索比亞招來國際聯盟的經濟制裁。攻下衣索比亞首都阿迪斯阿貝巴就能結束戰爭:衣索比亞靠皇帝的威望維繫,首都失守時皇帝流亡、政府瓦解。',m:{impCost:.1,consumer:.05},
     end:N=>{if(alive('ETH')&&atWar('ITA','ETH'))return false;N._ethEnd=N._ethEnd==null?S.day:N._ethEnd;return S.day-N._ethEnd>=90},endTxt:'衣索比亞戰爭結束 90 天後'},
   ita_respoor:{n:'資源匱乏',d:'本土缺乏石油、橡膠與煤,工業仰賴進口。',m:{resPen:-.2}},
+  eth_emperor:{n:'萬王之王',d:'衣索比亞的軍隊與各地首領靠海爾·塞拉西皇帝的威望維繫。首都阿迪斯阿貝巴失守時,皇帝將流亡,政府瓦解,衣索比亞投降(抵抗轉為游擊)。',m:{}},
   ita_guerrilla:{n:'衣索比亞抵抗運動',d:'衣索比亞的抵抗運動牽制了大量部隊。',m:{mpm:-.1,stab:-.03}},
   ita_nonbel:{n:'非交戰國',d:'暫不參戰,利用中立地位整備經濟與軍隊。',m:{consumer:-.05,cons:.1},
     end:N=>atWar(N.tag,'ENG')||atWar(N.tag,'FRA'),endTxt:'與英國或法國開戰'},
@@ -30,7 +31,7 @@ Object.assign(SPIRITS,{
   ita_ansaldo:{n:'安薩爾多火砲',d:'安薩爾多大量生產火砲。',m:{artCost:-.1}},
   ita_littorio:{n:'利托里奧級戰艦',d:'新一代快速戰艦坐鎮地中海。',m:{medNav:.05}},
 });
-START_SPIRITS.ITA=['ita_unready','ita_sanction','ita_respoor'];
+START_SPIRITS.ITA=['ita_unready','ita_sanction','ita_respoor'];START_SPIRITS.ETH=['eth_emperor'];
 
 // ---------- 條件與小工具 ----------
 const itaHome=i=>P[i].tag==='ITA'&&!colonial('ITA',i);
@@ -128,7 +129,10 @@ Object.assign(DECISIONS,{
 
 // ---------- 事件 ----------
 Object.assign(EVX,{
-  eth:{early:[1936,3,1],trig:mo=>{const E=N_('ETH');return (E&&S.prov[E.capital].c==='ITA')||mo>=4},lapse:()=>!alive('ETH')||!alive('ITA')},
+  /* 阿迪斯阿貝巴失守就結束(玩家也一樣):史實 1936/5 首都失守,海爾·塞拉西流亡英國,政府瓦解,抵抗轉為山區游擊。兩國都是電腦時,開戰 4 個月也會結束(照史實時間) */
+  eth:{early:[1936,3,1],trig:mo=>{const p=provByCity('阿迪斯阿貝巴');return (p>=0&&S.prov[p].c==='ITA')||(mo>=4&&N_('ETH').ai&&N_('ITA').ai)},lapse:()=>!alive('ETH')||!alive('ITA'),run(){
+    annex('ITA','ETH','阿迪斯阿貝巴失守,海爾·塞拉西皇帝流亡英國,衣索比亞政府瓦解,被併入義屬東非。');
+    for(const t of['ITA','ETH'])if(t===S.player)notifyT(t,'衣索比亞戰爭結束','義大利軍攻陷首都阿迪斯阿貝巴。衣索比亞的軍隊與各地首領靠皇帝的威望維繫,皇帝流亡英國後,中央政府隨即瓦解,戰爭就此結束。\n\n各地的抵抗沒有停止,轉為山區游擊:義大利獲得國家精神「衣索比亞抵抗運動」。')}},
   albania:{byFocus:true,lapse:()=>!alive('ALB')||!alive('ITA')},
   itawar:{trig:itaWarReady,lapse:()=>!alive('ITA')||!alive('GER')},
   grc:{byFocus:true,lapse:()=>!alive('GRE')||!alive('ITA')},

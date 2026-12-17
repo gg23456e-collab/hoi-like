@@ -59,7 +59,7 @@ const NATION_DEF = {
   AST:['澳大利亞','#6aa0a0','dem','萊昂斯',3,8,2,350,7,8,0,40,0,[6,4,0,0,0],2,0],
   NZL:['紐西蘭','#4a7a9a','dem','薩維奇',0,2,0,90,2,2,0,10,0,[2,2,0,0,0],1,0],
   SAF:['南非','#d8b46a','dem','赫爾佐格',1,4,0,300,5,5,0,20,0,[0,0,0,0,0],1,0],
-  ETH:['衣索比亞','#7aa05a','neu','海爾·塞拉西',0,1,0,500,8,14,0,0,0,[0,0,0,0,0],1,0],
+  ETH:['衣索比亞','#7aa05a','neu','海爾·塞拉西',0,1,0,500,8,8,0,0,0,[0,0,0,0,0],1,0],
   LIB:['賴比瑞亞','#9a7aaa','neu','巴克萊',0,0,0,40,1,1,0,0,0,[0,0,0,0,0],1,0],
   MEX:['墨西哥','#6a9a5a','neu','卡德納斯',2,8,1,500,10,10,0,20,0,[4,0,0,0,0],2,0],
   GUA:['瓜地馬拉','#7ab0d0','neu','烏維科',0,1,0,50,1,2,0,0,0,[0,0,0,0,0],1,0],
@@ -86,7 +86,7 @@ const NATION_DEF = {
 // 附庸國:自動跟隨宗主國參戰
 const OVERLORD = {CAN:'ENG',AST:'ENG',NZL:'ENG',SAF:'ENG',RAJ:'ENG',MAN:'JAP',MON:'SOV',PHI:'USA'};
 // 部隊素質
-const QUAL = {FRA:.92,CHI:.7,PRC:.7,SHX:.6,GXC:.65,YUN:.6,XSM:.6,SIK:.55,TIB:.45,MON:.7,ETH:.5,MAN:.75,RAJ:.85,SIA:.75,PHI:.7,NEP:.8,AFG:.6,SAU:.6,YEM:.5,LIB:.4,GUA:.6,HON:.6,ELS:.6,NIC:.6,COS:.6,PAN:.6,CUB:.65,HAI:.5,DOM:.6,COL:.7,VEN:.7,ECU:.65,PER:.7,BOL:.65,PAR:.75,URU:.75,BRA:.75,ARG:.8,CHL:.8,MEX:.75,JAP:1,GER:1.12};
+const QUAL = {FRA:.92,CHI:.7,PRC:.7,SHX:.6,GXC:.65,YUN:.6,XSM:.6,SIK:.55,TIB:.45,MON:.7,ETH:.35,MAN:.75,RAJ:.85,SIA:.75,PHI:.7,NEP:.8,AFG:.6,SAU:.6,YEM:.5,LIB:.4,GUA:.6,HON:.6,ELS:.6,NIC:.6,COS:.6,PAN:.6,CUB:.65,HAI:.5,DOM:.6,COL:.7,VEN:.7,ECU:.65,PER:.7,BOL:.65,PAR:.75,URU:.75,BRA:.75,ARG:.8,CHL:.8,MEX:.75,JAP:1,GER:1.12};
 const IDEO = {fas:'法西斯',dem:'民主',com:'共產',neu:'中立/威權'};
 const FACTIONS0 = {
   AL:{n:'同盟國',leader:'ENG',m:['ENG','FRA','CAN','AST','NZL','SAF','RAJ'],c:'#4f7fc8'},
