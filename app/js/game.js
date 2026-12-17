@@ -697,7 +697,7 @@ var FORT_ORG=.1,FORT_W=0;
 // 攻方自己的損失不變(用人數換時間:兵力多的一方能持續施壓,但代價照付)。所有國家相同;CAPT='olddepth' 關閉
 var DEPTH_K=1.65;function depthOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='olddepth')}
 function depthF(resW,capW,E){if(!depthOn()||capW<=0)return 1;return 1+DEPTH_K/((TERRAIN[PT[E]]||{}).move||1)*Math.min(1,Math.max(0,resW/capW))}
-/* 估算用:一群要進攻的師,超出寬度的部分算預備隊 */function depthEst(us,capW,E){if(!depthOn())return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(w-capW,capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
+/* 估算用:一群要進攻的師,超出寬度的部分算預備隊。DEPTH_AI=false 時出擊判斷不算縱深壓力(只影響已開打的戰鬥) */var DEPTH_AI=false;function depthEst(us,capW,E){if(!depthOn()||!DEPTH_AI)return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(w-capW,capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
