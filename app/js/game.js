@@ -901,8 +901,8 @@ function warRelevant(t,e){const E=N_(e);if(!E)return false;if(E.major||(OVERLORD
   for(let i=0;i<NL;i++){if(!theirs(S.prov[i].c))continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c))return true}return false}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
-  if(A.over&&!opt.force){if(a===S.player)log('傀儡國不能自行宣戰。','warn');return}
-  if(B.over===a&&!opt.force){if(a===S.player)log('不能對自己的傀儡國宣戰。','warn');return}
+  if(A.over&&!opt.force){if(a===S.player)log(subjLabel(A)+'不能自行宣戰,跟著'+nm(A.over)+'參戰與停戰。','warn');return}
+  if(B.over===a&&!opt.force){if(a===S.player)log('不能對自己的'+subjLabel(B)+'宣戰。','warn');return}
   if(S.exp&&mods(A).noDeclare&&!opt.force){if(a===S.player)log('國家精神限制:目前不能主動宣戰。','warn');return}
   // 互不侵犯條約:電腦不會主動破壞;玩家宣戰則條約失效
   if(hasNap(a,b)&&!opt.force){if(A.ai)return;S.nap=S.nap.filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));log(`${nm(a)}撕毀與${nm(b)}的互不侵犯條約。`,'big')}

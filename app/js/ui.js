@@ -849,7 +849,7 @@ function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.p
   return h}
 // 傀儡國的徵收程度(只有宗主國看得到)
 function tribHTML(N,T){if(T.over!==N.tag||!S.exp)return '';const lv=T.trib||0;
-  const raw=resProd(T,true);let h=`<div class="ctb"><h4>👑 傀儡國:${esc(nm(T.tag))}</h4><div class="sub">${esc(nm(T.tag))}跟著我國參戰、加入我國陣營;它的土地不會有抵抗運動。可以向它徵收軍工廠產能與資源,但交得越多它越不穩定,穩定度低於 ${Math.round(TRIB_INDEP*100)}% 會出現獨立運動。</div>`;
+  const raw=resProd(T,true);let h=`<div class="ctb"><h4>👑 ${subjLabel(T)}:${esc(nm(T.tag))}</h4><div class="sub">${esc(nm(T.tag))}跟著我國參戰、加入我國陣營;它的土地不會有抵抗運動。可以向它徵收軍工廠產能與資源,但交得越多它越不穩定,穩定度低於 ${Math.round(TRIB_INDEP*100)}% 會出現獨立運動。</div>`;
   h+=`<div class="cf-ctl" style="border:0;padding:0"><div class="seg">${TRIB.map((x,i)=>`<button class="sm${i===lv?' on':''}" data-act="trib" data-k="${i}" title="徵收 ${Math.round(x.r*100)}%;穩定度 −${Math.round(x.st*100)}%">${x.n} ${Math.round(x.r*100)}%</button>`).join('')}</div></div>`;
   const rows=TRIB.map((x,i)=>{const f=Math.round(x.r*T.cMil);const rs=Object.entries(raw).filter(([,v])=>v*x.r>=.5).map(([k,v])=>`${RES[k]} ${(v*x.r).toFixed(1)}`);const st=tribStabTarget(T,i);
     return `<tr${i===lv?' class="me"':''}><td>${x.n}</td><td>${f} 座</td><td style="text-align:left">${rs.join('、')||'—'}</td><td style="${st<TRIB_INDEP?'color:#e8806a':''}">約 ${Math.round(st*100)}%${st<TRIB_INDEP?' ⚠':''}</td></tr>`}).join('');
@@ -1186,7 +1186,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'dipsel':UI.dipSel=k;UI.tab='dip';if(b.closest('#dipres')){UI.dipQ='';const p=N_(k).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}break;
     case'dipgo':UI.dipSel=k;UI.tab='dip';break;
     case'ctbgo':UI.dipSel=k;UI._dipShown=k;openTab('dip');{const c=$('ctbcard');if(c)c.scrollIntoView({block:'start'})}break;
-    case'justify':{const t=UI.dipSel;const T=N_(t);if(T.over===S.player||N.over===t){toast(T.over===S.player?'不能對自己的傀儡國製造戰爭藉口。':'傀儡國不能對宗主國製造戰爭藉口。','warn');break}const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
+    case'justify':{const t=UI.dipSel;const T=N_(t);if(T.over===S.player||N.over===t){toast(T.over===S.player?'不能對自己的'+subjLabel(T)+'製造戰爭藉口。':subjLabel(N)+'不能對宗主國製造戰爭藉口。','warn');break}const ally=N.fac&&S.fac[N.fac].m.some(m=>atWar(m,t));
       if(N.ideo==='dem'&&S.wt<40&&!ally){toast('民主國家需要世界緊張度達到 40% 以上(或目標正與盟友交戰)才能製造戰爭藉口。','warn');break}
       if(N.just){toast('已經有一個正在進行的戰爭藉口。','warn');break}
       {const days=ally?7:(N.ideo==='dem'?60:30);askYes(`對${nm(t)}製造戰爭藉口?\n需要 ${days} 天,完成後才能宣戰\n世界緊張度立刻 +2%`,'開始','取消').then(ok=>{if(!ok)return;N.just={tgt:t,days};S.wt=Math.min(100,S.wt+2);toast(`開始對${nm(t)}製造戰爭藉口(${days} 天)。`,'');renderPane(true)})}break}

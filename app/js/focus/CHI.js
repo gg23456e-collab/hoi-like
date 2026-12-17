@@ -196,8 +196,8 @@ Object.assign(DECISIONS,{
 Object.assign(EVX,{
   // 西安事變:改成中華民國的選擇
   xian:{early:[1936,12,12],run(){
-    const form=()=>{if(!S.fac.CN)S.fac.CN={n:'中國統一戰線',leader:'CHI',m:[],c:'#5a7fc0'};const go=t=>{if(alive(t)&&!N_(t).fac)joinFaction(t,'CN')};go('CHI');
-      for(const t of['SHX','GXC','YUN','XSM'])if(alive(t)&&!N_(t).fac)ask(t,'西安事變','國民政府號召各地軍系組成統一戰線、一致抗日。要加入嗎?',[['加入統一戰線',()=>go(t)],['保持獨立',()=>{}]],0)};
+    const form=()=>{if(!S.fac.CN)S.fac.CN={n:'中國統一戰線',leader:'CHI',m:[],c:'#5a7fc0'};const go=t=>{if(alive(t)&&!N_(t).fac){joinFaction(t,'CN');if(t!=='CHI')frontSubject(t,'CHI')}};go('CHI');
+      for(const t of['SHX','GXC','YUN','XSM'])if(alive(t)&&!N_(t).fac)ask(t,'西安事變','國民政府號召各地軍系組成統一戰線、一致抗日。要加入嗎?',[['加入統一戰線(成為地方軍:跟著國民政府參戰停戰,國民政府抗戰期間不單獨投降)',()=>go(t)],['保持獨立(投降時土地可能落入敵方)',()=>{}]],0)};
     ask('CHI','西安事變','張學良、楊虎城在西安扣押蔣中正,要求停止剿共、一致抗日。要怎麼回應?',[
       ['停止內戰、聯合抗日',()=>{S.fired.xianUnite=true;form();log('西安事變和平落幕:國民政府停止剿共,號召組成抗日統一戰線。','big')}],
       ['繼續剿共',()=>{S.fired.xianFight=true;form();log('西安事變後,國民政府決定繼續剿共。','big')}]],0)}},
@@ -211,7 +211,7 @@ Object.assign(EVX,{
 });
 EXP_EVENTS.push(
   {id:'kmt_ccp',cond:()=>alive('PRC')&&alive('CHI')&&!atWar('CHI','PRC'),run(){
-    ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
+    ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});if(N_('PRC').fac==='CN')frontSubject('PRC','CHI');log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
   {id:'lushan',cond:()=>alive('CHI'),run(){const C=N_('CHI');addSpirit(C,'chi_survival');
     notifyT('CHI','廬山談話','蔣中正在廬山發表談話:「地無分南北,人無分老幼,無論何人,皆有守土抗戰之責任。」中華民國獲得精神「中華民族存亡之際」(抗戰意志 +30:投降門檻 +30)。')}},
   {id:'sinosov',cond:()=>alive('CHI')&&alive('SOV'),run(){
