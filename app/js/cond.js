@@ -21,7 +21,7 @@ const CND={
   // 領土
   controls:city=>({f:N=>{const p=provByCity(city);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))},t:`我方控制${city}`}),
   // 戰況(每月記錄一次,比較 180 天前後;門檻是本國勝利點總數的比例,大小國都適用)
-  warGood:()=>({f:N=>{const w=warTrend(N);return !!w&&warDaysWithMajor(N)>0&&w.gain>=.05&&w.lost<=0&&!homeDanger(N)},t:'攻勢有利:和大國交戰中,過去 180 天佔領的敵方勝利點增加(本國總數的 5% 以上),且沒有失去本國領土'}),
+  warGood:()=>({f:N=>{const w=warTrend(N);return !!w&&warDaysWithMajor(N)>0&&w.gain>=.05&&(window.CAPT==='oldgood'?w.lost<=0:w.lost<.05)&&!homeDanger(N)},t:'攻勢有利:和大國交戰中,過去 180 天佔領的敵方勝利點增加(本國總數的 5% 以上),同期失去的本國領土不到 5%,且本土沒有危急'}),
   stalemate:()=>({f:N=>{const w=warTrend(N);return !!w&&warDaysWithMajor(N)>=365&&Math.abs(w.gain)<.05&&Math.abs(w.lost)<.05&&!homeDanger(N)},t:'陷入僵局:和大國交戰滿 1 年,過去 180 天雙方勝利點變化都很小(本國總數的 5% 以內)'}),
   homeDanger:()=>({f:N=>homeDanger(N),t:'本土危急:本國本土(不含殖民地)的勝利點被敵方佔領 5% 以上',v:N=>`${N.hOwn>0?Math.round(N.hLost/N.hOwn*100):0}%`}),
   lostVP:x=>({f:N=>N.vpOwn>0&&N.vpLost/N.vpOwn>=x,t:`失去 ${Math.round(x*100)}% 以上的勝利點`,v:N=>`${N.vpOwn>0?Math.round(N.vpLost/N.vpOwn*100):0}%`}),
