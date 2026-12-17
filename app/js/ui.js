@@ -575,6 +575,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   h+='<h2>戰爭</h2>';
   if(!N.war.length)h+='<p class="mut">目前和平。到「外交」分頁可以製造戰爭藉口、結盟或保證他國獨立。</p>';
   else h+=N.war.filter(alive).map(t=>{const ws=warScore(S.player,t);return`<div class="row">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="small mut">戰況</span>${bar(.5+ws/2,ws<0?'r':'')}<span class="num small">${ws>=0?'+':''}${Math.round(ws*100)}</span><button class="sm ghost" data-act="ctbgo" data-k="${t}" title="到外交分頁看各國對${esc(nm(t))}的擊傷、損失、投入兵力">各國貢獻</button></div>`}).join('');
+  {const aw=allyWarFoes(N);if(aw.length)h+='<p class="small" style="color:#e0b050">盟友正在和'+aw.map(t=>esc(nm(t))).join('、')+'作戰,我國還沒參戰。陣營只在對方攻打陣營成員時自動參戰;盟友因為保證別國而開戰時不會拉我國進去。想參戰可以到「外交」分頁選對方,按「加入盟友的戰爭」(準備 7 天)。</p>'}
   const lf=UI.logF||'all';const cat=l=>l.c||logCat(l.msg);
   h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=lf==='loss'?(S.lossLog||[]):S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return ((lf==='loss'?'<p class="small mut" style="margin:2px 0 4px">斷補給、被擊退後沒有補給、被包圍殲滅、艦隊損失過半或覆沒、主力艦被擊沉、登陸船團受損。保留最近 100 條,不會被其他紀錄擠掉,也不受自動暫停設定影響。</p>':'')+LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${esc(l.msg)}${l.n>1?` <b class="mut">×${l.n}</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
   return foldSecs(h,N)}
@@ -1024,6 +1025,8 @@ function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:
       `${out?'借給':'借自'}${esc(nm(out?a.t:a.f))}:軍工廠 ${a.n} 座,${a.on?`剩 ${Math.max(0,a.end-S.day)} 天`:`約 ${Math.max(0,a.arr-S.day)} 天後開始生產`}`;
     h+=`<div class="row"><span class="grow small">${txt}</span>${a.k==='fac'&&out?`<button class="sm" data-act="aidrecall" data-k="${a.id}">提前收回</button>`:''}</div>`}
   return h}
+// 同陣營盟友正在交戰、但我國還沒參戰的對象(用來提示「加入盟友的戰爭」)
+function allyWarFoes(N){if(!N.fac||!S.fac[N.fac])return[];const o=new Set();for(const m of S.fac[N.fac].m)if(m!==N.tag&&alive(m))for(const e of N_(m).war)if(alive(e)&&!atWar(N.tag,e)&&!allied(N.tag,e))o.add(e);return[...o]}
 function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"><input id="dipq" type="search" placeholder="搜尋國家…(輸入名稱,Enter 選第一個)" value="${esc(UI.dipQ||'')}" autocomplete="off" style="flex:1;padding:6px 8px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"></div><div id="dipres">${dipSearchHTML(UI.dipQ)}</div>`;
   const t=UI.dipSel&&alive(UI.dipSel)&&UI.dipSel!==S.player?UI.dipSel:null;
   if(t){const T=N_(t);const f=T.fac?S.fac[T.fac]:null;
@@ -1032,7 +1035,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
     else if(!allied(S.player,t)){
       if(N.just&&N.just.tgt===t)h+=`<span class="small mut">正在製造戰爭藉口,剩 ${N.just.days} 天</span>`;
       else if(N.justDone&&N.justDone.tgt===t&&S.day<N.justDone.until)h+=`<button class="pri" data-act="war">宣戰</button>`;
-      else h+=`<button data-act="justify">製造戰爭藉口</button>`;
+      else h+=allyWarFoes(N).includes(t)?`<button data-act="justify" title="同陣營盟友正在和${esc(nm(t))}作戰,準備 7 天後可以宣戰">加入盟友對${esc(nm(t))}的戰爭(準備 7 天)</button>`:`<button data-act="justify">製造戰爭藉口</button>`;
       h+=N.guar.includes(t)?`<button data-act="unguar">取消保證</button>`:`<button data-act="guar">保證獨立</button>`;
       if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac)h+=`<button data-act="invite" title="花費政治點數 ${INVITE_PP}、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${INVITE_PP})</button>`;
