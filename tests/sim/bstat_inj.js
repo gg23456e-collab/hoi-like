@@ -27,6 +27,7 @@ const ob=window.battles;window.battles=function(){const r=ob.apply(this,argument
   const fr=new Set();for(let p=0;p<NL;p++){const c=S.prov[p].c;if(!c)continue;for(const q of NB[p])if(q<NL&&S.prov[q].c&&atWar(c,S.prov[q].c)){fr.add(p);break}}
   for(const[p,s]of qs){if(!fr.has(p)||touched.has(p)||s.c!==S.prov[p].c){if(S.day-s.d>=30)B.q.push([G(s.c),S.day-s.d,PT[p]]);qs.delete(p)}}
   for(const p of fr)if(!qs.has(p)&&!touched.has(p))qs.set(p,{d:S.day,c:S.prov[p].c});
+  {const x=dateOf(S.day);if(x.d===1&&x.m===1){const o={};for(const u of S.units)if(u.tp==='p_mtn'){const g=G(u.tag);o[g]=(o[g]||0)+1}(B.mtn=B.mtn||{})[x.y]=o}}/* 山地師數量 */
   // 每 5 天抽樣前線投入比例
   if(S.day%5===0){const inW=new Set(),inB=new Set();for(const b of S.battles||[]){for(const u of b.us)inW.add(u);for(const u of b.ds)inW.add(u);for(const u of S.at[b.E]||[])if(!u.sea)inB.add(u)}
     for(const u of S.units)if(u.att!=null)inB.add(u);
