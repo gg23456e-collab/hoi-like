@@ -424,7 +424,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
     if(cut.length){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');const msg=`${cut.length} 個師斷了補給(可能被包圍):${w}。${escapeTxt(pl,cut[0].p)}`;
       /* 不管自動暫停有沒有打開,都寫進戰報與重大戰損(兩個師以上;一個師的補給時有時無太常見,只跳自動暫停) */if(cut.length>=2)logLoss(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0].p)}
-    pocketCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
+    pocketCheck(pl);regionPocketCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
@@ -477,6 +477,26 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     const held=(S.btLog||[]).filter(b=>b.E===p&&!b.won&&(b.dt===tag||allied(tag,b.dt))&&S.day-b.d1<=30).pop();
     N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const msg=`${pname(p)}的 ${n} 個${nm(tag)}師${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;下面的倍數是連盟軍一起算)`:''}有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');
     if(held)log(msg,'warn');else logLoss(msg,'bad');if(!held&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
+// 大口袋警告(登陸場、被切斷的整塊地區):把相連的我方與盟軍省份當成一塊,連不回自己或盟國首都的就算口袋;裡面我方 4 師以上、周圍有敵軍時警告
+// 等級:1 注意(補給只靠一個港口,或周圍敵軍不比守軍弱)、2 危險(敵軍 1.5 倍以上,或只靠一個港口且敵軍不比守軍弱)、3 緊急(已經有部隊斷補給,或沒有港口)
+// 等級上升時再警告;2 級以上寫進重大戰損並自動暫停,30 天後仍未解除再提醒一次;1 級只講一次。只是提醒,不影響電腦與戰鬥
+function regionPocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=S.sup&&S.sup[tag];
+  const ok=x=>x<NL&&friendly(tag,x)&&!hostileAt(tag,x);const caps=new Set();for(const X of Object.values(S.nations))if(X.alive&&(X.tag===tag||allied(tag,X.tag))&&X.capital!=null&&X.capital>=0)caps.add(X.capital);
+  const mine={};for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.dead)mine[u.p]=(mine[u.p]||0)+1;const seen=new Set();const W=N._rpk=N._rpk||{};const live=new Set();
+  for(const k in mine){const p0=+k;if(seen.has(p0)||!ok(p0))continue;const g=[p0];seen.add(p0);let rooted=caps.has(p0);
+    for(let i=0;i<g.length&&!rooted;i++)for(const y of NB[g[i]])if(ok(y)&&!seen.has(y)){seen.add(y);g.push(y);if(caps.has(y)||g.length>60)rooted=true}
+    if(rooted)continue;let n=0,main=p0;for(const x of g){n+=mine[x]||0;if((mine[x]||0)>(mine[main]||0))main=x}if(n<4)continue;
+    const gs=new Set(g),E=new Set();for(const x of g)for(const y of NB[x])if(y<NL&&!gs.has(y))for(const u of S.at[y]||[])if(!u.sea&&atWar(tag,u.tag))E.add(u);if(!E.size)continue;
+    let ep=0,dp=0;for(const u of E)ep+=unitPow(u,u.p,true);for(const x of g)for(const u of S.at[x]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))dp+=unitPow(u,x,false);const r=ep/Math.max(1,dp);
+    const ports=g.filter(x=>P[x].s.length);const cut=g.some(x=>mine[x]&&sup&&!(sup[x]>0));
+    const lv=(cut||!ports.length)?3:(r>=1.5||(ports.length<=1&&r>=1))?2:(r>=1||ports.length<=1)?1:0;const key=Math.min(...g);live.add(key);
+    const pv=W[key];if(!lv){delete W[key];continue}if(pv&&lv<pv.lv){W[key]={lv,d:S.day};continue}/* 情況好轉:記下較低等級,之後再惡化才會再警告 */if(pv&&lv===pv.lv&&(lv<2||S.day-pv.d<30))continue;/* 1 級只講一次;2 級以上 30 天後仍未解除再提醒 */W[key]={lv,d:S.day};
+    const pn=ports.slice(0,3).map(pname).join('、');
+    const msg=`${['','注意','危險','緊急'][lv]}:${pname(main)}一帶的 ${n} 個${nm(tag)}師(共 ${g.length} 個省份)連不回本土或盟國的主要領土,補給全靠${ports.length?pn+(ports.length>3?' 等':'')+'的港口':'——已經沒有港口'}。周圍敵軍約為守軍的 ${r.toFixed(1)} 倍。`
+      +(ports.length===1?`如果${pn}失守,這 ${n} 個師會全部斷補給,斷補給時再被擊退就會被殲滅。`:'')+(cut?'已經有部隊斷了補給。':'')
+      +(ports.length?`要保住部隊:趁港口還在時從${pn}海運撤回,或增援、加強空軍與海軍支援。`:'只能嘗試突圍,或增援打通補給線。');
+    if(lv>=2){logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,main)}else log(msg,'warn','mil')}
+  for(const k in W)if(!live.has(+k))delete W[k]}
 // 美軍第一次在歐洲登陸或抵達(英國本土也算)時,通知同陣營的玩家一次:參戰後先看到的多半是太平洋的戰報,歐洲的玩家要等很久才知道美軍來了
 function usaEuropeNews(pl){if(!S.exp||S._usEu||pl==='USA'||!alive('USA')||!atWar('USA','GER')||!allied(pl,'USA'))return;
   const at={};for(const u of S.units){if(u.tag!=='USA'||u.sea)continue;const p=u.p;if(p>=NL||P[p].lon<-12||P[p].lon>45||P[p].lat<34)continue;at[p]=(at[p]||0)+1}
