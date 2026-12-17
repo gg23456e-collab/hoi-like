@@ -693,7 +693,12 @@ function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
   return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 // 要塞實驗用(預設 0 = 不影響):FORT_ORG 每級減少守軍組織度損失的比例;FORT_W 每級減少攻方戰場寬度的比例
-var FORT_ORG=.1,FORT_W=0;/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
+var FORT_ORG=.1,FORT_W=0;
+// 測試版:縱深壓力。進攻方超出戰場寬度、組織度 30% 以上的預備隊,讓守軍每天多掉組織度:多出 1 倍寬度的預備隊 → 守軍組織度損失 ×(1+DEPTH_K÷地形行軍係數),最多算到 1 倍寬度(山地、森林等難走的地形,預備隊輪替上來比較慢,效果較小)。
+// 攻方自己的損失不變(用人數換時間:兵力多的一方能持續施壓,但代價照付)。所有國家相同;CAPT='olddepth' 關閉
+var DEPTH_K=1.65;function depthOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='olddepth')}
+function depthF(resW,capW,E){if(!depthOn()||capW<=0)return 1;return 1+DEPTH_K/((TERRAIN[PT[E]]||{}).move||1)*Math.min(1,Math.max(0,resW/capW))}
+/* 估算用:一群要進攻的師,超出寬度的部分算預備隊。DEPTH_AI=false 時出擊判斷不算縱深壓力(只影響已開打的戰鬥) */var DEPTH_AI=false;function depthEst(us,capW,E){if(!depthOn()||!DEPTH_AI)return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(w-capW,capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
@@ -712,12 +717,13 @@ function battles(){S.battles=[];
     const r=ap/Math.max(.1,dp);
     btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
     const s0=new Map();for(const x of pa)s0.set(x[0],x[0].str);for(const x of pd)s0.set(x[0],x[0].str);
-    for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/(UT(d).arml||6))));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
+    let dpF=1;if(depthOn()){let rw=0;for(const u of groups.get(E))if(!A.includes(u)&&u.org>.3)rw+=UT(u).w;dpF=depthF(rw,wA*13,E)}/* 縱深壓力 */
+    for(const d of D){const k=dpF*(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/(UT(d).arml||6))));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
     for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/(UT(a).arml||6))));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1)*(S.exp?Math.max(.2,1+(mods(N_(a.tag)).atkOrgLoss||0)):1)/* 縱深梯次進攻 */);a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
     const coA=casOrg(at,E,nbz),coD=casOrg(dt,E,nbz);if(coA)for(const d of D)d.org=Math.max(0,d.org-coA);if(coD)for(const a of A)a.org=Math.max(0,a.org-coD);/* 近接支援打組織度 */
     ctbBattle(E,pa,pd,s0);/* 戰爭貢獻 */
     // 預備隊也承受部分壓力(避免無限堆疊)
-    if(Dall.length>D.length){const k=.5*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
+    if(Dall.length>D.length){const k=dpF*.5*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz),coA,coD});genXP(A);genXP(D);
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;

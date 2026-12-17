@@ -369,12 +369,12 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];
         /* 空省份:隔壁的敵軍走一步就能回防時不派單獨一個師進去(抵達時常已有大軍,變成 0.04 的自殺攻擊) */if(S.exp){let nb=0;for(const x of NB[pl.e])if(x<NL&&!friendly(tag,x))nb=Math.max(nb,enemyFrontPow(tag,x));if(nb>unitPow(u,pl.e,true)*2)continue}
         u.path=[pl.e];used.add(u);if(DG)DG.emptyT++;continue}
-      const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*Math.min(2,1+.5*(dirs-1)))*13;const ex=pile&&onE[pl.e]||[];const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW);
+      const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*Math.min(2,1+.5*(dirs-1)))*13;const ex=pile&&onE[pl.e]||[];const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*depthEst(us.concat(ex),capW,pl.e);/* 縱深壓力:超出寬度的預備隊 */
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
-        let go=us;if(S.exp){const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*1.3)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*1.3)continue;go.push(u);w+=uw}}
+        let go=us;if(S.exp){const cm=depthOn()&&DEPTH_AI?2:1.3;/* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
         for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
   }else aiPeacetime(N,mine,idle,false);
 }
@@ -387,7 +387,7 @@ function retakeOdds(tag,b,us,o={}){const inc=[];for(const q of NB[b])for(const d
   const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)).concat(inc,nr);const cap=(WIDTH[PT[b]]||8)*13;
   const dirs=Math.max(1,new Set(us.map(u=>NB[b].includes(u.p)?u.p:-1)).size);const N=N_(tag);
   const wA=Math.round((WIDTH[PT[b]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
-  const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length-nr.length,nNear:nr.length,wA}}
+  const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1)*depthEst(us,wA,b):0;return{ap,dp,nD:D.length-nr.length,nNear:nr.length,wA}}
 // 每一省的收復紀錄(玩家的自動收復與電腦相同):進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回(進攻失敗或得而復失)就暫停這一省 180 天;日誌只寫給玩家
 function rtTrack(N){const tag=N.tag,me=tag===S.player;N._rt=N._rt||{};const RT=N._rt;
   // 每一省的自動收復紀錄:進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回來(進攻失敗或得而復失)就暫停這一省 180 天
