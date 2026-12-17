@@ -849,6 +849,7 @@ function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.p
   return h}
 // 傀儡國的徵收程度(只有宗主國看得到)
 function tribHTML(N,T){if(T.over!==N.tag||!S.exp)return '';const lv=T.trib||0;
+  if(subjKind(T)!=='pup')return `<div class="ctb"><h4>👑 ${subjLabel(T)}:${esc(nm(T.tag))}</h4><div class="sub">${esc(nm(T.tag))}跟著我國參戰、停戰,我國還在打仗時不會單獨投降。${subjLabel(T)}的部隊與工廠由它自己掌握:不能徵收,也不會出現獨立運動。</div></div>`;
   const raw=resProd(T,true);let h=`<div class="ctb"><h4>👑 ${subjLabel(T)}:${esc(nm(T.tag))}</h4><div class="sub">${esc(nm(T.tag))}跟著我國參戰、加入我國陣營;它的土地不會有抵抗運動。可以向它徵收軍工廠產能與資源,但交得越多它越不穩定,穩定度低於 ${Math.round(TRIB_INDEP*100)}% 會出現獨立運動。</div>`;
   h+=`<div class="cf-ctl" style="border:0;padding:0"><div class="seg">${TRIB.map((x,i)=>`<button class="sm${i===lv?' on':''}" data-act="trib" data-k="${i}" title="徵收 ${Math.round(x.r*100)}%;穩定度 −${Math.round(x.st*100)}%">${x.n} ${Math.round(x.r*100)}%</button>`).join('')}</div></div>`;
   const rows=TRIB.map((x,i)=>{const f=Math.round(x.r*T.cMil);const rs=Object.entries(raw).filter(([,v])=>v*x.r>=.5).map(([k,v])=>`${RES[k]} ${(v*x.r).toFixed(1)}`);const st=tribStabTarget(T,i);
@@ -1196,7 +1197,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
         /* 我方陣營盟友:和電腦宣戰同一條規則(declareWar 的 call) */const fa=factionOf(S.player);const mj=fa?fa.m.filter(x=>x!==S.player&&alive(x)&&warRelevant(x,t)&&!atWar(x,t)&&!allied(x,t)&&!hasNap(x,t)):[];
         askYes(`確定要向${nm(t)}宣戰嗎?\n${join.length?`以下國家會跟著對我國宣戰:${join.map(nm).join('、')}`:'沒有其他國家會因為陣營或保證跟著對我國宣戰'}\n${mj.length?`以下盟友會跟著我國參戰:${mj.map(nm).join('、')}(陣營成員,而且這場戰爭和它有關:對方是大國或和它陸地接壤)\n`:''}世界緊張度 +${T.major?12:5}%${hasNap(S.player,t)?'\n會撕毀與對方的互不侵犯條約':''}`,'宣戰','取消').then(ok=>{if(!ok)return;declareWar(S.player,t,{call:true});N.justDone=null;UI.dirty=true;renderPane(true)})}break}
     case'ctbnum':UI.ctbNum=!UI.ctbNum;break;
-    case'trib':{const T=N_(UI.dipSel);if(T&&T.over===S.player){T.trib=+k;resTick();toast(`${nm(T.tag)}的徵收程度改為「${TRIB[+k].n}」。`,'good')}break}
+    case'trib':{const T=N_(UI.dipSel);if(T&&T.over===S.player&&subjKind(T)==='pup'){T.trib=+k;resTick();toast(`${nm(T.tag)}的徵收程度改為「${TRIB[+k].n}」。`,'good')}break}
     case'aidpct':{const A=UI.aid;A.n=Math.floor(aidFree(N,A.e)*+k);break}
     case'aideq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.n||0);if(!(n>0)){toast('請先輸入數量。','warn');break}
       const go=()=>{const r=aidSendEq(N,T,A.e,n);if(!r.ok){log(`援助${nm(T.tag)}沒有成功:${r.why}。`,'warn');return}A.n='';
