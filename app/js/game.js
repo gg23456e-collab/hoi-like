@@ -733,7 +733,11 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   const opts=again&&!inSupply(d)?[]:NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined&&!(atk&&atk.has(q)));
   // 撤往遠離敵軍、有補給的省份;條件相近時選部隊較少的(避免全部擠進同一省被一次包圍);測試版另避開死巷
   if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;let v=h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1;
-      /* 測試版:不撤進死巷(半島、只剩一條路的省份),條件相近時往首都方向撤 */if(S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldret')){let ex=0;for(const x of NB[q])if(x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x))ex++;v+=ex===0?8:ex===1?4:0;const C=N_(d.tag)&&N_(d.tag).capital;if(C!=null&&C>=0)v+=(km(q,C)-km(d.p,C))/1000}
+      /* 測試版:不撤進死巷(半島、只剩一條路的省份),條件相近時往首都方向撤 */if(S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldret')){let ex=0;for(const x of NB[q])if(x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x))ex++;v+=ex===0?8:ex===1?4:0;const C=N_(d.tag)&&N_(d.tag).capital;if(C!=null&&C>=0)v+=(km(q,C)-km(d.p,C))/1000;
+        /* 口袋:往後看 3 步(只走我方、沒有敵軍、有補給的省份),走不到「旁邊沒有敵方省份」的後方,而且能走到的省份不超過 2 個,視為死路 +12(比旁邊有 3 個敵方省份還重)。CAPT='oldpocket' 關閉 */
+        if(window.CAPT!=='oldpocket'){const ok=x=>x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x)&&(!sup||sup[x]>0);const safe=x=>!NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));
+          const seen=new Set([q]);let fr=[q],safeHit=safe(q);for(let k=0;k<3&&!safeHit&&fr.length;k++){const nx=[];for(const x of fr)for(const y of NB[x])if(!seen.has(y)&&ok(y)){seen.add(y);nx.push(y);if(safe(y))safeHit=true}fr=nx}
+          if(!safeHit&&seen.size<=2)v+=12}}
       return v};
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
     // 測試版:撤退的代價(丟裝備、掉隊)。只算在撤退的這個師身上,按目前兵力比例扣
