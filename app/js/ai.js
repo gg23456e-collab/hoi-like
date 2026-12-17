@@ -273,6 +273,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 只協助盟友時,只派出遠征軍(約三成)
     if(!own.length)usable=Math.max(2,Math.floor(usable*((kinOld()?OVERLORD[tag]:(N.over||OVERLORD[tag]))?.35:.25)));/* 附屬國派 35%,其他 25% */
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
+    /* 盟友與宗主國的前線:派過去的兵力合計最多佔可用兵力的 35%(附屬國)或 25%(其他),自家有沒有前線都一樣;多出來的照威脅分回自家前線(所有國家相同;CAPT='oldkin' 關閉) */
+    if(own.length&&!kinOld()){const sh=(N.over||OVERLORD[tag])?.35:.25,cap=usable*sh;let ad=0;for(const p of fr)if(!ownC(S.prov[p].c))ad+=desired[p];if(ad>cap){const k=cap/ad;let ex=0;for(const p of fr)if(!ownC(S.prov[p].c)){ex+=desired[p]*(1-k);desired[p]*=k}let tw=0;for(const p of own)tw+=threat[p];if(tw>0)for(const p of own)desired[p]+=ex*threat[p]/tw}}
     {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
