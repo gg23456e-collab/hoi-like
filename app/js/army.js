@@ -9,7 +9,7 @@ const BAT={
   marm:{n:'中坦營',atk:11,def:3.6,w:2,mp:2,eq:{inf:4,mtank:15},ap:5,tech:'arm2',armor:1,ge:'mtank',arml:6,spd:34,exp:1,d:'主力突破,攻守與速度均衡;敵方穿甲 6 以上打得穿'},
   harm:{n:'重坦營',atk:13.5,def:6,w:2,mp:2.2,eq:{inf:4,htank:15},ap:7,tech:'arm3',armor:1,ge:'htank',arml:9,spd:26,exp:1,d:'攻堅用,裝甲厚(敵方穿甲 9 以上才打得穿);很貴、很慢,不擅長追擊'},
   at:{n:'反戰車營',atk:1,def:1.8,w:1,mp:.8,eq:{inf:4,art:8},ap:6,tech:'at1',ge:'art'},
-  eng:{n:'工兵連',atk:.3,def:1,w:0,mp:.5,eq:{inf:8},ap:0,sup:1,d:'防禦 +8%,構築工事加快'},
+  eng:{n:'工兵連',atk:.3,def:1,w:0,mp:.5,eq:{inf:8},ap:0,sup:1,d:'防禦 +8%,構築工事加快;新版規則:進攻有要塞的省份時,要塞對這個師的效果減半(破障、爆破碉堡)'},
   rec:{n:'偵察連',atk:.6,def:.4,w:0,mp:.3,eq:{inf:6},ap:0,sup:1,d:'攻擊 +5%'},
   mot:{n:'摩托化步兵營',atk:1.5,def:3.2,w:2,mp:1.8,eq:{inf:19,mot:6},ap:0,tech:'mot1',motor:1,ge:'inf'},
   mech:{n:'機械化步兵營',atk:2,def:4,w:2,mp:1.8,eq:{inf:16,mot:4,tank:3},ap:1,tech:'mech1',motor:1,armor:.5,ge:'inf'},
@@ -30,7 +30,7 @@ function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,m
   if(b.eng){def*=1.08}if(b.rec){atk*=1+.05*(N&&has(N,'armcar')?2:1)}
   const af=line?armor/line:0,mf=line?motor/line:0;const aspd=spw?Math.round(sps/spw):34;
   return{n:T.n,atk:+atk.toFixed(1),def:+def.toFixed(1),w:Math.max(1,w),mp:+mp.toFixed(1),eq,ap,hard:+(af*.75).toFixed(2),cat:af>=.4?'arm':'inf',spd:af>=1/3?aspd:mf>=.75?30:22,days:Math.round(25+3*line+4*armor),line,af,
-    gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6}}
+    gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6,eng:b.eng?1:0}}
 // 效能:範本的編成(T.b)不會原地修改(編輯與 AI 都換成新物件),先用物件本身比對,避免每次都轉成字串
 function tplStats(N,id){const T=tplOf(N,id);const a=(has(N,'at2')?1:0)+(has(N,'at3')?2:0)+(has(N,'iat')?4:0)+(has(N,'mech2')?8:0),c=has(N,'armcar');if(T._s&&T._bRef===T.b&&T._a===a&&T._c===c)return T._s;
   const v=JSON.stringify(T.b)+a+(c?1:0)+(S&&S.exp?'x':'');if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
