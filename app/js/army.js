@@ -60,7 +60,8 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
   else if(A.front&&A.front.tgt&&!(alive(A.front.tgt)&&atWar(tag,A.front.tgt))){A.front={tgt:null}}
-  if(A.obj!=null&&friendly(tag,A.obj)){if(tag===S.player)log(`${A.n}已攻下目標${pname(A.obj)}。`,'good');A.obj=null}
+  if(A.obj!=null&&friendly(tag,A.obj)){if(tag===S.player)log(`${A.n}已攻下目標${pname(A.obj)}。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`,'good');A._held={p:A.obj,d:S.day};A.obj=null}
+  if(A._held&&(S.day-A._held.d>=20||!friendly(tag,A._held.p)))A._held=null;/* 剛攻下的目標保護 20 天(丟了就結束) */
   // 目標已不屬於交戰國(對方投降、改由第三國控制等):清除,不留下看似還在執行的舊目標
   if(A.obj!=null&&!atWar(tag,S.prov[A.obj].c)){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已不屬於交戰國(現由${nm(S.prov[A.obj].c)}控制),目標已清除。`,'warn');A.obj=null}
   // 進攻目標 20 天沒有更接近(離目標的省份數沒有減少),而且目標旁已沒有我方省份:清除目標並通知,部隊交還自動調度
@@ -87,7 +88,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
       A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);failed(e,r);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);if(!F.length)return;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
-  if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));/* 有進攻目標:兵力集中在目標方向的一段前線(離目標比最近的前線省份多 300 公里以內,至少 3 省),其他段落交給其他集團軍;原本取最近的 1/4 師數個省份,整條長前線時會散到近千公里外 */const k0=km(F[0],A.obj)+300;F=F.filter((p,i)=>i<3||km(p,A.obj)<=k0)}
+  {const ref=A.obj!=null?A.obj:A._held?A._held.p:null;/* 剛攻下的目標:20 天內兵力照樣集中在那一段前線,不馬上攤回整條前線 */if(ref!=null){F.sort((a,b)=>km(a,ref)-km(b,ref));/* 有進攻目標:兵力集中在目標方向的一段前線(離目標比最近的前線省份多 300 公里以內,至少 3 省),其他段落交給其他集團軍;原本取最近的 1/4 師數個省份,整條長前線時會散到近千公里外 */const k0=km(F[0],ref)+300;F=F.filter((p,i)=>i<3||km(p,ref)<=k0)}}
   const idle=u=>!u.path.length&&u.att==null;
   // 分配:按威脅分配到前線省份
   // 威脅取約一週的平均(指數平滑),避免敵軍短暫調動就讓部隊來回跑
@@ -105,13 +106,13 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     /* 和電腦相同的規則:只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度,完全被包圍的不再送兵 */
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     /* 有被包圍危險的省份(和警告同一個判斷)也只留約一個戰場寬度 */if(window.CAPT!=='nopull'){A._risk={};A._riskD=A._riskD||{};for(const p of F){const n=fnb(p);if(n>=2){const R=encRisk(tag,p);if(R&&R.risky)A._riskD[p]=S.day}if(A._riskD[p]!=null&&S.day-A._riskD[p]<20)A._risk[p]=1}for(const k in A._riskD)if(S.day-A._riskD[k]>=20)delete A._riskD[k]}/* 危險判斷會隨守軍多寡變動:標記後 20 天內維持,避免撤了又送回來 */
-    /* 突出部不撤兵:有進攻目標時,正在往目標進攻的方向(下一個要打的省份旁邊)只有完全被包圍才限制,「有危險」或只剩一條通道都照常集中兵力;包圍警告照樣提醒玩家 */const AX=A.obj!=null&&foc?foc:null;
+    /* 突出部不撤兵:有進攻目標時,正在往目標進攻的方向(下一個要打的省份旁邊)只有完全被包圍才限制,「有危險」或只剩一條通道都照常集中兵力;包圍警告照樣提醒玩家 */const AX=new Set([...(A.obj!=null&&foc?foc:[]),...(A._held?[A._held.p]:[])]);
     const cp=p=>{const n=fnb(p);return Math.max(0,Math.min(provCap(p)-oth[p],n===0?0:!(AX&&AX.has(p))&&(n===1||A._risk&&A._risk[p])?keepN(p):1e9))};for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
   let moved=0;const Fs=new Set(F);
   /* 撤出與突圍(和電腦相同的規則):瓶頸或有被包圍危險的省份,超過約一個戰場寬度的師撤出;完全被包圍的省份往己方主力方向突圍 */
   if(S.exp&&window.CAPT!=='nopull'){const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     const free=u=>idle(u)&&!u.man&&!u.gar;A._pullL=A._pullL||{};const say=(p,t)=>{if(tag!==S.player||S.day-(A._pullL[p]??-99)<10)return;A._pullL[p]=S.day;log(t,'warn')};
-    const AX2=A.obj!=null&&foc?foc:null;const pocket=F.filter(p=>fnb(p)===0),bad=F.filter(p=>{if(AX2&&AX2.has(p))return false;const n=fnb(p);return n===1||(n>=2&&A._risk&&A._risk[p])});
+    const AX2=new Set([...(A.obj!=null&&foc?foc:[]),...(A._held?[A._held.p]:[])]);const pocket=F.filter(p=>fnb(p)===0),bad=F.filter(p=>{if(AX2&&AX2.has(p))return false;const n=fnb(p);return n===1||(n>=2&&A._risk&&A._risk[p])});
     for(const p of bad){const all=(S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea);let out=all.length-keepN(p);if(out<=0)continue;
       const mine=all.filter(u=>u.army===A.id&&free(u)).sort((a,b)=>a.org*a.str-b.org*b.str);if(!mine.length)continue;
       const exits=NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(!exits.length)continue;
