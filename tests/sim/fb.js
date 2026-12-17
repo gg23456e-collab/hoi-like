@@ -25,13 +25,19 @@ const SC=[
   {n:'平原 20 步 + 10 裝甲 對 10 步(三個方向)+ 制空權',t:'plains',a:20,arm:10,d:10,dirs:3,air:1},
   {n:'山地 20 步 + 10 裝甲 對 10 步(三個方向)+ 制空權',t:'mountain',a:20,arm:10,d:10,dirs:3,air:1},
   {n:'平原 15 步 對 10 步,只打一波(退下不再上場)',t:'plains',a:15,d:10,once:1},
+  {n:'山地 15 山地師 對 10 步',t:'mountain',a:0,mtn:15,d:10},
+  {n:'山地 30 山地師 對 10 步(兩個方向)',t:'mountain',a:0,mtn:30,d:10,dirs:2},
+  {n:'山地 30 山地師 對 10 步(三個方向)',t:'mountain',a:0,mtn:30,d:10,dirs:3},
+  {n:'山地 30 山地師 對 10 步(兩個方向)+ 制空權',t:'mountain',a:0,mtn:30,d:10,dirs:2,air:1},
+  {n:'丘陵 + 2 級要塞 20 山地師 對 10 步',t:'hills',a:0,mtn:20,d:10,fort:2},
+  {n:'平原 15 山地師 對 10 步(兩個方向)',t:'plains',a:0,mtn:15,d:10,dirs:2},
 ];
 const SEEDS=[1,2,3,4,5];
 (async()=>{const{b,p}=await open(1);
 await p.evaluate(k=>{window.__DK=k==null?null:+k},DK);await p.evaluate(()=>{newGame('SWI',{exp:true});UI.started=true;computeSupply();rebuildIndex();computeAir();window.ask=function(t,ti,tx,o,d){try{(o[d||0]||o[0])[1]()}catch(e){}};
   // 找一個法國省份,至少有 2 個德國鄰省(兩個方向進攻用),而且有法國鄰省(守軍有地方撤)
   let E=-1,from=[];for(let i=0;i<NL&&E<0;i++){if(P[i].tag!=='FRA')continue;const g=NB[i].filter(q=>q<NL&&P[q].tag==='GER');const f=NB[i].filter(q=>q<NL&&P[q].tag==='FRA');if(g.length>=2&&f.length>=1){E=i;from=g}}
-  const M0=mods(N_('SWI'));const SW=N_('SWI');window.mods=()=>M0;window.UT=u=>tplStats(SW,u.type);window.genMult=()=>1;window.weather=()=>null;window.genMod=()=>1;
+  const M0=mods(N_('SWI'));const SW=N_('SWI');window.mods=()=>M0;SW.tpl=SW.tpl||defaultTpls();SW.tpl.p_mtn={n:'山地師',b:{mtn:5,art:1}};window.UT=u=>tplStats(SW,u.tp||u.type);window.genMult=()=>1;window.weather=()=>null;window.genMod=()=>1;
   const PT0=PT[E];const ob=window.barMult,ois=window.inSupply;
   declareWar('GER','FRA',{force:true});
   window.__fb=(sc,seed)=>{S.seed=seed;S.units=[];for(const k in S.at)S.at[k]=[];S.zair={};S.prov[E].fort=sc.fort||0;PT[E]=sc.t;
@@ -39,7 +45,7 @@ await p.evaluate(k=>{window.__DK=k==null?null:+k},DK);await p.evaluate(()=>{newG
     if(sc.air){const z=PAZ[E];S.zair[z]={F:{GER:600},C:{GER:150}}}
     const A=[],D=[];const dirs=Math.min(sc.dirs||1,from.length);
     const add=(tag,type,p,arr)=>{const u=addUnit(tag,type,p);(S.at[p]=S.at[p]||[]).push(u);arr.push(u);return u};
-    for(let i=0;i<sc.a;i++)add('GER','inf',from[i%dirs],A);for(let i=0;i<(sc.arm||0);i++)add('GER','arm',from[i%dirs],A);
+    for(let i=0;i<sc.a;i++)add('GER','inf',from[i%dirs],A);for(let i=0;i<(sc.arm||0);i++)add('GER','arm',from[i%dirs],A);for(let i=0;i<(sc.mtn||0);i++){const u=add('GER','inf',from[i%dirs],A);u.tp='p_mtn'}
     for(let i=0;i<sc.d;i++){const u=add('FRA','inf',E,D);u.entr=sc.entr==null?1:sc.entr}
     const s0=x=>x.reduce((s,u)=>s+u.str,0);const a0=s0(A),d0=s0(D);let day=0,won=false,r0=null;
     for(;day<90;day++){for(const u of A)if(!u.dead&&u.p!==E&&u.att==null&&(sc.once?!u._out:u.org>.55))u.att=E;/* 和集團軍進攻同一個門檻:組織度 55% 以上才再上場 */

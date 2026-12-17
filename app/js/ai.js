@@ -137,10 +137,17 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
   while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
-    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';const t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';const tp=tplStats(N,t);
+    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';const tp=tplStats(N,t);
     if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}
+// 新版規則:電腦的山地師。有「山地與寒地裝備」且在打仗時,看前線對面的敵方省份有多少比例是山地或丘陵,新訓練的步兵師按這個比例(最多 30%)改練山地師(和玩家同一個範本)。CAPT='nomtnai' 關閉
+function aiMtnShare(N){if(N._mtS&&S.day-N._mtS.d<30)return N._mtS.v;let n=0,m=0;const seen=new Set();
+  for(let p=0;p<NL;p++){if(S.prov[p].c!==N.tag)continue;for(const q of NB[p]){if(q>=NL||seen.has(q))continue;const c=S.prov[q].c;if(!c||!atWar(N.tag,c))continue;seen.add(q);n++;if(PT[q]==='mountain'||PT[q]==='hills')m++}}
+  const v=n?m/n:0;N._mtS={d:S.day,v};return v}
+function aiWantMtn(N,divs){if(!S.exp||window.CAPT==='nomtnai'||N.tag===S.player||!N.war.length||!has(N,'mtn1')||!batOf('mtn'))return false;
+  const sh=Math.min(.3,aiMtnShare(N));if(sh<.05)return false;N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_mtn)N.tpl.p_mtn={n:'山地師',b:{mtn:5,art:1}};
+  const cur=S.units.filter(u=>u.tag===N.tag&&u.tp==='p_mtn').length+N.train.filter(x=>x.t==='p_mtn').length;return cur<sh*divs}
 const AI_MOB_WAR=0;/* 電腦戰時也是一有動員懲罰就停止訓練(B 方案,24 局測試通過);這是電腦的判斷習慣,不是規則 */
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
 // 登陸目標的防守兵力:目標本身加上陸路 R 格內的敵軍(上岸後很快會趕來增援);所有國家同一規則
