@@ -483,16 +483,17 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
 function regionPocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=S.sup&&S.sup[tag];
   const ok=x=>x<NL&&friendly(tag,x)&&!hostileAt(tag,x);const caps=new Set();for(const X of Object.values(S.nations))if(X.alive&&(X.tag===tag||allied(tag,X.tag))&&X.capital!=null&&X.capital>=0)caps.add(X.capital);
   const mine={};for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.dead)mine[u.p]=(mine[u.p]||0)+1;const seen=new Set();const W=N._rpk=N._rpk||{};const live=new Set();
+  const RT=new Set();/* 已確認連得回首都的省份:前面的群組找到首都就提早停止搜尋,沒搜完的省份也記在這裡,後面的群組碰到就算連得回(原本會被擋住,誤報成口袋) */
   for(const k in mine){const p0=+k;if(seen.has(p0)||!ok(p0))continue;const g=[p0];seen.add(p0);let rooted=caps.has(p0);
-    for(let i=0;i<g.length&&!rooted;i++)for(const y of NB[g[i]])if(ok(y)&&!seen.has(y)){seen.add(y);g.push(y);if(caps.has(y)||g.length>60)rooted=true}
-    if(rooted)continue;let n=0,main=p0;for(const x of g){n+=mine[x]||0;if((mine[x]||0)>(mine[main]||0))main=x}if(n<4)continue;
+    for(let i=0;i<g.length&&!rooted;i++)for(const y of NB[g[i]])if(ok(y)){if(RT.has(y)){rooted=true;break}if(!seen.has(y)){seen.add(y);g.push(y);if(caps.has(y)||g.length>60)rooted=true}}
+    if(rooted){for(const x of g)RT.add(x);continue}let n=0,main=p0;for(const x of g){n+=mine[x]||0;if((mine[x]||0)>(mine[main]||0))main=x}if(n<4)continue;
     const gs=new Set(g),E=new Set();for(const x of g)for(const y of NB[x])if(y<NL&&!gs.has(y))for(const u of S.at[y]||[])if(!u.sea&&atWar(tag,u.tag))E.add(u);if(!E.size)continue;
     let ep=0,dp=0;for(const u of E)ep+=unitPow(u,u.p,true);for(const x of g)for(const u of S.at[x]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))dp+=unitPow(u,x,false);const r=ep/Math.max(1,dp);
     const ports=g.filter(x=>P[x].s.length);const cut=g.some(x=>mine[x]&&sup&&!(sup[x]>0));
     const lv=(cut||!ports.length)?3:(r>=1.5||(ports.length<=1&&r>=1))?2:(r>=1||ports.length<=1)?1:0;const key=Math.min(...g);live.add(key);
     const pv=W[key];if(!lv){delete W[key];continue}if(pv&&lv<pv.lv){W[key]={lv,d:S.day};continue}/* 情況好轉:記下較低等級,之後再惡化才會再警告 */if(pv&&lv===pv.lv&&(lv<2||S.day-pv.d<30))continue;/* 1 級只講一次;2 級以上 30 天後仍未解除再提醒 */W[key]={lv,d:S.day};
     const pn=ports.slice(0,3).map(pname).join('、');
-    const msg=`${['','注意','危險','緊急'][lv]}:${pname(main)}一帶的 ${n} 個${nm(tag)}師(共 ${g.length} 個省份)連不回本土或盟國的主要領土,補給全靠${ports.length?pn+(ports.length>3?' 等':'')+'的港口':'——已經沒有港口'}。周圍敵軍約為守軍的 ${r.toFixed(1)} 倍。`
+    const msg=`${['','注意','危險','緊急'][lv]}:${pname(main)}一帶的 ${n} 個${nm(tag)}師(共 ${g.length} 個省份)連不回本土或盟國的主要領土,${ports.length?`補給全靠${pn}${ports.length>3?' 等':''}的港口`:'這一帶沒有港口,無法從海上補給'}。周圍敵軍約為守軍的 ${r.toFixed(1)} 倍。`
       +(ports.length===1?`如果${pn}失守,這 ${n} 個師會全部斷補給,斷補給時再被擊退就會被殲滅。`:'')+(cut?'已經有部隊斷了補給。':'')
       +(ports.length?`要保住部隊:趁港口還在時從${pn}海運撤回,或增援、加強空軍與海軍支援。`:'只能嘗試突圍,或增援打通補給線。');
     if(lv>=2){logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,main)}else log(msg,'warn','mil')}

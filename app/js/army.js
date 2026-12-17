@@ -104,15 +104,15 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   // 測試版:每省不超過補給上限(扣掉其他集團軍與盟軍已在或正前往該省的師),多出來的分到其他省份
   if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;if(u.tag!==tag&&(u.str<.3||u.org<.2))continue;/* 盟軍殘兵(兵力 30% 或組織度 20% 以下)不算佔位,免得要塞被殘兵佔住、我軍不進去 */const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
     /* 和電腦相同的規則:只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度,完全被包圍的不再送兵 */
-    const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
+    const enN=p=>NB[p].some(q=>q<NL&&(atWar(tag,S.prov[q].c)||hostileAt(tag,q)))/* 旁邊有交戰中的敵方:只有一條通道但旁邊沒有敵人(和平時期、鄰國中立)不算瓶頸 */,fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     /* 有被包圍危險的省份(和警告同一個判斷)也只留約一個戰場寬度 */if(window.CAPT!=='nopull'){A._risk={};A._riskD=A._riskD||{};for(const p of F){const n=fnb(p);if(n>=2){const R=encRisk(tag,p);if(R&&R.risky)A._riskD[p]=S.day}if(A._riskD[p]!=null&&S.day-A._riskD[p]<20)A._risk[p]=1}for(const k in A._riskD)if(S.day-A._riskD[k]>=20)delete A._riskD[k]}/* 危險判斷會隨守軍多寡變動:標記後 20 天內維持,避免撤了又送回來 */
     /* 突出部不撤兵:有進攻目標時,正在往目標進攻的方向(下一個要打的省份旁邊)只有完全被包圍才限制,「有危險」或只剩一條通道都照常集中兵力;包圍警告照樣提醒玩家 */const AX=new Set([...(A.obj!=null&&foc?foc:[]),...(A._held?[A._held.p]:[])]);
-    const cp=p=>{const n=fnb(p);return Math.max(0,Math.min(provCap(p)-oth[p],n===0?0:!(AX&&AX.has(p))&&(n===1||A._risk&&A._risk[p])?keepN(p):1e9))};for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
+    const cp=p=>{const n=fnb(p);return Math.max(0,Math.min(provCap(p)-oth[p],n===0?0:!(AX&&AX.has(p))&&(n===1&&enN(p)||A._risk&&A._risk[p])?keepN(p):1e9))};for(let it=0;it<4;it++){let ex=0,tw=0;for(const p of F){const c=cp(p);if(want[p]>c){ex+=want[p]-c;want[p]=c}else tw+=thr[p]}if(ex<.5||tw<=0)break;for(const p of F)if(want[p]<cp(p))want[p]+=ex*thr[p]/tw}}
   let moved=0;const Fs=new Set(F);
   /* 撤出與突圍(和電腦相同的規則):瓶頸或有被包圍危險的省份,超過約一個戰場寬度的師撤出;完全被包圍的省份往己方主力方向突圍 */
-  if(S.exp&&window.CAPT!=='nopull'){const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
+  if(S.exp&&window.CAPT!=='nopull'){const enN=p=>NB[p].some(q=>q<NL&&(atWar(tag,S.prov[q].c)||hostileAt(tag,q)))/* 旁邊有交戰中的敵方:只有一條通道但旁邊沒有敵人(和平時期、鄰國中立)不算瓶頸 */,fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     const free=u=>idle(u)&&!u.man&&!u.gar;A._pullL=A._pullL||{};const say=(p,t)=>{if(tag!==S.player||S.day-(A._pullL[p]??-99)<10)return;A._pullL[p]=S.day;log(t,'warn')};
-    const AX2=new Set([...(A.obj!=null&&foc?foc:[]),...(A._held?[A._held.p]:[])]);const pocket=F.filter(p=>fnb(p)===0),bad=F.filter(p=>{if(AX2&&AX2.has(p))return false;const n=fnb(p);return n===1||(n>=2&&A._risk&&A._risk[p])});
+    const AX2=new Set([...(A.obj!=null&&foc?foc:[]),...(A._held?[A._held.p]:[])]);const pocket=F.filter(p=>fnb(p)===0),bad=F.filter(p=>{if(AX2&&AX2.has(p))return false;const n=fnb(p);return n===1&&enN(p)||(n>=2&&A._risk&&A._risk[p])});
     for(const p of bad){const all=(S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea);let out=all.length-keepN(p);if(out<=0)continue;
       const mine=all.filter(u=>u.army===A.id&&free(u)).sort((a,b)=>a.org*a.str-b.org*b.str);if(!mine.length)continue;
       const exits=NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(!exits.length)continue;
