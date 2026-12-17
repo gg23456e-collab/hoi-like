@@ -88,7 +88,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
       A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);failed(e,r);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);if(!F.length)return;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
-  {const ref=A.obj!=null?A.obj:A._held?A._held.p:null;/* 剛攻下的目標:20 天內兵力照樣集中在那一段前線,不馬上攤回整條前線 */if(ref!=null){F.sort((a,b)=>km(a,ref)-km(b,ref));/* 有進攻目標:兵力集中在目標方向的一段前線(離目標比最近的前線省份多 300 公里以內,至少 3 省),其他段落交給其他集團軍;原本取最近的 1/4 師數個省份,整條長前線時會散到近千公里外 */const k0=km(F[0],ref)+300;F=F.filter((p,i)=>i<3||km(p,ref)<=k0)}}
+  {const ref=A.obj!=null?A.obj:A._held?A._held.p:null;/* 剛攻下的目標:20 天內兵力照樣集中在那一段前線,不馬上攤回整條前線 */if(ref!=null){F.sort((a,b)=>km(a,ref)-km(b,ref));/* 有進攻目標:兵力集中在目標方向的一段前線(離目標比最近的前線省份多 300 公里以內,至少 3 省),其他段落交給其他集團軍;原本取最近的 1/4 師數個省份,整條長前線時會散到近千公里外 */const k0=km(F[0],ref)+(window.CAPT==='oldplan'?300:200);F=F.filter((p,i)=>i<3||km(p,ref)<=k0)}}
   const idle=u=>!u.path.length&&u.att==null;
   // 分配:按威脅分配到前線省份
   // 威脅取約一週的平均(指數平滑),避免敵軍短暫調動就讓部隊來回跑
@@ -101,6 +101,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   for(const k in sm)if(!F.includes(+k))delete sm[k];
   const have={};for(const p of F)have[p]=0;for(const u of us){const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in have)have[d]++}
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
+  /* 有進攻目標:要打的省份旁邊至少分到全軍 60%(原本只是威脅 ×3,前線一長,旁邊只剩 1/3 兵力,戰力比一直不夠、整個月都不進攻) */if(foc&&window.CAPT!=='oldplan'){let fs=0,os=0;for(const p of F)if(foc.has(p))fs+=want[p];else os+=want[p];const tg=us.length*.6;if(fs>0&&fs<tg&&os>0){const kf=tg/fs,ko=(us.length-tg)/os;for(const p of F)want[p]*=foc.has(p)?kf:ko}}
   // 測試版:每省不超過補給上限(扣掉其他集團軍與盟軍已在或正前往該省的師),多出來的分到其他省份
   if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;if(u.tag!==tag&&(u.str<.3||u.org<.2))continue;/* 盟軍殘兵(兵力 30% 或組織度 20% 以下)不算佔位,免得要塞被殘兵佔住、我軍不進去 */const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
     /* 和電腦相同的規則:只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度,完全被包圍的不再送兵 */
@@ -118,9 +119,9 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
       const exits=NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(!exits.length)continue;
       /* 撤往的省份要安全:友軍鄰省 2 個以上、敵方鄰省不到一半、最近 20 天沒被判定危險(否則兩個危險省份之間來回撤) */
       const eN=q=>NB[q].filter(x=>x<NL&&atWar(tag,S.prov[x].c)).length,safe=q=>{const l=NB[q].filter(x=>x<NL).length;return fnb(q)>=2&&eN(q)<l*.5&&!(A._riskD&&A._riskD[q]!=null)&&!(N._pk&&N._pk[q]!=null&&S.day-N._pk[q]<20)};
-      let dest=-1,bs=-1e9;for(const q of F){if(q===p||pocket.includes(q)||bad.includes(q)||want[q]-have[q]<1||!safe(q))continue;const sc=(want[q]-have[q])-km(p,q)/400;if(sc>bs){bs=sc;dest=q}}
+      const PD=window.CAPT==='oldplan'?1e9:300;/* 只撤到附近(300 公里內):原本會從利摩日撤到薩爾布呂肯、從克萊蒙費朗撤到米蘭,攻勢兵力被拉到大半個戰場外 */let dest=-1,bs=-1e9;for(const q of F){if(q===p||pocket.includes(q)||bad.includes(q)||want[q]-have[q]<1||!safe(q)||km(p,q)>PD)continue;const sc=(want[q]-have[q])-km(p,q)/400;if(sc>bs){bs=sc;dest=q}}
       if(dest<0){/* 前線沒有安全的空位:往後方走,到離敵軍至少 2 步、最近的友軍省份 */const dE=bfsHops(tag,(()=>{const a=[];for(let i=0;i<NL;i++)if(atWar(tag,S.prov[i].c))a.push(i);return a})(),()=>true);const dP=bfsHops(tag,[p],y=>friendly(tag,y)&&!hostileAt(tag,y));
-        const cp0=N.capital,kc=cp0!=null?km(p,cp0):1e9;let bd=1e9;for(let i=0;i<NL;i++){if(dP[i]<=0||dE[i]<2||!friendly(tag,i)||fnb(i)<2)continue;if(cp0!=null&&km(i,cp0)>kc+200)continue;/* 往首都(大後方)方向撤,不撤進半島、死巷 */const sc=dP[i]*3-Math.min(dE[i],4);if(sc<bd){bd=sc;dest=i}}}
+        const cp0=N.capital,kc=cp0!=null?km(p,cp0):1e9;let bd=1e9;for(let i=0;i<NL;i++){if(dP[i]<=0||dE[i]<2||!friendly(tag,i)||fnb(i)<2)continue;if(cp0!=null&&km(i,cp0)>kc+200)continue;if(km(p,i)>PD+100)continue;/* 往首都(大後方)方向撤,不撤進半島、死巷 */const sc=dP[i]*3-Math.min(dE[i],4);if(sc<bd){bd=sc;dest=i}}}
       if(dest<0)continue;
       let n=0;for(const u of mine){if(out<=0)break;const path=findPath(tag,u.p,dest,u.type,true);if(!path||!path.length)continue;u.path=path;u.rd=null;u.reT=S.day;have[p]--;if(dest in have)have[dest]++;out--;n++;moved++}
       if(n&&tag===S.player&&!(S.day-(A._pullL[p]??-99)<10)){A._pullL[p]=S.day;/* 同一天同一省各集團軍的撤出合併成一則(plansTick 最後一起寫) */const B=(window._pullBuf=window._pullBuf||{})[p]=window._pullBuf[p]||{n:0,left:0,ar:[],dest:new Set(),one:exits.length===1};B.n+=n;B.left=all.length-n;B.ar.push(`${A.n} ${n}`);B.dest.add(pname(dest))}}

@@ -467,7 +467,7 @@ function encRisk(tag,p){const sup=S.sup&&S.sup[tag];if(!sup)return null;const la
   const esc=land.filter(q=>friendly(tag,q)&&!hostileAt(tag,q)&&sup[q]>0);
   const E=[];for(const q of land)for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))E.push(u);if(!E.length)return null;
   const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const w=(WIDTH[PT[p]]||8)*13;
-  const r=widthPow(E,p,true,w*1.5)/Math.max(1,widthPow(D,p,false,w));
+  const r=widthPow(E,p,true,w*1.5)/Math.max(1,widthPow(D,p,false,typeof window!=='undefined'&&window.CAPT==='oldplan'?w:w*1.5));/* 雙方都算 1.5 倍寬度(預備隊輪替上場):原本守方只算 1 倍,一省 40 個師也會被判定危險 */
   return{risky:(en.length/land.length>=.6&&r>=1.2)||(esc.length<=1&&r>=1&&en.length>=2),land,en,esc,D,r}}
 function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=S.sup&&S.sup[tag];if(!sup)return;N._pk=N._pk||{};const cnt={};
   for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.dead)cnt[u.p]=(cnt[u.p]||0)+1;
