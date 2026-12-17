@@ -47,6 +47,8 @@ const FX={
 const O=(...a)=>Object.assign({},...a);
 const fy=y=>({cond:()=>dateOf(S.day).y>=y,ct:y+' 年起'});
 const fw=t=>({cond:()=>!!N_(t)&&N_(t).war.length>0,ct:'交戰中'});
+// 威脅鄰國(所有國家同一規則):陸地接壤、不在同一陣營、政體是法西斯或共產的大國。小國只對可能入侵的擴張型大國築城
+function threatTags(N){if(window.CAPT==='oldnfort')return neighborTags(N);return neighborTags(N).filter(t=>{const T=N_(t);return T&&T.alive&&T.major&&!allied(N.tag,t)&&N.over!==t&&(T.ideo==='fas'||T.ideo==='com')})}
 function neighborTags(N){const nb=new Set();S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag)for(const x of NB[i])if(x<NL&&S.prov[x].c!==N.tag)nb.add(S.prov[x].c)});return [...nb]}
 // [id, 名稱, 說明, 欄 x, 列 y, 前置[], 互斥[], 效果(N)]
 const FOCUS={
@@ -298,8 +300,8 @@ const FOCUS={
   ['n_war','戰爭準備','戰爭支持度 +10%,軍工廠 +1',1,3,['n_air'],[],N=>{FX.ws(N,.1);FX.build(N,'mil',1)}],
   ['n_unity','民族團結','穩定度 +10%',2,0,[],[],N=>FX.stab(N,.1),{days:35}],
   ['n_police','情報機構','特工 +1',2,1,['n_unity'],[],N=>FX.spy(N),{days:35}],
-  ['n_fort','邊境要塞','與鄰國接壤的省份排 1 級要塞工程(建造速度 +100%)',2,2,['n_police'],[],N=>FX.fort(N,neighborTags(N),1)],
-  ['n_neutral','武裝中立','邊境再排 1 級要塞工程(建造速度 +100%),穩定度 +10%,戰爭支持度 +5%',3,3,['n_fort'],['n_ax','n_al','n_com'],N=>{FX.fort(N,neighborTags(N),1);FX.stab(N,.1);FX.ws(N,.05)},{days:35}],
+  ['n_fort','邊境要塞','與威脅鄰國(接壤、不同陣營、法西斯或共產政體的大國)接壤的省份排 1 級要塞工程(建造速度 +100%);沒有威脅鄰國就不蓋',2,2,['n_police'],[],N=>{const T=threatTags(N);if(T.length)FX.fort(N,T,1);else if(N.tag===S.player)log('邊境要塞:目前沒有威脅鄰國,沒有排要塞工程。','')}],
+  ['n_neutral','武裝中立','穩定度 +10%,戰爭支持度 +5%',3,3,['n_fort'],['n_ax','n_al','n_com'],N=>{if(window.CAPT==='oldnfort')FX.fort(N,neighborTags(N),1);FX.stab(N,.1);FX.ws(N,.05)},{days:35}],
   ['n_neutral2','中立外交','政治點數 +100,穩定度 +5%',3,4,['n_neutral'],[],N=>{FX.pp(N,100);FX.stab(N,.05)},{days:35}],
   ['n_ax','靠攏軸心國','加入德國的陣營(會立刻加入它的戰爭)',4,3,['n_fort'],['n_neutral','n_al','n_com'],N=>{const f=alive('GER')&&N_('GER').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag))){joinFaction(N.tag,f);FX.joinWars(N)}else FX.pp(N,100)},{days:35,alt:1}],
   ['n_al','靠攏同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',5,3,['n_fort'],['n_neutral','n_ax','n_com'],N=>{FX.joinAllies(N);FX.joinWars(N)},{days:35,alt:1}],
