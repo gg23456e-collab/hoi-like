@@ -644,8 +644,9 @@ function paneRes(){const N=N_(S.player);const m=mods(N);
   let h=`<h2>研究</h2><div class="btns"><button class="pri" data-act="tree">開啟科技樹</button></div>`;
   for(let i=0;i<m.slots;i++){const r=N.res[i];if(r){const c=techCost(N,r.id);h+=`<div class="row"><span class="grow"><b>${TECH[r.id].n}</b><div class="small mut">剩約 ${Math.ceil((c-r.prog)/m.res)} 天</div></span>${bar(r.prog/c)}<button class="sm ghost" data-act="rdel" data-i="${i}" aria-label="取消">✕</button></div>`}else h+=`<div class="row"><span class="grow mut">空的研究槽</span></div>`}
   /* 剛排入的科技在原位保留 6 秒(標示已排入),列表不會立刻上移,連點同一個位置不會排到下一項 */const jr=UI.resJust||{};const just=id=>jr[id]&&Date.now()-jr[id]<6000&&N.res.some(r=>r.id===id);
-  const avAll=TECHS.filter(t=>techAvail(N,t.id)||just(t.id)).sort((a,b)=>a.y-b.y);const av=UI.resAll?avAll:avAll.slice(0,10);
-  h+=`<h2>可研究</h2><p class="small mut">共 ${avAll.length} 項${avAll.length>10?(UI.resAll?',全部顯示':`,依年份顯示最早的 10 項`):''}。完整的分支與前置關係請看<a href="#" data-act="tree">科技樹</a>。${avAll.length>10?` <button class="sm ghost" data-act="resall" style="${tw('只顯示 10 項','顯示全部')}">${UI.resAll?'只顯示 10 項':'顯示全部'}</button>`:''}</p>`+av.map(t=>`<div class="row"><span class="grow"><b>${t.n}</b> <span class="tag">${t.y}</span><div class="small mut">${t.d}</div></span><span class="small mut num">${techCost(N,t.id)} 天</span>${just(t.id)?'<button class="sm" disabled>已排入</button>':`<button class="sm" data-act="research" data-k="${t.id}" ${N.res.length>=m.slots?'style="opacity:.5" title="研究槽已滿,請先取消一項研究"':''}>研究</button>`}</div>`).join('');
+  const avAny=TECHS.filter(t=>techAvail(N,t.id)||just(t.id)).sort((a,b)=>a.y-b.y);/* 分類篩選:選了分類就顯示這一類的全部 */const cat=UI.resCat&&avAny.some(t=>t.l===UI.resCat)?UI.resCat:null;const avAll=cat?avAny.filter(t=>t.l===cat):avAny;const av=UI.resAll||cat?avAll:avAll.slice(0,10);
+  h+=`<div class="btns" style="flex-wrap:wrap"><button class="sm${cat?' ghost':' pri'}" data-act="rescat" data-k="">全部 ${avAny.length}</button>${TECH_LINES.map(([k,n])=>{const c=avAny.filter(t=>t.l===k).length;return c?`<button class="sm${cat===k?' pri':' ghost'}" data-act="rescat" data-k="${k}">${n} ${c}</button>`:''}).join('')}</div>`;
+  h+=`<h2>可研究</h2><p class="small mut">${cat?`「${(TECH_LINES.find(x=>x[0]===cat)||[,''])[1]}」`:''}共 ${avAll.length} 項${!cat&&avAll.length>10?(UI.resAll?',全部顯示':`,依年份顯示最早的 10 項;可以用上面的分類篩選`):''}。完整的分支與前置關係請看<a href="#" data-act="tree">科技樹</a>。${!cat&&avAll.length>10?` <button class="sm ghost" data-act="resall" style="${tw('只顯示 10 項','顯示全部')}">${UI.resAll?'只顯示 10 項':'顯示全部'}</button>`:''}</p>`+av.map(t=>`<div class="row"><span class="grow"><b>${t.n}</b> <span class="tag">${t.y}</span><div class="small mut">${t.d}</div></span><span class="small mut num">${techCost(N,t.id)} 天</span>${just(t.id)?'<button class="sm" disabled>已排入</button>':`<button class="sm" data-act="research" data-k="${t.id}" ${N.res.length>=m.slots?'style="opacity:.5" title="研究槽已滿,請先取消一項研究"':''}>研究</button>`}</div>`).join('');
   return h}
 // 動員率說明(陸軍頁、生產頁共用)
 function mobHtml(N,next){if(!S.exp||typeof mobInfo!=='function')return '';const m=mobInfo(N),P=x=>Math.round(x*100)+'%';
@@ -1093,7 +1094,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'dec':{const r=execDecision(N,k,b.dataset.t||null);if(r!==true)toast(r,'warn');break}
     case'rep':{const s=N.ships[i];if(s)s.rep=b.checked;break}
     case'crep':{const c=N.cons[i];if(c)c.rep=b.checked;break}/* 勾選框:點擊當下記錄(之後面板會重繪) */
-    case'addship':N.ships.push({t:k,prog:0,d:Math.min(10,Math.max(1,N.cDock)),rep:false});break;
+    case'addship':N.ships.push({t:k,prog:0,d:Math.min(10,Math.max(1,N.cDock)),rep:k==='ss'||k==='dd'/* 潛艇、驅逐艦通常大量建造:預設重複;主力艦預設只造一艘 */});if(k==='ss'||k==='dd')toast(`${SHIPS[k].n}預設「重複」生產,完工後會自動再排一艘;不需要時取消勾選即可。`);break;
     case'build':playerBuild(k);break;
     case'autocons':N.autoCons=!N.autoCons;if(N.autoCons){const n=fillCons(N);if(n)toast(`已排入 ${n} 項軍工廠。`,'good')}break;
     case'fillcons':{/* 一鍵填滿:閒置的民用工廠每 10 座排一項軍工廠,地點自動選 */const n=fillCons(N);
@@ -1102,6 +1103,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'cup':if(i>0){const t=N.cons[i];N.cons[i]=N.cons[i-1];N.cons[i-1]=t}break;
     case'cdn':if(i<N.cons.length-1){const t=N.cons[i];N.cons[i]=N.cons[i+1];N.cons[i+1]=t}break;
     case'tree':showTree();break;
+    case'rescat':UI.resCat=k||null;renderPane(true);break;
     case'resall':UI.resAll=!UI.resAll;renderPane(true);break;
     case'research':{const w=resWhy(N,k);if(w){toast(w,'warn');break}startRes(N,k);(UI.resJust=UI.resJust||{})[k]=Date.now()}break;
     case'rdel':cancelRes(N,i);break;
