@@ -9,7 +9,7 @@ Object.assign(SPIRITS,{
   ita_guerrilla:{n:'衣索比亞抵抗運動',d:'衣索比亞的抵抗運動牽制了大量部隊。',m:{mpm:-.1,stab:-.03}},
   ita_nonbel:{n:'非交戰國',d:'暫不參戰,利用中立地位整備經濟與軍隊。',m:{consumer:-.05,cons:.1},
     end:N=>N.war.some(t=>N_(t)&&N_(t).major),endTxt:'與任何大國開戰'},
-  ita_parallel:{n:'平行戰爭',d:'在地中海與非洲發動獨立於德國的戰爭。',m:{allAtk:.1}},
+  ita_parallel:{n:'平行戰爭',d:'由義大利自己主導、不聽命於盟國的戰爭。',m:{allAtk:.1}},
   ita_army_first:{n:'陸軍優先',d:'資源優先投入陸軍與山地部隊。',m:{res_inf:.1,infAD:.05}},
   ita_navy_first:{n:'海軍優先',d:'皇家海軍是地中海霸權的支柱。',m:{res_nav:.1,shipOut:.1}},
   ita_air_first:{n:'空軍優先',d:'以強大的空軍展示國力。',m:{res_air:.15,air:.05}},
@@ -39,7 +39,8 @@ const itaProvs=(N,f)=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S
 const itaEastAfrica=N=>itaProvs(N,i=>P[i].lat<16&&P[i].lon>32);
 const itaSouth=N=>itaProvs(N,i=>itaHome(i)&&P[i].lat<41.5);
 const I_ETH_DONE={f:N=>!(alive('ETH')&&atWar(N.tag,'ETH')),t:'衣索比亞戰爭已經結束'};
-const I_AT_WAR_WEST=CND.any(CND.atWarWith('ENG'),CND.atWarWith('FRA'));
+// 和任何大國交戰中(不寫死英法:站在英法這邊、和德國開戰的義大利也適用)
+const I_AT_WAR_WEST={f:N=>N.war.some(t=>N_(t)&&N_(t).major),t:'與大國交戰中'};
 const I_NONBEL={f:N=>['ENG','FRA'].some(t=>alive(t)&&atWar('GER',t))&&!N.war.some(t=>N_(t)&&N_(t).major),t:'德國與英法交戰中,義大利還沒和任何大國交戰'};
 const I_ALB={f:N=>{for(let i=0;i<NL;i++)if(P[i].tag==='ALB'&&S.prov[i].o===N.tag)return true;return false},t:'擁有阿爾巴尼亞'};
 const I_AUS={f:()=>!alive('AUS'),t:'德國已併入奧地利'};
@@ -66,7 +67,7 @@ FOCUS2.ITA=()=>[
       ['fn','東非 民用工廠 +1',N=>fraBuildIn(N,itaEastAfrica(N),'civ',1)]]},
   {id:'ita_nonbel',n:'非交戰國',branch:'pol',tier:'s',x:0,y:2,req:['ita_corp'],avail:I_NONBEL,ai:15,d:'暫不參戰,利用中立地位整備。',fx:[['spirit','ita_nonbel']]},
   {id:'ita_badoglio',n:'巴多格里奧改革',branch:'pol',tier:'m',x:1,y:2,req:['ita_corp'],avail:CND.warMajor(180),ai:22,d:'在戰爭的教訓下改革軍隊。',fx:[ILH('ita_unready',-.5),['stab',-.05]]},
-  {id:'ita_parallel',n:'平行戰爭',branch:'pol',tier:'m',x:0,y:3,avail:I_AT_WAR_WEST,ai:18,d:'在地中海與非洲發動獨立於德國的戰爭。',fx:[['ws',.1],['spirit','ita_parallel',60]]},
+  {id:'ita_parallel',n:'平行戰爭',branch:'pol',tier:'m',x:0,y:3,avail:I_AT_WAR_WEST,ai:18,d:'由義大利自己主導、不聽命於盟國的戰爭(歷史上指 1940 年義大利在地中海與非洲獨立於德國作戰)。',fx:[['ws',.1],['spirit','ita_parallel',60]]},
   {id:'ita_total',n:'全國總動員',branch:'pol',tier:'l',x:0,y:4,req:['ita_parallel'],ai:21,d:'動員全國投入戰爭。',fx:[['build','mil',2],['ws',.1],['spirit','ita_totalx']]},
   // 工業
   {id:'ita_autarky',n:'自給自足',branch:'ind',tier:'m',x:3.5,y:0,ai:1,d:'在制裁下推動經濟自給。',fx:[['build','civ',2],['tech','synth'],ILH('ita_respoor',-.5)]},
@@ -181,7 +182,7 @@ function ilAfter(N){if(N._ilAsk)return;N._ilAsk=1;
 function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨索里尼被罷黜,巴多格里奧政府向英國、美國提出停戰。','big');
   lateArmistice(N,{to:['ENG','USA'],title:'義大利的停戰提議',why:'義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),雙方停止作戰。之後義大利自己選擇中立或加入同盟國。',inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 {const base=FOCUS2.ITA;FOCUS2.ITA=()=>base().concat(lateTree({y0:6,
-  entry:{id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('ENG',180),L_WAR('FRA',180),L_YEAR(1942)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any({f:N=>warDaysWithMajor(N)>=180,t:'與大國交戰滿 180 天',v:N=>`${warDaysWithMajor(N)} 天`},L_YEAR(1942)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'il_convoy',n:'利比亞船團護航',branch:'mil',line:'navy',tier:'m',d:'加強往利比亞的運輸船團護航。',fx:[['spirit','il_convoy']]},
     {id:'il_comando',n:'最高統帥部',branch:'mil',tier:'m',d:'成立最高統帥部統一指揮三軍。',fx:[['spirit','il_comando']]},

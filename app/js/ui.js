@@ -1500,7 +1500,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   const LL=L.filter(f=>focusOpt(f).late),LE=L.filter(f=>!focusOpt(f).late);
   const ent=LL.find(f=>!focusOpt(f).route),entDone=!!ent&&F.done.includes(ent[0]);
   if(!LL.length)UI.ftab=null;else if(UI.ftab==null||UI.ftabTag!==S.player||!UI.evOpen){/* 每次重新打開國策樹(不是切換分頁):停在有國策可以選的那一頁;進行中的國策在哪一頁就停哪一頁 */
-    const av=X=>X.some(f=>focusAvail(N,f));UI.ftab=F.cur?(LL.some(f=>f[0]===F.cur)?'late':'early'):(entDone&&av(LL))||!av(LE)&&entDone?'late':av(LE)?'early':entDone?'late':'early';UI.ftabTag=S.player}
+    const av=X=>X.some(f=>focusAvail(N,f));UI.ftab=F.cur?(LL.some(f=>f[0]===F.cur)?'late':'early'):(entDone&&av(LL))||!av(LE)&&(entDone||av(LL))?'late':av(LE)?'early':entDone?'late':'early';UI.ftabTag=S.player}
   const isL=UI.ftab==='late',Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
   const x0=Math.floor(Math.min(...Lv.map(f=>f[3]))),y0=Math.min(...Lv.map(f=>f[4]));
   let tabs='';if(LL.length){const heads=[...new Set(LL.map(f=>focusOpt(f).route).filter(r=>r&&r!=='共通'))].map(r=>LL.find(f=>focusOpt(f).route===r));
