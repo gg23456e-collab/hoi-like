@@ -54,7 +54,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
   for(const[tag,d]of Object.entries(NATION_DEF)){
     if(!owned[tag])continue;
-    const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],
+    const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:(typeof window!=='undefined'&&window.CAPT==='oldmpm'&&MPM_OLD[tag])||d[8],slots:d[14],
       stock:{inf:d[9]>10?400:120,art:30,tank:d[10]?80:0,ftr:d[11],bmb:d[12],cas:AIR0[tag]?AIR0[tag][0]:0,nav:AIR0[tag]?AIR0[tag][1]:0,trp:0,mot:0,mtank:0,htank:0},airAuto:true,wing:{},
       lines:[],ships:[],cons:[],train:[],res:[],done:[],war:[],guar:[],just:null,justDone:null,ai:tag!==player,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0}};
     let cap=MAP.caps[tag];if(cap==null||P[cap].tag!==tag)cap=owned[tag].sort((a,b)=>PV[b]-PV[a])[0];N.capital=cap;N.over=OVERLORD[tag]||null;
@@ -110,7 +110,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
   log(`你開始以${nm(player)}進行遊戲。`,'big');
 }
 function makeNation(tag){if(S.nations[tag]){S.nations[tag].alive=true;return S.nations[tag]}const d=NATION_DEF[tag];
-  const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0,mtank:0,htank:0},airAuto:true,wing:{},
+  const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:(typeof window!=='undefined'&&window.CAPT==='oldmpm'&&MPM_OLD[tag])||d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0,mtank:0,htank:0},airAuto:true,wing:{},
     lines:[],ships:[],cons:[],train:[],res:[],done:[...startTechSet()._all],war:[],guar:[],just:null,justDone:null,ai:true,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0},fac:null,over:null,capital:0,cMil:0};
   S.nations[tag]=N;return N}
 function addUnit(tag,type,p,str=1,org=1,tp){const u={id:S.nid++,tag,type,tp:tp||type,p,str,org,path:[],prog:0,att:null,entr:0,sea:null};S.units.push(u);return u}
