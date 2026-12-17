@@ -1592,7 +1592,8 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
   const caps=S.caps||[];
   h+=`<h2 style="font-size:16px;margin-top:14px">投降紀錄(${caps.length})</h2>`+(caps.length?caps.map(c=>`<div class="small">${dstr(c.d)} · ${flagHTML(c.t,'s')} ${c.t==='SPA'&&c.main==='NSP'?'西班牙共和政府向佛朗哥的國民軍投降':esc(nm(c.t))+'向'+esc(nm(c.main))+'投降'}</div>`).join(''):'<p class="small mut">目前還沒有國家投降。</p>');
   const big=S.log.filter(l=>(l.kind==='big'||l.kind==='lead')&&!/投降了!/.test(l.msg)).slice(0,25);
-  h+=`<h2 style="font-size:16px;margin-top:14px">大事記</h2>`+big.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${esc(l.msg)}</div>`).join('');
+  {const C=S.chron||[];const ic={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜'};h+=`<h2 style="font-size:16px;margin-top:14px">${esc(nm(S.player))}編年史(${C.length})</h2>`+(C.length?`<div style="max-height:320px;overflow:auto">${C.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${ic[l.k]||'·'} ${esc(l.msg)}</div>`).join('')}</div>`:'<p class="small mut">還沒有記錄。宣戰、城市得失、援助、和會、重要國策等會自動記在這裡。</p>')}
+  h+=`<h2 style="font-size:16px;margin-top:14px">世界大事記</h2>`+big.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${esc(l.msg)}</div>`).join('');
   h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   const hit=$('rephit');if(hit){const sv=$('repsvg'),tip=$('reptip'),xl=$('repx');
     hit.onmousemove=e=>{const r=sv.getBoundingClientRect(),sx=1080/r.width,px=(e.clientX-r.left)*sx;let best=H[0],bd=1e9;
