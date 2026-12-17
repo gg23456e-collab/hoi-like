@@ -112,7 +112,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
 function makeNation(tag){if(S.nations[tag]){S.nations[tag].alive=true;return S.nations[tag]}const d=NATION_DEF[tag];
   const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0},airAuto:true,wing:{},
     lines:[],ships:[],cons:[],train:[],res:[],done:[...startTechSet()._all],war:[],guar:[],just:null,justDone:null,ai:true,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0},fac:null,over:null,capital:0,cMil:0};
-  S.nations[tag]=N;return N}
+  S.nations[tag]=N;if(S.exp&&typeof qualSpiritInit==='function')qualSpiritInit(N);/* 復國、獨立的國家也有「訓練與後勤不足」 */return N}
 function addUnit(tag,type,p,str=1,org=1,tp){const u={id:S.nid++,tag,type,tp:tp||type,p,str,org,path:[],prog:0,att:null,entr:0,sea:null};S.units.push(u);return u}
 function addFleet(tag,z,ships,mis){const f={id:S.nid++,tag,z,ships:{...ships},dmg:{dd:0,cl:0,bb:0,cv:0,ss:0},path:[],prog:0,mis:mis||'patrol'};S.fleets.push(f);return f}
 
@@ -397,8 +397,8 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(!S.exp&&attack&&S.blitz&&S.blitz[u.tag]>S.day)v*=u.type==='arm'?1.5:1.3;
   if(!S.exp&&S.surprise&&S.surprise[u.tag]>S.day)v*=.75;
   if(!S.exp&&u.tag==='SOV'&&S.day<PURGE_END)v*=N.unpurge?(attack?.85:.93):(attack?.7:.85);
-  // 實驗模式:大國的素質差異改由國家精神表現(qual)
-  return v*(S.exp&&N.major?1:(QUAL[u.tag]||1))*(1+(m.qual||0))}
+  // 新規則:素質差異全部改由國家精神表現(qual),素質表只用在舊規則
+  return v*(S.exp?1:(QUAL[u.tag]||1))*(1+(m.qual||0))}
 function isWinter(p,tag){const m=dateOf(S.day).m;if(!(m===12||m<=2)||P[p].lat<=48||P[p].lon<=23)return false;if(!S.exp){if(tag==='FIN')return false;if(tag==='SOV')return S.prov[p].o==='FIN'}return true}
 function inSupply(u){const s=S.sup&&S.sup[u.tag];return !s||s[u.p]>0}
 

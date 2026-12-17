@@ -30,7 +30,7 @@ const SPIRITS={
   winter_exp:{n:'寒地作戰經驗',d:'熟悉嚴寒氣候下的作戰與後勤。',m:{winter:.5}},
   fra_weary:{n:'戰間期的厭戰',d:'一戰的創傷讓民眾和軍隊都不願再戰。',m:{ws:-.1,qual:-.08},
     end:N=>N.war.length>0&&N.vpLost>0,endTxt:'本土遭到入侵'},
-  chi_heavy:{n:'落後的重工業',d:'缺乏鋼鐵與機械工業,重裝備仰賴進口。',m:{milOut:-.15,heavyCost:.3,res_ind:-.15,qual:-.15}},
+  chi_heavy:{n:'落後的重工業',d:'缺乏鋼鐵與機械工業,重裝備仰賴進口;兵工廠產量不足,部隊的訓練與後勤也跟不上。',m:{milOut:-.15,heavyCost:.3,res_ind:-.15,qual:-.25}},
   chi_faction:{n:'派系林立的軍隊',d:'中央軍與各地方軍系各自為政,協同作戰困難。',m:{orgMax:-.15,org:-.15,flank:-.5}},
   usa_iso:{n:'孤立主義',d:'民意強烈反對捲入歐亞的戰爭。',m:{ws:-.1,noDeclare:1},
     end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'遭到大國攻擊或與大國交戰'},
@@ -74,7 +74,12 @@ function bumpSpirit(N,id,amt,days){if(!SPIRITS[id])return;N.spirits=N.spirits||[
 function spiritDay(N){if(!N.spirits||!N.spirits.length)return;for(const s of N.spirits.slice()){const D=SPIRITS[s.id];
   if(s.tmp){s.tmp=s.tmp.filter(b=>S.day-b.t0<b.d);N._m=null;if(!s.tmp.length){delete s.tmp;if(s.lv===0){removeSpirit(N,s.id,'整合完成');continue}}}
   if(s.until&&S.day>=s.until){removeSpirit(N,s.id,'期限已到');if(D&&D.then)addSpirit(N,D.then[0],D.then[1])}/* then:[精神, 天數] 期滿後接著出現的精神(例如梅福券到期) */else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt);else if(D&&D.sync)D.sync(N,s)/* sync:每天依其他狀態調整等級 */}}
-function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.cap0=N.capital;N._lw0=0;for(const id of START_SPIRITS[N.tag]||[])N.spirits.push({id,until:0,lv:1});N._m=null}}
+function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.cap0=N.capital;N._lw0=0;for(const id of START_SPIRITS[N.tag]||[])N.spirits.push({id,until:0,lv:1});qualSpiritInit(N);N._m=null}S.qualSp=1}
+// 訓練與後勤不足:原本藏在 data.js QUAL 表裡的部隊素質,新規則改成看得見的開局精神(大國用各自的精神;中國併進「落後的重工業」)
+for(const t in QUAL)if(QUAL[t]<1&&t!=='CHI')SPIRITS['tq_'+t]={n:'訓練與後勤不足',d:'軍官與士官的訓練不足,後勤與通訊體系薄弱,部隊的實戰能力較低。',m:{qual:+(QUAL[t]-1).toFixed(2)}};
+function qualSpiritInit(N){const id='tq_'+N.tag;if(N.major||!SPIRITS[id])return;N.spirits=N.spirits||[];if(!hasSpirit(N,id))N.spirits.push({id,until:0,lv:1});N._m=null}
+// 讀舊存檔(這條規則之前的新規則存檔):補上開局精神,只做一次
+function qualSpiritMigrate(){if(!S.exp||S.qualSp)return;for(const N of Object.values(S.nations))qualSpiritInit(N);S.qualSp=1}
 // 與大國交戰的天數(取最長的一場)
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}
 // 效果說明文字
