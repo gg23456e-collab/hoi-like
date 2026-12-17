@@ -154,7 +154,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e)&&canStrike(tag,u.p,e))));/* 還在路上、走到旁邊省份的師不算:它們這一波不會一起進攻,算進去會高估(例如預估 1.05、開打 0.63) */
     // 和實際戰鬥同一套寬度:從幾個方向進攻決定可上場的師數(1 個方向 1 倍、2 個方向 1.5 倍、3 個以上 2 倍);正在走進目標省份的敵軍也算進守方
     const inc=[];for(const q of NB[e])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===e)inc.push(d);
-    const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)};
+    const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)*depthEst(all,wA,e)/* 縱深壓力 */};
     /* 旁邊省份沒在進攻、組織度 30% 以上的敵軍也算進守方(只補到戰場寬度):它們一兩天內就能增援,不算會高估(例如預估 0.92、隔天增援到 13 師後只剩 0.37)。和自動收復同一套算法 */const nr=[];for(const q of NB[e]){if(q>=NL)continue;for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&!inc.includes(d)&&d.att==null&&d.org>.3)nr.push(d)}const DD=D.concat(inc,nr);
     const ds=withDefOrg(DD,etaTo(us2,e),()=>widthPow(DD,e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
     if(lend.length&&DD.length&&!(ap>dz*.9)){const ap2=odds(us2.concat(lend));if(ap2>dz*.9){ap=ap2;bor=lend.length;us2.push(...lend)}}
