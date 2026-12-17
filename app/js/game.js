@@ -653,7 +653,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
   const f=[];const q=S.prov[p];const T=TERRAIN[PT[p]];
   if(T.def!==1)f.push(`地形 ${T.n}:守方 ×${T.def}`);
   if(q.fort)f.push(`要塞 ${q.fort} 級:守方 +${Math.round(q.fort*22)}%,守軍組織度損失 −${Math.round(q.fort*FORT_ORG*100)}%`);
-  const en=avg(D,u=>u.entr);if(en>.05)f.push(`塹壕:守方 +${Math.round(en*25)}%`);
+  const en=avg(D,u=>u.entr);if(en>.05)f.push(`塹壕:守方 +${Math.round(en*25)}%${b.bomb?`(攻方砲兵轟擊中,守軍工事每天 −${Math.round(b.bomb*100)}%)`:''}`);else if(b.bomb)f.push('守軍工事已被砲兵摧毀');
   if(b.dirs>1)f.push(`${b.dirs} 個方向夾擊:攻方寬度 ${b.wA}(守方 ${b.wD})`);
   if(b.nAall>b.nA)f.push(`攻方 ${b.nAall-b.nA} 師超出戰場寬度,沒有投入`);
   const za=Math.round((b.zA-1)*100),zd=Math.round((b.zD-1)*100);if(za||zd)f.push(`空軍:攻方 ${za>=0?'+':''}${za}%,守方 ${zd>=0?'+':''}${zd}%`);if(b.coA>=.001)f.push(`攻方近接支援:守軍組織度每天 −${(b.coA*100).toFixed(1)}%`);if(b.coD>=.001)f.push(`守方近接支援:攻方組織度每天 −${(b.coD*100).toFixed(1)}%`);
@@ -694,6 +694,7 @@ function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
   return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 // 要塞實驗用(預設 0 = 不影響):FORT_ORG 每級減少守軍組織度損失的比例;FORT_W 每級減少攻方戰場寬度的比例
+var BOMB_K=.03,BOMB_MAX=.06;function bombOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbomb')}/* 砲兵轟擊:每師 1 個砲兵營,守軍塹壕每天 −3%;上限每天 −6% */
 var FORT_ORG=.1,FORT_W=0;/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
@@ -708,10 +709,11 @@ function battles(){S.battles=[];
     const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13);armMass(pa);const pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
     const apA=pa.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pa.length),apD=pd.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pd.length);
     A=pa.map(x=>x[0]);const Dall=D;D=pd.map(x=>x[0]);
+    /* 砲兵持續轟擊:投入戰鬥的攻方師平均每師幾個砲兵營,每天削掉守軍的塹壕(省內所有守軍) */let bomb=0;if(bombOn()){let an=0;for(const a of A)an+=UT(a).art||0;bomb=Math.min(BOMB_MAX,BOMB_K*an/Math.max(1,A.length))}
     let ap=0,dp=0;for(const x of pa)ap+=x[1];for(const x of pd)dp+=x[1];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
-    btTrack({E,r,at,dt,dirs,wA,wD,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
+    btTrack({E,r,at,dt,dirs,wA,wD,bomb,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
     const s0=new Map();for(const x of pa)s0.set(x[0],x[0].str);for(const x of pd)s0.set(x[0],x[0].str);
     for(const d of D){const k=(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/(UT(d).arml||6))));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
     for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/(UT(a).arml||6))));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1)*(S.exp?Math.max(.2,1+(mods(N_(a.tag)).atkOrgLoss||0)):1)/* 縱深梯次進攻 */);a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
@@ -719,7 +721,7 @@ function battles(){S.battles=[];
     ctbBattle(E,pa,pd,s0);/* 戰爭貢獻 */
     // 預備隊也承受部分壓力(避免無限堆疊)
     if(Dall.length>D.length){const k=.5*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
-    S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz),coA,coD});genXP(A);genXP(D);
+    S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz),coA,coD,bomb});if(bomb)for(const d of Dall)d.entr=Math.max(0,d.entr-bomb);genXP(A);genXP(D);
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;
     for(const d of Dall)if(d.org<=.03){const s=d.str;retreat(d,A[0].tag);ctbHit(pa,d,d.dead?s:s-d.str,E)}

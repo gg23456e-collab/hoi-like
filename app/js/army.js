@@ -3,7 +3,7 @@
 // 營:atk 攻擊、def 防禦、w 戰鬥寬度、mp 人力(千)、eq 裝備、ap 穿甲、sup 為支援連
 const BAT={
   inf:{n:'步兵營',atk:1.4,def:3.4,w:2,mp:1.8,eq:{inf:19},ap:0,ge:'inf'},
-  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1',ge:'art'},
+  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1',ge:'art',d:'新版規則:持續轟擊,戰鬥中每天削掉守軍塹壕(全師平均每 1 個砲兵營每天 −3%,最多 −6%)'},
   arm:{n:'戰車營',atk:7.4,def:2.4,w:2,mp:2,eq:{inf:4,tank:15},ap:4,tech:'arm1',armor:1,ge:'tank',
     xp:{n:'輕坦營',atk:7.4,def:2.4,arml:5,spd:36,d:'便宜、速度快;裝甲薄,敵方穿甲 5 以上就打得穿'}},
   marm:{n:'中坦營',atk:11,def:3.6,w:2,mp:2,eq:{inf:4,mtank:15},ap:5,tech:'arm2',armor:1,ge:'mtank',arml:6,spd:34,exp:1,d:'主力突破,攻守與速度均衡;敵方穿甲 6 以上打得穿'},
@@ -30,7 +30,7 @@ function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,m
   if(b.eng){def*=1.08}if(b.rec){atk*=1+.05*(N&&has(N,'armcar')?2:1)}
   const af=line?armor/line:0,mf=line?motor/line:0;const aspd=spw?Math.round(sps/spw):34;
   return{n:T.n,atk:+atk.toFixed(1),def:+def.toFixed(1),w:Math.max(1,w),mp:+mp.toFixed(1),eq,ap,hard:+(af*.75).toFixed(2),cat:af>=.4?'arm':'inf',spd:af>=1/3?aspd:mf>=.75?30:22,days:Math.round(25+3*line+4*armor),line,af,
-    gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6,eng:b.eng?1:0}}
+    gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6,eng:b.eng?1:0,art:b.art||0}}
 // 效能:範本的編成(T.b)不會原地修改(編輯與 AI 都換成新物件),先用物件本身比對,避免每次都轉成字串
 function tplStats(N,id){const T=tplOf(N,id);const a=(has(N,'at2')?1:0)+(has(N,'at3')?2:0)+(has(N,'iat')?4:0)+(has(N,'mech2')?8:0),c=has(N,'armcar');if(T._s&&T._bRef===T.b&&T._a===a&&T._c===c)return T._s;
   const v=JSON.stringify(T.b)+a+(c?1:0)+(S&&S.exp?'x':'');if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
