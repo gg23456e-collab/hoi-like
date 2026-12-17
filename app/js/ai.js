@@ -53,6 +53,17 @@ function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&
     if(!ok)continue;/* 救不回來:不派 */
     for(const u of go){u.path=[b.E];u._rf=S.day+AI_RF_LOCK;u._rfP=b.E;left--}B0[b.E+':'+b.at]=-S.day;
     if(typeof window!=='undefined'&&window._RFLOG)window._RFLOG.push([S.day,b.E,go.length,+b.r.toFixed(2)])}}
+// 沿海守備(新版,所有國家相同;島國照舊):交戰中的敵國有水面艦隊、3000 公里內控制沿海省份時,本土勝利點 3 以上、不在前線的沿海城市都派守軍,
+// 每城 1 個師(勝利點 10 以上 2 個),依勝利點排序,總數最多全軍 5%(和縱深守軍的 10% 分開算)。取代原本「大國只守前 3 大沿海城市」。
+// 史實參照:中國在福建、廣東留有地方部隊;日軍 1938 年大亞灣登陸面對第四戰區。window.CAPT='oldcoast' 回到舊版
+function coastOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcoast')}
+function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};let budget=Math.round(nU*.05);if(budget<=0)return l;
+  const th=[];for(const t of N.war){const T=N_(t);if(!T||!T.alive||!S.fleets.some(f=>f.tag===t&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0))continue;
+    for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
+  if(!th.length)return l;
+  const cs=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=3&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
+  for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
+  return l}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag){u.hg=null;u.og=null}
@@ -69,14 +80,15 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
     for(let i=0;i<NL;i++){if(!own(i)||PV[i]<3)continue;
       if(held.has(i))cand.add(i);// 已經有守軍的城市(包括剛變成前線的)
       else if(!hostileAdj(tag,i)&&dF&&dF[i]>=1&&dF[i]<=5)cand.add(i)}
-    if(N.major)for(let i=0;i<NL;i++)if(own(i)&&P[i].s.length&&!hostileAdj(tag,i)&&PV[i]>=3)cand.add(i);
+    const COAST=coastOn();if(N.major&&!COAST)for(let i=0;i<NL;i++)if(own(i)&&P[i].s.length&&!hostileAdj(tag,i)&&PV[i]>=3)cand.add(i);
     if(own(N.capital)){const k=Math.max(1,Math.min(2,budget));want.push([N.capital,k]);budget=Math.max(0,budget-k);cand.delete(N.capital)}
     // 只剩 3 省以下:每省至少 1 個師(不讓 AI 把家整個搬空)
     {const mine=[];for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&i!==N.capital)mine.push(i);if(mine.length+(own(N.capital)?1:0)<=3&&us.length>mine.length+1)for(const i of mine){want.push([i,1]);cand.delete(i)}}
     // 沿海前 3 大(大國)只取前 3 個;其他照勝利點排序,預算不夠時取勝利點高的
     let list=[...cand].sort((a,b)=>PV[b]-PV[a]);
-    if(N.major){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
+    if(N.major&&!COAST){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
     list=list.slice(0,Math.max(0,budget));
+    if(COAST){const cw0=coastWant(N,us.length);const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
     if(list.length){const tv=list.reduce((a,i)=>a+PV[i],0);let left=budget-list.length;const n={};for(const i of list)n[i]=1;
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
