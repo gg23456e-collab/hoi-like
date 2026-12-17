@@ -3,7 +3,7 @@
 // 營:atk 攻擊、def 防禦、w 戰鬥寬度、mp 人力(千)、eq 裝備、ap 穿甲、sup 為支援連
 const BAT={
   inf:{n:'步兵營',atk:1.4,def:3.4,w:2,mp:1.8,eq:{inf:19},ap:0,ge:'inf'},
-  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1',ge:'art',d:'新版規則:持續轟擊,戰鬥中每天削掉守軍塹壕(全師平均每 1 個砲兵營每天 −3%,最多 −6%)'},
+  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1',ge:'art',d:'新版規則:持續轟擊,戰鬥中每天削掉守軍塹壕(全師平均每 1 個砲兵營每天 −2%,最多 −6%)'},
   arm:{n:'戰車營',atk:7.4,def:2.4,w:2,mp:2,eq:{inf:4,tank:15},ap:4,tech:'arm1',armor:1,ge:'tank',
     xp:{n:'輕坦營',atk:7.4,def:2.4,arml:5,spd:36,d:'便宜、速度快;裝甲薄,敵方穿甲 5 以上就打得穿'}},
   marm:{n:'中坦營',atk:11,def:3.6,w:2,mp:2,eq:{inf:4,mtank:15},ap:5,tech:'arm2',armor:1,ge:'mtank',arml:6,spd:34,exp:1,d:'主力突破,攻守與速度均衡;敵方穿甲 6 以上打得穿'},
