@@ -653,8 +653,8 @@ function paneRes(){const N=N_(S.player);const m=mods(N);
   return h}
 // 動員率說明(陸軍頁、生產頁共用)
 function mobHtml(N,next){if(!S.exp||typeof mobInfo!=='function')return '';const m=mobInfo(N),P=x=>Math.round(x*100)+'%';
-  let h=`<div class="small" style="margin:4px 0 6px">動員率 <b style="color:${m.pen>0?'#e8a07a':'inherit'}">${P(m.r)}</b> / 門檻 ${P(m.thr)}${m.pen>0?`:<span style="color:#e8a07a">軍工產出與建造速度 −${P(Math.min(1,m.pen))}</span>(工人被徵去當兵)`:',沒有影響工業'}
-  <div class="mut">現役兵力 ${Math.round(m.sol)}k(含訓練中)÷ 可動員人口 ${Math.round(m.pop)}k(每月徵兵量 × ${MOB_POP})。門檻 = 20% + 戰爭支持 × 20%;超過門檻每 10 個百分點,產出 −5%。`;
+  let h=`<div class="small" style="margin:4px 0 6px">動員率 <b style="color:${m.pen>0?'#e8a07a':'inherit'}">${P(m.r)}</b> / 門檻 ${P(m.thr)}${m.pen>0?`:<span style="color:#e8a07a">超過門檻 ${((m.r-m.thr)*100).toFixed(0)} 點,軍工產出與建造速度 −${P(Math.min(1,m.pen))}${mobOld()?'':`,穩定度目標 −${((m.r-m.thr)*100).toFixed(0)}%,人力月增長 −${Math.min(100,Math.round((m.r-m.thr)*400))}%`}</span>(工人被徵去當兵)`:',沒有影響工業'}
+  <div class="mut">現役兵力 ${Math.round(m.sol)}k(含訓練中)÷ 可動員人口 ${Math.round(m.pop)}k(每月徵兵量 × ${MOB_POP})。門檻 = 20% + 戰爭支持 × 20%。`+(mobOld()?'超過門檻每 10 個百分點,產出 −5%。':`超過門檻越多,代價增加得越快(所有國家相同):<table class="small" style="margin:3px 0;border-collapse:collapse">${[[0,'—'],[2],[5],[8],[10],[15],[20]].map(([x])=>{const cur=Math.round((m.r-m.thr)*100);const pen=Math.min(80,Math.round(x+.2*x*x));return `<tr${x&&Math.abs(cur-x)<=1&&cur>0?' style="color:#e8a07a"':''}><td style="padding:0 8px 0 0">超過 ${x} 點</td><td style="padding:0 8px">師數約 ×${((m.thr+x/100)/m.thr).toFixed(2)}</td><td style="padding:0 8px">產出 −${pen}%</td><td style="padding:0 8px">穩定度目標 −${x}%</td><td>人力增長 −${Math.min(100,x*4)}%</td></tr>`}).join('')}</table>超過 10 點以後,產出跟不上新增的師,補不到裝備,整體戰力反而下降。電腦平時停在門檻;本土危急或首都受威脅時,會超量到產出約 −20% 為止。降回門檻以下,代價就消失。`);
   if(next){const t=tplStats(N,'inf');const o=x=>P(Math.max(0,1-Math.min(1,x.pen)));
     const room=t.mp>0?Math.max(0,Math.floor((m.thr*m.pop-m.sol)/t.mp)):0;
     const eqN=Math.min(...Object.entries(t.eq||{}).map(([k,v])=>v>0?Math.floor((N.stock[k]||0)/v):1e9));

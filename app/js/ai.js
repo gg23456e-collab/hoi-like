@@ -140,6 +140,8 @@ const AI_REFILL_STR=.85;
 function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0;const need={};
   for(const u of S.units){if(u.tag!==N.tag||u.sea)continue;n++;sum+=u.str;if(u.str<1){const tp=UT(u),f=1-u.str;for(const k in tp.eq)if(!OPT_EQ[k])need[k]=(need[k]||0)+tp.eq[k]*f}}
   if(!n||sum/n>=AI_REFILL_STR)return false;for(const k in need)if((N.stock[k]||0)<need[k])return true;return false}
+// 首都受威脅:首都或相鄰省份有交戰國的師
+function capThreat(N){const c=N.capital;if(c==null||c<0)return false;return [c,...NB[c]].some(p=>p<NL&&(S.at[p]||[]).some(u=>!u.sea&&atWar(N.tag,u.tag)))}
 function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   /* 新版規則:電腦的擴軍判斷看動員率(和玩家同一條規則):平時不超過門檻,戰時練完後工業懲罰不超過 10% 才繼續練;不再有固定的同時訓練數與師數上限
@@ -151,7 +153,7 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
     const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
     const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
     if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
-    if(mob&&mobInfo(N,tp.mp).pen>(war?AI_MOB_WAR:0))break;
+    if(mob&&mobInfo(N,tp.mp).pen>(war&&!mobOld()&&(homeDanger(N)||capThreat(N))?AI_MOB_CRISIS:war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}
 // 新版規則:電腦的山地師。有「山地與寒地裝備」且在打仗時,看前線對面的敵方省份有多少比例是山地或丘陵,新訓練的步兵師按這個比例(最多 30%)改練山地師(和玩家同一個範本)。CAPT='nomtnai' 關閉
 function aiMtnShare(N){if(N._mtS&&S.day-N._mtS.d<30)return N._mtS.v;let n=0,m=0;const seen=new Set();
@@ -167,6 +169,7 @@ function aiEngShare(N){if(N._enS&&S.day-N._enS.d<30)return N._enS.v;let n=0,m=0;
 function aiWantEng(N,divs){if(!engFortOn()||window.CAPT==='noengai'||N.tag===S.player||!N.war.length)return false;
   const sh=Math.min(.3,aiEngShare(N));if(sh<.05)return false;N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_eng)N.tpl.p_eng={n:'步兵師(工兵)',b:Object.assign({},tplOf(N,'inf').b,{eng:1})};
   const cur=S.units.filter(u=>u.tag===N.tag&&u.tp==='p_eng').length+N.train.filter(x=>x.t==='p_eng').length;return cur<sh*divs}
+const AI_MOB_CRISIS=.2;/* 本土危急或首都受威脅:電腦也會超量動員,但只到產出 −20%(約超過門檻 8 點);玩家用同一套代價 */
 const AI_MOB_WAR=0;/* 電腦戰時也是一有動員懲罰就停止訓練(B 方案,24 局測試通過);這是電腦的判斷習慣,不是規則 */
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
 // 登陸目標的防守兵力:目標本身加上陸路 R 格內的敵軍(上岸後很快會趕來增援);所有國家同一規則

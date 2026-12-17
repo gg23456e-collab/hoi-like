@@ -1110,15 +1110,18 @@ function mpTarget(N){if(typeof window!=='undefined'&&window.CAPT==='oldmp')retur
   return (C[tag]?N.mpm*own:N.mpm)+add}/* 沒有本土資料的國家(維琪等)照原數字 */
 function mpTick(N){const t=mpTarget(N);N.mpE=N.mpE==null?t:N.mpE+(t-N.mpE)/3}
 const mpNow=N=>N.mpE==null?N.mpm:N.mpE;
-const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N));
+const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N)*Math.max(0,1-.04*mobOver(N)));/* 超量動員:勞動力被抽走,每超過門檻 1 點人力增長 −4% */
 // ---------- 動員率:徵兵把工人從工廠抽走(所有國家同一條規則,新版規則) ----------
 // 動員率 = 陸軍現役兵力(編制人數 × 目前兵力比例,訓練中的師也算) ÷ 可動員人口(每月徵兵量 × 100,國策的徵兵加成也算)
-// 門檻 = 20% + 戰爭支持 × 20%;超過門檻每 10 個百分點,軍工產出與建造速度 −5%,沒有下限(最低到產出歸零)
+// 門檻 = 20% + 戰爭支持 × 20%;超過門檻的代價見 mobPen
 const MOB_POP=100,MOB_T0=.2,MOB_TW=.2,MOB_SLOPE=.5;
 function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
 function mobPop(N){return mpNow(N)*(1+(mods(N).mpm||0))*MOB_POP}
 function mobThr(N){return MOB_T0+MOB_TW*Math.max(0,Math.min(1,N.ws||0))}
-function mobPen(r,thr){return Math.max(0,(r-thr)*MOB_SLOPE)}
+// 超量動員的代價(所有國家相同):超過門檻 x 個百分點,軍工產出與建造速度 −(x + 0.2x²)%,最多 −80%;穩定度目標 −x%;人力月增長 −4x%
+function mobOld(){return typeof window!=='undefined'&&window.CAPT==='oldmob'}
+function mobPen(r,thr){if(mobOld())return Math.max(0,(r-thr)*MOB_SLOPE);const x=Math.max(0,(r-thr)*100);return Math.min(.8,(x+.2*x*x)/100)}
+function mobOver(N){if(!S.exp||mobOld())return 0;const m=mobInfo(N);return Math.max(0,(m.r-m.thr)*100)}
 function mobInfo(N,extra){const pop=mobPop(N),sol=mobSoldiers(N)+(extra||0),r=pop>0?sol/pop:0,thr=mobThr(N),pen=mobPen(r,thr);return{sol,pop,r,thr,pen,mult:Math.max(0,1-pen)}}
 function mobMult(N){if(!S.exp||(typeof window!=='undefined'&&(window.CAPT==='nomob'||window.CAPT==='oldtrain')))return 1;if(N._mobD===S.day)return N._mobM;N._mobD=S.day;return N._mobM=mobInfo(N).mult}
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
