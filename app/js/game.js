@@ -378,6 +378,7 @@ let _BAR=null;function barrierAt(a,b){if(!_BAR){_BAR=new Map();const id=n=>{for(
     for(const d of (typeof BARRIER_DEF!=='undefined'?BARRIER_DEF:[])){const x=id(d.a),y=id(d.b);if(x<0||y<0||!NB[x].includes(y)){if(typeof console!=='undefined')console.warn('天險資料找不到相鄰省份',d.a,d.b);continue}_BAR.set(x*4096+y,d);_BAR.set(y*4096+x,d)}}
   return _BAR.get(a*4096+b)||null}
 function barMult(from,E){if(!S.exp||from===E||(typeof window!=='undefined'&&window.CAPT==='nobar'))return 1;const d=barrierAt(from,E);return d?d.m:1}
+const MTN_T={mountain:1.1,hills:1.05};/* 山地步兵營眼中的地形防禦倍率 */
 function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org)*(t.gw?genMult(u,t,attack):1);/* 裝備代數 */
   if(u.type==='inf')v*=m.infAD*(attack&&m.infAtk?1+m.infAtk:1);else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
   v*=attack?m.allAtk*barMult(u.p,E):m.allDef;/* 天險 */if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk;/* 火力計畫 */
@@ -387,6 +388,7 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
   if(attack&&S.exp){if(m.atkGerCore&&P[E].tag==='GER')v*=1+m.atkGerCore;/* 萊茵攻勢 */if(m.atkChina&&CHINA_AIR.has(P[E].tag))v*=1+m.atkChina;/* 一號作戰 */
     if(m.atkWinter||m.atkSummer){const mo=dateOf(S.day).m;if(m.atkWinter&&(mo===12||mo<=2))v*=1+m.atkWinter;if(m.atkSummer&&mo>=6&&mo<=8)v*=1+m.atkSummer}}/* 守望萊茵、巴格拉季昂 */
+  /* 山地步兵營:在山地、丘陵進攻時抵銷大部分守方地形加成(按山地營占戰鬥營的比例) */if(attack&&S.exp&&t.mtnF&&MTN_T[PT[E]])v*=1+t.mtnF*(TERRAIN[PT[E]].def/MTN_T[PT[E]]-1);
   if((PT[E]==='mountain'||PT[E]==='hills')&&has(N,'mtn1'))v*=1.15;if(attack&&m.mtnAtk&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.mtnAtk;/* 國策「山地專家」 */
   if(attack&&isWinter(E,u.tag)&&!genIgnoresWinter(u))v*=S.exp?1-.4*(1-Math.min(1,m.winter||0)):.6;
   if(attack)v*=wxAtk(E);if(u.type==='arm')v*=fuelMult(N);
