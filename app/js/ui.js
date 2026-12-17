@@ -385,13 +385,13 @@ function askPick(msg,opts){return new Promise(res=>{const prev=UI.evOpen;UI.evOp
   bg.innerHTML=`<div role="dialog" aria-modal="true" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.5)"><p style="margin:0 0 14px;line-height:1.6;white-space:pre-line">${esc(msg)}</p><div class="btns" style="justify-content:flex-end">${opts.map((o,i)=>`<button data-pk="${i}">${esc(o)}</button>`).join('')}<button class="ghost" data-pk="-1">取消</button></div></div>`;
   const kd=e=>{if(e.key==='Escape'){e.preventDefault();done(-1)}};const done=v=>{UI.evOpen=prev;bg.remove();removeEventListener('keydown',kd,true);res(v)};
   bg.onclick=e=>{const b=e.target.closest('[data-pk]');if(b)done(+b.dataset.pk);else if(e.target===bg)done(-1)};addEventListener('keydown',kd,true);document.body.appendChild(bg)})}
-function askYes(msg,yes='確定',no='取消'){if(window.__autoYes)return Promise.resolve(true);return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
+function askYes(msg,yes='確定',no='取消',html){if(window.__autoYes)return Promise.resolve(true);return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
   const bg=document.createElement('div');bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center';
-  bg.innerHTML=`<div role="dialog" aria-modal="true" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;max-width:420px;box-shadow:0 8px 30px rgba(0,0,0,.5)"><p style="margin:0 0 14px;line-height:1.6;white-space:pre-line">${esc(msg)}</p><div class="btns" style="justify-content:flex-end"><button class="ghost" data-yn="0">${esc(no)}</button><button class="pri" data-yn="1">${esc(yes)}</button></div></div>`;
+  bg.innerHTML=`<div role="dialog" aria-modal="true" style="background:#1e231b;border:1px solid #5a6450;border-radius:8px;padding:16px 18px;max-width:${html?'min(900px,94vw)':'420px'};max-height:90vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.5)"><p style="margin:0 0 14px;line-height:1.6;white-space:pre-line">${esc(msg)}</p>${html||''}<div class="btns" style="justify-content:flex-end">${no?`<button class="ghost" data-yn="0">${esc(no)}</button>`:''}${yes?`<button class="pri" data-yn="1">${esc(yes)}</button>`:''}</div></div>`;
   const done=v=>{UI.evOpen=prev;bg.remove();removeEventListener('keydown',kd,true);res(v)};
   const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();done(false)}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done(true)}else if(e.key===' ')e.stopPropagation()};
   bg.onclick=e=>{const b=e.target.closest('[data-yn]');if(b)done(b.dataset.yn==='1');else if(e.target===bg)done(false)};
-  addEventListener('keydown',kd,true);document.body.appendChild(bg);bg.querySelector('[data-yn="1"]').focus()})}
+  addEventListener('keydown',kd,true);document.body.appendChild(bg);bg.querySelector('[data-yn]:last-child').focus()})}
 window.askYes=askYes;
 // 和會進行中:時間暫停,速度鍵與快捷鍵停用
 function spdLock(){const on=!!(S&&S.conf&&S.conf.wait);for(const b of $('spd').children){b.disabled=on;b.title=on?'和平會議進行中,時間暫停':''}}
@@ -1332,9 +1332,18 @@ function focusPermLock(N,L){const F=N.focus||{done:[]};const taken=new Set(F.don
     let r=f[6].some(x=>taken.has(x))||L.some(g=>taken.has(g[0])&&g[6].includes(id));
     if(!r)r=f[5].some(q=>Array.isArray(q)?q.length&&q.every(x=>pl(x)):pl(q));return memo[id]=r};
   const out=new Set();for(const f of L)if(pl(f[0]))out.add(f[0]);return out}
+function focusBlocked(N,L,E){const F=N.focus||{done:[]};const done=new Set(F.done);if(F.cur)done.add(F.cur);const bl=new Set(E);for(const g of L)if(!done.has(g[0])&&g[6].some(x=>done.has(x)))bl.add(g[0]);
+  for(let ch=true;ch;){ch=false;for(const g of L){if(done.has(g[0])||bl.has(g[0]))continue;if(g[5].some(r=>Array.isArray(r)?r.every(x=>bl.has(x)):bl.has(r))){bl.add(g[0]);ch=true}}}return bl}
+// 路線:只能經由 id 到達的後續國策(id 本身不算)
+function focusRoute(N,L,id){const b0=focusBlocked(N,L,[]),b1=focusBlocked(N,L,[id]);return L.filter(g=>g[0]!==id&&b1.has(g[0])&&!b0.has(g[0]))}
+// 路線比較:互斥的每個選項各列一欄,寫出選項本身和只能經由它到達的後續國策
+function focusRouteHTML(N,L,f){const F=N.focus||{done:[]};const opts=[f[0],...f[6]].filter(x=>!F.done.includes(x)&&F.cur!==x).map(x=>L.find(g=>g[0]===x)).filter(Boolean);
+  const cut=t=>{t=String(t||'');return t.length>70?t.slice(0,68)+'…':t};
+  const col=g=>{const r=focusRoute(N,L,g[0]),days=[g,...r].reduce((a,x)=>a+focusDays(x,N),0);const me=g[0]===f[0];
+    return `<div style="flex:1 1 0;min-width:200px;border:1px solid ${me?'#a7d38c':'#5a6450'};border-radius:6px;padding:8px 10px;background:${me?'#232b1e':'#1a1e17'}"><div style="font-weight:700;margin-bottom:2px">${me?'▶ ':''}${esc(g[1])}</div><div class="small mut" style="margin-bottom:6px">${esc(g[2])}</div><div class="small" style="color:#d9b36c;margin-bottom:4px">${r.length?`之後只有這條路才有的國策:${r.length} 項(連同本項共約 ${days} 天)`:'沒有專屬的後續國策'}</div>${r.map(x=>`<div class="small" style="margin:3px 0" title="${esc(x[2])}">· <b>${esc(x[1])}</b><span class="mut"> ${esc(cut(x[2]))}</span></div>`).join('')}${(()=>{const nd=typeof FOCUS2NEED!=='undefined'&&FOCUS2NEED[S.player];if(!nd)return'';const s2=new Set();for(const x of[g,...r])for(const y of nd[x[0]]||[])s2.add(y);return s2.size?`<div class="small" style="color:#9fc3e0;margin-top:6px">中後期的「${esc([...s2].join('」「'))}」需要這條路線上的國策</div>`:''})()}</div>`};
+  return `<div style="display:flex;gap:10px;flex-wrap:wrap;margin:0 0 14px">${opts.map(col).join('')}</div>`}
 function focusLockOut(N,L,f){const F=N.focus||{done:[]};const done=new Set(F.done);if(F.cur)done.add(F.cur);
-  const blocked=E=>{const bl=new Set(E);for(const g of L)if(!done.has(g[0])&&g[6].some(x=>done.has(x)))bl.add(g[0]);
-    for(let ch=true;ch;){ch=false;for(const g of L){if(done.has(g[0])||bl.has(g[0]))continue;if(g[5].some(r=>Array.isArray(r)?r.every(x=>bl.has(x)):bl.has(r))){bl.add(g[0]);ch=true}}}return bl};
+  const blocked=E=>focusBlocked(N,L,E);
   const E=new Set(f[6].filter(x=>!done.has(x)));for(const g of L)if(g[6].includes(f[0])&&!done.has(g[0]))E.add(g[0]);E.delete(f[0]);
   if(!E.size)return[];const before=blocked([]),after=blocked([...E]);
   return L.filter(g=>g[0]!==f[0]&&after.has(g[0])&&!before.has(g[0]))}
@@ -1538,7 +1547,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;
   const PLK=focusPermLock(N,L);
   for(const f of Lv){const st=F.done.includes(f[0])?'done':F.cur===f[0]?'doing':focusAvail(N,f)&&!F.cur?'':'lock';
-    const o=focusOpt(f),fd=focusDays(f,N);const lost=st==='done'||st==='doing'?[]:focusLockOut(N,L,f);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}${lost.length?`(選了這項,連同後續共 ${lost.length} 項國策將無法選擇)`:''}</span>`:'';
+    const o=focusOpt(f),fd=focusDays(f,N);const lost=st==='done'||st==='doing'?[]:focusLockOut(N,L,f);const ex=f[6].length?`<br><span style="color:#e8a07a">互斥:${f[6].map(x=>(focusById(S.player,x)||[0,x])[1]).join('、')}${lost.length?`(選了這項,連同後續共 ${lost.length} 項國策將無法選擇)`:''}</span>${st!=='done'&&st!=='doing'&&!PLK.has(f[0])&&f[6].some(x=>!F.done.includes(x)&&F.cur!==x)?`<br><span class="small" data-fprev="${f[0]}" style="color:#9fc3e0;text-decoration:underline;cursor:pointer">比較路線 ▸</span>`:''}`:'';
     const pre=f[5].some(Array.isArray)?`<br><span class="mut">前置:${f[5].map(r=>Array.isArray(r)?r.map(x=>(focusById(S.player,x)||[0,x])[1]).join(' 或 '):(focusById(S.player,r)||[0,r])[1]).join('、')}</span>`:'';
     const cnd=(o.ct?`<br><span style="color:${o.cond&&!o.cond()?'#e8a07a':'#a7d38c'}">條件:${esc(o.ct)}</span>`:'')+(o.bt?`<br><span style="color:#9fc3e0">已達成即略過:${esc(o.bt)}(${o.bypass()?'已達成':'目前還沒達成'})</span>`:'');
     // 前置國策本身的條件(還沒完成的前置,往上找到最多 3 層):避免只看到「前置:X」卻不知道 X 要等交戰
@@ -1558,7 +1567,10 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   treeHover(m,'f',id=>{const f=focusById(S.player,id);return f?f[5].flat():[]});
   m.onclick=e=>{if(e.target.closest('[data-close]')){closeTree(m);return}
     const tb=e.target.closest('[data-ftab]');if(tb){if(tb.dataset.ftab!==UI.ftab){UI.ftab=tb.dataset.ftab;showFocus()}return}
-    if(treeDragged())return;const b=e.target.closest('[data-f]');if(!b)return;
+    if(treeDragged())return;
+    const pv=e.target.closest('[data-fprev]');if(pv){const L0=focusList(S.player),pf=focusById(S.player,pv.dataset.fprev);if(!pf)return;const can=!F.cur&&focusAvail(N,pf);
+      askYes(`「${pf[1]}」和${pf[6].map(x=>'「'+((focusById(S.player,x)||[0,x])[1])+'」').join('、')}互斥,只能選一項。下面是每個選項之後的國策:`,can?'開始「'+pf[1]+'」':'',can?'先不要':'關閉',focusRouteHTML(N,L0,pf)).then(ok=>{if(ok&&can&&startFocus(N,pf[0])){toast('開始推行國策:'+pf[1],'good');showFocus();renderPane(true)}});return}
+    const b=e.target.closest('[data-f]');if(!b)return;
     if(F.cur===b.dataset.f){const cf=focusById(S.player,F.cur);askYes(`取消國策「${cf[1]}」?目前的進度會保留,之後再選會接著做。`).then(ok=>{if(ok){cancelFocus(N);toast('已取消國策:'+cf[1],'');showFocus();renderPane(true)}});return}
     if(F.cur){toast('一次只能推行一項國策。若要換一項,先再點一次進行中的國策取消。','warn');return}
     const ff=focusById(S.player,b.dataset.f);
@@ -1566,7 +1578,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
     if(ff&&!F.done.includes(ff[0])&&!focusAvail(N,ff)){const o2=focusOpt(ff);const mx=ff[6].filter(x=>F.done.includes(x)).map(x=>(focusById(S.player,x)||[0,x])[1]);
       const need=focusMissing(N,ff);toast(`「${ff[1]}」還不能開始:`+(mx.length?`已選了互斥的「${mx.join('、')}」`:need?`需要先完成「${need}」`:o2.cond&&!o2.cond()?`條件未達成${o2.ct?'('+o2.ct+')':''}`:'條件未達成'),'warn');return}
     const go=()=>{if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus();renderPane(true)/* 暫停中也立刻更新頂部待辦與總覽 */}};const lost=ff&&focusAvail(N,ff)?focusLockOut(N,focusList(S.player),ff):[];
-    if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,以下 ${lost.length} 項國策將無法再選:\n${lost.map(x=>x[1]).join('、')}\n確定要開始嗎?`).then(ok=>{if(ok)go()});else go()}}
+    if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,其他選項連同後續共 ${lost.length} 項國策將無法再選。確定要開始嗎?`,'開始','取消',focusRouteHTML(N,focusList(S.player),ff)).then(ok=>{if(ok)go()});else go()}}
 
 // ---------- 戰爭報告 ----------
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
