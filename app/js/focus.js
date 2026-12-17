@@ -337,7 +337,7 @@ function aiPri(f){const o=focusOpt(f);return o.ai!=null?o.ai:f[4]}
 function aiFocusPri(N,f,lw){let p=aiPri(f);if(!S.exp||!T_ON('afoc'))return p;const o=focusOpt(f);
   if(o.line&&N.mainForce&&o.line!==N.mainForce||o.theater&&N.theaterPri&&o.theater!==N.theaterPri)p+=10;/* 非主力方向:天數 ×1.5 */
   if(o.line==='navy'&&N.cDock<8)p+=10;if(o.line==='army'&&lw)p-=8;return p}
-function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const lw=S.exp&&landWar(N);const f=focusList(N.tag).filter(x=>!focusOpt(x).alt&&focusAvail(N,x)).sort((a,b)=>aiFocusPri(N,a,lw)-aiFocusPri(N,b,lw))[0];if(f)startFocus(N,f[0])}
+function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const lw=S.exp&&landWar(N);/* 測試用:window.ALTF=國家代號 時,該國電腦會走非歷史國策(而且優先),用來測非歷史路線的強度 */const alt=window.ALTF===N.tag;const ap=x=>aiFocusPri(N,x,lw)-(alt&&focusOpt(x).alt?50:0);const f=focusList(N.tag).filter(x=>(alt||!focusOpt(x).alt)&&focusAvail(N,x)).sort((a,b)=>ap(a)-ap(b))[0];if(f)startFocus(N,f[0])}
 // ---------- 西班牙內戰 ----------
 function nationalistSide(i){const q=P[i];if(q.lat<36.1||q.lon<-9.5||q.lat<30)return true;// 摩洛哥、加那利等
   if(q.lon>.3)return false;// 加泰隆尼亞

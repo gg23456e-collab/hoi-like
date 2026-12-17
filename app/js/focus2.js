@@ -43,10 +43,12 @@ function fxRun(N,fx){for(const[k,...a]of fx){const E=EFX[k];if(!E)continue;try{E
 // 編譯:新格式 → 舊格式 [id, 名稱, 說明, 欄, 列, 前置, 互斥, 效果, 選項]
 // 新格式欄位:id n d(敘述) x y branch tier req(全部) reqAny(其一) excl avail(可開始的條件) bypass(條件達成即跳過) fx hist(false=非歷史,AI 不選) ai(AI 優先順序,小的先)
 const FOCUS2C={};
+// 國策樹依路線換內容時(例如義大利斯特雷沙路線),回傳目前路線的代號;代號不同就重新編譯
+const FOCUS2SIG={};
 // 前期國策 → 需要它的中後期國策名稱(卡片上提醒,避免到了中後期才發現前期錯過了)
 const FOCUS2NEED={};
 function condFids(c,o){if(!c)return o;if(c.fid)o.push(c.fid);if(c.cs)for(const x of c.cs)condFids(x,o);return o}
-function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
+function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCUS2C[tag]&&FOCUS2C[tag].sig===sig)return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
   const NB2=FOCUS2NEED[tag]={};
   const L=src().map(f=>{if(f.late&&f.avail)for(const id of condFids(f.avail,[]))(NB2[id]=NB2[id]||[]).push(f.n);const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
     const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null};
@@ -54,7 +56,7 @@ function compileFocus2(tag){if(FOCUS2C[tag])return FOCUS2C[tag];const src=FOCUS2
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(f.hist===false)o.alt=1;
     return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
-  return FOCUS2C[tag]=L}
+  L.sig=sig;return FOCUS2C[tag]=L}
 function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])}
 // 每 7 天檢查:條件已達成的國策直接完成(不給效果,因為目的已經達到),進行中的也一樣
 function focusBypass(N){const L=focusList(N.tag);const F=N.focus;if(!F)return;

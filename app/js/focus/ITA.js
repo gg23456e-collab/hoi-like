@@ -4,6 +4,9 @@
 Object.assign(SPIRITS,{
   ita_sanction:{n:'國際聯盟制裁',d:'入侵衣索比亞招來國際聯盟的經濟制裁。攻下衣索比亞首都阿迪斯阿貝巴就能結束戰爭:衣索比亞靠皇帝的威望維繫,首都失守時皇帝流亡、政府瓦解。',m:{impCost:.1,consumer:.05},
     end:N=>{if(alive('ETH')&&atWar('ITA','ETH'))return false;N._ethEnd=N._ethEnd==null?S.day:N._ethEnd;return S.day-N._ethEnd>=90},endTxt:'衣索比亞戰爭結束 90 天後'},
+  ita_alpwall:{n:'阿爾卑斯壁壘',d:'北方邊境的山地要塞群。',m:{fortDef:.2}},
+  ita_gamelin:{n:'法義參謀協定',d:'與法軍事先協調作戰計畫,和盟軍並肩作戰時更有效。',m:{gAlly:.1},end:N=>atWar(N.tag,'FRA'),endTxt:'與法國交戰'},
+  ita_gentle:{n:'地中海君子協定',d:'與英國和解,石油與橡膠經英國控制的航線進口。',m:{add_oil:3,add_rubber:1},end:N=>atWar(N.tag,'ENG'),endTxt:'與英國交戰'},
   ita_respoor:{n:'資源匱乏',d:'本土缺乏石油、橡膠與煤,工業仰賴進口。',m:{resPen:-.2}},
   eth_emperor:{n:'萬王之王',d:'衣索比亞的軍隊與各地首領靠海爾·塞拉西皇帝的威望維繫。首都阿迪斯阿貝巴失守時,皇帝將流亡,政府瓦解,衣索比亞投降(抵抗轉為游擊)。',m:{}},
   ita_guerrilla:{n:'衣索比亞抵抗運動',d:'衣索比亞的抵抗運動牽制了大量部隊。',m:{mpm:-.1,stab:-.03}},
@@ -41,6 +44,8 @@ const itaSouth=N=>itaProvs(N,i=>itaHome(i)&&P[i].lat<41.5);
 const I_ETH_DONE={f:N=>!(alive('ETH')&&atWar(N.tag,'ETH')),t:'衣索比亞戰爭已經結束'};
 // 和任何大國交戰中(不寫死英法:站在英法這邊、和德國開戰的義大利也適用)
 const I_AT_WAR_WEST={f:N=>N.war.some(t=>N_(t)&&N_(t).major),t:'與大國交戰中'};
+// 測試開關 CAPT=oldstr:斯特雷沙路線維持舊版(沒有新增的國策,中後期不換內容),用來比較強度
+const I_NEWSTR={f:()=>window.CAPT!=='oldstr',t:'(測試版內容)'};
 const I_NONBEL={f:N=>['ENG','FRA'].some(t=>alive(t)&&atWar('GER',t))&&!N.war.some(t=>N_(t)&&N_(t).major),t:'德國與英法交戰中,義大利還沒和任何大國交戰'};
 const I_ALB={f:N=>{for(let i=0;i<NL;i++)if(P[i].tag==='ALB'&&S.prov[i].o===N.tag)return true;return false},t:'擁有阿爾巴尼亞'};
 const I_AUS={f:()=>!alive('AUS'),t:'德國已併入奧地利'};
@@ -98,8 +103,12 @@ FOCUS2.ITA=()=>[
   {id:'ita_greece',n:'希臘問題',branch:'dip',tier:'m',x:12.5,y:2,req:['ita_alb'],avail:I_AT_WAR_WEST,ai:18.5,d:'從阿爾巴尼亞進攻希臘。',fx:[['event','grc','事件:進攻希臘']]},
   {id:'ita_stresa',n:'斯特雷沙陣線',branch:'dip',tier:'m',x:14,y:0,excl:['ita_axis'],hist:false,d:'與英法站在一起對抗德國。',
     fx:[['fn','不加入軸心國,歷史上的軸心國事件不再發生',N=>{N.altStresa=1;if(N.fac&&N.fac==='AX')leaveFaction(N.tag)}],['stab',.05]]},
-  {id:'ita_danube',n:'多瑙河保護',branch:'dip',tier:'s',x:14,y:1,req:['ita_stresa'],hist:false,d:'保護多瑙河流域的小國不受德國吞併。',fx:[['guar','AUS'],['guar','YUG'],['fort',['GER','AUS'],2]]},
-  {id:'ita_allies',n:'加入同盟國',branch:'dip',tier:'m',x:14,y:2,req:['ita_danube'],avail:CND.tension(30),bypass:{f:N=>allied(N.tag,'ENG')||allied(N.tag,'FRA'),t:'已經和英法同一陣營'},hist:false,d:'加入英法所在的陣營。',fx:[['fn','加入英法所在的陣營',N=>FX.joinAllies(N)]]},
+  {id:'ita_danube',n:'多瑙河保護',branch:'dip',tier:'s',x:13.5,y:1,req:['ita_stresa'],hist:false,d:'保護多瑙河流域的小國不受德國吞併(1934 年羅馬議定書:義大利、奧地利、匈牙利)。',fx:[['guar','AUS'],['guar','HUN']]},
+  {id:'ita_brenner',n:'布倫納防線',branch:'dip',tier:'m',x:14.5,y:1,req:['ita_stresa'],avail:I_NEWSTR,hist:false,d:'1934 年奧地利總理陶爾斐斯遇刺,墨索里尼把部隊開到布倫納山口,阻止德國併吞奧地利;義大利也在北方邊境修築「阿爾卑斯壁壘」。',fx:[['fort',['GER','AUS'],2],['spirit','ita_alpwall']]},
+  {id:'ita_allies',n:'加入同盟國',branch:'dip',tier:'m',x:13.5,y:2,req:['ita_danube'],avail:CND.tension(30),bypass:{f:N=>allied(N.tag,'ENG')||allied(N.tag,'FRA'),t:'已經和英法同一陣營'},hist:false,d:'加入英法所在的陣營。',fx:[['fn','加入英法所在的陣營',N=>FX.joinAllies(N)]]},
+  {id:'ita_gamelin',n:'甘末林—巴多格里奧協定',branch:'dip',tier:'m',x:14.5,y:2,req:['ita_brenner'],avail:I_NEWSTR,hist:false,d:'1935 年法國與義大利的參謀總長簽訂協定,約定共同對付德國:法軍可以經義大利支援奧地利,義軍可以到法國東北作戰。',fx:[['spirit','ita_gamelin']]},
+  {id:'ita_balkp',n:'巴爾幹保護者',branch:'dip',tier:'m',x:13.5,y:3,req:['ita_allies'],avail:I_NEWSTR,hist:false,d:'1937 年義大利與南斯拉夫簽訂友好條約。斯特雷沙路線的義大利把巴爾幹視為自己的保護範圍,而不是擴張對象。',fx:[['guar','YUG'],['guar','GRE'],['stab',.03]]},
+  {id:'ita_gentle',n:'地中海君子協定',branch:'dip',tier:'m',x:14.5,y:3,req:['ita_gamelin'],avail:I_NEWSTR,hist:false,d:'1937 年英國與義大利約定維持地中海現狀。與英國和解後,石油與橡膠可以經英國控制的航線穩定進口,殖民地也不必再防備英國。',fx:[['spirit','ita_gentle']]},
 ];
 
 // 援助佛朗哥:派出志願軍,已在西班牙的義大利志願軍一併標記
@@ -170,6 +179,11 @@ Object.assign(SPIRITS,{
   il_gustav:{n:'古斯塔夫與哥德防線',d:'沿半島的山脊構築一道道防線。',m:{hillDefHome:.25}},
   il_homeair:{n:'本土防空',d:'記取塔蘭托夜襲的教訓,加強軍港與沿岸的防空和防雷網。',m:{coastNav:.4}},
   il_arm:{n:'全民武裝',d:'動員民眾,工廠的人手變少(每次動員都疊加)。',m:{milOut:-.05}},
+  is_comando:{n:'聯軍最高統帥部',d:'與英法的聯合指揮機構;聽從盟國的作戰安排有損國家顏面。',m:{gAlly:.1,stab:-.03}},
+  is_danube:{n:'多瑙河同盟',d:'多瑙河流域的國家向義大利提供糧食與原料。',m:{milOut:.05}},
+  is_bavaria:{n:'巴伐利亞攻勢',d:'越過阿爾卑斯山,攻向德國南部。',m:{allAtk:.05}},
+  is_mtnwar:{n:'阿爾卑斯山地戰',d:'在山地反覆作戰,累積了攻擊山地陣地的經驗。',m:{mtnAtk:.1}},
+  is_unity:{n:'戰時團結內閣',d:'墨索里尼與各派組成團結內閣,全力保衛本土。',m:{allDef:.1,ws:.1}},
   il_rsi:{n:'社會共和國',d:'墨索里尼在北部成立社會共和國,繼續作戰。',m:{allDef:.1,ws:.1}},
 });
 const IL_LIBYA=L_CTRL_ANY('的黎波里','班加西');
@@ -181,27 +195,33 @@ function ilAfter(N){if(N._ilAsk)return;N._ilAsk=1;
     ['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag);FX.joinAllies(N);FX.joinWars(N);log('義大利加入同盟國,對德國宣戰。','big')}]],1)}
 function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨索里尼被罷黜,巴多格里奧政府向英國、美國提出停戰。','big');
   lateArmistice(N,{to:['ENG','USA'],title:'義大利的停戰提議',why:'義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),雙方停止作戰。之後義大利自己選擇中立或加入同盟國。',inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
+// 斯特雷沙路線(和英法站在一起對抗德國)的中後期:入口、三條路線的條件照舊,只把只適合軸心路線的國策換成斯特雷沙版(同一個位置)
+const IS_ON=()=>window.CAPT!=='oldstr'&&!!(N_('ITA')&&N_('ITA').altStresa);
+const SV=(a,b)=>IS_ON()?{...a,...b}:a;
+FOCUS2SIG.ITA=()=>IS_ON()?'stresa':'';
+function isFreeAustria(N){if(alive('AUS'))return;const ps=[];for(let i=0;i<NL;i++)if(P[i].tag==='AUS'){const c=S.prov[i].c;if(c===N.tag||allied(N.tag,c))ps.push(i)}
+  if(!ps.length)return;reviveNation('AUS',ps,null,'dem',N.fac);if(!N.guar.includes('AUS'))N.guar.push('AUS');log('奧地利復國,加入盟國陣營。','big')}
 {const base=FOCUS2.ITA;FOCUS2.ITA=()=>base().concat(lateTree({y0:6,
-  entry:{id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any({f:N=>warDaysWithMajor(N)>=180,t:'與大國交戰滿 180 天',v:N=>`${warDaysWithMajor(N)} 天`},L_YEAR(1942)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:SV({id:'il_med',n:'地中海戰爭',branch:'pol',tier:'s',avail:CND.any({f:N=>warDaysWithMajor(N)>=180,t:'與大國交戰滿 180 天',v:N=>`${warDaysWithMajor(N)} 天`},L_YEAR(1942)),d:'爭奪地中海的戰爭。之後依戰況開放三條路線。',fx:[['pp',25]]},{n:'阿爾卑斯戰爭',d:'與德國的戰爭進入長期階段。之後依戰況開放三條路線。'}),
   shared:[
-    {id:'il_convoy',n:'利比亞船團護航',branch:'mil',line:'navy',tier:'m',d:'加強往利比亞的運輸船團護航。',fx:[['spirit','il_convoy']]},
-    {id:'il_comando',n:'最高統帥部',branch:'mil',tier:'m',d:'成立最高統帥部統一指揮三軍。',fx:[['spirit','il_comando']]},
+    SV({id:'il_convoy',n:'利比亞船團護航',branch:'mil',line:'navy',tier:'m',d:'加強往利比亞的運輸船團護航。',fx:[['spirit','il_convoy']]},{n:'地中海船團護航',d:'與英國海軍協調地中海的運輸船團護航。'}),
+    SV({id:'il_comando',n:'最高統帥部',branch:'mil',tier:'m',d:'成立最高統帥部統一指揮三軍。',fx:[['spirit','il_comando']]},{n:'聯軍最高統帥部',d:'與英法成立聯合指揮機構。',fx:[['spirit','is_comando']]}),
     {id:'il_ration',n:'糧食配給',branch:'pol',tier:'m',d:'實施糧食配給。',fx:[['spirit','il_ration']]},
   ],
   routes:[
     {n:'地中海帝國',cond:CND.any(CND.warGood(),L_CTRL_ANY('雅典','開羅')),items:[
-      {id:'il_balbia',n:'巴爾比亞大道',branch:'ind',tier:'l',avail:IL_LIBYA,d:'擴建沿利比亞海岸的公路。',fx:[['spirit','il_balbia']]},
+      SV({id:'il_balbia',n:'巴爾比亞大道',branch:'ind',tier:'l',avail:IL_LIBYA,d:'擴建沿利比亞海岸的公路。',fx:[['spirit','il_balbia']]},{id:'is_vienna',n:'解放維也納',tier:'m',avail:CND.controls('維也納'),d:'拿下維也納,讓奧地利復國。',fx:[['fn','奧地利已被併吞時復國(得到我方與盟軍控制的奧地利省份),加入我方陣營',N=>isFreeAustria(N)],['stab',.05],['ws',.05]]}),
       {id:'il_xmas',n:'第十 MAS 艦隊',branch:'mil',line:'navy',tier:'m',avail:CND.focus('ita_mas','MAS 突擊艇隊'),d:'蛙人與人操魚雷部隊。',fx:[['spirit','il_xmas']]},
       {id:'il_ariete',n:'公羊與半人馬',branch:'mil',line:'army',tier:'m',avail:CND.focus('ita_ariete','公羊裝甲師'),d:'第 131 半人馬裝甲師成軍。',fx:[['ldiv','arm','公羊與半人馬']]},
       {id:'il_folgore',n:'福爾戈雷傘兵師',branch:'mil',line:'army',tier:'s',d:'第 185 福爾戈雷傘兵師成軍。',fx:[['ldiv','inf','福爾戈雷'],['spirit','il_folgore']]},
       {id:'il_c202',n:'馬基 C.202',branch:'mil',line:'air',tier:'m',avail:L_YEAR(1941),d:'裝上德國引擎的新戰鬥機。',fx:[['spirit','il_c202']]},
-      {id:'il_medair',n:'地中海航空軍',branch:'mil',line:'air',tier:'m',avail:CND.focus('ita_sm79','SM.79 魚雷轟炸機'),d:'魚雷轟炸機集中攻擊英國船團。',fx:[['spirit','il_medair']]},
-      {id:'il_balkan',n:'巴爾幹佔領行政',branch:'pol',tier:'m',avail:CND.controls('雅典'),d:'在希臘與南斯拉夫建立佔領行政。',fx:[['spirit','il_balkan']]},
-      {id:'il_suez',n:'封鎖蘇伊士',branch:'mil',line:'navy',tier:'l',avail:CND.controls('開羅'),d:'切斷英國經蘇伊士運河的航線。',fx:[['spirit','il_suez']]},
+      SV({id:'il_medair',n:'地中海航空軍',branch:'mil',line:'air',tier:'m',avail:CND.focus('ita_sm79','SM.79 魚雷轟炸機'),d:'魚雷轟炸機集中攻擊英國船團。',fx:[['spirit','il_medair']]},{d:'魚雷轟炸機集中攻擊敵方船團與港口。'}),
+      SV({id:'il_balkan',n:'巴爾幹佔領行政',branch:'pol',tier:'m',avail:CND.controls('雅典'),d:'在希臘與南斯拉夫建立佔領行政。',fx:[['spirit','il_balkan']]},{id:'is_danube',n:'多瑙河同盟',avail:L_CTRL_ANY('維也納','布達佩斯'),d:'多瑙河流域的國家與義大利結成同盟。',fx:[['spirit','is_danube']]}),
+      SV({id:'il_suez',n:'封鎖蘇伊士',branch:'mil',line:'navy',tier:'l',avail:CND.controls('開羅'),d:'切斷英國經蘇伊士運河的航線。',fx:[['spirit','il_suez']]},{id:'is_bavaria',n:'巴伐利亞攻勢',avail:L_CTRL_ANY('因斯布魯克','薩爾茲堡'),d:'越過阿爾卑斯山,攻向德國南部。',fx:[['spirit','is_bavaria']]}),
     ]},
     {n:'地中海僵局',cond:CND.any(CND.stalemate(),IL_EAFR),items:[
       {id:'il_autarky',n:'資源統制',branch:'ind',tier:'l',avail:CND.focus('ita_autarky','自給自足'),d:'全面統制戰略物資。',fx:[['unspirit','ita_respoor']]},
-      {id:'il_nafort',n:'北非防線',branch:'mil',line:'army',tier:'m',d:'在利比亞構築防線。',fx:[['lfort',['的黎波里','班加西'],2]]},
+      SV({id:'il_nafort',n:'北非防線',branch:'mil',line:'army',tier:'m',d:'在利比亞構築防線。',fx:[['lfort',['的黎波里','班加西'],2]]},{id:'is_mtnwar',n:'阿爾卑斯山地戰',d:'整理山地作戰的經驗,訓練部隊攻擊山地陣地。',fx:[['spirit','is_mtnwar']]}),
       {id:'il_guerrilla',n:'東非殘部游擊',branch:'pol',tier:'s',avail:IL_EAFR,d:'留在東非的義軍轉入游擊戰。',fx:[['fn','被佔領的義大利領土抵抗 +25%',N=>FX.resist(N.tag,.25)]]},
       {id:'il_women',n:'婦女與青年勞動',branch:'ind',tier:'m',d:'婦女與青年進入工廠。',fx:[['spirit','il_women']]},
       {id:'il_escort',n:'護航驅逐艦',branch:'mil',line:'navy',tier:'m',d:'建造更多護航驅逐艦。',fx:[['ships',{dd:4}],['spirit','il_escort']]},
@@ -215,9 +235,9 @@ function ilCouncil(N){FX.lead(N,'巴多格里奧',null);log('大議會表決:墨
       {id:'il_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'加強軍港與沿岸的防空,保護停在本國沿岸的艦隊。',fx:[['spirit','il_homeair']]},
       {id:'il_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'在本土編成預備部隊。',fx:[['ldiv','inf','本土預備軍','羅馬']]},
       {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
-      {id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},
-      {id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'法西斯大議會表決罷黜墨索里尼。',
-        fx:[['fn','表決一定通過:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;因為停戰後義大利可以倒戈,電腦控制的英美會接受(被拒絕時義大利獲得精神「沒有退路」,戰爭支持 +5%,一年)。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},
+      SV({id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},{id:'is_unity',n:'戰時團結內閣',excl:['is_king'],d:'墨索里尼與各派組成團結內閣,全力保衛本土。',fx:[['spirit','is_unity']]}),
+      SV({id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'法西斯大議會表決罷黜墨索里尼。',
+        fx:[['fn','表決一定通過:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;因為停戰後義大利可以倒戈,電腦控制的英美會接受(被拒絕時義大利獲得精神「沒有退路」,戰爭支持 +5%,一年)。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},{id:'is_king',n:'國王罷免墨索里尼',excl:['is_unity'],hist:undefined,avail:undefined,d:'國王維托里奧·埃馬努埃萊三世罷免墨索里尼,改由軍方與舊政黨組成政府,義大利走向君主立憲。',fx:[['fn','巴多格里奧接任首相;政體改為民主;穩定度 +15%、戰爭支持度 −5%',N=>{FX.lead(N,'巴多格里奧',null);N.ideo='dem';FX.stab(N,.15);FX.ws(N,-.05);log('義大利國王罷免墨索里尼,巴多格里奧組成新政府。','big')}]]}),
     ]},
   ]}))}
 DECISIONS.il_arm={n:'全民武裝',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
