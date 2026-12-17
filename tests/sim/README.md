@@ -19,6 +19,8 @@
     node tests/sim/ch.js /tmp/out
 
 - 測別的版本:`APP=/路徑/app bash tests/sim/run.sh …`
+- 指定種子清單:`SEEDS="17 4031 8822" bash tests/sim/run.sh /tmp/out - -`
+- 上線前驗證用分散抽樣:`SEEDS=rand24 bash tests/sim/run.sh /tmp/out - -`(從 25~10000 抽 24 個,清單存在 `/tmp/out/seeds.txt`;新舊版本要用同一份清單:第二次跑時 `SEEDS="$(cat /tmp/out/seeds.txt)"`)
 - 測試開關:`CAPT=nosal bash tests/sim/run.sh …`
 - 同一個種子在同一版本下結果完全相同,新舊版本用同一組種子逐局對照。
 - 4 核心大約 5 分鐘跑完 4 局,24 局約 30 分鐘。

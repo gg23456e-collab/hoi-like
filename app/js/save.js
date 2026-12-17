@@ -1,7 +1,7 @@
-// 存檔:5 格手動 + 1 格自動,存在瀏覽器的 IndexedDB(容量比 localStorage 大很多)。
+// 存檔:10 格手動 + 1 格自動,存在瀏覽器的 IndexedDB(容量比 localStorage 大很多)。
 // SAVE_FMT 是「存檔格式版本」,和遊戲版號分開:只有底層資料結構改變、舊檔讀不了時才調高。
 'use strict';
-const SAVE_FMT=5,SAVE_SLOTS=['m1','m2','m3','m4','m5'],SAVE_AUTO='auto';
+const SAVE_FMT=5,SAVE_SLOTS=['m1','m2','m3','m4','m5','m6','m7','m8','m9','m10'],SAVE_AUTO='auto';
 const SAVE_NOTE='目前為實驗版本,更新可能使舊存檔無法載入,或無法正確套用新規則。';
 let _sdb=null,_sdbDb=null;
 function sdbOpen(){if(_sdb)return _sdb;_sdb=new Promise((ok,bad)=>{if(!window.indexedDB){bad(new Error('這個瀏覽器不支援 IndexedDB'));return}

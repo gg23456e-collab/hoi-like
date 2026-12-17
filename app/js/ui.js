@@ -1437,15 +1437,20 @@ function renderStart(){const el=$('start');if(UI.started){if(el)el.remove()/* �
     <p class="small">${esc((PICKS.find(p=>p[0]===t)||[0,'小國:資源有限,外交與生存是關鍵'])[1])}</p>
     <div class="kv"><span>軍工 / 民用 / 船塢</span><span>${T.cMil}${lendOf(T)?`(${lendOf(T)>0?'另有外援 '+lendOf(T):'援外 −'+(-lendOf(T))})`:''} / ${T.cCiv} / ${T.cDock}</span><span>師團</span><span>${S.units.filter(u=>u.tag===t).length}</span><span>人力</span><span>${fmt(T.mp)}k</span></div>
     <label class="small" style="display:block;margin-top:10px"><input type="checkbox" data-exp="1" ${UI.exp?'checked':''}> <b>新版規則(建議)</b>:目前的平衡與修正(戰鬥、補給、投降、AI、國策與科技)都在這個模式。不勾選會使用舊版規則,只供比較</label>
+    <label class="small" style="display:block;margin-top:8px">隨機種子(選填):<input data-seed="1" type="text" inputmode="numeric" value="${esc(UI.seedIn||'')}" placeholder="留空 = 隨機" style="width:120px;padding:3px 6px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"> <span class="mut">輸入同一個數字,開局時的隨機結果相同(遊戲中的操作不同,之後的發展仍會不同)</span></label>
     <div class="btns" style="margin-top:8px"><button class="pri" data-go="1">以${esc(nm(t))}開始${UI.exp?'':'(舊版規則)'}</button></div></div>`:''}
   <div id="loadbox" hidden><div class="btns" style="margin-top:12px"><button data-load="1">載入存檔</button></div><p class="small mut" style="margin:4px 0 0">${esc(SAVE_NOTE)}</p></div>
   <ul class="help"><li>左鍵拖曳移動地圖,滾輪縮放</li><li>點部隊標記選取,<span class="kbd">Shift</span>+拖曳框選</li><li>右鍵點省份:移動/進攻;右鍵點海域:艦隊移動</li><li><span class="kbd">空白鍵</span>暫停/繼續,<span class="kbd">1</span>–<span class="kbd">5</span>調整速度</li></ul>`;
   el.onclick=e=>{const p=e.target.closest('[data-pick]');if(p){UI.pick=p.dataset.pick;const c=N_(UI.pick).capital;UI.prov=c;centerOn(P[c].x,P[c].y,UI.k);renderStart();const ch=el.querySelector('.chosen');if(ch)ch.scrollIntoView({block:'nearest',behavior:'smooth'});return}
     {const x=e.target.closest('[data-exp]');if(x){UI.exp=x.checked;renderStart();return}}
-    if(e.target.closest('[data-go]'))startGame(UI.pick);
+    if(e.target.closest('[data-go]')){const si=el.querySelector('[data-seed]');UI.seedIn=si?si.value.trim():'';startGame(UI.pick)}
     if(e.target.closest('[data-load]'))showSaves()}
+  el.oninput=e=>{if(e.target.dataset&&e.target.dataset.seed)UI.seedIn=e.target.value};
   if(UI._hasSave==null){UI._hasSave=false;saveMigrate().then(hasAnySave).then(v=>{UI._hasSave=v;const b=$('loadbox');if(b)b.hidden=!v})}else{const b=$('loadbox');if(b)b.hidden=!UI._hasSave}}
-function startGame(t){newGame(t,{exp:!!UI.exp});UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
+// 隨機種子:有輸入就用它(數字,或任意文字換算成數字);沒有就隨機產生。之後的隨機數都由這個種子決定(讀檔後不再保證相同)
+function seedRandom(x){let a=x>>>0;Math.random=function(){a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
+function seedOf(v){v=String(v||'').trim();if(!v)return (Math.floor(Math.random()*1e9)+1)>>>0;if(/^\d+$/.test(v))return (+v)>>>0;let h=2166136261;for(const c of v){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+function startGame(t){const sd=seedOf(UI.seedIn);seedRandom(sd);newGame(t,{exp:!!UI.exp});S.gseed=sd;UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
   setTimeout(()=>showEvent(null,`${nm(t)},1936 年`,`你是${N_(t).leader}領導下的${nm(t)}。遊戲目前暫停:先看看右側的生產、研究與外交分頁,準備好後按空白鍵或右上角的速度按鈕開始。歷史上的重大事件會依時間發生,輪到你決定時會跳出選項。第一次玩的話,建議先看新手教學。`,[['新手教學',()=>setTimeout(()=>showTut(0),50)],['直接開始',()=>{}]]),200);histTick()}
 function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
 
@@ -1509,7 +1514,7 @@ function showHelp(){const H=[
 ['和平會議','國家投降後召開和會。各國依戰爭中的貢獻(擊傷、損失、投入兵力、援助、擊沉、擊落)得到點數,分四輪密封出價:土地、資源、裝備與工廠、流拍品。只有親自佔著首都的戰勝國,能在一開始表態時先付全價扶植傀儡,土地輪後依傀儡實際分到的土地比例退款;沒有人佔著首都時,戰敗國成為中立小國。盟友之間可以在土地輪之前私下協議。右側「全部拍品」清單可以查看每件拍品的去向。'],
 ['民心與投降','戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。'+((UI.started?S.exp:UI.exp)?'「投降進度」由失去的勝利點、首都失守、軍隊被殲滅的比例、穩定度過低四項加總,達到門檻(100 ×(1 + 抗戰意志))就投降;穩定度那一項不重複計算失去勝利點的影響。總覽頁可以看各項數字。':'首都失守且失去一半以上勝利點,或失去 80% 勝利點就投降。')],
 ['天氣','冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰;在本土以外過冬的部隊會有損耗。地圖可以切換「天氣」模式查看。'],
-['存檔','頂列「存檔」:5 格手動存檔,另外每 30 天自動存一格。存檔放在這個瀏覽器裡,清除網站資料或用無痕視窗會消失;想長期保留,請用「匯出檔案」另存。']];
+['存檔','頂列「存檔」:10 格手動存檔,另外每 30 天自動存一格。存檔放在這個瀏覽器裡,清除網站資料或用無痕視窗會消失;想長期保留,請用「匯出檔案」另存。']];
   /* 獨立的說明視窗:關閉鈕在上方、開啟時捲在最上面;寬螢幕分兩欄,窄螢幕一欄 */
   const m=$('modal');m.innerHTML=`<div class="card" id="help" role="dialog" aria-modal="true" aria-label="操作說明"><div class="row" style="border:0"><h2 class="grow">操作說明</h2><button data-close="1">關閉</button></div><div class="hcols">${H.map(([t,x])=>`<section><h3>${esc(t)}</h3><p>${esc(x)}</p></section>`).join('')}</div></div>`;
   m.hidden=false;const prev=UI.evOpen;UI.evOpen=true;const c=$('help');c.scrollTop=0;
@@ -1567,7 +1572,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
 const REP_M=[['軍工廠',0],['師團',1],['勝利點',2],['飛機',3]];
 function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];const mi=REP_M[UI.repM][1];
-  let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告 <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2><button data-close="1">關閉</button></div>`;
+  let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2><button data-close="1">關閉</button></div>`;
   h+=`<div class="btns" role="group" aria-label="指標">${REP_M.map(([n],i)=>`<button class="sm${i===UI.repM?' pri':''}" data-rm="${i}">${n}</button>`).join('')}</div>`;
   if(H.length<2)h+=`<p class="mut">每月 1 日記錄一次各大國的數據,遊戲進行一個月後就會出現圖表。</p>`;
   else{const W=1080,Ht=300,L=46,R=70,T=12,B=26;const d0=H[0].d,d1=H[H.length-1].d;let mx=1;for(const r of H)for(const t of HIST_TAGS)if(r.v[t])mx=Math.max(mx,r.v[t][mi]);
@@ -1775,7 +1780,7 @@ async function showSaves(){const m=$('modal');let L;
         ${meta?`<button class="sm ghost" data-del="${k}">刪除</button>`:''}</span></div>`};
   m.innerHTML=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">存檔</h2><button data-close="1">關閉</button></div>
     <p class="small" style="color:#e8c27a">${esc(SAVE_NOTE)}</p><p class="small mut">存檔放在這台電腦的這個瀏覽器裡;清除網站資料或使用無痕視窗時會消失。想長期保留,請用「匯出檔案」另存一份。</p>
-    <h3 class="small mut" style="margin:8px 0 0">自動存檔</h3>${row(SAVE_AUTO)}<h3 class="small mut" style="margin:10px 0 0">手動存檔(5 格)</h3>${SAVE_SLOTS.map(row).join('')}<input type="file" id="saveimp" accept=".json,application/json" hidden></div>`;
+    <h3 class="small mut" style="margin:8px 0 0">自動存檔</h3>${row(SAVE_AUTO)}<h3 class="small mut" style="margin:10px 0 0">手動存檔(${SAVE_SLOTS.length} 格)</h3>${SAVE_SLOTS.map(row).join('')}<input type="file" id="saveimp" accept=".json,application/json" hidden></div>`;
   m.hidden=false;UI.evOpen=true;
   const close=()=>{m.hidden=true;UI.evOpen=false;m.onclick=null;if(UI.started){renderPane(true);renderTop()}};
   const label=k=>k===SAVE_AUTO?'自動存檔':'存檔 '+k.slice(1);
