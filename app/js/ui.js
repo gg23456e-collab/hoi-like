@@ -1347,6 +1347,19 @@ function focusLockOut(N,L,f){const F=N.focus||{done:[]};const done=new Set(F.don
   const E=new Set(f[6].filter(x=>!done.has(x)));for(const g of L)if(g[6].includes(f[0])&&!done.has(g[0]))E.add(g[0]);E.delete(f[0]);
   if(!E.size)return[];const before=blocked([]),after=blocked([...E]);
   return L.filter(g=>g[0]!==f[0]&&after.has(g[0])&&!before.has(g[0]))}
+// 科技卡片說明:研究天數拆開寫(和 techCost 同一套算法,只用來顯示)
+function techCostText(N,id){const t=TECH[id];const y=dateOf(S.day).y;const ahead=Math.max(0,t.y-y);const k=S.exp&&!(window.T_OFF&&T_OFF.ahead)?1:.5;
+  const p=[`基本 90 天`];if(ahead)p.push(`提前 ${ahead} 年 +${Math.round(90*k*ahead)} 天`);if(!N.major)p.push('非大國 ×1.1');const rb=N.rboost&&N.rboost[t.l];if(rb&&rb!==1)p.push(`國策 ×${+rb.toFixed(2)}`);
+  return p.length>1?'天數:'+p.join(' · '):''}
+// 這項科技會影響我方目前多少個師(只算描述寫得出對象的陸軍科技)
+const TECH_AFF={inf1:['eq','inf','用步兵裝備的師'],inf2:['eq','inf','用步兵裝備的師'],inf3:['eq','inf','用步兵裝備的師'],inf4:['eq','inf','用步兵裝備的師'],iat:['b','inf','有步兵營的師'],
+  art2:['b','art','有砲兵營的師'],art3:['b','art','有砲兵營的師'],fp1:['b','art','有砲兵營的師'],at2:['b','at|td','有反戰車或戰車殲擊營的師'],at3:['b','at|td','有反戰車或戰車殲擊營的師'],
+  mech2:['b','mech','有機械化步兵營的師'],arm1b:['b','arm','有輕坦營的師'],arm2b:['b','marm','有中坦營的師'],arm4:['b','marm','有中坦營的師'],arm3b:['b','harm','有重坦營的師'],mtn1:['all',0,'所有師(在山地、丘陵作戰時)']};
+function techAffect(N,id){const t=TECH[id];if(!t||!['inf','arm','doc'].includes(t.l))return'';let r=TECH_AFF[id];
+  if(!r){const d=t.d||'';r=/陸軍所有師團|陸軍組織恢復|進攻時組織度/.test(d)?['all',0,'所有師']:/步兵類師團/.test(d)?['cat','inf','步兵類師']:/裝甲類師團/.test(d)?['cat','arm','裝甲類師']:null}
+  if(!r)return'';const us=S.units.filter(u=>u.tag===N.tag);
+  const ok=u=>{if(r[0]==='all')return true;if(r[0]==='cat')return u.type===r[1];const T=tplOf(N,u.tp);if(r[0]==='b')return r[1].split('|').some(k=>T.b[k]>0);const st=tplStats(N,u.tp);return st.eq&&st.eq[r[1]]>0};
+  const n=us.filter(ok).length;return `影響${r[2]}:目前 ${n} 個${n&&n<us.length?`(全軍 ${us.length} 個)`:''}`}
 function decPreview(N,D,t){const o=[];const P_=v=>Math.round(v*100)+'%';let pp=(N.pp||0)-(decCost(N,D,t));
   const mp=moraleParts(N);const sm=a=>a.reduce((x,y)=>x+y[1],0);
   for(const[k,...a]of decFx(D,t)){
@@ -1665,8 +1678,9 @@ function showTree(){const N=N_(S.player);const m=$('modal');const years=[1936,19
   h+=`<div style="grid-row:1;grid-column:1"></div>`+years.map((y,i)=>`<div class="tyear" style="grid-row:1;grid-column:${i+2}">${y}</div>`).join('');
   TECH_LINES.forEach(([l,n],i)=>{h+=`<div class="tband${i%2?' odd':''}" style="grid-row:${rowStart[l]}/span ${rowsPer[l]};grid-column:1/-1"></div><div class="tline" style="grid-row:${rowStart[l]}/span ${rowsPer[l]}">${n}</div>`});
   const LN=Object.fromEntries(TECH_LINES);
+  const TT={},TA={};for(const t of TECHS){if(!has(N,t.id)){TT[t.id]=techCostText(N,t.id);TA[t.id]=techAffect(N,t.id)}}
   for(const t of TECHS){const st=has(N,t.id)?'done':N.res.some(r=>r.id===t.id)?'doing':techAvail(N,t.id)?'':'lock';
-    h+=`<button class="tech ${st}" data-t="${t.id}" id="t_${t.id}" style="grid-row:${rowStart[t.l]+TR[t.id]};grid-column:${years.indexOf(t.y)+2}"><b>${t.n}</b>${t.d}${t.r.filter(r=>TECH[r]&&TECH[r].l!==t.l).map(r=>`<br><span class="xreq">需要:${TECH[r].n}(${LN[TECH[r].l]})</span>`).join('')}<br><span class="mut">${st==='done'?'已完成':st==='doing'?'研究中(點擊取消)':st==='lock'?(t.g&&typeof docBlocked==='function'&&docBlocked(N,t.id)?'已選其他學說路線':'需要前置科技'):techCost(N,t.id)+' 天'+(N.resKeep&&N.resKeep[t.id]?`(已有進度 ${Math.floor(N.resKeep[t.id])} 天)`:'')+(N.rboost&&N.rboost[t.l]?' <span style="color:#a7d38c">(國策加成)</span>':'')}</span></button>`}
+    h+=`<button class="tech ${st}" data-t="${t.id}" id="t_${t.id}" style="grid-row:${rowStart[t.l]+TR[t.id]};grid-column:${years.indexOf(t.y)+2}"><b>${t.n}</b>${t.d}${t.r.filter(r=>TECH[r]&&TECH[r].l!==t.l).map(r=>`<br><span class="xreq">需要:${TECH[r].n}(${LN[TECH[r].l]})</span>`).join('')}<br><span class="mut">${st==='done'?'已完成':st==='doing'?'研究中(點擊取消)':st==='lock'?(t.g&&typeof docBlocked==='function'&&docBlocked(N,t.id)?'已選其他學說路線':'需要前置科技'):techCost(N,t.id)+' 天'+(N.resKeep&&N.resKeep[t.id]?`(已有進度 ${Math.floor(N.resKeep[t.id])} 天)`:'')+(N.rboost&&N.rboost[t.l]?' <span style="color:#a7d38c">(國策加成)</span>':'')}</span>${st!=='done'&&st!=='doing'&&TT[t.id]?`<br><span class="small" style="color:#d9b36c">${TT[t.id]}</span>`:''}${(a=>a?`<br><span class="small" style="color:#9fc3e0">${a}</span>`:'')(TA[t.id])}</button>`}
   h+='</div></div></div>';const sc=m.querySelector('.tscroll');const keep=sc?[sc.scrollLeft,sc.scrollTop]:null;m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   treeZoomInit(m,'tech',$('tg'));
   if(keep){const s2=m.querySelector('.tscroll');s2.scrollLeft=keep[0];s2.scrollTop=keep[1]}
