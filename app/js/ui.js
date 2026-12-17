@@ -361,7 +361,7 @@ function buildChrome(){
       for(const[zz,x]of others){if(need<=0)break;const t=Math.min(need,Math.floor(x[k]));x[k]-=t;need-=t;free+=t;moved.push(`${AZ[zz].name} ${t}`)}}
     w[k]=Math.min(want,cur+free);if(w[k]<want&&want-w[k]<1)w[k]=want;/* 小數誤差不該少派一架 */(N.airLock=N.airLock||{})[z]=true;clipWings(N);
     toast(`${AIR_T[k].n}:${AZ[z].name}部署 ${Math.floor(w[k])} 架${moved.length?`(從${moved.join('、')}調來)`:''}${w[k]<want?`;共有 ${total} 架,其他空域已部署 ${Math.max(0,total-Math.floor(w[k]))} 架,這裡最多 ${Math.floor(w[k])} 架`:''}。${N.airAuto?'這個空域已鎖定,自動部署不會再改動這裡;其他空域照常自動。':''}`,'good');el.blur();renderPane(true);UI.dirty=true});
-  $('pane').addEventListener('input',e=>{if(e.target.id!=='dipq')return;UI.dipQ=e.target.value;const r=$('dipres');if(r)r.innerHTML=dipSearchHTML(UI.dipQ)});
+  $('pane').addEventListener('input',e=>{if(e.target.id==='tplname'&&UI.ted){UI.ted.n=e.target.value.slice(0,16);return}/* 師團設計器:名稱一輸入就記下(按加減營會重畫畫面,原本只在儲存時讀取,輸入的名稱會被清掉) */if(e.target.id!=='dipq')return;UI.dipQ=e.target.value;const r=$('dipres');if(r)r.innerHTML=dipSearchHTML(UI.dipQ)});
   $('pane').addEventListener('keydown',e=>{if(e.target.id!=='dipq'||e.key!=='Enter')return;const L=dipMatches(UI.dipQ);if(L[0]){UI.dipSel=L[0].tag;UI.dipQ='';e.target.blur();renderPane(true);const p=N_(L[0].tag).capital;if(p!=null&&P[p])centerOn(P[p].x,P[p].y,Math.max(UI.k,.9))}});$('pinfo').addEventListener('click',paneClick);$('pane').addEventListener('pointerdown',()=>{UI.paneDown=true});$('pane').addEventListener('pointerenter',()=>{UI.paneHover=true});$('pane').addEventListener('pointerleave',()=>{UI.paneHover=false});/* 滑鼠在面板上時最多 3 秒重畫一次,按鈕不會一直被換掉 */addEventListener('pointerup',()=>setTimeout(()=>{UI.paneDown=false},60),true);addEventListener('pointercancel',()=>{UI.paneDown=false},true);$('selbar').addEventListener('click',paneClick);
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
@@ -1112,7 +1112,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'tnew':UI.ted={id:null,n:'自訂師',b:{inf:4,art:1}};break;
     case'tbat':{const e=UI.ted;if(!e)break;const B=BAT[k];const line=Object.entries(e.b).filter(([x])=>!BAT[x].sup).reduce((s,[,n])=>s+n,0);const sup=Object.entries(e.b).filter(([x])=>BAT[x].sup).reduce((s,[,n])=>s+n,0);
       if(v>0){if(B.sup?(sup>=MAX_SUP||e.b[k]):line>=MAX_LINE){toast(B.sup?`支援連最多 ${MAX_SUP} 種,每種 1 個。`:`戰鬥營最多 ${MAX_LINE} 個。`,'warn');break}e.b[k]=(e.b[k]||0)+1}else e.b[k]=Math.max(0,(e.b[k]||0)-1);if(!e.b[k])delete e.b[k];break}
-    case'tsave':{const e=UI.ted;if(!e)break;const nmEl=document.getElementById('tplname');if(nmEl&&nmEl.value.trim())e.n=nmEl.value.trim().slice(0,16);
+    case'tsave':{const e=UI.ted;if(!e)break;const nmEl=document.getElementById('tplname');if(nmEl&&nmEl.value.trim())e.n=nmEl.value.trim().slice(0,16);else if(!String(e.n||'').trim())e.n='自訂師';
       const line=Object.entries(e.b).filter(([x])=>!BAT[x].sup).reduce((s,[,n])=>s+n,0);if(!line){toast('至少需要一個戰鬥營。','warn');break}
       let id=e.id;if(id==null||tplInUse(N,id)&&JSON.stringify(N.tpl[id].b)!==JSON.stringify(e.b)){id='t'+Date.now().toString(36);if(e.id!=null&&e.n===N.tpl[e.id].n)e.n+='(新)'}
       N.tpl[id]={n:e.n,b:{...e.b}};UI.ted=null;toast(`已儲存範本:${e.n}`,'good');break}
