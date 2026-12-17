@@ -1330,7 +1330,7 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   const f=battleFactors(b,A,D);
   return `<div class="battle"><b>戰鬥進行中</b>
   <div class="kv"><span>攻方</span><span>${side(A,b.at,b.nA,b.nAall)}</span><span>守方</span><span>${side(D,b.dt,b.nD,b.nDall,1)}</span>
-  ${b.wA&&b.wD?`<span>寬度</span><span>攻方 ${b.wA}${b.dirs>1?`(${b.dirs} 個方向夾擊)`:''} : 守方 ${b.wD}${b.wA>b.wD?`<span style="color:#e0c070"> · 攻方可上場的師約為守方的 ${(b.wA/b.wD).toFixed(1)} 倍</span>`:''}</span>`:''}
+  ${b.wA&&b.wD?`<span>寬度</span><span>攻方 ${b.wA}${b.dirs>1?`(${b.dirs} 個方向夾擊;${window.CAPT==='oldwidth'?'每多一個方向 +50%,最多 2 倍':'每多一個方向 +25%,最多 1.5 倍'})`:''} : 守方 ${b.wD}${b.wA>b.wD?`<span style="color:#e0c070"> · 攻方可上場的師約為守方的 ${(b.wA/b.wD).toFixed(1)} 倍</span>`:''}</span>`:''}
   <span>戰力</span><span>攻 ${Math.round(b.ap)} : 守 ${Math.round(b.dp)}</span>
   <span>優勢</span><span style="${col}">${b.r>=1?'攻方':'守方'} ${(b.r>=1?b.r:1/b.r).toFixed(2)} 倍${me?(adv>1.1?'(我方佔優)':adv<.9?'(我方劣勢)':'(勢均力敵)'):''}</span>
   <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>

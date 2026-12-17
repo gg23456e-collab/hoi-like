@@ -670,6 +670,8 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
 // 追蹤資料不存檔(含部隊參照);摘要是純資料,會存檔。只記錄玩家或盟友參與、持續 2 天以上的戰鬥
 const BT=new Map();
 function btRestore(){BT.clear();for(const t of S._bt||[]){BT.set(t.E,{...t,a:new Map(t.a),d:new Map(t.d),ta:t.ta?new Set(t.ta):undefined,td:t.td?new Set(t.td):undefined})}delete S._bt}
+// 夾擊寬度(所有國家相同):攻方每多一個進攻方向,戰場寬度 +25%,最多 1.5 倍(舊規則 +50%、最多 2 倍,CAPT='oldwidth' 可切回)
+function flankMult(tag,dirs){const old=typeof window!=='undefined'&&window.CAPT==='oldwidth';const N=N_(tag);return Math.min(old?2:1.5,1+(old?.5:.25)*(dirs-1)*Math.max(0,1+((N&&mods(N).flank)||0)))}
 function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t);btStart(b)}
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
   t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
@@ -712,7 +714,7 @@ function battles(){S.battles=[];
     const at=A[0].tag,dt=D[0].tag;
     // 戰鬥寬度:地形決定每場戰鬥能投入的師團數,多方向進攻可增加寬度
     const wd=WIDTH[PT[E]]||8;const dirs=new Set(A.map(a=>a.p)).size;
-    const fl=S.prov[E].fort||0;const wA=Math.max(1,Math.round(wd*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N_(at)).flank||0)))*(1-FORT_W*fl))),wD=wd;
+    const fl=S.prov[E].fort||0;const wA=Math.max(1,Math.round(wd*flankMult(at,dirs)*(1-FORT_W*fl))),wD=wd;
     const fit=(arr,cap)=>{const r=[];let used=0;for(const x of arr){const w=UT(x[0]).w;if(r.length&&used+w>cap)continue;r.push(x);used+=w}return r};
     const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13);armMass(pa);const pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
     const apA=pa.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pa.length),apD=pd.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pd.length);
