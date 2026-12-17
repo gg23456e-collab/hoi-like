@@ -1116,7 +1116,9 @@ const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N)*Math.max(0,1
 // 門檻 = 20% + 戰爭支持 × 20%;超過門檻的代價見 mobPen
 const MOB_POP=100,MOB_T0=.2,MOB_TW=.2,MOB_SLOPE=.5;
 function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
-function mobPop(N){return mpNow(N)*(1+(mods(N).mpm||0))*MOB_POP}
+// 失地緩衝(所有國家相同):被敵軍佔領的本土,計算動員率時仍按一半算入可動員人口(難民西遷、當地早已徵召過的兵);每月人力增長照舊不算
+function mobLost(N){if(!S.exp||mobOld())return 0;if(N._mlD===S.day)return N._mlV;N._mlD=S.day;const{w}=mpW();let x=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(P[i].tag===N.tag&&q.o===N.tag&&q.c!==N.tag&&atWar(N.tag,q.c))x+=w[i]}return N._mlV=N.mpm*x*.5}
+function mobPop(N){return (mpNow(N)+mobLost(N))*(1+(mods(N).mpm||0))*MOB_POP}
 function mobThr(N){return MOB_T0+MOB_TW*Math.max(0,Math.min(1,N.ws||0))}
 // 超量動員的代價(所有國家相同):超過門檻 x 個百分點,軍工產出與建造速度 −(x + 0.2x²)%,最多 −80%;穩定度目標 −x%;人力月增長 −4x%
 function mobOld(){return typeof window!=='undefined'&&window.CAPT==='oldmob'}
