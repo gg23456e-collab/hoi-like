@@ -67,8 +67,8 @@ function confVal(X,L,c){const N=N_(X);let v=L.base;
   else if(L.kind==='fac')v*=N.major?1.1:.9;
   else if(L.kind==='res')v*=N.rp&&N.rd&&N.rd[L.k]>N.rp[L.k]?1.3:.8;
   return v}
-// 領土的出價門檻:自己實際佔著(有持有權)的地 0.8,和其他拍賣品相同(點數用不完就作廢;原本一律要 1.0,蘇聯佔著利沃夫、維爾諾卻 500 點一點都不出);其他地照舊 1.0。CAPT='oldconf' 回到舊版
-function confLandTh(c,X,L){return window.CAPT!=='oldconf'&&L.hold&&L.hold[X]>0?.8:1}
+// 領土的出價門檻:自己實際佔著(有持有權)、接壤或有艦隊能送兵過去的地 0.8,和其他拍賣品相同(點數用不完就作廢;原本一律要 1.0,蘇聯佔著利沃夫、維爾諾卻 500 點一點都不出);其他地照舊 1.0。CAPT='oldconf' 回到舊版
+function confLandTh(c,X,L){if(window.CAPT==='oldconf')return 1;if(L.hold&&L.hold[X]>0)return .8;/* 拿得到手(接壤或有艦隊)的地:門檻 0.8,和其他拍賣品相同;拿不到手的地維持 1.0 */const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));return adj||S.fleets.some(f=>f.tag===X)?.8:1}
 function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L,c)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;const th=L.kind==='land'?confLandTh(c,X,L):1;d[L.id]=r>=1.3?2:r>=th?1:0}return d}
 // 佔領的地:不太想要就兌現
 function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0&&!L.resv)k[L.id]=confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8;return k}
