@@ -3,13 +3,14 @@
 // 營:atk 攻擊、def 防禦、w 戰鬥寬度、mp 人力(千)、eq 裝備、ap 穿甲、sup 為支援連
 const BAT={
   inf:{n:'步兵營',atk:1.4,def:3.4,w:2,mp:1.8,eq:{inf:19},ap:0,ge:'inf'},
-  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1',ge:'art'},
+  mtn:{n:'山地步兵營',atk:1.3,def:3.2,w:2,mp:1.8,eq:{inf:22},ap:0,tech:'mtn1',ge:'inf',exp:1,d:'在山地、丘陵進攻時,守方的地形加成大幅降低(山地 ×1.6 對它只算 ×1.1、丘陵 ×1.3 只算 ×1.05);其他地形比步兵營稍弱'},
+  art:{n:'砲兵營',atk:3,def:1,w:3,mp:1,eq:{inf:5,art:12},ap:1,tech:'art1',ge:'art',d:'新版規則:持續轟擊,戰鬥中每天削掉守軍塹壕(全師平均每 1 個砲兵營每天 −2%,最多 −6%)'},
   arm:{n:'戰車營',atk:7.4,def:2.4,w:2,mp:2,eq:{inf:4,tank:15},ap:4,tech:'arm1',armor:1,ge:'tank',
     xp:{n:'輕坦營',atk:7.4,def:2.4,arml:5,spd:36,d:'便宜、速度快;裝甲薄,敵方穿甲 5 以上就打得穿'}},
   marm:{n:'中坦營',atk:11,def:3.6,w:2,mp:2,eq:{inf:4,mtank:15},ap:5,tech:'arm2',armor:1,ge:'mtank',arml:6,spd:34,exp:1,d:'主力突破,攻守與速度均衡;敵方穿甲 6 以上打得穿'},
   harm:{n:'重坦營',atk:13.5,def:6,w:2,mp:2.2,eq:{inf:4,htank:15},ap:7,tech:'arm3',armor:1,ge:'htank',arml:9,spd:26,exp:1,d:'攻堅用,裝甲厚(敵方穿甲 9 以上才打得穿);很貴、很慢,不擅長追擊'},
   at:{n:'反戰車營',atk:1,def:1.8,w:1,mp:.8,eq:{inf:4,art:8},ap:6,tech:'at1',ge:'art'},
-  eng:{n:'工兵連',atk:.3,def:1,w:0,mp:.5,eq:{inf:8},ap:0,sup:1,d:'防禦 +8%,構築工事加快'},
+  eng:{n:'工兵連',atk:.3,def:1,w:0,mp:.5,eq:{inf:8},ap:0,sup:1,d:'防禦 +8%,構築工事加快;新版規則:進攻有要塞的省份時,要塞對這個師的效果減半(破障、爆破碉堡)'},
   rec:{n:'偵察連',atk:.6,def:.4,w:0,mp:.3,eq:{inf:6},ap:0,sup:1,d:'攻擊 +5%'},
   mot:{n:'摩托化步兵營',atk:1.5,def:3.2,w:2,mp:1.8,eq:{inf:19,mot:6},ap:0,tech:'mot1',motor:1,ge:'inf'},
   mech:{n:'機械化步兵營',atk:2,def:4,w:2,mp:1.8,eq:{inf:16,mot:4,tank:3},ap:1,tech:'mech1',motor:1,armor:.5,ge:'inf'},
@@ -22,15 +23,15 @@ const BAT_KEYS=Object.keys(BAT);
 const MAX_LINE=10,MAX_SUP=2;
 function defaultTpls(){return{inf:{n:'步兵師',b:{inf:5,art:1}},arm:{n:'裝甲師',b:{arm:4,inf:1,art:1}}}}
 function tplOf(N,id){N.tpl=N.tpl||defaultTpls();return N.tpl[id]||N.tpl.inf||defaultTpls().inf}
-function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,motor=0;const eq={};const at2=N?(has(N,'at2')?2:0)+(has(N,'at3')?3:0):0,iat=N&&has(N,'iat')?2:0,mc2=N&&has(N,'mech2')?1.15:1;/* 新版:反戰車砲 III、步兵反戰車武器、機械化步兵 II */
+function calcTpl(T,N){const b=T.b;let atk=0,def=0,w=0,mp=0,ap=0,line=0,armor=0,motor=0,mtnN=0;const eq={};const at2=N?(has(N,'at2')?2:0)+(has(N,'at3')?3:0):0,iat=N&&has(N,'iat')?2:0,mc2=N&&has(N,'mech2')?1.15:1;/* 新版:反戰車砲 III、步兵反戰車武器、機械化步兵 II */
   const gw={a:{},d:{}};let alw=0,als=0,spw=0,sps=0;/* 代數權重、裝甲等級(按裝甲量加權)、裝甲營速度 */
-  for(const[k,n]of Object.entries(b)){if(!n)continue;const B=batOf(k);if(!B)continue;const bm=k==='mech'?mc2:1;atk+=B.atk*n*bm;def+=B.def*n*bm;w+=B.w*n;mp+=B.mp*n;ap=Math.max(ap,B.ap+((k==='at'||k==='td')?at2:k==='inf'?iat:0));if(!B.sup)line+=n;if(B.armor)armor+=n*(B.armor===1?1:B.armor);if(B.motor||B.armor)motor+=n;for(const[e,v]of Object.entries(B.eq))eq[e]=(eq[e]||0)+v*n;
+  for(const[k,n]of Object.entries(b)){if(!n)continue;const B=batOf(k);if(!B)continue;const bm=k==='mech'?mc2:1;atk+=B.atk*n*bm;def+=B.def*n*bm;w+=B.w*n;mp+=B.mp*n;ap=Math.max(ap,B.ap+((k==='at'||k==='td')?at2:k==='inf'?iat:0));if(!B.sup)line+=n;if(k==='mtn')mtnN+=n;if(B.armor)armor+=n*(B.armor===1?1:B.armor);if(B.motor||B.armor)motor+=n;for(const[e,v]of Object.entries(B.eq))eq[e]=(eq[e]||0)+v*n;
     /* 代數權重按裝備價值,攻防同一個權重:換新裝備時整個師攻防等比例變強 */for(const k in B.eq){const gk=typeof GEN_EQ!=='undefined'&&GEN_EQ[k]?k:'_';const v=B.eq[k]*n*(gk==='_'?(EQ[k]?EQ[k].cost:1):genCost(k,1));gw.a[gk]=(gw.a[gk]||0)+v;gw.d[gk]=(gw.d[gk]||0)+v}
     if(B.armor){const aw=n*(B.armor===1?1:B.armor);alw+=aw;als+=aw*(B.arml||6)}if(B.armor===1){spw+=n;sps+=n*(B.spd||34)}}
   if(b.eng){def*=1.08}if(b.rec){atk*=1+.05*(N&&has(N,'armcar')?2:1)}
   const af=line?armor/line:0,mf=line?motor/line:0;const aspd=spw?Math.round(sps/spw):34;
   return{n:T.n,atk:+atk.toFixed(1),def:+def.toFixed(1),w:Math.max(1,w),mp:+mp.toFixed(1),eq,ap,hard:+(af*.75).toFixed(2),cat:af>=.4?'arm':'inf',spd:af>=1/3?aspd:mf>=.75?30:22,days:Math.round(25+3*line+4*armor),line,af,
-    gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6}}
+    gw:(typeof S!=='undefined'&&S&&S.exp)?gw:null,arml:alw?+(als/alw).toFixed(1):6,mtnF:line?+(mtnN/line).toFixed(2):0,eng:b.eng?1:0,art:b.art||0}}
 // 效能:範本的編成(T.b)不會原地修改(編輯與 AI 都換成新物件),先用物件本身比對,避免每次都轉成字串
 function tplStats(N,id){const T=tplOf(N,id);const a=(has(N,'at2')?1:0)+(has(N,'at3')?2:0)+(has(N,'iat')?4:0)+(has(N,'mech2')?8:0),c=has(N,'armcar');if(T._s&&T._bRef===T.b&&T._a===a&&T._c===c)return T._s;
   const v=JSON.stringify(T.b)+a+(c?1:0)+(S&&S.exp?'x':'');if(!T._s||T._v!==v){T._s=calcTpl(T,N);T._v=v}
@@ -158,7 +159,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
     const help=S.units.filter(u=>u.tag===tag&&!u.sea&&!us2.includes(u)&&(u.att===e||(u.path.length===1&&u.path[0]===e&&NB[u.p].includes(e)&&canStrike(tag,u.p,e))));/* 還在路上、走到旁邊省份的師不算:它們這一波不會一起進攻,算進去會高估(例如預估 1.05、開打 0.63) */
     // 和實際戰鬥同一套寬度:從幾個方向進攻決定可上場的師數(1 個方向 1 倍、2 個方向 1.5 倍、3 個以上 2 倍);正在走進目標省份的敵軍也算進守方
     const inc=[];for(const q of NB[e])for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&d.path.length===1&&d.path[0]===e)inc.push(d);
-    const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)};
+    const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)*depthEst(all,wA,e)/* 縱深壓力 */};
     /* 旁邊省份沒在進攻、組織度 30% 以上的敵軍也算進守方(只補到戰場寬度):它們一兩天內就能增援,不算會高估(例如預估 0.92、隔天增援到 13 師後只剩 0.37)。和自動收復同一套算法 */const nr=[];for(const q of NB[e]){if(q>=NL)continue;for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&!inc.includes(d)&&d.att==null&&d.org>.3)nr.push(d)}const DD=D.concat(inc,nr);
     const ds=withDefOrg(DD,etaTo(us2,e),()=>widthPow(DD,e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
     if(lend.length&&DD.length&&!(ap>dz*.9)){const ap2=odds(us2.concat(lend));if(ap2>dz*.9){ap=ap2;bor=lend.length;us2.push(...lend)}}

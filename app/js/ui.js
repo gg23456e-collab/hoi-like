@@ -833,7 +833,7 @@ function paneTemplates(N){let h='<h2>師團範本與訓練</h2>';
     h+=`<p class="small mut">一場戰鬥能投入的寬度有限(平原約 130):大師團單位強,但同樣寬度能放的師團較少。裝甲化高的師團較難被打傷,穿甲可以抵消敵方的裝甲化${S.exp?'(敵方穿甲達到我方的裝甲值才完全抵消:輕坦 5、中坦 6、重坦 9)':''}。戰車營占戰鬥營 40% 以上時算裝甲師(移動較快)。</p>`;
     h+=`<div class="btns"><button class="sm pri" data-act="tsave">儲存範本</button><button class="sm ghost" data-act="tcancel">取消</button></div>`;
     return h}
-  h+=`<div class="btns"><button class="sm pri" data-act="tnew">+ 設計新師團</button>${TPL_PRESETS.filter(p=>!(N.tpl||{})[p.id]).map(p=>{const ok=!p.tech||has(N,p.tech);return `<button class="sm" data-act="tpreset" data-k="${p.id}" ${ok?'':'disabled'} title="${esc(p.d)}${ok?'':'(需要科技「'+TECH[p.tech].n+'」)'}">+ ${esc(p.n)}</button>`}).join('')}</div><p class="small mut">範本數量不限;常用範本可以一鍵加入,加入後也能再編輯。</p>`;
+  h+=`<div class="btns"><button class="sm pri" data-act="tnew">+ 設計新師團</button>${TPL_PRESETS.filter(p=>!(N.tpl||{})[p.id]&&(!p.exp||S.exp)).map(p=>{const ok=!p.tech||has(N,p.tech);return `<button class="sm" data-act="tpreset" data-k="${p.id}" ${ok?'':'disabled'} title="${esc(p.d)}${ok?'':'(需要科技「'+TECH[p.tech].n+'」)'}">+ ${esc(p.n)}</button>`}).join('')}</div><p class="small mut">範本數量不限;常用範本可以一鍵加入,加入後也能再編輯。</p>`;
   {const rear=(N.armies||[]).reduce((a,A)=>a+(A.front&&A._rear||0),0);if(rear>=3)h+=`<p class="small" style="color:#e0c070">已有 ${rear} 個師因為前線省份達到補給上限,在後方待命。再訓練的師暫時也上不了前線;可以先把人力和裝備用在補充現有部隊、建補給設施,或開新的戰線。</p>`}
   for(const[k,T]of Object.entries(N.tpl||{})){if(!tplCanUse(N,T))continue;const t=tplStats(N,k);const cost=Object.entries(t.eq).map(([e,v])=>`${EQ[e].n} ${v}`).join('、');const nu=S.units.filter(x=>x.tag===S.player&&x.tp===k).length;
     h+=`<div class="row"><span class="grow"><b>${esc(t.n)}</b> <span class="small mut">${nu} 個師${(el=>el.length?`(其中 ${el.length} 個精銳師:${[...new Set(el.map(x=>x.nm||'精銳'))].join('、')},攻防 +15%)`:'')(S.units.filter(x=>x.tag===S.player&&x.tp===k&&x.elite))}</span><div class="small mut">${Object.entries(T.b).map(([b,n])=>BAT[b].n+'×'+n).join('、')}</div><div class="small mut">攻 ${t.atk} 防 ${t.def} 寬 ${t.w} · 人力 ${t.mp}k、${cost} · ${t.days} 天</div></span><span style="display:flex;flex-direction:column;gap:4px;width:88px;flex-shrink:0"><button class="sm" data-act="train" data-k="${k}">訓練</button><button class="sm ghost" data-act="tedit" data-k="${k}" title="${tplInUse(N,k)?'已有師團使用這個範本:修改後會另存成新範本,現有的師團不會改變':'修改這個範本'}">${tplInUse(N,k)?'另存新範本':'編輯'}</button>${k!=='inf'&&k!=='arm'&&!nu?`<button class="sm ghost" data-act="tdelt" data-k="${k}">刪除</button>`:''}</span></div>`}
@@ -843,6 +843,7 @@ const TPL_PRESETS=[
   {id:'p_gar',n:'守備師',b:{inf:4},d:'便宜、訓練快,適合守城市和海岸'},
   {id:'p_hinf',n:'重步兵師',b:{inf:6,art:2,eng:1},d:'火砲較多,攻防都比較強,但寬度大、成本高'},
   {id:'p_at',n:'反戰車步兵師',b:{inf:6,art:1,at:1},d:'有穿甲能力,用來對付裝甲師',tech:'at1'},
+  {id:'p_mtn',n:'山地師',b:{mtn:5,art:1},d:'在山地、丘陵進攻時,大幅抵銷守方的地形優勢;平地稍弱',tech:'mtn1',exp:1},
   {id:'p_mot',n:'摩托化師',b:{mot:6,art:1},d:'移動快,適合追擊與快速補防',tech:'mot1'},
   {id:'p_mech',n:'機械化師',b:{mech:6,arm:2},d:'快速又有一定的裝甲',tech:'mech1'},
 ];

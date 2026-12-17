@@ -53,6 +53,17 @@ function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&
     if(!ok)continue;/* 救不回來:不派 */
     for(const u of go){u.path=[b.E];u._rf=S.day+AI_RF_LOCK;u._rfP=b.E;left--}B0[b.E+':'+b.at]=-S.day;
     if(typeof window!=='undefined'&&window._RFLOG)window._RFLOG.push([S.day,b.E,go.length,+b.r.toFixed(2)])}}
+// 沿海守備(新版,所有國家相同;島國照舊):交戰中的敵國有水面艦隊、3000 公里內控制沿海省份時,本土勝利點 3 以上、不在前線的沿海城市都派守軍,
+// 每城 1 個師(勝利點 10 以上 2 個),依勝利點排序,總數最多全軍 5%(和縱深守軍的 10% 分開算)。取代原本「大國只守前 3 大沿海城市」。
+// 史實參照:中國在福建、廣東留有地方部隊;日軍 1938 年大亞灣登陸面對第四戰區。window.CAPT='oldcoast' 回到舊版
+function coastOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcoast')}
+function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};let budget=Math.round(nU*.05);if(budget<=0)return l;
+  const th=[];for(const t of N.war){const T=N_(t);if(!T||!T.alive||!S.fleets.some(f=>f.tag===t&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0))continue;
+    for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
+  if(!th.length)return l;
+  const cs=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=3&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
+  for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
+  return l}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag){u.hg=null;u.og=null}
@@ -69,14 +80,15 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
     for(let i=0;i<NL;i++){if(!own(i)||PV[i]<3)continue;
       if(held.has(i))cand.add(i);// 已經有守軍的城市(包括剛變成前線的)
       else if(!hostileAdj(tag,i)&&dF&&dF[i]>=1&&dF[i]<=5)cand.add(i)}
-    if(N.major)for(let i=0;i<NL;i++)if(own(i)&&P[i].s.length&&!hostileAdj(tag,i)&&PV[i]>=3)cand.add(i);
+    const COAST=coastOn();if(N.major&&!COAST)for(let i=0;i<NL;i++)if(own(i)&&P[i].s.length&&!hostileAdj(tag,i)&&PV[i]>=3)cand.add(i);
     if(own(N.capital)){const k=Math.max(1,Math.min(2,budget));want.push([N.capital,k]);budget=Math.max(0,budget-k);cand.delete(N.capital)}
     // 只剩 3 省以下:每省至少 1 個師(不讓 AI 把家整個搬空)
     {const mine=[];for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&i!==N.capital)mine.push(i);if(mine.length+(own(N.capital)?1:0)<=3&&us.length>mine.length+1)for(const i of mine){want.push([i,1]);cand.delete(i)}}
     // 沿海前 3 大(大國)只取前 3 個;其他照勝利點排序,預算不夠時取勝利點高的
     let list=[...cand].sort((a,b)=>PV[b]-PV[a]);
-    if(N.major){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
+    if(N.major&&!COAST){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
     list=list.slice(0,Math.max(0,budget));
+    if(COAST){const cw0=coastWant(N,us.length);const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
     if(list.length){const tv=list.reduce((a,i)=>a+PV[i],0);let left=budget-list.length;const n={};for(const i of list)n[i]=1;
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
@@ -137,10 +149,24 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
   while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
-    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';const t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';const tp=tplStats(N,t);
+    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
     if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}
+// 新版規則:電腦的山地師。有「山地與寒地裝備」且在打仗時,看前線對面的敵方省份有多少比例是山地或丘陵,新訓練的步兵師按這個比例(最多 30%)改練山地師(和玩家同一個範本)。CAPT='nomtnai' 關閉
+function aiMtnShare(N){if(N._mtS&&S.day-N._mtS.d<30)return N._mtS.v;let n=0,m=0;const seen=new Set();
+  for(let p=0;p<NL;p++){if(S.prov[p].c!==N.tag)continue;for(const q of NB[p]){if(q>=NL||seen.has(q))continue;const c=S.prov[q].c;if(!c||!atWar(N.tag,c))continue;seen.add(q);n++;if(PT[q]==='mountain'||PT[q]==='hills')m++}}
+  const v=n?m/n:0;N._mtS={d:S.day,v};return v}
+function aiWantMtn(N,divs){if(!S.exp||window.CAPT==='nomtnai'||N.tag===S.player||!N.war.length||!has(N,'mtn1')||!batOf('mtn'))return false;
+  const sh=Math.min(.3,aiMtnShare(N));if(sh<.05)return false;N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_mtn)N.tpl.p_mtn={n:'山地師',b:{mtn:5,art:1}};
+  const cur=S.units.filter(u=>u.tag===N.tag&&u.tp==='p_mtn').length+N.train.filter(x=>x.t==='p_mtn').length;return cur<sh*divs}
+// 電腦的工兵師:交戰前線對面有要塞的省份佔多少,就讓多少比例的新步兵師加編工兵連(最多三成);和玩家同一套工兵規則
+function aiEngShare(N){if(N._enS&&S.day-N._enS.d<30)return N._enS.v;let n=0,m=0;const seen=new Set();
+  for(let p=0;p<NL;p++){if(S.prov[p].c!==N.tag)continue;for(const q of NB[p]){if(q>=NL||seen.has(q))continue;const c=S.prov[q].c;if(!c||!atWar(N.tag,c))continue;seen.add(q);n++;if(S.prov[q].fort)m++}}
+  const v=n?m/n:0;N._enS={d:S.day,v};return v}
+function aiWantEng(N,divs){if(!engFortOn()||window.CAPT==='noengai'||N.tag===S.player||!N.war.length)return false;
+  const sh=Math.min(.3,aiEngShare(N));if(sh<.05)return false;N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_eng)N.tpl.p_eng={n:'步兵師(工兵)',b:Object.assign({},tplOf(N,'inf').b,{eng:1})};
+  const cur=S.units.filter(u=>u.tag===N.tag&&u.tp==='p_eng').length+N.train.filter(x=>x.t==='p_eng').length;return cur<sh*divs}
 const AI_MOB_WAR=0;/* 電腦戰時也是一有動員懲罰就停止訓練(B 方案,24 局測試通過);這是電腦的判斷習慣,不是規則 */
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
 // 登陸目標的防守兵力:目標本身加上陸路 R 格內的敵軍(上岸後很快會趕來增援);所有國家同一規則
@@ -369,12 +395,12 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];
         /* 空省份:隔壁的敵軍走一步就能回防時不派單獨一個師進去(抵達時常已有大軍,變成 0.04 的自殺攻擊) */if(S.exp){let nb=0;for(const x of NB[pl.e])if(x<NL&&!friendly(tag,x))nb=Math.max(nb,enemyFrontPow(tag,x));if(nb>unitPow(u,pl.e,true)*2)continue}
         u.path=[pl.e];used.add(u);if(DG)DG.emptyT++;continue}
-      const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*Math.min(2,1+.5*(dirs-1)))*13;const ex=pile&&onE[pl.e]||[];const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW);
+      const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*Math.min(2,1+.5*(dirs-1)))*13;const ex=pile&&onE[pl.e]||[];const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*depthEst(us.concat(ex),capW,pl.e);/* 縱深壓力:超出寬度的預備隊 */
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
-        let go=us;if(S.exp){const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*1.3)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*1.3)continue;go.push(u);w+=uw}}
+        let go=us;if(S.exp){const cm=depthOn()&&DEPTH_AI?2:1.3;/* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
         for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
   }else aiPeacetime(N,mine,idle,false);
 }
@@ -387,7 +413,7 @@ function retakeOdds(tag,b,us,o={}){const inc=[];for(const q of NB[b])for(const d
   const D=(S.at[b]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)).concat(inc,nr);const cap=(WIDTH[PT[b]]||8)*13;
   const dirs=Math.max(1,new Set(us.map(u=>NB[b].includes(u.p)?u.p:-1)).size);const N=N_(tag);
   const wA=Math.round((WIDTH[PT[b]]||8)*Math.min(2,1+.5*(dirs-1)*Math.max(0,1+(mods(N).flank||0))))*13;
-  const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1):0;return{ap,dp,nD:D.length-nr.length,nNear:nr.length,wA}}
+  const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1)*depthEst(us,wA,b):0;return{ap,dp,nD:D.length-nr.length,nNear:nr.length,wA}}
 // 每一省的收復紀錄(玩家的自動收復與電腦相同):進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回(進攻失敗或得而復失)就暫停這一省 180 天;日誌只寫給玩家
 function rtTrack(N){const tag=N.tag,me=tag===S.player;N._rt=N._rt||{};const RT=N._rt;
   // 每一省的自動收復紀錄:進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回來(進攻失敗或得而復失)就暫停這一省 180 天
