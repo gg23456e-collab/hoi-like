@@ -102,7 +102,7 @@ function modSources(N,key){const out=[];const add=(n,v)=>{if(v&&Math.abs(v)>=.00
     for(const a of p2Hired(N)){let v=(a.m&&a.m[key])||0;if(a.mf){const x=a.mf(N);v+=(x&&x[key])||0}
       if(a.sp)for(const[id,dv]of Object.entries(a.sp)){const D=SPIRITS[id];if(D&&hasSpirit(N,id)&&typeof D.m[key]==='number')v+=D.m[key]*dv}add('顧問 '+a.n,v)}}
   else{const lt=leaderTrait(N);if(lt)add('領袖 '+N.leader,lt.m[key]||0);for(const a of advHired(N))add('顧問 '+a.n,ADV_TRAIT[a.tr].m[key]||0)}
-  for(const s of N.spirits||[]){const D=SPIRITS[s.id];if(D&&typeof D.m[key]==='number')add('精神「'+D.n+'」',D.m[key]*spiritLvEff(s))}
+  for(const s of N.spirits||[]){const D=SPIRITS[s.id];if(!D)continue;const{dm,lv}=spiritEff(N,s);if(typeof dm[key]==='number')add('精神「'+D.n+'」'+(s.id==='purge'&&lv<spiritLvEff(s)-.001?`(已消退 ${Math.round((1-purgeFade(N))*100)}%)`:''),dm[key]*lv)}
   const tot=out.reduce((a,x)=>a+x[1],0),all=mods(N)[key]||0;if(Math.abs(all-tot)>=.0005)add('其他',all-tot);return out}
 function moraleDay(N){if(N.ws==null)initMorale(N);
   const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);

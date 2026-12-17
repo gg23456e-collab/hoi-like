@@ -25,7 +25,7 @@ const SPIRITS={
   dec_req_rubber:{n:'徵用:橡膠',d:'回收民間橡膠製品。',m:{add_rubber:3}},
   dec_req_tungsten:{n:'徵用:鎢',d:'擴大鎢礦開採。',m:{add_tungsten:3}},
   dec_req_chromium:{n:'徵用:鉻',d:'擴大鉻礦開採。',m:{add_chromium:3}},
-  purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
+  purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。和大國開戰後,實戰經驗逐步培養出新的指揮官:效果在一年內線性消退到零。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
     end:N=>warDaysWithMajor(N)>=365,endTxt:'與大國交戰滿一年(戰爭淘汰出新一代指揮官)'},
   winter_exp:{n:'寒地作戰經驗',d:'熟悉嚴寒氣候下的作戰與後勤。',m:{winter:.5}},
   fra_weary:{n:'戰間期的厭戰',d:'一戰的創傷讓民眾和軍隊都不願再戰。',m:{ws:-.1,qual:-.08},
@@ -37,7 +37,7 @@ const SPIRITS={
   eng_appease:{n:'綏靖政策',d:'政府傾向以讓步換取和平。',m:{ws:-.08},
     end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'與大國交戰'},
   jap_rivalry:{n:'陸海軍對立',d:'陸軍與海軍爭奪資源,戰略各行其是。',m:{res:-.1,ppg:-.2}},
-  blitz_off:{n:'閃擊攻勢',d:'集中裝甲與空軍,在開戰初期迅速突破敵軍防線(擁有「閃擊戰」精神的國家,對陸地接壤、陸軍 10 個師以上的國家宣戰時取得;再次取得時刷新天數,不疊加)。',m:{allAtk:.2,armAtk:.4}},
+  blitz_off:{n:'閃擊攻勢',d:'集中裝甲與空軍,在開戰初期迅速突破敵軍防線:裝甲師進攻 +60%,步兵不受影響(擁有「閃擊戰」精神的國家,對陸地接壤、陸軍 10 個師以上的國家宣戰時取得;再次取得時刷新天數,不疊加)。',m:{armAtk:.6}},/* 2026/12 校準:改成只加裝甲師(原本全軍攻擊 +20%、裝甲 +40%;CAPT='oldblitz' 可切回) */
   surprised:{n:'遭到突襲',d:'在尚未動員時遭到攻擊,指揮與部署一片混亂。',m:{allDef:-.15,allAtk:-.15,org:-.2}},
   jap_navsup:{n:'日本海軍支援',d:'海軍艦砲與陸戰隊支援上海一帶的登陸部隊(第二次上海事變登陸時取得)。',m:{},txt:'上海 300 公里內的沿海省份:日軍攻擊 +20%、防禦 +20%、戰鬥中的組織度損失 −25%'},
   ita_unready:{n:'準備不足',d:'軍隊的裝備與訓練跟不上野心。',m:{prodCap:-.05,org:-.1}},
@@ -64,7 +64,11 @@ function removeSpirit(N,id,why){if(!hasSpirit(N,id))return;N.spirits=N.spirits.f
   if(N.tag===S.player)log(`國家精神「${SPIRITS[id].n}」已移除${why?'('+why+')':''}。`,'good')}
 function setSpiritLv(N,id,lv){const s=N.spirits&&N.spirits.find(x=>x.id===id);if(!s)return;s.lv=Math.max(0,lv);N._m=null;if(s.lv<=0)removeSpirit(N,id)}
 // 併入 mods():加總各精神的修正
-function spiritMods(N,m){if(!N.spirits)return;for(const s of N.spirits){const D=SPIRITS[s.id];if(!D)continue;const lv=spiritLvEff(s);for(const[k,v]of Object.entries(D.m))m[k]=(m[k]||0)+v*lv}}
+// 精神實際生效的數值(含大清洗消退、閃擊攻勢新舊規則);spiritMods 與修正值明細共用
+function spiritEff(N,s){const D=SPIRITS[s.id];let lv=spiritLvEff(s),dm=D.m;if(s.id==='blitz_off'&&window.CAPT==='oldblitz')dm={allAtk:.2,armAtk:.4};if(s.id==='purge'&&window.CAPT!=='oldpurge')lv*=purgeFade(N);return{dm,lv}}
+function spiritMods(N,m){if(!N.spirits)return;for(const s of N.spirits){if(!SPIRITS[s.id])continue;const{dm,lv}=spiritEff(N,s);for(const[k,v]of Object.entries(dm))m[k]=(m[k]||0)+v*lv}}
+// 大清洗消退:和大國開戰後一年內線性消退(滿一年時精神本身也結束)
+function purgeFade(N){return Math.max(0,1-(typeof warDaysWithMajor==='function'?warDaysWithMajor(N):0)/365)}
 // 實際強度 = 基本強度 + 暫時加重(隨時間線性消退)
 function spiritLvEff(s){let lv=s.lv==null?1:s.lv;for(const b of s.tmp||[])lv+=b.a*Math.max(0,1-(S.day-b.t0)/b.d);return +lv.toFixed(3)}
 // 暫時加重:amt 在 days 天內逐步消退到 0(例如整編軍閥讓「派系林立」暫時加重)。精神不存在時以基本強度 0 建立。
