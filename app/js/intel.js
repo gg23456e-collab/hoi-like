@@ -98,7 +98,7 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.op
       for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();
       if(me)logI(`破壞行動成功:${nm(o.t)}損失 1 座工廠。`,'good');if(them)logI(`${nm(N.tag)}的特工炸毀了我們 1 座工廠!`,'bad')}
     else if(o.k==='resist'){const R=resArr();S.prov.forEach((q,i)=>{if(i<NL&&q.c===o.t&&occupiedForeign(i))R[i]=Math.min(1,R[i]+.25)});if(me)logI(`${nm(o.t)}佔領區的抵抗運動獲得了我們的武器與資金。`,'good');if(them)logI(`敵方特工在我們的佔領區煽動抵抗。`,'bad')}
-    else if(o.k==='steal'){const c=stealable(N,T).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)logI(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them)logI(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。`,'bad')}}
+    else if(o.k==='steal'){const c=stealable(N,T).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)logI(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them){const sp=spyOf(T);sp.stolen=(sp.stolen||0)+1;logI(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。我們沒有損失:科技還在,研究也不受影響;只是對方省下了研究時間,裝備可能更快追上我們。反情報等級 ${sp.ci}/3,提高等級(總覽的情報機構)可以降低敵方間諜的成功率。`,'bad')}}}
     else if(o.k==='coup'){if((T.stab||0)>=.5)continue;if(T.war.includes(N.tag))makePeace(N.tag,o.t,true);leaveFaction(o.t);T.ideo=N.ideo;T.leader='臨時政府';T.ltr=null;T.stab=.45;T.over=null;
       /* 大國:新政府求和、退出所有戰爭,成為中立(不加入任何陣營);小國:加入策動國的陣營(所有國家同一規則) */
       if(T.major){for(const e of T.war.slice())makePeace(o.t,e,true);refreshAll();logI(`${nm(o.t)}發生政變!新政府退出戰爭、離開原陣營,成為中立國。`,'big')}

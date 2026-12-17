@@ -609,7 +609,8 @@ const EVENTS=[
  {id:'eth',d:[1936,5,5],cond:()=>alive('ETH')&&alive('ITA')&&atWar('ITA','ETH')&&(S.exp||N_('ETH').ai&&N_('ITA').ai)/* 新規則:玩家也適用(攻下首都就結束) */,run(){annex('ITA','ETH','義大利軍攻陷阿迪斯阿貝巴,衣索比亞被併入義屬東非。')}},
  {id:'xian',d:[1936,12,12],cond:()=>alive('CHI')&&!S.fac.CN,run(){
    S.fac.CN={n:'中國統一戰線',leader:'CHI',m:[],c:'#5a7fc0'};const go=t=>{if(alive(t)&&!N_(t).fac)joinFaction(t,'CN')};go('CHI');
-   for(const t of['PRC','SHX','GXC','YUN','XSM'])if(alive(t)&&!N_(t).fac)ask(t,'西安事變','張學良在西安扣押蔣中正,要求停止內戰、一致抗日。要加入國共合作的統一戰線嗎?',[['加入統一戰線',()=>go(t)],['保持獨立',()=>{}]],0,'CHI');
+   const ans=[];for(const t of['PRC','SHX','GXC','YUN','XSM'])if(alive(t)&&!N_(t).fac){ask(t,'西安事變','張學良在西安扣押蔣中正,要求停止內戰、一致抗日。要加入國共合作的統一戰線嗎?',[['加入統一戰線',()=>go(t)],['保持獨立',()=>{}]],0);if(N_(t).ai)ans.push(nm(t)+(N_(t).fac==='CN'?'加入':'保持獨立'))}
+   /* 各方的回覆合併成一則通知,不要連跳好幾個視窗 */if(S.player==='CHI'&&ans.length)notify('西安事變',`各方回覆:${ans.join('、')}。`);
    if(S.player!=='CHI')notify('西安事變','蔣中正在西安被扣押後同意停止剿共,國共兩黨與各地軍閥組成抗日統一戰線。')}},
  {id:'marco',d:[1937,7,7],cond:()=>alive('JAP')&&alive('CHI')&&!atWar('JAP','CHI'),run(){
    ask('JAP','盧溝橋事變','北平郊外的盧溝橋發生衝突。要藉機對中國發動全面戰爭嗎?',[['全面侵華',()=>declareWar('JAP','CHI',{call:true})],['就地解決',()=>{}]],0,'CHI')}},
