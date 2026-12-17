@@ -65,7 +65,8 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
   if(A.obj!=null&&!atWar(tag,S.prov[A.obj].c)){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已不屬於交戰國(現由${nm(S.prov[A.obj].c)}控制),目標已清除。`,'warn');A.obj=null}
   // 進攻目標 20 天沒有更接近(離目標的省份數沒有減少),而且目標旁已沒有我方省份:清除目標並通知,部隊交還自動調度
   if(A.obj!=null){const hp=bfsHops(tag,[A.obj],y=>y<NL);let dmin=1e9;for(const u of us)if(hp[u.p]>=0&&hp[u.p]<dmin)dmin=hp[u.p];
-    if(A._objK!==A.obj||dmin<A._objB){A._objK=A.obj;A._objB=dmin;A._objD=S.day}
+    /* 增援還在路上(有師正往更接近目標的地方移動 100 公里以上)時不算停滯:剛設目標、部隊從遠處集結的這段時間不會被清除 */const comingN=us.filter(u=>u.path.length&&km(u.path[u.path.length-1],A.obj)<km(u.p,A.obj)-100).length;
+    if(A._objK!==A.obj||dmin<A._objB||comingN>=2){if(A._objK!==A.obj||dmin<A._objB)A._objB=dmin;A._objK=A.obj;A._objD=S.day}
     else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){if(tag===S.player)log(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。`,'warn');A.obj=null;A._objK=null}}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到集團軍的前線或目標改變,或按「交還集團軍」
   const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk){u.man=false;u.manK=null;u.manAtk=null}
@@ -86,7 +87,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
       A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);failed(e,r);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);if(!F.length)return;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
-  if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));F=F.slice(0,Math.max(3,Math.ceil(us.length/4)))}
+  if(A.obj!=null){F.sort((a,b)=>km(a,A.obj)-km(b,A.obj));/* 有進攻目標:兵力集中在目標方向的一段前線(離目標比最近的前線省份多 300 公里以內,至少 3 省),其他段落交給其他集團軍;原本取最近的 1/4 師數個省份,整條長前線時會散到近千公里外 */const k0=km(F[0],A.obj)+300;F=F.filter((p,i)=>i<3||km(p,A.obj)<=k0)}
   const idle=u=>!u.path.length&&u.att==null;
   // 分配:按威脅分配到前線省份
   // 威脅取約一週的平均(指數平滑),避免敵軍短暫調動就讓部隊來回跑
@@ -120,7 +121,7 @@ function armyPlanTick(N,A){if(A.hold||!A.front&&A.obj==null)return;/* 固守:保
         const cp0=N.capital,kc=cp0!=null?km(p,cp0):1e9;let bd=1e9;for(let i=0;i<NL;i++){if(dP[i]<=0||dE[i]<2||!friendly(tag,i)||fnb(i)<2)continue;if(cp0!=null&&km(i,cp0)>kc+200)continue;/* 往首都(大後方)方向撤,不撤進半島、死巷 */const sc=dP[i]*3-Math.min(dE[i],4);if(sc<bd){bd=sc;dest=i}}}
       if(dest<0)continue;
       let n=0;for(const u of mine){if(out<=0)break;const path=findPath(tag,u.p,dest,u.type,true);if(!path||!path.length)continue;u.path=path;u.rd=null;u.reT=S.day;have[p]--;if(dest in have)have[dest]++;out--;n++;moved++}
-      if(n)say(p,`${A.n}:${pname(p)}有被包圍的危險,撤出 ${n} 個師到${pname(dest)},留 ${all.length-n} 個師守住${exits.length===1?'通道':'這一省'}。`)}
+      if(n&&tag===S.player&&!(S.day-(A._pullL[p]??-99)<10)){A._pullL[p]=S.day;/* 同一天同一省各集團軍的撤出合併成一則(plansTick 最後一起寫) */const B=(window._pullBuf=window._pullBuf||{})[p]=window._pullBuf[p]||{n:0,left:0,ar:[],dest:new Set(),one:exits.length===1};B.n+=n;B.left=all.length-n;B.ar.push(`${A.n} ${n}`);B.dest.add(pname(dest))}}
     if(pocket.length){const main=F.filter(p=>!pocket.includes(p)&&!bad.includes(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&u.army===A.id&&free(u)&&u.org>.3);if(!here.length)continue;
         const ex=NB[p].filter(q=>q<NL&&atWar(tag,S.prov[q].c)&&canStrike(tag,p,q));if(!ex.length)continue;
@@ -208,4 +209,5 @@ function previewTxt(v){if(!v)return '';const r=v.r;const verdict=r>=1.5?'有利'
   if(r<.6)L.push('建議:集中更多部隊、從多個方向進攻,或先取得制空權');
   return L.join('\n')}
 function widthPow(us,e,att,cap){const l=us.map(u=>[u,unitPow(u,e,att)]).sort((x,y)=>y[1]-x[1]);let w=0,s=0;for(const[u,v]of l){const uw=UT(u).w;if(w&&w+uw>cap)continue;w+=uw;s+=v}return s}
-function plansTick(N){for(const A of N.armies||[])armyPlanTick(N,A)}
+function plansTick(N){window._pullBuf={};for(const A of N.armies||[])armyPlanTick(N,A);
+  for(const[p,B]of Object.entries(window._pullBuf)){const d=[...B.dest].join('、');log(B.ar.length===1?`${B.ar[0].replace(/ \d+$/,'')}:${pname(+p)}有被包圍的危險,撤出 ${B.n} 個師到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`:`${pname(+p)}有被包圍的危險:${B.ar.length} 個集團軍共撤出 ${B.n} 個師(${B.ar.join('、')})到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`,'warn')}window._pullBuf=null}

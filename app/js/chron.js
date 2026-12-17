@@ -33,7 +33,7 @@ function chronCtl(i,t){const c=S.prov[i].c;return c===t||allied(t,c)}
 function chronDaily(){if(!chronOn())return;const me=S.player,M=N_(me);const W=S.chronW=S.chronW||{c:{},a:{}};
   if(M.alive)for(let i=0;i<NL;i++){if(P[i].tag!==me||PV[i]<CHRON_CITY_PV)continue;const ok=chronCtl(i,me);const was=W.c[i];if(was==null){W.c[i]=ok?1:0;continue}
     if(was&&!ok){W.c[i]=0;chron(`${pname(i)}失守(被${nm(S.prov[i].c)}佔領)。`,'loss')}else if(!was&&ok){W.c[i]=1;chron(`收復${pname(i)}。`,'win')}}
-  for(const t of M.war){const E=N_(t);if(!E||!E.alive||E.cap0==null)continue;const i=E.cap0;const k='e'+t;const mine=S.prov[i].c===me;if(mine&&!W.c[k]){W.c[k]=1;chron(`我軍攻佔${nm(t)}的首都${pname(i)}。`,'win')}else if(!mine&&W.c[k])W.c[k]=0}
+  for(const t of M.war){const E=N_(t);if(!E||!E.alive||E.cap0==null)continue;const i=E.cap0;const k='e'+t;const mine=S.prov[i].c===me;if(W.c[k]==null){W.c[k]=mine?1:0;continue}/* 第一次看到(開戰當下、讀舊存檔):只記下現況,不寫成剛攻佔 */if(mine&&!W.c[k]){W.c[k]=1;chron(`我軍攻佔${nm(t)}的首都${pname(i)}。`,'win')}else if(!mine&&W.c[k])W.c[k]=0}
   if(S.aidBy)for(const t in S.aidBy){const R=N_(t);if(!R||!R.alive||t===me)continue;const A=W.a[t]=W.a[t]||{};
     for(let i=0;i<NL;i++){if(P[i].tag!==t||(i!==R.cap0&&PV[i]<CHRON_AIDCITY_PV))continue;const ok=chronCtl(i,t);const was=A[i];if(was==null){A[i]=ok?1:0;continue}
       if(was&&!ok)A[i]=0;else if(!was&&ok){A[i]=1;if(S.day>=S.aidBy[t]){const m=`${nm(t)}收復${pname(i)}${i===R.cap0?'(首都)':''}。${chronAidLine(t)}`;chron(m,'aid');log(m,'good')}}}}}
