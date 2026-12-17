@@ -766,10 +766,11 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
     /* 玩家的師團在沒有補給時被擊退:5 天內再被擊退就沒有退路(會被殲滅),先提醒 */if(d.tag===S.player&&!again&&!inSupply(d)){const W=S.rtwQ=S.rtwQ||{};W[q]=(W[q]||0)+1}}
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d)){}
+  else if(seaEvac(d)){}
   else{d.dead=true;p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
 // 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
-function flushAnnih(){if(S.rtwQ){for(const[p,n]of Object.entries(S.rtwQ))logLoss(`${n>1?n+' 個師':'一個師'}在沒有補給的情況下被擊退到${pname(+p)}。5 天內再被擊退就沒有退路,會被殲滅:可以趁現在撤往有補給的地方,或打通補給線。`,'warn');S.rtwQ=null}
+function flushAnnih(){if(S.sevQ){for(const[p,n]of Object.entries(S.sevQ))logLoss(`${n>1?n+' 個師':'一個師'}在${pname(+p)}被包圍,由艦隊從海上撤回本國(重裝備丟失,兵力剩一半)。`,'warn');S.sevQ=null}if(S.rtwQ){for(const[p,n]of Object.entries(S.rtwQ))logLoss(`${n>1?n+' 個師':'一個師'}在沒有補給的情況下被擊退到${pname(+p)}。5 天內再被擊退就沒有退路,會被殲滅:可以趁現在撤往有補給的地方,或打通補給線。`,'warn');S.rtwQ=null}
   if(!S.annQ)return;for(const q of Object.values(S.annQ)){const tot=Object.values(q.n).reduce((a,b)=>a+b,0);const det=Object.entries(q.n).map(([k,v])=>v>1?`${k} ×${v}`:k).join('、');
     if(q.mine)logLoss(tot===1?`一個${det}在${pname(q.p)}被包圍殲滅!`:`${tot} 個師在${pname(q.p)}被包圍殲滅!(${det})`,'bad');
     else log(tot===1?`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`我軍在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
@@ -1065,6 +1066,13 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   if(t===S.player)gameOver(`${nm(t)}已經投降。`);
   else if(S.player&&N_(S.player).alive&&N_(S.player).war.length===0&&tally[S.player])log('目前沒有任何戰爭,你贏得了這一階段的勝利!','big')}
 // 投降國境內的盟軍:旁邊有自己或盟友的省份就退過去;在沿海或離海岸一步以內、附近海域不是敵方優勢就撤回本國(重裝備丟失,兵力剩一半),其餘被俘(所有國家相同)
+// 測試版:海上撤退(所有國家相同)。沒有陸路可退、也突圍失敗時,如果在海邊,而且附近海域有我方或盟軍艦隊、敵方艦隊不比我方強,
+// 就從海上撤回本國(同盟軍撤離的規則:重裝備丟失,兵力剩一半、組織度歸零)。歷史例子:敦克爾克、希臘、克里特、敖德薩
+function seaEvac(d){if(!S.exp||window.CAPT==='oldsea'||d.sea||!P[d.p].s.length)return false;
+  if(!P[d.p].s.some(z=>{const c=seaControl(d.tag,z);return c.mine>0&&c.en<=c.mine}))return false;
+  const N=N_(d.tag);const p=deployProv(N);if(p<0||p===d.p||hostileAt(d.tag,p))return false;
+  S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);const from=d.p;d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.5;N.stat.seaEv=(N.stat.seaEv||0)+1;
+  if(d.tag===S.player){S.sevQ=S.sevQ||{};S.sevQ[from]=(S.sevQ[from]||0)+1}return true}
 function evacAllies(t){const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const out={};
   const okZone=(tag,z)=>{const c=seaControl(tag,z);return c.en<=c.mine};
   for(const u of S.units.slice()){if(u.tag===t||u.sea||!inT(u.p)||!allied(u.tag,t))continue;const X=N_(u.tag);if(!X||!X.alive)continue;const r=out[u.tag]=out[u.tag]||{land:0,sea:0,lost:0};
