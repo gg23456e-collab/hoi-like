@@ -998,6 +998,12 @@ function peaceWhy(ai,other){const s=Math.round(warScore(ai,other)*100);const k=[
   return `${nm(ai)}拒絕和談:他們認為自己還能打下去。${nm(ai)}的戰況是 ${s>0?'+':''}${s};要 −30 以下,或交戰滿 365 天後 −10 以下才會接受(目前交戰 ${len} 天);首都被佔領時也會接受。歷史事件提出的和約是另一套條件,不受這裡影響。`}
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
 // 自動暫停「外交與世界大事」:別國的宣戰(牽涉大國)、加入陣營、投降、大國換領導人;和我國直接有關的已經由「開戰」等類別處理
+// 盟友投降或退出陣營:另成一類自動暫停(預設開啟、用視窗顯示),只列實際受影響的集團軍與部隊
+function allyExitNote(t,why){const pl=S.player;if(!pl||t===pl||!alive(pl))return null;const N=N_(pl);const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const L=[];
+  for(const A of N.armies||[]){if(A.obj!=null&&inT(A.obj))L.push(`${A.n}的進攻目標${pname(A.obj)}在${nm(t)}境內,可能失效`);else if(A.front&&A.front.tgt&&A.front.border&&A.front.tgt===t)L.push(`${A.n}的${nm(t)}邊境布防將取消`)}
+  const n=S.units.filter(u=>u.tag===pl&&!u.sea&&inT(u.p)).length;if(n)L.push(`我國有 ${n} 個師在${nm(t)}境內,會退回己方戰線、從海上撤回或被俘(戰報裡有結果)`);
+  const aid=typeof chronAidLine==='function'?chronAidLine(t):'';return `${nm(t)}${why}。${aid}${L.length?'\n'+L.map(x=>'・'+x).join('\n'):''}`}
+function apAlly(msg){if(msg&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('ally',msg,true)}
 function apWorld(msg){if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('world',msg,false)}
 function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
   if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
@@ -1007,8 +1013,9 @@ function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)ret
   for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk,quiet);
   evictStranded()}
 function leaveFaction(t,keep){const N=N_(t);if(!N.fac)return;const fk0=N.fac;
+  const allyMsg=S.player&&t!==S.player&&!keep&&N_(S.player).fac===fk0?allyExitNote(t,`退出了${S.fac[fk0].n}`):null;
   /* 宗主國退出陣營,傀儡國一起退出(之後宗主國加入哪個陣營,傀儡國也跟著) */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac===fk0)leaveFaction(X.tag,true);
-  const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep)evictStranded()}
+  const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep)evictStranded();if(allyMsg)apAlly(allyMsg)}
 // 陣營改變後,停在「已經不是盟友、也沒有交戰」的領土上的部隊撤回本國(和約後的處理相同),所有國家一樣
 function evictStranded(){const n={};for(const u of S.units){if(u.sea||!N_(u.tag))continue;const c=S.prov[u.p].c;if(c===u.tag||allied(u.tag,c)||atWar(u.tag,c))continue;
     const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
@@ -1067,6 +1074,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
   if(!main){return}
+  const allyMsg=S.player&&t!==S.player&&(allied(S.player,t)||typeof coBell==='function'&&coBell(S.player,t))?allyExitNote(t,`向${nm(main)}投降,退出戰爭`):null;
   evacAllies(t);
   // 海外殖民地:維琪法國或交給盟友
   let colTo=null;
@@ -1085,7 +1093,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
-  log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');if(t!==S.player)apWorld(`${nm(t)}投降了。`);
+  log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
   (S.caps=S.caps||[]).push({d:S.day,t,main});
   // 宗主國投降:附庸國跟著停戰,恢復獨立
   for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}
