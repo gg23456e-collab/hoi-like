@@ -148,8 +148,9 @@ function confFallback(t,pot,main){for(const i of pot){const q=S.prov[i];if(q.c==
 /* 維琪法國只收回南部的非佔領區(和投降時劃給維琪的範圍相同);北部與大西洋沿岸由佔領國暫管,不會因為佔領國標到政府就交給維琪(史實:1940 年停戰協定的佔領區) */
 function vicZone(i){return !colonial('FRA',i)&&P[i].lat<46.6&&P[i].lon>-1}
 const vicOK=(c,L)=>!c.vic||L.ps.every(vicZone);
+const vicOcc=(c,gw)=>gw||(Object.entries(c.pts0||{}).filter(([x])=>alive(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0]||null;
 function confLandDest(c,L){const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&alive(L.by)&&!cz(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];
-  const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h))&&vicOK(c,L);return h&&!back?{adm:h,gw}:{adm:null,gw}}
+  const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h))&&vicOK(c,L);if(!h&&!vicOK(c,L)&&vicOcc(c,gw))return{adm:vicOcc(c,gw),gw};return h&&!back?{adm:h,gw}:{adm:null,gw}}
 function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const out=[];S.conf=null;
   const all=c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps);
   const gov=c.lots.find(L=>L.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;
@@ -167,10 +168,11 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
     /* 兌現過的國家已經放棄這塊:不再由它暫管 */const cz=x=>c.keep[x]?.[L.id]===false,cs=Object.keys(L.hold).filter(x=>L.hold[x]>0&&cz(x));
     const h=L.by&&alive(L.by)&&!cz(L.by)?[L.by]:Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0];
     const back=gw&&(!h||h[0]===gw||allied(gw,h[0]))&&vicOK(c,L);
-    if(cs.length)out.push(`${L.n}(${cs.map(nm).join('、')}已兌現):${h&&!back?`由${nm(h[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
-    else if(!h||back)out.push(`${L.n}流標,歸還${nm(t)}${gw?'(傀儡政府)':''}`);
-    for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(h&&!back){q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
-    if(h&&!back)(adm[h[0]]=adm[h[0]]||[]).push(L.n)}
+    /* 維琪:北部沒人佔著的地也由佔領國(標到政府的國家)暫管,不交給維琪 */const hh=h||(!vicOK(c,L)&&vicOcc(c,gw)?[vicOcc(c,gw)]:null);
+    if(cs.length)out.push(`${L.n}(${cs.map(nm).join('、')}已兌現):${hh&&!back?`由${nm(hh[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
+    else if(!hh||back)out.push(`${L.n}流標,歸還${nm(t)}${gw?'(傀儡政府)':''}`);
+    for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(hh&&!back){const h=hh;q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
+    if(hh&&!back)(adm[hh[0]]=adm[hh[0]]||[]).push(L.n)}
   // 暫管會讓戰敗國一塊地都不剩時,不暫管:地直接還給它(戰敗國一定存在,除非土地全被永久拿走)
   if(Object.keys(adm).length&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
     for(const i of all){const q=S.prov[i];if(q.o!==t||!q.adm)continue;const by=q.adm.by;delete q.adm;q.c=t;confEvict(i,by)}
