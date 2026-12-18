@@ -69,7 +69,11 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
 const BW_R=.4,BW_CAP=.25,BW_NAP=.3;
 /* 集中攻勢:對某個敵國停滯 SP_STALL 天沒有佔到新省份時,選上一輪戰力比最高(至少 SP_MIN)但還不夠的目標,最多集中 SP_DAYS 天 */
-const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5;function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
+const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5;
+/* 集中攻勢的玩家可見紀錄:目標是玩家或盟友控制的省份時,集結時發偵察報告,發動、解散、結果都寫進戰報(只是訊息,不影響電腦的決定) */
+function spSee(c){return!!S.player&&(c===S.player||allied(S.player,c))}
+function spTrack(N){const tag=N.tag;if(!N._spR||!N._spR.length)return;N._spR=N._spR.filter(R=>{if(friendly(tag,R.e)){if(spSee(R.c0))log(`${nm(tag)}的集中攻勢打下了${pname(R.e)}(發動後 ${S.day-R.d} 天,投入 ${R.n} 師)。`,'bad','mil');return false}
+  if(S.day-R.d>20){if(spSee(R.c0))log(`${nm(tag)}對${pname(R.e)}的集中攻勢沒有成功(發動後 20 天仍未攻下,投入 ${R.n} 師)。`,'good','mil');return false}return true})}function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
 function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
 function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU&&N._bw.w===wk)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,w:wk,l};
   const mineC=c=>c===tag||(N_(c)&&N_(c).over===tag);const head=c=>{const X=N_(c);return X&&X.over?X.over:c};
@@ -349,7 +353,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       for(const p of fr){const c=S.prov[p].c;if(c===tag||!allied(tag,c))continue;if(doom(c)>=(dL[p]>=0?.5:.3))desired[p]=0}}
     /* 集中攻勢(所有國家相同):前線停滯時,把安全段多出來的兵力集中到最接近成功的進攻點(上一輪進攻計畫戰力比最高、但還不夠的目標;見 SP_*)。
        安全段:最近 30 天沒被進攻、現在也沒被進攻,而且相鄰敵軍的攻擊力不到我方守軍的 0.8 倍;每段最多抽一半;不抽瓶頸、口袋。CAPT=oldsp 關閉 */
-    if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS||!atWar(tag,S.prov[e].c)||friendly(tag,e))N._sp=null;else{
+    if(spOn())spTrack(N);
+    if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS||!atWar(tag,S.prov[e].c)||friendly(tag,e)){if(N._sp.n&&S.day-N._sp.d>SP_DAYS&&spSee(N._sp.c0))log(`${nm(tag)}在${pname(e)}一帶的集結已解散(${SP_DAYS} 天內沒有發動進攻)。`,'good','mil');N._sp=null}else{
       const frS=new Set(fr),stage=NB[e].filter(q=>frS.has(q)&&canStrike(tag,q,e)&&!neck.has(q)&&!pocket.has(q));const capF=p=>Math.max(1,provCap(p)-(oth[p]||0));
       let room=0;for(const q of stage)room+=Math.max(0,capF(q)-desired[q]);
       if(room>=1){const stS=new Set(stage),hit=new Set();for(const b of S.btLog||[])if(S.day-b.d1<=30&&b.dt===tag)hit.add(b.E);
@@ -358,7 +363,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         const don=fr.filter(p=>!stS.has(p)&&!neck.has(p)&&!pocket.has(p)&&!hit.has(p)&&ownC(S.prov[p].c)).sort((a,b)=>km(a,e)-km(b,e));let freed=0;
         for(const p of don){if(freed>=room)break;let en=0;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,p);if(en>=myP(p)*SP_SAFE)continue;
           const cut=Math.min(desired[p]*SP_TAKE,room-freed);if(cut<=0)continue;desired[p]-=cut;freed+=cut}
-        if(freed>0)for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room}}}
+        if(freed>0){for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room;if(!N._sp.n){N._sp.n=Math.round(freed);if(spSee(N._sp.c0))log(`偵察報告:${nm(tag)}軍正在${pname(e)}一帶集結,準備集中進攻(從其他地段調來約 ${N._sp.n} 師)。`,'warn','mil')}}}}}
     const INT=aiInterest(N,fr,desired,threat,assigned);/* 利益原則:主戰場/次要前線、主戰場是否吃緊 */
     /* 首都守軍下限(所有國家相同):首都在前線時,分配給首都的兵力至少是相鄰敵軍可攻擊戰力的 1.5 倍(換算成師數,不超過省份容量)。
        原本首都只照「威脅」比例分兵,鄰近敵軍少時守軍會被調去遠方戰線,敵軍集結後一擊就破(例如重慶)。CAPT=oldcapf 恢復 */
@@ -452,8 +457,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&DEPTH_AI?2:1.3;/* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
-        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length&&N._sp&&N._sp.e===pl.e)N._sp=null}}
-    if(spOn()&&spC&&!N._sp&&stallSince(N,S.prov[spC.e].c)>=SP_STALL){N._sp={e:spC.e,d:S.day};if(window.DIAG)(S.spLog=S.spLog||[]).push([tag,S.day,spC.e,+spC.r.toFixed(2)])}
+        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length&&N._sp&&N._sp.e===pl.e){if(N._sp.n){(N._spR=N._spR||[]).push({e:pl.e,d:S.day,n:go.length,c0:N._sp.c0});if(spSee(N._sp.c0))log(`${nm(tag)}在${pname(pl.e)}發動集中攻勢(${go.length} 師)。`,'warn','mil')}N._sp=null}}}
+    if(spOn()&&spC&&!N._sp&&stallSince(N,S.prov[spC.e].c)>=SP_STALL){N._sp={e:spC.e,d:S.day,c0:S.prov[spC.e].c};if(window.DIAG)(S.spLog=S.spLog||[]).push([tag,S.day,spC.e,+spC.r.toFixed(2)])}
   }else aiPeacetime(N,mine,idle,false);
 }
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
