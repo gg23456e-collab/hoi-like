@@ -592,7 +592,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   else h+=N.war.filter(alive).map(t=>{const ws=warScore(S.player,t);return`<div class="row">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="small mut" title="我方角度:正數表示我方佔優">戰況</span>${bar(.5+ws/2,ws<0?'r':'')}<span class="num small">${ws>=0?'+':''}${Math.round(ws*100)}</span><button class="sm ghost" data-act="ctbgo" data-k="${t}" title="到外交分頁看各國對${esc(nm(t))}的擊傷、損失、投入兵力">各國貢獻</button></div>`}).join('');
   {const aw=allyWarFoes(N);if(aw.length)h+='<p class="small" style="color:#e0b050">盟友正在和'+aw.map(t=>esc(nm(t))).join('、')+'作戰,我國還沒參戰。陣營只在對方攻打陣營成員時自動參戰;盟友因為保證別國而開戰時不會拉我國進去。想參戰可以到「外交」分頁選對方,按「加入盟友的戰爭」(準備 7 天)。</p>'}
   const lf=UI.logF||'all';const cat=l=>l.c||logCat(l.msg);
-  h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=lf==='loss'?(S.lossLog||[]):S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return ((lf==='loss'?'<p class="small mut" style="margin:2px 0 4px">斷補給、被擊退後沒有補給、被包圍殲滅、艦隊損失過半或覆沒、主力艦被擊沉、登陸船團受損。保留最近 100 條,不會被其他紀錄擠掉,也不受自動暫停設定影響。</p>':'')+LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${esc(l.msg)}${l.n>1?` <b class="mut">×${l.n}</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
+  h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=lf==='loss'?(S.lossLog||[]):S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return ((lf==='loss'?'<p class="small mut" style="margin:2px 0 4px">斷補給、被擊退後沒有補給、被包圍殲滅、艦隊損失過半或覆沒、主力艦被擊沉、登陸船團受損。保留最近 100 條,不會被其他紀錄擠掉,也不受自動暫停設定影響。</p>':'')+LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${esc(l.msg)}${l.n>1?` <b class="mut" title="同樣的訊息在 10 天內出現了 ${l.n} 次(是 ${l.n} 件不同的事,不是重複記錄);日期是最後一次">(10 天內 ${l.n} 次)</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
   return foldSecs(h,N)}
 function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil(N);
   let h=`<h2>軍工廠生產線</h2><p class="small mut">已分配 ${used} / ${av} 座軍工廠。效率會隨時間提高(上限 ${pct(mods(N).prodCap)})。${N.raid+N.bombDmg>0?`目前因破交與轟炸減產 ${pct(1-(1-N.raid)*(1-N.bombDmg))}。`:''}</p>`+mobHtml(N);
@@ -1531,7 +1531,7 @@ window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='
 const TOAST_MAX=2;
 function toastQ(msg,kind,c){if(c==='eco'&&kind==='good'){routineToast(msg);return}
   UI.tq=UI.tq||[];UI.tq.push([msg,kind]);if(!UI.tqT)UI.tqT=setTimeout(flushToasts,0)}
-function countLines(L){const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].map(([x,n])=>n>1?`${x} ×${n}`:x)}
+function countLines(L){const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].map(([x,n])=>n>1?`${x}(同樣的事發生 ${n} 次)`:x)}
 function toastBox(t,ms){const box=$('toasts');box.prepend(t);while(box.children.length>TOAST_MAX)box.lastChild.remove();t._tm=setTimeout(()=>t.remove(),ms)}
 function fillToast(t,head,lines){t.textContent='';const hd=document.createElement('b');hd.textContent=head;t.appendChild(hd);
   for(const m of lines.slice(0,5)){const d=document.createElement('div');d.textContent='・'+m;t.appendChild(d)}
@@ -1654,7 +1654,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
     if(ff&&!F.done.includes(ff[0])&&!focusAvail(N,ff)){const o2=focusOpt(ff);const mx=ff[6].filter(x=>F.done.includes(x)).map(x=>(focusById(S.player,x)||[0,x])[1]);
       const need=focusMissing(N,ff);toast(`「${ff[1]}」還不能開始:`+(mx.length?`已選了互斥的「${mx.join('、')}」`:need?`需要先完成「${need}」`:o2.cond&&!o2.cond()?`條件未達成${o2.ct?'('+o2.ct+')':''}`:'條件未達成'),'warn');return}
     const go=()=>{if(startFocus(N,b.dataset.f)){toast('開始推行國策:'+focusById(S.player,b.dataset.f)[1],'good');showFocus();renderPane(true)/* 暫停中也立刻更新頂部待辦與總覽 */}};const lost=ff&&focusAvail(N,ff)?focusLockOut(N,focusList(S.player),ff):[];
-    if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,其他選項連同後續共 ${lost.length} 項國策將無法再選。確定要開始嗎?`,'開始','取消',focusRouteHTML(N,focusList(S.player),ff)).then(ok=>{if(ok)go()});else go()}}
+    if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,其他選項連同後續共 ${lost.length} 項國策將無法再選。確定要開始嗎?(按「選這條路線並開始」才會開始;按取消則不開始)`,'選這條路線並開始','取消',focusRouteHTML(N,focusList(S.player),ff)).then(ok=>{if(ok)go()});else go()}}
 
 // ---------- 戰爭報告 ----------
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];

@@ -145,8 +145,11 @@ function confAuto(c){while(c.round<CONF_ROUNDS){if(c.round===0)confDealsAI(c)/* 
 function confFallback(t,pot,main){for(const i of pot){const q=S.prov[i];if(q.c===t)q.c=main;q.o=q.c;delete q.hs}refreshAll()}
 // 結算:領土、政府、物資
 // 流標土地的去向(和 confApply 同一套規則,介面的主欄與側欄都用這個):兌現過的國家不算;傀儡政府和佔領國同陣營(或沒人佔)就直接歸還
+/* 維琪法國只收回南部的非佔領區(和投降時劃給維琪的範圍相同);北部與大西洋沿岸由佔領國暫管,不會因為佔領國標到政府就交給維琪(史實:1940 年停戰協定的佔領區) */
+function vicZone(i){return !colonial('FRA',i)&&P[i].lat<46.6&&P[i].lon>-1}
+const vicOK=(c,L)=>!c.vic||L.ps.every(vicZone);
 function confLandDest(c,L){const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&alive(L.by)&&!cz(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];
-  const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h));return h&&!back?{adm:h,gw}:{adm:null,gw}}
+  const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h))&&vicOK(c,L);return h&&!back?{adm:h,gw}:{adm:null,gw}}
 function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const out=[];S.conf=null;
   const all=c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps);
   const gov=c.lots.find(L=>L.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;
@@ -163,7 +166,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
     // 流標的地:實際佔著的國家暫管;傀儡政府只收回自己陣營佔著(或沒人佔)的地
     /* 兌現過的國家已經放棄這塊:不再由它暫管 */const cz=x=>c.keep[x]?.[L.id]===false,cs=Object.keys(L.hold).filter(x=>L.hold[x]>0&&cz(x));
     const h=L.by&&alive(L.by)&&!cz(L.by)?[L.by]:Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0];
-    const back=gw&&(!h||h[0]===gw||allied(gw,h[0]));
+    const back=gw&&(!h||h[0]===gw||allied(gw,h[0]))&&vicOK(c,L);
     if(cs.length)out.push(`${L.n}(${cs.map(nm).join('、')}已兌現):${h&&!back?`由${nm(h[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
     else if(!h||back)out.push(`${L.n}流標,歸還${nm(t)}${gw?'(傀儡政府)':''}`);
     for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(h&&!back){q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
