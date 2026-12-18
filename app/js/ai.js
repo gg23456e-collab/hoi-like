@@ -276,7 +276,10 @@ function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)
   let ports=null;
   /* 島國:抽調不能讓本土守軍低於需要(否則本土增援又把它們運回去,部隊整天在海上來回) */
   let hD=null,spare=1e9;if(isIsland(N)&&!(typeof window!=='undefined'&&window.CAPT==='oldrecall')){hD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);spare=mine.filter(u=>!u.sea&&hD[u.p]>=0).length-homeGarrison(N,mine.length)}
-  for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}
+  /* 主戰場全在盟國領土(自己沒有前線,例如 1940 年的英國)時,危急抽調也照遠征軍的規則:海外(盟國領土與海運途中)的師最多約可用兵力的 25%(宗主國 35%),和 aiArmy 同一標準。CAPT=oldexpd 恢復 */
+  let expL=1e9,expN=0;if(S.exp&&window.CAPT!=='oldexpd'&&INT.I.every(allyP)){const abroad=x=>x!=null&&x<NL&&allyP(x)&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c);
+    expL=Math.max(2,Math.floor((mine.length-homeGarrison(N,mine.length))*(OVERLORD[tag]?.35:.25)));for(const u of S.units){if(u.tag!==tag||u.hg!=null)continue;if(u.sea?abroad(u.sea.dst):abroad(u.p))expN++}}
+  for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}if(expN>=expL&&!allyP(u.p))break;
     const atHome=!!hD&&hD[u.p]>=0;if(atHome&&spare<=0)continue;const n0=n;
     const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bd=1e9;for(const p of INT.I){if(dU[p]>=0&&dU[p]<bd){bd=dU[p];best=p}}
     if(best>=0&&kinFront(tag,best)&&!kinFront(tag,u.p)){if(!((N._kinLeft||0)>=1))continue;N._kinLeft--}
@@ -284,7 +287,7 @@ function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)
     if(!P[u.p].s.length)continue;
     if(!ports){ports=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if((c===tag||allied(tag,c))&&P[i].s.length&&dI[i]>=0&&dI[i]<=6&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i))ports.push(i)}}
     let pc=-1,pd=1e9;for(const i of ports){const k=km(u.p,i)+dI[i]*300;if(k<pd){pd=k;pc=i}}
-    if(pc>=0&&orderSea(u,pc)===true){n++;if(INT.R.has(u.p))over[u.p]--}
+    if(pc>=0&&orderSea(u,pc)===true){n++;if(INT.R.has(u.p))over[u.p]--;if(!allyP(u.p))expN++}
     if(atHome&&n>n0)spare--}
   if(n)N._recall=(N._recall||0)+n}
 // 戰線僵局(所有國家同一規則):對某個敵國連續 120 天沒打下任何省份,就是僵局。
@@ -372,6 +375,9 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 本土:與首都相連的己方省份
     const homeD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let homeN=mine.filter(u=>homeD[u.p]>=0).length;
     let totA=0;for(const p in assigned)totA+=assigned[p];
+    /* 已經海運出去、還沒到前線的遠征部隊(在海上往盟國領土,或在盟國領土的後方)也算已派出;原本只算前線省份,運到港口的師不算,於是每天繼續運,幾乎整支陸軍都被送走。CAPT=oldexpd 恢復 */
+    if(S.exp&&window.CAPT!=='oldexpd'){const abroad=x=>x!=null&&x<NL&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c)&&!ownC(S.prov[x].c);
+      for(const u of S.units){if(u.tag!==tag||u.hg!=null)continue;if(u.sea){if(abroad(u.sea.dst))totA++}else if(!(u.p in assigned)&&abroad(u.p)&&!(u.path.length&&u.path[u.path.length-1] in assigned))totA++}}
     for(const u of back){if(homeD[u.p]>=0&&homeN<=garrison)continue;
       if(!own.length&&totA>=usable)break;
       if(moved>40)break;
