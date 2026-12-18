@@ -336,7 +336,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length;
     /* 海上灘頭(所有國家相同):有港口、有補給、我方或盟友有水面艦隊時,補給和增援都走海路,不算口袋或瓶頸。
        原本只有多省口袋有這個例外,單省灘頭(例如日軍的上海)被當成「完全被包圍」,分到的兵力是 0,一直沒有增援。CAPT=oldbh 恢復 */
-    const navyS=S.exp&&window.CAPT!=='oldbh'&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);const bh=p=>navyS&&P[p].s.length>0&&!!(S.sup&&S.sup[tag]&&S.sup[tag][p]>0);
+    const navyS=S.exp&&window.CAPT!=='oldbh'&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);const bh=p=>navyS&&P[p].s.length>0&&!(P[p].tag===tag||allied(tag,P[p].tag))&&!!(S.sup&&S.sup[tag]&&S.sup[tag][p]>0);
     const neck=new Set(),pocket=new Set();if(S.exp)for(const p of fr){const n=fnb(p);if(n<=1&&bh(p))continue;if(n===0)pocket.add(p);else if(n===1)neck.add(p)}
     /* 兩省寬的突出部(所有國家相同):前線省份 p 和相鄰的友軍省份 q 合起來,對外只剩 1 個友軍出口時,兩省都當瓶頸處理(例如北平+天津,保定丟了以後只靠濟南),
        不必等到單一省份只剩一條路才撤;否則出口一斷,兩省裡堆的部隊會整批被包圍 */
