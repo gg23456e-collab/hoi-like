@@ -1192,7 +1192,7 @@ function logAgg(key,kind,cat,upd,render){const x=dateOf(S.day),mk=x.y*12+x.m;S.a
   if(i>=0){const o=S.log.splice(i,1)[0];o.msg=msg;o.d=S.day;S.log.unshift(o);if(cat==='eco'&&kind==='good'&&typeof onLog==='function')onLog(msg,kind,cat);return false}
   log(msg,kind,cat);const o=S.log[0];if(o&&o.msg===msg){o.agg=key;o.mk=mk}return true}
 function aggAdd(A,k,w){A.it[k]=(A.it[k]||0)+(w||1)}
-function aggList(A,u){return Object.entries(A.it).map(([k,n])=>n>1?`${k} ${n}${u||''}`:k).join('、')}
+function aggList(A,u){return Object.entries(A.it).map(([k,n])=>u?`${k} ${n}${u}`:n>1?`${k} ×${n}`:k).join('、')}
 // 重大戰損與危險(斷補給、被殲滅、艦隊覆沒、主力艦被擊沉):照常寫進戰報,另外留在「重大戰損」清單(最多 100 條,不會被其他紀錄擠掉),不受自動暫停設定影響
 function logLoss(msg,kind){log(msg,kind||'bad','mil');const L=S.lossLog=S.lossLog||[];if(L[0]&&L[0].msg===msg&&S.day-L[0].d<=10){L[0].d=S.day;L[0].n=(L[0].n||1)+1}else L.unshift({d:S.day,msg,kind:kind||'bad'});if(L.length>100)L.length=100}
 
