@@ -315,6 +315,12 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       for(const p of fr){if(neck.has(p)||pocket.has(p))continue;const a=fN(p);
         for(const q of a){const ex=new Set();for(const x of a)if(x!==q)ex.add(x);for(const x of fN(q))if(x!==p)ex.add(x);
           if(ex.size<=1){neck.add(p);if(frS.has(q)&&!pocket.has(q))neck.add(q);break}}}}
+    /* 多省包圍圈(所有國家相同):一塊連在一起的己方/盟友領土,陸路接不回首都(首都失守時接最大的一塊),又沒有海軍可以從港口接應時,整塊都算口袋(例如北平+天津一起被圍),套用口袋的突圍規則 */
+    if(S.exp&&window.CAPT!=='oldpocket'&&fr.length){const comp=new Int32Array(NL).fill(-1),sz=[],port=[];let nc=0;
+      for(let i=0;i<NL;i++){if(comp[i]>=0||!friendly(tag,i))continue;const st=[i];comp[i]=nc;let n=0,pt=false;while(st.length){const x=st.pop();n++;if(P[x].s.length)pt=true;for(const y of NB[x])if(y<NL&&comp[y]<0&&friendly(tag,y)){comp[y]=nc;st.push(y)}}sz.push(n);port.push(pt);nc++}
+      let main=N.capital!=null&&N.capital<NL&&friendly(tag,N.capital)?comp[N.capital]:-1;if(main<0){let b=-1;for(let c=0;c<nc;c++)if(sz[c]>b){b=sz[c];main=c}}
+      const navy=S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
+      for(const p of fr){const c=comp[p];if(c<0||c===main||navy&&port[c])continue;pocket.add(p);neck.delete(p)}}
     const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     for(const p of neck)desired[p]=Math.min(desired[p],keepN(p));for(const p of pocket)desired[p]=0;
     /* 同陣營中國勢力的前線:最多派出可用兵力的一半,另一半留守自己的地盤(史實:桂系、滇軍出省抗戰,老家仍留部隊) */
