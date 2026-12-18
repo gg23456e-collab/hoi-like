@@ -64,9 +64,23 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
   const cs=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=3&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
   for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
   return l}
+// 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
+// 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
+// 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
+const BW_R=.4,BW_CAP=.25,BW_NAP=.3;
+function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
+function borderWant(N,nU){const tag=N.tag;if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,l};
+  const mineC=c=>c===tag||(N_(c)&&N_(c).over===tag);const head=c=>{const X=N_(c);return X&&X.over?X.over:c};
+  const byX={};for(let i=0;i<NL;i++){if(!mineC(S.prov[i].c)||hostileAdj(tag,i))continue;
+    for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(mineC(c)||allied(tag,c))continue;const h=head(c),X=N_(h);if(!X||!X.alive||!X.major||atWar(tag,h)||allied(tag,h)||X.ideo===N.ideo)continue;
+      const k=(S.at[q]||[]).filter(u=>!u.sea&&(u.tag===h||head(u.tag)===h)).length;if(!k)continue;const o=byX[h]=byX[h]||{q:new Map(),p:new Map()};o.q.set(q,k);o.p.set(i,(o.p.get(i)||0)+k)}}
+  let budget=Math.floor(nU*BW_CAP);const add=new Map();
+  for(const h in byX){const o=byX[h];let en=0;for(const k of o.q.values())en+=k;const need=Math.round(en*BW_R*(hasNap(tag,h)?BW_NAP:1));if(need<=0)continue;
+    let tw=0;for(const v of o.p.values())tw+=v;for(const[p,v]of o.p){const n=Math.min(budget,Math.max(1,Math.round(need*v/tw)));if(n<=0)break;add.set(p,(add.get(p)||0)+n);budget-=n}}
+  for(const[p,n]of add)l.push([p,Math.min(n,provCap(p))]);return l}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
-  for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag){u.hg=null;u.og=null}
+  for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag&&!(bwOn()&&N_(S.prov[u.hg].c)&&N_(S.prov[u.hg].c).over===tag)){u.hg=null;u.og=null}
   const want=[];
   if(isIsland(N)){const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
     if(cores.includes(N.capital))want.push([N.capital,2]);
@@ -93,6 +107,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
       for(const i of list)want.push([i,n[i]])}}
+  if(bwOn()){const bw=borderWant(N,us.length);const m=new Map(want.map(w=>[w[0],w]));for(const[p,n]of bw){const x=m.get(p);if(x)x[1]=Math.max(x[1],n);else want.push([p,n])}}
   // 殖民地守軍跟本土清單重複時,取較多的數量,統一用可以走海路的 guardAssign 派
   const cwm=new Map(cw.map(w=>[w[0],w[1]]));for(const x of want)if(cwm.has(x[0]))cwm.set(x[0],Math.max(cwm.get(x[0]),x[1]));
   for(let k=want.length-1;k>=0;k--)if(cwm.has(want[k][0]))want.splice(k,1);const cw2=[...cwm];
