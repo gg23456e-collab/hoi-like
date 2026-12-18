@@ -174,7 +174,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
     for(const i of L.ps){const q=S.prov[i];delete q.hs;q.o=t;if(hh&&!back){const h=hh;q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
     if(hh&&!back)(adm[hh[0]]=adm[hh[0]]||[]).push(L.n)}
   // 暫管會讓戰敗國一塊地都不剩時,不暫管:地直接還給它(戰敗國一定存在,除非土地全被永久拿走)
-  if(Object.keys(adm).length&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
+  if(Object.keys(adm).length&&!c.vic/* 維琪法國已經有南部的領土,不會一塊地都不剩 */&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
     for(const i of all){const q=S.prov[i];if(q.o!==t||!q.adm)continue;const by=q.adm.by;delete q.adm;q.c=t;confEvict(i,by)}
     out.push(`原本要暫管的${Object.values(adm).flat().join('、')}改為直接歸還${nm(t)}(否則${nm(t)}會一塊地都不剩)`);for(const x in adm)delete adm[x]}
   for(const x in adm)out.push(`${nm(x)}暫管${adm[x].join('、')} 3 年`);
