@@ -67,8 +67,8 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
 // 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
-/* 戰時邊境守備:相鄰敵軍的 25%(原 40%),總量最多全軍 15%(原 25%;史實:法國阿爾卑斯軍團約一成)。CAPT=oldbw2 恢復舊數字 */
-const BW_OLD=()=>typeof window!=='undefined'&&window.CAPT==='oldbw2';const BW_NAP=.3;let BW_R=.25,BW_CAP=.15;
+/* 戰時邊境守備:相鄰敵軍的 40%,總量最多全軍 25%。v0.43 試過 25%/15% 並扣除附屬國部隊(CAPT=newbw),法國與中國戰局偏離史實,留到 v0.44 改成依威脅決定 */
+const BW_OLD=()=>!(typeof window!=='undefined'&&window.CAPT==='newbw');const BW_NAP=.3;let BW_R=.25,BW_CAP=.15;
 /* 集中攻勢:對某個敵國停滯 SP_STALL 天沒有佔到新省份時,選上一輪戰力比最高(至少 SP_MIN)但還不夠的目標,最多集中 SP_DAYS 天 */
 const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5;
 /* 集中攻勢的玩家可見紀錄:目標是玩家或盟友控制的省份時,集結時發偵察報告,發動、解散、結果都寫進戰報(只是訊息,不影響電腦的決定) */
@@ -81,8 +81,8 @@ function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-
   const byX={};for(let i=0;i<NL;i++){if(!mineC(S.prov[i].c)||hostileAdj(tag,i))continue;
     for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(mineC(c)||allied(tag,c))continue;const h=head(c),X=N_(h);if(!X||!X.alive||!X.major||atWar(tag,h)||allied(tag,h)||X.ideo===N.ideo)continue;
       const k=(S.at[q]||[]).filter(u=>!u.sea&&(u.tag===h||head(u.tag)===h)).length;if(!k)continue;const o=byX[h]=byX[h]||{q:new Map(),p:new Map()};o.q.set(q,k);o.p.set(i,(o.p.get(i)||0)+k)}}
-  if(BW_OLD()){BW_R=.4;BW_CAP=.25}let budget=Math.floor(nU*BW_CAP);const add=new Map();
-  /* 附屬國(例如滿洲國)在這段邊境上的部隊先算進守備,宗主國只補不足的部分;CAPT=oldbw2 恢復 */const subN=p=>(S.at[p]||[]).filter(u=>!u.sea&&u.tag!==tag&&N_(u.tag)&&N_(u.tag).over===tag).length;
+  if(BW_OLD()){BW_R=.4;BW_CAP=.25}else{BW_R=.25;BW_CAP=.15}let budget=Math.floor(nU*BW_CAP);const add=new Map();
+  /* 附屬國(例如滿洲國)在這段邊境上的部隊先算進守備,宗主國只補不足的部分;只在 CAPT=newbw 時使用 */const subN=p=>(S.at[p]||[]).filter(u=>!u.sea&&u.tag!==tag&&N_(u.tag)&&N_(u.tag).over===tag).length;
   for(const h in byX){const o=byX[h];let en=0;for(const k of o.q.values())en+=k;let sub=0;if(!BW_OLD())for(const p of o.p.keys())sub+=subN(p);const need=Math.round(en*BW_R*(hasNap(tag,h)?BW_NAP:1))-sub;if(need<=0)continue;
     let tw=0;for(const v of o.p.values())tw+=v;for(const[p,v]of o.p){const n=Math.min(budget,Math.max(1,Math.round(need*v/tw)));if(n<=0)break;add.set(p,(add.get(p)||0)+n);budget-=n}}
   for(const[p,n]of add)l.push([p,Math.min(n,provCap(p))]);return l}
