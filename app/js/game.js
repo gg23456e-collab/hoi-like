@@ -688,7 +688,7 @@ function btRestore(){BT.clear();for(const t of S._bt||[]){BT.set(t.E,{...t,a:new
 function flankMult(tag,dirs){const old=typeof window!=='undefined'&&window.CAPT==='oldwidth';const N=N_(tag);return Math.min(old?2:1.75,1+(old?.5:.35)*(dirs-1)*Math.max(0,1+((N&&mods(N).flank)||0)))}
 function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t);btStart(b)}
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
-  t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall}
+  t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall;t.nA1=b.nAall}
 // 開始交戰寫進日誌:我方進攻每天合併成一則;敵軍進攻我方的重要城市(勝利點 5 以上或首都)個別寫
 function btStart(b){const pl=S.player;if(!pl)return;const q=S._bs=S._bs&&S._bs.d===S.day?S._bs:{d:S.day,a:[],dd:[]};
   if(b.at===pl)q.a.push(`${pname(b.E)}(${b.nAall} 對 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)})`);
@@ -706,12 +706,18 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     const alive=[...t.a.keys()].map(id=>byId.get(id)).filter(Boolean);const orgA=alive.length?alive.reduce((s,u)=>s+u.org,0)/alive.length:0;
     let why;if(won)why=left&&!(c===t.at||allied(t.at,c))?'守方撤退':'攻下';else if(!alive.length)why=Object.keys(la.el).length?`攻方部隊在${Object.keys(la.el).map(k=>pname(+k)).join('、')}被包圍殲滅`:'攻方部隊全數被殲滅';else if(Object.keys(la.el).length&&Object.values(la.el).reduce((a,b)=>a+b,0)>=alive.length)why=`攻方大部分部隊在${Object.keys(la.el).map(k=>pname(+k)).join('、')}被包圍殲滅`;else if(orgA<.15||t.orgA<.15)why='攻方組織耗盡';
     else if(t.nD>t.nD0)why='守方增援後,攻方停止進攻';else why='攻方停止進攻或被調走';
-    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null};
+    /* 停頓時寫出攻方部隊的去向(例如戰力比 0.93→0.04 但雙方沒有損失:多半是部隊中途被調走,剩下的兵力才算出 0.04) */
+    if(!won&&alive.length&&/停止進攻/.test(why)){const tired=alive.filter(u=>u.org<.3).length;const go={},hit={};let stay=0;const AM={};{const N=N_(t.at);for(const B of (N&&N.armies)||[])AM[B.id]=B}
+      for(const u of alive){if(u.org<.3)continue;if(u.att!=null&&u.att!==E)hit[u.att]=(hit[u.att]||0)+1;else if(u.path.length)go[u.path[u.path.length-1]]=(go[u.path[u.path.length-1]]||0)+1;else stay++}
+      const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([p,n])=>`${n} 師${pname(+p)}`).join('、');const P2=[];
+      if(tired)P2.push(`${tired} 師組織度耗盡退出`);if(Object.keys(hit).length)P2.push(`改去進攻:${top(hit)}`);if(Object.keys(go).length)P2.push(`調往:${top(go)}`);if(stay)P2.push(`${stay} 師停在原地(戰力比不夠,不再進攻)`);
+      if(P2.length)why+=`(${P2.join(';')})`}
+    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null};
     S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
-  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea?'最多 ':''}${r.nA} 師進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD} 師,${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)} ${r.ea||(r.nA1!=null&&r.nA1!==r.nA)?'最多 ':''}${r.nA} 師${r.nA1!=null&&r.nA1!==r.nA?`(最後一天 ${r.nA1} 師)`:''}進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD1!=null&&r.nD1!==r.nD?`最多 ${r.nD} 師(最後一天 ${r.nD1} 師)`:`${r.nD} 師`},${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 // 要塞實驗用(預設 0 = 不影響):FORT_ORG 每級減少守軍組織度損失的比例;FORT_W 每級減少攻方戰場寬度的比例
 var BOMB_K=.02,BOMB_MAX=.06;function bombOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbomb')}/* 砲兵轟擊:每師 1 個砲兵營,守軍塹壕每天 −2%(和塹壕每天 +2% 的回復抵消);上限每天 −6% */
 var FORT_ORG=.1,FORT_W=0;
