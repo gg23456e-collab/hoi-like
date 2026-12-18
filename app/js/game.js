@@ -74,7 +74,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
     autoLines(N);
   }
   // 初始要塞
-  const FORTS=[['FRA',['GER'],2],['GER',['FRA'],2],['CZE',['GER','AUS'],2],['FIN',['SOV'],2],['BEL',['GER'],1],['SOV',['POL','ROM','LAT','EST'],1],['ITA',['FRA','YUG'],1],['GRE',['BUL'],2],['SWI',['GER','ITA','FRA'],2]];
+  /* 馬奇諾防線(法德邊境)是當時最堅固的防線,新規則下為 3 級;CAPT=oldmag 恢復 2 級 */const FORTS=[['FRA',['GER'],S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldmag')?3:2],['GER',['FRA'],2],['CZE',['GER','AUS'],2],['FIN',['SOV'],2],['BEL',['GER'],1],['SOV',['POL','ROM','LAT','EST'],1],['ITA',['FRA','YUG'],1],['GRE',['BUL'],2],['SWI',['GER','ITA','FRA'],2]];
   S.prov.forEach((q,i)=>{q.fort=0;for(const[t,nb,l]of FORTS)if(q.o===t&&NB[i].some(x=>nb.includes(S.prov[x].o))&&(t!=='FIN'||P[i].lat<62.5))q.fort=Math.max(q.fort,l)});
   for(const f of Object.values(S.fac))f.m=f.m.filter(t=>S.nations[t]);
   for(const N of Object.values(S.nations)){N.fac=null;for(const[k,f]of Object.entries(S.fac))if(f.m.includes(N.tag))N.fac=k}
