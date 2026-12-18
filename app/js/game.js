@@ -259,12 +259,12 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0))*mobMult(N);
-    if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player)log(`${BUILD[c.b].n}已在${pname(c.p)}完工。`,'good');}else c.done=true;refreshAll()}}
+    if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player){const bn=BUILD[c.b].n;logAgg('bld','good','eco',A=>{aggAdd(A,bn);(A.pl=A.pl||[]).includes(c.p)||A.pl.push(c.p)},A=>`本月完工:${aggList(A,' 座')}(${A.pl.slice(-4).map(pname).join('、')}${A.pl.length>4?' 等地':''})。`)}}else c.done=true;refreshAll()}}
   N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const p=consSpot(N,c.b,c.p);if(p<0){if(N.tag===S.player)log(`${BUILD[c.b].n}的重複建造已停止:沒有可以再建的省份。`,'warn');return[]}return[{b:c.b,p,prog:0,f:0,rep:true}]});
   // 訓練
   for(const t of N.train){
     if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;t.g=pay(N,tp,1,'tr');t.paid=true;delete t.w0}else{if(t.w0==null)t.w0=S.day;continue}}/* w0:開始等待人力或裝備的日子(待辦提醒用) */
-    t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){const nu=addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(t.g)nu.g=Object.assign({},t.g);if(N.tag===S.player)log(`新的${tplStats(N,t.t).n}已在${pname(p)}完成部署。`,'good')}t.done=true}}
+    t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){const nu=addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(t.g)nu.g=Object.assign({},t.g);if(N.tag===S.player){const tn=tplStats(N,t.t).n;logAgg('dep','good','eco',A=>{aggAdd(A,tn);A.p=p},A=>`本月新部署:${aggList(A,' 個')}(最近一批在${pname(A.p)}完成部署)。`)}}t.done=true}}
   {const again=N.train.filter(t=>t.done&&t.rep).map(t=>({t:t.t,days:tplStats(N,t.t).days,paid:false,rep:true}));/* 持續訓練:完成後自動再排同一個範本 */
   N.train=N.train.filter(t=>!t.done).concat(again)}
   // 研究
@@ -299,7 +299,7 @@ function launchShip(N,t){const LZ=launchZone(N);let z=LZ.z;if(z==null)return;
     if(N.tag===S.player)log(`新的${SHIPS[t].n}已在${SEA(z).name}下水,${g.join?`正開往${SEA(mn.z).name}加入主力艦隊`:'但前往主力艦隊的航線上有較強的敵方艦隊,先留在下水海域'}。`,g.join?'good':'warn');return}}
   let f=S.fleets.find(f=>f.tag===N.tag&&f.z===z&&!f.path.length&&!f.join&&(sub?isSubFleet(f):!isSubFleet(f)));
   if(!f)f=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');f.ships[t]++;
-  if(N.tag===S.player)log(`新的${SHIPS[t].n}已下水,加入${SEA(z).name}的艦隊。`+(LZ.moved!=null?`(${SEA(LZ.moved).name}有較強的敵方艦隊,改在這裡下水)`:LZ.danger?`注意:這個海域的敵方艦隊比我方強,而且附近沒有安全的本國海域。`:''),LZ.danger?'warn':'good')}
+  if(N.tag===S.player){if(LZ.moved==null&&!LZ.danger)logAgg('ship','good','eco',A=>{aggAdd(A,SHIPS[t].n);A.z=z},A=>`本月新艦下水:${aggList(A,' 艘')}(最近一艘加入${SEA(A.z).name}的艦隊)。`);else log(`新的${SHIPS[t].n}已下水,加入${SEA(z).name}的艦隊。`+(LZ.moved!=null?`(${SEA(LZ.moved).name}有較強的敵方艦隊,改在這裡下水)`:`注意:這個海域的敵方艦隊比我方強,而且附近沒有安全的本國海域。`),'warn')}}
 function mainFleet(N){let best=null,bs=0;for(const f of S.fleets)if(f.tag===N.tag&&!f.join&&!isSubFleet(f)){const v=navStr(f);if(v>bs){bs=v;best=f}}return best}
 // 新艦開往主力艦隊:航線上(含目的地)任一海域敵方比我方強就不出發,清掉 join
 function joinRoute(N,g){const mn=S.fleets.find(x=>x.id===g.join);if(!mn){g.join=null;g.path=[];return}if(!orderFleet(g,mn.z)){g.join=null;return}
@@ -1185,6 +1185,14 @@ function log(msg,kind,cat){const c=cat||logCat(msg);
   if(kind!=='big'){const i=S.log.slice(0,30).findIndex(l=>l.msg===msg&&S.day-l.d<=10);if(i>=0){const o=S.log.splice(i,1)[0];o.n=(o.n||1)+1;o.d=S.day;S.log.unshift(o);return}}
   S.log.unshift({d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c)}
 function logI(msg,kind){log(msg,kind,'intel')}
+/* 例行訊息每月合併成一則:同一種訊息在同一個月只佔一行,有新的就原地更新文字、移到最上面(不另起一行、不另跳通知)。
+   upd(A) 累計這次的內容,render(A) 產生整行文字;回傳 true 代表這是本月第一則 */
+function logAgg(key,kind,cat,upd,render){const x=dateOf(S.day),mk=x.y*12+x.m;S.aggL=S.aggL||{};let A=S.aggL[key];if(!A||A.mk!==mk)A=S.aggL[key]={mk,it:{},n:0};
+  upd(A);A.n++;const msg=render(A);const i=S.log.findIndex(l=>l.agg===key&&l.mk===mk);
+  if(i>=0){const o=S.log.splice(i,1)[0];o.msg=msg;o.d=S.day;S.log.unshift(o);if(cat==='eco'&&kind==='good'&&typeof onLog==='function')onLog(msg,kind,cat);return false}
+  log(msg,kind,cat);const o=S.log[0];if(o&&o.msg===msg){o.agg=key;o.mk=mk}return true}
+function aggAdd(A,k,w){A.it[k]=(A.it[k]||0)+(w||1)}
+function aggList(A,u){return Object.entries(A.it).map(([k,n])=>n>1?`${k} ${n}${u||''}`:k).join('、')}
 // 重大戰損與危險(斷補給、被殲滅、艦隊覆沒、主力艦被擊沉):照常寫進戰報,另外留在「重大戰損」清單(最多 100 條,不會被其他紀錄擠掉),不受自動暫停設定影響
 function logLoss(msg,kind){log(msg,kind||'bad','mil');const L=S.lossLog=S.lossLog||[];if(L[0]&&L[0].msg===msg&&S.day-L[0].d<=10){L[0].d=S.day;L[0].n=(L[0].n||1)+1}else L.unshift({d:S.day,msg,kind:kind||'bad'});if(L.length>100)L.length=100}
 

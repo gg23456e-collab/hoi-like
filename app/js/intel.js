@@ -40,8 +40,8 @@ function occCutNotify(tag){const N=N_(tag);if(!N||!S.exp||!S.resist)return;N._oc
   for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||!occupiedForeign(i))continue;const r=S.resist[i]||0;if(r<OCC_GUARD_R)continue;const g=resGar(i);if(g>=RES_GAR)continue;
     const k=(r>=RES_CUT?'c':'w')+i;if(N._ocw[k]!=null&&S.day-N._ocw[k]<60)continue;N._ocw[k]=S.day;(r>=RES_CUT?cut:warn).push(i)}
   const ls=a=>a.slice(0,4).map(pname).join('、')+(a.length>4?` 等 ${a.length} 省`:'');
-  if(warn.length)log(`佔領區抵抗升高:${ls(warn)}的抵抗已超過 50%。到 60% 時,沒有守軍(兵力合計 0.7 以上)的省份會被游擊隊切斷補給線。可以派部隊駐守,或在陸軍頁開啟「自動派守備到佔領區」。`,'warn','mil');
-  if(cut.length){const msg=`游擊隊切斷補給:${ls(cut)}的抵抗超過 60%,又沒有足夠守軍,補給線無法通過,省內城市也不能當補給中心。派一個師駐守(兵力合計 0.7 以上)就能恢復。`;log(msg,'bad','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0])}}
+  if(warn.length)logAgg('resw','warn','mil',A=>{A.pl=A.pl||[];for(const p of warn)if(!A.pl.includes(p))A.pl.push(p)},A=>`佔領區抵抗升高(本月累計 ${A.pl.length} 省):${ls(A.pl)}的抵抗已超過 50%。到 60% 時,沒有守軍(兵力合計 0.7 以上)的省份會被游擊隊切斷補給線。可以派部隊駐守,或在陸軍頁開啟「自動派守備到佔領區」。`);
+  if(cut.length){let msg;const first=logAgg('cut','bad','mil',A=>{A.pl=A.pl||[];for(const p of cut)if(!A.pl.includes(p))A.pl.push(p)},A=>msg=`游擊隊切斷補給(本月累計 ${A.pl.length} 省):${ls(A.pl)}的抵抗超過 60%,又沒有足夠守軍,補給線無法通過,省內城市也不能當補給中心。派一個師駐守(兵力合計 0.7 以上)就能恢復。`);/* 每月只在第一次自動暫停 */if(first&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0])}}
 function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
     const q=S.prov[i],core=P[i].tag,C=N_(q.c);if(!C)continue;const pol=OCC_POL[C.occPol||'std'];
@@ -92,12 +92,12 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.op
   const done=s.ops.filter(o=>o.d<=0);s.ops=s.ops.filter(o=>o.d>0);
   for(const o of done){const T=N_(o.t);if(!T||!T.alive)continue;const O=SPY_OPS[o.k];
     const ch=Math.max(.1,O.base-.12*((T.spy&&T.spy.ci)||0)+(o.k==='coup'?(.4-(T.stab||0)):0)+(o.k==='intel'&&N.ultra===o.t?.2:0));/* 超級機密:對德國的情報行動成功率 +20% */const me=N.tag===S.player,them=o.t===S.player;
-    if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them)logI(`反情報單位破獲了${nm(N.tag)}的間諜行動「${O.n}」。`,'good');continue}
+    if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them){const w=nm(N.tag);logAgg('ci','good','intel',A=>aggAdd(A,w),A=>`本月反情報單位破獲了 ${A.n} 次間諜行動(${aggList(A,' 次')})。`)}continue}
     if(o.k==='intel'){N.intel=N.intel||{};N.intel[o.t]=S.day+365;if(me)logI(`已取得${nm(o.t)}的軍事情報:一年內進攻其省份攻擊 +10%。`,'good')}
     else if(o.k==='sabot'){let n=1;const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c===o.t&&S.prov[i].mil+S.prov[i].civ>0).sort((a,b)=>(S.prov[b].mil+S.prov[b].civ)-(S.prov[a].mil+S.prov[a].civ));
       for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();
       if(me)logI(`破壞行動成功:${nm(o.t)}損失 1 座工廠。`,'good');if(them)logI(`${nm(N.tag)}的特工炸毀了我們 1 座工廠!`,'bad')}
-    else if(o.k==='resist'){const R=resArr();S.prov.forEach((q,i)=>{if(i<NL&&q.c===o.t&&occupiedForeign(i))R[i]=Math.min(1,R[i]+.25)});if(me)logI(`${nm(o.t)}佔領區的抵抗運動獲得了我們的武器與資金。`,'good');if(them)logI(`敵方特工在我們的佔領區煽動抵抗。`,'bad')}
+    else if(o.k==='resist'){const R=resArr();S.prov.forEach((q,i)=>{if(i<NL&&q.c===o.t&&occupiedForeign(i))R[i]=Math.min(1,R[i]+.25)});if(me)logI(`${nm(o.t)}佔領區的抵抗運動獲得了我們的武器與資金。`,'good');if(them){const w=nm(N.tag);logAgg('inc','bad','intel',A=>aggAdd(A,w),A=>`本月敵方特工在我們的佔領區煽動抵抗 ${A.n} 次(${aggList(A,' 次')})。`)}}
     else if(o.k==='steal'){const c=stealable(N,T).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)logI(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them){const sp=spyOf(T);sp.stolen=(sp.stolen||0)+1;logI(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。我們沒有損失:科技還在,研究也不受影響;只是對方省下了研究時間,裝備可能更快追上我們。反情報等級 ${sp.ci}/3,提高等級(總覽的情報機構)可以降低敵方間諜的成功率。`,'bad')}}}
     else if(o.k==='coup'){if((T.stab||0)>=.5)continue;if(T.war.includes(N.tag))makePeace(N.tag,o.t,true);leaveFaction(o.t);T.ideo=N.ideo;T.leader='臨時政府';T.ltr=null;T.stab=.45;T.over=null;
       /* 大國:新政府求和、退出所有戰爭,成為中立(不加入任何陣營);小國:加入策動國的陣營(所有國家同一規則) */
