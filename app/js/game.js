@@ -1094,7 +1094,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   else if(t!==S.player&&main!==t)try{peaceConference(t,main,owned0)}catch(e){console.error(e)}
   if(t===S.player)gameOver(`${nm(t)}已經投降。`);
   else if(S.player&&N_(S.player).alive&&N_(S.player).war.length===0&&tally[S.player])log('目前沒有任何戰爭,你贏得了這一階段的勝利!','big')}
-// 投降國境內的盟軍:旁邊有自己或盟友的省份就退過去;在沿海或離海岸一步以內、附近海域不是敵方優勢就撤回本國(重裝備丟失,兵力剩一半),其餘被俘(所有國家相同)
+// 投降國境內的盟軍:旁邊有自己或盟友的省份就退過去;在沿海或離海岸一步以內、附近海域不是敵方優勢、而且有航線回到本國(海峽沒被封)就撤回本國(重裝備丟失,兵力剩一半),其餘被俘(所有國家相同)
 // 測試版:海上撤退(所有國家相同)。沒有陸路可退、也突圍失敗時,如果在海邊,而且附近海域有我方或盟軍艦隊、敵方艦隊不比我方強,
 // 就從海上撤回本國(同盟軍撤離的規則:重裝備丟失,兵力剩一半、組織度歸零)。歷史例子:敦克爾克、希臘、克里特、敖德薩
 function seaEvacRoute(tag,from,to){const goal=new Set(P[to].s);if(!goal.size)return false;const q=P[from].s.slice(),seen=new Set(q);for(let i=0;i<q.length;i++){const z=q[i];if(goal.has(z))return true;for(const y of seaNb(z,tag))if(!seen.has(y)){seen.add(y);q.push(y)}}return false}
@@ -1109,7 +1109,7 @@ function evacAllies(t){const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const out={
   for(const u of S.units.slice()){if(u.tag===t||u.sea||!inT(u.p)||!allied(u.tag,t))continue;const X=N_(u.tag);if(!X||!X.alive)continue;const r=out[u.tag]=out[u.tag]||{land:0,sea:0,lost:0};
     const nb=NB[u.p].find(q=>q<NL&&!inT(q)&&(S.prov[q].c===u.tag||(allied(u.tag,S.prov[q].c)&&S.prov[q].c!==t)));
     if(nb!=null){u.p=nb;u.org=0;u.path=[];u.att=null;r.land++;continue}
-    const coast=[u.p,...NB[u.p]].filter(q=>q<NL&&inT(q)&&P[q].s.length&&P[q].s.some(z=>okZone(u.tag,z)));const home=deployProv(X);
+    const home=deployProv(X);const coast=[u.p,...NB[u.p]].filter(q=>q<NL&&inT(q)&&P[q].s.length&&P[q].s.some(z=>okZone(u.tag,z))&&(window.CAPT==='oldevac'||home<0||seaEvacRoute(u.tag,q,home)));
     if(coast.length&&home>=0&&!inT(home)){u.p=home;u.str*=.5;u.org=0;u.path=[];u.att=null;r.sea++;continue}
     S.units.splice(S.units.indexOf(u),1);r.lost++}
   for(const[k,r]of Object.entries(out)){const me=k===S.player||allied(S.player,k);
