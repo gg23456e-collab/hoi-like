@@ -607,6 +607,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
     const gsel=gq?(()=>{const mx=genMax(N,l.eq),lo=l.eq==='inf'?1:0;let o='';for(let g=lo;g<=mx;g++)o+=`<option value="${g}"${g===l.g?' selected':''}>${genName(l.eq,g)}</option>`;return mx>lo?` <select data-lgen="${lk}" title="改造另一代:效率剩 ${Math.round(genKeep(N)*100)}%(新一代較貴、較強;舊一代便宜,效率不掉)" style="padding:0 2px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px">${o}</select>`:''})():'';
     const gup=gq&&genMax(N,l.eq)>l.g?`<div class="small" style="color:#9fc3e0">可以改造 ${genLabel(l.eq,genMax(N,l.eq))}(係數 ×${GEN_EQ[l.eq].f[genMax(N,l.eq)].toFixed(2)},目前 ×${GEN_EQ[l.eq].f[l.g].toFixed(2)}) <button class="sm" data-act="lgen" data-k="${lk}" data-v="${genMax(N,l.eq)}" title="這條產線改造新一代:效率變成目前的 ${Math.round(genKeep(N)*100)}%,之後再慢慢回升">升級到新一代</button></div>`:'';
     h+=`<div class="row"><span class="grow"><b>${gq?genLabel(l.eq,l.g):EQ[l.eq].n}</b>${gsel}<div class="small mut">${perDay(out,l.eq)} · 庫存 ${fmt(N.stock[l.eq])}${ex.startsWith(' ·')?ex:''}</div>${ex.startsWith(' ·')?'':ex}${rs}${gup}</span>${bar(l.eff/mods(N).prodCap,'y')}<button class="sm" data-act="lf" data-k="${lk}" data-v="-1" title="減 1 座工廠(按住 Shift 減 5)">−</button><input type="number" min="0" data-lfn="${lk}" value="${l.f}" title="直接輸入工廠數,按 Enter 套用" style="width:3.2em;padding:1px 3px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px;text-align:center"><button class="sm" data-act="lf" data-k="${lk}" data-v="1" title="加 1 座工廠(按住 Shift 加 5)">+</button></div>`}
+  {const old=N.lines.filter(l=>isGenEq(l.eq)&&l.g!=null&&l.f>0&&genMax(N,l.eq)>l.g);if(old.length)h+=`<div class="btns"><button class="sm" data-act="lgenall" title="把所有還在做舊一代的產線改造成最新一代:每條效率剩 ${Math.round(genKeep(N)*100)}%,之後慢慢回升">全部升級到最新代(${old.length} 條)</button></div>`}
   const can=Object.keys(EQ).filter(k=>(!EQ[k].exp||S.exp)&&(isGenEq(k)?!N.lines.some(l=>l.eq===k&&l.g===genMax(N,k)):!N.lines.some(l=>l.eq===k))&&(!EQ[k].tech||has(N,EQ[k].tech)));
   if(can.length)h+=`<div class="btns">${can.map(k=>`<button class="sm" data-act="addline" data-k="${k}">+ ${isGenEq(k)?genLabel(k,genMax(N,k)):EQ[k].n}</button>`).join('')}</div>`;
   h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autofac"${N.autoFac?' checked':''}> <b>新工廠自動補進生產線</b> <span class="small" style="color:${N.autoFac?'#9c6':'#e8a07a'}">(目前:${N.autoFac?'開啟':'關閉'})</span><div class="small mut">新增的軍工廠(新建、國策、收復或搬遷回來)依照原本生產線的比例補進去;你自己空出來的不會被補回。新增的造船廠補到現有的造艦項目(每項最多 10 座)。</div></label><button class="sm" data-act="autoline" title="依照目前的需求重新分配全部生產線(會改動已排好的部分)">全部重新分配</button></div>`;
@@ -1099,6 +1100,7 @@ function setLineF(N,l,want){want=Math.max(0,Math.floor(want||0));if(want>l.f){co
 function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)return;if(b.tagName==='A')e.preventDefault();const N=N_(S.player);const a=b.dataset.act,k=b.dataset.k,i=+b.dataset.i,v=+b.dataset.v;
   switch(a){
     case'lf':{const l=lineByKey(N,k);if(!l)break;setLineF(N,l,l.f+v*(e.shiftKey?5:1));break}
+    case'lgenall':{const n=genUpAll(N);toast(n?`${n} 條產線改造成最新一代,效率剩 ${Math.round(genKeep(N)*100)}%。`:'沒有需要升級的產線。','good');break}
     case'lgen':{const l=lineByKey(N,k);if(!l)break;setLineGen(N,l,v);toast(`產線改造${genLabel(l.eq,v)},效率剩 ${Math.round(genKeep(N)*100)}%。`,'good');break}
     case'addline':{N.lineW=null;N.lines.push(newLine(N,k));const nd=RES_NEED[k]||{},sh=N.rr?Object.keys(nd).filter(x=>N.rr[x]<.999):[];
       if(sh.length)toast(`${EQ[k].n}需要${sh.map(x=>`${RES[x]}(目前只滿足 ${Math.round(N.rr[x]*100)}%)`).join('、')}。資源不夠時產量會打折,可以先在下方「資源」進口。`,'warn');break}
@@ -1275,10 +1277,11 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
   }
   renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true}/* 省份資訊(含國家陣營)一起更新 */
 // 閒置的民用工廠每 10 座排一項軍工廠(地點自動選);回傳排了幾項
-function fillCons(N){const keep=UI.prov;UI.prov=-1;let n=0;const ot=toast;toast=()=>{};
-  try{for(let i=0;i<20&&idleCiv(N)>0;i++){const c0=N.cons.length;playerBuild('mil');if(N.cons.length===c0)break;n++}}finally{toast=ot;UI.prov=keep}return n}
+function fillCons(N){const keep=UI.prov;UI.prov=-1;let n=0;const ot=toast;let why='';toast=(m)=>{why=m||why};
+  try{for(let i=0;i<20&&idleCiv(N)>0;i++){const c0=N.cons.length;playerBuild('mil');if(N.cons.length===c0)break;n++}}finally{toast=ot;UI.prov=keep}N._consWhy=idleCiv(N)>0?why:'';return n}
 // 勾選「自動排建造」時由遊戲每 5 天呼叫
-window.autoConsFill=N=>{const n=fillCons(N);if(n)log(`建造佇列空出:自動排入 ${n} 項軍工廠。`,'','eco');return n};
+window.autoConsFill=N=>{const n=fillCons(N);if(n)log(`建造佇列空出:自動排入 ${n} 項軍工廠。`,'','eco');
+  /* 排不進去(例如沒有空的建築格)而還有民用工廠閒置:說明原因,60 天提醒一次 */const idle=idleCiv(N);if(idle>=5&&!(N._consW>S.day)){N._consW=S.day+60;log(`自動排建造:還有 ${Math.floor(idle)} 座民用工廠閒置,沒辦法再排軍工廠${N._consWhy?`(${N._consWhy.replace(/[。.]$/,'')})`:''}。可以研究擴大工業用地,或手動排不佔建築格的項目(例如基礎設施、要塞)。`,'warn','eco')}return n};
 function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;
   const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===S.player&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa').length<5;if(b==='fort')return x.c===S.player&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort').length<3;return x.c===S.player&&x.o===S.player&&slotsUsed(q)<x.sl&&(b!=='dock'||P[q].s.length)};
   if(b==='fort'&&(p<0||!ok(p))){/* 自動選址:只看和非盟國接壤的陸地邊境;先選交戰國邊境,再選要塞等級低的,最後看省份價值 */

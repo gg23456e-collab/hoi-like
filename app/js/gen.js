@@ -77,6 +77,10 @@ function aiLineGen(N,k,share){const mx=genMax(N,k);if(mx<0)return[[Math.max(0,mx
   const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);let need=0;for(const u of us){const v=UT(u).eq[k];if(v)need+=(1-u.str)*v}
   const short=need>(N.stock[k]||0)*1.5&&N.war.length;if(!short)return[[mx,1]];
   const old=N.lines.some(l=>l.eq===k&&l.g===mx-1&&l.f>0)||N.lines.some(l=>l.eq===k&&l.g<mx);return old?[[mx,.5],[mx-1,.5]]:[[mx,1]]}
+/* 玩家研究出新一代裝備:還在做舊代的產線列出來,提醒可以到生產頁一鍵升級(不自動改:改造會讓效率降到原本的六成,玩家自己決定) */
+function genLineNote(N,gm0){GEN_KEYS.forEach((k,i)=>{const mx=genMax(N,k);if(mx<=gm0[i])return;const old=N.lines.filter(l=>l.eq===k&&l.g!=null&&l.g<mx&&l.f>0);if(!old.length)return;
+  const f=old.reduce((a,l)=>a+l.f,0);log(`${genLabel(k,mx)}可以生產了:還有 ${old.length} 條產線(共 ${f} 座軍工廠)在做舊的一代。可以到生產頁按「全部升級到最新代」,改造後效率剩 ${Math.round(genKeep(N)*100)}%,之後慢慢回升;舊一代比較便宜,也可以留著。`,'warn','eco')})}
+function genUpAll(N){let n=0;for(const l of N.lines.slice()){if(!isGenEq(l.eq)||l.g==null||!(l.f>0))continue;const mx=genMax(N,l.eq);if(mx>l.g){setLineGen(N,l,mx);n++}}return n}
 if(typeof window!=='undefined')Object.assign(window,{genOn,genMax,genName,genLabel,genStock,genU,genMult,lineKey,lineByKey,setLineGen});
 // 電腦判斷「庫存夠不夠」:部隊還沒換上最新一代時,只算最新一代的庫存(舊裝備堆在倉庫不算夠,產線要去造新的)
 function genAiStock(N,k){const st=N.stock[k]||0;if(!genOn()||!isGenEq(k))return st;const mx=genMax(N,k);if(mx<=0)return st;
