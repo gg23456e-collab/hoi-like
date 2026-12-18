@@ -817,12 +817,14 @@ const SUP_HUB_DAYS=90;/* 舊規則,保留給 CAPT='oldhub' 對照 */
 // 補給中心的修復:收復自己(或盟友)的城市 30 天恢復;佔領外國城市 60 天後才開始運作,起算距離 4 格,之後每 45 天近 1 格,240 天完全修好(改軌、修橋)
 const HUB_OWN=30,HUB_FOR0=60,HUB_FOR1=240,HUB_STEP=45;
 // 回傳這個城市當補給中心時的起算距離;-1 = 還不能當補給中心
+const HUB_ROUGH=4;function hubRough(i){return i>=0&&i<NL&&(typeof window==='undefined'||window.CAPT!=='oldhubr')&&(PT[i]==='mountain'||PT[i]==='hills'||PT[i]==='jungle')}
 function hubStart(q,idx){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD;
   if(typeof window!=='undefined'&&window.CAPT==='oldhub')return(q.o===q.c||allied(q.c,q.o)||age>=SUP_HUB_DAYS)?0:-1;
   const C=N_(q.c),m=C?mods(C):{},i=idx!=null?idx:S.prov.indexOf(q),core=i>=0?P[i].tag:null,own=(q.o===q.c||allied(q.c,q.o))&&(typeof window!=='undefined'&&window.CAPT==='oldown'||!core||core===q.c||allied(q.c,core)||CHN_SET.has(core)&&CHN_SET.has(q.c));/* 「自己的城市」看原本屬於誰(核心):和會割讓來的外國城市仍照佔領外國城市的速度修復 */
   /* 國策:補給中心開始運作的時間縮短。hubFast 全域(鐵道兵);hubOwn 只限收復本國或盟國城市(搶修隊);hubChi 只限中國境內(大陸鐵道網);hubPort 只限沿海城市(海蜂) */
   let cut=(m.hubFast||0)+(own?(m.hubOwn||0):0)+(!own&&core&&CHINA_AIR.has(core)?(m.hubChi||0):0)+(i>=0&&P[i].s&&P[i].s.length?(m.hubPort||0):0);const hf=1-Math.min(.9,cut);
   if(own)return age>=HUB_OWN*hf?0:-1;
+  /* 山地、丘陵、叢林的外國城市(所有國家相同):道路與鐵路少,補給中心只能修到從 4 格起算,不會完全修好 */if(hubRough(i)){if(age<HUB_FOR0*hf)return -1;return HUB_ROUGH}
   /* 完全修好的時間縮短:hubFull 全域(鐵道兵);hubFullSov 只限蘇聯領土(軌距改造) */const full=HUB_FOR1*(1-Math.min(.8,(m.hubFull||0)+(core==='SOV'?(m.hubFullSov||0):0)));
   if(age<HUB_FOR0*hf)return -1;if(age>=full)return 0;return Math.max(1,Math.ceil((full-age)/HUB_STEP))}
 // 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 2 格(大軍在荒漠高原走不遠;所有國家一樣)
@@ -1083,9 +1085,11 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
 // 投降國境內的盟軍:旁邊有自己或盟友的省份就退過去;在沿海或離海岸一步以內、附近海域不是敵方優勢就撤回本國(重裝備丟失,兵力剩一半),其餘被俘(所有國家相同)
 // 測試版:海上撤退(所有國家相同)。沒有陸路可退、也突圍失敗時,如果在海邊,而且附近海域有我方或盟軍艦隊、敵方艦隊不比我方強,
 // 就從海上撤回本國(同盟軍撤離的規則:重裝備丟失,兵力剩一半、組織度歸零)。歷史例子:敦克爾克、希臘、克里特、敖德薩
+function seaEvacRoute(tag,from,to){const goal=new Set(P[to].s);if(!goal.size)return false;const q=P[from].s.slice(),seen=new Set(q);for(let i=0;i<q.length;i++){const z=q[i];if(goal.has(z))return true;for(const y of seaNb(z,tag))if(!seen.has(y)){seen.add(y);q.push(y)}}return false}
 function seaEvac(d){if(!S.exp||window.CAPT==='oldsea'||d.sea||!P[d.p].s.length)return false;
   if(!P[d.p].s.some(z=>{const c=seaControl(d.tag,z);return c.mine>0&&c.en<=c.mine}))return false;
   const N=N_(d.tag);const p=deployProv(N);if(p<0||p===d.p||hostileAt(d.tag,p))return false;
+  /* 要有一條航線回到本國(和手動海運相同,例如丹麥海峽封閉時波羅的海的部隊撤不出去) */if(window.CAPT!=='oldevac'&&!seaEvacRoute(d.tag,d.p,p))return false;
   S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);const from=d.p;d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.5;N.stat.seaEv=(N.stat.seaEv||0)+1;
   if(d.tag===S.player){S.sevQ=S.sevQ||{};S.sevQ[from]=(S.sevQ[from]||0)+1}return true}
 function evacAllies(t){const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const out={};
