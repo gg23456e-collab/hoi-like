@@ -69,9 +69,7 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
 const BW_R=.4,BW_CAP=.25,BW_NAP=.3;
 /* 集中攻勢:對某個敵國停滯 SP_STALL 天沒有佔到新省份時,選上一輪戰力比最高(至少 SP_MIN)但還不夠的目標,最多集中 SP_DAYS 天 */
-const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5,SP_ROOM=3,SP_BAN=120;
-/* 集中點的補給空位:目標旁可以出擊的我方省份,補給上限扣掉已在那裡的我方與盟軍師,合計至少 SP_ROOM 個師才選(塞不下兵的點集中不起來);集中 SP_DAYS 天仍打不下的點,SP_BAN 天內不再選 */
-function spRoom(tag,e){let r=0;for(const q of NB[e]){if(q>=NL||!friendly(tag,q)||!canStrike(tag,q,e))continue;let n=0;for(const u of S.at[q]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag))&&u.str>=.3)n++;r+=Math.max(0,provCap(q)-n)}return r}function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
+const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5;function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
 function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
 function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU&&N._bw.w===wk)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,w:wk,l};
   const mineC=c=>c===tag||(N_(c)&&N_(c).over===tag);const head=c=>{const X=N_(c);return X&&X.over?X.over:c};
@@ -348,7 +346,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       for(const p of fr){const c=S.prov[p].c;if(c===tag||!allied(tag,c))continue;if(doom(c)>=(dL[p]>=0?.5:.3))desired[p]=0}}
     /* 集中攻勢(所有國家相同):前線停滯時,把安全段多出來的兵力集中到最接近成功的進攻點(上一輪進攻計畫戰力比最高、但還不夠的目標;見 SP_*)。
        安全段:最近 30 天沒被進攻、現在也沒被進攻,而且相鄰敵軍的攻擊力不到我方守軍的 0.8 倍;每段最多抽一半;不抽瓶頸、口袋。CAPT=oldsp 關閉 */
-    if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS){(N._spBan=N._spBan||{})[e]=S.day;N._sp=null}else if(!atWar(tag,S.prov[e].c)||friendly(tag,e))N._sp=null;else{
+    if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS||!atWar(tag,S.prov[e].c)||friendly(tag,e))N._sp=null;else{
       const frS=new Set(fr),stage=NB[e].filter(q=>frS.has(q)&&canStrike(tag,q,e)&&!neck.has(q)&&!pocket.has(q));const capF=p=>Math.max(1,provCap(p)-(oth[p]||0));
       let room=0;for(const q of stage)room+=Math.max(0,capF(q)-desired[q]);
       if(room>=1){const stS=new Set(stage),hit=new Set();for(const b of S.btLog||[])if(S.day-b.d1<=30&&b.dt===tag)hit.add(b.E);
@@ -439,7 +437,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,dirs))*13;const ex=pile&&onE[pl.e]||[];const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*depthEst(us.concat(ex),capW,pl.e);/* 縱深壓力:超出寬度的預備隊 */
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
-      if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,need);if(rr>=SP_MIN&&(!spC||rr>spC.r)&&!(N._spBan&&S.day-(N._spBan[pl.e]??-1e9)<SP_BAN)&&spRoom(tag,pl.e)>=SP_ROOM)spC={e:pl.e,r:rr}}
+      if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,need);if(rr>=SP_MIN&&(!spC||rr>spC.r))spC={e:pl.e,r:rr}}
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&DEPTH_AI?2:1.3;/* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
