@@ -68,7 +68,7 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
 const BW_R=.4,BW_CAP=.25,BW_NAP=.3;
-/* 集中攻勢:停滯 SP_STALL 天沒有發動進攻時,選上一輪戰力比最高(至少 SP_MIN)但還不夠的目標,最多集中 SP_DAYS 天 */
+/* 集中攻勢:對某個敵國停滯 SP_STALL 天沒有佔到新省份時,選上一輪戰力比最高(至少 SP_MIN)但還不夠的目標,最多集中 SP_DAYS 天 */
 const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5;function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
 function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
 function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU&&N._bw.w===wk)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,w:wk,l};
@@ -441,8 +441,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&DEPTH_AI?2:1.3;/* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
-        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length){N._atkD=S.day;if(N._sp&&N._sp.e===pl.e)N._sp=null}}}
-    if(spOn()&&spC&&!N._sp&&S.day-(N._atkD??-1e9)>=SP_STALL)N._sp={e:spC.e,d:S.day};
+        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length&&N._sp&&N._sp.e===pl.e)N._sp=null}}
+    if(spOn()&&spC&&!N._sp&&stallSince(N,S.prov[spC.e].c)>=SP_STALL){N._sp={e:spC.e,d:S.day};if(window.DIAG)(S.spLog=S.spLog||[]).push([tag,S.day,spC.e,+spC.r.toFixed(2)])}
   }else aiPeacetime(N,mine,idle,false);
 }
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
