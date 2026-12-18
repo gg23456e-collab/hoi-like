@@ -117,7 +117,7 @@ Object.assign(DECISIONS,{
   ger_sealion_go:{n:'渡海準備',d:'集結登陸艇與運輸船,90 天內渡海登陸的攻擊 +25%、運兵船團的損失減半。英國會收到警告。',cat:'war',cost:50,once:true,
     avail:CND.all(CND.atWarWith('ENG'),CND.alive('ENG')),
     fx:[['spirit','ger_sealion_prep',90],['fn','英國收到德軍集結的情報',N=>{if(S.player==='ENG'||allied(S.player,'ENG'))log('情報:德軍正在海峽沿岸集結登陸艇,渡海進攻可能迫在眉睫!','warn')}]],ai:()=>true},
-  ger_wall:{n:'構築海岸防線',d:'選離英國最近、還沒設防的 5 個己方沿海省份:立刻設置障礙,在該處登陸的敵軍攻擊 −20%;並各排一項要塞工程(排在建造佇列最前面,建造速度 +50% 直到完工)。',cat:'war',cost:50,cd:120,
+  ger_wall:{n:'構築海岸防線',coast:true,d:'選離英國最近、還沒設防的 5 個己方沿海省份:立刻設置障礙,在該處登陸的敵軍攻擊 −20%;並各排一項要塞工程(排在建造佇列最前面,建造速度 +50% 直到完工)。',cat:'war',cost:50,cd:120,
     avail:G2_WEST,
     fx:[['fn','5 個沿海省份設置障礙(登陸攻擊 −20%),各排一項要塞工程(建造速度 +50%)',N=>{const L=provByCity('倫敦');const c=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&P[i].s.length&&q.wall!==N.tag)c.push(i)}
       c.sort((a,b)=>L>=0?km(a,L)-km(b,L):PV[b]-PV[a]);const ps=c.slice(0,5);for(const i of ps)S.prov[i].wall=N.tag;decQueueForts(N,ps,'ger_wall',.5);
@@ -125,7 +125,8 @@ Object.assign(DECISIONS,{
     ai:N=>(N.pp||0)>80},
   ger_vweapon:{n:'V 武器攻擊',d:'以火箭打擊英國:英國的工業損失 +4%、穩定度 −2%,但戰爭支持 +2%(攻擊反而讓英國人更團結)。',cat:'war',cost:30,cd:30,
     avail:CND.all(CND.atWarWith('ENG'),CND.alive('ENG')),
-    fx:[['fn','打擊英國的城市',N=>{const E=N_('ENG');if(!E)return;E.bombDmg=Math.min(.35,(E.bombDmg||0)+.04);FX.stab(E,-.02);FX.ws(E,.02);if(S.player==='ENG'||N.tag===S.player)log('V 武器擊中了英國的城市。','warn')}]],
+    fx:[['fn','打擊英國的城市',N=>{const E=N_('ENG');if(!E)return;E.bombDmg=Math.min(.35,(E.bombDmg||0)+.04);FX.stab(E,-.02);FX.ws(E,.02);if(S.player==='ENG'||N.tag===S.player){/* 只是訊息:依日期輪流寫英國本土勝利點最高的幾座城市,不用亂數 */const cs=[];for(let i=0;i<NL;i++)if(P[i].tag==='ENG'&&S.prov[i].c==='ENG'&&!colonial('ENG',i)&&PV[i]>0)cs.push(i);cs.sort((a,b)=>PV[b]-PV[a]);const c=cs.length?cs.slice(0,5)[Math.floor(S.day/30)%Math.min(5,cs.length)]:-1;
+      log(`V 武器擊中了${c>=0?pname(c):'英國的城市'}:英國工業 −4%(轟炸造成的減產累計 ${Math.round(E.bombDmg*100)}%,每月恢復一半)、穩定度 −2%、戰爭支持 +2%。`,'warn')}}]],
     ai:N=>(N.pp||0)>60},
   ger_volks:{n:'動員國民突擊隊',d:'組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
     fx:[['fn','組建 2 個步兵師(扣裝備與人力);軍工產出 −5%(疊加)',N=>lateMobDiv(N,'ger_volks','國民突擊隊')]],ai:N=>homeDanger(N)},
