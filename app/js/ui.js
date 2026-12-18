@@ -734,15 +734,15 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const busy=u=>{const W=N_(u.tag).war;if(!W.length||atWar(tag,u.tag))return false;return NB[u.p].some(q=>q<NL&&W.includes(S.prov[q].c)&&S.prov[q].c!==tag&&!allied(tag,S.prov[q].c))};
   const near=(t,set)=>{const L=[...set],B=bloc(t);let n=0;for(const u of S.units){if(!B.has(u.tag)||u.sea||busy(u))continue;for(const b of L)if(km(u.p,b)<600){n++;break}}return n};
   const pref=N.defPref||{};
-  let fr=Object.entries(bm).filter(([t])=>pref[t]!=='ex').map(([t,set])=>{const H=N_(head(t));const war=atWar(tag,t);let w=near(t,set)+Math.min(8,.1*S.units.filter(u=>bloc(t).has(u.tag)).length)+1;
+  let fr=Object.entries(bm).filter(([t])=>pref[t]!=='ex').map(([t,set])=>{const H=N_(head(t));const war=atWar(tag,t);const en=near(t,set);let w=en+Math.min(8,.1*S.units.filter(u=>bloc(t).has(u.tag)).length)+1;
     if(!war){const hostile=(H.just&&H.just.tgt===tag)||H.war.some(e=>allied(tag,e));w*=(H.major?1.5:1)*(H.ideo!==N.ideo?1.5:1);if(H.just&&H.just.tgt===tag)w*=3;if(H.war.some(e=>allied(tag,e)))w*=2;if(H.ideo==='dem'&&!hostile)w*=.4}
-    const w0=w;if(pref[t]==='pri')w*=4;return{tgt:t,border:!war,war,w,w0}});
+    const w0=w;if(pref[t]==='pri')w*=4;return{tgt:t,border:!war,war,w,w0,en}});
   // 交戰中:保留交戰國的前線;另外保留設為「優先」的邊境,以及兵力相當於交戰前線一半以上的大國邊境(例如打芬蘭時不清空德國邊境)
   if(N.war.length){const topW=Math.max(0,...fr.filter(f=>f.war).map(f=>f.w0));fr=fr.filter(f=>f.war||pref[f.tgt]==='pri'||(N_(head(f.tgt)).major&&f.w0>=topW*.5));
     /* 沒有交戰的邊境分到的兵力最多約為主要戰線的 1/3(設為優先的除外) */const topWW=Math.max(0,...fr.filter(f=>f.war).map(f=>f.w));for(const f of fr)if(!f.war&&pref[f.tgt]!=='pri')f.w=Math.min(f.w,topWW*.35)}
   // 本土被入侵:交戰國佔著我國核心省份(首都 1500 公里內)時,那條戰線加重 3 倍,和平邊境(設為優先的除外)暫時不分配
   {const inv={};for(let i=0;i<NL;i++)if(P[i].tag===tag&&(cap==null||km(i,cap)<1500)&&atWar(tag,S.prov[i].c)){const c=S.prov[i].c;inv[c]=(inv[c]||0)+1;const h=OVERLORD[c];if(h)inv[h]=(inv[h]||0)+1}
-    if(Object.keys(inv).length){for(const f of fr)if(f.war&&inv[f.tgt])f.w*=3;fr=fr.filter(f=>f.war||pref[f.tgt]==='pri')}}
+    if(Object.keys(inv).length){for(const f of fr)if(f.war&&inv[f.tgt]){f.w*=3;f.inv=true}fr=fr.filter(f=>f.war||pref[f.tgt]==='pri')}}
   fr.sort((a,b)=>b.w-a.w);if(!N.war.length){const top=Math.max(0,...fr.map(x=>x.w0));fr=fr.filter(x=>x.w>=top*.25&&x.w>1).slice(0,3)}
   if(!fr.length)return{ok:false,msg:N.war.length?'沒有與交戰國陸地接壤的前線(可能需要經海路作戰),部隊維持原位。':'沒有接壤的潛在威脅,部隊維持原位。'};
   /* 只分配和這些前線在同一塊陸地上的集團軍;在別的陸地(殖民地、海外)的集團軍改守自己那塊陸地上的交戰前線,沒有就維持原狀 */
@@ -785,7 +785,8 @@ function autoDefense(N){organize(N);const tag=N.tag;
       if(!PA){PA=newArmy(N,[]);PA.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};(plan[f.tgt]=plan[f.tgt]||[]).push(PA.n)}
       let k=0;for(const u of cand.slice(0,need)){/* 集團軍最多 ARMY_MAX 個師:滿了就換同一條前線還有空位的集團軍,沒有就新建 */if(armyUnits(N,PA).length>=ARMY_MAX){PA=(N.armies||[]).find(A=>!A.manFront&&!A.reserve&&A.front&&A.front.tgt===f.tgt&&!!A.front.border===!!f.border&&armyUnits(N,A).length<ARMY_MAX)||(()=>{const X=newArmy(N,[]);X.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};(plan[f.tgt]=plan[f.tgt]||[]).push(X.n);return X})()}u.army=PA.id;u.path=[];k++}got[f.tgt]+=k;got[rich.tgt]-=k;if(k)moved.push(`${nm(rich.tgt)}方向撥 ${k} 師到${nm(f.tgt)}方向`)}}
   const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
-  const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向共 ${got[f.tgt]} 師:${plan[f.tgt].join('、')}`).join(';');/* 師數是這個方向的合計,寫在前面,免得看起來像最後一個集團軍的師數 */
+  /* 每個方向寫出理由:邊界附近敵軍師數、佔全部威脅的比例、是否本土被入侵、玩家設為優先 */const Wt=fr.reduce((a,f)=>a+f.w,0)||1;const why=f=>`附近敵軍約 ${f.en} 師、威脅佔 ${Math.round(f.w/Wt*100)}%${f.inv?'、本土被入侵(加重 3 倍)':''}${pref[f.tgt]==='pri'?'、你設為優先':''}${f.border?'、尚未交戰':''}`;
+  const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向共 ${got[f.tgt]} 師(${why(f)}):${plan[f.tgt].join('、')}`).join(';');/* 師數是這個方向的合計,寫在前面,免得看起來像最後一個集團軍的師數 */
   return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${unr.length?`;${unr.map(f=>nm(f.tgt)).join('、')}的前線走不到(只在盟友另一塊陸地上接壤),不派兵`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
 function frontOpts(N){return [...(N.war.length?[{tgt:null},...N.war.filter(alive).map(t=>({tgt:t}))]:[]),...borderNations(N).filter(t=>!atWar(N.tag,t)).map(t=>({tgt:t,border:true}))]}
 function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
