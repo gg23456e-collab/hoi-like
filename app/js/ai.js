@@ -69,7 +69,7 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
 const BW_R=.4,BW_CAP=.25,BW_NAP=.3;
 function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
-function borderWant(N,nU){const tag=N.tag;if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,l};
+function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU&&N._bw.w===wk)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,w:wk,l};
   const mineC=c=>c===tag||(N_(c)&&N_(c).over===tag);const head=c=>{const X=N_(c);return X&&X.over?X.over:c};
   const byX={};for(let i=0;i<NL;i++){if(!mineC(S.prov[i].c)||hostileAdj(tag,i))continue;
     for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(mineC(c)||allied(tag,c))continue;const h=head(c),X=N_(h);if(!X||!X.alive||!X.major||atWar(tag,h)||allied(tag,h)||X.ideo===N.ideo)continue;
