@@ -360,6 +360,11 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
           const cut=Math.min(desired[p]*SP_TAKE,room-freed);if(cut<=0)continue;desired[p]-=cut;freed+=cut}
         if(freed>0)for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room}}}
     const INT=aiInterest(N,fr,desired,threat,assigned);/* 利益原則:主戰場/次要前線、主戰場是否吃緊 */
+    /* 首都守軍下限(所有國家相同):首都在前線時,分配給首都的兵力至少是相鄰敵軍可攻擊戰力的 1.5 倍(換算成師數,不超過省份容量)。
+       原本首都只照「威脅」比例分兵,鄰近敵軍少時守軍會被調去遠方戰線,敵軍集結後一擊就破(例如重慶)。CAPT=oldcapf 恢復 */
+    if(S.exp&&window.CAPT!=='oldcapf'){const c=N.capital;if(c!=null&&c>=0&&c<NL&&c in desired&&!pocket.has(c)){let en=0;for(const x of NB[c])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,c);
+      if(en>0){let v=0,n=0;for(const u of mine)if(!u.sea&&S.prov[u.p].c===tag){v+=unitPow(u,c,false);n++;if(n>=40)break}const per=n?v/n:1;
+        const need=Math.min(Math.max(1,provCap(c)-(oth[c]||0)),Math.ceil(en*1.5/Math.max(.01,per)));if(desired[c]<need)desired[c]=need}}}
     if(neck.size){let out=0;for(const p of neck){let k=Math.floor(assigned[p]-keepN(p));if(k<=0)continue;const exit=NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
       const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);
       for(const u of here){if(k<=0||out>40)break;let dest=exit;let bd=-1e9;for(const q of fr){if(neck.has(q)||pocket.has(q)||desired[q]-assigned[q]<=0)continue;const sc=(desired[q]-assigned[q])-km(p,q)/400;if(sc>bd){bd=sc;dest=q}}
