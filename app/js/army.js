@@ -151,7 +151,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   const T=new Set();for(const p of F)for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))T.add(q);
   const used=new Set();
   const keep=A.keep||0;const left={};if(keep)for(const u of us)if(idle(u))left[u.p]=(left[u.p]||0)+1;/* 每個省份至少留守 keep 個師不參加進攻 */
-  let launched=false,best=null;
+  let launched=false,best=null;const aR=A.atkR||1;/* 進攻門檻:預估戰力比達到這個值才進攻(玩家可設定,預設 1.0) */
   const base2=Math.min(...F.map(p=>km(p,A.obj)))+50;
   for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)&&A._give[e]==null&&km(e,A.obj)<=base2).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
     const us2=[];for(const q of NB[e]){if(q>=NL||!canStrike(tag,q,e))continue;/* 站在沒有參戰的盟友省份上不能從那裡進攻(和電腦同一條規則),不算進這次進攻 */for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}}
@@ -169,8 +169,8 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*flankMult(N.tag,dirs))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)*depthEst(all,wA,e)/* 縱深壓力 */};
     /* 旁邊省份沒在進攻、組織度 30% 以上的敵軍也算進守方(只補到戰場寬度):它們一兩天內就能增援,不算會高估(例如預估 0.92、隔天增援到 13 師後只剩 0.37)。和自動收復同一套算法 */const nr=[];for(const q of NB[e]){if(q>=NL)continue;for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&!inc.includes(d)&&d.att==null&&d.org>.3)nr.push(d)}const DD=D.concat(inc,nr);
     const ds=withDefOrg(DD,etaTo(us2,e),()=>widthPow(DD,e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
-    if(lend.length&&DD.length&&!(ap>dz*.9)){const ap2=odds(us2.concat(lend));if(ap2>dz*.9){ap=ap2;bor=lend.length;us2.push(...lend)}}
-    if(!DD.length||ap>dz*.9){/* 空省份也要算旁邊會趕來增援的敵軍(否則會出現 1 對 6、勝算 0.30) */for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;
+    if(lend.length&&DD.length&&!(ap>dz*aR)){const ap2=odds(us2.concat(lend));if(ap2>dz*aR){ap=ap2;bor=lend.length;us2.push(...lend)}}
+    if(!DD.length||ap>dz*aR){/* 空省份也要算旁邊會趕來增援的敵軍(否則會出現 1 對 6、勝算 0.30) */for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;
       if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day};if(DD.length)predNote(tag,e,ap/Math.max(.1,dz))}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r){
       // 介面用:這一省為什麼打不動。我方:相鄰可用、相鄰但組織度或兵力不足、還在路上、留守、超出戰場寬度;敵方:要塞、工事、地形、空中優勢
       const adj=us.filter(u=>NB[u.p].includes(e)&&!u.man&&u.att==null&&!u.path.length);const lo=adj.filter(u=>!(u.org>.55&&u.str>.4)).length;
@@ -178,12 +178,12 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
       const all=us2.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*flankMult(N.tag,dirs))*13;
       let w=0,fit=0;for(const u of all.slice().sort((x,y)=>unitPow(y,e,true)-unitPow(x,e,true))){const uw=UT(u).w;if(w&&w+uw>wA)continue;w+=uw;fit++}
       const Ds=D.length?D:inc;const entr=Ds.length?Ds.reduce((a2,d)=>a2+(d.entr||0),0)/Ds.length:0;const am=zoneMod(tag,e,1)/Math.max(.1,zoneMod(S.prov[e].c,e,1));
-      best={e,r,n:us2.length,lo,road,kept:Math.max(0,kept),wide:Math.max(0,all.length-fit),dirs,fort:S.prov[e].fort||0,entr,tdef:(TERRAIN[PT[e]]||{}).def||1,tn:(TERRAIN[PT[e]]||{}).n||'',air:am,nD:D.length}}}}
+      best={e,r,thr:aR,n:us2.length,lo,road,kept:Math.max(0,kept),wide:Math.max(0,all.length-fit),dirs,fort:S.prov[e].fort||0,entr,tdef:(TERRAIN[PT[e]]||{}).def||1,tn:(TERRAIN[PT[e]]||{}).n||'',air:am,nD:D.length}}}}
   /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length};
   // 僵局提醒:連續 60 天都在等待、沒有發動進攻時通知一次(之後每 120 天提醒一次)
   if(!A._why){A._w0=null;A._wN=null}else{if(A._w0==null)A._w0=S.day;const wd=S.day-A._w0;
     if(tag===S.player&&wd>=60&&(A._wN==null||S.day-A._wN>=120)){A._wN=S.day;const b=best;
-      log(`${A.n}已經 ${wd} 天沒有發動進攻${b&&b.e!=null?`:最有把握的是${pname(b.e)},戰力比 ${b.r.toFixed(2)}(需要 0.9 以上,${.9/Math.max(.05,b.r)>=2?`戰力要提高到現在的約 ${(.9/Math.max(.05,b.r)).toFixed(1)} 倍`:`還差約 ${Math.max(1,Math.round((.9/Math.max(.05,b.r)-1)*100))}% 的戰力`}${(()=>{const h=atkHandicap(tag,b.e);return h?`;最大的不利因素是${h[0]}`:''})()})`:''}。集團軍卡片上列有缺什麼和建議;也可以換一個較弱的目標,或補裝甲、火砲、空軍支援。`,'warn','mil')}}}
+      log(`${A.n}已經 ${wd} 天沒有發動進攻${b&&b.e!=null?`:最有把握的是${pname(b.e)},戰力比 ${b.r.toFixed(2)}(需要 ${aR.toFixed(1)} 以上,${aR/Math.max(.05,b.r)>=2?`戰力要提高到現在的約 ${(aR/Math.max(.05,b.r)).toFixed(1)} 倍`:`還差約 ${Math.max(1,Math.round((aR/Math.max(.05,b.r)-1)*100))}% 的戰力`}${(()=>{const h=atkHandicap(tag,b.e);return h?`;最大的不利因素是${h[0]}`:''})()})`:''}。集團軍卡片上列有缺什麼和建議;也可以換一個較弱的目標,或補裝甲、火砲、空軍支援。`,'warn','mil')}}}
 // 下令時的預估戰力比:戰報用來和開打時、結束時的實際值對照,查估算誤差
 function predNote(tag,E,r){S.pred=S.pred||{};S.pred[tag+'|'+E]={r:+r.toFixed(2),d:S.day}}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
