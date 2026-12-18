@@ -68,6 +68,8 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
 const BW_R=.4,BW_CAP=.25,BW_NAP=.3;
+/* 集中攻勢:停滯 SP_STALL 天沒有發動進攻時,選上一輪戰力比最高(至少 SP_MIN)但還不夠的目標,最多集中 SP_DAYS 天 */
+const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5;function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
 function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
 function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU&&N._bw.w===wk)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,w:wk,l};
   const mineC=c=>c===tag||(N_(c)&&N_(c).over===tag);const head=c=>{const X=N_(c);return X&&X.over?X.over:c};
@@ -342,6 +344,18 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     /* 盟友快投降(投降進度過半;陸路走不到的遠方戰場三成)時,不再往它的領土送兵:到的時候多半已經亡國,部隊會被俘(例如 1939 年的波蘭) */
     if(S.exp){const sr={};const doom=c=>{if(sr[c]==null){const X=N_(c);const si=X&&X.alive?surrenderInfo(X):null;sr[c]=si?si.total/si.thr:0}return sr[c]};const dL=bfsHops(tag,mine.filter(u=>!u.sea&&S.prov[u.p].c===tag).map(u=>u.p).slice(0,1).concat(N.capital!=null?[N.capital]:[]),y=>friendly(tag,y));
       for(const p of fr){const c=S.prov[p].c;if(c===tag||!allied(tag,c))continue;if(doom(c)>=(dL[p]>=0?.5:.3))desired[p]=0}}
+    /* 集中攻勢(所有國家相同):前線停滯時,把安全段多出來的兵力集中到最接近成功的進攻點(上一輪進攻計畫戰力比最高、但還不夠的目標;見 SP_*)。
+       安全段:最近 30 天沒被進攻、現在也沒被進攻,而且相鄰敵軍的攻擊力不到我方守軍的 0.8 倍;每段最多抽一半;不抽瓶頸、口袋。CAPT=oldsp 關閉 */
+    if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS||!atWar(tag,S.prov[e].c)||friendly(tag,e))N._sp=null;else{
+      const frS=new Set(fr),stage=NB[e].filter(q=>frS.has(q)&&canStrike(tag,q,e)&&!neck.has(q)&&!pocket.has(q));const capF=p=>Math.max(1,provCap(p)-(oth[p]||0));
+      let room=0;for(const q of stage)room+=Math.max(0,capF(q)-desired[q]);
+      if(room>=1){const stS=new Set(stage),hit=new Set();for(const b of S.btLog||[])if(S.day-b.d1<=30&&b.dt===tag)hit.add(b.E);
+        for(const p of fr)for(const x of NB[p])if(x<NL)for(const d of S.at[x]||[])if(!d.sea&&d.att===p&&atWar(tag,d.tag))hit.add(p);
+        const myP=p=>{let v=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)v+=unitPow(u,p,false);return v};
+        const don=fr.filter(p=>!stS.has(p)&&!neck.has(p)&&!pocket.has(p)&&!hit.has(p)&&ownC(S.prov[p].c)).sort((a,b)=>km(a,e)-km(b,e));let freed=0;
+        for(const p of don){if(freed>=room)break;let en=0;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,p);if(en>=myP(p)*SP_SAFE)continue;
+          const cut=Math.min(desired[p]*SP_TAKE,room-freed);if(cut<=0)continue;desired[p]-=cut;freed+=cut}
+        if(freed>0)for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room}}}
     const INT=aiInterest(N,fr,desired,threat,assigned);/* 利益原則:主戰場/次要前線、主戰場是否吃緊 */
     if(neck.size){let out=0;for(const p of neck){let k=Math.floor(assigned[p]-keepN(p));if(k<=0)continue;const exit=NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
       const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);
@@ -414,6 +428,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const DG=window.DIAG&&tag===(window.DIAGT||'JAP')?(S.dg=S.dg||{n:0,tg:0,pl:0,sent:0,rat:[],emptyT:0,rej:[]}):null;/* 測試用診斷,不影響遊戲 */if(DG){DG.n++;DG.tg+=targets.size;DG.pl+=plans.length}
     /* 已經在進攻或正在開往同一目標的師也算進寬度上限(否則每天加派,閒置的師全擠進同一場仗) */
     const pile=S.exp&&window.CAPT!=='oldpile';const onE={};if(pile)for(const u of mine){if(u.sea)continue;const t=u.att!=null?u.att:(u.path.length===1?u.path[0]:null);if(t==null||!targets.has(t))continue;(onE[t]=onE[t]||[]).push(u)}
+    let spC=null;
     for(const pl of plans){const us=pl.us.filter(u=>!used.has(u));if(!us.length)continue;
       if(!N.major&&S.prov[pl.e].o!==tag&&!NB[pl.e].some(q=>P[q].tag===tag))continue;
       if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];
@@ -422,10 +437,12 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,dirs))*13;const ex=pile&&onE[pl.e]||[];const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*depthEst(us.concat(ex),capW,pl.e);/* 縱深壓力:超出寬度的預備隊 */
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
+      if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,need);if(rr>=SP_MIN&&(!spC||rr>spC.r))spC={e:pl.e,r:rr}}
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&DEPTH_AI?2:1.3;/* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
-        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++}}
+        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length){N._atkD=S.day;if(N._sp&&N._sp.e===pl.e)N._sp=null}}}
+    if(spOn()&&spC&&!N._sp&&S.day-(N._atkD??-1e9)>=SP_STALL)N._sp={e:spC.e,d:S.day};
   }else aiPeacetime(N,mine,idle,false);
 }
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
