@@ -198,7 +198,8 @@ function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tra
 // 沒有分配到建造項目的民用工廠(每個項目最多 10 座)
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
 function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
-  if(N.war.length){w.inf+=.1}
+  const infDyn=S.exp&&N.ai&&!(typeof window!=='undefined'&&window.CAPT==='oldinfw');
+  if(N.war.length&&!infDyn){w.inf+=.1}
   /* 新版:交戰敵國的戰鬥機比自己多時,戰鬥機產線比例提高(最多兩倍;所有國家同一條規則) */
   if(S.exp&&N.ai&&w.ftr&&N.war.length){let en=0;for(const t of N.war){const E=N_(t);if(E&&E.alive)en+=E.stock.ftr||0}const own=Math.max(50,N.stock.ftr||0);if(en>own)w.ftr*=1+Math.min(1,en/own-1)}
   if(N.ai){// 庫存門檻依軍隊規模:每個師約 30 件步兵裝備、4 門火砲的儲備
@@ -209,6 +210,18 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
   // 補充優先:戰時部隊平均兵力不足、步兵裝備庫存又補不滿缺額時,生產線往步兵裝備集中(兵力 85% 以下開始,50% 以下全力)
   if(N.war.length){const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(us.length){const gap=us.reduce((a,u)=>a+(1-u.str),0),avg=1-gap/us.length;
     const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
+  /* 步兵裝備依需求(電腦,所有國家相同;取代原本固定的「戰時 +0.1」):每 20 天以上量一次過去實際用掉的步兵裝備(補損失、練新師)。
+     需求 = 每日用量 × 60 天 + 現有部隊的缺額 + 動員上限還能練的師所需裝備的 1/3(分攤到 180 天);可用 = 庫存 + 目前產量 × 60 天。
+     需求大於可用時,把步兵裝備的工廠數調高到補得上缺口,最多占軍工廠的 75%。CAPT=oldinfw 恢復 */
+  if(infDyn){const st=N.stock.inf||0,pc=N._pInf||0,L=N._infL;
+    if(!L||S.day-L.d>=20){N._infL={d:S.day,s:st,p:pc};N._infT=0;
+      if(L&&N.war.length){const dd=S.day-L.d,use=Math.max(0,(L.s+(pc-L.p)-st)/dd),prod=(pc-L.p)/dd;
+        let gap=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq.inf;if(e)gap+=e*(1-u.str)}
+        const tp=tplStats(N,'inf');let room=0;if(typeof mobInfo==='function'){const mi=mobInfo(N);room=Math.max(0,Math.floor((mi.thr*mi.pop-mi.sol)/Math.max(1,tp.mp||1)))}
+        const need=use*60+gap+room*((tp.eq&&tp.eq.inf)||0)/3,short=need-st-prod*60;
+        if(short>0&&m>0){let fI=0;for(const l of N.lines)if(l.eq==='inf')fI+=l.f;const perF=fI>0&&prod>0?prod/fI:.5/eqCost(N,'inf');
+          N._infT=Math.min(.75,(fI+short/60/perF)/m)}}}
+    const tg=N._infT||0;if(tg>0){const oth=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0);const wi=tg/(1-tg)*oth;if(wi>w.inf)w.inf=wi}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   // 現役部隊或訓練中的師要用到的裝備,至少留 1 座工廠(例如補充優先把戰車線縮成 0,裝甲師就再也補不到戰車)
@@ -227,7 +240,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     const W=N.lineW,tw=Object.values(W).reduce((a,b)=>a+b,0)||1;let sum=tot;
     while(sum>avail){let best=null,bd=-1e9;for(const l of N.lines){if(l.f<=0)continue;const d=l.f-(W[lineKey(l)]||0)/tw*avail;if(d>bd){bd=d;best=l}}if(!best)break;best.f--;sum--}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N)*mobMult(N);/* 動員率太高:工人被徵走 */
-  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
+  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(l.eq==='inf')N._pInf=(N._pInf||0)+g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   // 造船
   // 造船廠變少(失地、轟炸):分配超過現有造船廠時,從排在後面的項目往前縮減(每項至少 1 座),畫面與實際一致
   // 造船廠回來時,照縮減前的數量補回(和軍工廠產線相同)
