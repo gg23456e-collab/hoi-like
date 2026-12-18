@@ -852,18 +852,42 @@ function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='nob
   let k=0;for(let i=0;i<NL;i++){if(comp[i]>=0||!friendly(tag,i))continue;let ok=false,hc=false;const st=[i];comp[i]=k;
     while(st.length){const x=st.pop();if(caps.has(x))hc=true;if(!ok&&(caps.has(x)||P[x].s.length&&P[x].s.some(safe)))ok=true;for(const y of NB[x]){if(y>=NL||comp[y]>=0||!friendly(tag,y))continue;comp[y]=k;st.push(y)}}
     capC[k]=hc;okC[k++]=ok}
+  const home6=capC.slice();
   // 離本土(含本國或盟國首都的那幾塊;靠制海權補給的海外領土不算)陸路 6 個省份以內的孤立領土,視為被包圍的口袋而不是海外領土:照舊由口袋裡的城市補給
   // (只有真正遠離本土的海外領土,例如義屬東非,才要靠制海權)
   {const dist=new Int8Array(NL).fill(-1);let q=[];for(let i=0;i<NL;i++)if(comp[i]>=0&&capC[comp[i]]){dist[i]=0;q.push(i)}
-    for(let d=1;d<=6&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0&&!okC[comp[y]])okC[comp[y]]=true}q=nq}}
-  const r=new Uint8Array(NL);for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
+    for(let d=1;d<=6&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0){home6[comp[y]]=true;if(!okC[comp[y]])okC[comp[y]]=true}}q=nq}}
+  const r=new Uint8Array(NL);
+  if(seaSupOn()){/* 海上補給航線(見 seaLane):登陸場與佔領的外國領土(不含本國或盟國原有的領土與殖民地)要有從己方港口連過來的航線才有補給;航線遠、被爭奪時補給較差 */
+    const core=new Uint8Array(k);for(let i=0;i<NL;i++){const c=comp[i];if(c>=0&&!core[c]){const t=P[i].tag;if(t&&(t===tag||allied(tag,t)))core[c]=1}}
+    const dep=new Uint8Array(k);for(let c=0;c<k;c++)if(!home6[c]&&!core[c]){dep[c]=1;okC[c]=false}
+    const cache=new Map();const src=new Set();const addSrc=c=>{for(let i=0;i<NL;i++)if(comp[i]===c&&P[i].s.length)for(const z of P[i].s)src.add(z)};
+    for(let c=0;c<k;c++)if(okC[c])addSrc(c);
+    let lane=seaLane(tag,src,cache);const regLv=new Uint8Array(k);
+    for(let it=0;it<4;it++){let grew=false;for(let c=0;c<k;c++){if(!dep[c]||okC[c])continue;let m=99;for(let i=0;i<NL;i++)if(comp[i]===c)for(const z of P[i].s){const v=lane.get(z);if(v!=null&&v<m)m=v}
+        if(m<99){okC[c]=true;regLv[c]=m;addSrc(c);grew=true}}if(!grew)break;lane=seaLane(tag,src,cache)}
+    r.lv=new Uint8Array(NL);r.sea=new Uint8Array(NL);
+    for(let i=0;i<NL;i++){const c=comp[i];if(c<0||!okC[c])continue;if(dep[c])r.lv[i]=regLv[c];if(P[i].s.length){let m=99;for(const z of P[i].s){const v=lane.get(z);if(v!=null&&v<m)m=v}if(m<=10)r.sea[i]=m}}}
+  for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
+// 海上補給(所有國家相同;CAPT=oldseasup 恢復舊規則「世界上任何地方有一艘水面艦就有海上補給」):
+// 航線從己方或盟國的港口出發,最多 3 個海域;第 1 個海域不打折,之後每多 1 個海域補給距離 +1 格。
+// 沿途海域:敵方水面艦隊(旁邊海域算四成)不比我方強照常通過;比我方強算「爭奪中」,補給距離 +2 格;超過我方 2 倍就切斷。敵方戰力 30 以下不算。
+// 該海域上空制空權 65% 以上時放寬一級(切斷變爭奪中、爭奪中變正常)
+const SEA_R=3,SEA_MIN=30,SEA_AIR=.65;
+function seaSupOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldseasup')}
+function seaZoneSt(tag,z,cache){let v=cache.get(z);if(v!=null)return v;const c=seaControl(tag,z);v=c.en<SEA_MIN||c.en<=c.mine?0:c.en>c.mine*2?2:1;
+  if(v>0&&typeof SAZ!=='undefined'&&SAZ){const a=SAZ[z-NL];if(a!=null&&a>=0&&supAt(tag,a)>=SEA_AIR)v--}cache.set(z,v);return v}
+function seaLane(tag,srcZ,cache){const best=new Map();let fr=[];for(const z of srcZ){const s=seaZoneSt(tag,z,cache);if(s===2)continue;const c=3+2*s;if(!(best.get(z)<=c)){best.set(z,c);fr.push([z,c])}}
+  for(let d=1;d<=SEA_R&&fr.length;d++){const nf=[];for(const[z,c]of fr)for(const y of seaNb(z,tag)){const s=seaZoneSt(tag,y,cache);if(s===2)continue;const cc=c+(d>1?1:0)+2*s;if(best.get(y)<=cc)continue;best.set(y,cc);nf.push([y,cc])}fr=nf}
+  return best}
 function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof occupiedForeign==='function'?S.resist:null;/* 游擊隊切斷補給的省份(見 resCut) */const RCUT=RS&&typeof resCut==='function'&&window.CAPT!=='nocut'?new Uint8Array(NL):null;if(RCUT)for(let i=0;i<NL;i++)if(resCut(i))RCUT[i]=1;S._rcut=RCUT?[...RCUT.keys()].filter(i=>RCUT[i]):[];for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||f.tag===N.over||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);/* 附屬國可以靠宗主國的海軍補給沿海省份(例如菲律賓的離島) */
   const d=new Int16Array(NL).fill(-1);const pen=new Uint8Array(NL),seen=new Uint8Array(NL);const lv=[[]];const hubOK=supRegions(tag);const CUT=RCUT;
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
-    if(CUT&&CUT[i])return;const h0=(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])?hubStart(q,i):-1;
+    if(CUT&&CUT[i])return;let h0=(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])?hubStart(q,i):-1;if(h0>=0&&hubOK&&hubOK.lv&&hubOK.lv[i])h0=Math.max(h0,hubOK.lv[i]);/* 靠海運的登陸場:城市補給中心也受航線距離與爭奪影響 */
     if(h0>=0){(lv[h0]=lv[h0]||[]).push(i);if(RS){seen[i]=1;if(RS[i]>=.6&&occupiedForeign(i))pen[i]=1}}
-    if((h0<0||h0>3)&&navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
+    if(hubOK&&hubOK.sea){const sl=hubOK.sea[i];if(sl&&(h0<0||h0>sl)&&friendly(tag,i)&&hubOK[i])(lv[sl]=lv[sl]||[]).push(i)}
+    else if((h0<0||h0>3)&&navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
   for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;
       for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y)||CUT&&CUT[y])continue;const kk=k+(S.exp?(SUP_COST[PT[y]]||1):1);(lv[kk]=lv[kk]||[]).push(y);
         /* 補給破壞:路線經過抵抗 ≥0.6 的佔領省份,戰力計算時多算 1 格(不影響是否有補給) */if(RS&&!seen[y]){seen[y]=1;pen[y]=Math.min(9,pen[i]+(RS[y]>=.6&&occupiedForeign(y)?1:0))}}}}
@@ -876,7 +900,9 @@ function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)cont
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
   N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)*(has(N,'de1')?.9:1)*(S.exp?1-Math.min(.9,mods(N).raidDef||0):1)}}/* 國策「護航船團」 */
 function navalDay(){
-  for(const f of S.fleets){if(!f.path.length)continue;f.prog+=1;if(f.prog>=(isSubFleet(f)?1.6:1.3)){f.z=f.path.shift();f.prog=0}}
+  const mv=[];for(const f of S.fleets){if(!f.path.length)continue;f.prog+=1;if(f.prog>=(isSubFleet(f)?1.6:1.3)){mv.push([f,f.z]);f.z=f.path.shift();f.prog=0}}
+  /* 交錯而過的敵對艦隊(同一天互換位置)視為相遇:後者退回原海域,雙方在同一海域交戰(所有國家相同;CAPT=oldcross 恢復) */
+  if(S.exp&&window.CAPT!=='oldcross'&&mv.length>1)for(const[f,a]of mv)for(const[g,b]of mv){if(g===f||f.z!==b||g.z!==a||a===b||!atWar(f.tag,g.tag))continue;if(isSubFleet(f)&&isSubFleet(g))continue;g.path.unshift(g.z);g.z=b}
   const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
   for(const[z,fl]of byZ){if(fl.length<2)continue;
     /* 只有潛艇的艦隊之間不交戰(潛艇彼此幾乎無法發現、攻擊;所有國家相同) */const subVs=(a,b)=>S.exp&&window.CAPT!=='oldss'&&isSubFleet(a)&&isSubFleet(b);

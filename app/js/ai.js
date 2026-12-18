@@ -555,7 +555,25 @@ const AI_SUB_GROUP=4,AI_SUB_WAIT=60;
 /* 海軍航線安全(所有國家相同;CAPT=oldnav 恢復):艦隊航線上(含出發海域與航線旁一格)最強的敵方水面艦隊戰力,相鄰海域算四成 */
 function navSafeOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldnav')}
 function fleetPathEnemy(f,z){const g={z:f.z,tag:f.tag,path:[]};if(!orderFleet(g,z))return Infinity;const zs=new Set([f.z,...g.path]);for(const x of [...zs])for(const y of SEA(x).n)zs.add(y);/* 航線旁一格也看:敵方艦隊幾天內就能趕到 */let m=0;for(const x of zs){const v=seaControl(f.tag,x).en;if(v>m)m=v}return m}
+// 艦隊活動範圍:離我國控制的港口 3 個海域以內(盟國港口不算)
+function navRange(N){const tag=N.tag;if(N._navR&&N._navR.d===S.day)return N._navR.dz;const dz=new Map();const q=[];S.prov.forEach((x,i)=>{if(x.c===tag)for(const z of P[i].s)if(!dz.has(z)){dz.set(z,0);q.push(z)}});
+  for(let k=0;k<q.length;k++){const z=q[k],d=dz.get(z);if(d>=3)continue;for(const y of seaNb(z,tag))if(!dz.has(y)){dz.set(y,d+1);q.push(y)}}Object.defineProperty(N,'_navR',{value:{d:S.day,dz},writable:true,configurable:true,enumerable:false});return dz}
+// 本土受威脅(所有國家相同;CAPT=oldhome 關閉):
+// 1. 敵軍登陸本土:本土(和首都相連的本國原有領土)裡有一塊敵佔區,整塊都在本土裡面(不是陸上戰線推進來的),回傳它的沿岸海域 bz
+// 2. 本土海域(本國控制、勝利點 ≥5 的沿岸省份旁)的敵方水面艦隊,達到我國水面艦隊總戰力的 30%(至少 30)
+// 受威脅時主力艦隊不接登陸任務,已經出發的取消
+function homeOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldhome')}
+function homeThreat(N){if(!homeOn())return null;const tag=N.tag;if(N._hT&&N._hT.d===S.day)return N._hT.v;let v=null;
+  const c=N.capital;if(c!=null&&c>=0){const home=bfsHops(tag,[c],y=>P[y].tag===tag);const seen=new Uint8Array(NL);const bz=new Set();
+    for(let p=0;p<NL;p++){if(home[p]<0||seen[p]||!atWar(tag,S.prov[p].c))continue;const st=[p];seen[p]=1;const comp=[p];let inside=true;
+      while(st.length){const x=st.pop();for(const y of NB[x]){if(y>=NL||seen[y]||!atWar(tag,S.prov[y].c))continue;seen[y]=1;if(home[y]<0){inside=false;continue}st.push(y);comp.push(y)}}
+      if(inside&&comp.some(x=>(S.at[x]||[]).some(u=>!u.sea&&atWar(tag,u.tag))))for(const x of comp)for(const z of P[x].s)bz.add(z)}
+    let own=0;for(const f of S.fleets)if(f.tag===tag)own+=surfStr(f);const hz=new Set();S.prov.forEach((q,i)=>{if(q.o===tag&&q.c===tag&&PV[i]>=5&&home[i]>=0)for(const z of P[i].s)hz.add(z)});
+    let en=0;for(const f of S.fleets)if(hz.has(f.z)&&atWar(tag,f.tag))en+=surfStr(f);
+    if(bz.size||en>=Math.max(30,own*.3))v={bz:[...bz],en}}
+  Object.defineProperty(N,'_hT',{value:{d:S.day,v},writable:true,configurable:true,enumerable:false});return v}
 function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
+  {let m=null,mv=0;for(const f of fl)if(!isSubFleet(f)){const v=surfStr(f);if(v>mv){mv=v;m=f}}N._hMain=m?m.id:null;if(m&&homeThreat(N))for(const f of fl)f._inv=0}
   for(const f of fl){if(f.path.length)continue;
     if(N.war.length){
       if(isSubFleet(f)){// 潛艇破交:找敵方沿海海域
@@ -569,9 +587,10 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
         if(hit>=0)orderFleet(f,hit);else if(navSafeOn()&&!safe(f.z)&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone);continue}
       const my=navStr(f);let cand=[f.z,...SEA(f.z).n];
       /* 活動範圍:離我國控制的港口(我國沿海省份旁的海域)3 個海域以內(盟國港口不算:法國投降後德國控制大西洋沿岸,義大利艦隊就能一路開到英國);範圍外的不追,已經在範圍外就回母港(史實義大利艦隊不出地中海) */
-      if(S.exp){if(!N._navR||N._navR.d!==S.day){const dz=new Map();const q=[];S.prov.forEach((x,i)=>{if(x.c===tag)for(const z of P[i].s)if(!dz.has(z)){dz.set(z,0);q.push(z)}});
-          for(let k=0;k<q.length;k++){const z=q[k],d=dz.get(z);if(d>=3)continue;for(const y of seaNb(z,tag))if(!dz.has(y)){dz.set(y,d+1);q.push(y)}}Object.defineProperty(N,'_navR',{value:{d:S.day,dz},writable:true,configurable:true,enumerable:false})}
-        const dz=N._navR.dz;cand=cand.filter(z=>dz.has(z));if(!dz.has(f.z)&&N.homeZone!=null&&!(f._inv>S.day)){/* 為登陸去爭制海權的艦隊 90 天內不叫回(原本一出範圍就被叫回母港,來回空跑) */let en=0;for(const g of S.fleets)if(g.z===f.z&&atWar(tag,g.tag))en+=navStr(g);if(!en){orderFleet(f,N.homeZone);continue}}}
+      if(S.exp){const dz=navRange(N);cand=cand.filter(z=>dz.has(z));if(!dz.has(f.z)&&N.homeZone!=null&&!(f._inv>S.day)){/* 為登陸去爭制海權的艦隊 90 天內不叫回(原本一出範圍就被叫回母港,來回空跑) */let en=0;for(const g of S.fleets)if(g.z===f.z&&atWar(tag,g.tag))en+=navStr(g);if(!en){orderFleet(f,N.homeZone);continue}}}
+      /* 本土受威脅(敵軍在本土登陸、或敵方艦隊逼近本土海域):主力艦隊回防,去切斷登陸場的海上航線(所有國家相同;CAPT=oldhome 關閉) */
+      if(S.exp&&N._hMain===f.id){const HT=homeThreat(N);if(HT&&HT.bz.length&&!HT.bz.includes(f.z)){let bz=-1,bv=1e9;for(const z of HT.bz){const v=seaControl(tag,z).en;if(v<bv){bv=v;bz=z}}
+        if(bz>=0&&my>bv*1.3&&(!navSafeOn()||my>fleetPathEnemy(f,bz)*1.3)){orderFleet(f,bz);continue}}}
       // 本土海域防禦:敵艦接近本土沿岸時出擊
       const homeZ=new Set();S.prov.forEach((q,i)=>{if(q.o===tag&&q.c===tag&&PV[i]>=5)for(const z of P[i].s)homeZ.add(z)});
       for(const g of S.fleets)if(atWar(tag,g.tag)&&homeZ.has(g.z))cand.push(g.z);
@@ -607,6 +626,8 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
   const src=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!u.path.length&&u.att==null&&P[u.p].s.length&&!hostileAdj(tag,u.p)&&u.str>.7&&u.org>.7);
   /* 島國:本土必須留守的師不算可登陸兵力(否則「附近有兵」卻一個都派不出去,也不會從前線抽兵集結) */if(S.exp&&window.CAPT!=='oldsrc'&&isIsland(N)){const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);const h0=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let sp0=mine.filter(u=>h0[u.p]>=0).length-homeGarrison(N,mine.length);for(let i=src.length-1;i>=0;i--)if(h0[src[i].p]>=0){if(sp0>0)sp0--;else src.splice(i,1)}}
   let best=null,blocked=null,needSea=null,needNear=null;
+  /* 登陸派艦隊也只到艦隊活動範圍(離本國控制港口 3 個海域)內;本土受威脅時主力不接登陸任務(所有國家相同;CAPT=oldfr 恢復) */
+  const frOn=S.exp&&window.CAPT!=='oldfr';const fdz=frOn?navRange(N):null;const fOK=t=>!fdz||P[t].s.some(z=>fdz.has(z));
   // 艦隊只去離本國控制的港口 8 個海域以內的目標(運兵船到得了、艦隊有補給;盟國港口不算,同艦隊活動範圍的理由);不會跑到半個地球外的北極海(所有國家相同)
   let ports=null;const portNear=(t,dz)=>{if(!S.exp||window.CAPT==='nofar')return true;if(!ports){ports=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if(P[i].s.length&&c===tag)ports.push(i)}}
     dz=dz||seaDistTo(t,tag);for(const i of ports)for(const a of P[i].s){const v=dz.get(a);if(v!=null&&v<=8)return true}return false};
@@ -615,7 +636,7 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
     for(let t=0;t<NL;t++){if(S.prov[t].c!==x||!P[t].s.length||PV[t]<3)continue;if(landNear(tag,t,3))continue;if(!intOn()?false:!(provInterest(tag,t)||N._rs==='ok'&&provValueD(N,t)))continue;/* 利益原則:只登陸有利益的地方 */
       const ds=window.CAPT==='inv351'?enemyPowerAt(tag,t):window.CAPT==='inv2ring'?enemyPowerNear(tag,t,2):invDef(tag,t);const val=invValue(tag,t,ds);
       const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
-      if(z==null){if((!needSea||val>needSea.val)&&portNear(t))needSea={t,val};continue}
+      if(z==null){if((!needSea||val>needSea.val)&&portNear(t)&&fOK(t))needSea={t,val};continue}
       // 航線從離目標最近的可用部隊算起
       const dz=seaDistTo(t,tag);const near=[];for(const u of src){let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
       if(near.length<3){if((!needNear||val>needNear.val)&&portNear(t,dz))needNear={t,val,dz};continue}
@@ -645,12 +666,12 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
         const rt=seaRoute(u.p,sp,tag);if(!rt||rt.length>12)continue;if(orderSea(u,sp)===true){u._stg=S.day+120;n++}}
       if(n){N._stgT=S.day+60;if(S.player&&tag!==S.player&&atWar(S.player,tag)&&(intelOn(S.player,tag)||N_(S.player).ultra===tag))log(`情報:${nm(tag)}正在${pname(sp)}集結部隊,可能準備渡海登陸。`,'warn')}}}
   // 派主力艦隊:打得贏就先清航線上最危險的海域,否則去最想登陸的目標附近建立制海權
-  const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)return;
+  const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)return;if(frOn&&homeThreat(N))return;
   const fx=navStalled(N)?1.15:1.3;/* 戰線僵局時願意打勢均力敵一點的海戰 */
   /* 出航前看整條航線(不只目的地):沿途最強的敵方水面艦隊也要打得過(所有國家相同;CAPT=oldnav 恢復) */
   const pathOK=z=>!navSafeOn()||navStr(f)>fleetPathEnemy(f,z)*fx;
-  if(blocked&&!convoyOld()&&f.z!==blocked.z&&navStr(f)>seaEnemyAt(tag,blocked.z)*fx&&pathOK(blocked.z)){orderFleet(f,blocked.z);f._inv=S.day+90;N._invT=S.day+12;return}
-  const tg=needSea||needNear;if(!tg)return;const z=P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
+  if(blocked&&!convoyOld()&&f.z!==blocked.z&&(!fdz||fdz.has(blocked.z))&&navStr(f)>seaEnemyAt(tag,blocked.z)*fx&&pathOK(blocked.z)){orderFleet(f,blocked.z);f._inv=S.day+90;N._invT=S.day+12;return}
+  const tg=needSea||(needNear&&fOK(needNear.t)?needNear:null);if(!tg)return;const z=fdz?(P[tg.t].s.find(z=>fdz.has(z))??P[tg.t].s[0]):P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
   if(f.z!==z&&navStr(f)>en*fx&&pathOK(z)){orderFleet(f,z);f._inv=S.day+90;N._invT=S.day+12}}
 function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
   const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;
