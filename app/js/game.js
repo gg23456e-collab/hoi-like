@@ -271,7 +271,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   /* 新年第一天:超前研究的懲罰按年份算,跨年後所需研究量變少,進度可能一下子就夠。先寫出原因,免得玩家以為是錯誤 */
   if(N.tag===S.player&&S.day>0){const t0=dateOf(S.day),t1=dateOf(S.day-1);if(t0.y!==t1.y){const L=[];for(const r of N.res){const T=TECH[r.id];if(!T||T.y<t0.y)continue;const ah=T.y-t1.y;const c0=Math.round(90*(1+.5*ah)*(N.major?1:1.1)*(N.rboost&&N.rboost[T.l]||1)),c1=techCost(N,r.id);if(c1<c0)L.push(`${T.n||r.id}(所需研究量 ${c0} → ${c1},已累積 ${Math.floor(r.prog)})`)}
     if(L.length)log(`新的一年:超前研究的懲罰按年份計算,跨年後降低。${L.join('、')}。所以這幾項會比原本預計的早完成。`,'')}}
-  for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player){log(`研究完成:${TECH[r.id].n}`,'good');if(typeof autoPauseHit==='function')autoPauseHit('res',`「${TECH[r.id].n}」研究完成,研究槽空出`)}if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
+  for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player){log(`研究完成:${TECH[r.id].n}`,'good');if(typeof autoPauseHit==='function'&&Object.keys(TECH).some(id=>techAvail(N,id)))/* 已經沒有可研究的科技時不暫停 */autoPauseHit('res',`「${TECH[r.id].n}」研究完成,研究槽空出`)}if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
   N.res=N.res.filter(r=>!r.done);
 }
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠
@@ -995,7 +995,7 @@ function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].s
   if(S.prov[N_(ai).capital].c!==ai)return true;return s<-.3||(len>365&&s<-.1)}
 // 電腦拒絕和談時告訴玩家卡在哪個條件(條件和 aiAcceptPeace 相同)
 function peaceWhy(ai,other){const s=Math.round(warScore(ai,other)*100);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
-  return `${nm(ai)}拒絕和談:他們認為自己還能打下去。${nm(ai)}的戰況是 ${s>0?'+':''}${s};要 −30 以下,或交戰滿 365 天後 −10 以下才會接受(目前交戰 ${len} 天);首都被佔領時也會接受。歷史事件提出的和約是另一套條件,不受這裡影響。`}
+  return `${nm(ai)}拒絕和談:他們認為自己還能打下去。從${nm(ai)}的角度看,戰況是 ${s>0?'+':''}${s}(外交頁顯示的是你這一方的角度,也就是 ${-s>0?'+':''}${-s});要 −30 以下,或交戰滿 365 天後 −10 以下才會接受(目前交戰 ${len} 天);首都被佔領時也會接受。歷史事件提出的和約是另一套條件,不受這裡影響。`}
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
 // 自動暫停「外交與世界大事」:別國的宣戰(牽涉大國)、加入陣營、投降、大國換領導人;和我國直接有關的已經由「開戰」等類別處理
 // 盟友投降或退出陣營:另成一類自動暫停(預設開啟、用視窗顯示),只列實際受影響的集團軍與部隊
