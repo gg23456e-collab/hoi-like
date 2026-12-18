@@ -11,7 +11,7 @@ const FX={
     const r=N.res.find(x=>x.id===id);N.done.push(id);N.res=N.res.filter(x=>x.id!==id);N._m=null;if(typeof TECH_DONE!=='undefined'&&TECH_DONE[id])TECH_DONE[id](N);
     if(r&&r.prog>0){FX.rb(N,T.l);if(N.tag===S.player)log(`「${T.n}」由國策直接完成;原本投入的研究進度改為下一項${LN}研究時間減半。`,'good')}if(r&&N.tag===S.player&&typeof autoPauseHit==='function'&&Object.keys(TECH).some(id=>techAvail(N,id)))autoPauseHit('res',`「${T.n}」由國策直接完成,研究槽空出`)},
   slot(N){N.slots++;N._m=null},stock(N,k,v){N.stock[k]=(N.stock[k]||0)+v},
-  div(N,n,type){const p=deployProv(N);if(p<0)return;for(let i=0;i<n;i++)addUnit(N.tag,type||'inf',p,1,.8)},
+  div(N,n,type){const p=deployProv(N);if(p<0)return;for(let i=0;i<n;i++)genGift(N,addUnit(N.tag,type||'inf',p,1,.8))},
   // at=[緯度,經度,地名]:有地區意義的國策(例如大西洋護航)把艦艇放在離該地最近的本國沿岸海域;該海域敵方較強時照一般規則
   ships(N,o,at){/* 和新艦下水同一規則:預定海域敵方較強時,改到最近的安全本國沿岸海域 */let z=null;
     if(at){let bd=1e9;for(let i=0;i<NL;i++){if(S.prov[i].c!==N.tag||!P[i].s.length)continue;const d=(P[i].lat-at[0])**2+((P[i].lon-at[1])*Math.cos(at[0]*Math.PI/180))**2;if(d<bd){bd=d;z=P[i].s[0]}}

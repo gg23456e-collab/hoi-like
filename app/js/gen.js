@@ -40,6 +40,8 @@ function genSync(N){if(!genOn())return;for(const k of GEN_KEYS)genSync1(N,k,0)}
 // 各代庫存(UI)
 function genStock(N,k){genSync1(N,k,0);return genArr(N,k)}
 // ---------- 部隊 ----------
+/* 國策、事件直接送的師(沒有從庫存拿裝備):裝備用本國目前研究到的最新代數 */
+function genGift(N,u){if(!genOn())return;u.g={};for(const k of GEN_KEYS)u.g[k]=genDef(N,k)}
 function genU(u,k){if(u.g&&u.g[k]!=null)return u.g[k];const N=N_(u.tag);const d=N&&N.g0&&N.g0[k]!=null?N.g0[k]:(N?genDef(N,k):1);u.g=u.g||{};u.g[k]=d;return d}
 // 補充或訓練拿到 add 份(平均代數 gx)的裝備,和原本 held 份混合
 function genMix(u,k,held,add,gx){if(gx==null||!(add>0))return;const g0=genU(u,k);u.g[k]=(g0*Math.max(0,held)+gx*add)/(Math.max(0,held)+add)}
