@@ -388,7 +388,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const dO=own.length?bfsHops(tag,own,y=>friendly(tag,y)):null;const remote=p=>!!dO&&dO[p]<0;
     const rCap=own.length?Math.floor(mine.length*.15):1e9;let rA=0;if(dO)for(const p of fr)if(remote(p))rA+=assigned[p];
     const dN=dO?bfsHops(tag,fr.filter(p=>!remote(p)),y=>friendly(tag,y)):dF;
-    let moved=0;let pNeed;
+    let moved=0;
     // 後方閒置部隊上前線
     const back=mine.filter(u=>idle(u)&&!(u.p in assigned));
     // 本土:與首都相連的己方省份
@@ -406,11 +406,9 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;assigned[best]++;totA++;moved++;if(kinFront(tag,best)&&!kinFront(tag,u.p))N._kinLeft--;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
       // 海運到最近前線的沿海省份
       // 先選 3000 公里內的港口(離前線步數少的優先,再看距離);近處沒有才往遠處送。遠方戰場受 15% 上限限制
-      /* 海運選港口(所有國家相同):優先送到附近(陸路 2 步內)前線還缺兵的港口,缺越多越優先;原本只挑離任何前線最近的港口,例如日軍幾乎全送去錦州、承德,上海灘頭一直缺兵。CAPT=oldport 恢復 */
-      if(P[u.p].s.length&&(N._seaT||0)<S.day&&pNeed===undefined){pNeed=S.exp&&window.CAPT!=='oldport'?{}:null;if(pNeed)for(const f of fr){const dd=desired[f]-assigned[f];if(dd<.5)continue;let ring=[f];const seen=new Set(ring);for(let h=0;h<=2&&ring.length;h++){const nx=[];for(const x of ring){if(P[x].s.length&&(S.prov[x].c===tag||allied(tag,S.prov[x].c)))pNeed[x]=(pNeed[x]||0)+dd;if(h<2)for(const y of NB[x])if(y<NL&&!seen.has(y)&&friendly(tag,y)){seen.add(y);nx.push(y)}}ring=nx}}}
       if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4||neck.has(i)||pocket.has(i))continue;if(kinFront(tag,i)&&!((N._kinLeft||0)>=1))continue;if(INT.dI&&!(INT.dI[i]>=0&&INT.dI[i]<=4))continue;/* 只運往主戰場附近的港口 */if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
-          const isR=!!dO&&(dN[i]<0||dN[i]>4);if(isR&&rA>=rCap)continue;const k=km(u.p,i);const nd=pNeed?pNeed[i]||0:0;const sc=dF[i]+(pNeed?(nd>=.5?-Math.min(nd,30)*.1:3):0)+(k>3000?100:0)+k/1e5;if(sc<cd){cd=sc;c=i;cR=isR}}
-        if(c>=0&&orderSea(u,c)===true){if(pNeed&&pNeed[c])pNeed[c]--;moved++;totA++;if(kinFront(tag,c))N._kinLeft--;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
+          const isR=!!dO&&(dN[i]<0||dN[i]>4);if(isR&&rA>=rCap)continue;const k=km(u.p,i);const sc=dF[i]+(k>3000?100:0)+k/1e5;if(sc<cd){cd=sc;c=i;cR=isR}}
+        if(c>=0&&orderSea(u,c)===true){moved++;totA++;if(kinFront(tag,c))N._kinLeft--;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
     // 島國本土增援:本土守軍低於需要時,從後方或威脅最小的前線抽調待命部隊,經海路運回本土港口
     if(isIsland(N)&&homeN<garrison&&(N._islT||0)<=S.day){
       const ports=[];for(let i=0;i<NL;i++)if(homeD[i]>=0&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i])ports.push(i);
