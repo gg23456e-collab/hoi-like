@@ -364,7 +364,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
        原本首都只照「威脅」比例分兵,鄰近敵軍少時守軍會被調去遠方戰線,敵軍集結後一擊就破(例如重慶)。CAPT=oldcapf 恢復 */
     if(S.exp&&window.CAPT!=='oldcapf'){const c=N.capital;if(c!=null&&c>=0&&c<NL&&c in desired&&!pocket.has(c)){let en=0;for(const x of NB[c])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,c);
       if(en>0){let v=0,n=0;for(const u of mine)if(!u.sea&&S.prov[u.p].c===tag){v+=unitPow(u,c,false);n++;if(n>=40)break}const per=n?v/n:1;
-        const need=Math.min(Math.max(1,provCap(c)-(oth[c]||0)),Math.ceil(en*1.5/Math.max(.01,per)));if(desired[c]<need)desired[c]=need}}}
+        const need=Math.min(Math.max(1,provCap(c)-(oth[c]||0)),Math.ceil(en*1.5/Math.max(.01,per)));if(desired[c]<need)desired[c]=need;N._capK={d:S.day,n:need}}}}
     if(neck.size){let out=0;for(const p of neck){let k=Math.floor(assigned[p]-keepN(p));if(k<=0)continue;const exit=NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
       const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);
       for(const u of here){if(k<=0||out>40)break;let dest=exit;let bd=-1e9;for(const q of fr){if(neck.has(q)||pocket.has(q)||desired[q]-assigned[q]<=0)continue;const sc=(desired[q]-assigned[q])-km(p,q)/400;if(sc>bd){bd=sc;dest=q}}
@@ -501,7 +501,9 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
       const onFront=x=>NB[x].some(q=>q<NL&&S.prov[q].o!==tag&&atWar(tag,S.prov[q].c));
       // 正在前往較不重要失地(優先度低 5 以上)、還沒開打的師,可以改派到這裡
       const reroute=u=>u.path.length&&u._rtB!=null&&u._rtB!==b&&S.day-(u._rtD||0)<40&&pri(u._rtB)+5<=pri(b);
-      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&(!u.path.length||reroute(u))&&u.org>.4&&!onFront(u.p)).sort((x,y)=>dB[x.p]-dB[y.p]);
+      /* 首都守軍下限也適用於收復失地:首都的師只抽超過下限的部分(見 aiArmy 的首都守軍下限) */
+      let capFree=1e9;{const K=N._capK,c=N.capital;if(K&&S.day-K.d<=1&&c!=null&&c>=0)capFree=(S.at[c]||[]).filter(u=>u.tag===tag&&!u.sea&&!u.path.length).length-K.n}
+      const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&(!u.path.length||reroute(u))&&u.org>.4&&!onFront(u.p)&&(u.p!==N.capital||capFree-->0)).sort((x,y)=>dB[x.p]-dB[y.p]);
       if(!cand.length){resp.none.push(b);continue}
       // 兵力足夠才派:由近到遠挑到夠為止;全部加起來還不夠就不派(不再零星送兵)
       const pick=[];for(const u of cand){pick.push(u);if(pw(near.concat(pick))>need)break}
