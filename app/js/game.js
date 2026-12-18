@@ -315,7 +315,7 @@ function pname(p){return P[p].name||('省份 '+p)}
 // ---------- 部隊 ----------
 function travelDays(a,b,type,spd){const d=dist(a,b);return Math.max(1,d/(spd||TPL[type].spd)*TERRAIN[PT[b]].move)}
 // Dijkstra 路徑
-function findPath(tag,from,to,type,safe,avoid){if(from===to)return[];const n=NL;const D=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1);D[from]=0;
+function findPath(tag,from,to,type,safe,avoid){if(from===to)return[];if(!(to>=0&&to<NL)||!(from>=0&&from<NL))return null;/* 沒有目的地(例如瓶頸省份沒有出口):不找路,以免無窮迴圈 */const n=NL;const D=new Float64Array(n).fill(Infinity),prev=new Int32Array(n).fill(-1);D[from]=0;
   const heap=[[0,from]];const push=(x)=>{heap.push(x);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
   const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return t};
   while(heap.length){const[d,x]=pop();if(d>D[x])continue;if(x===to)break;
