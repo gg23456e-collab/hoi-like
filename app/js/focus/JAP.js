@@ -304,8 +304,13 @@ function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))ret
   const big=L.slice().sort((a,b)=>PV[b]-PV[a]).slice(0,5).map(pname).join('、');
   const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・日中停戰。\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5:投降門檻 +5,一年)。`;
   const acc=()=>{for(const i of jlChqProv())S.prov[i].c='CHI';makePeace(N.tag,'CHI');refreshAll();log(`中國接受了日本的和談:黃河以南的佔領區歸還中國,日中停戰。`,'big')};
-  const no=()=>{addSpirit(C,'cl_refuse',365);log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
-  ask('CHI','日本的和談提議',why,[['接受',acc],['拒絕',no]],jlChqAiOK(C)?0:1,N.tag)}
+  const chiAI=C.ai,me=chiAI&&N.tag===S.player;
+  const no=()=>{addSpirit(C,'cl_refuse',365);if(me){const al=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP'));const t='重慶回覆:「'+(al?'盟友已經和我們並肩作戰,':'')+'只要還有一寸土地可守,中國不會在佔領線上簽字。」\n拒絕原因:'+jlChqWhy(C)+'。中國獲得精神「拒絕和談」(一年)。';log('中國拒絕了日本的和談提議:'+t.split('\n')[1],'big');notify('日本的和談提議:中國拒絕',t)}else log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
+  const acc0=()=>{acc();if(me)notify('日本的和談提議','中國接受了和談:黃河以南的佔領區歸還中國,日中停戰。')};
+  ask('CHI','日本的和談提議',why,[['接受',acc0],['拒絕',no]],jlChqAiOK(C)?0:1,me?undefined:N.tag)}
+/* 電腦中國拒絕和談的原因(條件和 jlChqAiOK 相同) */
+function jlChqWhy(C){const s=surrenderInfo(C);const r=[];const al=['USA','ENG'].filter(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));if(al.length)r.push(al.map(nm).join('、')+'正和中國一起對日作戰');
+  if(!jlChqNear(C))r.push(`中國還撐得下去(投降進度 ${Math.round(s.total/s.thr*100)}% 門檻,要 ${Math.round(JL_CHQ_NEAR*100)}% 以上;戰爭支持 ${Math.round((C.ws||0)*100)}%,要低於 40%,兩者有一項就夠)`);return r.join(';')||'無'}
 Object.assign(SPIRITS,{cl_refuse:{n:'拒絕和談',d:'拒絕日本的和談提議,全國更加團結。',m:{will:.05}}});
 DECISIONS.jl_chqtalk={n:'向重慶提出和談',d:'日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕;電腦控制的日本在中國撐不下去(投降進度到門檻的 70% 以上,或戰爭支持低於 40%)時提出,中國一年內拒絕過就不再提;電腦控制的中國在沒有英美一起對日作戰、而且自己撐不下去時才接受。',cat:'dip',cost:100,cd:180,
-  avail:CND.atWarWith('CHI'),fx:[['fn','向中國提出和談(中國決定,回覆後會跳出通知)',N=>jlChqTalk(N)]],ai:N=>{const C=N_('CHI');return !!C&&C.alive&&jlChqOfferOK(C)}};
+  avail:CND.all(CND.atWarWith('CHI'),{f:N=>{const C=N_('CHI');return N.ai||!C||!C.ai||jlChqAiOK(C)},/* 只擋玩家:電腦日本照舊(維持原本的平衡) */t:'電腦控制的中國會接受(沒有英美一起對日作戰,而且撐不下去)',v:()=>{const C=N_('CHI');return C&&C.ai&&!jlChqAiOK(C)?'不會接受:'+jlChqWhy(C):'會接受'}}),fx:[['fn','向中國提出和談(中國決定,回覆後會跳出通知)',N=>jlChqTalk(N)]],ai:N=>{const C=N_('CHI');return !!C&&C.alive&&jlChqOfferOK(C)}};
