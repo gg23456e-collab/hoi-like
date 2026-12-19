@@ -168,6 +168,8 @@ function p2CreditA(tag,p,ids){const c={};for(const u of S.units){if(u.tag!==tag|
 function p2Credit(tag,p,ids){const r=p2CreditA(tag,p,ids);if(!r)return '';return r.g&&!r.g.generic?`${r.g.n}指揮的${r.A.n}`:r.A.n}/* 沒有名字的通用將領只寫集團軍 */
 /* 將領戰績(玩家的集團軍):進攻次數、攻下次數、殲滅師數,記在將領身上(調職後跟著走) */
 function p2Rec(tag,p,k,ids){const r=p2CreditA(tag,p,ids);if(!r||!r.g)return;const R=r.g.rec=r.g.rec||{b:0,w:0,k:0};R[k]=(R[k]||0)+1}
+/* 將領攻下的城市(玩家的集團軍):記省份和日期,最多保留最近 30 座,總數另計 */
+function p2RecCity(tag,p){if(window.CAPT==='oldgc'||!(P[p].c&&P[p].c.length))return;const r=p2CreditA(tag,p);if(!r||!r.g)return;const R=r.g.rec=r.g.rec||{b:0,w:0,k:0};const L=R.c=R.c||[];L.push([p,S.day]);if(L.length>30)L.splice(0,L.length-30);R.cn=(R.cn||0)+1}
 function p2Captured(u,p){if(!S.exp)return;u.brk=S.day+7;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.occ){S.prov[p].occK=X.occ;return}}}
 // 登陸戰:麥克阿瑟等
 function p2Amph(u){let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.amph)v*=1+X.amph}return v}

@@ -3,6 +3,15 @@
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 戰報裡的地名可以點:顯示時比對省份與城市名稱(舊存檔也適用)。同名的地方、包含在國名或將領名字裡的地名不連結 */
+let _PL=null;function placeRx(){if(_PL&&_PL.S===S)return _PL;const M=new Map(),dup=new Set();for(let i=0;i<NL;i++)for(const n of new Set([P[i].name,...(P[i].c||[]).map(x=>x[0])])){if(!n||n.length<2)continue;if(M.has(n)&&M.get(n)!==i)dup.add(n);else M.set(n,i)}
+  for(const n of dup)M.delete(n);
+  /* 國名、人名、地區名一起比對、先吃掉,裡面的地名就不會被誤連(「丹麥加入」不連到麥加、「比薩拉比亞」不連到薩拉、人名邱吉爾不連到同名城市) */
+  const B=new Set([...Object.values(NATION_DEF).map(d=>d[0]),...Object.values(S.gens||{}).map(g=>g.n),'比薩拉比亞','蘇台德','阿爾薩斯','洛林','但澤走廊','滿洲','華北','華南','西伯利亞','高加索','巴爾幹','斯堪地那維亞','北非','東非','中東']);
+  const walk=o=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(walk);return}if(typeof o.n==='string')B.add(o.n);for(const k in o)if(typeof o[k]==='object')walk(o[k])};if(typeof PEOPLE2!=='undefined')walk(PEOPLE2);if(typeof ADVISORS!=='undefined')walk(ADVISORS);
+  for(const n of B)if(n&&n.length>=2&&M.has(n)&&M.get(n)!=null)M.delete(n);
+  const ks=[...new Set([...M.keys(),...[...B].filter(n=>n&&n.length>=2)])].sort((a,b)=>b.length-a.length).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));_PL={S,M,rx:new RegExp(ks.join('|'),'g')};return _PL}
+function linkPlaces(h){if(window.CAPT==='oldpl')return h;const L=placeRx();return h.replace(L.rx,m=>{const p=L.M.get(m);return p==null?m:`<a href="#" class="plk" data-act="gop" data-k="${p}" title="在地圖上查看${m}">${m}</a>`})}
 const fmt=n=>{n=Math.round(n);return n>=10000?(n/1000).toFixed(0)+'k':n.toLocaleString('en-US')};
 const pct=v=>Math.round(v*100)+'%';
 const UI={exp:true,stayPaused:(()=>{try{return !!localStorage.getItem('wf-stay')}catch(_){return false}})(),tab:'overview',units:[],fleet:null,prov:-1,k:1,tx:0,ty:0,mode:'pol',started:false,pick:null,evq:[],evOpen:false,down:false,dipSel:null,counters:[],fleetHits:[],box:null,lastPane:0};
@@ -93,7 +102,7 @@ function draw(){if(S.dirtyMap)recomputeBorders();normView();
   else for(let o=Math.floor(mx0/W);o*W<=mx1;o++){const ox=o*W;drawWorld(k,ox,mx0-ox,vy0,mx1-ox,vy1)}
   // 螢幕座標層
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawCities();drawForts();drawPlans();if(UI.mode==='air')drawAirLabels();else drawLabels();drawArrows();drawSeaMoves();drawBattles();drawPing();drawFleets();drawUnits();drawCityNames();
+  if(UI.mode==='name'){UI.counters=[];UI.fleetHits=[];drawCities();drawBattles();drawPing();drawPlaceNames()}else{drawCities();drawForts();drawPlans();if(UI.mode==='air')drawAirLabels();else drawLabels();drawArrows();drawSeaMoves();drawBattles();drawPing();drawFleets();drawUnits();drawCityNames()}
   if(UI.box){const b=UI.box;ctx.strokeStyle='#f3e3b5';ctx.setLineDash([4,3]);ctx.lineWidth=1;ctx.strokeRect(Math.min(b.x0,b.x1)+.5,Math.min(b.y0,b.y1)+.5,Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));ctx.setLineDash([])}
   UI.dirty=false}
 // 縮小檢視時:整張世界先畫進一張快取圖,之後只在地圖內容改變時重畫
@@ -143,6 +152,13 @@ function drawAirLabels(){if(!S.player)return;const N=N_(S.player);
     let line=z.name.replace('空域','');if(act)line+=' '+Math.round(supAt(S.player,z.id)*100)+'%';
     txt(line,x,y,'700 11px "Noto Sans TC",sans-serif','#f6efd9','rgba(10,10,8,.85)');
     if(w){const s=AIR_KEYS.filter(k=>w[k]>=1).map(k=>AIR_T[k].n.slice(0,2)+Math.round(w[k])).join(' ');if(s)txt(s,x,y+13,'600 10px "Noto Sans TC",sans-serif','#cfe3b0','rgba(10,10,8,.85)')}}}
+/* 地名模式:不畫部隊、艦隊,寫出每個省份和海域的名字;重要的先放,字疊在一起時略過次要的(放大就會出現) */
+function drawPlaceNames(){const k=UI.k,W=cv.width/dpr,H=cv.height/dpr,boxes=[],fs=k>2?13:k>1.2?12:11;
+  const it=[];for(let i=0;i<NL;i++){const c=P[i].c[0];it.push([i,(c?c[1]:0)+(UI.prov===i?1e3:0)])}for(let i=NL;i<RP.length;i++)if(SEA(i))it.push([i,-1]);it.sort((a,b)=>b[1]-a[1]);
+  const hit=(x0,y0,x1,y1)=>boxes.some(b=>x0<b[2]&&x1>b[0]&&y0<b[3]&&y1>b[1]);
+  for(const[i]of it){const sea=i>=NL;const q=sea?SEA(i):P[i];const[x,y]=toS(q.x,q.y);if(x<-80||y<-20||x>W+80||y>H+20)continue;
+    const t=sea?q.name:pname(i);const f=`${sea?'italic 500':'600'} ${fs}px "Noto Sans TC",sans-serif`;ctx.font=f;const w=ctx.measureText(t).width/2+3,h=fs/2+2;
+    if(hit(x-w,y-h,x+w,y+h))continue;boxes.push([x-w,y-h,x+w,y+h]);txt(t,x,y,f,sea?'#bfe0f0':UI.prov===i?'#fff6d8':'#f4ecd6',sea?'rgba(8,20,30,.85)':'rgba(15,12,8,.85)')}}
 /* 城市名最後才畫(在部隊標記之上),部隊多的地方也看得到城市名 */
 function drawCityNames(){for(const[t,x,y,f]of UI.cityTx||[])txt(t,x,y,f,'#f4ecd6','rgba(15,12,8,.85)')}
 function drawCities(){const k=UI.k;UI.cityTx=[];
@@ -327,7 +343,7 @@ function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
 
 // ---------- 介面框架 ----------
 const TABS=[['overview','總覽'],['prod','生產'],['build','建造'],['res','研究'],['army','陸軍'],['air','空軍'],['navy','海軍'],['dip','外交']];
-const MODES=[['pol','政治'],['rel','敵我'],['fac','陣營'],['ter','地形'],['sup','補給'],['ind','工業'],['res','資源'],['air','空域'],['wx','天氣'],['occ','抵抗']];
+const MODES=[['pol','政治'],['rel','敵我'],['fac','陣營'],['ter','地形'],['sup','補給'],['ind','工業'],['res','資源'],['air','空域'],['wx','天氣'],['occ','抵抗'],['name','地名']];
 function openTab(k){UI.scr=UI.scr||{};UI.scr[UI.tab]=$('pane').scrollTop;UI.tab=k;$('pane').innerHTML='';renderPane(true);$('pane').scrollTop=UI.scr[UI.tab]||0}
 function buildChrome(){
   $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}">${n}</button>`).join('');
@@ -335,7 +351,7 @@ function buildChrome(){
   $('todo').onclick=e=>{{const x=e.target.closest('[data-tdx]');if(x){const id=x.dataset.tdx;const N=N_(S.player);askPick('暫時忽略這項提醒?\n(重要的警報,例如包圍、首都失守、投降,仍會照常出現)',['30 天','90 天','直到情況改變']).then(i=>{if(i<0)return;const sn=N.todoSn=N.todoSn||{};sn[id]={u:i===0?S.day+30:i===1?S.day+90:null};renderTodo()});return}
     if(e.target.closest('[data-tdr]')){const N=N_(S.player);N.todoSn={};renderTodo();return}}
     const b=e.target.closest('[data-todo]');if(!b)return;const k=b.dataset.todo;if(k==='dec'){UI.tab='overview';UI.fold=UI.fold||{};UI.fold['決議']=false;renderPane(true);const e=document.getElementById('decH');if(e)e.scrollIntoView({block:'start'});return}if(k==='focus')showFocus();else if(k==='over'){const g=UI.ovList||[];if(!g.length)return;UI.ovI=((UI.ovI||0)+1)%g.length;const p=g[UI.ovI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='weak'){const g=UI.weakList||[];if(!g.length)return;UI.wkI=((UI.wkI||0)+1)%g.length;const p=g[UI.wkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='empty'){const g=UI.emptyList||[];if(!g.length)return;UI.emI=((UI.emI||0)+1)%g.length;const p=g[UI.emI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='blk'){const g=UI.blkList||[];if(!g.length)return;UI.bkI=((UI.bkI||0)+1)%g.length;const p=g[UI.bkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='idle'){const g=UI.idleList||[];if(!g.length)return;UI.idI=((UI.idI||0)+1)%g.length;const p=g[UI.idI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='home'){const g=UI.homeList||[];if(!g.length)return;UI.hmI=((UI.hmI||0)+1)%g.length;const p=g[UI.hmI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='rear'){const g=UI.rearList||[];if(!g.length)return;UI.rrI=((UI.rrI||0)+1)%g.length;const p=g[UI.rrI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='gar'){const g=UI.garList||[];if(!g.length)return;UI.garI=((UI.garI||0)+1)%g.length;const p=g[UI.garI%g.length];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else openTab(k)};
-  $('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}">${n}</button>`).join('');
+  $('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}"${k==='name'?' title="只顯示省份和海域的名字,不顯示部隊,方便找地方;點省份同樣打開省份資訊"':''}>${n}</button>`).join('');
   $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;UI.mode=b.dataset.m;UI.dirty=true;markModes();renderLegend()};markModes();
   $('spd').innerHTML=['❚❚','1','2','3','4','5'].map((s,i)=>`<button data-s="${i}" title="${i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
@@ -597,7 +613,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   else h+=N.war.filter(alive).map(t=>{const ws=warScore(S.player,t);return`<div class="row">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="small mut" title="我方角度:正數表示我方佔優">戰況</span>${bar(.5+ws/2,ws<0?'r':'')}<span class="num small">${ws>=0?'+':''}${Math.round(ws*100)}</span><button class="sm ghost" data-act="ctbgo" data-k="${t}" title="到外交分頁看各國對${esc(nm(t))}的擊傷、損失、投入兵力">各國貢獻</button></div>`}).join('');
   {const aw=allyWarFoes(N);if(aw.length)h+='<p class="small" style="color:#e0b050">盟友正在和'+aw.map(t=>esc(nm(t))).join('、')+'作戰,我國還沒參戰。陣營只在對方攻打陣營成員時自動參戰;盟友因為保證別國而開戰時不會拉我國進去。想參戰可以到「外交」分頁選對方,按「加入盟友的戰爭」(準備 7 天)。</p>'}
   const lf=UI.logF||'all';const cat=l=>l.c||logCat(l.msg);
-  h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=lf==='loss'?(S.lossLog||[]):S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return ((lf==='loss'?'<p class="small mut" style="margin:2px 0 4px">斷補給、被擊退後沒有補給、被包圍殲滅、艦隊損失過半或覆沒、主力艦被擊沉、登陸船團受損。保留最近 100 條,不會被其他紀錄擠掉,也不受自動暫停設定影響。</p>':'')+LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${esc(l.msg)}${l.n>1?` <b class="mut" title="同樣的訊息在 10 天內出現了 ${l.n} 次(是 ${l.n} 件不同的事,不是重複記錄);日期是最後一次">(10 天內 ${l.n} 次)</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
+  h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=lf==='loss'?(S.lossLog||[]):S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return ((lf==='loss'?'<p class="small mut" style="margin:2px 0 4px">斷補給、被擊退後沒有補給、被包圍殲滅、艦隊損失過半或覆沒、主力艦被擊沉、登陸船團受損。保留最近 100 條,不會被其他紀錄擠掉,也不受自動暫停設定影響。</p>':'')+LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${linkPlaces(esc(l.msg))}${l.n>1?` <b class="mut" title="同樣的訊息在 10 天內出現了 ${l.n} 次(是 ${l.n} 件不同的事,不是重複記錄);日期是最後一次">(10 天內 ${l.n} 次)</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
   return foldSecs(h,N)}
 function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil(N);
   let h=`<h2>軍工廠生產線</h2><p class="small mut">已分配 ${used} / ${av} 座軍工廠。效率會隨時間提高(上限 ${pct(mods(N).prodCap)})。${N.raid+N.bombDmg>0?`目前因破交與轟炸減產 ${pct(1-(1-N.raid)*(1-N.bombDmg))}。`:''}</p>`+mobHtml(N);
@@ -709,7 +725,7 @@ function airGapTxt(N,z,reach){const r=S.zair&&S.zair[z];if(!r||!r.F)return'';let
 // 自動部署選這個空域的理由(上次分配時的戰鬥與鄰近敵軍)
 function airWhyTxt(N,z){const w=N.airWhy&&N.airWhy[z];if(!w)return'';const a=[];if(w.bat)a.push(`${w.bat} 場戰鬥(${w.div} 個師交戰)`);if(w.en)a.push(`鄰近敵軍 ${w.en} 個師`);if(w.bmb)a.push(`戰略轟炸:${w.bmb.tp>=0?`主要目標${pname(w.bmb.tp)}(${nm(S.prov[w.bmb.tp].c)},${S.prov[w.bmb.tp].civ+S.prov[w.bmb.tp].mil+S.prov[w.bmb.tp].dock} 座工廠);`:''}空域內敵方工廠 ${w.bmb.fac} 座,離我方前線約 ${w.bmb.km} 公里,我方制空權 ${w.bmb.sup}%`);if(!a.length&&w.home)a.push(`本土防空(這個空域裡有我國${w.cap?'首都、':''}工廠 ${w.fac} 座)`);if(!a.length&&!w.own)a.push('只有盟軍在此作戰');return a.length?`<div class="small mut">選擇理由:${a.join('、')}</div>`:''}
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
-function genLine(g){if(!g)return '<span class="mut">無</span>';return `<b>${esc(g.n)}</b> <span class="small" style="color:#e8c27a">${stars(g.sk)}</span>${g.tr.length?' <span class="small mut">'+g.tr.map(t=>GTRAIT[t].n).join('、')+'</span>':''}${g.rec&&(g.rec.b||g.rec.k)?` <span class="small mut">· 戰績:進攻 ${g.rec.b} 次、勝 ${g.rec.w} 次${g.rec.k?`、殲滅 ${g.rec.k} 師`:''}</span>`:''}`}
+function genLine(g){if(!g)return '<span class="mut">無</span>';return `<b>${esc(g.n)}</b> <span class="small" style="color:#e8c27a">${stars(g.sk)}</span>${g.tr.length?' <span class="small mut">'+g.tr.map(t=>GTRAIT[t].n).join('、')+'</span>':''}${g.rec&&(g.rec.b||g.rec.k)?` <span class="small mut">· 戰績:進攻 ${g.rec.b} 次、勝 ${g.rec.w} 次${g.rec.k?`、殲滅 ${g.rec.k} 師`:''}</span>`:''}${g.rec&&g.rec.cn?(()=>{const L=g.rec.c||[],ds=d=>{const t=dateOf(d);return t.y+'/'+t.m+'/'+t.d};return ` <span class="small mut" title="${esc('攻下的城市(最近 '+L.length+' 座):'+L.slice().reverse().map(([p,d])=>pname(p)+' '+ds(d)).join('、'))}">· 攻下 ${g.rec.cn} 座城市:${L.slice(-3).reverse().map(([p,d])=>`<a href="#" data-act="gop" data-k="${p}">${esc(pname(p))}</a> ${ds(d)}`).join('、')}${g.rec.cn>3?' 等(游標停在這裡看完整清單)':''}</span>`})():''}`}
 function paneArmies(N){let h=`<h2>集團軍</h2><label class="small" style="display:block;cursor:pointer;margin:2px 0 6px"><input type="checkbox" data-act="manback"${N.manKeep?'':' checked'}> 手動下令進攻的師團,進攻結束(攻下或停止)後自動交還集團軍</label><p class="small mut">每個集團軍最多 ${ARMY_MAX} 個師,由一位將領指揮(能力每級 +3% 戰力,外加特長);元帥最多統領 ${MAR_MAX} 個集團軍(每級 +2%)。新訓練的師團會自動編入附近的集團軍;選取師團後按「駐守」可以讓它們留在原地,不被集團軍調走。</p>`;
   h+=`<div class="btns"><button class="sm pri" data-act="autodef" title="依照威脅,自動把集團軍分配到各條前線或邊境(已設定進攻目標的集團軍不變)">自動防禦</button></div>`;
   {const nb=borderNations(N).filter(t=>!allied(N.tag,t));const pf=N.defPref||{};
@@ -849,7 +865,7 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   if(A.front&&!A.front.border&&N.war.length){const us=armyUnits(N,A).filter(u=>!u.sea);const t=A.front.tgt;let a=0,mv=0,lo=0,al=0,df=0;
     for(const u of us){if(u.att!=null){a++;continue}if(u.path.length){mv++;continue}const h=S.prov[u.p].c;if(h!==N.tag&&!N.war.some(e=>(!t||e===t)&&atWar(h,e))){al++;continue}if(!(u.org>.55&&u.str>.4)){lo++;continue}df++}
     const rr=Math.min(df,A._rear||0);df-=rr;const parts=[a?`進攻中 ${a}`:'',df?`防守前線 ${df}`:'',rr?`後方待命 ${rr}(前線補給上限已滿)`:'',lo?`組織度或兵力不足 ${lo}`:'',mv?`移動中 ${mv}`:'',al?`在沒有參戰的盟友省份 ${al}(不能從那裡進攻)`:''].filter(Boolean);
-    atk+=`<p class="small mut" style="margin:4px 0">全集團軍 ${us.length} 師:${parts.join('、')}。${A.obj==null?'<span style="color:#e8c07a">沒有進攻目標:只防守前線,不會主動進攻。</span>':'只有和目標方向相鄰、組織度 55% 與兵力 40% 以上的師會參加進攻。'}</p>`}
+    atk+=`<p class="small mut" style="margin:4px 0">全集團軍 ${us.length} 師:${parts.join('、')}。${A.obj==null?'<span style="color:#e8c07a">沒有進攻目標:集團軍不會主動推進。旗下的師另外下令、或移動途中遇到敵軍時仍會進攻,打下的城市記在集團軍名下。</span>':'只有和目標方向相鄰、組織度 55% 與兵力 40% 以上的師會參加進攻。'}</p>`}
   const gv=Object.entries(A._give||{}).filter(([e])=>!friendly(N.tag,+e)).map(([e])=>esc(pname(+e)));const gs=gv.length?`<p class="small" style="color:#d08080;margin:4px 0">已放棄:${gv.join('、')}(連續 3 次攻不下,不再自動進攻;重新設定進攻目標會重新嘗試)。</p>`:'';
   const scope=A.obj!=null?`<p class="small mut" style="margin:4px 0">進攻目標是${esc(pname(A.obj))}:集團軍會從前線上離目標最近的省份一路往目標推進,不一定直接打目標本身。</p>`:'';
   // 等待中:有進攻目標但這幾天沒有出手(勝算不足或部隊還沒到前線)

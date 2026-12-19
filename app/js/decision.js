@@ -20,7 +20,7 @@ const DECISIONS={
     fx:[['spirit','calm',180]],
     ai:N=>window.CAPT!=='nocalm'&&(N.stab||0)<.5&&(N.pp||0)>150},
   war_prop:{n:'戰爭宣傳',d:'動員媒體,讓民眾為可能的戰爭做好準備。',cat:'pol',cost:40,cd:180,open:true,
-    vis:CND.tension(15),avail:CND.tension(15),
+    vis:CND.tension(15),avail:CND.all(CND.tension(15),{f:N=>window.CAPT==='oldwp'||(N.ws||0)<.995,t:'戰爭支持還沒滿(100% 時再宣傳也沒有效果)',v:N=>`${Math.round((N.ws||0)*100)}%`}),
     fx:[['ws',.05]],
     ai:N=>(N.ws||0)<.4&&S.wt>=25},
   // 戰時通用決議:讓中後期累積的政治點數有地方用;電腦在政治點數 300 以上、符合條件時使用

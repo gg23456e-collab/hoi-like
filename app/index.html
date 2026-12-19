@@ -179,6 +179,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .log{font-size:12px;padding:3px 0;border-bottom:1px solid #262b22}
 .log .d{color:var(--mute);margin-right:6px;white-space:nowrap}
 .log.big{color:#f3d9a8}.log.good{color:#b5d69d}.log.bad{color:#f09a83}.log.warn{color:#e8c27a}
+.log a.plk{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}.log a.plk:hover{color:#fff}
 #toasts{position:fixed;top:124px;left:calc((100% - 384px)/2);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:50;pointer-events:none;width:min(460px,60vw)}
 .toast{background:rgba(20,24,18,.96);border:1px solid var(--line);border-left:4px solid var(--warn);padding:7px 12px;border-radius:6px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5);animation:tin .25s ease-out}
 .toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--red)}.toast.big{border-left-color:#e6c98a}
