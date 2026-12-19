@@ -227,7 +227,7 @@ function capReserve(N,n,fr){if(!S.exp||window.CAPT==='oldres'||N.capital==null||
   N._crs={d:S.day,v};return v}
 function cresZone(N,p){return N.capital!=null&&S.prov[p].c===N.tag&&km(p,N.capital)<=CRES_KM}
 /* 遠征軍上限(自己沒有前線、只在盟國領土作戰):可用兵力的 4 成,附屬國和一般國家相同(史實英國遠征軍約占陸軍 4 成)。CAPT=oldexp 回到舊版 25%(附屬國 35%) */
-function expShare(tag){return window.CAPT==='oldexp'?(OVERLORD[tag]?.35:.25):.4}
+function expShare(tag){return OVERLORD[tag]?.35:.25}/* 0.44.0 試過 4 成(c45f):巴黎淪陷時間沒變,倫敦 2/24 淪陷、整體符合度下降,改回 */
 function homeGarrison(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let coast=false;const isl=isIsland(N);
   for(let i=0;i<NL;i++){if(home[i]<0)continue;if(P[i].s.length)coast=true;for(const q of NB[i])if(q<NL&&atWar(tag,S.prov[q].c)&&!(isl&&P[q].tag===tag))return Math.min(2,Math.floor(n*.06))}
   if(!coast)return Math.min(2,Math.floor(n*.06));
