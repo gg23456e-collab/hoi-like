@@ -111,7 +111,7 @@ function p2Retreated(d,from,how,by0){if(!S.exp)return;/* 撤職訊息寫出是�
     if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rh('dis',g.id,S.day)<p)p2GenAway(g,X.dis.days,why())}}}
 // 撤退無路:敦克爾克式撤出
 function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2ArmyGens(d)){const X=p2G(g);if(X&&X.dunk&&rh('dk',d.id,S.day,g.id)<X.dunk){const N=N_(d.tag);const p=deployProv(N);if(p<0)return false;
-    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.6;if(d.tag===S.player)log(`${g.n}指揮部隊從海上撤出,一個師團逃過被殲滅的命運。`,'good');return true}}return false}
+    const from0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.6;if(d.tag===S.player)log(`${g.n}指揮部隊從海上撤出,一個師團逃過被殲滅的命運。`,'good');else if(typeof evacEnemyNote==='function')evacEnemyNote(d,from0);return true}}return false}
 // 師團被殲滅後:集團軍全滅時將領被俘(一般 20%)
 function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!N.armies)return;const A=N.armies.find(a=>a.id===d.army);if(!A||!A.gen)return;
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};

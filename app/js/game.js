@@ -826,7 +826,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   else{d.dead=true;p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};if(by===S.player&&q.cr==null&&typeof p2Credit==='function')q.cr=p2Credit(by,d.p);if(by===S.player&&typeof p2Rec==='function')p2Rec(by,d.p,'k');const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
 // 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
-function flushAnnih(){if(S.sevQ){for(const[p,n]of Object.entries(S.sevQ))logLoss(`${n>1?n+' 個師':'一個師'}在${pname(+p)}被包圍,由艦隊從海上撤回本國(重裝備丟失,兵力剩一半)。`,'warn');S.sevQ=null}if(S.rtwQ){for(const[p,n]of Object.entries(S.rtwQ))logLoss(`${n>1?n+' 個師':'一個師'}在沒有補給的情況下被擊退到${pname(+p)}。5 天內再被擊退就沒有退路,會被殲滅:可以趁現在撤往有補給的地方,或打通補給線。`,'warn');S.rtwQ=null}
+function flushAnnih(){if(S.sevQ){for(const[p,n]of Object.entries(S.sevQ))logLoss(`${n>1?n+' 個師':'一個師'}在${pname(+p)}被包圍,由艦隊從海上撤回本國(重裝備丟失,兵力剩一半)。`,'warn');S.sevQ=null}if(S.sevE){for(const[k,n]of Object.entries(S.sevE)){const[p,t]=k.split(':');log(`${nm(t)}的${n>1?' '+n+' 個師':'一個師'}在${pname(+p)}被擊退、無路可退,由艦隊從海上撤走(兵力剩一半左右)。`,'','mil')}S.sevE=null}if(S.rtwQ){for(const[p,n]of Object.entries(S.rtwQ))logLoss(`${n>1?n+' 個師':'一個師'}在沒有補給的情況下被擊退到${pname(+p)}。5 天內再被擊退就沒有退路,會被殲滅:可以趁現在撤往有補給的地方,或打通補給線。`,'warn');S.rtwQ=null}
   if(!S.annQ)return;for(const q of Object.values(S.annQ)){const tot=Object.values(q.n).reduce((a,b)=>a+b,0);const det=Object.entries(q.n).map(([k,v])=>v>1?`${k} ×${v}`:k).join('、');
     if(q.mine)logLoss(tot===1?`一個${det}在${pname(q.p)}被包圍殲滅!`:`${tot} 個師在${pname(q.p)}被包圍殲滅!(${det})`,'bad');
     else log(tot===1?`${q.cr||'我軍'}在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`${q.cr||'我軍'}在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
@@ -1165,7 +1165,9 @@ function seaEvac(d){if(!S.exp||window.CAPT==='oldsea'||d.sea||!P[d.p].s.length)r
   const N=N_(d.tag);const p=deployProv(N);if(p<0||p===d.p||hostileAt(d.tag,p))return false;
   /* 要有一條航線回到本國(和手動海運相同,例如丹麥海峽封閉時波羅的海的部隊撤不出去) */if(window.CAPT!=='oldevac'&&!seaEvacRoute(d.tag,d.p,p))return false;
   S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);const from=d.p;d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.5;N.stat.seaEv=(N.stat.seaEv||0)+1;
-  if(d.tag===S.player){S.sevQ=S.sevQ||{};S.sevQ[from]=(S.sevQ[from]||0)+1}return true}
+  if(d.tag===S.player){S.sevQ=S.sevQ||{};S.sevQ[from]=(S.sevQ[from]||0)+1}else evacEnemyNote(d,from);return true}
+/* 敵軍被包圍後從海上撤走(玩家旁邊的省份):寫進日誌,免得部隊憑空消失。同一天同一省合併成一則 */
+function evacEnemyNote(d,from){const pl=S.player;if(!pl||!atWar(pl,d.tag)||!NB[from].some(q=>q<NL&&S.prov[q].c===pl))return;const k=from+':'+d.tag;(S.sevE=S.sevE||{})[k]=(S.sevE[k]||0)+1}
 function evacAllies(t){const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const out={};
   const okZone=(tag,z)=>{const c=seaControl(tag,z);return c.en<=c.mine};
   for(const u of S.units.slice()){if(u.tag===t||u.sea||!inT(u.p)||!allied(u.tag,t))continue;const X=N_(u.tag);if(!X||!X.alive)continue;const r=out[u.tag]=out[u.tag]||{land:0,sea:0,lost:0};

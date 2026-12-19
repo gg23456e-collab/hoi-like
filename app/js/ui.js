@@ -1060,9 +1060,9 @@ function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:
   const why=aidWhy(N,T),r=aidRoute(N.tag,T.tag);const dis=why?' disabled':'';
   let h=`<h2>援助:${esc(nm(T.tag))}</h2>${aidResultHTML(N,T)}<p class="small mut">${r.days?`路線:${r.land?'陸路':'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>。下面的送裝備、借軍工廠要等條件符合才能按;請求援助不受影響。`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
   /* 送裝備的清單列出所有種類(庫存 0 的也列,標明可送數量),和請求援助的清單一致 */const kinds=Object.keys(EQ);
-  /* 每種裝備寫出對方現在收多少(受援國只收用得到的量),免得送了才知道被婉拒 */const tw2=k=>aidAccept(T,k,1e9);const opt=(k,sel,f)=>{const w=tw2(k);return `<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}${f!=null?`(可送 ${f} · 對方${w>0?`要 ${w}`:'不需要'})`:''}</option>`};
+  /* 每種裝備寫出對方現在收多少(受援國只收用得到的量),免得送了才知道被婉拒 */const tw2=k=>aidAccept(T,k,1e9);const opt=(k,sel,f)=>{const w=tw2(k);return `<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}${f!=null?`(可送 ${f} · 對方${w>0?(AID_LAND_EQ.includes(k)?`要 ${w}`:`最多收 ${w}`):'不需要'})`:''}</option>`};
   const free=aidFree(N,A.e);
-  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>送裝備</b><div class="small mut">可送 ${free}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · ${esc(nm(T.tag))}目前收${EQ[A.e].n} ${tw2(A.e)>0?tw2(A.e):'0(用不到,送了會被婉拒)'} · 我方自己的部隊缺額 ${eqShortTxt(eqNeed(N),A.e)}</div></span>
+  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>送裝備</b><div class="small mut">可送 ${free}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · ${esc(nm(T.tag))}目前收${EQ[A.e].n} ${tw2(A.e)>0?tw2(A.e)+(AID_LAND_EQ.includes(A.e)?'':'(飛機是上限:每 60 天最多 50 架或對方庫存的 30%,不代表對方用得到)'):'0(用不到,送了會被婉拒)'} · 我方自己的部隊缺額 ${eqShortTxt(eqNeed(N),A.e)}</div></span>
     <select data-aidv="e">${kinds.map(k=>opt(k,A.e,aidFree(N,k))).join('')}</select><input type="number" min="0" data-aidv="n" value="${esc(String(A.n))}" style="width:56px">
     ${[.1,.25,.5].map(x=>`<button class="sm" data-act="aidpct" data-k="${x}">${x*100}%</button>`).join('')}<button class="sm pri" data-act="aideq"${dis}>送出</button></div>`;
   const room=aidFacRoom(N);
