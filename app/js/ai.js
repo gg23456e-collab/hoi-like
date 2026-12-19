@@ -83,7 +83,13 @@ const SP_CD=90,SP_CD_KM=250;function spCool(N,e){const C=N._spCD;if(!C)return fa
 /* 集中攻勢的玩家可見紀錄:目標是玩家或盟友控制的省份時,集結時發偵察報告,發動、解散、結果都寫進戰報(只是訊息,不影響電腦的決定) */
 function spSee(c){return!!S.player&&(c===S.player||allied(S.player,c))}
 function spTrack(N){const tag=N.tag;if(!N._spR||!N._spR.length)return;N._spR=N._spR.filter(R=>{if(friendly(tag,R.e)){if(spSee(R.c0))log(`${nm(tag)}的集中攻勢打下了${pname(R.e)}(發動後 ${S.day-R.d} 天,投入 ${R.n} 師)。`,'bad','mil');return false}
-  if(S.day-R.d>20){if(spSee(R.c0))log(`${nm(tag)}對${pname(R.e)}的集中攻勢沒有成功(發動後 20 天仍未攻下,投入 ${R.n} 師)。`,'good','mil');return false}return true})}function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
+  if(S.day-R.d>20){if(spSee(R.c0))log(`${nm(tag)}對${pname(R.e)}的集中攻勢沒有成功(發動後 20 天仍未攻下,投入 ${R.n} 師)。`,'good','mil');return false}return true})}/* 反擊機會(只是訊息):集中攻勢發動時,偵察報告提過的抽調地段如果守軍明顯變少(少 25% 以上、至少 2 師),而且和玩家控制的省份相鄰,通知玩家 */
+function spOpp(N){const sp=N._sp;if(!sp||!sp.src||!S.player||!spSee(sp.c0))return;const tag=N.tag;
+  for(const[q,n0]of sp.src){if(S.prov[q].c!==tag&&!(N_(S.prov[q].c)&&N_(S.prov[q].c).over===tag))continue;const n1=(S.at[q]||[]).filter(u=>!u.sea&&atWar(S.player,u.tag)).length;
+    if(!(n0-n1>=2&&n1<=n0*.75))continue;if(!NB[q].some(x=>x<NL&&S.prov[x].c===S.player))continue;
+    const m=`反擊機會:${nm(tag)}軍把兵力集中到${pname(sp.e)}去了,${pname(q)}的守軍從約 ${n0} 師減到約 ${n1} 師,是集結以來最薄的時候。可以到陸軍頁把集團軍的進攻目標設成${pname(q)},或選取師團直接下令。`;
+    log(m,'good','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('opp',m,false,q)}}
+function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
 function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
 function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-N._bw.d<10&&N._bw.n===nU&&N._bw.w===wk)return N._bw.l;const l=[];N._bw={d:S.day,n:nU,w:wk,l};
   const mineC=c=>c===tag||(N_(c)&&N_(c).over===tag);const head=c=>{const X=N_(c);return X&&X.over?X.over:c};
@@ -391,7 +397,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         for(const p of don){if(freed>=room)break;let en=0;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,p);if(en>=myP(p)*SP_SAFE)continue;
           const cut=Math.min(desired[p]*SP_TAKE,room-freed);if(cut<=0)continue;desired[p]-=cut;freed+=cut;(N._spFrom=N._spFrom||[]).push([p,cut])}
         if(freed>0){for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room;if(!N._sp.n){N._sp.n=Math.round(freed);if(spSee(N._sp.c0)){/* 師數用範圍(偵察不會知道確切數字);寫出兵力主要從哪裡抽走,玩家可以反過來打那裡 */const n=N._sp.n,lo=Math.max(1,Math.round(n*.7)),hi=Math.max(lo+1,Math.round(n*1.3));
-          const src=(N._spFrom||[]).slice().sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>pname(x[0]));
+          const srcP=(N._spFrom||[]).slice().sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);const src=srcP.map(pname);/* 記下抽調地段當時的師數:發動時再比一次,守軍明顯變少就通知玩家反擊機會 */N._sp.src=srcP.map(q=>[q,(S.at[q]||[]).filter(u=>!u.sea&&(S.player?atWar(S.player,u.tag):u.tag===tag)).length]);
           log(`偵察報告:${nm(tag)}軍正在${pname(e)}一帶集結,準備集中進攻(估計從其他地段調來 ${lo}–${hi} 師${src.length?`,主要從${src.join('、')}一帶抽調,那裡的守軍可能變少`:''})。`,'warn','mil')}}}}}}
     const INT=aiInterest(N,fr,desired,threat,assigned);/* 利益原則:主戰場/次要前線、主戰場是否吃緊 */
     /* 首都守軍下限(所有國家相同):首都在前線時,分配給首都的兵力至少是相鄰敵軍可攻擊戰力的 1.5 倍(換算成師數,不超過省份容量)。
@@ -488,7 +494,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&(DEPTH_AI||spT)?2:1.3;/* 集中攻勢:預備隊也一起派(估計已經算了它們的縱深壓力) *//* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
-        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length&&N._sp&&N._sp.e===pl.e){if(N._sp.n){(N._spR=N._spR||[]).push({e:pl.e,d:S.day,n:go.length,c0:N._sp.c0});if(spSee(N._sp.c0))log(`${nm(tag)}在${pname(pl.e)}發動集中攻勢(${go.length} 師)。`,'warn','mil')}N._sp=null}}}
+        for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length&&N._sp&&N._sp.e===pl.e){if(N._sp.n){(N._spR=N._spR||[]).push({e:pl.e,d:S.day,n:go.length,c0:N._sp.c0});if(spSee(N._sp.c0))log(`${nm(tag)}在${pname(pl.e)}發動集中攻勢(${go.length} 師)。`,'warn','mil');spOpp(N)}N._sp=null}}}
     if(spOn()&&spC&&!N._sp&&!(window.CAPT==='newspn'&&S.day-(N._spN??-1e9)<SP_NCD)&&stallSince(N,S.prov[spC.e].c)>=SP_STALL){N._sp={e:spC.e,d:S.day,c0:S.prov[spC.e].c};N._spN=S.day;if(window.DIAG)(S.spLog=S.spLog||[]).push([tag,S.day,spC.e,+spC.r.toFixed(2)])}
   }else aiPeacetime(N,mine,idle,false);
 }
