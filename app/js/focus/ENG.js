@@ -44,7 +44,7 @@ FOCUS2.ENG=()=>[
   {id:'e_ansov',n:'英蘇協定',branch:'pol',tier:'s',x:2,y:4,req:['e_cabinet'],avail:E_SOVGER,ai:13,d:'德國進攻蘇聯後,英蘇共同對抗德國。',
     fx:[['ws',.05],['fn','蘇聯獲得 2 座軍工廠的英國援助(英國軍工廠 −1)',N=>FX.lend(N,'SOV',2)]]},
   {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,d:'拉攏蘇聯,組成對抗德國的聯盟。',
-    fx:[['ws',.05],['fn','發出事件邀請蘇聯加入同盟國(蘇聯可以拒絕;回覆後會跳出通知)。拒絕時解鎖決議「再次邀請蘇聯」(到總覽的「決議」區塊使用)',N=>engGrandAsk(N)]]},
+    fx:[['ws',.05],['fn','發出事件邀請蘇聯加入同盟國(回覆後會跳出通知)。電腦控制的蘇聯只在和德國交戰時答應(史實上蘇聯在德國入侵前沒有加入英國陣營);玩家控制的蘇聯自己決定。拒絕時解鎖決議「再次邀請蘇聯」(到總覽的「決議」區塊使用)',N=>engGrandAsk(N)]]},
   // 工業
   {id:'e_shadow',n:'影子工廠',branch:'ind',tier:'m',x:5,y:0,ai:2,d:'在平時建立可轉為軍用的影子工廠。',fx:[['build','mil',2]]},
   {id:'e_ind',n:'帝國工業',branch:'ind',tier:'m',x:5,y:1,req:['e_shadow'],ai:4,d:'整合本土與帝國的工業。',fx:[['fn','民用工廠 +2,蓋在離倫敦 1500 公里以外的英國領土(避開德國轟炸;加拿大、印度、澳洲是獨立國家,不在此列)',N=>buildAway(N,'civ',2,1500)]]},
@@ -196,8 +196,12 @@ Object.assign(SPIRITS,{el_special:{n:'英美特殊關係',d:'與美國分享情�
 // 大同盟:邀請蘇聯(蘇聯決定;電腦蘇聯在和德國交戰時才接受)
 function engGrandAsk(N){const V=N_('SOV');if(!V||!V.alive||!N.fac||atWar('SOV',N.tag))return;
   const yes=()=>{if(V.fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')};
-  const no=()=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');log('蘇聯拒絕加入同盟國。英國可以在總覽的「決議」區塊再次邀請。','big')};
-  ask('SOV','大同盟','英國邀請蘇聯加入同盟國,共同對抗德國。',[['加入',yes],['拒絕',no]],atWar('SOV','GER')?0:1,N.tag)}
-DECISIONS.el_grand2={n:'再次邀請蘇聯',d:'再次邀請蘇聯加入同盟國(蘇聯可以拒絕;回覆後會跳出通知)。',cat:'dip',cost:50,cd:180,
-  avail:{f:N=>alive('SOV')&&!allied(N.tag,'SOV')&&!atWar(N.tag,'SOV'),t:'蘇聯存在、不在同盟國,且沒有和英國交戰'},
+  const sovAI=V.ai;/* 電腦蘇聯的條件是固定的:拒絕時寫出原因和怎樣會改變,玩家才知道下次什麼時候再邀請 */
+  const yes0=()=>{yes();if(sovAI&&N.tag===S.player)notify('大同盟','蘇聯接受邀請,加入同盟國,共同對抗德國。')};
+  const no=()=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');
+    if(sovAI&&N.tag===S.player){const t='蘇聯外交人民委員部回覆:「英國還沒證明願意為東歐流血,蘇聯不會為倫敦簽字。」\n拒絕原因:蘇聯還沒和德國交戰(電腦控制的蘇聯只在和德國交戰時加入同盟國)。德蘇開戰後,可以在總覽的「決議」區塊用「再次邀請蘇聯」再邀一次。';log('蘇聯拒絕加入同盟國:'+t.split('\n')[1],'big');notify('大同盟:蘇聯拒絕',t)}
+    else log('蘇聯拒絕加入同盟國。英國可以在總覽的「決議」區塊再次邀請。','big')};
+  ask('SOV','大同盟','英國邀請蘇聯加入同盟國,共同對抗德國。',[['加入',yes0],['拒絕',no]],atWar('SOV','GER')?0:1,sovAI&&N.tag===S.player?undefined:N.tag)}
+DECISIONS.el_grand2={n:'再次邀請蘇聯',d:'再次邀請蘇聯加入同盟國(回覆後會跳出通知)。電腦控制的蘇聯只在和德國交戰時答應,還沒開戰時這項決議不能執行,免得白花政治點數。',cat:'dip',cost:50,cd:180,
+  avail:CND.all({f:N=>alive('SOV')&&!allied(N.tag,'SOV')&&!atWar(N.tag,'SOV'),t:'蘇聯存在、不在同盟國,且沒有和英國交戰'},{f:()=>!N_('SOV')||!N_('SOV').ai||atWar('SOV','GER'),t:'蘇聯正在和德國交戰(電腦控制的蘇聯只在這時答應)',v:()=>atWar('SOV','GER')?'交戰中':'還沒開戰'}),
   fx:[['fn','邀請蘇聯加入同盟國',N=>engGrandAsk(N)]],ai:N=>atWar('SOV','GER')};
