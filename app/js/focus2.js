@@ -13,7 +13,7 @@ const BRANCH_N={pol:'政治',ind:'工業',mil:'軍事',dip:'外交'};
 const EFX={
   spirit:{t:(id,days)=>`獲得精神「${SPIRITS[id].n}」${days?`(${days} 天)`:''}:${spiritEffectText(id)}${SPIRITS[id].endTxt?`;移除條件:${SPIRITS[id].endTxt}`:''}`,run:(N,id,days)=>addSpirit(N,id,days)},
   unspirit:{t:id=>`移除精神「${SPIRITS[id].n}」`,run:(N,id)=>removeSpirit(N,id,'國策')},
-  spiritLv:{t:(id,d)=>`精神「${SPIRITS[id].n}」${d<0?'減輕':'加重'} ${Math.round(Math.abs(d)*100)}%(強度歸零即移除)`,run:(N,id,d)=>{const s=N.spirits&&N.spirits.find(x=>x.id===id);if(s)setSpiritLv(N,id,+((s.lv||1)+d).toFixed(2))}},
+  spiritLv:{t:(id,d)=>{const P=S.player&&N_(S.player);const has=!P||!P.spirits||P.spirits.some(x=>x.id===id);return `精神「${SPIRITS[id].n}」${d<0?'減輕':'加重'} ${Math.round(Math.abs(d)*100)}%(強度歸零即移除${has?'':';目前沒有這個精神,這項沒有效果'})`},run:(N,id,d)=>{const s=N.spirits&&N.spirits.find(x=>x.id===id);if(s)setSpiritLv(N,id,+((s.lv||1)+d).toFixed(2))}},
   build:{t:(k,n)=>`${{civ:'民用工廠',mil:'軍工廠',dock:'造船廠'}[k]} +${n}(蓋在不和敵軍接壤的本國領土${k==='dock'?'沿海':''};沒有這種省份時不會蓋)`,run:(N,k,n)=>FX.build(N,k,n)},
   tech:{t:id=>`完成研究「${TECH[id].n}」(已完成或正在研究時,另外讓下一項同類研究時間減半)`,run:(N,id)=>FX.tech(N,id)},
   rboost:{t:(l,mul)=>`下一項${{ind:'工業',inf:'步兵',arm:'裝甲',air:'空軍',nav:'海軍',doc:'學說'}[l]}研究時間 −${Math.round((1-(mul||.5))*100)}%`,run:(N,l,mul)=>FX.rb(N,l,mul)},
@@ -27,7 +27,7 @@ const EFX={
   slot:{t:()=>'研究槽 +1',run:N=>FX.slot(N)},
   resx:{t:v=>`研究速度 +${Math.round(v*100)}%`,run:(N,v)=>{N.resB=(N.resB||0)+v;N._m=null}},
   claim:{t:t=>`取得對${nm(t)}的戰爭藉口`,run:(N,t)=>FX.claim(N,t)},
-  guar:{t:t=>`保證${nm(t)}的獨立`,run:(N,t)=>FX.guar(N,t)},
+  guar:{t:t=>`保證${nm(t)}的獨立${alive(t)?'':`(${nm(t)}已經不存在,這項沒有效果)`}`,run:(N,t)=>FX.guar(N,t)},
   fort:{t:(tags,lv)=>`和${tags.map(nm).join('、')}目前控制的地區接壤的本土省份(以實際控制線為準,已被佔領的省份不算)各排 ${lv} 級要塞工程(排在建造佇列最前面,建造速度 +100%;要塞本身仍要花建造量)`,run:(N,tags,lv)=>FX.fort(N,tags,lv)},
   join:{t:fk=>`加入${S.fac[fk]?S.fac[fk].n:fk}`,run:(N,fk)=>FX.join(N,fk)},
   // 軍事主力:其他方向(line)的國策天數 ×1.5
