@@ -753,12 +753,12 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 /* 守方師數的說明:省內守軍包含盟軍與排不進戰場寬度的預備隊,分開寫(玩家常以為「37 對 18」是全部上場) */
-function btDefNote(nD,nDp,nDw,dt,td){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;
+function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0)L.push('全是盟軍');
   if(inP&&nDp!=null&&nDp<nD)L.push(`其中我國 ${nDp} 師、盟軍 ${nD-nDp} 師`);if(nDw&&nDw<nD)L.push(`戰場寬度只容得下 ${nDw} 師同時上場`);return L.length?`(${L.join(';')})`:''}
-function btHowTxt(bt,tag){return `(${nm(tag)}最多 ${bt.maxA} 師進攻,守軍最多 ${bt.maxD} 師${btDefNote(bt.maxD,bt.maxDp,bt.maxDw,bt.dt,bt.td?[...bt.td]:null)},打了 ${S.day-bt.d0+1} 天)`}
+function btHowTxt(bt,tag){return `(${nm(tag)}最多 ${bt.maxA} 師進攻,守軍最多 ${bt.maxD} 師${btDefNote(bt.maxD,bt.maxDp,bt.maxDw,bt.dt,bt.td?[...bt.td]:null,bt.E!=null&&(P[bt.E].tag===S.player||S.prov[bt.E].o===S.player))},打了 ${S.day-bt.d0+1} 天)`}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
-  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)}${r.cmd?`(${r.cmd})`:''} ${r.ea||(r.nA1!=null&&r.nA1!==r.nA)?'最多 ':''}${r.nA} 師${r.nA1!=null&&r.nA1!==r.nA?`(最後一天 ${r.nA1} 師)`:''}進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD1!=null&&r.nD1!==r.nD?`最多 ${r.nD} 師(最後一天 ${r.nD1} 師)`:`${r.nD} 師`}${btDefNote(r.nD,r.nDp,r.nDw,r.dt,r.td)},${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)}${r.cmd?`(${r.cmd})`:''} ${r.ea||(r.nA1!=null&&r.nA1!==r.nA)?'最多 ':''}${r.nA} 師${r.nA1!=null&&r.nA1!==r.nA?`(最後一天 ${r.nA1} 師)`:''}進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD1!=null&&r.nD1!==r.nD?`最多 ${r.nD} 師(最後一天 ${r.nD1} 師)`:`${r.nD} 師`}${btDefNote(r.nD,r.nDp,r.nDw,r.dt,r.td,r.E!=null&&(P[r.E].tag===S.player||S.prov[r.E].o===S.player))},${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 // 要塞實驗用(預設 0 = 不影響):FORT_ORG 每級減少守軍組織度損失的比例;FORT_W 每級減少攻方戰場寬度的比例
 var BOMB_K=.02,BOMB_MAX=.06;function bombOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbomb')}/* 砲兵轟擊:每師 1 個砲兵營,守軍塹壕每天 −2%(和塹壕每天 +2% 的回復抵消);上限每天 −6% */
 var FORT_ORG=.1,FORT_W=0;
@@ -1265,14 +1265,14 @@ function logCat(msg){if(/研究|完工|下水|完成部署|國策完成|研究�
 function log(msg,kind,cat){const c=cat||logCat(msg);
   // 同樣的文字 10 天內又出現:合併成一則(×次數,日期更新),不另起一則;重大事件照常
   if(kind!=='big'){const i=S.log.slice(0,30).findIndex(l=>l.msg===msg&&S.day-l.d<=10);if(i>=0){const o=S.log.splice(i,1)[0];o.n=(o.n||1)+1;o.d=S.day;S.log.unshift(o);return}}
-  S.log.unshift({d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c)}
+  S.log.unshift({d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c,S._aggK||undefined)}
 function logI(msg,kind){log(msg,kind,'intel')}
 /* 例行訊息每月合併成一則:同一種訊息在同一個月只佔一行,有新的就原地更新文字、移到最上面(不另起一行、不另跳通知)。
    upd(A) 累計這次的內容,render(A) 產生整行文字;回傳 true 代表這是本月第一則 */
 function logAgg(key,kind,cat,upd,render){const x=dateOf(S.day),mk=x.y*12+x.m;S.aggL=S.aggL||{};let A=S.aggL[key];if(!A||A.mk!==mk)A=S.aggL[key]={mk,it:{},n:0};
   upd(A);A.n++;const msg=render(A);const i=S.log.findIndex(l=>l.agg===key&&l.mk===mk);
-  if(i>=0){const o=S.log.splice(i,1)[0];o.msg=msg;o.d=S.day;S.log.unshift(o);if(cat==='eco'&&kind==='good'&&typeof onLog==='function')onLog(msg,kind,cat);return false}
-  log(msg,kind,cat);const o=S.log[0];if(o&&o.msg===msg){o.agg=key;o.mk=mk}return true}
+  if(i>=0){const o=S.log.splice(i,1)[0];o.msg=msg;o.d=S.day;S.log.unshift(o);if(cat==='eco'&&kind==='good'&&typeof onLog==='function')onLog(msg,kind,cat,key+':'+mk);return false}
+  S._aggK=key+':'+mk;log(msg,kind,cat);S._aggK=null;const o=S.log[0];if(o&&o.msg===msg){o.agg=key;o.mk=mk}return true}
 function aggAdd(A,k,w){A.it[k]=(A.it[k]||0)+(w||1)}
 function aggList(A,u){return Object.entries(A.it).map(([k,n])=>u?`${k} ${n}${u}`:n>1?`${k} ×${n}`:k).join('、')}
 // 重大戰損與危險(斷補給、被殲滅、艦隊覆沒、主力艦被擊沉):照常寫進戰報,另外留在「重大戰損」清單(最多 100 條,不會被其他紀錄擠掉),不受自動暫停設定影響

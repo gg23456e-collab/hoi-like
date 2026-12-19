@@ -102,7 +102,7 @@ function fraSpain(N){ask(N.tag,'西班牙內戰','西班牙共和政府請求法
   [['不干涉',()=>{FX.stab(N,.05);log('法國宣布不干涉西班牙內戰。','')}],
    ['秘密援助共和政府',()=>{scwAid(N,2);FX.stab(N,-.03);FX.ws(N,.05);log('法國秘密援助西班牙共和政府。','big')}]],0)}
 // 阿登情報:每 7 天檢查德國在比利時、盧森堡邊境的兵力(看實際部署,玩家操作的德國也一樣)
-function fraArdTick(){const F=N_('FRA'),G=N_('GER');if(!F||!F.alive||!F.fraArd||!G||!G.alive||(F._ardT||0)>S.day)return;
+function fraArdTick(){const F=N_('FRA'),G=N_('GER');if(!F||!F.alive||!F.fraArd||!G||!G.alive||(F._ardT||0)>S.day)return;/* 德國已經打進低地國家,或法國已經流亡:情報沒有意義了 */if(['BEL','LUX','NET'].some(t=>atWar('GER',t))||(typeof homeExile==='function'&&homeExile(F)))return;
   const nb=new Set(['BEL','LUX','NET']);let tot=0,bd=0,best=-1,bn=0;const at={};
   for(const u of S.units){if(u.tag!=='GER'||u.sea)continue;tot++;if(NB[u.p].some(x=>x<NL&&nb.has(S.prov[x].c))){bd++;at[u.p]=(at[u.p]||0)+1;if(at[u.p]>bn){bn=at[u.p];best=u.p}}}
   if(tot<10||bd<tot*.3)return;F._ardT=S.day+180;
