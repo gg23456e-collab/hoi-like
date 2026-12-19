@@ -140,6 +140,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
         const cap=(WIDTH[PT[q]]||8)*13;const ap=widthPow(here,q,true,cap*1.5),dp=widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap);
         if(ap>dp*.8){for(const u of here){u.path=[q];u.rd=null}say(p,`${A.n}:${pname(p)}已被包圍,${here.length} 個師向${pname(q)}突圍(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)})。`)}
         else say(p,`${A.n}:${pname(p)}已被包圍,突圍勝算不足(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)}),部隊原地固守。`)}}}
+  /* 正在前往前線的師,目的地已被敵軍奪回:改派到現在的前線(原本會照舊路線走到旁邊直接進攻) */if(window.CAPT!=='oldrdd')for(const u of us){if(u.man||u.att!=null||u.rd!==A.id||!u.path.length||u._rdP!==u.path)continue;const d=u.path[u.path.length-1];if(friendly(tag,d))continue;u.path=[];u.rd=null;if(d in have)have[d]--}
   // 已在前線上的師:原地多出 1 師以上、目的地缺 1 師以上才調動,且調動後 10 天內不再調(不在前線上的師照常補位)
   for(const u of us){if(u.man||!idle(u)||moved>12)continue;const on=Fs.has(u.p);if(on&&(have[u.p]<=want[u.p]+1||(u.reT!=null&&S.day-u.reT<10)))continue;
     let best=-1,bs=-1e9;for(const p of F){const sc=(want[p]-have[p])-km(u.p,p)/600;if(sc>bs){bs=sc;best=p}}
