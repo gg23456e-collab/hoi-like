@@ -306,7 +306,9 @@ function orderFeedback(us,r,res){if(!res.ok)return;
   // 路線途中要先打下的敵方省份:部隊會在那裡先開打,勝算另外算
   {const mid=new Map();for(const u of us){if(u.sea||!u.path.length)continue;for(const q of u.path){if(q===r)break;if(hostileAt(S.player,q)){if(!mid.has(q))mid.set(q,[]);mid.get(q).push(u);break}}}
     for(const[q,g]of[...mid].slice(0,2).reverse()){const nD=(S.at[q]||[]).filter(d=>!d.sea&&atWar(S.player,d.tag)).length;const v=S.exp?attackPreview(S.player,g,q):null;
-      wr.unshift(`途中會先打仗:${g.length} 個師的路線要先經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師),會在那裡先開打${v?`,那一仗的預估戰力比 ${v.r.toFixed(2)}${v.r<.9?'(偏低)':''}`:''}。上面的預估只算${pname(r)}。可以先打下${pname(q)},或把部隊移到港口改走海路。`)}
+      /* 手動「移動」(目的地是我方)途中遇到敵區不會開打,會繞路或停下(moveUnits,CAPT=oldman);手動「進攻」才會在途中先打。預告要和實際行為一致 */
+      if(S.exp&&!enemy&&window.CAPT!=='oldman')wr.unshift(`路線經過敵區:${g.length} 個師的路線要經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師)。移動命令不會自動進攻,走到那裡前會先找安全的繞路,找不到就停下回報。要打下${pname(q)}請另外對它下進攻命令${v?`(預估戰力比 ${v.r.toFixed(2)}${v.r<.9?',偏低':''})`:''},或把部隊移到港口改走海路。`);
+      else wr.unshift(`途中會先打仗:${g.length} 個師的路線要先經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師),會在那裡先開打${v?`,那一仗的預估戰力比 ${v.r.toFixed(2)}${v.r<.9?'(偏低)':''}`:''}。上面的預估只算${pname(r)}。可以先打下${pname(q)},或把部隊移到港口改走海路。`)}
     if(mid.size>2)wr.splice(Math.min(2,wr.length),0,`另有 ${mid.size-2} 處途中省份也要先打。`)}
   let pv=null;if(enemy&&S.exp){pv=attackPreview(S.player,us.filter(u=>!u.sea),r);if(pv){m+=`。預估戰力比 ${pv.r.toFixed(2)}${pv.r2!=null?`(只算省內守軍;旁邊 ${pv.reinf} 師敵軍增援時約 ${pv.r2.toFixed(2)})`:''},可上場 ${pv.nA} / ${pv.nAll} 師`;predNote(S.player,r,pv.r)}}
   if(pv&&pv.r<.6)wr.unshift(`勝算偏低:${previewTxt(pv).split('\n').slice(1).join(';')}`);toast(m+'。',pv&&pv.r<.6?'warn':'good');if(wr.length)toast(wr.join('\n'),'warn');attackTip().hidden=true;UI.ping={p:r,t:performance.now(),enemy}}
@@ -1190,7 +1192,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;renderSel();break}
     case'agen':case'amar':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const mar=a==='amar';
       if(UI.genPick&&UI.genPick.a===A.id&&UI.genPick.mar===mar){UI.genPick=null;break}
-      const pool=freeGens(N,mar?true:undefined);if(!pool.length&&!mar&&!(N.armies||[]).some(B=>B!==A&&B.gen!=null)){toast('沒有其他可用的將領。','warn');break}if(mar&&!pool.length&&!A.mar){toast('沒有可用的元帥。','warn');break}
+      const pool=freeGens(N,mar?true:undefined);if(!pool.length&&!mar&&!(N.armies||[]).some(B=>B!==A&&B.gen!=null)){toast('沒有其他可用的將領。','warn');break}if(mar&&!pool.length&&!A.mar){const ms=gensOf(N.tag).filter(g=>g.mar===true&&!g.hide&&!g.gone);const why=ms.map(g=>{const B=(N.armies||[]).find(b=>b.mar===g.id),C=(N.armies||[]).find(b=>b.gen===g.id);return B?`${g.n}已在指揮${B.n}的元帥`:C?`${g.n}正擔任${C.n}的將領(先換下來才能當元帥)`:(S.exp&&typeof p2GenUsable==='function'&&!p2GenUsable(g))?`${g.n}暫時離職(${g.away?dstr(g.away):'之後'}回來)`:null}).filter(Boolean);toast(ms.length?`沒有可用的元帥:${why.join(';')||'都已指派'}。`:'沒有可用的元帥:我國目前沒有元帥級的將領。','warn');break}
       UI.genPick={a:A.id,mar};break}
     case'gset':{const[aid,gid]=k.split(':');const A=(N.armies||[]).find(a=>a.id===+aid);if(!A||!UI.genPick)break;const mar=UI.genPick.mar;const v=gid==='none'?null:gid;
       if(v!=null&&!freeGens(N,mar?true:undefined).some(g=>String(g.id)===v)){toast('這位將領已經不能指派。','warn');UI.genPick=null;break}
