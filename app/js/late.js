@@ -85,9 +85,10 @@ function buildAway(N,k,n,minKm){const c=N.capital;const ps=[];S.prov.forEach((q,
   if(!ps.length){FX.build(N,k,n);return}ps.sort((a,b)=>PV[b]-PV[a]);const used=[];for(let j=0;j<n;j++){const i=ps[j%ps.length];const q=S.prov[i];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++;used.push(i)}
   refreshAll();if(N.tag===S.player)log(`${{civ:'民用工廠',mil:'軍工廠',dock:'造船廠'}[k]} +${n}(蓋在${[...new Set(used.map(pname))].join('、')})。`,'good')}
 // 經海路把最多 n 個閒置的沿海師團送到某城市(決議用;敵方艦隊可以攔截)
-function seaLift(N,city,n){const t=provByCity(city);if(t<0)return 0;let k=0;
-  for(const u of S.units){if(k>=n)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p))continue;if(orderSea(u,t)===true)k++}
-  if(N.tag===S.player)log(k?`${k} 個師啟程前往${city}。`:`沒有可以派往${city}的閒置沿海部隊。`,k?'good':'warn');return k}
+function seaLift(N,city,n){const t=provByCity(city);if(t<0)return 0;let k=0;const src={};
+  /* 不派走所在省份最後一個我方師(例如新加坡唯一的守軍) */const left=p=>(S.at[p]||[]).filter(d=>d.tag===N.tag&&!d.sea).length;
+  for(const u of S.units){if(k>=n)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p)||u.p===t||left(u.p)<=1)continue;const p0=u.p;if(orderSea(u,t)===true){k++;src[p0]=(src[p0]||0)+1}}
+  if(N.tag===S.player)log(k?`${k} 個師啟程前往${city}:${Object.keys(src).map(p=>`${pname(+p)} ${src[p]} 師`).join('、')}(各省最後一個守軍不會被派走)。`:`沒有可以派往${city}的閒置沿海部隊(各省最後一個守軍不會被派走)。`,k?'good':'warn');return k}
 
 // ---------- 每月 ----------
 const LATE_MONTHLY=[];
