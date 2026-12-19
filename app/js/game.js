@@ -21,7 +21,7 @@ function SEA(id){return Z[id-NL]}
 function initMap(m){
   MAP=m;NL=m.nLand;P=m.prov;Z=m.sea;
   // 1936 年的歷史邊界修正:熱河(1933 年併入滿洲國)與興安東部屬於滿洲國
-  for(const p of P)if(p.tag==='CHI'&&(p.c&&p.c.length?['承德','赤峰'].includes(p.c[0][0]):false||['多倫以東','錫林郭勒以東'].includes(p.name)))p.tag='MAN';
+  for(const p of P)if(p.tag==='CHI'&&(p.c&&p.c.length?['承德','赤峰'].includes(p.c[0][0]):false||['開魯','烏珠穆沁'].includes(p.name)))p.tag='MAN';
   NB=P.map(p=>new Set(p.n));
   for(const[a,b]of m.straits){NB[a].add(b);NB[b].add(a)}
   NB=NB.map(s=>[...s]);
@@ -326,7 +326,7 @@ function bfsHops(tag,srcs,passFn){const d=new Int16Array(NL).fill(-1);const q=[]
 // 海路:回傳經過的海域
 // 丹麥海峽(斯卡格拉克海峽 ↔ 波羅的海西):海峽兩岸(哥本哈根、基爾、馬爾默)有任何一省由交戰國控制時,這個國家的艦隊與運兵船不能通過(史實:德國在海峽布雷並有空軍掩護,英國水面艦隊與運兵船進不了波羅的海)。所有國家相同
 let _strait=null;function straitInfo(){if(_strait)return _strait;const zi=n=>{const i=Z.findIndex(z=>z.name===n);return i<0?-1:i+NL};const a=zi('斯卡格拉克海峽'),b=zi('波羅的海(西)');
-  const ps=[];for(let i=0;i<NL;i++){const n=pname(i);if(n==='哥本哈根'||n==='哥本哈根以南'||n==='基爾'||n==='馬爾默')ps.push(i)}return _strait={a,b,ps}}
+  const ps=[];for(let i=0;i<NL;i++){const n=pname(i);if(n==='哥本哈根'||n==='洛蘭島'||n==='基爾'||n==='馬爾默')ps.push(i)}return _strait={a,b,ps}}
 function straitShut(tag){if(!tag||!S.exp)return null;const T=straitInfo();if(T.a<0||T.b<0)return null;for(const p of T.ps){const c=S.prov[p].c;if(atWar(tag,c))return {p,c}}return null}
 function seaNb(z,tag){const n=SEA(z).n;if(!tag)return n;const T=straitInfo();if(z!==T.a&&z!==T.b)return n;if(!straitShut(tag))return n;const o=z===T.a?T.b:T.a;return n.filter(y=>y!==o)}
 function straitTxt(tag){const x=straitShut(tag);return x?`丹麥海峽的${pname(x.p)}由交戰國${nm(x.c)}控制,艦隊和運兵船無法進出波羅的海。`:''}
