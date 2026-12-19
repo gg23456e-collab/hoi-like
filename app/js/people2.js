@@ -105,22 +105,27 @@ const p2Encircled=(u,E)=>NB[E].filter(q=>q<NL&&friendly(u.tag,q)).length===0||!i
 const p2Abroad=(u,E)=>P[E].tag!==u.tag&&!(u.tag==='CHI'&&['CHI','SHX','GXC','YUN','XSM','PRC'].includes(P[E].tag));
 const p2Island=E=>NB[E].filter(q=>q<NL).length===0;
 // 撤退成功:撤職判定、撤退後組織恢復
-function p2Retreated(d,from,how){if(!S.exp)return;/* 撤職訊息寫出是哪一仗:哪個師在哪一省被誰擊退、撤到哪裡 */const why=()=>{if(from==null)return '戰敗撤退,被撤職';const en=[...new Set((S.at[from]||[]).filter(x=>!x.sea&&atWar(d.tag,x.tag)).map(x=>x.tag))];const by=en.length?en.map(nm).join('、'):(atWar(d.tag,S.prov[from].c)?nm(S.prov[from].c):'');return `戰敗撤退,被撤職(麾下一個${UT(d).n}在${pname(from)}${how==='突圍'?'被包圍後突圍':by?`被${by}擊退`:'被擊退'},撤到${pname(d.p)};個性「撤退時有機率被撤職」)`};for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
+function p2Retreated(d,from,how,by0){if(!S.exp)return;/* 撤職訊息寫出是哪一仗:哪個師在哪一省被誰擊退、撤到哪裡 */const why=()=>{if(from==null)return '戰敗撤退,被撤職';const en=[...new Set((S.at[from]||[]).filter(x=>!x.sea&&atWar(d.tag,x.tag)).map(x=>x.tag))];const by=en.length?en.map(nm).join('、'):by0&&N_(by0)?nm(by0):(atWar(d.tag,S.prov[from].c)?nm(S.prov[from].c):'');/* 敵軍已經離開那一省時,用這一仗的攻方 */return `戰敗撤退,被撤職(麾下一個${UT(d).n}在${pname(from)}${how==='突圍'?'被包圍後突圍':by?`被${by}擊退`:'被擊退'},撤到${pname(d.p)};個性「撤退時有機率被撤職」)`};for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
     if(X.rtb)d.rtb={until:S.day+10,v:X.rtb};
+    /* 元帥統帥好幾個集團軍:5 天內麾下有 3 個師以上被擊退才擲撤職機率(一個師被擊退不算);集團軍將領照舊。CAPT=olddis 恢復 */const A0=armyOfU(d);if(A0&&A0.mar===g.id&&A0.gen!==g.id&&window.CAPT!=='olddis'){const q=(g._rq||[]).filter(t=>S.day-t<5);q.push(S.day);Object.defineProperty(g,'_rq',{value:q,writable:true,configurable:true,enumerable:false});if(q.length<3)continue}
     if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rh('dis',g.id,S.day)<p)p2GenAway(g,X.dis.days,why())}}}
 // 撤退無路:敦克爾克式撤出
 function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2ArmyGens(d)){const X=p2G(g);if(X&&X.dunk&&rh('dk',d.id,S.day,g.id)<X.dunk){const N=N_(d.tag);const p=deployProv(N);if(p<0)return false;
-    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.6;if(d.tag===S.player)log(`${g.n}指揮部隊從海上撤出,一個師團逃過被殲滅的命運。`,'good');return true}}return false}
+    const from0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.6;if(d.tag===S.player)log(`${g.n}指揮部隊從海上撤出,一個師團逃過被殲滅的命運。`,'good');else if(typeof evacEnemyNote==='function')evacEnemyNote(d,from0);return true}}return false}
 // 師團被殲滅後:集團軍全滅時將領被俘(一般 20%)
 function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!N.armies)return;const A=N.armies.find(a=>a.id===d.army);if(!A||!A.gen)return;
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
   if(rh('cap',g.id,S.day)<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
 function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;if(g.tag===S.player)notify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`);p2Handover(N,g,why)}
-function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}if(N)p2Handover(N,g,why)}
+function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);const ho=N?p2Handover(N,g,why,true):'';if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。${ho}`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}}
 // 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領
-function p2Handover(N,g,why){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return;
-  for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id)A.mar=null}organize(N);
-  if(N.tag===S.player)for(const A of arms){const ng=A.gen&&S.gens[A.gen];log(`${g.n}${why}:${A.n}改由${ng?ng.n:'(無人)'}指揮。`,'warn')}}
+function p2Handover(N,g,why,ret){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return '';
+  for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id){A.mar=null;A._hm=g.id}}organize(N);
+  /* 接替的人合成一句(原本每個集團軍各一行):將軍的集團軍寫誰接手;元帥寫新元帥接任哪些集團軍 */
+  const gp=[],mp={};
+  for(const A of arms){if(A._hm===g.id){const m=A.mar&&S.gens[A.mar];const k=m?m.n:'(無人)';(mp[k]=mp[k]||[]).push(A.n)}else{const ng=A.gen&&S.gens[A.gen];gp.push(`${A.n}由${ng?ng.n:'(無人)'}`)}delete A._hm}
+  const parts=[];if(gp.length)parts.push(gp.join('、')+'指揮');for(const k in mp)parts.push(`元帥由${k}接任(${mp[k].join('、')})`);
+  const txt=parts.length?'接替:'+parts.join(';')+'。':'';if(ret)return txt;if(N.tag===S.player&&txt)log(`${g.n}${why}。${txt}`,'warn')}
 function p2GenDay(N){const D=PEOPLE2[N.tag];
   for(const g of gensOf(N.tag)){if(g.away&&g.away<=S.day){g.away=0;if(g.tag===S.player)log(`${g.n}回到部隊,可以再指派。`,'good')}
     const X=p2G(g);if(!X)continue;
@@ -158,6 +163,11 @@ function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[]
       else if(r.act==='show'||r.act==='mar')gain.push(n);else if(r.act==='back')back.push(n)}}
   if(!lose.length&&!later.length&&!gain.length&&!back.length&&!keep.length)return null;return{lose,later,gain,back,keep}}
 // 攻下省份:佔領政策寬厚的將領(今村均)降低抵抗成長
+/* 勝仗寫出是誰打的:在這一省(或正在進攻這一省)師數最多的集團軍與它的將領,例如「勒布指揮的第 13 集團軍」;沒有集團軍時回傳空字串 */
+function p2CreditA(tag,p,ids){const c={};for(const u of S.units){if(u.tag!==tag||u.sea||u.army==null||(ids?!ids.has(u.id):u.p!==p&&u.att!==p))continue;c[u.army]=(c[u.army]||0)+1}const id=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];if(id==null)return null;const N=N_(tag);const A=N&&N.armies&&N.armies.find(a=>String(a.id)===id);if(!A)return null;const g=A.gen&&S.gens&&S.gens[A.gen];return {A,g:g||null}}
+function p2Credit(tag,p,ids){const r=p2CreditA(tag,p,ids);if(!r)return '';return r.g&&!r.g.generic?`${r.g.n}指揮的${r.A.n}`:r.A.n}/* 沒有名字的通用將領只寫集團軍 */
+/* 將領戰績(玩家的集團軍):進攻次數、攻下次數、殲滅師數,記在將領身上(調職後跟著走) */
+function p2Rec(tag,p,k,ids){const r=p2CreditA(tag,p,ids);if(!r||!r.g)return;const R=r.g.rec=r.g.rec||{b:0,w:0,k:0};R[k]=(R[k]||0)+1}
 function p2Captured(u,p){if(!S.exp)return;u.brk=S.day+7;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.occ){S.prov[p].occK=X.occ;return}}}
 // 登陸戰:麥克阿瑟等
 function p2Amph(u){let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.amph)v*=1+X.amph}return v}
