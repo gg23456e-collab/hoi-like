@@ -778,7 +778,7 @@ function battles(){S.battles=[];
     const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13);armMass(pa);const pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
     const apA=pa.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pa.length),apD=pd.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pd.length);
     A=pa.map(x=>x[0]);const Dall=D;D=pd.map(x=>x[0]);
-    /* 砲兵持續轟擊:投入戰鬥的攻方師平均每師幾個砲兵營,每天削掉守軍的塹壕(省內所有守軍) */let bomb=0;if(bombOn()){let an=0;for(const a of A)an+=UT(a).art||0;bomb=Math.min(BOMB_MAX,BOMB_K*an/Math.max(1,A.length))}
+    /* 砲兵持續轟擊:投入戰鬥的攻方師平均每師幾個砲兵營,每天削掉守軍的塹壕(省內所有守軍) */let bomb=0;if(bombOn()){let an=0;for(const a of A)an+=UT(a).art||0;bomb=Math.min(BOMB_MAX,BOMB_K*an/Math.max(1,A.length));/* 要塞減少砲兵對塹壕的破壞:每級 −25%(CAPT=oldfb 回到舊版) */if(window.CAPT!=='oldfb')bomb*=Math.max(0,1-.25*fl)}
     let ap=0,dp=0;for(const x of pa)ap+=x[1];for(const x of pd)dp+=x[1];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
