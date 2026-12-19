@@ -105,8 +105,9 @@ const p2Encircled=(u,E)=>NB[E].filter(q=>q<NL&&friendly(u.tag,q)).length===0||!i
 const p2Abroad=(u,E)=>P[E].tag!==u.tag&&!(u.tag==='CHI'&&['CHI','SHX','GXC','YUN','XSM','PRC'].includes(P[E].tag));
 const p2Island=E=>NB[E].filter(q=>q<NL).length===0;
 // 撤退成功:撤職判定、撤退後組織恢復
-function p2Retreated(d,from,how){if(!S.exp)return;/* 撤職訊息寫出是哪一仗:哪個師在哪一省被誰擊退、撤到哪裡 */const why=()=>{if(from==null)return '戰敗撤退,被撤職';const en=[...new Set((S.at[from]||[]).filter(x=>!x.sea&&atWar(d.tag,x.tag)).map(x=>x.tag))];const by=en.length?en.map(nm).join('、'):(atWar(d.tag,S.prov[from].c)?nm(S.prov[from].c):'');return `戰敗撤退,被撤職(麾下一個${UT(d).n}在${pname(from)}${how==='突圍'?'被包圍後突圍':by?`被${by}擊退`:'被擊退'},撤到${pname(d.p)};個性「撤退時有機率被撤職」)`};for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
+function p2Retreated(d,from,how,by0){if(!S.exp)return;/* 撤職訊息寫出是哪一仗:哪個師在哪一省被誰擊退、撤到哪裡 */const why=()=>{if(from==null)return '戰敗撤退,被撤職';const en=[...new Set((S.at[from]||[]).filter(x=>!x.sea&&atWar(d.tag,x.tag)).map(x=>x.tag))];const by=en.length?en.map(nm).join('、'):by0&&N_(by0)?nm(by0):(atWar(d.tag,S.prov[from].c)?nm(S.prov[from].c):'');/* 敵軍已經離開那一省時,用這一仗的攻方 */return `戰敗撤退,被撤職(麾下一個${UT(d).n}在${pname(from)}${how==='突圍'?'被包圍後突圍':by?`被${by}擊退`:'被擊退'},撤到${pname(d.p)};個性「撤退時有機率被撤職」)`};for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
     if(X.rtb)d.rtb={until:S.day+10,v:X.rtb};
+    /* 元帥統帥好幾個集團軍:5 天內麾下有 3 個師以上被擊退才擲撤職機率(一個師被擊退不算);集團軍將領照舊。CAPT=olddis 恢復 */const A0=armyOfU(d);if(A0&&A0.mar===g.id&&A0.gen!==g.id&&window.CAPT!=='olddis'){const q=(g._rq||[]).filter(t=>S.day-t<5);q.push(S.day);Object.defineProperty(g,'_rq',{value:q,writable:true,configurable:true,enumerable:false});if(q.length<3)continue}
     if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rh('dis',g.id,S.day)<p)p2GenAway(g,X.dis.days,why())}}}
 // 撤退無路:敦克爾克式撤出
 function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2ArmyGens(d)){const X=p2G(g);if(X&&X.dunk&&rh('dk',d.id,S.day,g.id)<X.dunk){const N=N_(d.tag);const p=deployProv(N);if(p<0)return false;
@@ -116,11 +117,15 @@ function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
   if(rh('cap',g.id,S.day)<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
 function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;if(g.tag===S.player)notify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`);p2Handover(N,g,why)}
-function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}if(N)p2Handover(N,g,why)}
+function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);const ho=N?p2Handover(N,g,why,true):'';if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。${ho}`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}}
 // 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領
-function p2Handover(N,g,why){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return;
-  for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id)A.mar=null}organize(N);
-  if(N.tag===S.player)for(const A of arms){const ng=A.gen&&S.gens[A.gen];log(`${g.n}${why}:${A.n}改由${ng?ng.n:'(無人)'}指揮。`,'warn')}}
+function p2Handover(N,g,why,ret){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return '';
+  for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id){A.mar=null;A._hm=g.id}}organize(N);
+  /* 接替的人合成一句(原本每個集團軍各一行):將軍的集團軍寫誰接手;元帥寫新元帥接任哪些集團軍 */
+  const gp=[],mp={};
+  for(const A of arms){if(A._hm===g.id){const m=A.mar&&S.gens[A.mar];const k=m?m.n:'(無人)';(mp[k]=mp[k]||[]).push(A.n)}else{const ng=A.gen&&S.gens[A.gen];gp.push(`${A.n}由${ng?ng.n:'(無人)'}`)}delete A._hm}
+  const parts=[];if(gp.length)parts.push(gp.join('、')+'指揮');for(const k in mp)parts.push(`元帥由${k}接任(${mp[k].join('、')})`);
+  const txt=parts.length?'接替:'+parts.join(';')+'。':'';if(ret)return txt;if(N.tag===S.player&&txt)log(`${g.n}${why}。${txt}`,'warn')}
 function p2GenDay(N){const D=PEOPLE2[N.tag];
   for(const g of gensOf(N.tag)){if(g.away&&g.away<=S.day){g.away=0;if(g.tag===S.player)log(`${g.n}回到部隊,可以再指派。`,'good')}
     const X=p2G(g);if(!X)continue;

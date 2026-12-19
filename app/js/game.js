@@ -812,7 +812,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
     // 測試版:撤退的代價(丟裝備、掉隊)。只算在撤退的這個師身上,按目前兵力比例扣
     if(S.exp){const enemyAdj=x=>NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));let l=.08;if(opts.every(enemyAdj))l+=.07;if(again)l+=.1;if(dm.retreatEase)l*=.5;d.str=Math.max(.05,d.str*(1-l))}
-    const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=dm.retreatEase?.25:0;p2Retreated(d,rf0);
+    const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=dm.retreatEase?.25:0;p2Retreated(d,rf0,undefined,by);
     /* 玩家的師團在沒有補給時被擊退:5 天內再被擊退就沒有退路(會被殲滅),先提醒 */if(d.tag===S.player&&!again&&!inSupply(d)){const W=S.rtwQ=S.rtwQ||{};W[q]=(W[q]||0)+1}}
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d)){}

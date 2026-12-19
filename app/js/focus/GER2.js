@@ -29,6 +29,9 @@ function g2Occ(N){const tags=new Set();let n=0;for(let i=0;i<NL;i++){const q=S.p
 const G2_OCC2={f:N=>g2Occ(N).tags>=2,t:'佔領 2 個以上國家的領土'};
 const G2_OCC10={f:N=>g2Occ(N).n>=10,t:'佔領 10 個以上的外國省份'};
 const G2_BOMB={f:N=>(N.bombDmg||0)>=.03||homeDanger(N),t:'遭受戰略轟炸(工業損失 3% 以上)或本土危急'};
+/* 構築海岸防線的候選:還沒設防的己方沿海省份。60 天內偵察到敵軍準備登陸的地點(與附近 300 公里)排最前面,其餘照離倫敦的距離 */
+function gerWallCands(N){const L=provByCity('倫敦');const W=S.landWarn&&S.landWarn[N.tag];const wp=W&&S.day-W.d<=60?W.p:null;const c=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&P[i].s.length&&q.wall!==N.tag)c.push(i)}
+  const key=i=>(wp!=null&&km(i,wp)<=300?km(i,wp)-1e6:0)+(L>=0?km(i,L):-PV[i]);return c.sort((a,b)=>key(a)-key(b))}
 const G2_WEST={f:N=>atWar(N.tag,'ENG')||atWar(N.tag,'USA'),t:'與英國或美國交戰中'};
 const G2_OILC=['巴庫','格羅茲尼','克拉斯諾達爾'];
 
@@ -117,10 +120,9 @@ Object.assign(DECISIONS,{
   ger_sealion_go:{n:'渡海準備',d:'集結登陸艇與運輸船,90 天內渡海登陸的攻擊 +25%、運兵船團的損失減半。英國會收到警告。',cat:'war',cost:50,once:true,
     avail:CND.all(CND.atWarWith('ENG'),CND.alive('ENG')),
     fx:[['spirit','ger_sealion_prep',90],['fn','英國收到德軍集結的情報',N=>{if(S.player==='ENG'||allied(S.player,'ENG'))log('情報:德軍正在海峽沿岸集結登陸艇,渡海進攻可能迫在眉睫!','warn')}]],ai:()=>true},
-  ger_wall:{n:'構築海岸防線',coast:true,d:'選離英國最近、還沒設防的 5 個己方沿海省份:立刻設置障礙,在該處登陸的敵軍攻擊 −20%;並各排一項要塞工程(排在建造佇列最前面,建造速度 +50% 直到完工)。',cat:'war',cost:50,cd:120,
-    avail:G2_WEST,
-    fx:[['fn','5 個沿海省份設置障礙(登陸攻擊 −20%),各排一項要塞工程(建造速度 +50%)',N=>{const L=provByCity('倫敦');const c=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===N.tag&&P[i].s.length&&q.wall!==N.tag)c.push(i)}
-      c.sort((a,b)=>L>=0?km(a,L)-km(b,L):PV[b]-PV[a]);const ps=c.slice(0,5);for(const i of ps)S.prov[i].wall=N.tag;decQueueForts(N,ps,'ger_wall',.5);
+  ger_wall:{n:'構築海岸防線',coast:true,d:'選還沒設防的 5 個己方沿海省份(60 天內偵察到敵軍準備登陸的地點附近優先,其次離英國最近):立刻設置障礙,在該處登陸的敵軍攻擊 −20%;並各排一項要塞工程(排在建造佇列最前面,建造速度 +50% 直到完工)。',cat:'war',cost:50,cd:120,
+    avail:CND.all(G2_WEST,{f:N=>gerWallCands(N).length>0,t:'還有沒設防的己方沿海省份'}),
+    fx:[['fn','5 個沿海省份設置障礙(登陸攻擊 −20%),各排一項要塞工程(建造速度 +50%)',N=>{const ps=gerWallCands(N).slice(0,5);for(const i of ps)S.prov[i].wall=N.tag;decQueueForts(N,ps,'ger_wall',.5);
       if(N.tag===S.player)log(ps.length?`海岸障礙已設置:${ps.map(pname).join('、')}。`:'沒有可以構築防線的沿海省份。',ps.length?'good':'warn')}]],
     ai:N=>(N.pp||0)>80},
   ger_vweapon:{n:'V 武器攻擊',d:'以火箭打擊英國:英國的工業損失 +4%、穩定度 −2%,但戰爭支持 +2%(攻擊反而讓英國人更團結)。',cat:'war',cost:30,cd:30,
