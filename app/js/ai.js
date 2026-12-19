@@ -226,6 +226,8 @@ function capReserve(N,n,fr){if(!S.exp||window.CAPT==='oldres'||N.capital==null||
    if(en>=n*CRES_RATIO){const d=bfsHops(tag,[N.capital],y=>y<NL);let mn=99;for(let i=0;i<NL;i++)if(d[i]>=0&&d[i]<mn&&atWar(tag,S.prov[i].c))mn=d[i];if(mn>CRES_HOP)v=Math.round(n*CRES_R)}}
   N._crs={d:S.day,v};return v}
 function cresZone(N,p){return N.capital!=null&&S.prov[p].c===N.tag&&km(p,N.capital)<=CRES_KM}
+/* 遠征軍上限(自己沒有前線、只在盟國領土作戰):可用兵力的 4 成,附屬國和一般國家相同(史實英國遠征軍約占陸軍 4 成)。CAPT=oldexp 回到舊版 25%(附屬國 35%) */
+function expShare(tag){return window.CAPT==='oldexp'?(OVERLORD[tag]?.35:.25):.4}
 function homeGarrison(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let coast=false;const isl=isIsland(N);
   for(let i=0;i<NL;i++){if(home[i]<0)continue;if(P[i].s.length)coast=true;for(const q of NB[i])if(q<NL&&atWar(tag,S.prov[q].c)&&!(isl&&P[q].tag===tag))return Math.min(2,Math.floor(n*.06))}
   if(!coast)return Math.min(2,Math.floor(n*.06));
@@ -300,9 +302,9 @@ function aiRecall(N,mine,idle,INT,assigned){if(!intOn()||!INT.I.length||!INT.dI)
   let ports=null;
   /* 島國:抽調不能讓本土守軍低於需要(否則本土增援又把它們運回去,部隊整天在海上來回) */
   let hD=null,spare=1e9;if(isIsland(N)&&!(typeof window!=='undefined'&&window.CAPT==='oldrecall')){hD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);spare=mine.filter(u=>!u.sea&&hD[u.p]>=0).length-homeGarrison(N,mine.length)}
-  /* 主戰場全在盟國領土(自己沒有前線,例如 1940 年的英國)時,危急抽調也照遠征軍的規則:海外(盟國領土與海運途中)的師最多約可用兵力的 25%(宗主國 35%),和 aiArmy 同一標準。CAPT=oldexpd 恢復 */
+  /* 主戰場全在盟國領土(自己沒有前線,例如 1940 年的英國)時,危急抽調也照遠征軍的規則:海外(盟國領土與海運途中)的師最多約可用兵力的 4 成(expShare),和 aiArmy 同一標準。CAPT=oldexpd 恢復 */
   let expL=1e9,expN=0;if(S.exp&&window.CAPT!=='oldexpd'&&INT.I.every(allyP)){const abroad=x=>x!=null&&x<NL&&allyP(x)&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c);
-    expL=Math.max(2,Math.floor((mine.length-homeGarrison(N,mine.length))*(OVERLORD[tag]?.35:.25)));for(const u of S.units){if(u.tag!==tag||u.hg!=null)continue;if(u.sea?abroad(u.sea.dst):abroad(u.p))expN++}}
+    expL=Math.max(2,Math.floor((mine.length-homeGarrison(N,mine.length))*(expShare(tag))));for(const u of S.units){if(u.tag!==tag||u.hg!=null)continue;if(u.sea?abroad(u.sea.dst):abroad(u.p))expN++}}
   for(const u of cand){if(n>=6)break;if(INT.R.has(u.p)){if(over[u.p]<=0)continue}if(expN>=expL&&!allyP(u.p))break;
     const atHome=!!hD&&hD[u.p]>=0;if(atHome&&spare<=0)continue;const n0=n;
     const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bd=1e9;for(const p of INT.I){if(dU[p]>=0&&dU[p]<bd){bd=dU[p];best=p}}
@@ -342,8 +344,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const garrison=homeGarrison(N,mine.length);
     const cres=capReserve(N,mine.length,fr);let cresK=0;
     let usable=mine.length-garrison-cres;
-    // 只協助盟友時,只派出遠征軍(約三成)
-    if(!own.length)usable=Math.max(2,Math.floor(usable*(OVERLORD[tag]?.35:.25)));
+    // 只協助盟友時,只派出遠征軍(約 4 成,expShare)
+    if(!own.length)usable=Math.max(2,Math.floor(usable*(expShare(tag))));
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
     {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
