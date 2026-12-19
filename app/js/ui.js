@@ -865,7 +865,7 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   if(A.front&&!A.front.border&&N.war.length){const us=armyUnits(N,A).filter(u=>!u.sea);const t=A.front.tgt;let a=0,mv=0,lo=0,al=0,df=0;
     for(const u of us){if(u.att!=null){a++;continue}if(u.path.length){mv++;continue}const h=S.prov[u.p].c;if(h!==N.tag&&!N.war.some(e=>(!t||e===t)&&atWar(h,e))){al++;continue}if(!(u.org>.55&&u.str>.4)){lo++;continue}df++}
     const rr=Math.min(df,A._rear||0);df-=rr;const parts=[a?`進攻中 ${a}`:'',df?`防守前線 ${df}`:'',rr?`後方待命 ${rr}(前線補給上限已滿)`:'',lo?`組織度或兵力不足 ${lo}`:'',mv?`移動中 ${mv}`:'',al?`在沒有參戰的盟友省份 ${al}(不能從那裡進攻)`:''].filter(Boolean);
-    atk+=`<p class="small mut" style="margin:4px 0">全集團軍 ${us.length} 師:${parts.join('、')}。${A.obj==null?'<span style="color:#e8c07a">沒有進攻目標:只防守前線,不會主動進攻。</span>':'只有和目標方向相鄰、組織度 55% 與兵力 40% 以上的師會參加進攻。'}</p>`}
+    atk+=`<p class="small mut" style="margin:4px 0">全集團軍 ${us.length} 師:${parts.join('、')}。${A.obj==null?'<span style="color:#e8c07a">沒有進攻目標:集團軍不會主動推進。旗下的師另外下令、或移動途中遇到敵軍時仍會進攻,打下的城市記在集團軍名下。</span>':'只有和目標方向相鄰、組織度 55% 與兵力 40% 以上的師會參加進攻。'}</p>`}
   const gv=Object.entries(A._give||{}).filter(([e])=>!friendly(N.tag,+e)).map(([e])=>esc(pname(+e)));const gs=gv.length?`<p class="small" style="color:#d08080;margin:4px 0">已放棄:${gv.join('、')}(連續 3 次攻不下,不再自動進攻;重新設定進攻目標會重新嘗試)。</p>`:'';
   const scope=A.obj!=null?`<p class="small mut" style="margin:4px 0">進攻目標是${esc(pname(A.obj))}:集團軍會從前線上離目標最近的省份一路往目標推進,不一定直接打目標本身。</p>`:'';
   // 等待中:有進攻目標但這幾天沒有出手(勝算不足或部隊還沒到前線)
