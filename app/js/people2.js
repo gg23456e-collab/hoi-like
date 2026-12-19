@@ -105,9 +105,9 @@ const p2Encircled=(u,E)=>NB[E].filter(q=>q<NL&&friendly(u.tag,q)).length===0||!i
 const p2Abroad=(u,E)=>P[E].tag!==u.tag&&!(u.tag==='CHI'&&['CHI','SHX','GXC','YUN','XSM','PRC'].includes(P[E].tag));
 const p2Island=E=>NB[E].filter(q=>q<NL).length===0;
 // 撤退成功:撤職判定、撤退後組織恢復
-function p2Retreated(d){if(!S.exp)return;for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
+function p2Retreated(d,from,how){if(!S.exp)return;/* 撤職訊息寫出是哪一仗:哪個師在哪一省被誰擊退、撤到哪裡 */const why=()=>{if(from==null)return '戰敗撤退,被撤職';const en=[...new Set((S.at[from]||[]).filter(x=>!x.sea&&atWar(d.tag,x.tag)).map(x=>x.tag))];const by=en.length?en.map(nm).join('、'):(atWar(d.tag,S.prov[from].c)?nm(S.prov[from].c):'');return `戰敗撤退,被撤職(麾下一個${UT(d).n}在${pname(from)}${how==='突圍'?'被包圍後突圍':by?`被${by}擊退`:'被擊退'},撤到${pname(d.p)};個性「撤退時有機率被撤職」)`};for(const g of p2ArmyGens(d)){const X=p2G(g);if(!X)continue;
     if(X.rtb)d.rtb={until:S.day+10,v:X.rtb};
-    if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rh('dis',g.id,S.day)<p)p2GenAway(g,X.dis.days,'戰敗撤退,被撤職')}}}
+    if(X.dis&&(!X.dis.c||X.dis.c(N_(d.tag)))&&!(g._dis>S.day-15)){g._dis=S.day;const p=X.dis.p*(1+(mods(N_(d.tag)).dismiss||0));if(rh('dis',g.id,S.day)<p)p2GenAway(g,X.dis.days,why())}}}
 // 撤退無路:敦克爾克式撤出
 function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2ArmyGens(d)){const X=p2G(g);if(X&&X.dunk&&rh('dk',d.id,S.day,g.id)<X.dunk){const N=N_(d.tag);const p=deployProv(N);if(p<0)return false;
     S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.6;if(d.tag===S.player)log(`${g.n}指揮部隊從海上撤出,一個師團逃過被殲滅的命運。`,'good');return true}}return false}
