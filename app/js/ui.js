@@ -297,7 +297,7 @@ function orderFeedback(us,r,res){if(!res.ok)return;
   if(enemy){const eta=u=>{if(u.sea&&u.sea.dst===r)return u.sea.days;let d=0,a=u.p;for(const b of u.path){if(b===r)break;d+=travelDays(a,b,u.type,UT(u).spd)-(a===u.p?u.prog||0:0);a=b}return Math.max(0,Math.round(d))};
     const all=S.units.filter(u=>u.tag===S.player&&(u.sea?u.sea.dst===r:(u.att===r||u.path.includes(r)||NB[u.p].includes(r)&&us.includes(u))));
     if(all.length>1){const L=all.map(eta).sort((a,b)=>a-b);const first=L[0],late=L.filter(x=>x-first>=3);if(late.length){const nF=L.length-late.length;
-      wr.push(`抵達時間不同:${nF} 個師約 ${first} 天後先到、會先開打,另外 ${late.length} 個師要再晚 ${late[0]-first}~${late[late.length-1]-first} 天。先到的部隊會單獨作戰,可以晚一點再讓先到的部隊出發。`)}}}
+      wr.push(`抵達時間不同:${nF} 個師約 ${first} 天後先到、會先開打,另外 ${late.length} 個師要再晚 ${late[0]===late[late.length-1]?late[0]-first:`${late[0]-first}~${late[late.length-1]-first}`} 天。先到的部隊會單獨作戰,可以晚一點再讓先到的部隊出發。`)}}}
   // 調走後會沒有守軍的重要省份(勝利點 3 以上、首都,或沿海的灘頭):旁邊有敵軍時警告
   {const N=N_(S.player);const out=new Map();for(const u of us)if(!u.sea&&u.path.length&&u.path[0]!==u.p)out.set(u.p,(out.get(u.p)||0)+1);const bad=[];
     for(const[p,n]of out){if(!friendly(S.player,p))continue;const stay=(S.at[p]||[]).filter(x=>!x.sea&&(x.tag===S.player||allied(S.player,x.tag))&&!us.includes(x)).length;if(stay)continue;
@@ -826,11 +826,13 @@ function armyOverseas(N,A){const us=armyUnits(N,A).filter(u=>!u.sea);return us.l
 const OVERSEAS_TXT='目標在海外:集團軍只會走陸路,不會自動渡海。請先派艦隊取得登陸海域的制海權,再選取部隊右鍵點目標所在陸地的沿海省份登陸;上岸的部隊會由集團軍接手繼續進攻。';
 // 等待進攻的原因:差多少、我方卡在哪裡、敵方最大的優勢、可以怎麼做
 /* 卡片建議裡直接點名編制:要塞→工兵連、守軍工事→砲兵營、寬度已滿→換攻擊力高的營(只給目前規則下真的有效的建議) */
-function armyTplTip(N,A,B){if(!N||!A||!B)return '';const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return '';const c={};for(const u of us)c[u.tp]=(c[u.tp]||0)+1;const tp=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];const T=N.tpl&&N.tpl[tp];if(!T)return '';const tn=esc(T.n),st=UT(us.find(u=>u.tp===tp));const L=[];
-  if(B.fort&&typeof engFortOn==='function'&&engFortOn()){const ne=us.filter(u=>UT(u).eng).length;if(ne<us.length*.5)L.push(`在編制「${tn}」加工兵連:進攻有要塞的省份時,要塞對有工兵的師效果減半(目前 ${us.length} 個師裡 ${ne} 個有工兵)`)}
-  if(B.entr>.2&&typeof bombOn==='function'&&bombOn()){let a=0;for(const u of us)a+=UT(u).art||0;a/=us.length;if(a<2)L.push(`在編制「${tn}」多加砲兵營:每師平均每個砲兵營每天削掉守軍工事 2%(最多 6%,目前平均每師 ${a.toFixed(1)} 個)`)}
-  if(B.wide&&st)L.push(`寬度已滿:把編制「${tn}」的部分步兵營換成砲兵營或戰車營,同樣寬度攻擊力更高`);
-  return L.length?'編制:'+L.join(';')+'。':''}
+function armyTplTip(N,A,B){if(!N||!A||!B)return '';const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return '';const c={};for(const u of us)c[u.tp]=(c[u.tp]||0)+1;const tp=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];const T=N.tpl&&N.tpl[tp];if(!T)return '';const tn=esc(T.n),st=UT(us.find(u=>u.tp===tp));const L=[];const inUse=typeof tplInUse==='function'&&tplInUse(N,tp);const sv=inUse?'':`在編制「${tn}」`,sv2='';
+  if(B.fort&&typeof engFortOn==='function'&&engFortOn()){const ne=us.filter(u=>UT(u).eng).length;if(ne<us.length*.5)L.push(`${sv}加工兵連${sv2}:進攻有要塞的省份時,要塞對有工兵的師效果減半(目前 ${us.length} 個師裡 ${ne} 個有工兵)`)}
+  if(B.entr>.2&&typeof bombOn==='function'&&bombOn()){let a=0;for(const u of us)a+=UT(u).art||0;a/=us.length;if(a<2)L.push(`${sv}多加砲兵營${sv2}:每師平均每個砲兵營每天削掉守軍工事 2%(最多 6%,目前平均每師 ${a.toFixed(1)} 個)`)}
+  if(B.wide&&st)L.push(`寬度已滿:${inUse?'把部分步兵營換成砲兵營或戰車營':`把編制「${tn}」的部分步兵營換成砲兵營或戰車營`},同樣寬度攻擊力更高`);
+  let idle='';if(B.wide||B.r<(B.thr||1)){const avg=us.reduce((s,u)=>s+(UT(u).atk||0),0)/us.length;const tgt=A.obj;const free=S.units.filter(u=>u.tag===N.tag&&!u.sea&&u.p<NL&&!u.gar&&!(u.path&&u.path.length)&&u.att==null&&u.army!==A.id&&(UT(u).atk||0)>=avg*1.3&&(()=>{const B2=u.army!=null&&(N.armies||[]).find(x=>x.id===u.army);return!B2||B2.obj==null})());
+    if(free.length){const by={},at={};for(const u of free){const n=esc(UT(u).n||u.type);by[n]=(by[n]||0)+1;at[u.p]=(at[u.p]||0)+1}const loc=+Object.keys(at).sort((a,b)=>at[b]-at[a])[0];idle=`後方有 ${free.length} 個比本集團軍強的師待命(${Object.entries(by).map(([k,v])=>v+' 個'+k).join('、')},多數在${esc(pname(loc))}):可以框選後按「編入${esc(A.n)}」,或選取它們直接右鍵進攻。`}}
+  return (L.length?(inUse?`編制:「${tn}」已有師團在用,不能直接修改(現有的師不會改變);可以以它另存新範本來訓練新師,新範本裡`:'編制:')+L.join(';')+'。':'')+idle}
 function armyWhyTxt(B){const L=[`等待進攻:最有把握的是${esc(pname(B.e))},戰力比 ${B.r.toFixed(2)}(需要 ${(B.thr||1).toFixed(1)} 以上,${B.r>=(B.thr||1)*.83?'只差一點':B.r>=.5?'還差不少':'差很多'})。`];
   const mine=[`相鄰可用 ${B.n} 師`];if(B.lo)mine.push(`相鄰但組織度或兵力不足 ${B.lo} 師`);if(B.road)mine.push(`還在路上 ${B.road} 師`);if(B.kept)mine.push(`留守 ${B.kept} 師`);if(B.wide)mine.push(`超出戰場寬度 ${B.wide} 師(上不了場)`);
   L.push('我方:'+mine.join('、')+(B.dirs>1?`;從 ${B.dirs} 個方向進攻`:';只從 1 個方向進攻')+'。');
@@ -1551,11 +1553,11 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}可以打開戰爭報告看結算;重新整理頁面可以再玩一次。`,[['看結算',()=>{showReport()}],['關閉',()=>{}]])};
-window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c)};
+window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
 // 例行訊息(部署、研究、下水等)共用一張卡片,原地更新,不再一張張疊上去。詳細內容仍在戰報
 const TOAST_MAX=2;
-function toastQ(msg,kind,c){if(c==='eco'&&kind==='good'){routineToast(msg);return}
+function toastQ(msg,kind,c,ak){if(c==='eco'&&kind==='good'){routineToast(msg,ak);return}
   UI.tq=UI.tq||[];UI.tq.push([msg,kind]);if(!UI.tqT)UI.tqT=setTimeout(flushToasts,0)}
 function countLines(L){const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].map(([x,n])=>n>1?`${x}(同樣的事發生 ${n} 次)`:x)}
 function toastBox(t,ms){const box=$('toasts');box.prepend(t);while(box.children.length>TOAST_MAX)box.lastChild.remove();t._tm=setTimeout(()=>t.remove(),ms)}
@@ -1566,9 +1568,9 @@ function flushToasts(){UI.tqT=null;const L=UI.tq||[];UI.tq=[];if(!L.length)retur
   const lines=countLines(L.map(x=>x[0]));if(lines.length===1&&L.length===1){toast(L[0][0],L[0][1]);return}
   const rank={bad:4,warn:3,big:2,good:1};const k=L.reduce((a,[,x])=>(rank[x]||0)>(rank[a]||0)?x:a,'');
   const t=document.createElement('div');t.className='toast '+k;fillToast(t,`${L.length} 則消息`,lines);toastBox(t,7000)}
-function routineToast(msg){let t=UI.rt;if(!t||!t.isConnected){t=UI.rt=document.createElement('div');t.className='toast good';t._L=[];toastBox(t,6000)}
+function routineToast(msg,ak){let t=UI.rt;if(!t||!t.isConnected){t=UI.rt=document.createElement('div');t.className='toast good';t._L=[];t._K=[];toastBox(t,6000)}
   else{clearTimeout(t._tm);t._tm=setTimeout(()=>t.remove(),6000)}
-  t._L.push(msg);if(t._L.length>300)t._L.shift();fillToast(t,`例行消息 ${t._L.length} 則`,countLines(t._L).reverse())}
+  /* 每月合併的消息(例如本月新部署)更新時,只留最新一條 */if(ak){for(let i=t._L.length-1;i>=0;i--)if(t._K[i]===ak){t._L.splice(i,1);t._K.splice(i,1)}}t._L.push(msg);t._K.push(ak||null);if(t._L.length>300){t._L.shift();t._K.shift()}fillToast(t,`例行消息 ${t._L.length} 則`,countLines(t._L).reverse())}
 // 產量顯示:每日不到 1 時改用「約每 X 天 1」
 const EQ_UNIT={inf:'份',art:'門',tank:'輛',mtank:'輛',htank:'輛',mot:'輛',ftr:'架',bmb:'架',cas:'架',nav:'架',trp:'架'};
 function perDay(v,k){const u=EQ_UNIT[k]||'';if(!(v>0))return '每日 0'+u;if(v>=1)return '每日 '+v.toFixed(1)+' '+u;const d=1/v;return '約每 '+(d<10?d.toFixed(1):Math.round(d))+' 天 1 '+u}
