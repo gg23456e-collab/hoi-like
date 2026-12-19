@@ -647,7 +647,7 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
     log(`${nm(tag)}的部隊收復了${pname(p)},交還${own===pl?'我國':nm(own)}${pt.length?`:拿回${pt.join('、')}`:''}。`,'good');return}
   if(friendlyNow&&own===pl&&nowC===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('good',`我軍收復了${pname(p)}(勝利點 ${PV[p]})`,false,p);
   if(friendlyNow)log(own===pl&&nowC===pl?`我軍收復了${pname(p)}!`:`${tag===pl?'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})。`,'good');
-  else if(own===nowC)log(`${nm(own)}奪回了${pname(p)}。`,'bad');
+  else if(own===nowC){/* 奪回我方佔領的城市:和本土城市失守一樣寫出經過 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?`(${nm(tag)}最多 ${bt.maxA} 師進攻我方 ${bt.maxD} 師,打了 ${S.day-bt.d0+1} 天)`:'(城裡沒有我軍守備,敵軍直接開進城)';log(`${nm(own)}奪回了${pname(p)}${how}。`,'bad')}
   else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?`(${nm(tag)}最多 ${bt.maxA} 師進攻我方 ${bt.maxD} 師,打了 ${S.day-bt.d0+1} 天)`:'(城裡沒有我軍守備,敵軍直接開進城)';log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};

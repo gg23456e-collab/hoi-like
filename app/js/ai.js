@@ -216,7 +216,7 @@ function isIsland(N){const tag=N.tag;if(N._isl!=null)return N._isl;const home=bf
   return N._isl=isl}
 /* 首都預備隊(所有國家相同):和兵力相當或更強的敵人陸上交戰、敵軍還離首都 3 個省份以上時,留約 12% 的師在首都附近(350 公里內),不送上前線。
    敵軍推進到離首都 2 個省份以內時解除,預備隊就近投入。史實參照:蘇聯大本營的第二梯隊、法國 1940 年的戰略預備隊。CAPT=oldres 關閉 */
-const CRES_R=.12,CRES_KM=350,CRES_HOP=2,CRES_RATIO=.8;
+const CRES_R=.12,CRES_KM=350,CRES_HOP=3/* 戰略縱深:首都離敵軍 4 個省份以上才保留(巴黎離德國太近,不留;莫斯科有縱深) */,CRES_RATIO=.8;
 function capReserve(N,n,fr){if(!S.exp||window.CAPT==='oldres'||N.capital==null||S.prov[N.capital].c!==N.tag||n<20)return 0;const tag=N.tag;
   if(N._crs&&N._crs.d===S.day)return N._crs.v;let v=0;
   {let en=0;const seen=new Set();for(const p of fr)for(const q of NB[p]){if(q>=NL||seen.has(q))continue;seen.add(q);for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))en++}
