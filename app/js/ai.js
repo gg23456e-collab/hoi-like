@@ -210,6 +210,15 @@ function navPowOf(pred){let s=0;for(const f of S.fleets)if(pred(f.tag))for(const
 function isIsland(N){const tag=N.tag;if(N._isl!=null)return N._isl;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let isl=true;
   for(let i=0;i<NL&&isl;i++){if(home[i]<0)continue;for(const q of NB[i])if(q<NL&&P[q].tag!==tag){isl=false;break}}
   return N._isl=isl}
+/* 首都預備隊(所有國家相同):和兵力相當或更強的敵人陸上交戰、敵軍還離首都 3 個省份以上時,留約 12% 的師在首都附近(350 公里內),不送上前線。
+   敵軍推進到離首都 2 個省份以內時解除,預備隊就近投入。史實參照:蘇聯大本營的第二梯隊、法國 1940 年的戰略預備隊。CAPT=oldres 關閉 */
+const CRES_R=.12,CRES_KM=350,CRES_HOP=2,CRES_RATIO=.8;
+function capReserve(N,n,fr){if(!S.exp||window.CAPT==='oldres'||N.capital==null||S.prov[N.capital].c!==N.tag||n<20)return 0;const tag=N.tag;
+  if(N._crs&&N._crs.d===S.day)return N._crs.v;let v=0;
+  {let en=0;const seen=new Set();for(const p of fr)for(const q of NB[p]){if(q>=NL||seen.has(q))continue;seen.add(q);for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))en++}
+   if(en>=n*CRES_RATIO){const d=bfsHops(tag,[N.capital],y=>y<NL);let mn=99;for(let i=0;i<NL;i++)if(d[i]>=0&&d[i]<mn&&atWar(tag,S.prov[i].c))mn=d[i];if(mn>CRES_HOP)v=Math.round(n*CRES_R)}}
+  N._crs={d:S.day,v};return v}
+function cresZone(N,p){return N.capital!=null&&S.prov[p].c===N.tag&&km(p,N.capital)<=CRES_KM}
 function homeGarrison(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let coast=false;const isl=isIsland(N);
   for(let i=0;i<NL;i++){if(home[i]<0)continue;if(P[i].s.length)coast=true;for(const q of NB[i])if(q<NL&&atWar(tag,S.prov[q].c)&&!(isl&&P[q].tag===tag))return Math.min(2,Math.floor(n*.06))}
   if(!coast)return Math.min(2,Math.floor(n*.06));
@@ -324,7 +333,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 目的地是敵方省份(進攻中)的部隊,算在它目前所在的省份
     for(const u of mine){let d=u.path.length?u.path[u.path.length-1]:u.p;if(!(d in assigned)&&(u.att!=null||!friendly(tag,d)))d=u.p;if(d in assigned)assigned[d]++}
     const garrison=homeGarrison(N,mine.length);
-    let usable=mine.length-garrison;
+    const cres=capReserve(N,mine.length,fr);let cresK=0;
+    let usable=mine.length-garrison-cres;
     // 只協助盟友時,只派出遠征軍(約三成)
     if(!own.length)usable=Math.max(2,Math.floor(usable*(OVERLORD[tag]?.35:.25)));
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
@@ -398,7 +408,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     /* 已經海運出去、還沒到前線的遠征部隊(在海上往盟國領土,或在盟國領土的後方)也算已派出;原本只算前線省份,運到港口的師不算,於是每天繼續運,幾乎整支陸軍都被送走。CAPT=oldexpd 恢復 */
     if(S.exp&&window.CAPT!=='oldexpd'){const abroad=x=>x!=null&&x<NL&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c)&&!ownC(S.prov[x].c);
       for(const u of S.units){if(u.tag!==tag||u.hg!=null)continue;if(u.sea){if(abroad(u.sea.dst))totA++}else if(!(u.p in assigned)&&abroad(u.p)&&!(u.path.length&&u.path[u.path.length-1] in assigned))totA++}}
-    for(const u of back){if(homeD[u.p]>=0&&homeN<=garrison)continue;
+    for(const u of back){if(cres&&cresK<cres&&cresZone(N,u.p)){cresK++;continue}/* 首都預備隊:留在首都附近 */if(homeD[u.p]>=0&&homeN<=garrison)continue;
       if(!own.length&&totA>=usable)break;
       if(moved>40)break;
       const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bs=-1e9;
@@ -410,6 +420,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4||neck.has(i)||pocket.has(i))continue;if(kinFront(tag,i)&&!((N._kinLeft||0)>=1))continue;if(INT.dI&&!(INT.dI[i]>=0&&INT.dI[i]<=4))continue;/* 只運往主戰場附近的港口 */if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
           const isR=!!dO&&(dN[i]<0||dN[i]>4);if(isR&&rA>=rCap)continue;const k=km(u.p,i);const sc=dF[i]+(k>3000?100:0)+k/1e5;if(sc<cd){cd=sc;c=i;cR=isR}}
         if(c>=0&&orderSea(u,c)===true){moved++;totA++;if(kinFront(tag,c))N._kinLeft--;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
+    /* 首都預備隊不足:把還沒派出去的待命部隊調到首都附近(一次最多 8 個) */
+    if(cres&&cresK<cres){let k=Math.min(cres-cresK,8);for(const u of back){if(k<=0)break;if(!idle(u)||u.path.length||cresZone(N,u.p))continue;const path=findPath(tag,u.p,N.capital,u.type,true);if(path&&path.length){u.path=path;k--;cresK++}}}
     // 島國本土增援:本土守軍低於需要時,從後方或威脅最小的前線抽調待命部隊,經海路運回本土港口
     if(isIsland(N)&&homeN<garrison&&(N._islT||0)<=S.day){
       const ports=[];for(let i=0;i<NL;i++)if(homeD[i]>=0&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i])ports.push(i);
