@@ -618,6 +618,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
     h+=`<h2>裝備流向</h2><p class="small mut">最近 ${F.d} 天:生產多少、補充現有師團用掉多少、訓練新師團用掉多少。每天先替訓練中的師團付裝備,再補充戰損的師團;庫存不夠時,補充會先停,師團就一直維持缺額。</p>
     <div class="row small mut"><span class="grow">裝備</span><span class="num" style="width:56px">生產</span><span class="num" style="width:56px">補充</span><span class="num" style="width:56px">訓練</span></div>`+
     ks.map(k=>`<div class="row small"><span class="grow">${EQ[k].n}</span><span class="num" style="width:56px">${f(F.pr[k])}</span><span class="num" style="width:56px">${f(F.re[k])}</span><span class="num" style="width:56px">${f(F.tr[k])}</span></div>`).join('')}}
+  if(S.exp&&typeof genProgHTML==='function')h+=genProgHTML(N);
   h+=`<h2 id="yard">造船廠</h2><p class="small mut">共 ${N.cDock} 座造船廠,每艘船最多使用 10 座。</p>`;
   N.ships.forEach((s,i)=>{h+=`<div class="row"><span class="grow"><b>${SHIPS[s.t].n}</b><div class="small mut">${Math.round(s.prog)} / ${SHIPS[s.t].cost}${s.hold?'<span style="color:#e0c070"> · 已完工,附近海域被敵方艦隊控制,留在港內等待下水</span>':''}</div></span>${bar(s.prog/SHIPS[s.t].cost)}<label class="small"><input type="checkbox" data-act="rep" data-i="${i}" ${s.rep?'checked':''}> 重複</label><button class="sm" data-act="sd" data-i="${i}" data-v="-1">−</button><span class="num" style="width:1.6em">${s.d}</span><button class="sm" data-act="sd" data-i="${i}" data-v="1">+</button><button class="sm ghost" data-act="sdel" data-i="${i}" aria-label="移除">✕</button></div>`});
   const sc=SHIP_KEYS.filter(k=>has(N,SHIPS[k].tech));
@@ -685,6 +686,7 @@ function paneAir(){const N=N_(S.player);
   const z=UI.az;
   if(z!=null&&AZ[z]){const A=AZ[z];const r=S.zair&&S.zair[z];const reach=airReach(S.player).has(z);const w=(N.wing&&N.wing[z])||{};
     h+=`<h2>${esc(A.name)}</h2><p class="small">我方制空權 <b>${Math.round(supAt(S.player,z)*100)}%</b>${N.airAuto?(N.airLock&&N.airLock[z]?' · <span style="color:#9fc3e0">已鎖定:自動部署不會改動這裡</span> <button class="sm ghost" data-act="airunlock">交還自動部署</button>':' · <span class="mut">自動部署中(手動調整後,這個空域會鎖定)</span>'):''}${reach?'':' · <span style="color:#e8a07a">超出航程,無法部署</span>'}</p><p class="small mut">制空權 =(我方空戰力 + 1)÷(雙方空戰力合計 + 2),空戰力 = 戰鬥機數 × 品質(科技、本土雷達、燃料),盟友的戰鬥機也算我方。雙方都沒有戰鬥機時是 50%;要拉高制空權,就要派比對手更多的戰鬥機。</p>`;
+    h+=airGapTxt(N,z,reach);
     if(r){const own=[],en=[];for(const t of r.T){const W=N_(t).wing[z];if(!W)continue;const s=AIR_KEYS.filter(k=>W[k]>=1).map(k=>AIR_T[k].n+' '+Math.round(W[k])).join('、');if(!s)continue;if(allied(S.player,t))own.push(`${flagHTML(t,'s')} ${s}`);else if(atWar(S.player,t))en.push(`${flagHTML(t,'s')} ${s}`)}
       if(own.length)h+=`<div class="small">我方與盟友:${own.join(' · ')}</div>`;if(en.length)h+=`<div class="small" style="color:#e8a07a">敵方:${en.join(' · ')}</div>`}
     if(reach)for(const k of AIR_KEYS){if(!has(N,EQ[k].tech)&&!(N.stock[k]>=1))continue;
@@ -693,6 +695,12 @@ function paneAir(){const N=N_(S.player);
   const mine=Object.entries(N.wing||{}).filter(([,w])=>AIR_KEYS.some(k=>w[k]>=1));
   h+='<h2>部署中的空域</h2>'+(mine.length?mine.map(([zz,w])=>`<div class="row" data-act="airzone" data-k="${zz}" style="cursor:pointer"><span class="grow"><b>${esc(AZ[zz].name)}</b><div class="small mut">${AIR_KEYS.filter(k=>w[k]>=1).map(k=>AIR_T[k].n+' '+Math.round(w[k])).join('、')}</div>${N.airAuto?airWhyTxt(N,zz):''}</span>${bar(supAt(S.player,+zz))}<span class="num small">${Math.round(supAt(S.player,+zz)*100)}%</span><button class="sm ghost" data-act="azloc" data-k="${zz}" title="把地圖移到這個空域">定位</button></div>`).join(''):'<p class="mut">沒有部署中的飛機。</p>');
   return h}
+/* 制空權的差距:雙方空戰力的數字,以及要到 50% 還差多少戰鬥機(只是說明) */
+function airGapTxt(N,z,reach){const r=S.zair&&S.zair[z];if(!r||!r.F)return'';let own=0,en=0,ownN=0;for(const t in r.F){if(allied(S.player,t))own+=r.F[t];else if(atWar(S.player,t))en+=r.F[t]}
+  const myF=(N.wing[z]&&N.wing[z].ftr)||0,q=airQ(N);if(en<1)return own>=1?'':`<p class="small mut">這個空域目前沒有敵方戰鬥機。</p>`;
+  const sp=Math.round(supAt(S.player,z)*100);const gap=en-own,need=gap>0?Math.ceil(gap/Math.max(.1,q)):0;const idle=Math.max(0,Math.floor((N.stock.ftr||0)-Object.values(N.wing||{}).reduce((s,w)=>s+(w.ftr||0),0)));
+  const why=[];if(!reach)why.push('這個空域超出我方機場的航程,飛機派不進來');if(need>0)why.push(`要追平(50%)約還要 ${need} 架戰鬥機(以我方品質 ×${q.toFixed(2)} 計算)${idle?`;目前閒置 ${idle} 架`:';目前沒有閒置的戰鬥機,要從別的空域調或增產'}`);
+  return `<p class="small">空戰力:我方與盟友 <b>${Math.round(own)}</b>(我國戰鬥機 ${Math.round(myF)} 架 × 品質 ${q.toFixed(2)})對 敵方 <b style="color:#e8a07a">${Math.round(en)}</b>,所以制空權是 ${sp}%。${why.length?'<br>'+why.join('。')+'。':''}</p>`}
 // 自動部署選這個空域的理由(上次分配時的戰鬥與鄰近敵軍)
 function airWhyTxt(N,z){const w=N.airWhy&&N.airWhy[z];if(!w)return'';const a=[];if(w.bat)a.push(`${w.bat} 場戰鬥(${w.div} 個師交戰)`);if(w.en)a.push(`鄰近敵軍 ${w.en} 個師`);if(w.bmb)a.push(`戰略轟炸:${w.bmb.tp>=0?`主要目標${pname(w.bmb.tp)}(${nm(S.prov[w.bmb.tp].c)},${S.prov[w.bmb.tp].civ+S.prov[w.bmb.tp].mil+S.prov[w.bmb.tp].dock} 座工廠);`:''}空域內敵方工廠 ${w.bmb.fac} 座,離我方前線約 ${w.bmb.km} 公里,我方制空權 ${w.bmb.sup}%`);if(!a.length&&w.home)a.push(`本土防空(這個空域裡有我國${w.cap?'首都、':''}工廠 ${w.fac} 座)`);if(!a.length&&!w.own)a.push('只有盟軍在此作戰');return a.length?`<div class="small mut">選擇理由:${a.join('、')}</div>`:''}
 function stars(n){return '★'.repeat(n)+'☆'.repeat(5-n)}
@@ -1040,7 +1048,7 @@ function confHover(e){const L=e.target.closest('[data-lot]');const c=S.conf;cons
 // 援助區塊(外交頁選取的國家)
 function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:'inf',n:'',f:'',m:3,rk:'inf',rn:'',rf:''};
   const why=aidWhy(N,T),r=aidRoute(N.tag,T.tag);const dis=why?' disabled':'';
-  let h=`<h2>援助:${esc(nm(T.tag))}</h2><p class="small mut">${r.days?`路線:${r.land?'陸路':'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>。下面的送裝備、借軍工廠要等條件符合才能按;請求援助不受影響。`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
+  let h=`<h2>援助:${esc(nm(T.tag))}</h2>${aidResultHTML(N,T)}<p class="small mut">${r.days?`路線:${r.land?'陸路':'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>。下面的送裝備、借軍工廠要等條件符合才能按;請求援助不受影響。`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
   /* 送裝備的清單列出所有種類(庫存 0 的也列,標明可送數量),和請求援助的清單一致 */const kinds=Object.keys(EQ);
   const opt=(k,sel,f)=>`<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}${f!=null?`(可送 ${f})`:''}</option>`;
   const free=aidFree(N,A.e);
@@ -1530,7 +1538,7 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
       let c=0;try{c=+(localStorage.getItem('wf-evhint')||0)}catch(_){}if(c<3){toast('事件看完了,遊戲維持暫停(按空白鍵繼續)。想讓關掉事件後自動繼續,可以在上方「自動暫停」選單取消勾選「關閉事件視窗後維持暫停」。');try{localStorage.setItem('wf-evhint',c+1)}catch(_){}}}
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
-window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}重新整理頁面可以再玩一次。`,[['確定',()=>{}]])};
+window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}可以打開戰爭報告看結算;重新整理頁面可以再玩一次。`,[['看結算',()=>{showReport()}],['關閉',()=>{}]])};
 window.onLog=function(msg,kind,c){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
 // 例行訊息(部署、研究、下水等)共用一張卡片,原地更新,不再一張張疊上去。詳細內容仍在戰報
@@ -1663,10 +1671,22 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
     if(lost.length)askYes(`「${ff[1]}」和其他國策互斥。選了之後,其他選項連同後續共 ${lost.length} 項國策將無法再選。確定要開始嗎?(按「選這條路線並開始」才會開始;按取消則不開始)`,'選這條路線並開始','取消',focusRouteHTML(N,focusList(S.player),ff)).then(ok=>{if(ok)go()});else go()}}
 
 // ---------- 戰爭報告 ----------
+/* 我國結算(戰爭報告最上面,遊戲結束時也會打開):開局到現在的變化、戰果、盟友存活、在大國中的排名 */
+function repSumHTML(){const t=S.player,N=t&&N_(t);if(!N)return'';const z=S.pl0&&S.pl0.t===t?S.pl0:null;const div=S.units.filter(u=>u.tag===t&&!u.sea).length;
+  const ch=(a,b)=>z?`${a} → <b>${b}</b>`:`<b>${b}</b>`;const st=N.stat||{};
+  const al=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&allied(t,X.tag)&&X.major).map(X=>X.tag),lost=(S.caps||[]).filter(c=>c.t!==t&&c.main&&atWar(t,c.main)).map(c=>c.t);
+  const rk=k=>{const L=HIST_TAGS.map(x=>N_(x)).filter(X=>X&&X.alive);if(!L.some(X=>X.tag===t))L.push(N);L.sort((a,b)=>k(b)-k(a));return L.findIndex(X=>X.tag===t)+1+' / '+L.length};
+  const d=z?dateOf(z.d):null;
+  return `<div style="border:1px solid #4a5a44;border-radius:8px;padding:8px 10px;margin:6px 0 10px;background:#232a20"><b>${flagHTML(t,'s')} ${esc(nm(t))}結算</b>${N.alive?'':' <span style="color:#e8a07a">(已投降)</span>'} <span class="small mut">${d?`從 ${d.y}/${d.m}/${d.d} 到 ${dstr(S.day)}`:dstr(S.day)}</span>
+    <div class="small" style="margin-top:4px">勝利點 ${ch(z&&z.vp,N.vp)} · 省份 ${ch(z&&z.pv,N.provs)} · 軍工廠 ${ch(z&&z.mil,N.cMil)} · 師團 ${ch(z&&z.div,div)}</div>
+    <div class="small">殲滅敵軍 <b>${st.killDiv||0}</b> 師 · 被殲滅 <b>${st.lostDiv||0}</b> 師 · 傷亡人力 <b>${st.mpLoss!=null?fmt(Math.round(st.mpLoss))+'k':'—'}</b></div>
+    <div class="small">在大國中排名:勝利點第 ${rk(X=>X.vp)}、軍工廠第 ${rk(X=>X.cMil)}${N.war.length?` · 交戰中:${N.war.filter(alive).map(x=>esc(nm(x))).join('、')}`:' · 目前和平'}</div>
+    <div class="small">盟友大國存活:${al.length?al.map(x=>esc(nm(x))).join('、'):'沒有'}${lost.length?` · 向目前敵國投降的國家:${[...new Set(lost)].map(x=>esc(nm(x))).join('、')}`:''}</div></div>`}
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
 const REP_M=[['軍工廠',0],['師團',1],['勝利點',2],['飛機',3]];
 function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];const mi=REP_M[UI.repM][1];
   let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2><button data-close="1">關閉</button></div>`;
+  h+=repSumHTML();
   h+=`<div class="btns" role="group" aria-label="指標">${REP_M.map(([n],i)=>`<button class="sm${i===UI.repM?' pri':''}" data-rm="${i}">${n}</button>`).join('')}</div>`;
   if(H.length<2)h+=`<p class="mut">每月 1 日記錄一次各大國的數據,遊戲進行一個月後就會出現圖表。</p>`;
   else{const W=1080,Ht=300,L=46,R=70,T=12,B=26;const d0=H[0].d,d1=H[H.length-1].d;let mx=1;for(const r of H)for(const t of HIST_TAGS)if(r.v[t])mx=Math.max(mx,r.v[t][mi]);

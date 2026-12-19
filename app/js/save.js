@@ -27,7 +27,13 @@ async function saveDelete(slot){await sdbTx('readwrite',(m,d)=>{m.delete(slot);d
 async function saveRename(slot,name){const meta=await sdbGet('meta',slot);if(!meta)return;meta.name=name;await sdbTx('readwrite',m=>{m.put(meta,slot)})}
 // 檢查能不能載入:格式不同就要重新開局
 function saveCompat(meta){if(!meta)return{ok:false,why:'這格是空的。'};if(meta.fmt!==SAVE_FMT)return{ok:false,why:'這份存檔的格式和目前版本不相容,需要重新開局。存檔會保留,不會被刪除。'};
-  const cur=typeof VERSION!=='undefined'?VERSION:'';return{ok:true,warn:meta.ver&&meta.ver!==cur?`這份存檔是 v${meta.ver} 存的,目前是 v${cur}。國策與規則照新版;如果出現異常,請重新開局。`:''}}
+  const cur=typeof VERSION!=='undefined'?VERSION:'';if(!meta.ver||meta.ver===cur)return{ok:true,warn:''};
+  return{ok:true,warn:`這份存檔是 v${meta.ver} 存的,目前是 v${cur}。國策與規則照新版;如果出現異常,請重新開局。`+saveSinceTxt(meta.ver)}}
+/* 舊存檔:列出存檔之後的更新,以及各版寫明的「對舊存檔的影響」(CHANGES 的 save 欄位) */
+function verCmp(a,b){const f=x=>String(x).match(/\d+/g)?.map(Number)||[0];const A=f(a),B=f(b);for(let i=0;i<3;i++){const d=(A[i]||0)-(B[i]||0);if(d)return d}return 0}
+function saveSinceTxt(ver){if(typeof CHANGES==='undefined')return '';const L=CHANGES.filter(c=>verCmp(c.v,ver)>0).reverse();if(!L.length)return '';const n=L.reduce((s,c)=>s+c.items.length,0);
+  const notes=L.filter(c=>c.save).map(c=>`・v${c.v}:${c.save}`);
+  return `\n\n存檔之後有 ${L.length} 次更新(${L.map(c=>'v'+c.v).slice(0,6).join('、')}${L.length>6?' 等':''}),共 ${n} 項改動,完整內容在「更新內容」。`+(notes.length?'\n對這份存檔的影響:\n'+notes.join('\n'):'')}
 // 載入:成功回傳 {ok:true,warn}
 async function loadFrom(slot){const meta=await sdbGet('meta',slot);const c=saveCompat(meta);if(!c.ok)return c;
   const s=await sdbGet('data',slot);if(typeof s!=='string')return{ok:false,why:'讀不到存檔資料。'};

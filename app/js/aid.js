@@ -52,7 +52,15 @@ function aidAccept(R,k,n){if(!R.ai)return n;let cap;
   return Math.max(0,Math.min(n,Math.floor(cap)))}
 const aidIC=(k,n)=>n*EQ[k].cost;
 // 貢獻紀錄:平均算在受援國當時的每個敵人身上(給第 1 階段用)
-function aidCredit(f,t,ic){const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;for(const e of en)ctbAdd(e,f,CTB_AID,ic/en.length)}
+/* 援助成果紀錄(只是顯示,所有國家都記):第一次援助時記下受援國的師數與牽制的敵軍,之後累計送出的裝備與借出的工廠天數 */
+function aidEnFront(t){let n=0;const seen=new Set();for(let i=0;i<NL;i++){if(S.prov[i].c!==t)continue;for(const q of NB[i]){if(q>=NL||seen.has(q))continue;seen.add(q);for(const u of S.at[q]||[])if(!u.sea&&atWar(t,u.tag))n++}}return n}
+function aidTrack(f,t,ic,fd){const o=((S.aidOut=S.aidOut||{})[f]=S.aidOut[f]||{});let r=o[t];if(!r){r=o[t]={d0:S.day,ic:0,fd:0,div0:S.units.filter(u=>u.tag===t&&!u.sea).length,en0:aidEnFront(t)}}r.ic+=ic||0;r.fd+=fd||0}
+function aidLendMonthly(){for(const N of Object.values(S.nations)){if(!N.alive||!N.lendOut)continue;for(const t in N.lendOut)if(alive(t)&&N.lendOut[t]>0)aidTrack(N.tag,t,0,N.lendOut[t]*30)}}
+const _aEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+function aidResultHTML(N,T){const r=S.aidOut&&S.aidOut[N.tag]&&S.aidOut[N.tag][T.tag];if(!r)return'';const dv=S.units.filter(u=>u.tag===T.tag&&!u.sea).length,en=aidEnFront(T.tag);const d=dateOf(r.d0);
+  const sent=[];if(r.ic>=1)sent.push(`裝備約 ${Math.round(r.ic)} 工業點`);if(r.fd>=1)sent.push(`借出軍工廠共 ${Math.round(r.fd)} 座·天`);
+  return `<div class="small" style="margin:4px 0 8px;padding:6px 8px;border:1px solid #4a5a44;border-radius:6px"><b>援助成果</b>(從 ${d.y}/${d.m}/${d.d} 第一次援助到現在):${sent.join('、')||'還沒有送達的援助'}。<br>${_aEsc(nm(T.tag))}的師團:${r.div0} → ${dv}。和它接壤的敵軍:${r.en0} → ${en} 個師${T.war.length?'':'(目前沒有交戰)'}。<br><span class="mut">這些是同一段時間的變化,不全是援助造成的;敵軍增加代表它牽制了更多敵人。</span></div>`}
+function aidCredit(f,t,ic){aidTrack(f,t,ic,0);const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;for(const e of en)ctbAdd(e,f,CTB_AID,ic/en.length)}
 const aidNewId=()=>(S.aidId=(S.aidId||0)+1);
 const aidSeen=(...t)=>S.player&&t.some(x=>x===S.player);
 // 送裝備(呼叫前已確定對方要收 n)
