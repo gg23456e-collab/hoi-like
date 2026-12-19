@@ -762,7 +762,8 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const Ar=(N.armies||[]).filter(A=>armyUnits(N,A).length&&A.obj==null&&!A.hold&&!A.manFront).filter(A=>{const ls=armyLands(N,A);if(!ls.size||[...ls].some(x=>frL.has(x)))return true;far.push(A);return false});
   for(const A of far){A.reserve=false;const ls=armyLands(N,A);let hit=false;for(let i=0;i<NL&&!hit;i++)if(ls.has(LD[i])&&friendly(tag,i)&&NB[i].some(q=>q<NL&&atWar(tag,S.prov[q].c)))hit=true;if(hit)A.front={tgt:null}}if(!Ar.length)return{ok:false,msg:'沒有可以分配的集團軍(已設定進攻目標、固守,或手動指定前線的不會變動)。'};
   /* 只派兵到走得到的前線:前線和集團軍要在同一塊相連的陸地上(例如德國經日本的緬甸、滿洲國才接壤的英屬印度、蒙古,德軍走不到,不派兵) */
-  let unr=[];{const AL=new Set();for(const A of Ar)for(const x of armyLands(N,A))AL.add(x);unr=fr.filter(f=>![...bm[f.tgt]].some(i=>AL.has(LD[i])));if(unr.length&&unr.length<fr.length)fr=fr.filter(f=>!unr.includes(f));else if(unr.length)return{ok:false,msg:`${unr.map(f=>nm(f.tgt)).join('、')}的前線和集團軍不在同一塊陸地上,走不到,部隊維持原位。`}}
+  const exN=(N.armies||[]).filter(A=>armyUnits(N,A).length&&(A.obj!=null||A.hold||A.manFront)).length;
+  let unr=[];{const AL=new Set();for(const A of Ar)for(const x of armyLands(N,A))AL.add(x);unr=fr.filter(f=>![...bm[f.tgt]].some(i=>AL.has(LD[i])));if(unr.length&&unr.length<fr.length)fr=fr.filter(f=>!unr.includes(f));else if(unr.length)return{ok:false,msg:`${unr.map(f=>nm(f.tgt)).join('、')}的前線和參與分配的集團軍(${Ar.slice(0,3).map(A=>A.n).join('、')}${Ar.length>3?' 等':''})不在同一塊相連的陸地上,部隊維持原位${exN?`;另外 ${exN} 個集團軍手動指定前線、設了進攻目標或固守,不參與自動分配`:''}。`}}
   const ctr=A=>{const us=armyUnits(N,A).filter(u=>!u.sea);return us.length?us[0].p:N.capital};
   const dist=(A,t)=>{const p=ctr(A),ls=armyLands(N,A);let d=1e9;for(const q of bm[t]){const x=km(p,q)+(ls.has(LD[q])?0:5000);if(x<d)d=x}return d};
   const pool=Ar.slice();let reserve=null;
@@ -803,7 +804,7 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
   /* 每個方向寫出理由:邊界附近敵軍師數、佔全部威脅的比例、是否本土被入侵、玩家設為優先 */const Wt=fr.reduce((a,f)=>a+f.w,0)||1;const why=f=>`附近敵軍約 ${f.en} 師、威脅佔 ${Math.round(f.w/Wt*100)}%${f.inv?'、本土被入侵(加重 3 倍)':''}${pref[f.tgt]==='pri'?'、你設為優先':''}${f.border?'、尚未交戰':''}`;
   const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向共 ${got[f.tgt]} 師(${why(f)}):${plan[f.tgt].join('、')}`).join(';');/* 師數是這個方向的合計,寫在前面,免得看起來像最後一個集團軍的師數 */
-  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${spare.length?`;前線已滿(${fr.filter(f=>!room(f)).map(f=>`${nm(f.tgt)}方向上限約 ${f.cap} 師`).join('、')}),${spare.join('、')}留在原地當預備隊`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${unr.length?`;${unr.map(f=>nm(f.tgt)).join('、')}的前線走不到(只在盟友另一塊陸地上接壤),不派兵`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
+  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${spare.length?`;前線已滿(${fr.filter(f=>!room(f)).map(f=>`${nm(f.tgt)}方向上限約 ${f.cap} 師`).join('、')}),${spare.join('、')}留在原地當預備隊`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地`:''}${unr.length?`;${unr.map(f=>nm(f.tgt)).join('、')}的前線和參與分配的集團軍(${Ar.slice(0,3).map(A=>A.n).join('、')}${Ar.length>3?' 等':''})不在同一塊相連的陸地上,不派兵${exN?`(另外 ${exN} 個集團軍手動指定前線、設了進攻目標或固守,不參與自動分配)`:''}`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
 function frontOpts(N){return [...(N.war.length?[{tgt:null},...N.war.filter(alive).map(t=>({tgt:t}))]:[]),...borderNations(N).filter(t=>!atWar(N.tag,t)).map(t=>({tgt:t,border:true}))]}
 function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   if(!O.length)return '<div class="small mut" style="margin-top:4px">沒有交戰國,也沒有接壤的國家可以布防。</div>';
