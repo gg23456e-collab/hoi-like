@@ -97,7 +97,7 @@ FOCUS2.SOV=()=>[
     fx:[['pp',100],['fn','德國提出互不侵犯條約時,蘇聯(玩家也一樣)自動簽署,不會再詢問',N=>{N.molotov=1}]]},
   {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
     fx:[['event','winter','事件:冬季戰爭(列寧格勒安全)'],['event','baltic','事件:兼併波羅的海三國(法國首都失守,或德國與英法開戰滿 180 天後)'],['event','bess','事件:比薩拉比亞(同上)']]},
-  {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科)',N=>sovDivAt(N,6,'莫斯科')]]},
+  {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科;莫斯科失守時改在遷都後的首都,首都也失守時改在不和敵軍接壤、價值最高的本國省份)',N=>sovDivAt(N,6,'莫斯科')]]},
   {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10.5,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
     fx:[['fn','加入英法所在的陣營;不再與德國簽訂互不侵犯條約',N=>{FX.joinAllies(N);N.altCS=1}]]},
   // ---- 戰前準備(1939~41)----

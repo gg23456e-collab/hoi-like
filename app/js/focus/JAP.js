@@ -98,7 +98,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_navy',n:'海軍優先',branch:'mil',tier:'s',x:8,y:0,excl:['jap_army','jap_air'],ai:5,d:'海軍主導國家的戰略。陸軍對此不滿。',
     fx:[['spirit','jap_navy_first'],['main','navy'],['fn','「陸海軍對立」暫時加重 20%(180 天內消退)',N=>bumpSpirit(N,'jap_rivalry',.2,180)]]},
   {id:'jap_air',n:'航空優先',branch:'mil',tier:'s',x:9,y:0,excl:['jap_army','jap_navy'],hist:false,d:'陸海軍都以航空兵力為優先。',fx:[['spirit','jap_air_first'],['main','air']]},
-  {id:'jap_kanto',n:'關東軍增強',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:J_MAINS,ai:7,d:'增派部隊到滿洲。',fx:[['fn','步兵師 +4(部署在滿洲)',N=>japKwantung(N,4)]]},
+  {id:'jap_kanto',n:'關東軍增強',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:J_MAINS,ai:7,d:'增派部隊到滿洲。',fx:[['fn','步兵師 +4(部署在滿洲國的最大城市;滿洲全部失守時改在首都)',N=>japKwantung(N,4)]]},
   {id:'jap_para',n:'挺進部隊',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['jap_kanto'],ai:21,d:'組建空降部隊。',fx:[['tech','para1'],['div',2],['spirit','jap_para']]},
   {id:'jap_yamato',n:'大和級戰艦',branch:'mil',line:'navy',tier:'l',x:8,y:1,reqAny:J_MAINS,ai:17,d:'建造世界上最大的戰艦。',fx:[['ships',{bb:2}],['tech','bb2'],['spirit','jap_yamato']]},
   {id:'jap_kido',n:'機動部隊',branch:'mil',line:'navy',tier:'m',x:8,y:2,reqAny:J_MAINS,ai:12,d:'把航空母艦集中成一支打擊艦隊。',fx:[['ships',{cv:2}],['rboost','nav',.5],['spirit','jap_kido']]},
