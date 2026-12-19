@@ -380,7 +380,7 @@ function orderSea(u,dest){
   if(inv){const last=route[route.length-1];const sc=seaControl(u.tag,last);if(sc.mine<=0||sc.mine<sc.en)return `登陸需要在${SEA(last).name}握有制海權(派艦隊過去)。`}
   let danger=false;if(convoyOld()){for(const z of route){const sc=seaControl(u.tag,z);if(sc.en>sc.mine)danger=true}}else danger=routeThreat(u.tag,route)>0;
   u.sea={dst:dest,days:Math.round(3+route.length*1.4+(inv?3:0)),inv,danger,from:u.p,route};
-  /* 玩家的海運(不是登陸):出發與抵達寫進日誌(同一天、同一起訖合併一行,在下一次 seaMoves 寫出) */if(u.tag===S.player&&!inv){const E=S._emb=S._emb||{};const k=u.p+'>'+dest;const e=E[k]=E[k]||{n:0,d:0};e.n++;e.d=Math.max(e.d,u.sea.days)}
+  /* 玩家的海運(不是登陸):出發與抵達寫進日誌(同一天、同一起訖合併一行,在下一次 seaMoves 寫出) */if(u.tag===S.player&&!inv){const E=S._emb=S._emb||{};const k=u.p+'>'+dest;const e=E[k]=E[k]||{n:0,d:0};e.n++;e.d=Math.max(e.d,u.sea.days);e.rt=u.sea.route||[]}
   u.path=[];u.att=null;return true}
 
 const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
@@ -671,10 +671,10 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
 function homeLostList(tag){const out=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].o===tag&&atWar(tag,S.prov[i].c))out.push(i);return out}
 /* 流亡:首都已搬離失守的原首都,或本土八成以上被佔。這時本土失守相關的提醒只記在戰報、不暫停(CAPT=oldhp 回到舊版) */
 function homeExile(N){if(window.CAPT==='oldhp'||!N)return false;const c0=N.cap0;if(c0!=null&&N.capital!==c0&&S.prov[c0]&&atWar(N.tag,S.prov[c0].c))return true;let h=0,l=0;for(let i=0;i<NL;i++)if(P[i].tag===N.tag){h++;if(S.prov[i].o===N.tag&&atWar(N.tag,S.prov[i].c))l++}return h>0&&l/h>=.8}
-function homeLostTick(N){const L=homeLostList(N.tag);const D=S.hlD=S.hlD||{};const now=new Set(L);for(const k in D)if(!now.has(+k))delete D[k];for(const p of L)if(D[p]==null)D[p]=S.day;if(!L.length)return;
+function homeLostTick(N){const L=homeLostList(N.tag);const D=S.hlD=S.hlD||{};const now=new Set(L);for(const k in D)if(!now.has(+k))delete D[k];for(const p of L)if(D[p]==null)D[p]=S.day;if(!L.length){delete S.hlSig;return}
   const old=Math.max(...L.map(p=>S.day-D[p]));if(!(old===14||old>14&&(old-14)%30===0))return;const en=L.reduce((s,p)=>s+(S.at[p]||[]).filter(d=>!d.sea&&atWar(N.tag,d.tag)).length,0);
-  const m=`本土仍有 ${L.length} 個省份被敵軍佔領(最久已 ${old} 天,省內敵軍 ${en} 師):${L.slice(0,4).map(pname).join('、')}${L.length>4?' 等':''}。自動收復找不到部隊時不會自己打回來,請調兵或設定進攻目標。`;
-  const ex=homeExile(N);if(ex&&(old-14)%90!==0)return;log(m,'bad');if(!ex&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,L[0])}
+  const m=`本國領土(含殖民地)仍有 ${L.length} 個省份被敵軍佔領(最久已 ${old} 天,省內敵軍 ${en} 師):${L.slice(0,4).map(pname).join('、')}${L.length>4?' 等':''}。自動收復找不到部隊時不會自己打回來,請調兵或設定進攻目標。`;
+  const ex=homeExile(N);if(ex&&(old-14)%90!==0)return;/* 被佔的省份和上次提醒相同時只記在戰報、不暫停 */const sig=[...L].sort((x,y)=>x-y).join(',');const same=S.hlSig===sig;S.hlSig=sig;log(m+(same?'(名單沒有變化,不暫停)':''),'bad');if(!ex&&!same&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,L[0])}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
@@ -761,7 +761,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
 /* 守方師數的說明:省內守軍包含盟軍與排不進戰場寬度的預備隊,分開寫(玩家常以為「37 對 18」是全部上場) */
-function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0)L.push('全是盟軍');
+function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0&&dt&&allied(pl,dt))L.push('守軍全是盟軍,沒有我國部隊');
   if(inP&&nDp!=null&&nDp<nD)L.push(`其中我國 ${nDp} 師、盟軍 ${nD-nDp} 師`);if(nDw&&nDw<nD)L.push(`戰場寬度只容得下 ${nDw} 師同時上場`);return L.length?`(${L.join(';')})`:''}
 function btHowTxt(bt,tag){return `(${nm(tag)}最多 ${bt.maxA} 師進攻,守軍最多 ${bt.maxD} 師${btDefNote(bt.maxD,bt.maxDp,bt.maxDw,bt.dt,bt.td?[...bt.td]:null,bt.E!=null&&(P[bt.E].tag===S.player||S.prov[bt.E].o===S.player))},打了 ${S.day-bt.d0+1} 天)`}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
@@ -807,6 +807,9 @@ function battles(){S.battles=[];
     for(const d of Dall)if(d.org<=.03){const s=d.str;retreat(d,A[0].tag);ctbHit(pa,d,d.dead?s:s-d.str,E)}
     // 測試版:守軍全部撤走時,打贏的部隊(組織度 30% 以上)直接跟進佔領,追擊消耗組織度 20%,不必再從原地走一趟(否則增援常常先到,打贏也拿不到地)
     if(S.exp&&!(S.at[E]||[]).some(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag))))advanceInto(E,groups.get(E));
+    /* 長途移動途中經過敵軍省份、戰力比低於 0.35(和攻勢受挫停止同一門檻):不硬打,取消移動並通知玩家 */
+    if(r<.35){const cx={};for(const a of A)if(a.path.length>1&&a.path[a.path.length-1]!==E){if(a.tag===S.player){const dst=a.path[a.path.length-1];cx[dst]=(cx[dst]||0)+1}a.att=null;a.path=[]}
+      for(const dst in cx)log(`前往${pname(+dst)}的命令中止:途經的${pname(E)}由敵軍控制,戰力比只有 ${r.toFixed(2)}(低於 0.35),${cx[dst]} 個師不硬打,移動已取消。`,'warn')}
     {const blk={};for(const a of A)if(a.org<.08){if(a.tag===S.player&&a.path.length>1){const dst=a.path[a.path.length-1];blk[dst]=(blk[dst]||0)+1}a.att=null;a.path=[]}
       // 長途移動途中被敵軍擋下、進攻失敗:告訴玩家命令沒有完成(待辦清單可以點擊定位到擋路的省份)
       for(const dst in blk){const n=blk[dst];log(`前往${pname(+dst)}的命令受阻:${pname(E)}由敵軍控制,途中進攻失敗,${n} 個師組織度耗盡、移動已取消。`,'warn');
@@ -862,7 +865,9 @@ function flushAnnih(){if(S.sevQ){for(const[p,n]of Object.entries(S.sevQ))logLoss
 // 登陸的攻守戰力(抵達時結算和下令時預估共用):登陸戰力要超過守軍防禦的 0.8 倍才能成功
 function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.9:.75):.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false)*(S.exp?1+(mods(N_(d.tag)).invDef||0):1);/* 絕對國防圈:防守登陸 */return{ap,dp,nD:D.length}}
 function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once.has(k))return;once.add(k);if(c==='bad')logLoss(t);else log(t,c)};
-  if(S._emb){for(const k in S._emb){const[a,b]=k.split('>').map(Number);const e=S._emb[k];log(`${e.n} 個師從${pname(a)}登船,經海路前往${pname(b)}(約 ${e.d} 天)。`,'','mil')}delete S._emb}for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
+  if(S._emb){for(const k in S._emb){const[a,b]=k.split('>').map(Number);const e=S._emb[k];const rt=e.rt||[],by={};for(const f of S.fleets)if(rt.includes(f.z)&&(f.tag===S.player||allied(S.player,f.tag))){const n=SHIP_KEYS.reduce((t,k)=>t+(f.ships[k]||0),0);if(n){const z=SEA(f.z);const key=z?z.name:'?';by[key]=(by[key]||0)+n}}
+      const es=Object.keys(by).map(z=>`${z} ${by[z]} 艘`).join('、');
+      log(`${e.n} 個師從${pname(a)}登船,經海路前往${pname(b)}(約 ${e.d} 天)。護航:航線經過 ${rt.length} 片海域,${es?`目前其中 ${Object.keys(by).length} 片有我方與盟軍艦艇(${es})`:'目前都沒有我方艦隊'};抵達時依航線各海域「當時」的敵我艦隊計算損失,途中把艦隊調走就沒有護航。`,'','mil')}delete S._emb}for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
   const cf=Math.max(0,1+(mods(N_(u.tag)).convoy||0));
   if(convoyOld()){if(u.sea.danger){u.str*=1-.25*cf;if(u.tag===S.player)lg('hit'+u.sea.dst,'運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}arr.push(u);continue}
   // 抵達時依航線上「現在」的敵我比結算:敵方略強損失 25%,兩倍以上損失 50%;三倍以上的登陸船團被迫折返(損失照算、組織度歸零)
