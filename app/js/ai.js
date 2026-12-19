@@ -76,6 +76,9 @@ const SP_STALL=20,SP_DAYS=45,SP_MIN=.5,SP_SAFE=.8,SP_TAKE=.5;
 /* 集中攻勢的估計把超出戰場寬度的預備隊(縱深壓力)算進去,和實際戰鬥相同;原本出擊判斷只算寬度擠得下的師,集結再多兵戰力比也不會上升,集結 45 天後必定解散。CAPT=oldspd 恢復 */
 function spDepth(us,capW,E){if(!depthOn())return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(w-capW,capW,E)}
 /* 集結解散後,這一帶(SP_CD_KM 公里內)SP_CD 天內不再選為集中攻勢的目標,改找別段。CAPT=oldspc 恢復 */
+/* 次數限制:一國開始集結後 SP_NCD 天內不再集結。CAPT=oldspn 恢復 */
+/* 代價判斷:每天損失攻方約 ∝1/r、守方約 ∝r(battles),損失比≈1/r²;r 取 rr×1.25(need 含 1.25 餘裕)。預估攻方損失超過守方 SP_LOSS 倍的目標不選。CAPT=oldspl 恢復 */
+const SP_NCD=120,SP_LOSS=1.5;function spCost(){return window.CAPT!=='oldspl'}function spLoss(rr){const r=Math.max(.01,rr*1.25);return 1/(r*r)}
 const SP_CD=90,SP_CD_KM=250;function spCool(N,e){const C=N._spCD;if(!C)return false;for(const k in C)if(S.day-C[k]<SP_CD&&km(+k,e)<=SP_CD_KM)return true;return false}
 /* 集中攻勢的玩家可見紀錄:目標是玩家或盟友控制的省份時,集結時發偵察報告,發動、解散、結果都寫進戰報(只是訊息,不影響電腦的決定) */
 function spSee(c){return!!S.player&&(c===S.player||allied(S.player,c))}
@@ -479,12 +482,12 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,dirs))*13;const ex=pile&&onE[pl.e]||[];const spT=spOn()&&N._sp&&N._sp.e===pl.e&&window.CAPT!=='oldspd';const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*(spT?spDepth(us.concat(ex),capW,pl.e):depthEst(us.concat(ex),capW,pl.e));/* 縱深壓力:超出寬度的預備隊 */
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(spT){const rr=ap/Math.max(1,need);if(!(N._sp.mx>=rr))N._sp.mx=rr}if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
-      if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,need);if(rr>=SP_MIN&&(!spC||rr>spC.r)&&!spCool(N,pl.e))spC={e:pl.e,r:rr}}
+      if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,need);if(rr>=SP_MIN&&(!spC||rr>spC.r)&&!spCool(N,pl.e)&&!(spCost()&&spLoss(rr)>SP_LOSS))spC={e:pl.e,r:rr}}
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&(DEPTH_AI||spT)?2:1.3;/* 集中攻勢:預備隊也一起派(估計已經算了它們的縱深壓力) *//* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
         for(const u of go){u.path=[pl.e];used.add(u)}if(DG)DG.sent++;if(go.length&&N._sp&&N._sp.e===pl.e){if(N._sp.n){(N._spR=N._spR||[]).push({e:pl.e,d:S.day,n:go.length,c0:N._sp.c0});if(spSee(N._sp.c0))log(`${nm(tag)}在${pname(pl.e)}發動集中攻勢(${go.length} 師)。`,'warn','mil')}N._sp=null}}}
-    if(spOn()&&spC&&!N._sp&&stallSince(N,S.prov[spC.e].c)>=SP_STALL){N._sp={e:spC.e,d:S.day,c0:S.prov[spC.e].c};if(window.DIAG)(S.spLog=S.spLog||[]).push([tag,S.day,spC.e,+spC.r.toFixed(2)])}
+    if(spOn()&&spC&&!N._sp&&!(window.CAPT!=='oldspn'&&S.day-(N._spN??-1e9)<SP_NCD)&&stallSince(N,S.prov[spC.e].c)>=SP_STALL){N._sp={e:spC.e,d:S.day,c0:S.prov[spC.e].c};N._spN=S.day;if(window.DIAG)(S.spLog=S.spLog||[]).push([tag,S.day,spC.e,+spC.r.toFixed(2)])}
   }else aiPeacetime(N,mine,idle,false);
 }
 // 後方被突破:從 7 步內待命中的部隊就近調兵收復本土(最多同時 6 省);電腦每天執行,玩家勾選「自動收復本土」時也用這套
