@@ -456,7 +456,7 @@ function todoItems(N){const L=[];
   {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',`閒置造船廠 ${idleD} 座`])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr&&subjBound(N))L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達門檻,但我國是${nm(N.over)}的附屬國,宗主國還在作戰時不會單獨投降`]);else if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
   if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
-  {const id=idleRear(N);UI.idleList=id.map(x=>x[0]);if(id.length){const n=id.reduce((a,x)=>a+x[1],0);L.push(['idle',`${n} 個師閒置在後方,沒有指派前線:${id.slice(0,2).map(x=>pname(x[0])+' '+x[1]+' 師').join('、')}${id.length>2?' 等':''}(點擊查看)`])}}
+  {const id=idleRear(N);UI.idleList=id.map(x=>x[0]);if(id.length){const n=id.reduce((a,x)=>a+x[1],0);L.push(['idle',`${n} 個師閒置在後方(沒有指派前線,或前線在海外、還沒渡海):${id.slice(0,2).map(x=>pname(x[0])+' '+x[1]+' 師').join('、')}${id.length>2?' 等':''}(點擊查看)`])}}
   {const sp=N.spy;if(sp&&sp.ag>0&&spyFree(N)>0)L.push(['dip',`${spyFree(N)} 名特工閒置(外交分頁選一個國家派任務)`])}
   {const nf=(N.armies||[]).filter(A=>A.front&&A._hadF===false&&!A.hold&&armyUnits(N,A).some(u=>!u.sea));if(nf.length)L.push(['army',`${nf.map(A=>A.n).slice(0,2).join('、')}${nf.length>2?' 等':''}的前線已消失,部隊在原地待命(點擊前往陸軍分頁重新指派)`])}
   {const b=(S.blk||[]).filter(x=>S.day-x.d<=20&&atWar(S.player,S.prov[x.E].c));UI.blkList=b.map(x=>x.E);if(b.length)L.unshift(['blk',b.length===1?`${b[0].n} 個師前往${pname(b[0].dst)}的移動在${pname(b[0].E)}受阻、已取消(點擊查看)`:`${b.length} 道移動命令途中受阻、已取消(點擊查看)`])}
@@ -475,7 +475,7 @@ function emptyWon(N){const tag=N.tag,out=[];for(const r of S.btLog||[]){if(!r.wo
     if((S.at[E]||[]).some(u=>!u.sea&&atWar(tag,u.tag)))continue;if(!NB[E].some(q=>q<NL&&(S.at[q]||[]).some(u=>u.tag===tag&&!u.sea)))continue;out.push(E)}return out}
 // 後方閒置:交戰中,不在前線、沒有移動或進攻、所屬集團軍沒有前線或進攻目標(固守與駐守除外)的師團,依省份合計;總數 6 師以上才提醒
 function idleRear(N){if(!N.war.length)return[];const tag=N.tag,by={};let n=0;const Am={};for(const A of N.armies||[])Am[A.id]=A;
-  for(const u of S.units){if(u.tag!==tag||u.sea||u.gar||u.man||u.path.length||u.att!=null)continue;const A=u.army!=null&&Am[u.army];if(A&&(A.front||A.obj!=null||A.hold||A.reserve))continue;/* 預備隊不算閒置 */
+  for(const u of S.units){if(u.tag!==tag||u.sea||u.gar||u.man||u.path.length||u.att!=null)continue;const A=u.army!=null&&Am[u.army];if(A&&(A.front||A.obj!=null||A.hold||A.reserve)&&!overseasFromFront(N,A,u))continue;/* 前線在海外、還沒渡海的師也算閒置 *//* 預備隊不算閒置 */
     if(NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c)))continue;by[u.p]=(by[u.p]||0)+1;n++}
   return n<6?[]:Object.entries(by).map(([p,c])=>[+p,c]).sort((a,b)=>b[1]-a[1])}
 // 後方失地:本國省份被敵軍佔領,而且這塊敵佔區很小(3 省以內)、跟敵方主要佔領區不相連,也就是被包在我方後方
@@ -862,9 +862,9 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   const rs=rest.length?`<p class="small" style="color:#9fc3e0;margin:4px 0">休整中:${rest.join('、')}。休整期間部隊原地恢復組織度;要提前進攻,可以手動選取部隊右鍵下令。</p>`:'';
   let atk='';{const g={};for(const u of armyUnits(N,A))if(u.att!=null&&!u.sea)g[u.att]=(g[u.att]||0)+1;const ks=Object.keys(g);if(ks.length)atk=`<p class="small" style="color:#e0a070;margin:4px 0">進攻中:${ks.map(e=>`${esc(pname(+e))}(${g[e]} 師)`).join('、')}。</p>`}
   /* 全集團軍的師在做什麼:進攻、防守前線、後方待命、恢復中、移動中、站在不能出擊的盟友省份 */
-  if(A.front&&!A.front.border&&N.war.length){const us=armyUnits(N,A).filter(u=>!u.sea);const t=A.front.tgt;let a=0,mv=0,lo=0,al=0,df=0;
-    for(const u of us){if(u.att!=null){a++;continue}if(u.path.length){mv++;continue}const h=S.prov[u.p].c;if(h!==N.tag&&!N.war.some(e=>(!t||e===t)&&atWar(h,e))){al++;continue}if(!(u.org>.55&&u.str>.4)){lo++;continue}df++}
-    const rr=Math.min(df,A._rear||0);df-=rr;const parts=[a?`進攻中 ${a}`:'',df?`防守前線 ${df}`:'',rr?`後方待命 ${rr}(前線補給上限已滿)`:'',lo?`組織度或兵力不足 ${lo}`:'',mv?`移動中 ${mv}`:'',al?`在沒有參戰的盟友省份 ${al}(不能從那裡進攻)`:''].filter(Boolean);
+  if(A.front&&!A.front.border&&N.war.length){const us=armyUnits(N,A).filter(u=>!u.sea);const t=A.front.tgt;let a=0,mv=0,lo=0,al=0,df=0,ov=0;
+    for(const u of us){if(u.att!=null){a++;continue}if(u.path.length){mv++;continue}if(overseasFromFront(N,A,u)){ov++;continue}const h=S.prov[u.p].c;if(h!==N.tag&&!N.war.some(e=>(!t||e===t)&&atWar(h,e))){al++;continue}if(!(u.org>.55&&u.str>.4)){lo++;continue}df++}
+    const rr=Math.min(df,A._rear||0);df-=rr;const parts=[a?`進攻中 ${a}`:'',df?`防守前線 ${df}`:'',rr?`後方待命 ${rr}(前線補給上限已滿)`:'',lo?`組織度或兵力不足 ${lo}`:'',mv?`移動中 ${mv}`:'',al?`在沒有參戰的盟友省份 ${al}(不能從那裡進攻)`:'',ov?`<span style="color:#e8c07a">在海外 ${ov}(前線不在同一塊陸地,集團軍不會自己渡海:選取後用「移動到…」選前線那邊的省份,會自動安排海運)</span>`:''].filter(Boolean);
     atk+=`<p class="small mut" style="margin:4px 0">全集團軍 ${us.length} 師:${parts.join('、')}。${A.obj==null?'<span style="color:#e8c07a">沒有進攻目標:集團軍不會主動推進。旗下的師另外下令、或移動途中遇到敵軍時仍會進攻,打下的城市記在集團軍名下。</span>':'只有和目標方向相鄰、組織度 55% 與兵力 40% 以上的師會參加進攻。'}</p>`}
   const gv=Object.entries(A._give||{}).filter(([e])=>!friendly(N.tag,+e)).map(([e])=>esc(pname(+e)));const gs=gv.length?`<p class="small" style="color:#d08080;margin:4px 0">已放棄:${gv.join('、')}(連續 3 次攻不下,不再自動進攻;重新設定進攻目標會重新嘗試)。</p>`:'';
   const scope=A.obj!=null?`<p class="small mut" style="margin:4px 0">進攻目標是${esc(pname(A.obj))}:集團軍會從前線上離目標最近的省份一路往目標推進,不一定直接打目標本身。</p>`:'';
@@ -1164,7 +1164,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'research':{const w=resWhy(N,k);if(w){toast(w,'warn');break}startRes(N,k);(UI.resJust=UI.resJust||{})[k]=Date.now()}break;
     case'rdel':cancelRes(N,i);break;
     case'trep':{const t=N.train[i];if(t){t.rep=!t.rep;toast(t.rep?`${tplStats(N,t.t).n}改為持續訓練:完成後會自動再排一個。`:'已取消持續訓練。','good')}break}
-    case'train':{const n=Math.max(1,Math.min(50,Math.floor(+((UI.trainN||{})[k])||1)));for(let j=0;j<n;j++)N.train.push({t:k,days:tplStats(N,k).days,paid:false});if(n>1)toast(`已排入 ${n} 個${tplStats(N,k).n}。`,'good');break}
+    case'train':{const n=Math.max(1,Math.min(50,Math.floor(+((UI.trainN||{})[k])||1)));for(let j=0;j<n;j++)N.train.push({t:k,days:tplStats(N,k).days,paid:false});if(UI.trainN)delete UI.trainN[k];/* 排入後數量框回到 1,下次不會沿用上一次的數字 */if(n>1)toast(`已排入 ${n} 個${tplStats(N,k).n}。`,'good');break}
     case'tedit':{const T=tplOf(N,k);UI.ted={id:k,n:T.n,b:{...T.b}};break}
     case'tpreset':{const p=TPL_PRESETS.find(x=>x.id===k);if(!p)break;if(p.tech&&!has(N,p.tech)){toast(`需要科技「${TECH[p.tech].n}」。`,'warn');break}N.tpl=N.tpl||defaultTpls();N.tpl[p.id]={n:p.n,b:{...p.b}};toast(`已加入範本:${p.n}`,'good');break}
     case'tnew':{const used=new Set(Object.values(N.tpl||{}).map(t=>t.n));let j=1;while(used.has('自訂師 '+j))j++;UI.ted={id:null,n:'自訂師 '+j,b:{inf:4,art:1}};break}

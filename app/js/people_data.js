@@ -255,7 +255,7 @@ PEOPLE2.ENG={
     {n:'邱吉爾',tr:'堅持到底',c:N=>p2Focus(N,'e_early')||!!S.fired.eng_churchill&&pdEV('eng_churchill'),msg:'邱吉爾出任英國首相。'}],
   adv:[
     {id:'ENG_eden',role:'pol',n:'艾登',cost:150,fd:{branch:{pol:-.1},focus:{e_czech:-.25,e_guar:-.25}},
-      out:{c:N=>p2Focus(N,'e_appease')&&p2Date(1938,1,2)&&!pdChurchill(),at:()=>p2Date(1938,2,1),notice:1,t:'走綏靖路線,1938/2 起不滿綏靖而辭職(邱吉爾上台後可以再聘)',f:'e_appease',delay:'1938/2'},
+      out:{c:N=>p2Focus(N,'e_appease')&&p2Date(1938,1,2)&&!pdChurchill(),at:()=>p2Date(1938,2,1),notice:1,t:'走綏靖路線,1938/2 起不滿綏靖而辭職',f:'e_appease',delay:'1938/2'},
       back:{c:()=>pdChurchill(),t:'邱吉爾上台'},ai:1},
     {id:'ENG_halifax',role:'pol',n:'哈利法克斯',cost:150,m:{stab:.03},mf:N=>N.war.length?null:{ws:-.03},mft:'主和:和平時期戰爭支持 −3%',
       in:{c:N=>N.leader==='張伯倫'||pdLd('ENG','張伯倫')!=null,t:'張伯倫上台'},

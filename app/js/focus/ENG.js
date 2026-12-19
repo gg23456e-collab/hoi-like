@@ -91,8 +91,9 @@ Object.assign(DECISIONS,{
     ai:(N,t)=>(N.pp||0)>50},
   e_taranto:{n:t=>`塔蘭托空襲:${nm(t)}`,d:'艦載魚雷轟炸機夜襲停在港內的敵方艦隊(約兩艘戰艦的損傷)。',cat:'war',cost:40,once:true,
     noT:'要和在地中海停有戰艦、航艦或巡洋艦的國家交戰中,才會出現對象。目前沒有符合的敵方艦隊。',targets:N=>N.war.filter(t=>medFleetsOf(t).length),
-    fx:t=>[['fn',`對${nm(t)}在地中海的艦隊造成約兩艘戰艦的損傷`,N=>{const fs=medFleetsOf(t);if(!fs.length)return;const g=fs.sort((a,b)=>fleetHP(b)-fleetHP(a))[0];applyNavDmg(g,SHIPS.bb.hp*2,N.tag);
-      if(N.tag===S.player||t===S.player)log(`塔蘭托空襲:${nm(t)}停在${SEA(g.z).name}的艦隊遭到夜襲。`,t===S.player?'bad':'good')}]],
+    fx:t=>[['fn',`對${nm(t)}在地中海的艦隊造成約兩艘戰艦的損傷`,N=>{const fs=medFleetsOf(t);if(!fs.length)return;const g=fs.sort((a,b)=>fleetHP(b)-fleetHP(a))[0];const s0={...g.ships};applyNavDmg(g,SHIPS.bb.hp*2,N.tag);
+      /* 寫出實際戰果:擊沉幾艘(依艦種),其餘是損傷(需要回港修理) */const sunk=SHIP_KEYS.filter(k=>s0[k]>g.ships[k]).map(k=>`${SHIPS[k].n} ${s0[k]-g.ships[k]} 艘`);const left=SHIP_KEYS.reduce((a,k)=>a+g.ships[k],0);
+      if(N.tag===S.player||t===S.player)log(`塔蘭托空襲:${nm(t)}停在${SEA(g.z).name}的艦隊遭到夜襲。${sunk.length?`擊沉 ${sunk.join('、')}`:'沒有艦艇被擊沉'};其餘 ${left} 艘中有艦艇受損(合計約兩艘戰艦的傷害)。`,t===S.player?'bad':'good')}]],
     ai:(N,t)=>(N.pp||0)>50},
   e_levy:{n:'帝國徵兵',d:'向自治領與印度徵召新兵。',cat:'war',cost:40,cd:90,
     fx:[['mp',80],['fn','自治領穩定度 −2%',N=>{for(const t of['CAN','AST','NZL','SAF','RAJ'])if(alive(t))FX.stab(N_(t),-.02)}]],
