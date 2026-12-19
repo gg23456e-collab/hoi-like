@@ -115,4 +115,4 @@ function aiSpy(N){if(!N.major)return;const s=spyOf(N);const want=N.war.length?2:
 const HIST_TAGS=['GER','ENG','FRA','SOV','USA','JAP','ITA','CHI'];
 function histTick(){S.hist=S.hist||[];const v={};for(const t of HIST_TAGS){const N=N_(t);if(!N||!N.alive){v[t]=null;continue}
   v[t]=[N.cMil,S.units.filter(u=>u.tag===t).length,N.vp,N.stock.ftr+N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp]}
-  S.hist.push({d:S.day,v})}
+  S.hist.push({d:S.day,v});/* 結算用:玩家國家第一次記錄時的數據(舊存檔從載入後第一個月起算) */if(S.player&&!S.pl0&&N_(S.player)){const N=N_(S.player);S.pl0={t:S.player,d:S.day,vp:N.vp,mil:N.cMil,div:S.units.filter(u=>u.tag===S.player&&!u.sea).length,pv:N.provs}}}

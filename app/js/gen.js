@@ -121,3 +121,13 @@ if(typeof window!=='undefined')window.genSelHTML=genSelHTML;
 for(const t of TECHS)if(t.xn){const n0=t.n,d0=t.d;delete t.n;delete t.d;
   Object.defineProperty(t,'n',{get(){return typeof S!=='undefined'&&S&&S.exp?t.xn:n0},enumerable:true,configurable:true});
   Object.defineProperty(t,'d',{get(){return typeof S!=='undefined'&&S&&S.exp?t.xd:d0},enumerable:true,configurable:true})}
+
+/* 換裝進度(只是顯示):各種裝備有多少比例已換到最新一代、庫存還有多少最新一代,以及各集團軍的換裝情形 */
+const _gEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+function genProgHTML(N){if(!genOn())return'';const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(!us.length)return'';const rows=[];
+  for(const k of GEN_KEYS){const top=genMax(N,k);if(top<1)continue;let w=0,wt=0;for(const u of us){const e=UT(u).eq[k];if(!e)continue;const x=e*u.str;w+=x;if(genU(u,k)>=top-.05)wt+=x}if(!w)continue;
+    const a=genArr(N,k);rows.push(`<div class="row small"><span class="grow">${EQ[k].n}</span><span>最新一代(${genName(k,top)})佔 <b>${Math.round(wt/w*100)}%</b> · 庫存 ${Math.floor(a[top]||0)}</span></div>`)}
+  if(!rows.length)return'';
+  const ar=(N.armies||[]).map(A=>{const m=us.filter(u=>u.army===A.id);if(!m.length)return'';let s=0,n=0;for(const u of m)for(const k of GEN_KEYS){const top=genMax(N,k),e=UT(u).eq[k];if(!e||top<1)continue;const x=e*u.str;n+=x;if(genU(u,k)>=top-.05)s+=x}
+    return n?`<div class="row small"><span class="grow">${_gEsc(A.n)}(${m.length} 師)</span><span>${Math.round(s/n*100)}% 已換最新</span></div>`:''}).join('');
+  return `<h2>換裝進度</h2><p class="small mut">庫存有較新一代的裝備時,每 5 天所有部隊各換掉約一成舊裝備,庫存不夠時先到先換(沒有指定優先的集團軍)。產線換成新一代、增加產量,換裝才會變快。</p>${rows.join('')}${ar?`<div class="small mut" style="margin-top:6px">各集團軍(按兵力加權,所有代數裝備合計):</div>${ar}`:''}`}
