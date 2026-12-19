@@ -596,7 +596,7 @@ function moveUnits(){
       if(r>1.2){predNote(u.tag,nx,r);for(const x of grp){x.path=[nx];x.rd=null}say(`${An}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
       // 3. 停下回報
       u.path=[];u.rd=null;
-      say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師的戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
+      say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師對敵軍 ${O.nD} 師${O.nNear?`(旁邊還有 ${O.nNear} 師可能增援)`:''},戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打;敵軍減少後可以手動下令,或等集團軍下次調動時重新估計)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
     if(noSupBlock(u,nx)){u.path=[];u.rd=null;if(u.tag===S.player){S._nsL=S._nsL||{};if(!(S._nsL[u.id]>S.day)){S._nsL[u.id]=S.day+10;log(`${pname(u.p)}的部隊斷了補給,不能推進到敵方控制的${pname(nx)}(沒有彈藥、糧食與油料無法進攻)。只能往我方控制的地區移動;目標省份緊鄰我方有補給的省份時可以往那裡突圍。`,'warn','mil')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
@@ -635,7 +635,7 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
   if(friendlyNow&&own===pl&&nowC===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('good',`我軍收復了${pname(p)}(勝利點 ${PV[p]})`,false,p);
   if(friendlyNow)log(own===pl&&nowC===pl?`我軍收復了${pname(p)}!`:`${tag===pl?'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})。`,'good');
   else if(own===nowC)log(`${nm(own)}奪回了${pname(p)}。`,'bad');
-  else{log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔。`,true,p)}}
+  else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?`(${nm(tag)}最多 ${bt.maxA} 師進攻我方 ${bt.maxD} 師,打了 ${S.day-bt.d0+1} 天)`:'(城裡沒有我軍守備,敵軍直接開進城)';log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
