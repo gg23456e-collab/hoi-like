@@ -596,14 +596,14 @@ function moveUnits(){
       const dst=u.path[u.path.length-1];const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
       const alt=dst!==nx&&!hostileAt(u.tag,dst)?findPath(u.tag,u.p,dst,u.type,true,true):null;
       if(alt&&alt.length&&alt[0]!==nx&&cost(u.p,alt)<=cost(u.p,u.path)*1.5+2){u.path=alt;Object.defineProperty(u,'_rdP',{value:alt,writable:true,configurable:true,enumerable:false});continue}
-      // 2. 打通:同一集團軍、在同一省份、正要走進這一省的師一起估計勝算(和自動收復同一套算法),戰力比 1.2 以上就順路進攻
-      const grp=(S.at[u.p]||[]).filter(x=>x.tag===u.tag&&!x.sea&&x.rd===u.rd&&x.att==null&&x.path[0]===nx&&x.org>.55&&x.str>.4);if(!grp.includes(u)&&u.org>.55&&u.str>.4)grp.push(u);
+      // 2. 打通:在同一省份、正要走進這一省的師(不分集團軍)一起估計勝算(和自動收復同一套算法),戰力比 1.2 以上就順路進攻
+      const grp=(S.at[u.p]||[]).filter(x=>x.tag===u.tag&&!x.sea&&(x.rd===u.rd||x.rd!=null&&!(typeof window!=='undefined'&&window.CAPT==='oldgrp'))/* 同一省、同樣被這一省擋住的師,不分集團軍一起估計(原本每個集團軍各自只算自己的 1 個師) */&&x.att==null&&x.path[0]===nx&&x.org>.55&&x.str>.4);if(!grp.includes(u)&&u.org>.55&&u.str>.4)grp.push(u);
       const O=grp.length&&canStrike(u.tag,u.p,nx)?retakeOdds(u.tag,nx,grp):null;const r=O?O.ap/Math.max(.1,O.dp):0;
       const say=(t,k2)=>{if(u.tag!==S.player||!A)return;/* 同一集團軍、同一種原因:擋住的省份沒變就 60 天只報一次,換了省份才再報 */const k=A.id+'|'+(k2||'');S._rdL=S._rdL||{};const L=S._rdL[k];if(!L||typeof L!=='object'||L.p!==nx||S.day-L.d>=60){S._rdL[k]={p:nx,d:S.day};log(t,k2?'':'warn')}};
       if(r>1.2){predNote(u.tag,nx,r);for(const x of grp){x.path=[nx];x.rd=null}say(`${An}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
       // 3. 停下回報
       u.path=[];u.rd=null;
-      say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師的戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
+      say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師對敵軍 ${O.nD} 師${O.nNear?`(旁邊還有 ${O.nNear} 師可能增援)`:''},戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打;敵軍減少後可以手動下令,或等集團軍下次調動時重新估計)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
     if(noSupBlock(u,nx)){u.path=[];u.rd=null;if(u.tag===S.player){S._nsL=S._nsL||{};if(!(S._nsL[u.id]>S.day)){S._nsL[u.id]=S.day+10;log(`${pname(u.p)}的部隊斷了補給,不能推進到敵方控制的${pname(nx)}(沒有彈藥、糧食與油料無法進攻)。只能往我方控制的地區移動;目標省份緊鄰我方有補給的省份時可以往那裡突圍。`,'warn','mil')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
