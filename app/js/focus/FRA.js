@@ -60,7 +60,7 @@ FOCUS2.FRA=()=>[
   {id:'fra_defense',n:'國防與安全',branch:'pol',tier:'m',x:0.5,y:3,req:['fra_daladier'],ai:12,d:'凝聚國內對國防的共識。',fx:[['ws',.1],['spirit','fra_verdun']]},
   {id:'fra_patrie',n:'祖國在危急中',branch:'pol',tier:'l',x:0.5,y:4,req:['fra_defense'],avail:F_WAR_GER,ai:16,d:'號召全國保衛祖國。',fx:[FLH('fra_weary',-.5),['ws',.1]]},
   {id:'fra_resist',n:'帝國的抵抗',branch:'pol',tier:'m',x:2,y:3,avail:{f:()=>!!S.fired.fraFight,t:'停戰事件中選擇「遷往阿爾及爾,繼續作戰」'},ai:20,d:'以北非與殖民地為基地繼續作戰。',
-    fx:[['mp',300],['fn','步兵師 +4(部署在北非)',N=>fraDivAfrica(N,4)],['decision','fra_colconsc','解鎖決議「殖民地徵兵」']]},
+    fx:[['mp',300],['fn','步兵師 +4(部署在阿爾及爾;失守時放在其他還在手上的北非省份,北非全部失守時改在首都)',N=>fraDivAfrica(N,4)],['decision','fra_colconsc','解鎖決議「殖民地徵兵」']]},
   {id:'fra_free',n:'自由法國',branch:'pol',tier:'s',x:2,y:4,req:['fra_resist'],avail:CND.allied('ENG'),ai:21,d:'與盟國並肩作戰,直到解放本土。',
     fx:[['ws',.15],['pp',100],['fn','「殖民地徵兵」冷卻減半(120 → 60 天;正在冷卻的剩餘天數也減半)',N=>{N.fraFastConsc=1;const c=N.decCd&&N.decCd.fra_colconsc;if(c&&c>S.day)N.decCd.fra_colconsc=S.day+Math.ceil((c-S.day)/2)}]]},
   // 工業
@@ -120,7 +120,7 @@ Object.assign(DECISIONS,{
     avail:{f:N=>{const U=N_('USA');if(!U||!U.alive||atWar(N.tag,'USA')||hasSpirit(U,'usa_neutral'))return false;const d=(U.focus&&U.focus.done)||[];return d.includes('u_cash')||d.includes('u_inter')||U.war.length>0},t:'美國開放軍售(美國完成「現購自運」或「介入主義」,或美國已參戰),且沒有中立法'},
     fx:[['stock','ftr',80],['spirit','fra_gold',180]],ai:N=>N.war.length>0&&(N.pp||0)>60},
   fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵:人力 +10 萬,並在北非組建 1 個步兵師(扣一般步兵師的裝備與人力;不夠時未滿編)。',cat:'war',cost:40,cd:120,cdN:N=>N.fraFastConsc?60:120,
-    fx:[['mp',100],['fn','步兵師 +1(部署在北非;扣裝備與人力)',N=>fraDivAfrica(N,1,true)]],ai:N=>N.mp<mpNow(N)*4},
+    fx:[['mp',100],['fn','步兵師 +1(部署在阿爾及爾;失守時放在其他還在手上的北非省份,北非全部失守時改在首都;扣裝備與人力)',N=>fraDivAfrica(N,1,true)]],ai:N=>N.mp<mpNow(N)*4},
 });
 
 // ---------- 事件 ----------

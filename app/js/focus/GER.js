@@ -121,7 +121,7 @@ Object.assign(DECISIONS,{
     vis:CND.alive('CZE'),avail:CND.all(CND.gone('AUS'),CND.alive('CZE')),fx:[['event','munich','觸發「慕尼黑會議」(最早 1938 年 6 月)']],ai:()=>true},
   ger_condor:{n:'派遣禿鷹軍團',d:'派遣志願部隊與空軍參加西班牙內戰。',cat:'war',cost:25,once:true,
     vis:SCW_ON,avail:SCW_ON,fx:[['fn','向國民軍派出 1 個師的志願軍',N=>volunteers(N.tag,'NSP',1)],['rboost','air',.6]],ai:()=>true},
-  ger_waffenss:{n:'組建武裝親衛隊師',d:'以黨的力量組建一個精銳師(攻防 +15%),部署在首都附近。不用訓練時間,但跟一般步兵師一樣從庫存扣裝備與 1 萬人力;不夠時未滿編成軍。',cat:'war',cost:50,cd:180,
+  ger_waffenss:{n:'組建武裝親衛隊師',d:'以黨的力量組建一個精銳師(攻防 +15%),部署在首都(首都失守時改在不和敵軍接壤、價值最高的本國省份)。不用訓練時間,但跟一般步兵師一樣從庫存扣裝備與 1 萬人力;不夠時未滿編成軍。',cat:'war',cost:50,cd:180,
     fx:[['fn','產生 1 個精銳步兵師(攻防 +15%;扣步兵師的裝備與人力)',N=>{const p=deployProv(N);if(p<0)return;const u=decDiv(N,1,p)[0];if(!u)return;u.elite=true;u.nm='武裝親衛隊';if(N.tag===S.player)log(`武裝親衛隊師在${pname(p)}成軍。`,'good')}]],
     ai:N=>N.war.length>0&&(N.pp||0)>120},
   ger_mefo:{n:'梅福券',d:'以秘密票據支付軍火商:接下來 365 天軍工產出 +15%;之後 365 天「梅福券到期」:穩定度 −10%、民生消費 +5%。',cat:'eco',cost:25,once:true,
