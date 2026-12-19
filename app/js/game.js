@@ -799,7 +799,8 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   if(dm.holdFast&&!again&&!d.sea){d.str=Math.max(.05,d.str*.85);d.org=Math.min(d.org,.1);d.att=null;d.path=[];return}
   // 5 天內第二次撤退:斷了補給就殲滅;有補給也不能撤進正在被攻擊的省份(避免在兩個被圍的省份之間來回撤退)
   let atk=null;if(again){atk=new Set();for(const u of S.units)if(u.att!=null&&atWar(d.tag,u.tag))atk.add(u.att)}
-  const opts=again&&!inSupply(d)?[]:NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined&&!(atk&&atk.has(q)));
+  /* 斷補給時被擊退:只能退到有補給的省份(口袋裡的省份不算退路);四周都沒有就被殲滅(先試突圍、海上撤退)。CAPT=oldoos 恢復成只看 5 天內第二次 */const oos=!inSupply(d),oSup=S.exp&&oos&&window.CAPT!=='oldoos'&&S.sup&&S.sup[d.tag];
+  const opts=again&&oos?[]:NB[d.p].filter(q=>friendly(d.tag,q)&&!hostileAt(d.tag,q)&&S.prov[q].c!==undefined&&!(atk&&atk.has(q))&&!(oSup&&!(oSup[q]>0)));
   // 撤往遠離敵軍、有補給的省份;條件相近時選部隊較少的(避免全部擠進同一省被一次包圍);測試版另避開死巷
   if(opts.length){const sup=S.sup&&S.sup[d.tag];const sc=q=>{let h=0;for(const x of NB[q])if(x<NL&&atWar(d.tag,S.prov[x].c))h++;let v=h*3+(sup&&!sup[q]?5:0)+(S.at[q]||[]).length*.1;
       /* 測試版:不撤進死巷(半島、只剩一條路的省份),條件相近時往首都方向撤 */if(S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldret')){let ex=0;for(const x of NB[q])if(x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x))ex++;v+=ex===0?8:ex===1?4:0;const C=N_(d.tag)&&N_(d.tag).capital;if(C!=null&&C>=0)v+=(km(q,C)-km(d.p,C))/1000;
