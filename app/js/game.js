@@ -630,8 +630,10 @@ function moveUnits(){
     const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
-    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
+    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.entr=fortEntr(u.tag,nx);u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
+/* 進駐自己這一方的要塞省份(原擁有者或其盟國):要塞是預先築好的陣地,塹壕直接從 要塞等級×25% 開始(CAPT=oldfe 回到舊版) */
+function fortEntr(tag,p){if(!S.exp||window.CAPT==='oldfe'||p==null||p>=NL)return 0;const f=S.prov[p].fort||0;if(!f)return 0;const o=P[p].tag;return(o===tag||allied(tag,o))?Math.min(1,.25*f):0}
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
   const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;{const W=N_(tag);if(W)(W._gain||(W._gain={}))[old]=S.day}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;q.lost=old;ctbCapture(p,old);
   // 國策「焦土」:本國核心省份失守時,工廠全部被破壞
@@ -812,11 +814,11 @@ function breakout(d){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:不�
     const en=(S.at[q]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).reduce((s,u)=>s+u.str,0);const pr=Math.max(0,.8-.25*en/Math.max(.5,own));
     if(pr>bp){bp=pr;best=[q,r]}}
   if(!best||rh('bo',d.id,S.day)>=bp)return false;
-  const r=best[1];const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d,rf0,'突圍');
+  const r=best[1];const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=fortEntr(d.tag,r);d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d,rf0,'突圍');
   (N_(d.tag).stat.brk=(N_(d.tag).stat.brk||0)+1);if(d.tag===S.player)log(`一個${UT(d).n}從${pname(best[0])}突圍,退到${pname(r)}(兵力折損一半)。`,'warn');return true}
 function advanceInto(E,us){let cap=false;
   for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */
-    S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=0;u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
+    S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=fortEntr(u.tag,E);u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
     const c0=S.prov[E].c;capture(E,u.tag);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E)}}
   return cap}
 function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;const dm=S.exp?mods(N_(d.tag)):{};
@@ -837,7 +839,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
     // 測試版:撤退的代價(丟裝備、掉隊)。只算在撤退的這個師身上,按目前兵力比例扣
     if(S.exp){const enemyAdj=x=>NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));let l=.08;if(opts.every(enemyAdj))l+=.07;if(again)l+=.1;if(dm.retreatEase)l*=.5;d.str=Math.max(.05,d.str*(1-l))}
-    const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=dm.retreatEase?.25:0;p2Retreated(d,rf0,undefined,by);
+    const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=fortEntr(d.tag,q);d.org=dm.retreatEase?.25:0;p2Retreated(d,rf0,undefined,by);
     /* 玩家的師團在沒有補給時被擊退:5 天內再被擊退就沒有退路(會被殲滅),先提醒 */if(d.tag===S.player&&!again&&!inSupply(d)){const W=S.rtwQ=S.rtwQ||{};W[q]=(W[q]||0)+1}}
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d)){}
