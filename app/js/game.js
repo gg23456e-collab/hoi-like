@@ -640,7 +640,7 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
     log(`${nm(tag)}的部隊收復了${pname(p)},交還${own===pl?'我國':nm(own)}${pt.length?`:拿回${pt.join('、')}`:''}。`,'good');return}
   if(friendlyNow&&own===pl&&nowC===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('good',`我軍收復了${pname(p)}(勝利點 ${PV[p]})`,false,p);
   if(friendlyNow)log(own===pl&&nowC===pl?`我軍收復了${pname(p)}!`:`${tag===pl?'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})。`,'good');
-  else if(own===nowC)log(`${nm(own)}奪回了${pname(p)}。`,'bad');
+  else if(own===nowC){/* 奪回我方佔領的城市:和本土城市失守一樣寫出經過 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?`(${nm(tag)}最多 ${bt.maxA} 師進攻我方 ${bt.maxD} 師,打了 ${S.day-bt.d0+1} 天)`:'(城裡沒有我軍守備,敵軍直接開進城)';log(`${nm(own)}奪回了${pname(p)}${how}。`,'bad')}
   else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?`(${nm(tag)}最多 ${bt.maxA} 師進攻我方 ${bt.maxD} 師,打了 ${S.day-bt.d0+1} 天)`:'(城裡沒有我軍守備,敵軍直接開進城)';log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
@@ -780,7 +780,7 @@ function breakout(d){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:不�
     const en=(S.at[q]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).reduce((s,u)=>s+u.str,0);const pr=Math.max(0,.8-.25*en/Math.max(.5,own));
     if(pr>bp){bp=pr;best=[q,r]}}
   if(!best||rh('bo',d.id,S.day)>=bp)return false;
-  const r=best[1];S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d);
+  const r=best[1];const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d,rf0,'突圍');
   (N_(d.tag).stat.brk=(N_(d.tag).stat.brk||0)+1);if(d.tag===S.player)log(`一個${UT(d).n}從${pname(best[0])}突圍,退到${pname(r)}(兵力折損一半)。`,'warn');return true}
 function advanceInto(E,us){let cap=false;
   for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */
@@ -804,7 +804,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
     opts.sort((a,b)=>sc(a)-sc(b));const q=opts[0];
     // 測試版:撤退的代價(丟裝備、掉隊)。只算在撤退的這個師身上,按目前兵力比例扣
     if(S.exp){const enemyAdj=x=>NB[x].some(y=>y<NL&&atWar(d.tag,S.prov[y].c));let l=.08;if(opts.every(enemyAdj))l+=.07;if(again)l+=.1;if(dm.retreatEase)l*=.5;d.str=Math.max(.05,d.str*(1-l))}
-    S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=dm.retreatEase?.25:0;p2Retreated(d);
+    const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=dm.retreatEase?.25:0;p2Retreated(d,rf0);
     /* 玩家的師團在沒有補給時被擊退:5 天內再被擊退就沒有退路(會被殲滅),先提醒 */if(d.tag===S.player&&!again&&!inSupply(d)){const W=S.rtwQ=S.rtwQ||{};W[q]=(W[q]||0)+1}}
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d)){}
