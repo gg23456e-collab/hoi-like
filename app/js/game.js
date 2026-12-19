@@ -49,7 +49,7 @@ function colonial(tag,p){const q=P[p];
 
 // ---------- 新遊戲 ----------
 function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
-  S={v:5,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
+  S={v:5,mapV:typeof MAP_V!=='undefined'?MAP_V:2,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
   const owned={};P.forEach(p=>{(owned[p.tag]=owned[p.tag]||[]).push(p.id)});
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
   for(const[tag,d]of Object.entries(NATION_DEF)){
@@ -354,7 +354,9 @@ function seaThreat(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z==
   if(allied(tag,f.tag))mine+=surfStr(f)*w*medW(f);else if(atWar(tag,f.tag)){const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*(.5+(m.subW||0)))*w*medW(f)}}
   return en>mine?(mine>0?en/mine:Infinity):0}
 // 地中海海域(義大利國策「地中海主場」「魚雷轟炸」);不含黑海、馬爾馬拉海、紅海
-const MED_SEAS=new Set([1341,1352,1491,1451,1434,1336,1416,1430,1399,1528,1333,1400,1421,1429,1450,1355]);
+/* 地中海各海域(用名稱找編號:地圖加省份時海域編號會整體位移) */
+const MED_SEA_NAMES=['第勒尼安海(北)','利古里亞海','亞得里亞海','愛奧尼亞海','西地中海(南)','阿爾沃蘭海','西地中海(北)','東地中海(東)','愛琴海(北)','愛琴海(南)','東地中海(西)','利比亞海(北)','第勒尼安海(西)','第勒尼安海(南)','利比亞海(東)','利比亞海(西)'];
+let _MEDS=null;const MED_SEAS={has(z){if(!_MEDS){_MEDS=new Set();for(const s of Z)if(MED_SEA_NAMES.includes(s.name))_MEDS.add(s.id);if(_MEDS.size!==MED_SEA_NAMES.length&&typeof console!=='undefined')console.warn('地中海海域名稱找不到',_MEDS.size)}return _MEDS.has(z)}};
 // 停在地中海、有主力艦或巡洋艦的艦隊(蛙人突襲、塔蘭托空襲)
 const medFleetsOf=t=>S.fleets.filter(f=>f.tag===t&&MED_SEAS.has(f.z)&&(f.ships.bb||f.ships.cv||f.ships.ca||f.ships.cl));
 function medW(f){return S.exp&&MED_SEAS.has(f.z)?1+(mods(N_(f.tag)||{done:[]}).medNav||0):1}
