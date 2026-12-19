@@ -250,8 +250,8 @@ function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;c
     const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];const fp=N.war.length&&hostileAdj(tag,p);/* 前線省份(進攻集結):只往旁邊 2 格內、有空位的前線省份疏散,不往後方拉 */for(let i=0;i<NL;i++){if(!(d[i]>0))continue;if(fp){if(d[i]<=2&&hostileAdj(tag,i))cand.push(i)}else if(d[i]<=5&&(!hostileAdj(tag,i)||N.war.length===0))cand.push(i)}
     for(const u of here){if(k<=0||moved>=25)break;let best=-1,bs=-1e9;for(const q of cand){if(room(q)<1)continue;const sc=-d[q]-(N.war.length&&front(q)?3:0)+Math.min(3,room(q))*.2;if(sc>bs){bs=sc;best=q}}
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;inc[best]=(inc[best]||0)+1;k--;moved++}}}}
-// 每天:電腦國家戰力比低於 0.35 的進攻停止(檢查在 aiArmy 每 4 天一次的規劃之外,每天做)
-function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nostop')return;for(const b of S.battles||[]){if(b.r>=.35)continue;const N=N_(b.at);if(!N||!N.ai)continue;
+// 每天:電腦國家受挫的進攻停止(戰力比低於 0.35,或打滿 20 天仍低於 0.7;見 battleStalled。檢查在 aiArmy 每 4 天一次的規劃之外,每天做)
+function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nostop')return;for(const b of S.battles||[]){if(!battleStalled(b))continue;const N=N_(b.at);if(!N||!N.ai)continue;
   let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&(inSupply(u)||b.r<.15)){/* 斷補給的部隊仍可突圍,但幾乎沒有勝算(0.15 以下)時也停 */u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
 // ---------- 利益原則(所有國家同一規則) ----------
 // 主戰場:自己的本土、盟友的本土、交戰國的本土(含被敵軍佔領的任何國家本土)。殖民地之間的戰線是次要前線。
@@ -327,7 +327,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!(u._rf>S.day&&(u.p===u._rfP||u.path[u.path.length-1]===u._rfP)&&S.prov[u._rfP].c===tag));/* 就近增援中的師(見 aiReinforce)暫不調動 */if(!mine.length)return;
   const idle=u=>!u.path.length&&u.att==null&&!u.sea&&!(u._stg>S.day&&!hostileAdj(u.tag,u.p));/* 集結中準備登陸的師不調去前線 */
   if(N.war.length){
-    // 攻勢受挫:戰力比低於 0.35 的進攻停止,20 天內不再進攻該省(與玩家集團軍同一規則;斷補給的部隊在突圍,不受限)
+    // 攻勢受挫:戰力比低於 0.35(或打滿 20 天仍低於 0.7)的進攻停止,20 天內不再進攻該省(與玩家集團軍同一規則;斷補給的部隊在突圍,不受限)
     const stopOn=S.exp&&window.CAPT!=='noastop'&&window.CAPT!=='nostop';N._stop=N._stop||{};const stopped=e=>stopOn&&N._stop[e]!=null&&S.day-N._stop[e]<20;
     const front=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>(atWar(tag,S.prov[q].c)&&canStrike(tag,i,q))||(pt&&S.prov[q].c===pt)))front.push(i)}
     if(!front.length){aiPeacetime(N,mine,idle,true);return}

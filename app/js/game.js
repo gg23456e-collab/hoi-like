@@ -725,6 +725,10 @@ function btRestore(){BT.clear();for(const t of S._bt||[]){BT.set(t.E,{...t,a:new
 // 夾擊寬度(所有國家相同):攻方每多一個進攻方向,戰場寬度 +35%,最多 1.75 倍(舊規則 +50%、最多 2 倍,CAPT='oldwidth' 可切回)
 function flankMult(tag,dirs,E){const old=typeof window!=='undefined'&&window.CAPT==='oldwidth';const N=N_(tag);const f=Math.min(old?2:1.75,1+(old?.5:.35)*(dirs-1)*Math.max(0,1+((N&&mods(N).flank)||0)));
   /* 要塞是整圈的工事:多方向夾擊多出來的寬度,每級要塞少 25%(單方向進攻不受影響) */const fl=E!=null&&E>=0&&E<NL&&S.prov[E]?S.prov[E].fort||0:0;if(!fl||(typeof window!=='undefined'&&window.CAPT==='oldfw'))return f;return 1+(f-1)*Math.max(0,1-.25*fl)}
+// 攻勢受挫(所有國家、玩家集團軍相同):戰力比低於 0.35 立即停止;或同一場進攻打滿 20 天、戰力比仍低於 0.7 也停止。CAPT=oldstop 只用 0.35
+const STOP_R=.35,STOP_LONG_D=20,STOP_LONG_R=.7;
+function battleAge(b){const t=BT.get(b.E);return t&&t.at===b.at?S.day-t.d0:0}
+function battleStalled(b){if(b.r<STOP_R)return true;return !(typeof window!=='undefined'&&window.CAPT==='oldstop')&&b.r<STOP_LONG_R&&battleAge(b)>=STOP_LONG_D}
 function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t);btStart(b)}
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
   t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.maxDw=Math.max(t.maxDw||0,D.length);if(S.player){const np=(S.at[b.E]||[]).filter(u=>!u.sea&&u.tag===S.player).length;t.maxDp=Math.max(t.maxDp||0,np)}t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall;t.nA1=b.nAall}

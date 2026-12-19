@@ -858,7 +858,7 @@ function armyWhyTxt(B){const L=[`等待進攻:最有把握的是${esc(pname(B.e)
   if(fix.length)L.push('可以:'+fix.join(';')+'。');return L.join('')}
 function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyOverseas(N,A)?OVERSEAS_TXT:`有 ${off} 個師不在目標所在的陸地上,集團軍不會自動把它們運過海。請選取它們,右鍵點我方已佔領的灘頭省份運過去。`;
   // 休整狀態:攻勢受挫後 20 天內不再進攻的省份
-  const rest=Object.entries(A._stop||{}).filter(([e,d])=>S.day-d<20).map(([e,d])=>`${esc(pname(+e))}(上次戰力比 ${A._stopR&&A._stopR[e]!=null?A._stopR[e].toFixed(2):'低於 0.35'},再 ${20-(S.day-d)} 天才會再進攻)`);
+  const rest=Object.entries(A._stop||{}).filter(([e,d])=>S.day-d<20).map(([e,d])=>`${esc(pname(+e))}(上次戰力比 ${A._stopR&&A._stopR[e]!=null?A._stopR[e].toFixed(2):'過低'},再 ${20-(S.day-d)} 天才會再進攻)`);
   const rs=rest.length?`<p class="small" style="color:#9fc3e0;margin:4px 0">休整中:${rest.join('、')}。休整期間部隊原地恢復組織度;要提前進攻,可以手動選取部隊右鍵下令。</p>`:'';
   let atk='';{const g={};for(const u of armyUnits(N,A))if(u.att!=null&&!u.sea)g[u.att]=(g[u.att]||0)+1;const ks=Object.keys(g);if(ks.length)atk=`<p class="small" style="color:#e0a070;margin:4px 0">進攻中:${ks.map(e=>`${esc(pname(+e))}(${g[e]} 師)`).join('、')}。</p>`}
   /* 全集團軍的師在做什麼:進攻、防守前線、後方待命、恢復中、移動中、站在不能出擊的盟友省份 */

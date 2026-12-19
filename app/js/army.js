@@ -83,10 +83,10 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     const isObj=A.obj===e;if(isObj){A.obj=null;A._objK=null}
     if(tag===S.player)log(`${A.n}已經連續 ${A._fail[e]} 次攻不下${pname(e)}(最後戰力比 ${r.toFixed(2)}),${isObj?'已取消這個進攻目標,部隊轉為防守':'之後不再自動進攻這一省,改找其他方向'}。要再打的話,請重新設定進攻目標。`,'warn')};
   for(const k in A._fail)if(friendly(tag,+k)||!atWar(tag,S.prov[+k].c)){delete A._fail[k];delete A._give[k]}/* 攻下或不再交戰:重新計算 */
-  // 攻勢受挫:集團軍自己發動(非手動)的進攻,戰力比低於 0.35 就停止,免得把組織度耗光才退下來;20 天內不再打同一省
-  {const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;const hit=new Set();
-    for(const u of us)if(u.att!=null&&!u.man&&br[u.att]!=null&&br[u.att]<.35){hit.add(u.att);u.att=null;u.path=[]}
-    A._stop=A._stop||{};A._stopR=A._stopR||{};for(const e of hit){A._stop[e]=S.day;A._stopR[e]=+br[e].toFixed(2);failed(e,br[e]);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}在${pname(e)}的進攻受挫(戰力比 ${br[e].toFixed(2)}),已停止進攻、原地休整;20 天內不再進攻這個省份。`,'warn')}}
+  // 攻勢受挫:集團軍自己發動(非手動)的進攻,戰力比低於 0.35、或打滿 20 天仍低於 0.7 就停止(見 battleStalled),免得把組織度耗光才退下來;20 天內不再打同一省
+  {const br={},bs={};for(const b of S.battles||[])if(b.at===tag){br[b.E]=b.r;bs[b.E]=battleStalled(b)}const hit=new Set();
+    for(const u of us)if(u.att!=null&&!u.man&&bs[u.att]){hit.add(u.att);u.att=null;u.path=[]}
+    A._stop=A._stop||{};A._stopR=A._stopR||{};for(const e of hit){A._stop[e]=S.day;A._stopR[e]=+br[e].toFixed(2);failed(e,br[e]);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}在${pname(e)}的進攻受挫(戰力比 ${br[e].toFixed(2)}${br[e]>=STOP_R?`,已打了 ${STOP_LONG_D} 天以上仍低於 ${STOP_LONG_R}`:''}),已停止進攻、原地休整;20 天內不再進攻這個省份。`,'warn')}}
   // 進攻結束卻沒有攻下(部隊組織度耗盡退出、被擊退):20 天內不再打同一省,免得休整完又用同樣的兵力重打
   {A._atk=A._atk||{};const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;
     for(const k of Object.keys(A._atk)){const e=+k;if(br[e]!=null)A._atk[k].r=br[e];if(friendly(tag,e)||!atWar(tag,S.prov[e].c)){delete A._atk[k];continue}
