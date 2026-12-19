@@ -820,6 +820,12 @@ function armyOffshore(N,A){if(A.obj==null)return 0;const L=landComp();return arm
 function armyOverseas(N,A){const us=armyUnits(N,A).filter(u=>!u.sea);return us.length>0&&armyOffshore(N,A)===us.length}
 const OVERSEAS_TXT='目標在海外:集團軍只會走陸路,不會自動渡海。請先派艦隊取得登陸海域的制海權,再選取部隊右鍵點目標所在陸地的沿海省份登陸;上岸的部隊會由集團軍接手繼續進攻。';
 // 等待進攻的原因:差多少、我方卡在哪裡、敵方最大的優勢、可以怎麼做
+/* 卡片建議裡直接點名編制:要塞→工兵連、守軍工事→砲兵營、寬度已滿→換攻擊力高的營(只給目前規則下真的有效的建議) */
+function armyTplTip(N,A,B){if(!N||!A||!B)return '';const us=armyUnits(N,A).filter(u=>!u.sea);if(!us.length)return '';const c={};for(const u of us)c[u.tp]=(c[u.tp]||0)+1;const tp=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];const T=N.tpl&&N.tpl[tp];if(!T)return '';const tn=esc(T.n),st=UT(us.find(u=>u.tp===tp));const L=[];
+  if(B.fort&&typeof engFortOn==='function'&&engFortOn()){const ne=us.filter(u=>UT(u).eng).length;if(ne<us.length*.5)L.push(`在編制「${tn}」加工兵連:進攻有要塞的省份時,要塞對有工兵的師效果減半(目前 ${us.length} 個師裡 ${ne} 個有工兵)`)}
+  if(B.entr>.2&&typeof bombOn==='function'&&bombOn()){let a=0;for(const u of us)a+=UT(u).art||0;a/=us.length;if(a<2)L.push(`在編制「${tn}」多加砲兵營:每師平均每個砲兵營每天削掉守軍工事 2%(最多 6%,目前平均每師 ${a.toFixed(1)} 個)`)}
+  if(B.wide&&st)L.push(`寬度已滿:把編制「${tn}」的部分步兵營換成砲兵營或戰車營,同樣寬度攻擊力更高`);
+  return L.length?'編制:'+L.join(';')+'。':''}
 function armyWhyTxt(B){const L=[`等待進攻:最有把握的是${esc(pname(B.e))},戰力比 ${B.r.toFixed(2)}(需要 ${(B.thr||1).toFixed(1)} 以上,${B.r>=(B.thr||1)*.83?'只差一點':B.r>=.5?'還差不少':'差很多'})。`];
   const mine=[`相鄰可用 ${B.n} 師`];if(B.lo)mine.push(`相鄰但組織度或兵力不足 ${B.lo} 師`);if(B.road)mine.push(`還在路上 ${B.road} 師`);if(B.kept)mine.push(`留守 ${B.kept} 師`);if(B.wide)mine.push(`超出戰場寬度 ${B.wide} 師(上不了場)`);
   L.push('我方:'+mine.join('、')+(B.dirs>1?`;從 ${B.dirs} 個方向進攻`:';只從 1 個方向進攻')+'。');
@@ -841,7 +847,7 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   const scope=A.obj!=null?`<p class="small mut" style="margin:4px 0">進攻目標是${esc(pname(A.obj))}:集團軍會從前線上離目標最近的省份一路往目標推進,不一定直接打目標本身。</p>`:'';
   // 等待中:有進攻目標但這幾天沒有出手(勝算不足或部隊還沒到前線)
   const W=A._why&&S.day-A._why.d<5?A._why:null;let ws='';
-  if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">${armyWhyTxt(W.best)}${A._w0!=null&&S.day-A._w0>=30?`<br>從 ${dstr(A._w0)}起已經等待 ${S.day-A._w0} 天(和日誌「幾天沒有發動進攻」是同一個計數;換目標或前線時重新計算)。`:''}</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。</p>`;
+  if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">${armyWhyTxt(W.best)+((t=>t?'<br>'+t:'')(armyTplTip(N,A,W.best)))}${A._w0!=null&&S.day-A._w0>=30?`<br>從 ${dstr(A._w0)}起已經等待 ${S.day-A._w0} 天(和日誌「幾天沒有發動進攻」是同一個計數;換目標或前線時重新計算)。`:''}</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。</p>`;
   {const mu=armyUnits(N,A).filter(u=>u.man&&(u.path.length||u.att!=null));if(mu.length){const g={};for(const u of mu){const d=u.att!=null?u.att:u.path[u.path.length-1];g[d]=(g[d]||0)+1}
     ws+=`<p class="small" style="color:#9fc3e0;margin:4px 0">手動移動中:${Object.entries(g).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([d,n])=>`${n} 個師前往${esc(pname(+d))}`).join('、')}${Object.keys(g).length>3?'等':''}。抵達前集團軍不會指揮它們;要交還,選取後按「交還集團軍」。</p>`}}
   {const mi=armyUnits(N,A).filter(u=>u.man&&!u.path.length&&u.att==null);if(mi.length){const w=[...new Set(mi.map(u=>pname(u.p)))].slice(0,3).join('、');
