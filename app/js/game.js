@@ -976,7 +976,8 @@ function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const
   if(!va&&!ve)continue;
   // 玩家自己沒參戰時寫成「盟軍」並列出實際交戰國,避免誤認為自己的損失
   const own=nb.tags.includes(pl);const who=f=>nb.tags.filter(f).map(nm).join('、');const side=own?'我方':who(fr);
-  log(`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天):${who(fr)} 對 ${who(t=>!fr(t))||'敵方'}${own?'':'(我國艦隊未參戰)'}。損失交換${ve>va*1.3?side+'佔優':va>ve*1.3?side+'吃虧':'互有損傷'}。${side}損失 ${txt(a)};敵方損失 ${txt(e)}。${(()=>{const c=seaControl(pl,+z),left=own&&!S.fleets.some(f=>f.tag===pl&&f.z===+z);return `戰後這片海域:${c.mine>c.en*1.2?'我方與盟軍控制':c.en>c.mine*1.2?'敵方控制':c.mine||c.en?'雙方相持':'沒有艦隊'}${left?'(我國艦隊已撤離)':''}。`})()}`,own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):'')}}
+  const msg=`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天):${who(fr)} 對 ${who(t=>!fr(t))||'敵方'}${own?'':'(我國艦隊未參戰)'}。損失交換${ve>va*1.3?side+'佔優':va>ve*1.3?side+'吃虧':'互有損傷'}。${side}損失 ${txt(a)};敵方損失 ${txt(e)}。${(()=>{const c=seaControl(pl,+z),left=own&&!S.fleets.some(f=>f.tag===pl&&f.z===+z);return `戰後這片海域:${c.mine>c.en*1.2?'我方與盟軍控制':c.en>c.mine*1.2?'敵方控制':c.mine||c.en?'雙方相持':'沒有艦隊'}${left?'(我國艦隊已撤離)':''}。`})()}`;log(msg,own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):'');
+  /* 海戰紀錄(總覽「戰報與紀錄」):保留最近 30 場,一般紀錄被擠掉後還查得到 */const NL2=S.navLog=S.navLog||[];NL2.push({d:S.day,msg,fr:nb.tags.filter(fr),en:nb.tags.filter(t=>!fr(t)),k:own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):''});if(NL2.length>30)NL2.shift()}}
 /* 全軍覆沒的艦隊損失了哪些船;剛下水、正在前往主力艦隊途中的新艦另外註明 */
 function wipeTxt(fs){const c={};let nw=0;for(const f of fs){for(const[k,n]of Object.entries(f._lost||{}))c[k]=(c[k]||0)+n;if(f.join)nw++}const t=SHIP_KEYS.filter(k=>c[k]).map(k=>`${SHIPS[k].n} ${c[k]} 艘`).join('、');
   return t?`(損失 ${t}${nw?(fs.length>1?`;其中 ${nw} 支是剛下水、正前往主力艦隊的新艦`:',剛下水、正前往主力艦隊途中'):''})`:''}

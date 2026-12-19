@@ -249,7 +249,7 @@ function bindMap(){let st=null;
     const tip=attackTip();const us=UI.units.filter(u=>u.tag===S.player&&!u.sea);if(!UI.started||UI.fleet||UI.planArmy!=null){tip.hidden=true;return}
     const r=regionAt(e.offsetX,e.offsetY);
     /* 滑鼠移到省份或海域上:顯示名稱、控制國(和勝利點) */const nameTip=()=>{if(r<0){tip.hidden=true;return}UI._pvR=null;
-      if(r>=NL){const z=SEA(r);if(!z){tip.hidden=true;return}tip.innerHTML=`<b>${esc(z.name)}</b>`}else{const q=S.prov[r];tip.innerHTML=`<b>${esc(pname(r))}</b> <span class="mut">${q.c?esc(nm(q.c)):''}${PV[r]?` · 勝利點 ${PV[r]}`:''}${q.o&&q.o!==q.c?` · 原屬${esc(nm(q.o))}`:''}</span>`}tip.style.borderColor='#555';place()};
+      if(r>=NL){const z=SEA(r);if(!z){tip.hidden=true;return}tip.innerHTML=`<b>${esc(z.name)}</b>${seaFleetTip(r)}`}else{const q=S.prov[r];tip.innerHTML=`<b>${esc(pname(r))}</b> <span class="mut">${q.c?esc(nm(q.c)):''}${PV[r]?` · 勝利點 ${PV[r]}`:''}${q.o&&q.o!==q.c?` · 原屬${esc(nm(q.o))}`:''}</span>`}tip.style.borderColor='#555';place()};
     const place=()=>{const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+e.offsetX+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+e.offsetY+16,innerHeight-140)+'px';tip.hidden=false};
     // 盟軍師團的國籍:滑鼠移到有盟軍(非本國)部隊的省份上,列出各國師數
     if(r>=0&&r<NL&&(!us.length||!atWar(S.player,S.prov[r].c))){const cnt={};for(const u of S.at[r]||[])if(u.tag!==S.player&&allied(S.player,u.tag))cnt[u.tag]=(cnt[u.tag]||0)+1;
@@ -474,6 +474,13 @@ function unitOrder(u){if(u.sea)return (u.sea.para?'空降':u.sea.inv?'登陸':'�
 function emptyWon(N){const tag=N.tag,out=[];for(const r of S.btLog||[]){if(!r.won||r.why!=='守方撤退'||S.day-r.d1>15||!(r.at===tag||allied(tag,r.at)))continue;const E=r.E;if(out.includes(E)||!atWar(tag,S.prov[E].c))continue;
     if((S.at[E]||[]).some(u=>!u.sea&&atWar(tag,u.tag)))continue;if(!NB[E].some(q=>q<NL&&(S.at[q]||[]).some(u=>u.tag===tag&&!u.sea)))continue;out.push(E)}return out}
 // 後方閒置:交戰中,不在前線、沒有移動或進攻、所屬集團軍沒有前線或進攻目標(固守與駐守除外)的師團,依省份合計;總數 6 師以上才提醒
+/* 海域滑鼠提示:這片海域有哪些國家的艦隊。他國艘數是概數(10 艘以上取到 5),敵方艦隊和我方主力比較強弱(估計) */
+function seaFleetTip(z){const by={};for(const f of S.fleets){if(f.z!==z)continue;const o=by[f.tag]=by[f.tag]||{n:0,cap:0,ss:0,st:0};for(const k of SHIP_KEYS)o.n+=f.ships[k];o.cap+=f.ships.bb+f.ships.cv;o.ss+=f.ships.ss;o.st+=navStr(f)}
+  const ks=Object.keys(by).filter(t=>by[t].n>0);if(!ks.length)return '';const pl=S.player;const mn=pl&&N_(pl)?mainFleet(N_(pl)):null;const ms=mn?navStr(mn):0;
+  const approx=n=>n<10?`${n}`:`約 ${Math.round(n/5)*5}`;
+  return ks.sort((a,b)=>(b===pl)-(a===pl)||by[b].st-by[a].st).map(t=>{const o=by[t],me=t===pl,en=pl&&atWar(pl,t);
+    let cmp='';if(en&&ms>0){const r=o.st/ms;cmp=r>1.5?'<span style="color:#e8a07a">比我方主力艦隊強</span>':r>.67?'<span style="color:#e8c07a">和我方主力艦隊相當</span>':'<span style="color:#a7d38c">比我方主力艦隊弱</span>'}
+    return `<div class="small">${flagHTML(t,'s')} ${esc(nm(t))}${en?'(敵方)':''}:${me?o.n:approx(o.n)} 艘${o.cap?`,主力艦 ${me?o.cap:approx(o.cap)}`:''}${o.ss&&o.ss<o.n?`,其中潛艇 ${me?o.ss:approx(o.ss)}`:o.ss===o.n?'(潛艇)':''}${cmp?` · ${cmp}(估計)`:''}</div>`}).join('')}
 function idleRear(N){if(!N.war.length)return[];const tag=N.tag,by={};let n=0;const Am={};for(const A of N.armies||[])Am[A.id]=A;
   for(const u of S.units){if(u.tag!==tag||u.sea||u.gar||u.man||u.path.length||u.att!=null)continue;const A=u.army!=null&&Am[u.army];if(A&&(A.front||A.obj!=null||A.hold||A.reserve)&&!overseasFromFront(N,A,u))continue;/* 前線在海外、還沒渡海的師也算閒置 *//* 預備隊不算閒置 */
     if(NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c)))continue;by[u.p]=(by[u.p]||0)+1;n++}
@@ -905,6 +912,7 @@ const TPL_PRESETS=[
 ];
 function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.player);
   let h=`<h2>海軍</h2>${N.cDock>0?(()=>{const used=N.ships.reduce((a,x)=>a+Math.min(10,x.d||5),0),idle=Math.max(0,N.cDock-used);return `<div class="row"><span class="grow small mut">造船廠 ${N.cDock} 座,建造中 ${N.ships.length} 艘${idle?`,<span style="color:#e8c07a">閒置 ${idle} 座</span>`:''}</span><button class="sm" data-act="gotoyard">造船廠排程</button></div>`})():''}<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
+  {const L=(S.navLog||[]).filter(r=>r.fr.includes(N.tag)||r.fr.some(t=>allied(N.tag,t))).slice(-30).reverse();if(L.length)h+=`<details class="small"${UI.nvOpen?' open':''}><summary data-act="nvopen">海戰紀錄(${L.length})</summary>${L.map(r=>`<div class="row"><span title="我方 對 敵方" style="white-space:nowrap">${r.fr.map(x=>flagHTML(x,'s')).join('')} <span class="mut">對</span> ${r.en.map(x=>flagHTML(x,'s')).join('')}</span><span class="grow"${r.k==='good'?' style="color:#a7d38c"':r.k==='bad'?' style="color:#e8a07a"':''}>${(d=>`${d.y}/${d.m}/${d.d}`)(dateOf(r.d))} ${esc(r.msg)}</span></div>`).join('')}</details>`}
   {const Ls=[...launchZones(N)];if(Ls.length){const cur=N.rally!=null&&Ls.includes(N.rally)?N.rally:null;const LZ=launchZone(N);
     h+=`<div class="row"><span class="grow"><b>新艦下水海域</b><div class="small mut">新造的船在這裡下水、加入艦隊。預定海域的敵方艦隊比我方強時,會自動改到最近的安全本國海域。${LZ.z!=null?`目前:${esc(SEA(LZ.z).name)}${LZ.moved!=null?`(${esc(SEA(LZ.moved).name)}危險,已改道)`:LZ.danger?'(危險,附近沒有安全海域)':''}`:''}</div></span>
     <select data-rally="1" style="background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><option value=""${cur==null?' selected':''}>母港${N.homeZone!=null?'('+esc(SEA(N.homeZone).name)+')':''}</option>${Ls.map(z=>{const c=seaControl(N.tag,z);return `<option value="${z}"${cur===z?' selected':''}>${esc(SEA(z).name)}${c.en>c.mine?'(危險)':''}</option>`}).join('')}</select></div>`+`<div class="row"><label class="grow small"><input type="checkbox" data-joinmain="1"${N.joinMain?' checked':''}> 新造的水面艦下水後,自動開往主力艦隊(戰力最大的那支)合併。航線上有較強的敵方艦隊時會先留在下水海域。潛艇不受影響。</label></div>`}}
@@ -1249,6 +1257,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'sellist':UI.selList=!UI.selList;renderSel();break;
     case'seldrop':UI.units.splice(i,1);UI.dirty=true;renderSel();break;
     case'btopen':e.preventDefault();UI.btOpen=!UI.btOpen;renderPane(true);break;
+    case'nvopen':e.preventDefault();UI.nvOpen=!UI.nvOpen;renderPane(true);break;
     case'stop':for(const u of UI.units){u.path=[];u.att=null}UI.dirty=true;break;
     case'moveto':movePicker();return;
     case'reinf':if(UI.prov>=0)reinfGo(UI.prov);return;
@@ -1552,7 +1561,7 @@ function renderStart(){const el=$('start');if(UI.started){if(el)el.remove()/* �
 // 隨機種子:有輸入就用它(數字,或任意文字換算成數字);沒有就隨機產生。之後的隨機數都由這個種子決定(讀檔後不再保證相同)
 function seedRandom(x){let a=x>>>0;Math.random=function(){a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function seedOf(v){v=String(v||'').trim();if(!v)return (Math.floor(Math.random()*1e9)+1)>>>0;if(/^\d+$/.test(v))return (+v)>>>0;let h=2166136261;for(const c of v){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
-function startGame(t){const sd=seedOf(UI.seedIn);seedRandom(sd);newGame(t,{exp:!!UI.exp});S.gseed=sd;UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
+function startGame(t){const sd=seedOf(UI.seedIn);seedRandom(sd);newGame(t,{exp:!!UI.exp});S.gseed=sd;if(S.player&&N_(S.player))N_(S.player).joinMain=true;UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
   setTimeout(()=>showEvent(null,`${nm(t)},1936 年`,`你是${N_(t).leader}領導下的${nm(t)}。遊戲目前暫停:先看看右側的生產、研究與外交分頁,準備好後按空白鍵或右上角的速度按鈕開始。歷史上的重大事件會依時間發生,輪到你決定時會跳出選項。第一次玩的話,建議先看新手教學。`,[['新手教學',()=>setTimeout(()=>showTut(0),50)],['直接開始',()=>{}]]),200);histTick()}
 function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
 
@@ -1657,11 +1666,11 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   const ent=LL.find(f=>!focusOpt(f).route),entDone=!!ent&&F.done.includes(ent[0]);
   if(!LL.length)UI.ftab=null;else if(UI.ftab==null||UI.ftabTag!==S.player||!UI.evOpen){/* 每次重新打開國策樹(不是切換分頁):停在有國策可以選的那一頁;進行中的國策在哪一頁就停哪一頁 */
     const av=X=>X.some(f=>focusAvail(N,f));UI.ftab=F.cur?(LL.some(f=>f[0]===F.cur)?'late':'early'):(entDone&&av(LL))||!av(LE)&&(entDone||av(LL))?'late':av(LE)?'early':entDone?'late':'early';UI.ftabTag=S.player}
-  const isL=UI.ftab==='late',Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
+  const isL=UI.ftab==='late';if(isL)delete F.newL;const Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
   const x0=Math.floor(Math.min(...Lv.map(f=>f[3]))),y0=Math.min(...Lv.map(f=>f[4]));
   let tabs='';if(LL.length){const heads=[...new Set(LL.map(f=>focusOpt(f).route).filter(r=>r&&r!=='共通'))].map(r=>LL.find(f=>focusOpt(f).route===r));
     const open=heads.filter(f=>{const o=focusOpt(f);/* 只看路線本身的條件,不看第一項自己的額外條件 */return o.rcond?o.rcond.f(N_(S.player)):(F.done.includes(f[0])||!o.cond||o.cond())}).length;
-    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${entDone?`(${open}/${heads.length} 條路線已開放${LL.some(f=>focusOpt(f).route==='共通')?',共通國策隨時可選':''}${(n=>n?`,目前可推行 ${n} 項`:',目前沒有可推行的國策(要等前置國策完成或條件達成)')(LL.filter(f=>focusAvail(N_(S.player),f)).length)})`:`(先完成入口國策「${ent?ent[1]:''}」)`}</button></div>`}
+    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${F.newL&&!isL?'<b style="color:#e8c060">●有新國策</b>':''}${entDone?`(${open}/${heads.length} 條路線已開放${LL.some(f=>focusOpt(f).route==='共通')?',共通國策隨時可選':''}${(n=>n?`,目前可推行 ${n} 項`:',目前沒有可推行的國策(要等前置國策完成或條件達成)')(LL.filter(f=>focusAvail(N_(S.player),f)).length)})`:`(先完成入口國策「${ent?ent[1]:''}」)`}</button></div>`}
   const sc=Lv.some(f=>f[3]%1)?2:1,cols=(Math.max(...Lv.map(f=>f[3]))-x0+1)*sc,rows=Math.max(...Lv.map(f=>f[4]))-y0+1;
   let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead(tzk)}<button data-close="1">關閉</button></div>${tabs}<div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天(中後期國策 50、100、150 天) · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;

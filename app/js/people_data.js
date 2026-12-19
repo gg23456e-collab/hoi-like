@@ -268,7 +268,7 @@ PEOPLE2.ENG={
       out:{c:()=>pdDead('FRA')||pdArm()||(()=>{const F=N_('FRA');if(!F||!F.war.length)return false;const si=surrenderInfo(F);return si.total>=si.thr/2})(),
         at:()=>pdDead('FRA')||pdArm(),notice:1,t:'法國投降時撤換(預告:法國投降進度過半)'},ai:1},
     {id:'ENG_brooke',role:'army',n:'布魯克',cost:150,m:{allAtk:.05},fd:{line:{army:-.15}},in:{c:()=>pdDead('FRA')||pdArm()||p2Date(1941),t:'法國投降後,或 1941 年起'},ai:2},
-    {id:'ENG_dowding',role:'air',n:'道丁',cost:150,m:{homeAir:.1},fd:{focus:{e_fighter:-.25}},out:{c:N=>pdWar(N.tag,'GER')>=335,at:N=>pdWar(N.tag,'GER')>=365,notice:1,t:'英德交戰滿 1 年後退休'},ai:1},
+    {id:'ENG_dowding',role:'air',n:'道丁',cost:150,m:{homeAir:.1},fd:{focus:{e_fighter:-.25}},out:{c:N=>pdWar(N.tag,'GER')>=335&&p2Date(1940,10,1),at:N=>pdWar(N.tag,'GER')>=365&&p2Date(1940,11,1),notice:1,t:'英德交戰滿 1 年、而且不列顛空戰結束(1940/11)後退休'},ai:1},
     {id:'ENG_harris',role:'air',n:'哈里斯',cost:150,m:{bomb:.15,cas:-.1},fd:{focus:{e_bomber:-.25}},in:{c:N=>p2Focus(N,'e_bomber'),t:'完成「轟炸機司令部」',f:'e_bomber'},ai:2},
     {id:'ENG_pound',role:'nav',n:'龐德',cost:150,m:{convoy:-.1},fd:{focus:{e_asw:-.2,e_convoy:-.2}},ai:1},
     {id:'ENG_cunningham',role:'nav',n:'坎寧安',cost:150,m:{medNav:.1}},

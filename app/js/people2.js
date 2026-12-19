@@ -117,7 +117,7 @@ function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
   if(rh('cap',g.id,S.day)<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
 function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;if(g.tag===S.player)notify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`);p2Handover(N,g,why)}
-function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);const ho=N?p2Handover(N,g,why,true):'';if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。${ho}`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}}
+function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(N){const pa=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id).map(A=>[A.n,A.mar===g.id?1:0]);if(pa.length)g._prevA=pa;else delete g._prevA}const ho=N?p2Handover(N,g,why,true):'';if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。${ho}`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}}
 // 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領
 function p2Handover(N,g,why,ret){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return '';
   for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id){A.mar=null;A._hm=g.id}}organize(N);
@@ -127,7 +127,7 @@ function p2Handover(N,g,why,ret){const arms=(N.armies||[]).filter(A=>A.gen===g.i
   const parts=[];if(gp.length)parts.push(gp.join('、')+'指揮');for(const k in mp)parts.push(`元帥由${k}接任(${mp[k].join('、')})`);
   const txt=parts.length?'接替:'+parts.join(';')+'。':'';if(ret)return txt;if(N.tag===S.player&&txt)log(`${g.n}${why}。${txt}`,'warn')}
 function p2GenDay(N){const D=PEOPLE2[N.tag];
-  for(const g of gensOf(N.tag)){if(g.away&&g.away<=S.day){g.away=0;if(g.tag===S.player)log(`${g.n}回到部隊,可以再指派。`,'good')}
+  for(const g of gensOf(N.tag)){if(g.away&&g.away<=S.day){g.away=0;if(g.tag===S.player){let t='';if(g._prevA&&g._prevA.length){const now=g._prevA.map(([n,m])=>{const A=(N.armies||[]).find(x=>x.n===n);if(!A||A.gen===g.id||A.mar===g.id)return null;const k=m?A.mar:A.gen;return `${n}目前由${k&&S.gens[k]?S.gens[k].n:'(無人)'}${m?'擔任元帥':'指揮'}`}).filter(Boolean);if(now.length)t=`原本指揮${g._prevA.map(x=>x[0]).join('、')};${now.join('、')}。要換回來請到陸軍頁換將領。`}log(`${g.n}回到部隊,可以再指派。${t}`,'good')}delete g._prevA}
     const X=p2G(g);if(!X)continue;
     const pp=X.ppf?X.ppf(g):X.pp;if(pp&&S.day%pp[1]===0&&(N.armies||[]).some(A=>A.gen===g.id||A.mar===g.id))N.pp=Math.max(0,(N.pp||0)-pp[0]);
     for(const r of X.rules||[]){const k=r.id||r.act;if((g.done||{})[k])continue;if(!r.c(N,g))continue;(g.done=g.done||{})[k]=1;
