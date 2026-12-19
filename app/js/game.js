@@ -323,6 +323,13 @@ function findPath(tag,from,to,type,safe,avoid){if(from===to)return[];if(!(to>=0&
   if(prev[to]<0)return null;const path=[];for(let x=to;x!==from;x=prev[x])path.push(x);return path.reverse()}
 function bfsHops(tag,srcs,passFn){const d=new Int16Array(NL).fill(-1);const q=[];for(const s of srcs){d[s]=0;q.push(s)}
   for(let i=0;i<q.length;i++){const x=q[i];for(const y of NB[x]){if(d[y]>=0||!passFn(y))continue;d[y]=d[x]+1;q.push(y)}}return d}
+/* 突圍方向(所有國家相同):每個省份離「有補給的己方/盟友領土」幾步。被包圍的部隊只往比現在更接近己方的方向突圍,不往更深的敵後打 */
+const _BRK={};function brkDist(tag){const k=tag+'|'+S.day;if(_BRK[tag]&&_BRK[tag].k===k)return _BRK[tag].d;const sup=S.sup&&S.sup[tag];const src=[];
+  for(let i=0;i<NL;i++)if(friendly(tag,i)&&!hostileAt(tag,i)&&(!sup||sup[i]>0))src.push(i);const d=bfsHops(tag,src,y=>y<NL);_BRK[tag]={k,d};return d}
+/* 從被包圍的省份 p 挑突圍方向:ex 是可以進攻的敵方鄰省,dM 是舊的「離主戰線幾步」(沒有時為 null)。回傳省份或 -1(四周都是更深的敵後) */
+function brkPick(tag,p,ex,dM){if(window.CAPT==='oldbrk'){ex.sort((a,b)=>((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));return ex[0]}
+  const d=brkDist(tag),h=x=>d[x]>=0?d[x]:999;const c=h(p)>0&&h(p)<999?ex.filter(q=>h(q)<h(p)):ex.slice();if(!c.length)return -1;
+  c.sort((a,b)=>h(a)-h(b)||((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));return c[0]}
 // 海路:回傳經過的海域
 // 丹麥海峽(斯卡格拉克海峽 ↔ 波羅的海西):海峽兩岸(哥本哈根、基爾、馬爾默)有任何一省由交戰國控制時,這個國家的艦隊與運兵船不能通過(史實:德國在海峽布雷並有空軍掩護,英國水面艦隊與運兵船進不了波羅的海)。所有國家相同
 let _strait=null;function straitInfo(){if(_strait)return _strait;const zi=n=>{const i=Z.findIndex(z=>z.name===n);return i<0?-1:i+NL};const a=zi('斯卡格拉克海峽'),b=zi('波羅的海(西)');

@@ -136,7 +136,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     if(pocket.length){const main=F.filter(p=>!pocket.includes(p)&&!bad.includes(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&u.army===A.id&&free(u)&&u.org>.3);if(!here.length)continue;
         const ex=NB[p].filter(q=>q<NL&&atWar(tag,S.prov[q].c)&&canStrike(tag,p,q));if(!ex.length)continue;
-        ex.sort((a,b)=>((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));const q=ex[0];
+        const q=brkPick(tag,p,ex,dM);if(q<0){say(p,`${A.n}:${pname(p)}已被包圍,四周的敵方省份都離己方防線更遠,不往敵後突圍,部隊原地固守。`);continue}
         const cap=(WIDTH[PT[q]]||8)*13;const ap=widthPow(here,q,true,cap*1.5),dp=widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap);
         if(ap>dp*.8){for(const u of here){u.path=[q];u.rd=null}say(p,`${A.n}:${pname(p)}已被包圍,${here.length} 個師向${pname(q)}突圍(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)})。`)}
         else say(p,`${A.n}:${pname(p)}已被包圍,突圍勝算不足(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)}),部隊原地固守。`)}}}
