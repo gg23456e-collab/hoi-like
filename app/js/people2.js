@@ -158,6 +158,8 @@ function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[]
       else if(r.act==='show'||r.act==='mar')gain.push(n);else if(r.act==='back')back.push(n)}}
   if(!lose.length&&!later.length&&!gain.length&&!back.length&&!keep.length)return null;return{lose,later,gain,back,keep}}
 // 攻下省份:佔領政策寬厚的將領(今村均)降低抵抗成長
+/* 勝仗寫出是誰打的:在這一省(或正在進攻這一省)師數最多的集團軍與它的將領,例如「勒布指揮的第 13 集團軍」;沒有集團軍時回傳空字串 */
+function p2Credit(tag,p){const c={};for(const u of S.units){if(u.tag!==tag||u.sea||u.army==null||(u.p!==p&&u.att!==p))continue;c[u.army]=(c[u.army]||0)+1}const id=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];if(id==null)return '';const N=N_(tag);const A=N&&N.armies&&N.armies.find(a=>String(a.id)===id);if(!A)return '';const g=A.gen&&S.gens&&S.gens[A.gen];return g&&!g.generic?`${g.n}指揮的${A.n}`:A.n}/* 沒有名字的通用將領只寫集團軍 */
 function p2Captured(u,p){if(!S.exp)return;u.brk=S.day+7;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.occ){S.prov[p].occK=X.occ;return}}}
 // 登陸戰:麥克阿瑟等
 function p2Amph(u){let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.amph)v*=1+X.amph}return v}
