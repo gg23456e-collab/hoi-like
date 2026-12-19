@@ -52,6 +52,11 @@ let LANDID=null;function landId(){if(LANDID)return LANDID;LANDID=new Int32Array(
 let _FC={d:-1,s:null};function friendComp(tag){if(_FC.d!==S.day||_FC.s!==S)_FC={d:S.day,s:S};if(_FC[tag])return _FC[tag];const C=new Int32Array(NL).fill(-1);let c=0;
   for(let i=0;i<NL;i++){if(C[i]>=0||!friendly(tag,i))continue;const q=[i];C[i]=c;for(let k=0;k<q.length;k++)for(const y of NB[q[k]])if(y<NL&&C[y]<0&&friendly(tag,y)){C[y]=c;q.push(y)}c++}return _FC[tag]=C}
 // 集團軍部隊所在的區塊(在船上、在敵境的不算)
+/* 集團軍前線所在的陸塊(己方/盟友連在一起的領土):不在這些陸塊上的師,要海運才能到前線(例如英國本土的集團軍指派對德前線) */
+function frontComps(N,A){const k=S.day+'|'+(A.front?A.front.tgt:'');if(A._fcK===k&&A._fc)return A._fc;const tag=N.tag,t=A.front&&A.front.tgt,L=friendComp(tag),s=new Set();
+  for(let i=0;i<NL;i++){if(L[i]<0||s.has(L[i]))continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(atWar(tag,c)&&(!t||c===t||(N_(c)&&N_(c).over===t))){s.add(L[i]);break}}}
+  Object.defineProperty(A,'_fc',{value:s,writable:true,configurable:true,enumerable:false});Object.defineProperty(A,'_fcK',{value:k,writable:true,configurable:true,enumerable:false});return s}
+function overseasFromFront(N,A,u){if(!A||!A.front||A.front.border||u.sea)return false;const fc=frontComps(N,A);if(!fc.size)return false;const c=friendComp(N.tag)[u.p];return !(c>=0&&fc.has(c))}
 function armyLands(N,A){const L=friendComp(N.tag),c={};for(const u of armyUnits(N,A))if(!u.sea&&L[u.p]>=0)c[L[u.p]]=(c[L[u.p]]||0)+1;const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];/* 只取大多數部隊所在的那一區 */return new Set(k==null?[]:[+k])}
 function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   /* 只取集團軍走得到的陸地上的前線省份:本土的集團軍不會被分到北非、查德的邊境,殖民地的部隊也不會被算成本土前線的兵力 */
