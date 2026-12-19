@@ -864,7 +864,12 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
   arr.push(u)}
   // 同一天抵達同一省份的同一國部隊一起登陸(合計攻擊力),不再一個師一個師分別判定
   const grp=new Map();for(const u of arr){const k=u.tag+'|'+u.sea.dst;if(!grp.has(k))grp.set(k,[]);grp.get(k).push(u)}
-  for(const us of grp.values()){const u0=us[0],dst=u0.sea.dst,tag=u0.tag;const inv=us.some(u=>u.sea.inv),para=us.some(u=>u.sea.para),keep=us.every(u=>u.sea.keepOrg);for(const u of us)u.sea=null;
+  for(const us of grp.values()){const u0=us[0],dst=u0.sea.dst,tag=u0.tag;const inv=us.some(u=>u.sea.inv),para=us.some(u=>u.sea.para),keep=us.every(u=>u.sea.keepOrg);const from0=u0.sea.from;for(const u of us)u.sea=null;
+    /* 一般海運(不是登陸、空降)抵達時,目的地已被敵方控制或有敵軍:不自動登陸作戰,改在附近最近的我方港口上岸,沒有就回出發港(CAPT=oldsea 回到舊版) */
+    if(!inv&&!para&&window.CAPT!=='oldsea'&&(!friendly(tag,dst)||hostileUnits(tag,dst).length)){const ok=q=>q<NL&&P[q].s&&P[q].s.length&&friendly(tag,q)&&!hostileUnits(tag,q).length;
+      const zs=new Set(P[dst].s);let alt=-1,bd=1e9;for(let q=0;q<NL;q++){if(q===dst||!ok(q)||!P[q].s.some(z=>zs.has(z)))continue;const d=Math.hypot(P[q].x-P[dst].x,P[q].y-P[dst].y);if(d<bd){bd=d;alt=q}}
+      if(alt<0&&from0!=null&&ok(from0))alt=from0;const en=hostileUnits(tag,dst).length;
+      if(alt>=0){for(const u of us)u.p=alt;if(tag===S.player){const m=`${us.length} 個師前往${pname(dst)}的海運抵達時,目的地已${en?`有敵軍 ${en} 師`:'被敵方佔領'}。一般海運不會自動登陸作戰,改在${alt===from0?'出發港':''}${pname(alt)}上岸。要搶回${pname(dst)}請另外下令登陸或進攻。`;log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('ord',m,false,alt)}continue}}
     if(!canEnter(tag,dst))continue;
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);

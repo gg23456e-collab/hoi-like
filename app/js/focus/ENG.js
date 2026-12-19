@@ -9,7 +9,7 @@ Object.assign(SPIRITS,{
   eng_air_first:{n:'空軍優先',d:'資源優先投入戰鬥機與雷達預警。',m:{air:.05,milOut:.05}},
   eng_navy_first:{n:'海軍優先',d:'擴大造艦與護航能力。',m:{shipOut:.15}},
   eng_army_first:{n:'陸軍優先',d:'重建遠征陸軍,補足裝甲與訓練。',m:{trainSpd:.1,infAD:.05}},
-  eng_stand:{n:'屹立不搖',d:'歐洲大陸淪陷後,英國孤軍奮戰,民心更加團結。',m:{ws:.1,stab:.05},
+  eng_stand:{n:'屹立不搖',d:'巴黎陷落或法國投降後,英國決心堅持到底,民心更加團結。',m:{ws:.1,stab:.05},
     end:N=>atWar('SOV','GER')||atWar('USA','GER'),endTxt:'蘇聯或美國與德國交戰'},
   eng_time:{n:'爭取時間',d:'以讓步換取備戰的時間。',m:{cons:.1},end:N=>atWar(N.tag,'GER'),endTxt:'與德國開戰'},
   eng_radar:{n:'本土預警',d:'雷達鏈提早發現來襲的轟炸機,工廠來得及疏散與防護。',m:{bombRed:.25}},
@@ -107,7 +107,7 @@ Object.assign(EVX,{
 });
 EXP_EVENTS.push(
   {id:'eng_churchill',cond:()=>alive('ENG'),run(){const E=N_('ENG');FX.lead(E,'邱吉爾','堅持到底');FX.ws(E,.1);notifyT('ENG','邱吉爾出任首相',`${(!alive('NOR')||atWar('GER','NOR'))?'挪威戰役失利':'德軍在西線發動攻勢'},張伯倫內閣倒台,邱吉爾出任首相並組成聯合政府。`)}},
-  {id:'eng_stand',cond:()=>alive('ENG'),run(){addSpirit(N_('ENG'),'eng_stand');log(alive('FRA')?'巴黎陷落,法國戰局危急。英國準備好獨自作戰,民心更加團結。':'歐洲大陸淪陷,英國孤軍奮戰。','big')}},
+  {id:'eng_stand',cond:()=>alive('ENG'),run(){addSpirit(N_('ENG'),'eng_stand');log(alive('FRA')?'巴黎陷落,法國戰局危急。英國決心與法國並肩作戰到底,民心更加團結。':'歐洲大陸淪陷,英國孤軍奮戰。','big')}},
 );
 
 // ================= 中後期國策(設計稿:docs/英國中後期國策大綱.md) =================
