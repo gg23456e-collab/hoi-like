@@ -102,7 +102,7 @@ function draw(){if(S.dirtyMap)recomputeBorders();normView();
   else for(let o=Math.floor(mx0/W);o*W<=mx1;o++){const ox=o*W;drawWorld(k,ox,mx0-ox,vy0,mx1-ox,vy1)}
   // 螢幕座標層
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  drawCities();drawForts();drawPlans();if(UI.mode==='air')drawAirLabels();else drawLabels();drawArrows();drawSeaMoves();drawBattles();drawPing();drawFleets();drawUnits();drawCityNames();
+  if(UI.mode==='name'){UI.counters=[];UI.fleetHits=[];drawCities();drawBattles();drawPing();drawPlaceNames()}else{drawCities();drawForts();drawPlans();if(UI.mode==='air')drawAirLabels();else drawLabels();drawArrows();drawSeaMoves();drawBattles();drawPing();drawFleets();drawUnits();drawCityNames()}
   if(UI.box){const b=UI.box;ctx.strokeStyle='#f3e3b5';ctx.setLineDash([4,3]);ctx.lineWidth=1;ctx.strokeRect(Math.min(b.x0,b.x1)+.5,Math.min(b.y0,b.y1)+.5,Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));ctx.setLineDash([])}
   UI.dirty=false}
 // 縮小檢視時:整張世界先畫進一張快取圖,之後只在地圖內容改變時重畫
@@ -152,6 +152,13 @@ function drawAirLabels(){if(!S.player)return;const N=N_(S.player);
     let line=z.name.replace('空域','');if(act)line+=' '+Math.round(supAt(S.player,z.id)*100)+'%';
     txt(line,x,y,'700 11px "Noto Sans TC",sans-serif','#f6efd9','rgba(10,10,8,.85)');
     if(w){const s=AIR_KEYS.filter(k=>w[k]>=1).map(k=>AIR_T[k].n.slice(0,2)+Math.round(w[k])).join(' ');if(s)txt(s,x,y+13,'600 10px "Noto Sans TC",sans-serif','#cfe3b0','rgba(10,10,8,.85)')}}}
+/* 地名模式:不畫部隊、艦隊,寫出每個省份和海域的名字;重要的先放,字疊在一起時略過次要的(放大就會出現) */
+function drawPlaceNames(){const k=UI.k,W=cv.width/dpr,H=cv.height/dpr,boxes=[],fs=k>2?13:k>1.2?12:11;
+  const it=[];for(let i=0;i<NL;i++){const c=P[i].c[0];it.push([i,(c?c[1]:0)+(UI.prov===i?1e3:0)])}for(let i=NL;i<RP.length;i++)if(SEA(i))it.push([i,-1]);it.sort((a,b)=>b[1]-a[1]);
+  const hit=(x0,y0,x1,y1)=>boxes.some(b=>x0<b[2]&&x1>b[0]&&y0<b[3]&&y1>b[1]);
+  for(const[i]of it){const sea=i>=NL;const q=sea?SEA(i):P[i];const[x,y]=toS(q.x,q.y);if(x<-80||y<-20||x>W+80||y>H+20)continue;
+    const t=sea?q.name:pname(i);const f=`${sea?'italic 500':'600'} ${fs}px "Noto Sans TC",sans-serif`;ctx.font=f;const w=ctx.measureText(t).width/2+3,h=fs/2+2;
+    if(hit(x-w,y-h,x+w,y+h))continue;boxes.push([x-w,y-h,x+w,y+h]);txt(t,x,y,f,sea?'#bfe0f0':UI.prov===i?'#fff6d8':'#f4ecd6',sea?'rgba(8,20,30,.85)':'rgba(15,12,8,.85)')}}
 /* 城市名最後才畫(在部隊標記之上),部隊多的地方也看得到城市名 */
 function drawCityNames(){for(const[t,x,y,f]of UI.cityTx||[])txt(t,x,y,f,'#f4ecd6','rgba(15,12,8,.85)')}
 function drawCities(){const k=UI.k;UI.cityTx=[];
@@ -336,7 +343,7 @@ function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
 
 // ---------- 介面框架 ----------
 const TABS=[['overview','總覽'],['prod','生產'],['build','建造'],['res','研究'],['army','陸軍'],['air','空軍'],['navy','海軍'],['dip','外交']];
-const MODES=[['pol','政治'],['rel','敵我'],['fac','陣營'],['ter','地形'],['sup','補給'],['ind','工業'],['res','資源'],['air','空域'],['wx','天氣'],['occ','抵抗']];
+const MODES=[['pol','政治'],['rel','敵我'],['fac','陣營'],['ter','地形'],['sup','補給'],['ind','工業'],['res','資源'],['air','空域'],['wx','天氣'],['occ','抵抗'],['name','地名']];
 function openTab(k){UI.scr=UI.scr||{};UI.scr[UI.tab]=$('pane').scrollTop;UI.tab=k;$('pane').innerHTML='';renderPane(true);$('pane').scrollTop=UI.scr[UI.tab]||0}
 function buildChrome(){
   $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}">${n}</button>`).join('');
@@ -344,7 +351,7 @@ function buildChrome(){
   $('todo').onclick=e=>{{const x=e.target.closest('[data-tdx]');if(x){const id=x.dataset.tdx;const N=N_(S.player);askPick('暫時忽略這項提醒?\n(重要的警報,例如包圍、首都失守、投降,仍會照常出現)',['30 天','90 天','直到情況改變']).then(i=>{if(i<0)return;const sn=N.todoSn=N.todoSn||{};sn[id]={u:i===0?S.day+30:i===1?S.day+90:null};renderTodo()});return}
     if(e.target.closest('[data-tdr]')){const N=N_(S.player);N.todoSn={};renderTodo();return}}
     const b=e.target.closest('[data-todo]');if(!b)return;const k=b.dataset.todo;if(k==='dec'){UI.tab='overview';UI.fold=UI.fold||{};UI.fold['決議']=false;renderPane(true);const e=document.getElementById('decH');if(e)e.scrollIntoView({block:'start'});return}if(k==='focus')showFocus();else if(k==='over'){const g=UI.ovList||[];if(!g.length)return;UI.ovI=((UI.ovI||0)+1)%g.length;const p=g[UI.ovI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='weak'){const g=UI.weakList||[];if(!g.length)return;UI.wkI=((UI.wkI||0)+1)%g.length;const p=g[UI.wkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='empty'){const g=UI.emptyList||[];if(!g.length)return;UI.emI=((UI.emI||0)+1)%g.length;const p=g[UI.emI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='blk'){const g=UI.blkList||[];if(!g.length)return;UI.bkI=((UI.bkI||0)+1)%g.length;const p=g[UI.bkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='idle'){const g=UI.idleList||[];if(!g.length)return;UI.idI=((UI.idI||0)+1)%g.length;const p=g[UI.idI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='home'){const g=UI.homeList||[];if(!g.length)return;UI.hmI=((UI.hmI||0)+1)%g.length;const p=g[UI.hmI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='rear'){const g=UI.rearList||[];if(!g.length)return;UI.rrI=((UI.rrI||0)+1)%g.length;const p=g[UI.rrI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='gar'){const g=UI.garList||[];if(!g.length)return;UI.garI=((UI.garI||0)+1)%g.length;const p=g[UI.garI%g.length];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else openTab(k)};
-  $('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}">${n}</button>`).join('');
+  $('modes').innerHTML=MODES.map(([k,n])=>`<button data-m="${k}"${k==='name'?' title="只顯示省份和海域的名字,不顯示部隊,方便找地方;點省份同樣打開省份資訊"':''}>${n}</button>`).join('');
   $('modes').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;UI.mode=b.dataset.m;UI.dirty=true;markModes();renderLegend()};markModes();
   $('spd').innerHTML=['❚❚','1','2','3','4','5'].map((s,i)=>`<button data-s="${i}" title="${i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
