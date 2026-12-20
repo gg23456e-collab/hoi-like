@@ -137,7 +137,7 @@ function paraCheck(u,dest){const N=N_(u.tag);
   return null}
 function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.tag);const w=N.wing[PAZ[dest]];
   const lost=Math.min(w.trp,8);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
-  u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;return true}
+  u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');return true}
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);

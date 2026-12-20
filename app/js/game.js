@@ -362,11 +362,20 @@ function orderUnits(units,dest){let ok=0,fail='';const bad=[];
     /* 玩家的移動:目的地是我方省份、兩邊都靠海,而陸路要穿過不是我方的地方(敵區、中立國),或比海路慢一倍以上時,自動改走海運(例如塔蘭托到阿爾巴尼亞) */
     if(path&&u.tag===S.player&&friendly(u.tag,dest)&&P[u.p].s.length&&P[dest].s.length&&window.CAPT!=='oldmv'){const R=seaRoute(u.p,dest,u.tag);
       if(R){const sd=Math.round(3+R.length*1.4);let ld=0,a=u.p;for(const b of path){ld+=travelDays(a,b,u.type,UT(u).spd);a=b}const thru=path.some(q=>q!==dest&&!friendly(u.tag,q));
-        if((thru||ld>sd*2)&&orderSea(u,dest)===true){if(!thru&&u.sea.danger){/* 只是比較快、航線卻有敵艦威脅:還是走陸路 */u.sea=null;if(S._emb)delete S._emb[u.p+'>'+dest]}else{u.sea.auto=thru?'thru':'far';ok++;continue}}}}
-    if(path){u.path=path;u.rd=null;u.att=null;u.prog=0;ok++;continue}
-    const r=orderSea(u,dest);if(r===true)ok++;else{fail=r;bad.push(u)}}
+        if((thru||ld>sd*2)&&orderSea(u,dest,'pl','自動改走海路')===true){if(!thru&&u.sea.danger){/* 只是比較快、航線卻有敵艦威脅:還是走陸路 */u.sea=null;if(S._emb)delete S._emb[u.p+'>'+dest]}else{u.sea.auto=thru?'thru':'far';ok++;continue}}}}
+    if(path){u.path=path;u.rd=null;u.att=null;u.prog=0;if(u.tag===S.player)mvNote(u,'pl');else mvNote(u,'ev');ok++;continue}
+    const r=orderSea(u,dest,u.tag===S.player?'pl':'ev');if(r===true)ok++;else{fail=r;bad.push(u)}}
   return{ok,fail,bad}}
-function orderSea(u,dest){
+/* 調動來源紀錄(只記錄,不影響任何判斷):每個師留最近 3 筆「日期、來源、理由、目的地」,顯示在師的資訊裡。
+   每個設定移動路線或海運的地方都要呼叫 mvNote;測試時開 window.MVCHECK,沒帶來源的調動會記在 window.__mvBad */
+const MV_SRC={pl:'玩家下令',ad:'自動防禦',fr:'集團軍前線',at:'進攻',rt:'自動收復',og:'佔領區守備',hg:'本土守備',gd:'守備',rf:'援軍',rc:'召回',dc:'疏散',af:'電腦分兵',pt:'平時布防',iv:'登陸作戰',bo:'突圍',pull:'撤兵',rd:'途中打通',bt:'續攻',pa:'空降',ev:'事件',dec:'決議',sea:'海運'};
+function mvDst(u){return u.sea?u.sea.dst:u.path.length?u.path[u.path.length-1]:null}
+function mvNote(u,s,x){if(!u)return;const t=mvDst(u);if(t==null)return;const L=u.mv||(u.mv=[]);const l=L[L.length-1];if(l&&l.s===s&&l.t===t){l.d=S.day;if(x)l.x=x;return}
+  const e={d:S.day,s,t};if(x)e.x=String(x).slice(0,24);L.push(e);if(L.length>3)L.shift()}
+function mvText(e){const x=dateOf(e.d);return `${x.m}/${x.d} ${MV_SRC[e.s]||e.s}${e.x?':'+e.x:''} → ${pname(e.t)}`}
+/* 測試用:目的地和最後一筆紀錄不同、又沒有當天的紀錄,就是有地方漏記來源 */
+function mvAudit(){if(typeof window==='undefined'||!window.MVCHECK)return;const B=window.__mvBad=window.__mvBad||[];for(const u of S.units){const t=mvDst(u);if(t==null)continue;const l=u.mv&&u.mv[u.mv.length-1];if(l&&l.t===t)continue;if(u._mvA===t)continue;u._mvA=t;if(B.length<200)B.push({d:S.day,tag:u.tag,id:u.id,p:u.p,t,sea:!!u.sea,last:l||null})}}
+function orderSea(u,dest,src,why){
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
@@ -376,7 +385,7 @@ function orderSea(u,dest){
   let danger=false;if(convoyOld()){for(const z of route){const sc=seaControl(u.tag,z);if(sc.en>sc.mine)danger=true}}else danger=routeThreat(u.tag,route)>0;
   u.sea={dst:dest,days:Math.round(3+route.length*1.4+(inv?3:0)),inv,danger,from:u.p,route};
   /* 玩家的海運(不是登陸):出發與抵達寫進日誌(同一天、同一起訖合併一行,在下一次 seaMoves 寫出) */if(u.tag===S.player&&!inv){const E=S._emb=S._emb||{};const k=u.p+'>'+dest;const e=E[k]=E[k]||{n:0,d:0};e.n++;e.d=Math.max(e.d,u.sea.days);e.rt=u.sea.route||[]}
-  u.path=[];u.att=null;return true}
+  u.path=[];u.att=null;mvNote(u,src||'sea',why);return true}
 
 const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
 // 日本海軍支援(第二次上海事變登陸時取得的精神):上海 300 公里內的沿海省份,日軍攻防 +20%、戰鬥組織度損失 −25%
@@ -474,6 +483,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
   runEvents();
+  mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
   if(S.day%30===0)autosave();
   if(S.day>=dayOf(1948,1,1)&&!S.over){gameOver('時間到了:1948 年 1 月 1 日。');}
 }
@@ -577,7 +587,7 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
     const O2=retakeOdds(tag,b,us,{near:true});if(O2.nNear&&ap<=O2.dp*need){N._rtN=N._rtN||{};if(!(N._rtN['n'+b]>S.day)){N._rtN['n'+b]=S.day+60;log(`自動收復本土:${pname(b)}${D.length?`守軍 ${D.length} 師`:'目前沒有守軍'},但旁邊有敵軍 ${O2.nNear} 師可以增援,算進去勝算只有 ${(ap/Math.max(.1,O2.dp)).toFixed(1)},沒有派兵。`,'','mil')}continue}
     // 前線上的師:只派排得進戰場寬度的部分,其餘原地守住前線
     const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap)continue;go.push(u);w+=uw}
-    nb++;/* 預估寫算進旁邊增援的勝算(實際開打後增援很快就到,只算省內守軍會固定高估) */const rAll=ap/Math.max(.1,O2.dp);if(D.length&&typeof predNote==='function')predNote(tag,b,rAll);for(const u of go){u.path=[b];u.rd=null;resp.add(u)}
+    nb++;/* 預估寫算進旁邊增援的勝算(實際開打後增援很快就到,只算省內守軍會固定高估) */const rAll=ap/Math.max(.1,O2.dp);if(D.length&&typeof predNote==='function')predNote(tag,b,rAll);for(const u of go){u.path=[b];u.rd=null;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔')}
     {const R=RT[b]=RT[b]||{f:0};R.on=S.day;R.r=D.length?rAll:null}
     const fromA={};for(const u of go){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length||O2.nNear?rAll.toFixed(1):'無守軍'}${O2.nNear?`,已算進旁邊可以增援的敵軍 ${O2.nNear} 師;只算省內守軍是 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'}`:''}${RT[b].f?`;第 ${RT[b].f+1} 次嘗試`:''};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}
@@ -617,7 +627,7 @@ function moveUnits(){
       const grp=(S.at[u.p]||[]).filter(x=>x.tag===u.tag&&!x.sea&&x.rd===u.rd&&x.att==null&&x.path[0]===nx&&x.org>.55&&x.str>.4);if(!grp.includes(u)&&u.org>.55&&u.str>.4)grp.push(u);
       const O=grp.length&&canStrike(u.tag,u.p,nx)?retakeOdds(u.tag,nx,grp):null;const r=O?O.ap/Math.max(.1,O.dp):0;
       const say=(t,k2)=>{if(u.tag!==S.player||!A)return;/* 同一集團軍、同一種原因:擋住的省份沒變就 60 天只報一次,換了省份才再報 */const k=A.id+'|'+(k2||'');S._rdL=S._rdL||{};const L=S._rdL[k];if(!L||typeof L!=='object'||L.p!==nx||S.day-L.d>=60){S._rdL[k]={p:nx,d:S.day};log(t,k2?'':'warn')}};
-      if(r>1.2){predNote(u.tag,nx,r,'route');for(const x of grp){x.path=[nx];x.rd=null}say(`${An}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
+      if(r>1.2){predNote(u.tag,nx,r,'route');for(const x of grp){x.path=[nx];x.rd=null;mvNote(x,'rd','戰力比 '+r.toFixed(2))}say(`${An}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
       // 3. 停下回報
       u.path=[];u.rd=null;
       say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師對敵軍 ${O.nD} 師${O.nNear?`(旁邊還有 ${O.nNear} 師可能增援)`:''},戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打;敵軍減少後可以手動下令,或等集團軍下次調動時重新估計)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
@@ -779,7 +789,7 @@ function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
   for(let[E,A]of groups){let D=(S.at[E]||[]).filter(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag)));
-    if(!D.length){for(const a of A){a.att=null;if(a.path[0]!==E)a.path=[E]}continue}
+    if(!D.length){for(const a of A){a.att=null;if(a.path[0]!==E){a.path=[E];mvNote(a,'bt')}}continue}
     const at=A[0].tag,dt=D[0].tag;
     // 戰鬥寬度:地形決定每場戰鬥能投入的師團數,多方向進攻可增加寬度
     const wd=WIDTH[PT[E]]||8;const dirs=new Set(A.map(a=>a.p)).size;

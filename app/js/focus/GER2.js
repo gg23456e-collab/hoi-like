@@ -115,7 +115,7 @@ Object.assign(DECISIONS,{
   ger_afrika:{n:'派遣非洲軍',d:'把最多 6 個閒置、在沿海省份的師經地中海運往的黎波里。',cat:'war',cost:25,once:true,
     avail:CND.all(CND.controls('的黎波里'),CND.atWarWith('ENG')),
     fx:[['fn','最多 6 個閒置的師經海路前往的黎波里',N=>{const t=provByCity('的黎波里');if(t<0)return;let n=0;
-      for(const u of S.units){if(n>=6)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p))continue;if(orderSea(u,t)===true)n++}
+      for(const u of S.units){if(n>=6)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p))continue;if(orderSea(u,t,'dec','非洲軍')===true)n++}
       if(N.tag===S.player)log(n?`${n} 個師啟程前往的黎波里。`:'沒有可以派往北非的閒置沿海部隊。',n?'good':'warn')}]],ai:()=>true},
   ger_sealion_go:{n:'渡海準備',d:'集結登陸艇與運輸船,90 天內渡海登陸的攻擊 +25%、運兵船團的損失減半。英國會收到警告。',cat:'war',cost:50,once:true,
     avail:CND.all(CND.atWarWith('ENG'),CND.alive('ENG')),
