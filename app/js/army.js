@@ -68,7 +68,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
   else if(A.front&&A.front.tgt&&!(alive(A.front.tgt)&&atWar(tag,A.front.tgt))){if(tag===S.player)ordFail(`${A.n}的對${nm(A.front.tgt)}前線已失效(${alive(A.front.tgt)?'已不在交戰':'已不存在'}),改為全部前線。`);A.front={tgt:null}}
-  if(A.obj!=null&&friendly(tag,A.obj)){if(tag===S.player)log(`${A.n}已攻下目標${pname(A.obj)}。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`,'good');A._held={p:A.obj,d:S.day};A.obj=null}
+  if(A.obj!=null&&friendly(tag,A.obj)){/* 同一場仗只記在一個集團軍名下(和省份卡「上次在此的戰鬥」相同):別的集團軍打下的,寫明是誰打下的 */const lb=tag===S.player&&(S.btLog||[]).slice().reverse().find(r=>r.E===A.obj&&r.at===tag&&r.won&&S.day-r.d1<=10);const by=lb&&lb.cmd&&lb.cmd!==A.n&&!lb.cmd.endsWith('的'+A.n)?lb.cmd:null;if(tag===S.player)log(by?`${A.n}的目標${pname(A.obj)}已由${by}攻下。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`:`${A.n}已攻下目標${pname(A.obj)}。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`,'good');A._held={p:A.obj,d:S.day};A.obj=null}
   if(A._held&&(S.day-A._held.d>=20||!friendly(tag,A._held.p)))A._held=null;/* 剛攻下的目標保護 20 天(丟了就結束) */
   // 目標已不屬於交戰國(對方投降、改由第三國控制等):清除,不留下看似還在執行的舊目標
   if(A.obj!=null&&!atWar(tag,S.prov[A.obj].c)){if(tag===S.player)ordFail(`${A.n}的進攻目標${pname(A.obj)}已不屬於交戰國(現由${nm(S.prov[A.obj].c)}控制),目標已清除,部隊交還自動調度。`,A.obj);A.obj=null}
@@ -175,7 +175,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     const odds=xs=>{const all=xs.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*flankMult(N.tag,dirs))*13;return widthPow(all,e,true,wA)*zoneMod(tag,e,1)*depthEst(all,wA,e)/* 縱深壓力 */};
     /* 旁邊省份沒在進攻、組織度 30% 以上的敵軍也算進守方(只補到戰場寬度):它們一兩天內就能增援,不算會高估(例如預估 0.92、隔天增援到 13 師後只剩 0.37)。和自動收復同一套算法 */const nr=[];for(const q of NB[e]){if(q>=NL)continue;for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag)&&!inc.includes(d)&&d.att==null&&d.org>.3)nr.push(d)}const DD=D.concat(inc,nr);
     const ds=withDefOrg(DD,etaTo(us2,e),()=>widthPow(DD,e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
-    if(lend.length&&DD.length&&!(ap>dz*aR)){const ap2=odds(us2.concat(lend));if(ap2>dz*aR){ap=ap2;bor=lend.length;us2.push(...lend)}}
+    if(lend.length&&DD.length&&!(ap>dz*aR)){const ap2=odds(us2.concat(lend));if(ap2>dz*aR){ap=ap2;bor=lend.length;us2.push(...lend);/* 借來的師記下借用的集團軍:戰功算在發動進攻的集團軍(只影響紀錄與顯示) */for(const u of lend)u.lent={a:A.id,e}}}
     if(!DD.length||ap>dz*aR){/* 空省份也要算旁邊會趕來增援的敵軍(否則會出現 1 對 6、勝算 0.30) */for(const u of us2){u.path=[e];u.rd=null;used.add(u)}launched=true;
       if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day};if(DD.length)predNote(tag,e,ap/Math.max(.1,dz))}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r){
       // 介面用:這一省為什麼打不動。我方:相鄰可用、相鄰但組織度或兵力不足、還在路上、留守、超出戰場寬度;敵方:要塞、工事、地形、空中優勢
@@ -192,7 +192,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     if(tag===S.player&&wd>=60&&(A._wN==null||S.day-A._wN>=120)){A._wN=S.day;const b=best;
       log(`${A.n}已經 ${wd} 天沒有發動進攻${b&&b.e!=null?`:最有把握的是${pname(b.e)},戰力比 ${b.r.toFixed(2)}(需要 ${aR.toFixed(1)} 以上,${aR/Math.max(.05,b.r)>=2?`戰力要提高到現在的約 ${(aR/Math.max(.05,b.r)).toFixed(1)} 倍`:`還差約 ${Math.max(1,Math.round((aR/Math.max(.05,b.r)-1)*100))}% 的戰力`}${(()=>{const h=atkHandicap(tag,b.e);return h?`;最大的不利因素是${h[0]}`:''})()})`:''}。集團軍卡片上列有缺什麼和建議;也可以換一個較弱的目標,或補裝甲、火砲、空軍支援。`,'warn','mil')}}}
 // 下令時的預估戰力比:戰報用來和開打時、結束時的實際值對照,查估算誤差
-function predNote(tag,E,r){S.pred=S.pred||{};S.pred[tag+'|'+E]={r:+r.toFixed(2),d:S.day}}
+function predNote(tag,E,r,src){S.pred=S.pred||{};S.pred[tag+'|'+E]={r:+r.toFixed(2),d:S.day};atkLogPred(tag,E,r,src||'army')}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
 // 下令前的勝算預估:和 battles() 同一套算法(戰場寬度、多方向加成、空優),但不改變任何狀態。
 // 已經在進攻同一省份的我方與盟軍師團也算進去;還在路上的師團假設抵達時狀態不變

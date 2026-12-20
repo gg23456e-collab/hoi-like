@@ -105,7 +105,7 @@ Object.assign(GSP,{
   '*:約瑟夫·史迪威':{sp:'在中國、緬甸作戰時攻擊 +10%;調往中國後,所轄集團軍組織恢復 +10%',bad:'調往中國後與委員長不和:指揮部隊時每 30 天政治點數 −10',
     pow:(u,E,att)=>att&&['CHI','BUR','MAN','SHX','GXC','YUN','XSM','PRC'].includes(P[E].tag)?1.1:1,orgR:u=>u.tag==='CHI'?1.1:1,
     ppf:g=>g.tag==='CHI'?[10,30]:null,
-    rules:[{act:'move',to:'CHI',sk:4,tr:['jungle','logi'],c:(N,g)=>g.tag==='USA'&&pdF('CHI','chi_exped')&&atWar('USA','JAP'),t:'調往中國,指揮中國遠征軍',f:'chi_exped'}]},
+    rules:[{act:'move',to:'CHI',sk:4,tr:['jungle','logi'],c:(N,g)=>g.tag==='USA'&&pdF('CHI','chi_exped')&&atWar('USA','JAP')&&!(N_('CHI')&&hasSpirit(N_('CHI'),'cl_stilout')),t:()=>N_('CHI')&&hasSpirit(N_('CHI'),'cl_stil')?'正式接掌中國遠征軍(史迪威事件中已同意由他指揮)':'調往中國,指揮中國遠征軍',f:'chi_exped'}]},
 });
 
 // ---------- 日本 ----------

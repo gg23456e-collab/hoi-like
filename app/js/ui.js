@@ -356,7 +356,7 @@ function buildChrome(){
   $('spd').innerHTML=['❚❚','1','2','3','4','5','⏩'].map((s,i)=>`<button data-s="${i}" title="${i===6?'快轉:盡量快地推進,直到下一次自動暫停或事件(要停在哪些事情,可以在自動暫停設定裡勾選)':i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
   // 自動暫停(存在瀏覽器;預設關閉)
-  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold','good','dec','ally','ord','world','opp'])if(UI.ap[k]==null)UI.ap[k]=true;/* 預設開啟;新項目對舊設定也預設開啟 */
+  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold','good','dec','ally','ord','world','opp','idle'])if(UI.ap[k]==null)UI.ap[k]=true;/* 預設開啟;新項目對舊設定也預設開啟 */
   for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
   $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
   $('saveb').onclick=()=>showSaves()/* 選國畫面也能開(只能載入) */;
@@ -384,11 +384,11 @@ function buildChrome(){
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
 // 頂端按鈕寫出勾了幾類,滑鼠移上去列出開著與關著的類別(避免「開」被當成全部都會停)
-const AP_NAMES={focus:'國策完成',res:'研究槽空出',war:'開戰',city:'城市失守',enc:'斷補給/包圍',home:'本土失守',gen:'將領',navb:'海戰',inv:'敵軍登陸',good:'收復城市',dec:'決議冷卻',ally:'盟友投降或退出陣營',ord:'命令失效',world:'外交與世界大事',opp:'反擊機會'};
+const AP_NAMES={focus:'國策完成',res:'研究槽空出',war:'開戰',city:'城市失守',enc:'斷補給/包圍',home:'本土失守',gen:'將領',navb:'海戰',inv:'敵軍登陸',good:'收復城市',dec:'決議冷卻',ally:'盟友投降或退出陣營',ord:'命令失效',world:'外交與世界大事',opp:'反擊機會',idle:'民用工廠閒置'};
 function apLabel(){const ks=Object.keys(AP_NAMES);const on=ks.filter(k=>UI.ap&&UI.ap[k]);const b=$('apb');b.textContent=on.length?`自動暫停:${on.length}/${ks.length} 類`:'自動暫停:關';b.classList.toggle('ghost',!on.length);
   b.title=`開著:${on.map(k=>AP_NAMES[k]).join('、')||'無'}\n關著:${ks.filter(k=>!on.includes(k)).map(k=>AP_NAMES[k]).join('、')||'無'}\n點一下調整。`}
 // 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
-const AP_PRI={opp:3,navb:5,enc:5,home:5,city:4,war:4,ally:4,ord:3,inv:3,good:2,gen:2,world:2,dec:1,focus:1,res:1};
+const AP_PRI={idle:2,opp:3,navb:5,enc:5,home:5,city:4,war:4,ally:4,ord:3,inv:3,good:2,gen:2,world:2,dec:1,focus:1,res:1};
 function autoPauseHit(k,msg,modal,p){if(!UI.started||!UI.ap||!UI.ap[k])return;const pr=AP_PRI[k]||1;
   const L=UI.pauseList=(UI.pauseList||[]).filter(x=>x.msg!==msg);L.push({k,msg,p,pr});L.sort((a,b)=>b.pr-a.pr);UI.pauseWhy=L[0];UI._pb=null;if(S.player)renderTop();
   if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}
@@ -529,7 +529,8 @@ function renderTop(){spdLock();if(!S.player){return}const N=N_(S.player);
     const ts=clamp(sm(mp.ts),0,1),tw=clamp(sm(mp.tw),.02,1);
     tip['穩定度']=`目標值 ${pct(ts)},${tr(ts,N.stab||0)}(每天移動差距的 1%)。\n${stabEffTxt(N)}\n詳細來源見「總覽」分頁。`;
     tip['戰爭支持']=`目標值 ${pct(tw)},${tr(tw,N.ws||0)}(每天移動差距的 1.2%)。\n詳細來源見「總覽」分頁。`}
-  $('chips').innerHTML=c.map(([a,b])=>`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
+  /* 政治點數到上限 999:換顏色並寫明再累積會浪費 */const ppMax=(N.pp||0)>=999;if(ppMax)tip['政治點數']='政治點數已達上限 999,之後每天增加的點數都會浪費。可以用在決議、顧問或外交。';
+  $('chips').innerHTML=c.map(([a,b])=>a==='政治點數'&&ppMax?`<div class="chip" title="${esc(tip[a])}"><small>${a}</small><b style="color:#e8a040">${b} <span style="font-size:11px">已達上限,再累積會浪費</span></b></div>`:`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
   $('date').textContent=dstr(S.day)}
 function stabEffTxt(N){const st=N.stab||0;const m=stabMult(N);const pol=Math.min(25,Math.max(0,.5-st)*50);
   return `目前效果:工廠與建造 ×${m.toFixed(2)}${N.war.length?`,投降進度 +${Math.round(pol)}`:''}${coupStab(N)<.15?`,低穩定已 ${N.lowStab||0} 天(超過 90 天可能政變)`:''}。`}
@@ -1561,7 +1562,7 @@ function renderStart(){const el=$('start');if(UI.started){if(el)el.remove()/* �
 // 隨機種子:有輸入就用它(數字,或任意文字換算成數字);沒有就隨機產生。之後的隨機數都由這個種子決定(讀檔後不再保證相同)
 function seedRandom(x){let a=x>>>0;Math.random=function(){a=a+0x6D2B79F5>>>0;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296}}
 function seedOf(v){v=String(v||'').trim();if(!v)return (Math.floor(Math.random()*1e9)+1)>>>0;if(/^\d+$/.test(v))return (+v)>>>0;let h=2166136261;for(const c of v){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
-function startGame(t){const sd=seedOf(UI.seedIn);seedRandom(sd);newGame(t,{exp:!!UI.exp});S.gseed=sd;if(S.player&&N_(S.player))N_(S.player).joinMain=true;UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
+function startGame(t){const sd=seedOf(UI.seedIn);seedRandom(sd);newGame(t,{exp:!!UI.exp});S.gseed=sd;if(S.player&&N_(S.player)){N_(S.player).joinMain=true;/* 新遊戲預設開啟持續自動防禦(只影響玩家,每個國家相同;舊存檔維持原設定;隨時可以在陸軍頁關掉) */N_(S.player).autoDef=true;N_(S.player)._adNow=true;log('參謀部的「持續自動防禦」已開啟:每 15 天依各方向的威脅,重新把集團軍分配到各條前線,所以你的部隊可能會被調走;它也會自動收復失去的本土、派兵駐守佔領區。想保住自己的佈置,可以把集團軍設為「固守」、把師團設為「駐守」,或手動指定集團軍的前線、設定進攻目標;不想用的話,可以在陸軍頁關掉。','big')}UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
   setTimeout(()=>showEvent(null,`${nm(t)},1936 年`,`你是${N_(t).leader}領導下的${nm(t)}。遊戲目前暫停:先看看右側的生產、研究與外交分頁,準備好後按空白鍵或右上角的速度按鈕開始。歷史上的重大事件會依時間發生,輪到你決定時會跳出選項。第一次玩的話,建議先看新手教學。`,[['新手教學',()=>setTimeout(()=>showTut(0),50)],['直接開始',()=>{}]]),200);histTick()}
 function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
 
@@ -1666,11 +1667,11 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
   const ent=LL.find(f=>!focusOpt(f).route),entDone=!!ent&&F.done.includes(ent[0]);
   if(!LL.length)UI.ftab=null;else if(UI.ftab==null||UI.ftabTag!==S.player||!UI.evOpen){/* 每次重新打開國策樹(不是切換分頁):停在有國策可以選的那一頁;進行中的國策在哪一頁就停哪一頁 */
     const av=X=>X.some(f=>focusAvail(N,f));UI.ftab=F.cur?(LL.some(f=>f[0]===F.cur)?'late':'early'):(entDone&&av(LL))||!av(LE)&&(entDone||av(LL))?'late':av(LE)?'early':entDone?'late':'early';UI.ftabTag=S.player}
-  const isL=UI.ftab==='late';if(isL)delete F.newL;const Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
+  const isL=UI.ftab==='late';if(isL)delete F.newL;else delete F.newE;const Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
   const x0=Math.floor(Math.min(...Lv.map(f=>f[3]))),y0=Math.min(...Lv.map(f=>f[4]));
   let tabs='';if(LL.length){const heads=[...new Set(LL.map(f=>focusOpt(f).route).filter(r=>r&&r!=='共通'))].map(r=>LL.find(f=>focusOpt(f).route===r));
     const open=heads.filter(f=>{const o=focusOpt(f);/* 只看路線本身的條件,不看第一項自己的額外條件 */return o.rcond?o.rcond.f(N_(S.player)):(F.done.includes(f[0])||!o.cond||o.cond())}).length;
-    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${F.newL&&!isL?'<b style="color:#e8c060">●有新國策</b>':''}${entDone?`(${open}/${heads.length} 條路線已開放${LL.some(f=>focusOpt(f).route==='共通')?',共通國策隨時可選':''}${(n=>n?`,目前可推行 ${n} 項`:',目前沒有可推行的國策(要等前置國策完成或條件達成)')(LL.filter(f=>focusAvail(N_(S.player),f)).length)})`:`(先完成入口國策「${ent?ent[1]:''}」)`}</button></div>`}
+    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期${F.newE&&isL?'<b style="color:#e8c060">●有新國策</b>':''}${(n=>n?`(目前可推行 ${n} 項)`:'')(LE.filter(f=>focusAvail(N_(S.player),f)).length)}</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${F.newL&&!isL?'<b style="color:#e8c060">●有新國策</b>':''}${entDone?`(${open}/${heads.length} 條路線已開放${LL.some(f=>focusOpt(f).route==='共通')?',共通國策隨時可選':''}${(n=>n?`,目前可推行 ${n} 項`:',目前沒有可推行的國策(要等前置國策完成或條件達成)')(LL.filter(f=>focusAvail(N_(S.player),f)).length)})`:`(先完成入口國策「${ent?ent[1]:''}」)`}</button></div>`}
   const sc=Lv.some(f=>f[3]%1)?2:1,cols=(Math.max(...Lv.map(f=>f[3]))-x0+1)*sc,rows=Math.max(...Lv.map(f=>f[4]))-y0+1;
   let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead(tzk)}<button data-close="1">關閉</button></div>${tabs}<div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天(中後期國策 50、100、150 天) · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;
