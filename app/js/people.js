@@ -147,9 +147,11 @@ function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===
   for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep);
   const ids=new Set(N.armies.map(a=>a.id));
   const loose=mine.filter(u=>!u.gar&&(u.army==null||!ids.has(u.army)));/* 駐守的師團不編入集團軍 */
+  /* 守備池(玩家設定):守備類的新師(只有步兵營、4 營以下)優先編進守備池;其他師不編進守備池 */const GP=N.armies.filter(A=>A.gpool);const gpT=u=>{const t=N.tpl&&N.tpl[u.tp],b=t&&t.b;if(!b)return false;const ks=Object.keys(b);return ks.length===1&&ks[0]==='inf'&&b.inf<=4};
   for(const u of loose){let best=null,bd=1e9;
-    for(const A of N.armies){if(A.hold)continue;/* 固守的集團軍不收新兵 */const us=armyUnits(N,A);if(us.length>=ARMY_MAX)continue;const c=us[0];if(!c){best=A;bd=0;break}const d=km(c.sea?c.sea.from:c.p,u.sea?u.sea.from:u.p);if(d<bd&&d<1500&&sameReach(N.tag,c,u)){bd=d;best=A}}
-    if(!best)best=newArmy(N,[]);u.army=best.id}
+    if(GP.length&&gpT(u)){const G=GP.filter(A=>armyUnits(N,A).length<ARMY_MAX).sort((a,b)=>armyUnits(N,a).length-armyUnits(N,b).length)[0];if(G){u.army=G.id;if(N.tag===S.player&&typeof logAgg==='function')logAgg('org','','mil',X=>aggAdd(X,G.n),X=>`本月新編入集團軍的師(新練好或卸下守備任務):${aggList(X)}(守備類的師優先編進守備池)。`);continue}}
+    for(const A of N.armies){if(A.hold||A.gpool)continue;/* 固守的集團軍不收新兵;守備池只收守備類的師 */const us=armyUnits(N,A);if(us.length>=ARMY_MAX)continue;const c=us[0];if(!c){best=A;bd=0;break}const d=km(c.sea?c.sea.from:c.p,u.sea?u.sea.from:u.p);if(d<bd&&d<1500&&sameReach(N.tag,c,u)){bd=d;best=A}}
+    if(!best)best=newArmy(N,[]);u.army=best.id;if(N.tag===S.player&&typeof logAgg==='function'){const A=best;logAgg('org','','mil',X=>aggAdd(X,A.n),X=>`本月新編入集團軍的師(新練好或卸下守備任務):${aggList(X)}${GP.length?'(守備類的師優先編進守備池)':'(想留給自動派守備的師,可以把一個集團軍設為守備池)'}。`)}}
   // 將領:先把最好的將領給最大的集團軍
   const arms=N.armies.slice().sort((a,b)=>armyUnits(N,b).length-armyUnits(N,a).length);
   for(const A of arms){if(A.gen&&S.gens[A.gen]&&(!S.exp||p2GenUsable(S.gens[A.gen])))continue;const f=freeGens(N).sort((a,b)=>b.sk-a.sk);let g=f.find(x=>!x.mar)||f[0];if(!g)g=genericGen(N.tag,false);A.gen=g.id}

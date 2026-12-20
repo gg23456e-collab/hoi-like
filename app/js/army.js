@@ -108,6 +108,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   /* 只打「朝目標方向」的省份:離目標不比我方最接近目標的前線省份遠。目標本身剛受挫在休整時,不會改打反方向的省份(例如目標馬賽卻去打杜林) */
   let foc=null;if(A.obj!=null){let e0=-1,d0=1e9;const base=Math.min(...F.map(p=>km(p,A.obj)))+50;for(const p of F)for(const q of NB[p]){if(q>=NL||!isEn(S.prov[q].c)||(A._stop&&A._stop[q]!=null&&S.day-A._stop[q]<20)||A._give[q]!=null)continue;const d=km(q,A.obj);if(d>base)continue;if(d<d0){d0=d;e0=q}}
     if(e0>=0)foc=new Set(F.filter(p=>NB[p].includes(e0)))}
+  Object.defineProperty(A,'_focP',{value:foc?[...foc]:null,writable:true,configurable:true,enumerable:false});/* 精銳輪換用(plansTick) */
   const sm=A.thr||(A.thr={});const thr={};let tt=0;for(const p of F){let t=1;for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))t+=(bd?foreignPowerAt(tgt,q):enemyPowerAt(tag,q))/12;
     t=sm[p]==null?t:sm[p]*.85+t*.15;sm[p]=t;thr[p]=foc&&foc.has(p)?t*3:t;tt+=thr[p]}
   for(const k in sm)if(!F.includes(+k))delete sm[k];
@@ -227,5 +228,23 @@ function previewTxt(v){if(!v)return '';const r=v.r;const verdict=r>=1.5?'有利'
   if(r<.6)L.push('建議:集中更多部隊、從多個方向進攻,或先取得制空權');
   return L.join('\n')}
 function widthPow(us,e,att,cap){const l=us.map(u=>[u,unitPow(u,e,att)]).sort((x,y)=>y[1]-x[1]);let w=0,s=0;for(const[u,v]of l){const uw=UT(u).w;if(w&&w+uw>cap)continue;w+=uw;s+=v}return s}
-function plansTick(N){window._pullBuf={};for(const A of N.armies||[])armyPlanTick(N,A);
+/* 精銳輪換(只用在玩家的集團軍):有進攻目標的集團軍,要進攻的那段前線被補給上限擋住、自己的師只能在後方待命時,
+   把那段前線上我國其他集團軍裡比較弱的師(每寬度的攻擊力低 25% 以上、沒在作戰、10 天內沒調動過)和待命的強師對調:強師上前線,弱師退到旁邊的後方省份。
+   例如第9集團軍(重步兵與傘兵)在羅馬待命三個月,前線位置全被第2集團軍的普通步兵佔著。CAPT=noswap 不用 */
+function eliteSwap(N){if(!S.exp||window.CAPT==='noswap')return;const tag=N.tag;let sw=0;const done=[];
+  for(const A of N.armies||[]){if(A.obj==null||A.hold||!A._focP||!A._focP.length||!(A._rear>0))continue;const E=A.obj;const q=u=>unitPow(u,E,true)/Math.max(1,UT(u).w||1);
+    const free=u=>!u.sea&&!u.man&&!u.gar&&u.hg==null&&u.og==null&&!u.path.length&&u.att==null&&u.org>.5&&u.str>.6;
+    const rear=armyUnits(N,A).filter(u=>free(u)&&!A._focP.includes(u.p)).map(u=>[u,q(u)]).sort((a,b)=>b[1]-a[1]);if(!rear.length)continue;let n=0;
+    for(const p of A._focP){const occ=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))).length+S.units.filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.path[u.path.length-1]===p).length;if(occ<provCap(p))continue;
+      const weak=(S.at[p]||[]).filter(u=>u.tag===tag&&u.army!==A.id&&free(u)&&(u.reT==null||S.day-u.reT>=10)).map(u=>[u,q(u)]).sort((a,b)=>a[1]-b[1]);
+      while(rear.length&&weak.length&&sw<8){const [e,qe]=rear[0],[o,qo]=weak[0];if(qe<qo*1.25)break;
+        const back=NB[p].filter(x=>x<NL&&friendly(tag,x)&&!hostileAt(tag,x)&&!NB[x].some(y=>y<NL&&atWar(tag,S.prov[y].c))&&(S.at[x]||[]).filter(u=>!u.sea).length<provCap(x)).sort((a,b)=>km(a,e.p)-km(b,e.p))[0];const dO=back!=null?back:e.p;
+        const pe=findPath(tag,e.p,p,e.type,true),po=findPath(tag,o.p,dO,o.type,true);rear.shift();weak.shift();if(!pe||!pe.length||!po||!po.length)continue;
+        const oA=(N.armies||[]).find(B=>B.id===o.army);e.path=pe;e.rd=null;e.reT=S.day;mvNote(e,'sw',`${A.n}:換下${oA?oA.n:''}較弱的師,上${pname(p)}`);o.path=po;o.rd=null;o.reT=S.day;mvNote(o,'sw',`讓位給${A.n}的${UT(e).n||'師'}`);sw++;n++}}
+    if(n)done.push(`${A.n} ${n} 個師`)}
+  if(done.length&&tag===S.player)logAgg('swap','','mil',X=>{for(const d of done)aggAdd(X,d.replace(/ \d+ 個師$/,''),+d.match(/(\d+) 個師$/)[1])},X=>`本月精銳輪換:${aggList(X,' 個師')}換到進攻目標前的前線(前線補給上限已滿,和其他集團軍較弱的師對調)。`)}
+function plansTick(N){window._pullBuf={};
+  /* 對手已投降或不再交戰的前線(不是邊境布防):清掉,不要讓卡片一直寫「對南斯拉夫前線」;持續自動防禦開著時交給它重新分配 */
+  for(const A of N.armies||[]){const t=A.front&&A.front.tgt;if(!t||A.front.border||atWar(N.tag,t))continue;const X=N_(t);const why=!X||!X.alive||X.capSI?'已投降':'已不再交戰';A.front=null;A.manFront=false;if(N.tag===S.player)log(`${A.n}的對${nm(t)}前線已結束(${nm(t)}${why})。${N.autoDef?'持續自動防禦會重新分配它的前線。':'請重新指派前線,或交給自動防禦。'}`,'warn','mil');if(N.autoDef)N._adNow=true}
+  for(const A of N.armies||[])armyPlanTick(N,A);eliteSwap(N);
   for(const[p,B]of Object.entries(window._pullBuf)){const d=[...B.dest].join('、');const one=(B.ar.length===1?`${B.ar[0].replace(/ \d+$/,'')}:${pname(+p)}有被包圍的危險,撤出 ${B.n} 個師到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`:`${pname(+p)}有被包圍的危險:${B.ar.length} 個集團軍共撤出 ${B.n} 個師(${B.ar.join('、')})到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`);/* 每月合併成一行:本月次數與總數,加上最近一次的細節 */logAgg('pull','warn','mil',A=>{A.dv=(A.dv||0)+B.n;A.last=one},A=>A.n>1?`本月因有被包圍的危險自動撤兵 ${A.n} 次,共撤出 ${A.dv} 個師。最近一次:${A.last}`:A.last)}window._pullBuf=null}
