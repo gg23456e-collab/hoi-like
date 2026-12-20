@@ -2,7 +2,7 @@
 // 援助的後續回報:受援國收復首都或重要城市、受援國的敵人投降時,告訴玩家「我國曾經伸出援手」。
 // 只記錄、只顯示,不影響遊戲數值。所有國家同一套規則(只對玩家國家記錄)。
 'use strict';
-const CHRON_MAX=400;
+const CHRON_MAX=1500;/* 回憶錄要能翻完整場戰爭:原本 400 筆,後期會把前幾年擠掉 */
 const CHRON_CITY_PV=5;   // 本國的重要城市:勝利點 5 以上
 const CHRON_AIDCITY_PV=9; // 受援國的重要城市:首都或勝利點 9 以上
 function chronOn(){return !!(S&&S.player&&N_(S.player))}
@@ -24,6 +24,7 @@ function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];return d!=null?`在${nm(t)}
     if(got.length)chron(`${nm(t)}和會:我國取得${got.slice(0,3).map(pname).join('、')}${got.length>3?` 等 ${got.length} 個省份`:''}。`,'win');
     else if(c.parts&&c.parts.includes(me))chron(`參加${nm(t)}和會。`,'dip')}}catch(e){}return r}}
 {const o=window.flushAnnih;window.flushAnnih=function(){try{const Q=S.annQ;if(Q&&S.player){for(const q of Object.values(Q)){const n=Object.values(q.n).reduce((a,b)=>a+b,0);
+  {const X=chronX();if(q.mine)X.lost+=n;else if(q.en)X.kill+=n}
   if(q.mine&&n>=3)chron(`${n} 個師在${pname(q.p)}被殲滅。`,'loss');else if(!q.mine&&n>=5)chron(`在${pname(q.p)}殲滅${nm(q.tag)} ${n} 個師。`,'win')}}}catch(e){}return o.apply(this,arguments)}}
 // 國策:只記路線選擇(有互斥)、非歷史與大型國策
 {const o=window.focusDay;window.focusDay=function(N){const me=N&&N.tag===S.player&&N.focus;const n0=me?N.focus.done.length:0;const r=o.apply(this,arguments);
@@ -40,4 +41,25 @@ function chronDaily(){if(!chronOn())return;const me=S.player,M=N_(me);const W=S.
   if(S.aidBy)for(const t in S.aidBy){const R=N_(t);if(!R||!R.alive||t===me||atWar(me,t))continue;const A=W.a[t]=W.a[t]||{};
     for(let i=0;i<NL;i++){if(P[i].tag!==t||(i!==R.cap0&&PV[i]<CHRON_AIDCITY_PV))continue;const ok=chronCtl(i,t);const was=A[i];if(was==null){A[i]=ok?1:0;continue}
       if(was&&!ok)A[i]=0;else if(!was&&ok){A[i]=1;if(S.day>=S.aidBy[t]){const m=`${nm(t)}收復${pname(i)}${i===R.cap0?'(首都)':''}。${chronAidLine(t)}`;chron(m,'aid');log(m,'good')}}}}}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily()}catch(e){}return r}}
+// 將領離開(殉國、被俘、撤職、受傷休養、調走等):只記我國的將領
+{const o=window.p2GenGone;if(o)window.p2GenGone=function(g,why,temp){const r=o.apply(this,arguments);try{if(g&&g.tag===S.player&&!g.generic){if(!temp)chronX().gens++;}if(g&&g.tag===S.player&&!g.generic)chron(`將領${g.n}${why}${temp?'':',不會再回來'}。`,'gen')}catch(e){}return r}}
+{const o=window.p2GenAway;if(o)window.p2GenAway=function(g,days,why){const r=o.apply(this,arguments);try{if(g&&g.tag===S.player&&!g.generic)chron(`將領${g.n}${why}(${days} 天後回來)。`,'gen')}catch(e){}return r}}
+// 長期堅守:我國部隊守住同一個省份,敵軍一再進攻(中間停不到 30 天),滿 180 天、一年、兩年各記一次,寫出守在那裡的集團軍
+const CHRON_HOLD=[180,365,730];
+function chronHold(){const me=S.player,W=S.chronW;const H=W.h=W.h||{};const seen=new Set();
+  for(const b of S.battles||[]){const E=b.E;if(!chronCtl(E,me)||!(b.ds||[]).some(d=>d.tag===me))continue;seen.add(E);let h=H[E];if(!h||S.day-h.l>30)h=H[E]={s:S.day,l:S.day,m:0};h.l=S.day;
+    const cnt={};for(const d of b.ds)if(d.tag===me&&d.army!=null)cnt[d.army]=(cnt[d.army]||0)+1;const aid=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0];if(aid!=null){const A=(N_(me).armies||[]).find(a=>String(a.id)===aid);if(A)h.a=A.n}
+    const days=S.day-h.s;{const X=chronX();if(days>(X.hold?X.hold.d:0))X.hold={d:days,p:E,a:h.a||''}}if(h.m<CHRON_HOLD.length&&days>=CHRON_HOLD[h.m]){h.m++;chron(`${h.a||'我軍'}在${pname(E)}擋住${nm(b.at)}的進攻已經 ${days>=365?Math.floor(days/365)+' 年':days+' 天'}。`,'hold')}}
+  for(const k of Object.keys(H))if(!seen.has(+k)&&(S.day-H[k].l>30||!chronCtl(+k,me)))delete H[k]}
+// 結束畫面用的統計(只從紀錄算):重要城市易手次數(只算牽涉我方或盟友的易手)、被殲滅與殲滅的師、一去不回的將領、守最久的省份
+function chronX(){const W=S.chronW=S.chronW||{c:{},a:{}};return W.x=W.x||{own:{},flip:{},lost:0,kill:0,gens:0,hold:null}}
+function chronFlips(){const me=S.player,X=chronX();for(let i=0;i<NL;i++){if(PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,o=X.own[i];if(o==null){X.own[i]=c;continue}
+  if(o!==c){X.own[i]=c;if(o===me||c===me||allied(me,o)||allied(me,c))X.flip[i]=(X.flip[i]||0)+1}}}
+function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.length)return '';
+  const w=C.find(l=>l.k==='war');if(w){const m=Math.max(0,Math.round((S.day-w.d)/30.44));L.push(`從${dstr(w.d)}的第一場戰爭算起,打了 ${m>=12?Math.floor(m/12)+' 年'+(m%12?` ${m%12} 個月`:''):m+' 個月'}。`)}
+  const fl=Object.entries(X.flip).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,2);if(fl.length)L.push(`${fl.map(([p,n])=>`${pname(+p)}易手 ${n} 次`).join(',')}。`);
+  if(X.lost||X.kill)L.push(`${X.lost?`我國有 ${X.lost} 個師被殲滅,再也沒有回來`:'我國沒有整師被殲滅'}${X.kill?`;我軍殲滅敵軍 ${X.kill} 個師`:''}。`);
+  if(X.gens)L.push(`${X.gens} 位將領離開後沒有再回來。`);
+  if(X.hold&&X.hold.d>=180)L.push(`守得最久的是${pname(X.hold.p)}:${X.hold.a||'我軍'}在那裡擋了 ${X.hold.d>=365?(X.hold.d/365).toFixed(1)+' 年':X.hold.d+' 天'}。`);
+  L.push(`還記得${dstr(C[0].d)}嗎?回憶錄的第一頁寫著:${C[0].msg}`);return L.join('\n')}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily();if(chronOn()&&S.chronW){chronHold();chronFlips()}}catch(e){}return r}}

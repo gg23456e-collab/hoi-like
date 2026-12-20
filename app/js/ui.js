@@ -1582,7 +1582,8 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
       let c=0;try{c=+(localStorage.getItem('wf-evhint')||0)}catch(_){}if(c<3){toast('事件看完了,遊戲維持暫停(按空白鍵繼續)。想讓關掉事件後自動繼續,可以在上方「自動暫停」選單取消勾選「關閉事件視窗後維持暫停」。');try{localStorage.setItem('wf-evhint',c+1)}catch(_){}}}
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   const b=m.querySelector('button');if(b)b.focus()}
-window.showGameOver=function(msg){const N=S.player&&N_(S.player);showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}可以打開戰爭報告看結算;重新整理頁面可以再玩一次。`,[['看結算',()=>{showReport()}],['關閉',()=>{}]])};
+window.showGameOver=function(msg){const N=S.player&&N_(S.player);let end='';try{end=typeof chronEndText==='function'?chronEndText():''}catch(e){}
+  showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}${end?`\n\n戰爭結束了。\n${end}`:''}\n\n(「返回主選單」會重新整理頁面;存檔都還在。按「關閉」可以留在地圖上繼續看。)`,[...((S.chron||[]).length?[['翻閱回憶錄',()=>{showMemoir(0)}]]:[]),['看結算',()=>{showReport()}],['返回主選單',()=>{location.reload()}],['關閉',()=>{}]])};
 window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
 // 例行訊息(部署、研究、下水等)共用一張卡片,原地更新,不再一張張疊上去。詳細內容仍在戰報
@@ -1755,7 +1756,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
   const caps=S.caps||[];
   h+=`<h2 style="font-size:16px;margin-top:14px">投降紀錄(${caps.length})</h2>`+(caps.length?caps.map(c=>`<div class="small">${dstr(c.d)} · ${flagHTML(c.t,'s')} ${c.t==='SPA'&&c.main==='NSP'?'西班牙共和政府向佛朗哥的國民軍投降':esc(nm(c.t))+'向'+esc(nm(c.main))+'投降'}</div>`).join(''):'<p class="small mut">目前還沒有國家投降。</p>');
   const big=S.log.filter(l=>(l.kind==='big'||l.kind==='lead')&&!/投降了!/.test(l.msg)).slice(0,25);
-  {const C=S.chron||[];const ic={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜'};h+=`<h2 style="font-size:16px;margin-top:14px">${esc(nm(S.player))}編年史(${C.length})</h2>`+(C.length?`<div style="max-height:320px;overflow:auto">${C.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${ic[l.k]||'·'} ${esc(l.msg)}</div>`).join('')}</div>`:'<p class="small mut">還沒有記錄。宣戰、城市得失、援助、和會、重要國策等會自動記在這裡。</p>')}
+  {const C=S.chron||[];const ic=CHRON_IC;h+=`<div class="row" style="border:0;margin-top:14px"><h2 class="grow" style="font-size:16px">${esc(nm(S.player))}編年史(${C.length})</h2>${C.length?'<button class="sm" data-memo="1">按年份翻閱(戰爭回憶錄)</button>':''}</div>`+(C.length?`<div style="max-height:320px;overflow:auto">${C.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${ic[l.k]||'·'} ${esc(l.msg)}</div>`).join('')}</div>`:'<p class="small mut">還沒有記錄。宣戰、城市得失、援助、和會、重要國策等會自動記在這裡。</p>')}
   h+=`<h2 style="font-size:16px;margin-top:14px">世界大事記</h2>`+big.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${esc(l.msg)}</div>`).join('');
   h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   const hit=$('rephit');if(hit){const sv=$('repsvg'),tip=$('reptip'),xl=$('repx');
@@ -1767,7 +1768,24 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
       tip.style.display='block';const left=x/sx;tip.style.left=(left>r.width*.6?left-tip.offsetWidth-12:left+12)+'px';tip.style.top='8px'};
     hit.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
   m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(UI.evq.length)nextEvent();return}
+    if(e.target.closest('[data-memo]')){showMemoir(1);return}
     const b=e.target.closest('[data-rm]');if(b){UI.repM=+b.dataset.rm;showReport()}}}
+// ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------
+const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'✉️',hold:'🛡️'};
+const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['dip','外交'],['focus','國策']];
+function showMemoir(back){const m=$('modal'),C=S.chron||[];const ys=[...new Set(C.map(l=>dateOf(l.d).y))];
+  if(UI.memY==null||!ys.includes(UI.memY))UI.memY=ys.length?ys[ys.length-1]:dateOf(S.day).y;if(back!=null)UI.memBack=back;
+  const L=C.filter(l=>dateOf(l.d).y===UI.memY);const cnt={};for(const l of L)cnt[l.k]=(cnt[l.k]||0)+1;
+  let h=`<div class="card" id="memo" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${esc(nm(S.player))}戰爭回憶錄 <span class="small mut" style="font:400 13px sans-serif">${C.length?`${dstr(C[0].d)} 至 ${dstr(S.day)}`:''}</span></h2>${UI.memBack?'<button data-mback="1">回到戰爭報告</button>':''}<button data-close="1">關閉</button></div>`;
+  if(!C.length)h+='<p class="mut">還沒有記錄。宣戰、城市得失、長期堅守、將領離開、援助與求援、和會、重要國策等會自動記下來。</p>';
+  else{h+=`<div class="btns" role="group" aria-label="年份">${ys.map(y=>`<button class="sm${y===UI.memY?' pri':''}" data-my="${y}">${y} 年</button>`).join('')}</div>`;
+    h+=`<p class="small">${UI.memY} 年共 ${L.length} 筆:${MEMO_SUM.filter(([k])=>cnt[k]).map(([k,n])=>`${CHRON_IC[k]} ${n} ${cnt[k]}`).join(' · ')}</p>`;
+    let mo=0;h+='<div style="max-height:60vh;overflow:auto">';for(const l of L){const t=dateOf(l.d);if(t.m!==mo){mo=t.m;h+=`<h3 style="font-size:14px;margin:10px 0 2px">${t.m} 月</h3>`}h+=`<div class="small"><span class="mut">${t.m}月${t.d}日</span> ${CHRON_IC[l.k]||'·'} ${esc(l.msg)}</div>`}h+='</div>';
+    const i=ys.indexOf(UI.memY);h+=`<div class="btns">${i>0?`<button class="sm" data-my="${ys[i-1]}">← ${ys[i-1]} 年</button>`:''}${i<ys.length-1?`<button class="sm" data-my="${ys[i+1]}">${ys[i+1]} 年 →</button>`:''}</div>`}
+  h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
+  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.memBack=0;renderPane(true);if(UI.evq.length)nextEvent();return}
+    if(e.target.closest('[data-mback]')){UI.memBack=0;showReport();return}
+    const b=e.target.closest('[data-my]');if(b){UI.memY=+b.dataset.my;showMemoir()}}}
 // ---------- 新手教學 ----------
 const TUT=[
  [null,'歡迎','這是一場從 1936 年開始的世界大戰。遊戲現在是暫停的,教學會帶你看過主要的操作。隨時可以按「結束教學」離開。'],
@@ -1961,6 +1979,6 @@ async function showSaves(){const m=$('modal');let L;
             const meta=await saveImport(k,txt);toast(`已匯入到${label(k)}:${meta.name||nm(meta.tag)}(已確認寫入)。`,'good');showSaves()}
           catch(err){toast('匯入失敗:'+(err&&err.message||err),'bad')}};inp.click()}
     }catch(err){console.error(err);toast('失敗:'+(err&&err.message||err),'bad')}}}
-window.__ui={UI,orderFeedback,showSaves,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay,autoDefense,toastQ,renderSel,playerBuild,showHelp};
+window.__ui={UI,showMemoir,showReport,orderFeedback,showSaves,startGame,rightClick,leftClick,toS,regionAt,centerOn,renderPane,renderPinfo,renderTop,setSpeed,perDay,autoDefense,toastQ,renderSel,playerBuild,showHelp};
 boot();
 }
