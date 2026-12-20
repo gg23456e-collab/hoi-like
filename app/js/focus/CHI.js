@@ -302,4 +302,4 @@ DECISIONS.cl_mil={n:'國民兵團',d:'組建 2 個步兵師(照常扣步兵師�
 // 史迪威事件:完成國策「中國戰區」180 天後
 EXP_EVENTS.push({id:'chi_stil',x:{byFocus:true,trig:()=>S.evReq&&S.day-S.evReq.chi_stil>=180,lapse:()=>!alive('CHI')},cond:()=>alive('CHI'),run(){const C=N_('CHI');
   ask('CHI','史迪威事件','史迪威要求指揮全部中國軍隊,並把美援分給共軍;他和蔣中正的衝突已經公開。\n・讓史迪威指揮駐印軍與遠征軍:精神「史迪威指揮」(有將領的集團軍進攻 +10%,穩定度 −5%)。\n・撤換史迪威:精神「撤換史迪威」(穩定度 +5%)。',
-    [['讓史迪威指揮',()=>{addSpirit(C,'cl_stil');log('史迪威出任中國駐印軍與遠征軍指揮。','big')}],['撤換史迪威',()=>{addSpirit(C,'cl_stilout');log('蔣中正要求撤換史迪威,美國召回史迪威。','big')}]],1)}});
+    [['讓史迪威指揮',()=>{addSpirit(C,'cl_stil');log('史迪威出任中國駐印軍與遠征軍指揮。','big')}],['撤換史迪威',()=>{addSpirit(C,'cl_stilout');/* 已經調到中國的史迪威回美國(之後也不會再調來) */const g=Object.values(S.gens||{}).find(x=>x.n==='約瑟夫·史迪威'&&x.tag==='CHI');if(g&&N_('USA')){p2Handover(C,g,'召回美國');g.tag='USA'}log('蔣中正要求撤換史迪威,美國召回史迪威。','big')}]],1)}});

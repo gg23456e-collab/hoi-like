@@ -640,7 +640,7 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
     log(`我軍收復${pname(p)},交還${nm(q.c)}`+(pt.length?`:${nm(q.c)}拿回${pt.join('、')},${nm(old)}失去這些產能。`:'。'),pt.length&&(q.mil||q.civ||PV[p]>=5)?'good':'')}
   // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
   /* 本土小省份(勝利點 5 以下)收回時也寫日誌,和失守的通知對應(重要城市由 cityNews 通知) */if(tag===S.player&&P[p].tag===tag&&PV[p]<5&&atWar(tag,old)){const R=N_(tag)._rt&&N_(tag)._rt[p];log(`我軍收復本土省份${pname(p)}${R&&R.on!=null?'(自動收復)':''}。`,'good','mil')}
-  if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
+  if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。${defPriNote(old,p)}`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);relocateCapital(old)}
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
 // 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上
@@ -655,7 +655,11 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
   if(friendlyNow&&own===pl&&nowC===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('good',`我軍收復了${pname(p)}(勝利點 ${PV[p]})`,false,p);
   if(friendlyNow){const cr=tag===pl&&typeof p2Credit==='function'?p2Credit(pl,p):'';if(tag===pl&&typeof p2RecCity==='function')p2RecCity(pl,p);const ca=cr&&window.CAPT!=='oldcr'?p2CreditA(pl,p):null;const nt=ca&&ca.A.obj==null?'(集團軍沒有設定進攻目標,是旗下的師另外下令或移動途中接戰打下的)':'';log(own===pl&&nowC===pl?`${cr||'我軍'}收復了${pname(p)}${nt}!`:`${tag===pl?cr||'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})${nt}。`,'good')}
   else if(own===nowC){/* 奪回我方佔領的城市:和本土城市失守一樣寫出經過 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)';log(`${nm(own)}奪回了${pname(p)}${how}。`,'bad')}
-  else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)';log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
+  else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)';log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。${old===pl&&P[p].tag===pl?defPriNote(pl,p):''}`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
+/* 本土省份失守時:玩家的自動防禦設了「優先」方向,而失守的地方離那些國家都很遠(400 公里以上),提醒去檢查設定 */
+function defPriNote(pl,p){const N=N_(pl);if(!N||!N.autoDef||!N.defPref)return '';const pri=Object.keys(N.defPref).filter(t=>N.defPref[t]==='pri'&&alive(t));if(!pri.length)return '';
+  for(let i=0;i<NL;i++)if(pri.includes(S.prov[i].c)&&km(p,i)<400)return '';
+  return `你在自動防禦設了優先防守${pri.map(nm).join('、')},失守的是另一個方向,可以到陸軍頁的自動防禦設定檢查。`}
 /* 本土失地追蹤(玩家):失守當下只暫停一次,很容易漏看(蘇軍在柏林旁待了 7 個月)。仍未收復滿 14 天再提醒,之後每 30 天一次 */
 function homeLostList(tag){const out=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].o===tag&&atWar(tag,S.prov[i].c))out.push(i);return out}
 /* 流亡:首都已搬離失守的原首都,或本土八成以上被佔。這時本土失守相關的提醒只記在戰報、不暫停(CAPT=oldhp 回到舊版) */
@@ -873,7 +877,7 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}capture(dst,tag);if(tag===S.player)log(`登陸${pname(dst)}成功!`,'good')}
-      else{for(const u of us){u.str*=.5;u.org=0}if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`登陸${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
+      else{for(const u of us){u.str*=.5;u.org=0}/* 守方是玩家:登陸被擊退也要通知,不然只看得到對方出發的訊息,地圖上卻沒有敵軍 */if(tag!==S.player&&S.player&&(S.prov[dst].c===S.player||D.some(d=>d.tag===S.player)))log(`${nm(tag)}軍 ${us.length} 個師在${pname(dst)}登陸,被守軍擊退:登陸戰力 ${Math.round(ap)},守軍 ${D.length} 個師的防禦 ${Math.round(dp)}。登陸部隊兵力減半,撤回出發的港口。`,'good','mil');if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`登陸${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`登陸${pname(dst)}失敗,部隊撤回:${us.length} 個師的登陸戰力 ${Math.round(ap)}(登陸時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};登陸戰力要超過守軍的 0.8 倍才能成功。登陸部隊兵力減半、組織度歸零。`,'bad')}}
     else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.08:.15):.3)*po2}capture(dst,tag);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good');else if(tag===S.player&&!para)log(`${us.length} 個師經海路抵達${pname(dst)},已經上岸。`,'good','mil')}}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
 // 測試版:佔領的城市要逐步修復才成為補給中心(見 hubStart);有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
