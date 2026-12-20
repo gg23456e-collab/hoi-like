@@ -38,7 +38,7 @@ function chronDaily(){if(!chronOn())return;const me=S.player,M=N_(me);const W=S.
     if(mine&&!was){F[i]=1;if(!(N_(P[i].tag)&&N_(P[i].tag).cap0===i&&alive(P[i].tag)&&M.war.includes(P[i].tag)))/* 交戰中敵國的首都由下面另外記;對方已投降(例如波蘭)時,首都失而復得照一般城市記 */chron(`我軍攻佔${pname(i)}(${nm(P[i].tag)})。`,'win')}else if(!mine&&was){F[i]=0;chron(`${pname(i)}被${nm(c)}奪回。`,'loss')}}
   /* 已不再交戰的國家,首都的紀錄要清掉:否則對方復國再參戰時沿用舊紀錄,收復首都不會寫進大事記 */for(const k of Object.keys(W.c))if(k[0]==='e'&&!M.war.includes(k.slice(1)))delete W.c[k];
   for(const t of M.war){const E=N_(t);if(!E||!E.alive||E.cap0==null)continue;const i=E.cap0;const k='e'+t;const mine=S.prov[i].c===me;if(W.c[k]==null){W.c[k]=mine?1:0;continue}/* 第一次看到(開戰當下、讀舊存檔):只記下現況,不寫成剛攻佔 */if(mine&&!W.c[k]){W.c[k]=1;chron(`我軍攻佔${nm(t)}的首都${pname(i)}。`,'win')}else if(!mine&&W.c[k])W.c[k]=0}
-  if(S.aidBy)for(const t in S.aidBy){const R=N_(t);if(!R||!R.alive||t===me||atWar(me,t))continue;const A=W.a[t]=W.a[t]||{};
+  if(S.aidBy)for(const t in S.aidBy){const R=N_(t);if(!R||!R.alive||t===me||atWar(me,t))continue;if(R.capSI){delete W.a[t];continue}/* 受援國已投降:和會把城市劃回去不算「收復」(原本德國投降後接著記「德國收復柏林」) */const A=W.a[t]=W.a[t]||{};
     for(let i=0;i<NL;i++){if(P[i].tag!==t||(i!==R.cap0&&PV[i]<CHRON_AIDCITY_PV))continue;const ok=chronCtl(i,t);const was=A[i];if(was==null){A[i]=ok?1:0;continue}
       if(was&&!ok)A[i]=0;else if(!was&&ok){A[i]=1;if(S.day>=S.aidBy[t]){const m=`${nm(t)}收復${pname(i)}${i===R.cap0?'(首都)':''}。${chronAidLine(t)}`;chron(m,'aid');log(m,'good')}}}}}
 // 將領離開(殉國、被俘、撤職、受傷休養、調走等):只記我國的將領
