@@ -38,10 +38,11 @@ const LATE_TPL={
   arm:{n:'裝甲師',b:{arm:4,inf:1,art:1},tech:'arm1'},
 };
 const LATE_DIV_DAYS=10,LATE_DIV_MIN=2,LATE_DIV_MAX=12;
-function lateTplId(N,kind){let k=LATE_TPL[kind]?kind:'inf';if(LATE_TPL[k].tech&&!has(N,LATE_TPL[k].tech))k=k==='mech'?(has(N,'mot1')?'mot':'inf'):'inf';
-  const id='lt_'+k;N.tpl=N.tpl||defaultTpls();if(!N.tpl[id])N.tpl[id]={n:LATE_TPL[k].n,b:{...LATE_TPL[k].b}};return id}
+function lateTplKey(N,kind){let k=LATE_TPL[kind]?kind:'inf';if(LATE_TPL[k].tech&&!has(N,LATE_TPL[k].tech))k=k==='mech'?(has(N,'mot1')?'mot':'inf'):'inf';return 'lt_'+k}
+/* 範本名稱加「(國策)」,和玩家自己的「步兵師」分得出來(原本同名,存檔時會被改成「步兵師 2」) */
+function lateTplId(N,kind){const id=lateTplKey(N,kind),k=id.slice(3);N.tpl=N.tpl||defaultTpls();if(!N.tpl[id])N.tpl[id]={n:LATE_TPL[k].n+'(國策)',b:{...LATE_TPL[k].b}};return id}
 function lateDivCost(N,id){const T=tplStats(N,id);let c=0;for(const k in T.eq)c+=(T.eq[k]||0)*(EQ[k]?EQ[k].cost:1);return Math.max(1,c)}
-function lateDivN(N,kind){const id=lateTplId(N,kind);return Math.max(LATE_DIV_MIN,Math.min(LATE_DIV_MAX,Math.round((N.cMil||0)*LATE_DIV_DAYS/lateDivCost(N,id))))}
+function lateDivN(N,kind){const k0=lateTplKey(N,kind);const had=!!(N.tpl&&N.tpl[k0]);const id=lateTplId(N,kind);const n=Math.max(LATE_DIV_MIN,Math.min(LATE_DIV_MAX,Math.round((N.cMil||0)*LATE_DIV_DAYS/lateDivCost(N,id))));/* 只是估計(例如國策卡片的預估師數)時,不留下沒有部隊用的範本 */if(!had&&!S.units.some(u=>u.tag===N.tag&&u.tp===id))delete N.tpl[id];return n}
 // city:部署的城市(不在手上時放首都);nm:番號
 function lateDivs(N,kind,nmx,city){const id=lateTplId(N,kind);const n=lateDivN(N,kind);let p=-1;
   if(city){const c=provByCity(city);if(c>=0&&S.prov[c].c===N.tag)p=c}if(p<0)p=deployProv(N);if(p<0)return 0;
