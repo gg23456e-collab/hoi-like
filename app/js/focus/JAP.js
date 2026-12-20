@@ -198,7 +198,7 @@ function jShanghaiLand(){const sh=provByCity('上海');if(sh<0)return 0;const J=
   const go=us.map(u=>[u,seaRoute(u.p,dst)]).filter(x=>x[1]);
   // 全部同一天抵達(以最遠的為準),一起登陸
   const days=Math.max(0,...go.map(([u,r])=>Math.round(3+r.length*1.4+3)));
-  for(const[u,route]of go){u.sea={dst,days,inv:true,danger:false,from:u.p,route,keepOrg:true};u.path=[];u.att=null}
+  for(const[u,route]of go){u.sea={dst,days,inv:true,danger:false,from:u.p,route,keepOrg:true};u.path=[];u.att=null;mvNote(u,'ev','第二次上海事變')}
   if(go.length&&typeof addSpirit==='function')addSpirit(J,'jap_navsup',120+days);
   return go.length}
 EXP_EVENTS.push(
