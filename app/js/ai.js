@@ -774,7 +774,7 @@ const EVENTS=[
    ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
    ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰,並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
- {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&(atWar('GER','FRA')||atWar('GER','ENG')),run(){
+ {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&['FRA','ENG'].some(t=>alive(t)&&atWar('GER',t)&&!atWar('ITA',t))/* 已經和英法交戰(例如玩家自己宣戰)就不再問 */,run(){
    ask('ITA','義大利參戰','德國在西線節節勝利。義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
  {id:'grc',d:[1940,10,28],cond:()=>alive('ITA')&&alive('GRE')&&!atWar('ITA','GRE')&&N_('ITA').war.length>0,run(){
    ask('ITA','進攻希臘','從阿爾巴尼亞進攻希臘?',[['進攻',()=>declareWar('ITA','GRE')],['不要',()=>{}]],0)}},
@@ -812,7 +812,7 @@ function runEvents(){S.firedD=S.firedD||{};
 // ev.x = {early:[年,月,日] 最早日期, trig:(mo)=>bool 觸發門檻(mo=過了最早日期幾個月,用來逐步放寬),
 //         byFocus:true 只由國策或決議觸發(fireEvent), lapse:()=>bool 前提永久消失時放棄}
 // ev.cond() 是前提:不成立就等待(不會像舊版一樣錯過日期就永遠不發生)
-function runEventX(ev,x){if(x.early&&S.day<dayOf(...x.early))return;
+function runEventX(ev,x){if(x.early&&S.day<dayOf(...x.early)&&!(x.pre&&x.pre()))return;/* pre:條件已經成立時不必等到 early 日期 */
   if(x.lapse&&x.lapse()){S.fired[ev.id]=true;S.firedD[ev.id]=-1;return}
   if(x.byFocus&&!(S.evReq&&S.evReq[ev.id]!=null))return;
   if(!ev.cond())return;
