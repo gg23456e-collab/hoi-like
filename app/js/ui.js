@@ -806,7 +806,7 @@ function autoDefense(N){organize(N);const tag=N.tag;
      (例如英軍只在義大利南端有灘頭時,不會把全部集團軍塞進卡拉布里亞,法國海岸的部隊留在原地) */
   for(const f of fr){let c=0;for(const p of bm[f.tgt]){const oth=(S.at[p]||[]).filter(u=>!u.sea&&u.tag!==tag).length;c+=Math.max(0,provCap(p)-oth)}f.cap=Math.max(8,Math.min(Math.round(c*1.5),f.en*3))}
   const room=f=>got[f.tgt]<f.cap;const spare=[];
-  /* 手動指定前線、剛攻下目標或正在進攻的集團軍不重新分配,但它的兵力算進那個方向 */for(const A of N.armies||[])if((A.manFront||(A.obj==null&&!A.hold&&busyA(A)))&&A.front&&got[A.front.tgt]!=null&&armyUnits(N,A).length){got[A.front.tgt]+=armyUnits(N,A).length;(plan[A.front.tgt]=plan[A.front.tgt]||[]).push(A.n+(A.manFront?'(手動)':'(作戰中)'))}
+  /* 手動指定前線、剛攻下目標或正在進攻的集團軍不重新分配,但它的兵力算進那個方向 */for(const A of N.armies||[])if((A.manFront||(A.obj==null&&!A.hold&&busyA(A)))&&A.front&&got[A.front.tgt]!=null&&armyUnits(N,A).length){got[A.front.tgt]+=armyUnits(N,A).length;(plan[A.front.tgt]=plan[A.front.tgt]||[]).push(A.n+(A.manFront?'(手動)':A._held?'(剛攻下目標)':'(作戰中)'))}
   const give=f=>{if(!pool.length)return;pool.sort((a,b)=>dist(a,f.tgt)-dist(b,f.tgt));const A=pool.shift();A.front=f.border?{tgt:f.tgt,border:true}:{tgt:f.tgt};got[f.tgt]+=armyUnits(N,A).length;(plan[f.tgt]=plan[f.tgt]||[]).push(A.n)};
   // 黏性:原本就在某條前線、而且那條前線還在名單上的集團軍,優先留在原地(兵力不超過應得份額的 1.3 倍),避免威脅接近的兩個方向之間每 15 天對調
   {const tot=pool.reduce((a,A)=>a+armyUnits(N,A).length,0)+Object.values(got).reduce((a,b)=>a+b,0),W=fr.reduce((a,f)=>a+f.w,0)||1;
