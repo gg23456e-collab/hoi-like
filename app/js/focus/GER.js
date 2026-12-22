@@ -134,7 +134,8 @@ Object.assign(DECISIONS,{
 // 電腦操控的德國:擴張事件照史實日期前後觸發(最早在史實日期前 30 天);玩家操控時照原本的最早日期,可以提早
 const gHist=(y,m,d)=>{const G=N_('GER');return !G||!G.ai||S.day>=dayOf(y,m,d)-30};
 // 電腦操控的德國:發動攻勢前先在目標邊境集結(N.plan),集結到全軍的一定比例或準備滿一定天數才發動
-const gPlan=(t,ready,days)=>{const G=N_('GER');if(!G||!G.ai)return true;if(!G.plan||G.plan.t!==t)G.plan={t,d:S.day};if(!planWxOK(G,t))return false;return planReady(G)>=ready||S.day-G.plan.d>=days};
+/* 已經和目標國交戰(例如低地國先加入同盟國參戰):不用再集結。planReady 會清掉 G.plan,原本接著讀 G.plan.d 就出錯,時間停在 1940/4/1 */
+const gPlan=(t,ready,days)=>{const G=N_('GER');if(!G||!G.ai||atWar('GER',t))return true;if(!G.plan||G.plan.t!==t)G.plan={t,d:S.day};if(!planWxOK(G,t))return false;return planReady(G)>=ready||S.day-G.plan.d>=days};
 const dw=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 Object.assign(EVX,{
   rhine:{early:[1936,3,7],byFocus:true,run(){
