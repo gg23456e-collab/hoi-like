@@ -1201,6 +1201,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
     for(const[k,O]of Object.entries(SPY_OPS)){const ok=opAllowed(N,t,k);h+=`<div class="row"><span class="grow"><b>${O.n}</b> <span class="small mut">${O.days} 天</span><div class="small mut">${O.d}${ok!==true?` · <span style="color:#e8a07a">${esc(ok)}</span>`:''}</div></span><button class="sm" data-act="spyop" data-k="${k}" ${ok!==true?'disabled':''}>派遣</button></div>`}}
   /* 我國的陣營操作放在陣營清單旁,不放在選取國家的按鈕下面(免得看西班牙時以為是對西班牙的動作) */
+  {const r=N.war.length&&S.exp?allyPin(N.tag):null;if(r&&r.n)h+=`<h2>盟友戰況</h2><div class="small" id="allypin">盟友目前${esc(allyPinTxt(N.tag,r))}。</div>`}
   h+='<h2>陣營</h2>'+`<div class="btns"><span class="small mut">我國:${N.fac?esc(S.fac[N.fac].n):'未加入陣營'}</span>${N.fac?`<button class="sm" data-act="leave">退出${esc(S.fac[N.fac].n)}</button>`:N.major?`<button class="sm" data-act="mkfac">成立新陣營</button>`:''}</div>`+Object.values(S.fac).map(f=>`<div class="row"><span style="width:10px;height:10px;background:${f.c};border-radius:2px"></span><b class="grow">${esc(f.n)}</b><span>${f.m.map(m=>flagHTML(m,'s')).join(' ')}</span></div>`).join('');
   h+='<h2>各國</h2>';
   const list=Object.values(S.nations).filter(n=>n.alive&&n.tag!==S.player).sort((a,b)=>b.major-a.major||b.cMil+b.cCiv-a.cMil-a.cCiv);
@@ -1716,7 +1717,7 @@ function setArmyTarget(N,A,r){const c=S.prov[r].c;
     if(A.front&&A.front.tgt&&c!==A.front.tgt){toast(`${pname(r)}由${nm(c)}控制,但${A.n}的前線是對${nm(A.front.tgt)}。請改點${nm(A.front.tgt)}的省份,或先改指派前線(Esc 取消)。`,'warn');return}
     UI.planArmy=null;planHint();A.preObj=r;if(!A.front)A.front={tgt:c,border:true};toast(`${A.n}的開戰後目標:${pname(r)}。現在先沿${nm(c)}邊境布防,和${nm(c)}開戰時自動轉為進攻目標。`,'good');renderPane(true);UI.dirty=true;return}
   if(A.front&&A.front.tgt&&c!==A.front.tgt){toast(`${pname(r)}由${nm(c)}控制,但${A.n}的前線是對${nm(A.front.tgt)},只會進攻${nm(A.front.tgt)}的省份。請右鍵點${nm(A.front.tgt)}控制的省份,或先改指派前線(Esc 取消)。`,'warn');return}
-  UI.planArmy=null;planHint();A.obj=r;A.preObj=null;A._fail={};A._give={};if(!A.front||A.front.border)A.front={tgt:c};A._misK=r+':'+c;/* 玩家自己設的目標不提醒「不在本前線」,之後目標換國控制才提醒 */toast(`${A.n}的進攻目標:${pname(r)}`,'good');if(armyOverseas(N,A))toast(OVERSEAS_TXT,'warn');renderPane(true);UI.dirty=true}
+  UI.planArmy=null;planHint();A.obj=r;A.preObj=null;A._fail={};A._give={};if(!A.front||A.front.border)A.front={tgt:c};A._misK=r+':'+c;/* 玩家自己設的目標不提醒「不在本前線」,之後目標換國控制才提醒 */toast(A.hold?`${A.n}的預定目標:${pname(r)}(固守中,不會動)`:`${A.n}的進攻目標:${pname(r)}`,A.hold?'warn':'good');if(A.hold)askYes(`${A.n}正在固守,設了進攻目標也不會出動。要解除固守、開始進攻${pname(r)}嗎?`,'解除固守並進攻','維持固守').then(y=>{if(y&&A.hold){A.hold=false;toast(`${A.n}解除固守,開始往${pname(r)}進攻。`,'good');renderPane(true);UI.dirty=true}});if(armyOverseas(N,A))toast(OVERSEAS_TXT,'warn');renderPane(true);UI.dirty=true}
 // 失守的本土城市(被交戰國佔領、有勝利點):不在附近城市清單裡的也列出,例如被登陸佔領的港口
 function lostHome(N,A,L){const us=armyUnits(N,A).filter(u=>!u.sea);const ps=[...new Set(us.map(u=>u.p))];const had=new Set(L.map(x=>x[0]));const H=[];
   for(let i=0;i<NL;i++)if(P[i].tag===N.tag&&PV[i]&&!had.has(i)&&atWar(N.tag,S.prov[i].c)){const d=ps.length?Math.min(...ps.map(p=>km(p,i))):0;H.push([i,d])}
