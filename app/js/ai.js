@@ -894,7 +894,7 @@ const EVENTS=[
    ask('GER','德奧合併','德國可以要求併入奧地利。要這麼做嗎?',[['併入奧地利',()=>{
      ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・武力抵抗:立刻和德國開戰。',[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0)}],['暫時不要',()=>{}]],0)}},
  {id:'munich',d:[1938,9,30],cond:()=>alive('GER')&&alive('CZE')&&!atWar('GER','CZE'),run(){
-   const sud=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='CZE'&&S.prov[i].c==='CZE'&&P[i].lon<18.6&&NB[i].some(q=>S.prov[q].c==='GER'))sud.push(i);
+   const sud=sudeten();
    const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;log('慕尼黑協定:蘇台德地區割讓給德國。','big')};
    ask('GER','蘇台德危機','德國可以要求捷克斯洛伐克割讓蘇台德地區。要提出要求嗎?',[['提出要求',()=>{
      const ap=['ENG','FRA'].find(t=>alive(t)&&!N_(t).ai);
@@ -946,6 +946,9 @@ const EVENTS=[
 ];
 // 兩國曾經交戰過(例如波蘭投降後被扶植成傀儡,又「活」了過來):開戰類事件不再觸發
 const everWar=(a,b)=>!!(S.warStart&&S.warStart[[a,b].sort().join('-')]!=null);
+// 慕尼黑協定割讓的範圍:波希米亞北部邊境(庫特納霍拉)與北摩拉維亞(俄斯特拉發)。布拉格、布爾諾留給捷克(史實 1939/3 才被佔領)
+const SUDETEN=['庫特納霍拉','俄斯特拉發'];
+function sudeten(){const L=[];for(let i=0;i<NL;i++)if(P[i].tag==='CZE'&&SUDETEN.includes(pname(i))&&S.prov[i].o==='CZE'&&S.prov[i].c==='CZE')L.push(i);return L}
 const GER_EXPAND=new Set(['rhine','axis','anschluss','munich','prague','pact','weiss','weser','gelb','itawar','tripartite','yugo','barbarossa','usa','sovpol','baltic','bess']);
 function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');
   // 傀儡國不會再觸發自己的擴張事件(例如投降後成為傀儡的德國對南斯拉夫宣戰)

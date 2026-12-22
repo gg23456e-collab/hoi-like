@@ -148,7 +148,7 @@ Object.assign(EVX,{
     ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・武力抵抗:立刻和德國開戰。',[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0,'GER')}},
   // 慕尼黑協定:只有參加會議的英、法、義放棄對捷克的保證(例如蘇聯「保衛捷克與波蘭」的保證仍然有效)
   munich:{early:[1938,6,1],byFocus:true,trig:()=>gHist(1938,9,30),lapse:()=>!alive('CZE'),run(){
-    const sud=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='CZE'&&S.prov[i].c==='CZE'&&P[i].lon<18.6&&NB[i].some(q=>S.prov[q].c==='GER'))sud.push(i);
+    const sud=sudeten();
     // 慕尼黑協定成立:同意割讓的列強等於放棄對捷克的承諾,取消所有對捷克的保證
     const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;let g=0;for(const X of Object.values(S.nations))if(MUNICH_PARTY.has(X.tag)&&X.guar.includes('CZE')){X.guar=X.guar.filter(t=>t!=='CZE');g++}
       const keep=Object.values(S.nations).filter(X=>X.alive&&X.guar.includes('CZE')).map(X=>nm(X.tag));

@@ -1,7 +1,7 @@
 // 間諜與情報、佔領區與抵抗運動
 'use strict';
 // ---------- 佔領與抵抗 ----------
-const OCC_POL={soft:{n:'寬容',d:'抵抗增長 ×0.6,工廠產出 60%',g:.6,out:.6},std:{n:'標準',d:'抵抗增長 ×1,工廠產出 80%',g:1,out:.8},hard:{n:'高壓',d:'抵抗增長 ×1.6,工廠產出 100%,穩定度 −5%',g:1.6,out:1}};
+const OCC_POL={soft:{n:'寬容',d:'抵抗增長 ×0.6,工廠產出 60%;有守軍時抵抗降到 25%(原主國停戰或滅亡後 10%)',g:.6,out:.6},std:{n:'標準',d:'抵抗增長 ×1,工廠產出 80%;有守軍時抵抗降到 40%(原主國停戰或滅亡後 15%)',g:1,out:.8},hard:{n:'高壓',d:'抵抗增長 ×1.6,工廠產出 100%,穩定度 −5%;有守軍時抵抗降到 55%(原主國停戰或滅亡後 25%)',g:1.6,out:1}};
 const OCC_SAME={SPA:'NSP',NSP:'SPA',FRA:'VIC',VIC:'FRA'};
 function resArr(){if(!S.resist||S.resist.length!==NL)S.resist=new Array(NL).fill(0);return S.resist}
 // 外國本土被佔領(含已併吞)的省份
@@ -23,15 +23,21 @@ function garrisonAt(tag,i){let g=0;for(const u of (S.at[i]||[]))if(u.tag===tag&&
 const RES_CUT=.6,RES_GAR=.7,OCC_GUARD_R=.5,OCC_GUARD_MAX=.35;
 function resGar(i){const c=S.prov[i].c;let g=0;for(const u of (S.at[i]||[]))if(!u.sea&&(u.tag===c||allied(c,u.tag)))g+=u.str;return g}
 function resCut(i){return !!(S.exp&&S.resist&&i<NL&&(S.resist[i]||0)>=RES_CUT&&occupiedForeign(i)&&resGar(i)<RES_GAR)}
+// 抵抗下降(0.44,所有國家相同):守軍兵力合計夠(0.7;勝利點 10 以上的城市 1.4)時,抵抗每 5 天朝底線降 1 個百分點;低於底線時照原規則上升,到底線為止。
+// 底線看佔領政策與原主國是否還在和佔領國作戰;佔領國每失去 10% 勝利點,底線 +5 點,最多 +25。CAPT='oldres' 恢復舊規則(只升不降)
+const RES_FLOOR={soft:[.25,.1],std:[.4,.15],hard:[.55,.25]},RES_DROP=.01,OCC_KEEP_R=.4;
+function resOn(){return false&&!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldres')}
+function occNeed(i){return resOn()&&PV[i]>=10?RES_GAR*2:RES_GAR}
+function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR[(C&&C.occPol)||'std']||RES_FLOOR.std;return Math.min(1,f[alive(core)&&atWar(core,q.c)?0:1]+Math.min(.25,.5*Math.max(0,(C&&C.vpLost||0)/Math.max(1,C&&C.vpOwn||1))))}
 // 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
-function occGuardList(tag){const R=S.resist||[];const L=[];for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||(R[i]||0)<OCC_GUARD_R||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
+/* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&(R[i]||0)>OCC_KEEP_R+.001))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計 0.7 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
 function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
   let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null||u.ogk)continue;/* 留守港口與首都的師由 playerPortGuard、playerCapGuard 管 */if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
   const got=[];const used=new Set();
   for(const p of L){if(n>=cap)break;let g=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null))g+=u.str;
-    while(g<RES_GAR&&n<cap){const c=pool.filter(u=>!used.has(u)&&u.og==null&&u.type==='inf'&&!u.sea&&u.att==null&&!u.path.length&&(player||!cgLock(u)||u.p===p)).sort((a,b)=>(km(a.p,p)/400+a.str*2)-(km(b.p,p)/400+b.str*2))[0];if(!c)break;used.add(c);
+    while(g<occNeed(p)&&n<cap){const c=pool.filter(u=>!used.has(u)&&u.og==null&&u.type==='inf'&&!u.sea&&u.att==null&&!u.path.length&&(player||!cgLock(u)||u.p===p)).sort((a,b)=>(km(a.p,p)/400+a.str*2)-(km(b.p,p)/400+b.str*2))[0];if(!c)break;used.add(c);
       const path=c.p===p?[]:findPath(tag,c.p,p,c.type,true);if(!path)continue;mark(c,p);c.path=path;mvNote(c,'og');g+=c.str;n++;got.push([c,p])}}
   for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path){u.path=path;mvNote(u,'og')}}
   return got}
@@ -50,7 +56,7 @@ function occTick(){const R=resArr();const up={};
     /* 佔領時間:前 6 個月 ×0.5,之後逐漸增強,滿 18 個月 ×2 */const mo=q.capD==null?10:(S.day-q.capD)/30;const tm=mo<6?.5:Math.min(2,.5+(mo-6)/12*1.5);
     /* 佔領國在輸:失去的勝利點比例 ×2,上限 ×2 */const lose=1+2*Math.min(.5,Math.max(0,(C.vpLost||0)/Math.max(1,C.vpOwn||1)));
     /* 和會劃走或託管的地:有條約與行政機關,比軍事佔領穩定 */const trt=(q.adm||q.trt)?.6:1;
-    R[i]=Math.min(1,R[i]+.0065*pol.g*exile*front*tm*lose*trt/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0)+occArea(N_(q.c),i,'res'))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1)*(S.exp?soeMul(core,q.c):1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
+    const r0=R[i],fl=resOn()&&resGar(i)>=occNeed(i)?resFloor(i):null;if(fl!=null&&r0>fl){R[i]=Math.max(fl,r0-RES_DROP)}else R[i]=Math.min(fl!=null?fl:1,R[i]+.0065*pol.g*exile*front*tm*lose*trt/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0)+occArea(N_(q.c),i,'res'))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1)*(S.exp?soeMul(core,q.c):1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
     if(R[i]>.6)for(const u of (S.at[i]||[]))if(u.tag===q.c&&!u.sea&&u.str>.7)u.str=Math.max(.7,u.str-.001*(R[i]-.5)*10);/* 襲擊駐軍:最多每 5 天 −0.5%,兵力最低到七成 */
     if(R[i]>.85&&g<.5&&!alive(core))(up[core]=up[core]||[]).push(i)}
   for(const N of Object.values(S.nations))if(N.alive&&N.occPol==='hard'&&S.day%30===0&&S.prov.some((q,i)=>i<NL&&q.c===N.tag&&occupiedForeign(i)))N.stab=Math.max(0,(N.stab||0)-.05);
