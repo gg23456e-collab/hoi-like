@@ -66,6 +66,23 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
   const cs=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=3&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
   for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
   return l}
+// 登陸守備(0.44,所有國家相同):敵人登陸得到的港口再加強,包括佔領來的領土(例如德國佔領的丹麥)。coastWant 只看本國原有領土,每城多半 1 個師。
+// 條件:交戰國有水面艦隊,從它們的港口 6 個海域內到得了(和電腦登陸的距離相同),而且敵方水面艦隊總戰力達到我方陣營的一半。
+// 每港最多補到 2 個師,總數最多全軍 4%;順序和電腦挑登陸點相同:勝利點高、離本國首都 700 公里內、守軍少的優先。殖民地另有 colonyWant,首都 3000 公里外的佔領地不守。CAPT=oldlg 關閉
+const LG_CAP=.04,LG_N=2,LG_SEA=6;
+function landGuardWant(N,nU){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&window.CAPT==='oldlg'))return[];const tag=N.tag,wk=N.war.join();if(N._lg&&S.day-N._lg.d<10&&N._lg.w===wk)return N._lg.l;const l=[];N._lg={d:S.day,w:wk,l};
+  let budget=Math.round(nU*LG_CAP);if(budget<=0)return l;
+  const sp=f=>f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv>0;const en=N.war.filter(t=>alive(t)&&S.fleets.some(f=>f.tag===t&&sp(f)));if(!en.length)return l;
+  let pe=0,pm=0;for(const f of S.fleets){if(en.includes(f.tag))pe+=surfStr(f);else if(allied(tag,f.tag))pm+=surfStr(f)}if(pe<pm*.5)return l;
+  const reach=new Set();for(const t of en){const dz=new Map(),q=[];for(let i=0;i<NL;i++)if(S.prov[i].c===t)for(const z of P[i].s)if(!dz.has(z)){dz.set(z,1);q.push(z)}
+    for(let k=0;k<q.length;k++){const d=dz.get(q[k]);if(d>=LG_SEA)continue;for(const y of seaNb(q[k],t))if(!dz.has(y)){dz.set(y,d+1);q.push(y)}}for(const z of q)reach.add(z)}
+  const cap=N.capital,val=p=>(PV[p]+2)*(cap!=null&&cap>=0&&km(p,cap)<700?1.5:1);const cs=[];
+  for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&PV[i]>=3&&P[i].s.some(z=>reach.has(z))&&!colonial(tag,i)&&(P[i].tag===tag||km(i,cap)<3000)&&!hostileAdj(tag,i))cs.push(i);
+  /* 一個一個師分:每次給「價值 ÷(已有守軍 + 1)」最高的港口(登陸方也是挑價值高、守軍少的);coastWant 已經派的先算進去 */
+  const base=new Map(coastOn()&&!isIsland(N)?coastWant(N,nU):[]),g=new Map();for(const p of cs)g.set(p,base.get(p)||0);
+  while(budget>0){let b=-1,bv=0;for(const p of cs){const k=g.get(p);if(k>=LG_N)continue;const v=val(p)/(k+1);if(v>bv){bv=v;b=p}}if(b<0)break;g.set(b,g.get(b)+1);budget--}
+  for(const p of cs)if(g.get(p)>(base.get(p)||0))l.push([p,g.get(p)]);
+  return l}
 // 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
@@ -101,7 +118,7 @@ function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-
   for(const h in byX){const o=byX[h];let en=0;for(const k of o.q.values())en+=k;let sub=0;if(!BW_OLD())for(const p of o.p.keys())sub+=subN(p);const need=Math.round(en*BW_R*(hasNap(tag,h)?BW_NAP:1))-sub;if(need<=0)continue;
     let tw=0;for(const v of o.p.values())tw+=v;for(const[p,v]of o.p){const n=Math.min(budget,Math.max(1,Math.round(need*v/tw)));if(n<=0)break;add.set(p,(add.get(p)||0)+n);budget-=n}}
   for(const[p,n]of add)l.push([p,Math.min(n,provCap(p))]);return l}
-function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
+function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N).concat(landGuardWant(N,us.length)):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag&&!(bwOn()&&N_(S.prov[u.hg].c)&&N_(S.prov[u.hg].c).over===tag)){u.hg=null;u.og=null}
   const want=[];
