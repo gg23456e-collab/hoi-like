@@ -515,6 +515,10 @@ function weakGarrison(N){if(!N.war.length)return[];const tag=N.tag;const navy=S.
     if(E.length){const r=widthPow(E,i,true,w*1.5)/Math.max(1,widthPow(D,i,false,w));if(r>1.5)out.push({p:i,v:PV[i]*r,why:`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍`})}
     else if(navy&&P[i].s.length&&(PV[i]>=8||cap)&&D.length<3)out.push({p:i,v:PV[i],why:`沿海,只有 ${D.length} 師,可能遭到登陸`})}
   return out.sort((a,b)=>b.v-a.v)}
+// 可以按「派兵增援」的省份:守軍不足的重要城市,或完全沒有守軍、會被直接走進去的城市(勝利點 3 以上或首都,旁邊有敵軍控制區,或沿海而敵方有艦隊)
+function weakAt(N,p){if(S.prov[p].c!==N.tag||!N.war.length)return null;const w=weakGarrison(N).find(x=>x.p===p);if(w)return w;if(PV[p]<3&&p!==N.capital)return null;
+  if((S.at[p]||[]).some(u=>!u.sea&&(u.tag===N.tag||allied(N.tag,u.tag))&&u.str>=.3&&u.org>=.2))return null;
+  const front=NB[p].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)),coast=P[p].s.length&&S.fleets.some(f=>atWar(N.tag,f.tag));return front||coast?{p,v:PV[p],why:'沒有守軍,敵軍可以直接開進來'}:null}
 // 提醒的識別碼:種類 + 去掉數字的文字(數字變動仍算同一項;省份或內容不同就算新的提醒)
 function todoSid(x){return x[0]+'|'+String(x[1]).replace(/\d+(\.\d+)?/g,'#').slice(0,60)}
 function renderTodo(){const el=$('todo');if(!el||!S.player||!UI.started)return;const N=N_(S.player);if(!N||!N.alive){el.hidden=true;return}
@@ -673,7 +677,7 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
   h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
-  N.cons.forEach((c,i)=>{const rate=(c.f||0)*mods(N).cons*.11*(1+(c.bst||0));const left=rate?Math.ceil((BUILD[c.b].cost-c.prog)/rate):'—';h+=`<div class="row"><span class="grow"><b>${BUILD[c.b].n}</b><div class="small mut">${esc(pname(c.p))}${c.want!=null?`<span style="color:#e0c070">(原本選${esc(pname(c.want))},無法建造而改建在此)</span>`:''} · ${c.f||0} 座工廠 · 約 ${left} 天</div></span>${bar(c.prog/BUILD[c.b].cost)}<label class="small" title="完工後自動再排一座同樣的建築(原地蓋滿就換到其他省份)"><input type="checkbox" data-act="crep" data-i="${i}" ${c.rep?'checked':''}> 重複</label><button class="sm ghost" data-act="cup" data-i="${i}" aria-label="往前移" title="往前移" ${i?'':'disabled'}>▲</button><button class="sm ghost" data-act="cdn" data-i="${i}" aria-label="往後移" title="往後移" ${i<N.cons.length-1?'':'disabled'}>▼</button><button class="sm ghost" data-act="cdel" data-i="${i}" aria-label="取消">✕</button></div>`});
+  N.cons.forEach((c,i)=>{const rate=(c.f||0)*mods(N).cons*.11*(1+(c.bst||0));const left=rate?Math.ceil((BUILD[c.b].cost-c.prog)/rate):'—';h+=`<div class="row"><span class="grow"><b>${BUILD[c.b].n}</b><div class="small mut">${esc(pname(c.p))}${c.want!=null?`<span style="color:#e0c070">(原本選${esc(pname(c.want))},無法建造而改建在此)</span>`:''} · ${c.f||0} 座工廠 · ${left==='—'?'還沒分到民用工廠,有空閒的工廠時開始':`約 ${left} 天`}</div></span>${bar(c.prog/BUILD[c.b].cost)}<label class="small" title="完工後自動再排一座同樣的建築(原地蓋滿就換到其他省份)"><input type="checkbox" data-act="crep" data-i="${i}" ${c.rep?'checked':''}> 重複</label><button class="sm ghost" data-act="cup" data-i="${i}" aria-label="往前移" title="往前移" ${i?'':'disabled'}>▲</button><button class="sm ghost" data-act="cdn" data-i="${i}" aria-label="往後移" title="往後移" ${i<N.cons.length-1?'':'disabled'}>▼</button><button class="sm ghost" data-act="cdel" data-i="${i}" aria-label="取消">✕</button></div>`});
   return h}
 function slotsUsed(p){const q=S.prov[p];const N=N_(S.player);return q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===p&&c.b!=='fort'&&c.b!=='aa').length}
 function paneRes(){const N=N_(S.player);const m=mods(N);
@@ -1001,7 +1005,7 @@ window.confOpen=confOpen;
 function confLotInfo(L,c){if(L.kind==='land'){let vp=0,mil=0,civ=0;const rs={};for(const i of L.ps){const q=S.prov[i];vp+=PV[i];mil+=q.mil||0;civ+=q.civ||0;if(PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k]}
     const r=Object.entries(rs).filter(([,v])=>v>=.5).map(([k,v])=>`${RES[k]} ${Math.round(v)}`);
     return `${L.ps.length} 個省份 · 勝利點 ${vp} · 軍工 ${mil} · 民用 ${civ}${r.length?' · '+r.join('、'):''}`}
-  if(L.kind==='gov')return `不拍賣。只有親自佔著首都的${nm(L.capBy)}能在表態時決定要不要扶植傀儡:先付 ${L.base} 點,首都地區保留給傀儡;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回。不扶植:${nm(c.t)}成為中立小國,5 年內軍隊不超過 10 個師。`;
+  if(L.kind==='gov')return `不拍賣。只有親自佔著首都的${nm(L.capBy)}能在表態時決定要不要扶植傀儡:先付 ${L.base} 點,首都地區保留給傀儡;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回。不扶植:${nm(c.t)}成為中立小國,5 年內軍隊不超過 10 個師;但如果土地全部被各國標走,${nm(c.t)}就不再存在。`;
   if(L.kind==='eq')return '戰敗國交出一半庫存,其中約五成能用(繳獲的武器要另外的彈藥與零件)。實際得到:'+Object.entries(L.amt).map(([k,v])=>`${EQ[k].n} ${fmt(v)}`).join('、');
   if(L.kind==='fac')return `從${nm(c.t)}各地拆走 ${L.f} 座軍工廠(從工廠最多的省份拆),運回後得到一半,約 ${Math.ceil(L.f/2)} 座。`;
   if(L.kind==='res')return `每天 ${L.amt} ${RES[L.k]},由${nm(c.t)}供應 12 個月。`;return ''}
@@ -1538,7 +1542,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
     for(const u of mine){const A=u.army!=null&&(N.armies||[]).find(a=>a.id===u.army);const k=u.gar?'守備部隊':A?A.n:'未編入集團軍';g[k]=(g[k]||0)+1}
     return `<br><span class="small mut">${Object.entries(g).map(([k,n])=>`${esc(k)} ${n} 師`).join('、')}</span>`})()}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
   ${battleHTML(p)||lastBattleHTML(p)}
-  ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}${(()=>{if(!S.player||q.c!==S.player)return'';const w=weakGarrison(N_(S.player)).find(x=>x.p===p);return w?`<div class="small" style="color:#e8a07a;margin-top:6px">守軍不足:${esc(w.why)}</div><div class="btns"><button class="sm pri" data-act="reinf">派兵增援</button></div>`:''})()}`;el.hidden=false}
+  ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}${(()=>{if(!S.player||q.c!==S.player)return'';const w=weakAt(N_(S.player),p);return w?`<div class="small" style="color:#e8a07a;margin-top:6px">守軍不足:${esc(w.why)}</div><div class="btns"><button class="sm pri" data-act="reinf">派兵增援</button></div>`:''})()}`;el.hidden=false}
 
 
 // ---------- 面板下令(不用右鍵):移動到…、派兵增援 ----------
@@ -1564,7 +1568,7 @@ function movePicker(find){const fl=!find&&UI.fleet&&S.fleets.includes(UI.fleet)?
 window.movePicker=movePicker;
 // 派兵增援:守軍不足的城市,從附近找閒置的師(組織度 50% 以上、30 天內走得到),補到足以應付鄰近敵軍(沿海城市補到 3 個師)
 // 不調走前線或重要城市的最後 1 個師;先列出要調哪些師、多久到,確認後才出發
-function reinfPlan(p){const N=N_(S.player),tag=S.player;const w=weakGarrison(N).find(x=>x.p===p);if(!w)return null;
+function reinfPlan(p){const N=N_(S.player),tag=S.player;const w=weakAt(N,p);if(!w)return null;
   const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const inc=S.units.filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.path[u.path.length-1]===p);
   const E=[];for(const q of NB[p])if(q<NL)for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))E.push(u);const wd=(WIDTH[PT[p]]||8)*13;
   const room=Math.max(0,(S.exp?provCap(p):99)-D.length-inc.length);const front=q=>NB[q].some(x=>x<NL&&atWar(tag,S.prov[x].c));
@@ -1698,7 +1702,8 @@ function lostHome(N,A,L){const us=armyUnits(N,A).filter(u=>!u.sea);const ps=[...
 function targetList(N,A){const us=armyUnits(N,A).filter(u=>!u.sea);/* 距離從集團軍主力所在的那塊陸地算(原本只要有一個師在別處,例如東非的集團軍有一個師在歐洲,就會把倫敦排第一) */const LD=friendComp(N.tag),cnt={};for(const u of us){const c=LD[u.p];cnt[c]=(cnt[c]||0)+1}const mc=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];const ps=[...new Set(us.filter(u=>String(LD[u.p])===mc).map(u=>u.p))];const war=N.war.length>0;
   const ok=i=>{const c=S.prov[i].c;if(!PV[i]||c===S.player||friendly(S.player,i))return false;if(A.front&&A.front.tgt)return c===A.front.tgt;return war?atWar(S.player,c):true};
   const L=[];for(let i=0;i<NL;i++)if(ok(i)){const d=ps.length?Math.min(...ps.map(p=>km(p,i))):0;L.push([i,d])}
-  return L.sort((a,b)=>a[1]-b[1]).slice(0,UI.tgtMore===A.id?40:10)}/* 預設列最近的 10 個,按「更多城市」列到 40 個 */
+  L.sort((a,b)=>a[1]-b[1]);const R=L.slice(0,UI.tgtMore===A.id?40:10);/* 清單裡有哪個國家的城市,就一定列出那個國家的首都(原本只看距離,打波蘭時沒有華沙) */const cs=new Set(R.map(x=>S.prov[x[0]].c));
+  for(const x of L)if(!R.includes(x)&&cs.has(S.prov[x[0]].c)&&N_(S.prov[x[0]].c)&&N_(S.prov[x[0]].c).capital===x[0])R.push(x);return R}/* 預設列最近的 10 個,按「更多城市」列到 40 個 */
 function planHint(A){let el=document.getElementById('planhint');if(!el){el=document.createElement('div');el.id='planhint';el.style.cssText='position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:8;max-width:calc(100% - 20px);background:#7a2a1a;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0008;pointer-events:none';($('mapwrap')||document.body).appendChild(el)}
   if(UI.planArmy==null){el.hidden=true;return}el.textContent=UI.spo&&UI.spo.pick?`選擇${A?A.n:'集團軍'}集中攻勢的目標:在地圖上右鍵點敵方省份,或從集團軍卡片的清單選。按 Esc 取消。`:`設定${A?A.n:'集團軍'}的進攻目標:在地圖上右鍵點選敵方省份,或從集團軍卡片的城市清單選。${S.player&&N_(S.player).war.length?'':'還沒開戰:會記成開戰後目標。'}按 Esc 取消。`;el.hidden=false}
 function showHelp(){const H=[
