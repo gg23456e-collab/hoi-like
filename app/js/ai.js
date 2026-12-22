@@ -59,12 +59,15 @@ function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&
 // 每城 1 個師(勝利點 10 以上 2 個),依勝利點排序,總數最多全軍 5%(和縱深守軍的 10% 分開算)。取代原本「大國只守前 3 大沿海城市」。
 // 史實參照:中國在福建、廣東留有地方部隊;日軍 1938 年大亞灣登陸面對第四戰區。window.CAPT='oldcoast' 回到舊版
 function coastOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcoast')}
+function bigOcc(tag,i){const q=S.prov[i];return q.c===tag&&!P[i].s.length&&q.an!==tag&&occupiedForeign(i)}
 function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};let budget=Math.round(nU*.05);if(budget<=0)return l;
   const th=[];for(const t of N.war){const T=N_(t);if(!T||!T.alive||!S.fleets.some(f=>f.tag===t&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0))continue;
     for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
-  if(!th.length)return l;
-  const cs=[];/* 佔領來的沿海城市也算(原本只守本國原有領土,法國投降後德國佔領的港口沒人守)。CAPT=oldcst2 恢復 */const occ=!(typeof window!=='undefined'&&window.CAPT==='oldcst2');for(let i=0;i<NL;i++)if((occ||P[i].tag===tag)&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=3&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
-  for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
+  /* 佔領來的內陸大城市(勝利點 10 以上、和平併吞的不算):交戰國在 3000 公里內有省份時留 2 個師,和沿海城市共用全軍 5% 的上限。例如巴黎、華沙、基輔、南京。CAPT=oldocity 關閉 */
+  const ic=[];if(!(typeof window!=='undefined'&&window.CAPT==='oldocity')){const en=[];for(let i=0;i<NL;i++)if(N.war.includes(S.prov[i].c))en.push(i);for(let i=0;i<NL;i++)if(PV[i]>=10&&bigOcc(tag,i)&&!hostileAdj(tag,i)&&en.some(q=>km(q,i)<3000))ic.push(i)}
+  if(!th.length&&!ic.length)return l;
+  const cs=ic.slice();const icS=new Set(ic);/* 佔領來的沿海城市也算(原本只守本國原有領土,法國投降後德國佔領的港口沒人守)。CAPT=oldcst2 恢復 */const occ=!(typeof window!=='undefined'&&window.CAPT==='oldcst2');for(let i=0;i<NL;i++)if((occ||P[i].tag===tag)&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=3&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
+  for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!icS.has(p)&&!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
   return l}
 // 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
@@ -125,7 +128,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
     let list=[...cand].sort((a,b)=>PV[b]-PV[a]);
     if(N.major&&!COAST){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
     list=list.slice(0,Math.max(0,budget));
-    if(COAST){const cw0=coastWant(N,us.length);const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
+    if(COAST){const cw0=coastWant(N,us.length);/* 縱深防守已經選到的佔領大城市改照這條規則給 2 個師,不重複計算 */{const ov=new Set(cw0.filter(w=>bigOcc(tag,w[0])).map(w=>w[0]));if(ov.size)list=list.filter(i=>!ov.has(i))}const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
     if(list.length){const tv=list.reduce((a,i)=>a+PV[i],0);let left=budget-list.length;const n={};for(const i of list)n[i]=1;
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
