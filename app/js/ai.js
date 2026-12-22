@@ -222,6 +222,11 @@ function enemyPowerNear(tag,t,R){const seen=new Set([t]);let q=[t],s=enemyPowerA
 function capPow(list,cap){list.sort((x,y)=>y[1]-x[1]);let used=0,s=0,n=0;for(const[u,v]of list){const w=UT(u).w;if(n&&used+w>cap)continue;used+=w;s+=v;n++}return s}
 // 敵軍從 x 進攻我方省份 q 的攻擊力(留守判斷用;要用敵方的攻擊數值與 q 的地形,不是敵方在 x 的防禦數值)
 function enemyAtkPow(tag,x,q){const l=[];for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,q,true)]);return capPow(l,(WIDTH[PT[q]]||8)*13)}
+/* 進攻時留守要防的敵軍(所有國家相同):從 q 進攻 e 時,其他相鄰敵省最強一路的攻擊力,加上其餘各路合計的一半。
+   原本只看最強一路,幾個方向一起夾擊就守不住(法國局:德軍打里昂,第戎只剩 2 師,被 13 師攻下)。CAPT=oldkeep 恢復 */
+const KEEP_REST=.5;
+function keepThr(tag,q,e){let mx=0,sum=0;for(const x of NB[q])if(x<NL&&x!==e&&atWar(tag,S.prov[x].c)){const v=enemyAtkPow(tag,x,q);sum+=v;if(v>mx)mx=v}
+  return typeof window!=='undefined'&&window.CAPT==='oldkeep'?mx:mx+(sum-mx)*KEEP_REST}
 function enemyFrontPow(tag,p){const l=[];for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,p,false)]);return capPow(l,(WIDTH[PT[p]]||8)*13)}
 // 本土守備:島國(本土不和任何交戰國陸地相連)面對有海軍的敵人時,依敵我海軍強弱留 15%~40%;其他國家留 2 個師或 6%(取較少的)
 function navPowOf(pred){let s=0;for(const f of S.fleets)if(pred(f.tag))for(const k of SHIP_KEYS)s+=(f.ships[k]||0)*SHIPS[k].pow;return s}
@@ -328,7 +333,7 @@ const RL_OUT=.35,RL_IN=.7;
 function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).length)return;const on={};for(const u of S.units)if(u.att!=null&&!u.sea)(on[u.att]=on[u.att]||[]).push(u);
   for(const b of S.battles){const E=b.E;if(battleStalled(b))continue;const T={};for(const u of on[E]||[])if(u.att===E&&u.org<RL_OUT&&!u.man)(T[u.tag]=T[u.tag]||[]).push(u);
     for(const tag in T){const N=N_(tag);if(!N)continue;const pl=!N.ai,AM={};if(pl)for(const A of N.armies||[])AM[A.id]=A;const op=u=>u.lent&&u.lent.e===E?u.lent.a:u.army;
-      const res=[],thr={},pw={},idle={};for(const q of NB[E]){if(q>=NL||!friendly(tag,q)||!canStrike(tag,q,E))continue;let t=0;for(const x of NB[q])if(x<NL&&x!==E&&atWar(tag,S.prov[x].c))t=Math.max(t,enemyAtkPow(tag,x,q));thr[q]=t*.7;pw[q]=0;idle[q]={};
+      const res=[],thr={},pw={},idle={};for(const q of NB[E]){if(q>=NL||!friendly(tag,q)||!canStrike(tag,q,E))continue;thr[q]=keepThr(tag,q,E)*.7;pw[q]=0;idle[q]={};
         for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._stg>S.day||!pl&&cgStay(u))continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45&&(pl||!axNoFort(u,E)))res.push([u,unitPow(u,E,true),d])}}
       if(!res.length)continue;res.sort((x,y)=>y[1]-x[1]);const by={};let n=0;
       for(const u of T[tag].sort((x,y)=>x.org-y.org)){const A=pl?AM[op(u)]:null;if(pl&&(!A||A.hold||A.obj==null))continue;
@@ -578,7 +583,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=enemyFrontPow(tag,e);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
       for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;if(XR[q]&&S.prov[e].o!==tag&&!NB[XE[q]].includes(e))continue;/* 出口快守不住:不再往外打(可以打出口旁邊的敵軍) */const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle0(u)&&!cgStay(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
         // 留守:足以擋住其他相鄰敵軍的兵力
-        let thr=0;for(const x of NB[q])if(x!==e&&atWar(tag,S.prov[x].c))thr=Math.max(thr,enemyAtkPow(tag,x,q));
+        const thr=keepThr(tag,q,e);
         here.sort((a,b)=>unitPow(a,q,false)/unitPow(a,e,true)-unitPow(b,q,false)/unitPow(b,e,true));
         let dk=0,keep=0;const others=(S.at[q]||[]).filter(u=>u.tag===tag&&!here.includes(u));for(const u of others)dk+=unitPow(u,q,false);
         while(keep<here.length&&thr>0&&dk<thr*.7){dk+=unitPow(here[here.length-1-keep],q,false);keep++}
