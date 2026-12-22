@@ -144,7 +144,7 @@ function freeGens(N,mar){const used=new Set();for(const A of N.armies||[]){if(A.
 /* 不把陸路走不到的師編進同一個集團軍(例如馬賽和阿爾及爾不到 1500 公里,但中間隔著海) */
 function sameReach(tag,a,b){if(a.sea||b.sea||typeof friendComp!=='function')return true;const C=friendComp(tag);return C[a.p]<0||C[b.p]<0||C[a.p]===C[b.p]}
 function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===N.tag);
-  for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep);
+  for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep||A.gpool/* 守備池的師都派出去時,番號與將領仍保留 */);
   const ids=new Set(N.armies.map(a=>a.id));
   const loose=mine.filter(u=>!u.gar&&(u.army==null||!ids.has(u.army)));/* 駐守的師團不編入集團軍 */
   /* 守備池(玩家設定):守備類的新師(只有步兵營、4 營以下)優先編進守備池;其他師不編進守備池 */const GP=N.armies.filter(A=>A.gpool);const gpT=u=>{const t=N.tpl&&N.tpl[u.tp],b=t&&t.b;if(!b)return false;const ks=Object.keys(b);return ks.length===1&&ks[0]==='inf'&&b.inf<=4};
