@@ -413,6 +413,34 @@ const STALL_D=120,STALL_RATIO=1.5,STALL_NEED=1.0;
 function stallSince(N,x){const g=N._gain||(N._gain={});if(g[x]==null)g[x]=S.day;return S.day-g[x]}
 function stallClean(N){const g=N._gain;if(!g)return;for(const k in g)if(!N.war.includes(k))delete g[k]}
 function navStalled(N){if(!S.exp)return false;const w=N.war.filter(alive);return w.length>0&&w.every(x=>stallSince(N,x)>=STALL_D)}
+// 衝太深會怕(電腦,所有國家相同):一塊 2~25 省的突出部,對外(首都,或有制海權的港口)只靠同一個省份連著,而且那個省份旁邊就有敵軍領土時,
+//   突出部裡的師停止往外打,只能打「連接省份旁邊」或「能多接上一條路」的目標,以及收復本國領土;突出部每省只留約一個戰場寬度的兵力,連接省份先補到同樣的兵力。
+//   灘頭只靠一個港口連著時:港口至少留 2 師、守得住旁邊的敵軍,才繼續往內陸打。CAPT='nodeep' 關閉
+const DEEP_MIN=2,DEEP_MAX=25,DEEP_PORT=2;
+function deepOn(){return !!S.exp&&window.CAPT!=='nodeep'}
+// 回傳 {sal:Map(省→連接省份), hinge:Map(連接省份→{port,n})}。用低點法找「拿掉一省就斷開」的地方;虛擬起點接到首都和可用的港口
+function deepSal(tag){const N=N_(tag),R={sal:new Map(),hinge:new Map()};if(!deepOn())return R;
+  const navy=S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
+  const seaOK={};const sea=z=>seaOK[z]!=null?seaOK[z]:(seaOK[z]=(()=>{const c=seaControl(tag,z);return c.mine>=c.en})());
+  const cap=N.capital!=null&&N.capital>=0&&N.capital<NL&&friendly(tag,N.capital)?N.capital:-1;
+  const isPort=i=>navy&&P[i].s.length>0&&P[i].s.some(sea);
+  const root=[];for(let i=0;i<NL;i++)if(friendly(tag,i)&&(i===cap||isPort(i)))root.push(i);
+  if(cap<0){/* 首都失守:改用剩下最重要的省份 */let b=-1;for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&(b<0||PV[i]>PV[b]))b=i;if(b>=0&&!root.includes(b))root.push(b)}
+  if(!root.length)return R;const rs=new Set(root);
+  const V=NL,disc=new Int32Array(NL+1),low=new Int32Array(NL+1),par=new Int32Array(NL+1).fill(-1),size=new Int32Array(NL+1).fill(1),it=new Int32Array(NL+1);let t=0;
+  const adj=x=>x===V?root:NB[x];const st=[V];disc[V]=low[V]=++t;const ord=[];
+  while(st.length){const x=st[st.length-1],A=adj(x);if(it[x]<A.length){const y=A[it[x]++];if(y>=NL||!friendly(tag,y))continue;if(!disc[y]){par[y]=x;disc[y]=low[y]=++t;if(rs.has(y))low[y]=Math.min(low[y],x===V?disc[y]:disc[V]);st.push(y)}else if(y!==par[x])low[x]=Math.min(low[x],disc[y])}
+    else{st.pop();ord.push(x);const q=par[x];if(q>=0){low[q]=Math.min(low[q],low[x]);size[q]+=size[x]}}}
+  const hot=v=>NB[v].some(q=>q<NL&&atWar(tag,S.prov[q].c));
+  /* 灘頭的港口:這塊陸地只有這一個港口(也沒有首都) */const cR=new Map();for(const z of root){if(cR.has(z))continue;const mem=[z],sn=new Set([z]);const rr=[];while(mem.length){const a=mem.pop();if(rs.has(a))rr.push(a);for(const y of NB[a])if(y<NL&&!sn.has(y)&&friendly(tag,y)){sn.add(y);mem.push(y)}}for(const a of rr)cR.set(a,rr.length)}
+  for(let k=ord.length-1;k>=0;k--){const x=ord[k];if(x===V)continue;const v=par[x];if(v===V)continue;
+    let h=R.sal.get(v);if(h==null&&v!==V&&low[x]>=disc[v]&&size[x]>=DEEP_MIN&&size[x]<=DEEP_MAX){const port=v!==cap&&rs.has(v)&&cR.get(v)===1&&isPort(v);if(port||hot(v)){h=v;const o=R.hinge.get(v)||{port,n:0};o.n+=size[x];R.hinge.set(v,o)}}
+    if(h!=null)R.sal.set(x,h)}
+  return R}
+function deepPortOK(tag,h){const us=(S.at[h]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))&&u.org>.2);if(us.length<DEEP_PORT)return false;let d=0;for(const u of us)d+=unitPow(u,h,false);let t=0;for(const x of NB[h])if(x<NL&&atWar(tag,S.prov[x].c))t=Math.max(t,enemyAtkPow(tag,x,h));return d>=t}
+// 從 q 打 e 會不會讓突出部更深:true = 不打
+function deepNo(tag,D,q,e){const h=D.sal.get(q);if(h==null)return false;if(S.prov[e].o===tag||NB[h].includes(e))return false;const H=D.hinge.get(h);if(H&&H.port){if(H.ok==null)H.ok=deepPortOK(tag,h);return !H.ok}
+  return !NB[e].some(x=>x<NL&&x!==h&&friendly(tag,x)&&D.sal.get(x)!==h)}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!(u._rf>S.day&&(u.p===u._rfP||u.path[u.path.length-1]===u._rfP)&&S.prov[u._rfP].c===tag));/* 就近增援中的師(見 aiReinforce)暫不調動 */if(!mine.length)return;
   const idle0=u=>!u.path.length&&u.att==null&&!u.sea&&!(u._stg>S.day&&!hostileAdj(u.tag,u.p)),idle=u=>idle0(u)&&!cgLock(u);/* 前線大城市的守軍下限以內不准調走; 集結中準備登陸的師不調去前線 */
@@ -462,6 +490,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const navy=S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
       for(const p of fr){const c=comp[p];if(c<0||c===main||navy&&port[c])continue;pocket.add(p);neck.delete(p)}}
     const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
+    const DP=deepSal(tag);for(const p of fr){const h=DP.sal.get(p);if(h!=null&&!DP.hinge.get(h).port)desired[p]=Math.min(desired[p],keepN(p));if(DP.hinge.has(p))desired[p]=Math.max(desired[p],Math.min(keepN(p),provCap(p)))}/* 衝太深會怕 */
     for(const p of neck)desired[p]=Math.min(desired[p],keepN(p));for(const p of pocket)desired[p]=0;
     /* 同陣營中國勢力的前線:最多派出可用兵力的一半,另一半留守自己的地盤(史實:桂系、滇軍出省抗戰,老家仍留部隊) */
     /* 盟友快投降(投降進度過半;陸路走不到的遠方戰場三成)時,不再往它的領土送兵:到的時候多半已經亡國,部隊會被俘(例如 1939 年的波蘭) */
@@ -559,7 +588,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         if(adj)for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)my+=unitPow(u,p,false)}
       return sxC[x]=en>0&&my>=en*STALL_RATIO};
     for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=enemyFrontPow(tag,e);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
-      for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle0(u)&&!cgStay(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
+      for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e)||deepNo(tag,DP,q,e))continue;let here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle0(u)&&!cgStay(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
+        /* 灘頭唯一的港口:至少留 2 師 */if(DP.hinge.has(q)&&DP.hinge.get(q).port&&here.length){const tot=(S.at[q]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))).length;here=here.slice(0,Math.max(0,Math.min(here.length,tot-DEEP_PORT)))}
         // 留守:足以擋住其他相鄰敵軍的兵力
         let thr=0;for(const x of NB[q])if(x!==e&&atWar(tag,S.prov[x].c))thr=Math.max(thr,enemyAtkPow(tag,x,q));
         here.sort((a,b)=>unitPow(a,q,false)/unitPow(a,e,true)-unitPow(b,q,false)/unitPow(b,e,true));

@@ -296,7 +296,7 @@ function launchZone(N){const Ls=launchZones(N);let z=N.rally!=null&&Ls.has(N.ral
 // 新艦留港集結(所有國家相同):下水海域起 2 個海域內,敵方水面戰力超過我方(當地的我方與盟友艦隊+港內)2 倍,新的水面艦先留在港內;
 // 找得到安全的本國沿岸海域就改到那裡下水。降到 1.5 倍以下,港內的船整批出港編成一支艦隊。留港的船不佔船台,不爭奪海域、不護航、不封鎖。
 // 玩家可以關掉(N.noPort)或按「立刻下水」。CAPT='oldport' 恢復舊規則
-const PORT_IN=2,PORT_OUT=1.5,PORT_R=2,PORT_HOPE=5;
+const PORT_IN=2,PORT_OUT=1.5,PORT_R=2,PORT_HOPE=5,PORT_FAR=5;/* 改到其他安全海岸下水:最遠 5 個海域 */
 function portOn(N){return !!S.exp&&!N.noPort&&!(typeof window!=='undefined'&&window.CAPT==='oldport')}
 function portN(N){let n=0;if(N.port)for(const k in N.port)n+=N.port[k];return n}
 function portStr(N,o){return surfStr({tag:N.tag,ships:{dd:0,cl:0,bb:0,cv:0,ss:0,...(o||N.port||{})}})}
@@ -305,7 +305,7 @@ function portNear(tag,z){const d=new Set([z]);let fr=[z];for(let k=0;k<PORT_R;k+
 // add = 港內與新完工的戰力;回傳第一個敵我比不超過 k 倍的本國沿岸海域(從預定海域往外找),沒有就是 null
 function portZone(N,add,k){const Ls=launchZones(N);let z=N.rally!=null&&Ls.has(N.rally)?N.rally:N.homeZone;if(z==null||!Ls.has(z))z=Ls.size?[...Ls][0]:null;if(z==null)return null;
   const ok=x=>{const c=portNear(N.tag,x);return c.en<=k*(c.mine+add)};const r={z0:z,near:portNear(N.tag,z)};if(ok(z)){r.z=z;return r}
-  const seen=new Set([z]);let fr=[z];while(fr.length){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);if(Ls.has(b)&&ok(b)){r.z=b;return r}nx.push(b)}fr=nx}return r}
+  const seen=new Set([z]);let fr=[z];for(let k2=0;k2<PORT_FAR&&fr.length;k2++){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);if(Ls.has(b)&&ok(b)){r.z=b;return r}nx.push(b)}fr=nx}return r}
 function shipTxt(o){return SHIP_KEYS.filter(k=>o[k]>0).map(k=>SHIPS[k].n+' '+o[k]+' 艘').join('、')}
 function portShips(N,o){/* 水面艦完工或由國策取得:先進港,再看能不能出港 */const had=portN(N);const p=N.port=N.port||{};for(const k in o)if(o[k])p[k]=(p[k]||0)+o[k];
   const Z0=portZone(N,portStr(N),had?PORT_OUT:PORT_IN);if(Z0&&Z0.z!=null){portOut(N,Z0.z);return}
