@@ -58,10 +58,14 @@ function frontComps(N,A){const k=S.day+'|'+(A.front?A.front.tgt:'');if(A._fcK===
   Object.defineProperty(A,'_fc',{value:s,writable:true,configurable:true,enumerable:false});Object.defineProperty(A,'_fcK',{value:k,writable:true,configurable:true,enumerable:false});return s}
 function overseasFromFront(N,A,u){if(!A||!A.front||A.front.border||u.sea)return false;const fc=frontComps(N,A);if(!fc.size)return false;const c=friendComp(N.tag)[u.p];return !(c>=0&&fc.has(c))}
 function armyLands(N,A){const L=friendComp(N.tag),c={};for(const u of armyUnits(N,A))if(!u.sea&&L[u.p]>=0)c[L[u.p]]=(c[L[u.p]]||0)+1;const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];/* 只取大多數部隊所在的那一區 */return new Set(k==null?[]:[+k])}
+/* 和首都同一塊陸地上、盟友控制的省份(附庸國的不算) */function allyFrontProv(N,i,LD){const c=S.prov[i].c;return c!==N.tag&&OVERLORD[c]!==N.tag&&N.capital!=null&&LD[i]===LD[N.capital]}
+function ownFrontOnly(N,A){const f=A.front;return !!(N.tag===S.player&&f&&f.tgt&&!f.border&&!A.manFront&&A.obj==null&&!A._held&&(N.defPref||{})[f.tgt]!=='pri')}
 function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   /* 只取集團軍走得到的陸地上的前線省份:本土的集團軍不會被分到北非、查德的邊境,殖民地的部隊也不會被算成本土前線的兵力 */
   const Ls=armyLands(N,A),L=friendComp(tag);
-  const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;/* 邊境布防(還沒開戰)只守自己的省份:不會被派到盟友和對方接壤的前線(例如還沒參戰的義大利被派到德法邊境) */if(bd&&S.prov[i].c!==tag)continue;if(Ls.size&&!Ls.has(L[i]))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)&&(bd||canStrike(tag,i,q))))F.push(i)}return F}/* 交戰前線不含「沒有參戰的盟友」的省份:從那裡不能進攻,敵軍也不會打那裡(例如沒對蘇聯參戰的羅馬尼亞) */
+  /* 自動防禦分配的前線只守自己(和附庸)的省份:對方也和我國接壤時,不沿著盟友的省份一路守過去(例如美國在拿坡里,義大利的師卻走去法蘭克福)。設為「優先」、玩家手動指定的前線、有進攻目標時不受限 */
+  const ownF=ownFrontOnly(N,A);
+  const F=[];for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(ownF&&allyFrontProv(N,i,L))continue;/* 邊境布防(還沒開戰)只守自己的省份:不會被派到盟友和對方接壤的前線(例如還沒參戰的義大利被派到德法邊境) */if(bd&&S.prov[i].c!==tag)continue;if(Ls.size&&!Ls.has(L[i]))continue;if(NB[i].some(q=>q<NL&&isEn(S.prov[q].c)&&(bd||canStrike(tag,i,q))))F.push(i)}return F}/* 交戰前線不含「沒有參戰的盟友」的省份:從那裡不能進攻,敵軍也不會打那裡(例如沒對蘇聯參戰的羅馬尼亞) */
 /* 玩家的集團軍命令失效(前線或目標已清除、或目標不在前線上):寫進紀錄,並觸發「命令失效」自動暫停(可在自動暫停選單關掉) */
 function ordFail(msg,p){log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('ord',msg,false,p)}
 function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.preObj].c)){/* 玩家預先設定的開戰後目標 */A.obj=A.preObj;A.preObj=null;if(A.front&&A.front.border)A.front={tgt:S.prov[A.obj].c};if(N.tag===S.player)log(`${A.n}依預先計畫,開始進攻${pname(A.obj)}。`,'big')}else if(A.preObj!=null&&(friendly(N.tag,A.preObj)||!alive(S.prov[A.preObj].c)))A.preObj=null;const tag=N.tag;/* 世界狀態改變(投降、和會、換陣營、目標換國控制)後的命令檢查:固守或沒有部隊的集團軍也要檢查 */
