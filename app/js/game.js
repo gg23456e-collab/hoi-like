@@ -633,7 +633,7 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
     /* 這一省已經失敗或得而復失過:每多一次,需要的勝算 +50%(1.2 → 1.8 → 2.4),不再用剛好夠的兵力反覆送進去 */const nf=(RT[b]&&RT[b].f)||0,need=1.2*(1+.5*nf);
     if(D.length&&ap<=dp*need)continue;
     // 旁邊省份的敵軍開打後幾天內就會增援:算進去(只補到戰場寬度)勝算仍要 1.2 以上才打
-    const O2=retakeOdds(tag,b,us,{near:true});if(O2.nNear&&ap<=O2.dp*need){N._rtN=N._rtN||{};if(!(N._rtN['n'+b]>S.day)){N._rtN['n'+b]=S.day+60;log(`自動收復本土:${pname(b)}${D.length?`守軍 ${D.length} 師`:'目前沒有守軍'},但旁邊有敵軍 ${O2.nNear} 師可以增援,算進去勝算只有 ${(ap/Math.max(.1,O2.dp)).toFixed(1)},沒有派兵。`,'','mil')}continue}
+    const O2=retakeOdds(tag,b,us,{near:true});if(O2.nNear&&ap<=O2.dp*need){N._rtN=N._rtN||{};if(!(N._rtN.all>S.day)&&!(N._rtN['n'+b]>S.day)){N._rtN.all=S.day+30;N._rtN['n'+b]=S.day+180;/* 和「沒有派兵」的其他提示共用間隔:只寫最優先的一處 */log(`自動收復本土:${pname(b)}${D.length?`守軍 ${D.length} 師`:'目前沒有守軍'},但旁邊有敵軍 ${O2.nNear} 師可以增援,算進去勝算只有 ${(ap/Math.max(.1,O2.dp)).toFixed(1)},沒有派兵。`,'','mil')}continue}
     // 前線上的師:只派排得進戰場寬度的部分,其餘原地守住前線
     const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap)continue;go.push(u);w+=uw}
     nb++;/* 預估寫算進旁邊增援的勝算(實際開打後增援很快就到,只算省內守軍會固定高估) */const rAll=ap/Math.max(.1,O2.dp);if(D.length&&typeof predNote==='function')predNote(tag,b,rAll);for(const u of go){u.path=[b];u.rd=null;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔')}
