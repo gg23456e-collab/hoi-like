@@ -261,7 +261,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0))*mobMult(N);
     if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。`,'good')}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player){const bn=BUILD[c.b].n;logAgg('bld','good','eco',A=>{aggAdd(A,bn);(A.pl=A.pl||[]).includes(c.p)||A.pl.push(c.p)},A=>`本月完工:${aggList(A,' 座')}(${A.pl.slice(-4).map(pname).join('、')}${A.pl.length>4?' 等地':''})。`)}}else c.done=true;refreshAll()}}
-  N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const p=consSpot(N,c.b,c.p);if(p<0){if(N.tag===S.player)log(`${BUILD[c.b].n}的重複建造已停止:沒有可以再建的省份。`,'warn');return[]}return[{b:c.b,p,prog:0,f:0,rep:true}]});
+  N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const me=N.tag===S.player;/* 玩家:原地蓋滿時只在相連的領土(隔著盟國也算)找下一個,不會跑到海外 */const p=consSpot(N,c.b,c.p,me?bfsHops(N.tag,[c.p],y=>friendly(N.tag,y)):null);if(p<0){if(me)log(`${BUILD[c.b].n}的重複建造已停止:${pname(c.p)}和相連的領土都沒有可以再建的地方。要建在其他地區,請點選省份後再排。`,'warn','eco');return[]}const o={b:c.b,p,prog:0,f:0,rep:true};if(me&&p!==c.p){o.want=c.p;log(`${BUILD[c.b].n}的重複建造:${pname(c.p)}已經蓋滿,接著建在${pname(p)}。`,'','eco')}return[o]});
   // 訓練
   for(const t of N.train){
     if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;t.g=pay(N,tp,1,'tr');t.paid=true;delete t.w0}else{if(t.w0==null)t.w0=S.day;continue}}/* w0:開始等待人力或裝備的日子(待辦提醒用) */
@@ -401,9 +401,16 @@ function embarkPort(u,dest){const D=P[dest].s.length?[dest]:[];if(!D.length)for(
 function embarkTick(){const G=new Map();for(const u of S.units){const h=u.ths;if(!h)continue;if(u.sea||u.tag!==S.player||(u.path.length?u.path[u.path.length-1]!==h.port:u.p!==h.port)){delete u.ths;continue}
     if(u.path.length||u.att!=null)continue;delete u.ths;if(!G.has(h.dst))G.set(h.dst,[]);G.get(h.dst).push(u)}
   for(const[d,us]of G){const r=friendly(S.player,d)?orderUnits(us,d):{ok:0,fail:`${pname(d)}已經不在我方手上。`,bad:us};if(r.bad.length)log(`${r.bad.length} 個師走到${pname(r.bad[0].p)}準備上船前往${pname(d)},但現在無法出發:${r.fail}部隊留在港口待命。`,'warn','mil')}}
-function orderUnits(units,dest){let ok=0,fail='';const bad=[];units._emk=null;
+/* 玩家的登陸選擇:敵方海岸,陸路走得到但要先打過別的敵佔省份,海路也到得了。回傳兩條路的天數;不適用時回傳 null */
+function seaChoice(units,dest){if(!P[dest]||!P[dest].s.length||!atWar(S.player,S.prov[dest].c))return null;let n=0,ld=0,sd=0,z=null;const thru=new Set();
+  for(const u of units){if(u.sea||u.tag!==S.player||!P[u.p].s.length||u.p===dest||NB[u.p].includes(dest))continue;const path=findPath(u.tag,u.p,dest,u.type);if(!path||!path.length)continue;const mid=path.filter(q=>q!==dest&&!friendly(u.tag,q));if(!mid.length)continue;const rt=seaRoute(u.p,dest,u.tag);if(!rt)continue;
+    n++;mid.forEach(q=>thru.add(q));let d=0,a=u.p;for(const b of path){d+=travelDays(a,b,u.type,UT(u).spd);a=b}ld=Math.max(ld,d);sd=Math.max(sd,Math.round(6+rt.length*1.4));if(z==null){const L=rt[rt.length-1],c=seaControl(u.tag,L);if(c.mine<=0||c.mine<c.en)z=L}}
+  return n?{n,ld:Math.round(ld),sd,thru:[...thru],noCtl:z}:null}
+/* opt.sea:玩家選了「經海路登陸」,在沿海、又不和目標相鄰的師一律走海路 */
+function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=null;
   for(const u of units){if(u.sea)continue;delete u.ths;
     if(u.p===dest){u.path=[];u.att=null;ok++;continue}
+    if(opt&&opt.sea&&u.tag===S.player&&!NB[u.p].includes(dest)){if(!P[u.p].s.length){fail=`要經海路登陸${pname(dest)},部隊得先到港口集合。`;bad.push(u);continue}const r=orderSea(u,dest,'pl');if(r===true)ok++;else{fail=r;bad.push(u)}continue}
     // 目的地是己方省份時,先找不經過敵佔省份的路線;沒有這種路線才走會穿過敵軍的路(並提示)
     let path=friendly(u.tag,dest)?findPath(u.tag,u.p,dest,u.type,true):null;
     let warnThru=false;if(!path){path=findPath(u.tag,u.p,dest,u.type);
@@ -1262,11 +1269,11 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
 }
 // 附庸國跟隨宗主國的戰爭
 // 重複建造:找下一個可建的省份(優先原地,其次依省份價值;要塞只建在邊境)
-function consSpot(N,b,pref){const t=N.tag;const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===t&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa'&&!c.done).length<5;if(b==='fort')return x.c===t&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort'&&!c.done).length<3;return x.c===t&&x.o===t&&x.civ+x.mil+x.dock+N.cons.filter(c=>c.p===q&&!c.done&&c.b!=='fort'&&c.b!=='aa').length<x.sl&&(b!=='dock'||P[q].s.length)};
+function consSpot(N,b,pref,land){const t=N.tag;const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===t&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa'&&!c.done).length<5;if(b==='fort')return x.c===t&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort'&&!c.done).length<3;return x.c===t&&x.o===t&&x.civ+x.mil+x.dock+N.cons.filter(c=>c.p===q&&!c.done&&c.b!=='fort'&&c.b!=='aa').length<x.sl&&(b!=='dock'||P[q].s.length)};
   if(pref!=null&&pref>=0&&ok(pref))return pref;
   /* 工廠、造船廠:安全優先(離威脅越遠越好,6 格以上視為一樣;沿海而威脅國有艦隊時少算 2 格,造船廠除外),同樣安全時選勝利點高的。工廠產出不分地點,蓋在大城市沒有好處 */
   const sf=(b==='civ'||b==='mil'||b==='dock')?consSafety(N):null;const sc=i=>sf?Math.min(6,sf.d[i]<0?6:sf.d[i])-(b!=='dock'&&sf.navy&&P[i].s.length?2:0)-(colonial(t,i)?10:0)/* 本土優先,殖民地最後 */:0;
-  let best=-1,bs=-99;for(let i=0;i<NL;i++){if(!ok(i))continue;if(b==='fort'?!NB[i].some(q=>!friendly(t,q)):hostileAdj(t,i))continue;const v=sc(i);if(best<0||v>bs||(v===bs&&PV[i]>PV[best])){best=i;bs=v}}return best}
+  let best=-1,bs=-99;for(let i=0;i<NL;i++){if(!ok(i)||land&&land[i]<0)continue;if(b==='fort'?!NB[i].some(q=>!friendly(t,q)):hostileAdj(t,i))continue;const v=sc(i);if(best<0||v>bs||(v===bs&&PV[i]>PV[best])){best=i;bs=v}}return best}
 // 建造地點的威脅:交戰中的國家,加上不同陣營的大國與它們的附庸(同一天只算一次);交戰中的敵人照實際距離,其他威脅多算 3 格
 function consThreats(N){const T=new Set();for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||allied(N.tag,X.tag)||X.over===N.tag)continue;
     const M=X.over&&N_(X.over)?N_(X.over):X;if(atWar(N.tag,X.tag)||(M.major&&!allied(N.tag,M.tag)&&!(N.fac&&M.fac===N.fac)))T.add(X.tag)}return T}
