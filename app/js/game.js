@@ -992,8 +992,8 @@ function seaMoves(){const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
 // 測試版:佔領的城市要逐步修復才成為補給中心(見 hubStart);有艦隊的國家,沿海省份可經海路補給(起算距離 3);離補給中心越遠戰力越低(見 supMult)
 const SUP_HUB_DAYS=90;/* 舊規則,保留給 CAPT='oldhub' 對照 */
-// 補給中心的修復:收復自己(或盟友)的城市 30 天恢復;佔領外國城市 60 天後才開始運作,起算距離 4 格,之後每 45 天近 1 格,240 天完全修好(改軌、修橋)
-const HUB_OWN=30,HUB_FOR0=60,HUB_FOR1=240,HUB_STEP=45;
+// 補給中心的修復:收復自己(或盟友)的城市 30 天恢復;佔領外國城市 90 天後才開始運作,起算距離 4 格,之後約每 67 天近 1 格,360 天完全修好(改軌、修橋;2026/12 由 60/45/240 放慢,日軍與中國一旦突破都停不下來)
+const HUB_OLD=typeof window!=='undefined'&&window.CAPT==='oldhub2';/* CAPT='oldhub2' 恢復 60/240/45 天 */const HUB_OWN=30,HUB_FOR0=HUB_OLD?60:90,HUB_FOR1=HUB_OLD?240:360,HUB_STEP=HUB_OLD?45:67.5;
 // 回傳這個城市當補給中心時的起算距離;-1 = 還不能當補給中心
 function hubStart(q,idx){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD;
   if(typeof window!=='undefined'&&window.CAPT==='oldhub')return(q.o===q.c||allied(q.c,q.o)||age>=SUP_HUB_DAYS)?0:-1;
