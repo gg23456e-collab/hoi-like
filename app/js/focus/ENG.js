@@ -107,7 +107,7 @@ Object.assign(EVX,{
     lapse:()=>!alive('ENG')||atWar('SOV','GER')||atWar('USA','GER')},
 });
 EXP_EVENTS.push(
-  {id:'eng_churchill',cond:()=>alive('ENG'),run(){const E=N_('ENG');FX.lead(E,'邱吉爾','堅持到底');FX.ws(E,.1);notifyT('ENG','邱吉爾出任首相',`${(!alive('NOR')||atWar('GER','NOR'))?'挪威戰役失利':'德軍在西線發動攻勢'},張伯倫內閣倒台,邱吉爾出任首相並組成聯合政府。`)}},
+  {id:'eng_churchill',cond:()=>alive('ENG'),run(){const E=N_('ENG');FX.lead(E,'邱吉爾','堅持到底');FX.ws(E,.1);notifyT('ENG','邱吉爾出任首相',`${!alive('NOR')?'挪威戰役失利':atWar('GER','NOR')?'德軍入侵挪威,英國的應對受到國會猛烈批評':'德軍在西線發動攻勢'},張伯倫內閣倒台,邱吉爾出任首相並組成聯合政府。`)}},
   {id:'eng_stand',cond:()=>alive('ENG'),run(){addSpirit(N_('ENG'),'eng_stand');log(alive('FRA')?'巴黎陷落,法國戰局危急。英國決心與法國並肩作戰到底,民心更加團結。':'歐洲大陸淪陷,英國孤軍奮戰。','big')}},
 );
 

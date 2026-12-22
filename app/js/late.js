@@ -38,15 +38,16 @@ const LATE_TPL={
   arm:{n:'裝甲師',b:{arm:4,inf:1,art:1},tech:'arm1'},
 };
 const LATE_DIV_DAYS=10,LATE_DIV_MIN=2,LATE_DIV_MAX=12;
-function lateTplId(N,kind){let k=LATE_TPL[kind]?kind:'inf';if(LATE_TPL[k].tech&&!has(N,LATE_TPL[k].tech))k=k==='mech'?(has(N,'mot1')?'mot':'inf'):'inf';
-  const id='lt_'+k;N.tpl=N.tpl||defaultTpls();if(!N.tpl[id])N.tpl[id]={n:LATE_TPL[k].n,b:{...LATE_TPL[k].b}};return id}
+function lateTplKey(N,kind){let k=LATE_TPL[kind]?kind:'inf';if(LATE_TPL[k].tech&&!has(N,LATE_TPL[k].tech))k=k==='mech'?(has(N,'mot1')?'mot':'inf'):'inf';return 'lt_'+k}
+/* 範本名稱加「(國策)」,和玩家自己的「步兵師」分得出來(原本同名,存檔時會被改成「步兵師 2」) */
+function lateTplId(N,kind){const id=lateTplKey(N,kind),k=id.slice(3);N.tpl=N.tpl||defaultTpls();if(!N.tpl[id])N.tpl[id]={n:LATE_TPL[k].n+'(國策)',b:{...LATE_TPL[k].b}};return id}
 function lateDivCost(N,id){const T=tplStats(N,id);let c=0;for(const k in T.eq)c+=(T.eq[k]||0)*(EQ[k]?EQ[k].cost:1);return Math.max(1,c)}
-function lateDivN(N,kind){const id=lateTplId(N,kind);return Math.max(LATE_DIV_MIN,Math.min(LATE_DIV_MAX,Math.round((N.cMil||0)*LATE_DIV_DAYS/lateDivCost(N,id))))}
+function lateDivN(N,kind){const k0=lateTplKey(N,kind);const had=!!(N.tpl&&N.tpl[k0]);const id=lateTplId(N,kind);const n=Math.max(LATE_DIV_MIN,Math.min(LATE_DIV_MAX,Math.round((N.cMil||0)*LATE_DIV_DAYS/lateDivCost(N,id))));/* 只是估計(例如國策卡片的預估師數)時,不留下沒有部隊用的範本 */if(!had&&!S.units.some(u=>u.tag===N.tag&&u.tp===id))delete N.tpl[id];return n}
 // city:部署的城市(不在手上時放首都);nm:番號
 function lateDivs(N,kind,nmx,city){const id=lateTplId(N,kind);const n=lateDivN(N,kind);let p=-1;
   if(city){const c=provByCity(city);if(c>=0&&S.prov[c].c===N.tag)p=c}if(p<0)p=deployProv(N);if(p<0)return 0;
   const cat=tplStats(N,id).cat;for(let i=0;i<n;i++){const u=addUnit(N.tag,cat,p,1,.8,id);u.elite=true;u.nm=nmx;genGift(N,u)}
-  if(N.tag===S.player)log(`${nmx}:${n} 個精銳${tplOf(N,id).n}在${pname(p)}成軍。`,'good');return n}
+  if(N.tag===S.player)log(`${nmx}:${n} 個精銳${(LATE_TPL[id.slice(3)]||{}).n||'師'}在${pname(p)}成軍。`,'good')/* 寫兵種名稱,不寫範本名稱(範本可能被改名成「步兵師 2」) */;return n}
 const LATE_DIV_TXT=(kind,nmx,city)=>`送精銳${LATE_TPL[kind]?LATE_TPL[kind].n:'步兵師'}「${nmx}」(攻防 +15%;數量 = 軍工廠 × ${LATE_DIV_DAYS} 天產出 ÷ 每師裝備成本,${LATE_DIV_MIN}~${LATE_DIV_MAX} 個${(()=>{try{const P0=typeof S!=='undefined'&&S.player&&N_(S.player);return P0?`,以目前產能約 ${lateDivN(P0,kind)} 個`:''}catch(e){return ''}})()};裝備為本國目前最新代數,不扣裝備與人力${LATE_TPL[kind]&&LATE_TPL[kind].tech?`;還沒有對應科技時改給步兵師`:''})${city?`,部署在${city}(不在手上時放在首都;首都失守時改在不和敵軍接壤、價值最高的本國省份)`:''}`;
 // 國策效果寫法:['ldiv','hinf','X 部隊','昆明']
 EFX.ldiv={t:(k,nmx,city)=>LATE_DIV_TXT(k,nmx,city),run:(N,k,nmx,city)=>lateDivs(N,k,nmx,city)};
@@ -87,7 +88,7 @@ function buildAway(N,k,n,minKm){const c=N.capital;const ps=[];S.prov.forEach((q,
 // 經海路把最多 n 個閒置的沿海師團送到某城市(決議用;敵方艦隊可以攔截)
 function seaLift(N,city,n){const t=provByCity(city);if(t<0)return 0;let k=0;const src={};
   /* 不派走所在省份最後一個我方師(例如新加坡唯一的守軍) */const left=p=>(S.at[p]||[]).filter(d=>d.tag===N.tag&&!d.sea).length;
-  for(const u of S.units){if(k>=n)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p)||u.p===t||left(u.p)<=1)continue;const p0=u.p;if(orderSea(u,t)===true){k++;src[p0]=(src[p0]||0)+1}}
+  for(const u of S.units){if(k>=n)break;if(u.tag!==N.tag||u.sea||u.path.length||u.att!=null||u.hg!=null||!P[u.p].s.length||hostileAdj(N.tag,u.p)||u.p===t||left(u.p)<=1)continue;const p0=u.p;if(orderSea(u,t,'dec','前往'+city)===true){k++;src[p0]=(src[p0]||0)+1}}
   if(N.tag===S.player)log(k?`${k} 個師啟程前往${city}:${Object.keys(src).map(p=>`${pname(+p)} ${src[p]} 師`).join('、')}(各省最後一個守軍不會被派走)。`:`沒有可以派往${city}的閒置沿海部隊(各省最後一個守軍不會被派走)。`,k?'good':'warn');return k}
 
 // ---------- 每月 ----------

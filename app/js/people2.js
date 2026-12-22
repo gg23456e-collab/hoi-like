@@ -136,7 +136,7 @@ function p2GenDay(N){const D=PEOPLE2[N.tag];
       else if(r.act==='away')p2GenAway(g,r.days,r.t);
       else if(r.act==='back'){g.gone=null;g.away=0;if(N.tag===S.player)log(`${g.n}${r.t},可以再指派。`,'good')}
       else if(r.act==='mar'){g.mar=true;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(N.tag===S.player)log(`${g.n}晉升元帥(${r.t})。`,'good');organize(N)}
-      else if(r.act==='move'){const T=N_(r.to);if(T&&T.alive){p2Handover(N,g,'調往'+nm(r.to));g.tag=r.to;g.hide=false;g.mar=false;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(r.tr)g.tr=r.tr.slice();if(r.to===S.player||N.tag===S.player)log(`${g.n}${r.t}。`,'good')}}}}}
+      else if(r.act==='move'){const T=N_(r.to);if(T&&T.alive){p2Handover(N,g,'調往'+nm(r.to));g.tag=r.to;g.hide=false;g.mar=false;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(r.tr)g.tr=r.tr.slice();if(r.to===S.player||N.tag===S.player)log(`${g.n}${typeof r.t==='function'?r.t(N,g):r.t}。`,'good')}}}}}
 // 開局:套用各國資料(新增、移除將領;領袖;隱藏未登場的人)
 function initPeople2(){for(const[t,D]of Object.entries(PEOPLE2)){const N=N_(t);if(!N)continue;
     for(const nmx of D.delGens||[])for(const g of gensOf(t))if(g.n===nmx)delete S.gens[g.id];
@@ -164,12 +164,12 @@ function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[]
   if(!lose.length&&!later.length&&!gain.length&&!back.length&&!keep.length)return null;return{lose,later,gain,back,keep}}
 // 攻下省份:佔領政策寬厚的將領(今村均)降低抵抗成長
 /* 勝仗寫出是誰打的:在這一省(或正在進攻這一省)師數最多的集團軍與它的將領,例如「勒布指揮的第 13 集團軍」;沒有集團軍時回傳空字串 */
-function p2CreditA(tag,p,ids){const c={};for(const u of S.units){if(u.tag!==tag||u.sea||u.army==null||(ids?!ids.has(u.id):u.p!==p&&u.att!==p))continue;c[u.army]=(c[u.army]||0)+1}const id=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];if(id==null)return null;const N=N_(tag);const A=N&&N.armies&&N.armies.find(a=>String(a.id)===id);if(!A)return null;const g=A.gen&&S.gens&&S.gens[A.gen];return {A,g:g||null}}
+function p2CreditA(tag,p,ids){const c={};for(const u of S.units){if(u.tag!==tag||u.sea||u.army==null||(ids?!ids.has(u.id):u.p!==p&&u.att!==p))continue;const k=u.lent&&u.lent.e===p?u.lent.a:u.army;c[k]=(c[k]||0)+1}/* 借來進攻這一省的師算在借用的集團軍 */const id=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];if(id==null)return null;const N=N_(tag);const A=N&&N.armies&&N.armies.find(a=>String(a.id)===id);if(!A)return null;const g=A.gen&&S.gens&&S.gens[A.gen];return {A,g:g||null}}
 function p2Credit(tag,p,ids){const r=p2CreditA(tag,p,ids);if(!r)return '';return r.g&&!r.g.generic?`${r.g.n}指揮的${r.A.n}`:r.A.n}/* 沒有名字的通用將領只寫集團軍 */
 /* 將領戰績(玩家的集團軍):進攻次數、攻下次數、殲滅師數,記在將領身上(調職後跟著走) */
 function p2Rec(tag,p,k,ids){const r=p2CreditA(tag,p,ids);if(!r||!r.g)return;const R=r.g.rec=r.g.rec||{b:0,w:0,k:0};R[k]=(R[k]||0)+1}
 /* 將領攻下的城市(玩家的集團軍):記省份和日期,最多保留最近 30 座,總數另計 */
-function p2RecCity(tag,p){if(window.CAPT==='oldgc'||!(P[p].c&&P[p].c.length))return;const r=p2CreditA(tag,p);if(!r||!r.g)return;const R=r.g.rec=r.g.rec||{b:0,w:0,k:0};const L=R.c=R.c||[];L.push([p,S.day]);if(L.length>30)L.splice(0,L.length-30);R.cn=(R.cn||0)+1}
+function p2RecCity(tag,p,ids){if(window.CAPT==='oldgc'||!(P[p].c&&P[p].c.length))return;const r=p2CreditA(tag,p,ids);if(!r||!r.g)return;const R=r.g.rec=r.g.rec||{b:0,w:0,k:0};const L=R.c=R.c||[];L.push([p,S.day]);if(L.length>30)L.splice(0,L.length-30);R.cn=(R.cn||0)+1}
 function p2Captured(u,p){if(!S.exp)return;u.brk=S.day+7;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.occ){S.prov[p].occK=X.occ;return}}}
 // 登陸戰:麥克阿瑟等
 function p2Amph(u){let v=1;for(const g of p2ArmyGens(u)){const X=p2G(g);if(X&&X.amph)v*=1+X.amph}return v}

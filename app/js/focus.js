@@ -324,8 +324,8 @@ function focusUnlockCheck(N){if(!N||!N.focus)return;const ok=new Set();
   for(const f of focusList(N.tag)){const o=focusOpt(f);if(!o.cond||!focusAvail(N,f))continue;ok.add(f[0])}
   const prev=FOK.get(N);FOK.set(N,ok);if(!prev)return;/* 同一項國策只通知一次(條件來回閃動時不重複通知) */const told=N.focus.told=N.focus.told||[];const nw=[...ok].filter(id=>!prev.has(id)&&!told.includes(id));if(!nw.length)return;told.push(...nw);
   /* 互斥:清單裡有彼此互斥的國策時註明只能選其一 */const exc=nw.some(id=>{const f=focusById(N.tag,id);return f&&f[6].some(x=>nw.includes(x))});
-  const isLate=id=>{const f=focusById(N.tag,id);return !!(f&&focusOpt(f).late)};const nmOf=id=>(focusById(N.tag,id)||[0,id])[1];const nE=nw.filter(id=>!isLate(id)).map(nmOf),nL=nw.filter(isLate).map(nmOf);if(nL.length)N.focus.newL=1;
-  const names=[...nE,...nL].join('、');log(`新的國策條件達成,可以開始:${[nE.length?nE.join('、')+(nL.length?'(前期分頁)':''):'',nL.length?nL.join('、')+'(在國策樹的「中後期」分頁)':''].filter(Boolean).join(';')}。${exc?'其中有些彼此互斥,只能選其中一項。':''}`,'good');
+  const isLate=id=>{const f=focusById(N.tag,id);return !!(f&&focusOpt(f).late)};const nmOf=id=>(focusById(N.tag,id)||[0,id])[1];const nE=nw.filter(id=>!isLate(id)).map(nmOf),nL=nw.filter(isLate).map(nmOf);if(nL.length)N.focus.newL=1;if(nE.length)N.focus.newE=1;
+  const names=[...nE,...nL].join('、');log(`新的國策條件達成,可以開始:${[nE.length?nE.join('、')+(focusList(N.tag).some(f=>focusOpt(f).late)?'(在國策樹的「前期」分頁)':''):'',nL.length?nL.join('、')+'(在國策樹的「中後期」分頁)':''].filter(Boolean).join(';')}。${exc?'其中有些彼此互斥,只能選其中一項。':''}`,'good');
   if(typeof toast==='function')toast(`可以開始新的國策:${names}`,'good')}
 function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f)||N.focus.cur)return false;N.focus.cur=id;N.focus.lockD=null;if(S.exp)N.focus.lockD=focusDays(f,N);
   const sv=N.focus.saved;N.focus.prog=sv&&sv[id]||0;if(sv)delete sv[id];return true}
@@ -368,7 +368,8 @@ function volunteers(from,to,n){const N=N_(from);if(!N||!alive(to)||atWar(from,to
   if(!us.length)return '沒有可派遣的師團。';const p=deployProv(N_(to));if(p<0)return '目的地無法部署。';
   for(const u of us){u.vol=from;u.tag=to;u.army=null;u.p=p;u.path=[];u.att=null}
   log(`${nm(from)}向${nm(to)}派出 ${us.length} 個師的志願軍。`,(from===S.player||to===S.player)?'good':'');return true}
-function returnVolunteers(host){for(const u of S.units){if(u.vol&&u.tag===host){const H=N_(u.vol);if(!H||!H.alive){u.vol=null;continue}const p=deployProv(H);if(p<0)continue;u.tag=u.vol;u.vol=null;if(u.ctv){u.ctv=null;u.elite=true;u.nm='西班牙老兵'}/* 義大利「援助佛朗哥」 */u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null}}}
+function returnVolunteers(host){const back={};for(const u of S.units){if(u.vol&&u.tag===host){const H=N_(u.vol);if(!H||!H.alive){u.vol=null;continue}const p=deployProv(H);if(p<0)continue;const R=back[u.vol]=back[u.vol]||{n:0,v:0,p};R.n++;u.tag=u.vol;u.vol=null;if(u.ctv){u.ctv=null;u.elite=true;u.nm='西班牙老兵';R.v++}/* 義大利「援助佛朗哥」 */u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null}}
+  /* 志願軍回國時告訴玩家(原本沒有任何訊息,不知道部隊去了哪裡) */if(S.player&&back[S.player]){const R=back[S.player];log(`派往${nm(host)}的志願軍 ${R.n} 個師回國,部署在${pname(R.p)}${R.v?`;其中 ${R.v} 個師成為精銳「西班牙老兵」(攻防 +15%)`:''}。`,'good','mil')}}
 function volTick(){if(S.scwDone&&NATION_DEF.NSP)NATION_DEF.NSP[0]='西班牙';for(const u of S.units)if(u.vol&&!(atWar(u.tag,'SPA')||atWar(u.tag,'NSP')))returnVolunteers(u.tag)}
 const SCW_EVENTS=[
  {id:'scw',d:[1936,7,17],cond:()=>alive('SPA')&&N_('SPA').ideo==='dem',run(){spanishCivilWar()}},
