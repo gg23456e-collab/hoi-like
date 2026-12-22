@@ -461,7 +461,7 @@ function autoShips(N){const used=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);
   /* 先補滿現有的造艦項目(每項最多 10 座) */for(const s of N.ships){if(free<=0)return N.ships.length;const add=Math.min(10-Math.min(10,s.d||5),free);if(add>0){s.d=Math.min(10,s.d||5)+add;free-=add}}if(free<=0)return N.ships.length;
   const mix=['dd','ss','cl','dd'].filter(k=>has(N,SHIPS[k].tech));if(!mix.length)return -1;let i=N.ships.length,n=0;
   while(free>0){const d=Math.min(10,free);N.ships.push({t:mix[i%mix.length],prog:0,d,rep:true});free-=d;i++;n++}return n}
-window.todoItems=(...a)=>todoItems(...a);/* 測試用 */window.renderSel=(...a)=>renderSel(...a);/* 測試用 */window.orderRegion=(...a)=>orderRegion(...a);/* 測試用 */window.renderPinfo=(...a)=>renderPinfo(...a);/* 測試用 */window.renderPane=(...a)=>renderPane(...a);window.renderTop=(...a)=>renderTop(...a);window.markManual=(...a)=>markManual(...a);window.UI_=UI;/* 測試用 */
+window.todoItems=(...a)=>todoItems(...a);/* 測試用 */window.renderSel=(...a)=>renderSel(...a);/* 測試用 */window.orderRegion=(...a)=>orderRegion(...a);/* 測試用 */window.__pb=b=>playerBuild(b);/* 測試用 */window.renderPinfo=(...a)=>renderPinfo(...a);/* 測試用 */window.renderPane=(...a)=>renderPane(...a);window.renderTop=(...a)=>renderTop(...a);window.markManual=(...a)=>markManual(...a);window.UI_=UI;/* 測試用 */
 /* 盟友的敵人就在旁邊、我國卻還沒和它開戰:部隊進不去,敵軍卻能從那裡出兵。條件:我國在打仗;它和我的盟友交戰,而且和我的敵國同陣營或境內有我的敵軍;它的省份和我控制的省份或我軍所在的省份相鄰。每天算一次 */
 function coWarGap(N){if(N._cwg&&N._cwg.d===S.day&&N._cwg.w===N.war.length)return N._cwg.v;const v=[];if(N.fac&&N.war.length&&S.fac[N.fac]){const me=N.tag,al=S.fac[N.fac].m.filter(m=>m!==me&&alive(m));const T=new Set();for(const m of al)for(const e of N_(m).war)if(alive(e)&&!atWar(me,e)&&!allied(me,e))T.add(e);
     if(T.size){const my=new Set();for(const u of S.units)if(u.tag===me&&!u.sea)my.add(u.p);const near={},host={};for(let i=0;i<NL;i++){const c=S.prov[i].c;if(!T.has(c))continue;if(!near[c]&&NB[i].some(q=>q<NL&&(S.prov[q].c===me||my.has(q))))near[c]=1;for(const u of S.at[i]||[])if(!u.sea&&atWar(me,u.tag)){(host[c]=host[c]||{})[u.tag]=1}}
@@ -1489,13 +1489,17 @@ window.autoConsFill=N=>{const n=fillCons(N);if(n)log(`建造佇列空出:自動�
   /* 排不進去(例如沒有空的建築格)而還有民用工廠閒置:說明原因,60 天提醒一次 */const idle=idleCiv(N);if(idle>=5&&!(N._consW>S.day)){N._consW=S.day+60;log(`自動排建造:還有 ${Math.floor(idle)} 座民用工廠閒置,沒辦法再排軍工廠${N._consWhy?`(${N._consWhy.replace(/[。.]$/,'')})`:''}。可以研究擴大工業用地,或手動排不佔建築格的項目(例如基礎設施、要塞)。`,'warn','eco')}return n};
 function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;
   const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===S.player&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa').length<5;if(b==='fort')return x.c===S.player&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort').length<3;return x.c===S.player&&x.o===S.player&&slotsUsed(q)<x.sl&&(b!=='dock'||P[q].s.length)};
+  /* 點選了自己的省份但那裡蓋不了:只在相連的領土(隔著盟國也算)找別的地點,找不到就不蓋。原本會從全世界挑,馬賽的要塞蓋到撒哈拉去 */
+  const land=want>=0&&!ok(want)?bfsHops(S.player,[want],y=>friendly(S.player,y)):null;const near=i=>!land||land[i]>=0;
+  const noLand=()=>toast(`${pname(want)}不能再蓋${BUILD[b].n},相連的領土也沒有可以蓋的地方,所以沒有排入。要蓋在其他地區,請先點選那裡的省份。`,'warn');
   if(b==='fort'&&(p<0||!ok(p))){/* 自動選址:只看和非盟國接壤的陸地邊境;先選交戰國邊境,再選要塞等級低的,最後看省份價值 */
     const fl=q=>(S.prov[q].fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort').length,war=i=>NB[i].some(q=>q<NL&&atWar(S.player,S.prov[q].c));
-    const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&NB[i].some(q=>q<NL&&!friendly(S.player,q)))c.push(i)});c.sort((a,c2)=>(war(c2)-war(a))||(fl(a)-fl(c2))||(PV[c2]-PV[a]));if(!c.length){toast('沒有可以建造要塞的邊境省份。','warn');return}
+    const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&near(i)&&NB[i].some(q=>q<NL&&!friendly(S.player,q)))c.push(i)});c.sort((a,c2)=>(war(c2)-war(a))||(fl(a)-fl(c2))||(PV[c2]-PV[a]));if(!c.length){if(land)noLand();else toast('沒有可以建造要塞的邊境省份。','warn');return}
     const q=c[0],why=`${war(q)?'和交戰國接壤':'和非盟國接壤'}、目前要塞 ${fl(q)} 級${c.length>1?'、在同樣要塞等級的邊境裡價值最高':''}`;
     toast((p>=0&&S.prov[p].c===S.player?'選取的省份要塞已滿,':'沒有選取省份,')+`自動建在${pname(q)}(${why})。想指定位置:先點選省份再按建造。`,'warn');p=q}
-  if(p<0||!ok(p)){const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&!hostileAdj(S.player,i))c.push(i)});const rk=i=>S.exp&&b!=='aa'?buildRisk(S.player,i):0;/* 先選後方(不接壤交戰國或非盟國),再看勝利點 */c.sort((a,c2)=>(rk(a)-rk(c2))||(PV[c2]-PV[a]));p=c.length?c[0]:-1;
+  if(p<0||!ok(p)){const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&near(i)&&!hostileAdj(S.player,i))c.push(i)});const rk=i=>S.exp&&b!=='aa'?buildRisk(S.player,i):0;/* 先選後方(不接壤交戰國或非盟國),再看勝利點 */c.sort((a,c2)=>(rk(a)-rk(c2))||(PV[c2]-PV[a]));p=c.length?c[0]:-1;
     if(UI.prov>=0&&S.prov[UI.prov].c===S.player&&p>=0)toast(`選取的省份無法建造,改建在${pname(p)}。`,'warn')}
+  if(p<0&&land){noLand();return}
   if(p<0){toast(b==='dock'?'沒有可建造的沿海省份。':'沒有可建造的省份。','warn');return}
   const c={b,p,prog:0,f:0};if(want>=0&&want!==p)c.want=want;N.cons.push(c);toast(`已排入建造:${BUILD[b].n}(${pname(p)})`,'')}
 // 選取部隊的準備狀況:兵力補充、組織恢復、補給、戰場寬度,集中在一行
