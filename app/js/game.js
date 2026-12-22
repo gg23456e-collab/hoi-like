@@ -252,10 +252,11 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   for(const s of N.ships){if(docks<=0)break;const d=Math.min(docks,s.d||5);docks-=d;s.prog+=d*mult*dockResMult(N)*(1+(m.shipOut||0));
     if(s.prog>=SHIPS[s.t].cost){
       // 沒有安全的本國海域時,完工的船留在港內,等到有安全海域才下水(這段期間這條船台不再累積進度)
-      if(S.exp&&launchZone(N).danger){s.prog=SHIPS[s.t].cost;if(!s.hold&&N.tag===S.player)log(`新的${SHIPS[s.t].n}已完工,但附近海域都由較強的敵方艦隊控制,先留在港內,等有安全的海域再下水。`,'warn');s.hold=1;continue}
+      if(s.t!=='ss'&&portOn(N)){s.hold=0;s.prog-=SHIPS[s.t].cost;portShips(N,{[s.t]:1});if(!s.rep)s.done=true;continue}/* 水面艦:完工後不佔船台,不安全就先進港 */
+      if(S.exp&&launchZone(N).danger&&!(s.t==='ss'&&window.CAPT!=='oldport')){s.prog=SHIPS[s.t].cost;if(!s.hold&&N.tag===S.player)log(`新的${SHIPS[s.t].n}已完工,但附近海域都由較強的敵方艦隊控制,先留在港內,等有安全的海域再下水。`,'warn');s.hold=1;continue}
       if(s.hold&&N.tag===S.player)log(`留在港內的${SHIPS[s.t].n}可以下水了。`,'good');s.hold=0;
       s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}}}
-  N.ships=N.ships.filter(s=>!s.done);
+  N.ships=N.ships.filter(s=>!s.done);portTick(N);
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0))*mobMult(N);
@@ -292,6 +293,29 @@ function launchZone(N){const Ls=launchZones(N);let z=N.rally!=null&&Ls.has(N.ral
   if(!S.exp)return{z};const bad=x=>{const c=seaControl(N.tag,x);return c.en>c.mine};if(!bad(z))return{z};
   const seen=new Set([z]);let fr=[z];while(fr.length){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);if(Ls.has(b)&&!bad(b))return{z:b,moved:z};nx.push(b)}fr=nx}
   return{z,danger:true}}
+// 新艦留港集結(所有國家相同):下水海域起 2 個海域內,敵方水面戰力超過我方(當地的我方與盟友艦隊+港內)2 倍,新的水面艦先留在港內;
+// 找得到安全的本國沿岸海域就改到那裡下水。降到 1.5 倍以下,港內的船整批出港編成一支艦隊。留港的船不佔船台,不爭奪海域、不護航、不封鎖。
+// 玩家可以關掉(N.noPort)或按「立刻下水」。CAPT='oldport' 恢復舊規則
+const PORT_IN=2,PORT_OUT=1.5,PORT_R=2,PORT_HOPE=5;
+function portOn(N){return !!S.exp&&!N.noPort&&!(typeof window!=='undefined'&&window.CAPT==='oldport')}
+function portN(N){let n=0;if(N.port)for(const k in N.port)n+=N.port[k];return n}
+function portStr(N,o){return surfStr({tag:N.tag,ships:{dd:0,cl:0,bb:0,cv:0,ss:0,...(o||N.port||{})}})}
+function portNear(tag,z){const d=new Set([z]);let fr=[z];for(let k=0;k<PORT_R;k++){const nx=[];for(const a of fr)for(const b of SEA(a).n)if(b>=NL&&!d.has(b)){d.add(b);nx.push(b)}fr=nx}
+  let mine=0,en=0;for(const f of S.fleets){if(!d.has(f.z))continue;if(allied(tag,f.tag))mine+=surfStr(f);else if(atWar(tag,f.tag))en+=surfStr(f)}return{mine,en}}
+// add = 港內與新完工的戰力;回傳第一個敵我比不超過 k 倍的本國沿岸海域(從預定海域往外找),沒有就是 null
+function portZone(N,add,k){const Ls=launchZones(N);let z=N.rally!=null&&Ls.has(N.rally)?N.rally:N.homeZone;if(z==null||!Ls.has(z))z=Ls.size?[...Ls][0]:null;if(z==null)return null;
+  const ok=x=>{const c=portNear(N.tag,x);return c.en<=k*(c.mine+add)};const r={z0:z,near:portNear(N.tag,z)};if(ok(z)){r.z=z;return r}
+  const seen=new Set([z]);let fr=[z];while(fr.length){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);if(Ls.has(b)&&ok(b)){r.z=b;return r}nx.push(b)}fr=nx}return r}
+function shipTxt(o){return SHIP_KEYS.filter(k=>o[k]>0).map(k=>SHIPS[k].n+' '+o[k]+' 艘').join('、')}
+function portShips(N,o){/* 水面艦完工或由國策取得:先進港,再看能不能出港 */const had=portN(N);const p=N.port=N.port||{};for(const k in o)if(o[k])p[k]=(p[k]||0)+o[k];
+  const Z0=portZone(N,portStr(N),had?PORT_OUT:PORT_IN);if(Z0&&Z0.z!=null){portOut(N,Z0.z);return}
+  if(N.tag===S.player&&!had)log(`${shipTxt(p)}已完工,但附近的敵方艦隊太強,先留在港內集結;敵方降到我方 ${PORT_OUT} 倍以下就整批出港。`,'warn')}
+function portOut(N,z,force){const p=N.port;if(!portN(N))return null;const n=portN(N);let f=null;const mn=N.joinMain?mainFleet(N):null;
+  if(mn&&mn.z!==z){f=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');for(const k in p)f.ships[k]+=p[k];f.join=mn.id;joinRoute(N,f)}
+  else{f=S.fleets.find(g=>g.tag===N.tag&&g.z===z&&!g.path.length&&!g.join&&!isSubFleet(g));if(!f)f=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');for(const k in p)f.ships[k]+=p[k]}
+  if(N.tag===S.player&&(n>1||force||f.join))log(`${shipTxt(p)}在${SEA(z).name}出港${f.join?',正前往加入主力艦隊':''}。`,'good');N.port=null;S.dirtyMap=true;return f}
+function portTick(N){if(!portN(N))return;if(!launchZones(N).size){if(N.tag===S.player)log(`最後的港口失守,留在港內的${shipTxt(N.port)}自沉。`,'warn');N.port=null;return}
+  const r=portZone(N,portStr(N),portOn(N)?PORT_OUT:Infinity);if(r&&r.z!=null)portOut(N,r.z)}
 function launchShip(N,t){const LZ=launchZone(N);let z=LZ.z;if(z==null)return;
   const sub=t==='ss';
   /* 玩家選項:新艦自動開往主力艦隊(戰力最大的水面艦隊)合併;潛艇不跟 */
@@ -1284,7 +1308,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   // 和會:戰敗國的本土與殖民地留給和會分配;其中別國的核心領土(原主還在)直接還給原主
   let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=P[i].tag;if(X&&X!==t&&alive(X)&&!atWar(X,q.c===t?main:q.c)&&X!==main&&!allied(X,t)){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
   S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
-  S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
+  S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);N.port=null;
   for(const e of N.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==t)}N.war=[];
   leaveFaction(t);N.alive=false;
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
@@ -1375,7 +1399,7 @@ function mobMult(N){if(!S.exp||(typeof window!=='undefined'&&(window.CAPT==='nom
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   S.prov.forEach(q=>{if(q.o===b){q.o=a;q.an=a/* 和平吞併:當地人口可以徵兵(投降後的佔領區不行) */}if(q.c===b)q.c=a});
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
-  for(const f of S.fleets)if(f.tag===b)f.tag=a;
+  for(const f of S.fleets)if(f.tag===b)f.tag=a;{const A=N_(a),B=N_(b);if(A&&B&&B.port){A.port=A.port||{};for(const k in B.port)A.port[k]=(A.port[k]||0)+B.port[k];B.port=null}}
   for(const e of B.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==b)}
   N_(a).stock.inf+=B.stock.inf;leaveFaction(b);B.alive=false;B.war=[];
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==b);
