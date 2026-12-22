@@ -24,9 +24,9 @@ const RES_CUT=.6,RES_GAR=.7,OCC_GUARD_R=.5,OCC_GUARD_MAX=.35;
 function resGar(i){const c=S.prov[i].c;let g=0;for(const u of (S.at[i]||[]))if(!u.sea&&(u.tag===c||allied(c,u.tag)))g+=u.str;return g}
 function resCut(i){return !!(S.exp&&S.resist&&i<NL&&(S.resist[i]||0)>=RES_CUT&&occupiedForeign(i)&&resGar(i)<RES_GAR)}
 // 抵抗下降(0.44,所有國家相同):守軍兵力合計夠(0.7;勝利點 10 以上的城市 1.4)時,抵抗每 5 天朝底線降 1 個百分點;低於底線時照原規則上升,到底線為止。
-// 底線看佔領政策與原主國是否還在和佔領國作戰;佔領國每失去 10% 勝利點,底線 +5 點,最多 +25。CAPT='oldres' 恢復舊規則(只升不降)
+// 底線看佔領政策與原主國是否還在和佔領國作戰;佔領國每失去 10% 勝利點,底線 +5 點,最多 +25。CAPT='oldocc' 恢復舊規則(只升不降)
 const RES_FLOOR={soft:[.25,.1],std:[.4,.15],hard:[.55,.25]},RES_DROP=.01,OCC_KEEP_R=.4;
-function resOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldres')}
+function resOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldocc')}
 function occNeed(i){return resOn()&&PV[i]>=10?RES_GAR*2:RES_GAR}
 function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR[(C&&C.occPol)||'std']||RES_FLOOR.std;return Math.min(1,f[alive(core)&&atWar(core,q.c)?0:1]+Math.min(.25,.5*Math.max(0,(C&&C.vpLost||0)/Math.max(1,C&&C.vpOwn||1))))}
 // 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
