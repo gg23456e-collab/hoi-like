@@ -1336,6 +1336,11 @@ const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N)*Math.max(0,1
 // 動員率 = 陸軍現役兵力(編制人數 × 目前兵力比例,訓練中的師也算) ÷ 可動員人口(每月徵兵量 × 100,國策的徵兵加成也算)
 // 門檻 = 20% + 戰爭支持 × 20%;超過門檻的代價見 mobPen
 const MOB_POP=100,MOB_T0=.2,MOB_TW=.2,MOB_SLOPE=.5;
+// 解散師團(玩家):人力與裝備按這個師目前的兵力退回。交戰中、斷補給、緊鄰敵軍、在海上或不在我方與盟友領土的師不能解散(不能用來逃避被殲滅)
+function disbandWhy(u){if(u.sea)return '在海上';if(!friendly(u.tag,u.p))return '不在我方或盟友的領土';if(u.att!=null||(S.battles||[]).some(b=>b.E===u.p))return '交戰中';if(hostileUnits(u.tag,u.p).length||NB[u.p].some(q=>q<NL&&(atWar(u.tag,S.prov[q].c)||hostileUnits(u.tag,q).length)))return '緊鄰敵軍';if(!inSupply(u))return '沒有補給(被包圍)';return ''}
+function disbandGain(us){let mp=0;const eq={};for(const u of us){const T=UT(u);mp+=(T.mp||0)*u.str;for(const k in T.eq)eq[k]=(eq[k]||0)+T.eq[k]*u.str}return{mp,eq}}
+function disbandUnits(N,us){us=us.filter(u=>u.tag===N.tag&&!u.dead&&!disbandWhy(u));const G=disbandGain(us);for(const u of us){const T=UT(u);for(const k in T.eq)genAdd(N,k,T.eq[k]*u.str,isGenEq(k)&&genOn()?Math.max(0,Math.min(GEN_EQ[k].f.length-1,Math.floor(genU(u,k)+1e-6))):null)}
+  N.mp+=G.mp;const X=new Set(us);for(const u of us){u.dead=true;S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u)}S.units=S.units.filter(u=>!X.has(u));N._mobD=null;return{n:us.length,...G}}
 function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
 // 失地緩衝(所有國家相同):被敵軍佔領的本土,計算動員率時仍按一半算入可動員人口(難民西遷、當地早已徵召過的兵);每月人力增長照舊不算
 function mobLost(N){if(!S.exp||mobOld())return 0;if(N._mlD===S.day)return N._mlV;N._mlD=S.day;const{w}=mpW();let x=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(P[i].tag===N.tag&&q.o===N.tag&&q.c!==N.tag&&atWar(N.tag,q.c))x+=w[i]}return N._mlV=N.mpm*x*.5}
