@@ -255,7 +255,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
       if(S.exp&&launchZone(N).danger){s.prog=SHIPS[s.t].cost;if(!s.hold&&N.tag===S.player)log(`新的${SHIPS[s.t].n}已完工,但附近海域都由較強的敵方艦隊控制,先留在港內,等有安全的海域再下水。`,'warn');s.hold=1;continue}
       if(s.hold&&N.tag===S.player)log(`留在港內的${SHIPS[s.t].n}可以下水了。`,'good');s.hold=0;
       s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}}}
-  N.ships=N.ships.filter(s=>!s.done);
+  {const n0=N.ships.length;N.ships=N.ships.filter(s=>!s.done);dockIdle(N,n0)}
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0))*mobMult(N);
@@ -678,6 +678,9 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
   const sent=[...resp].filter(u=>!before.get(u)&&u.path.length&&friendly(tag,u.path[u.path.length-1]));
   if(sent.length){const b=sent[0]._rtB;const fromA={};for(const u of sent){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
     log(`自動收復本土:調 ${sent.length} 個師到${b!=null?pname(b):'失地'}旁集結,到齊後一起進攻。${DT_SEP}${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')}。`)}}
+/* 玩家造船廠閒置多久(N.dockD = 開始閒置的日子);造艦佇列因為造完而空掉時通知一次 */
+function dockIdle(N,n0){if(N.tag!==S.player)return;const idle=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(!(N.cDock>0&&idle>0)){N.dockD=null;return}if(N.dockD==null)N.dockD=S.day;
+  if(n0>0&&!N.ships.length)log(`造艦佇列空了,${N.cDock} 座造船廠停工。要繼續造艦,請到生產頁排入新的艦艇,或按「自動分配」。`,'warn','eco')}
 function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
