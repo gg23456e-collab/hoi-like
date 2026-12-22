@@ -1098,8 +1098,8 @@ function hubStart(q,idx){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD
   if(own)return age>=HUB_OWN*hf?0:-1;
   /* 完全修好的時間縮短:hubFull 全域(鐵道兵);hubFullSov 只限蘇聯領土(軌距改造) */const full=HUB_FOR1*(1-Math.min(.8,(m.hubFull||0)+(core==='SOV'?(m.hubFullSov||0):0)));
   if(age<HUB_FOR0*hf)return -1;if(age>=full)return 0;return Math.max(1,Math.ceil((full-age)/HUB_STEP))}
-// 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 2 格(大軍在荒漠高原走不遠;所有國家一樣)
-const SUP_COST={desert:3,mountain:2};
+// 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 4 格(大軍在荒漠高原走不遠;所有國家一樣)
+const SUP_COST={desert:3,mountain:4};/* CAPT=oldmt:山地 2 格 */
 // 測試版:海外補給要看制海權。己方與盟軍控制的陸地依陸路連通分成幾塊;含有我國或盟國首都的那塊照常補給。
 // 其他(例如義屬東非、英國的非洲殖民地、登陸後的灘頭)只有在某個沿岸海域「敵方艦隊不比我方強」時,城市才能當補給中心;
 // 被敵方艦隊封鎖時失去補給中心,部隊會斷補給。所有國家同一規則。回傳 null 代表不套用
@@ -1148,7 +1148,7 @@ function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof o
     if(hubOK&&hubOK.sea){const sl=hubOK.sea[i];if(sl&&(h0<0||h0>sl)&&friendly(tag,i)&&hubOK[i])(lv[sl]=lv[sl]||[]).push(i)}
     else if((h0<0||h0>3)&&navy&&P[i].s.length&&friendly(tag,i)&&(!hubOK||hubOK[i])){(lv[3]=lv[3]||[]).push(i)}});
   for(let k=0;k<=10;k++){const cur=lv[k]||[];for(const i of cur){if(d[i]>=0&&d[i]<k)continue;if(d[i]<0)d[i]=k;if(d[i]!==k)continue;
-      for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y)||CUT&&CUT[y])continue;const kk=k+(S.exp?(SUP_COST[PT[y]]||1):1);(lv[kk]=lv[kk]||[]).push(y);
+      for(const y of NB[i]){if(y>=NL||d[y]>=0||!friendly(tag,y)||CUT&&CUT[y])continue;const kk=k+(S.exp?(PT[y]==='mountain'&&window.CAPT==='oldmt'?2:SUP_COST[PT[y]]||1):1);(lv[kk]=lv[kk]||[]).push(y);
         /* 補給破壞:路線經過抵抗 ≥0.6 的佔領省份,戰力計算時多算 1 格(不影響是否有補給) */if(RS&&!seen[y]){seen[y]=1;pen[y]=Math.min(9,pen[i]+(RS[y]>=.6&&occupiedForeign(y)?1:0))}}}}
   const s=new Uint8Array(NL);for(let i=0;i<NL;i++)s[i]=d[i]>=0&&d[i]<=10?d[i]+1:0;
   S.sup[tag]=s;S.supPen[tag]=pen}}
