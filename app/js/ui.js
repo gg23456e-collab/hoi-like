@@ -177,14 +177,27 @@ const CAT_ORD='裝摩步';
 function ucat(u){const s=UT(u);return s.af>=.4?'裝':s.spd>=30?'摩':'步'}
 // 縮放倍率低於這個值時隱藏部隊標記
 const UNIT_HIDE_K=.6;
+/* 地圖縮小時簡化牌子(只改畫面):同一省的盟友合併成一塊、敵方合併成一塊、中立國照陣營合併;離前線遠、不到 3 個師的別國部隊縮成小圓點;自己在後方駐守的師縮成「駐」字。
+   放大到 SPLIT_K 以上、或選取中的部隊,一律完整顯示。艦隊同樣合併 */
+const SPLIT_K=2;
+function sideKey(t){const me=S.player;return t===me?'0':allied(me,t)?'1':atWar(me,t)?'2':'3'+((N_(t)||{}).fac||t)}
+/* 前線省份:旁邊有和控制國交戰的國家、省內有敵對雙方,或和玩家的領土相鄰(邊境對面有多少部隊要看得到) */
+function nearFront(p,tags){const c=S.prov[p].c;if(tags.some(t=>atWar(c,t)))return true;for(const q of NB[p])if(q<NL){const d=S.prov[q].c;if(atWar(c,d)||c!==S.player&&d===S.player)return true}return false}
+function simplify(m,p){const G=new Map();for(const[t,us]of m){const k=sideKey(t);if(!G.has(k))G.set(k,[]);G.get(k).push([t,us])}const near=nearFront(p,[...m.keys()]);m.clear();
+  for(const k of[...G.keys()].sort()){const L=G.get(k).sort((a,b)=>b[1].length-a[1].length),us=L.length>1?L.flatMap(x=>x[1]):L[0][1];us._by=L.length>1?L.map(x=>[x[0],x[1].length]):null;us._sm=near?'':k==='0'?(us.every(u=>u.gar)?'gar':''):us.length<3?'dot':'';m.set(L[0][0],us)}}
 function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:17,CW=k<.7?10:12;
   const byP=new Map();for(const u of S.units){if(u.sea)continue;let m=byP.get(u.p);if(!m){m=new Map();byP.set(u.p,m)}if(!m.has(u.tag))m.set(u.tag,[]);m.get(u.tag).push(u)}
-  const selSet=new Set(UI.units);
-  for(const[p,m]of byP){const[x0,y0]=toS(P[p].x,P[p].y);let off=0;
+  const selSet=new Set(UI.units);const simp=k<SPLIT_K&&!!S.player;
+  for(const[p,m]of byP){if(simp)simplify(m,p);let sx=0;const[x0,y0]=toS(P[p].x,P[p].y);let off=0;
     for(const[t,us]of m){const cats=[...new Set(us.map(ucat))].sort((a,b)=>CAT_ORD.indexOf(a)-CAT_ORD.indexOf(b));const W_=W0+(cats.length-1)*CW;const x=x0-W_/2,y=y0+6+off*(H_+3);off++;
       if(x<-40||y<-30||x>cv.width/dpr+40||y>cv.height/dpr+30)continue;
       const sel=us.some(u=>selSet.has(u));const mine=t===S.player;
       if(k<UNIT_HIDE_K&&!sel){off--;continue}/* 縮得很小時不畫部隊(太擠又拖慢畫面),只保留選取中的 */
+      if(sel)us._sm='';
+      if(us._sm&&!sel){off--;const g=us._sm==='gar',w=g?12:8,cx=x0+sx,cy=y+6;sx+=w+2;
+        if(g){ctx.fillStyle='#3a5a8a';ctx.fillRect(cx-6,cy-6,12,12);ctx.strokeStyle='#e8e0c8';ctx.lineWidth=1;ctx.strokeRect(cx-5.5,cy-5.5,11,11);txt('駐',cx,cy+.5,'700 9px "Noto Sans TC",sans-serif','#fff',null)}
+        else{ctx.fillStyle=UI.mode==='rel'?REL[relOf(t)][0]:NCOL(t);ctx.strokeStyle='#f0e6c8';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,3.6,0,7);ctx.fill();ctx.stroke()}
+        UI.counters.push({x:cx-7,y:cy-7,w:14,h:14,p,t,us});continue}
       ctx.fillStyle='rgba(10,10,8,.55)';ctx.fillRect(x+1.5,y+2,W_,H_);
       ctx.fillStyle=UI.mode==='rel'?REL[relOf(t)][0]:NCOL(t);ctx.fillRect(x,y,W_,H_);
       ctx.lineWidth=sel?2.4:1;ctx.strokeStyle=sel?'#fff4c8':mine?'#f0e6c8':'#151210';ctx.strokeRect(x+.5,y+.5,W_-1,H_-1);
@@ -195,6 +208,7 @@ function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:
       const str=us.reduce((a,u)=>a+u.str,0)/us.length,org=us.reduce((a,u)=>a+u.org,0)/us.length;
       ctx.fillStyle='#111';ctx.fillRect(x,y+H_,W_,4);ctx.fillStyle='#8dbb72';ctx.fillRect(x,y+H_,W_*str,2);ctx.fillStyle='#d9a441';ctx.fillRect(x,y+H_+2,W_*org,2);
       if(mine&&us.some(u=>u.gar)){const g=us.every(u=>u.gar);ctx.fillStyle=g?'#3a5a8a':'#5a6a80';ctx.fillRect(x-8,y-5,11,11);ctx.strokeStyle='#e8e0c8';ctx.lineWidth=1;ctx.strokeRect(x-7.5,y-4.5,10,10);txt('駐',x-2.5,y+.5,'700 8px "Noto Sans TC",sans-serif','#fff',null)}/* 駐守標示:全部駐守深藍,部分駐守灰藍 */
+      if(us._by){ctx.fillStyle='#f3ead2';ctx.fillRect(x+W_-4,y-5,10,10);ctx.strokeStyle='#151210';ctx.lineWidth=1;ctx.strokeRect(x+W_-3.5,y-4.5,9,9);txt(String(us._by.length),x+W_+1,y+.5,'700 8px "Noto Sans TC",sans-serif','#151210',null)}/* 角落數字:合併了幾國 */
       UI.counters.push({x,y,w:W_,h:H_+4,p,t,us})}}
   // 海運中的部隊
   for(const u of S.units){if(!u.sea)continue;const a=P[u.sea.from],b=P[u.sea.dst];const f=1-u.sea.days/Math.max(1,(u.sea.tot||(u.sea.tot=u.sea.days)));
@@ -205,10 +219,15 @@ function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:
     const[x,y]=toS(pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t);drawBoat(x,y,NCOL(u.tag),.8)}}
 function drawBoat(x,y,col,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle=col;ctx.strokeStyle='#0d0c0a';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-12,-1);ctx.lineTo(12,-1);ctx.lineTo(8,5);ctx.lineTo(-9,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillRect(-4,-6,7,5);ctx.strokeRect(-4,-6,7,5);ctx.restore()}
 function drawFleets(){UI.fleetHits=[];const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
-  for(const[z,fl]of byZ){const s=SEA(z);const[x0,y0]=toS(s.x,s.y);fl.forEach((f,i)=>{const x=x0+(i%3)*30-((Math.min(fl.length,3)-1)*15),y=y0+Math.floor(i/3)*20;
+  const simp=UI.k<SPLIT_K&&!!S.player;const tot=f=>SHIP_KEYS.reduce((a,k)=>a+f.ships[k],0);
+  /* 縮小時:同一海域的盟友艦隊合併、敵方合併,顏色用艦艇最多的國家;自己的每支艦隊獨立 */
+  const mergeFl=fl=>{const G=new Map(),out=[];for(const f of fl){if(f.tag===S.player){out.push(f);continue}const k=sideKey(f.tag);if(!G.has(k))G.set(k,[]);G.get(k).push(f)}
+    for(const k of[...G.keys()].sort()){const L=G.get(k);if(L.length===1){out.push(L[0]);continue}const by={},sh={};for(const f of L){by[f.tag]=(by[f.tag]||0)+tot(f);for(const q of SHIP_KEYS)sh[q]=(sh[q]||0)+f.ships[q]}const T=Object.keys(by).sort((a,b)=>by[b]-by[a]);out.push({tag:T[0],ships:sh,z:L[0].z,path:[],_n:T.length})}return out};
+  for(const[z,fl0]of byZ){const s=SEA(z);const[x0,y0]=toS(s.x,s.y);const fl=simp?mergeFl(fl0):fl0;fl.forEach((f,i)=>{const x=x0+(i%3)*30-((Math.min(fl.length,3)-1)*15),y=y0+Math.floor(i/3)*20;
       drawBoat(x,y,NCOL(f.tag),UI.k<.7?.85:1.05);const n=SHIP_KEYS.reduce((a,k)=>a+f.ships[k],0);
       txt(String(n),x,y+13,'700 11px "Noto Sans TC",sans-serif','#f4ecd6','rgba(10,10,8,.9)');
       if(f.ships.ss&&isSubFleet(f))txt('潛',x+15,y-6,'700 10px "Noto Sans TC",sans-serif','#f4ecd6','rgba(10,10,8,.9)');
+      if(f._n>1){ctx.fillStyle='#f3ead2';ctx.fillRect(x-17,y-11,10,10);ctx.strokeStyle='#151210';ctx.lineWidth=1;ctx.strokeRect(x-16.5,y-10.5,9,9);txt(String(f._n),x-12,y-5.5,'700 8px "Noto Sans TC",sans-serif','#151210',null)}
       if(UI.fleet===f){ctx.strokeStyle='#fff4c8';ctx.lineWidth=2;ctx.strokeRect(x-15,y-10,30,30)}
       UI.fleetHits.push({x:x-15,y:y-10,w:30,h:30,f})})}
   // 選取艦隊路徑
@@ -248,6 +267,11 @@ function bindMap(){let st=null;
   cv.addEventListener('pointermove',e=>{if(st)return;const now=performance.now();if(now-(UI._pvT||0)<120)return;UI._pvT=now;
     const tip=attackTip();const us=UI.units.filter(u=>u.tag===S.player&&!u.sea);if(!UI.started||UI.fleet||UI.planArmy!=null){tip.hidden=true;return}
     const r=regionAt(e.offsetX,e.offsetY);
+    /* 滑鼠在合併的牌子、小圓點或「駐」字上:列出各國師數(選了師團、指著交戰國時仍顯示進攻預估) */
+    {const mx=e.offsetX,my=e.offsetY,c=UI.counters.find(c=>(c.us._by||c.us._sm)&&mx>=c.x&&mx<=c.x+c.w&&my>=c.y&&my<=c.y+c.h);
+      if(c&&!(us.length&&r>=0&&r<NL&&atWar(S.player,S.prov[r].c))){UI._pvR=null;const by=c.us._by||[[c.t,c.us.length]];const k=sideKey(c.t);
+        tip.innerHTML=`<b>${esc(pname(c.p))}的${k==='0'?'駐守部隊':k==='1'?'盟軍':k==='2'?'敵軍':'部隊'}</b>\n${by.map(([t,n])=>`${esc(nm(t))} ${n} 個師`).join('、')}\n<span class="mut">放大地圖會分開顯示</span>`;
+        tip.style.borderColor=k==='1'?'#5a7fc0':k==='2'?'#a0503c':'#555';const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+mx+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+my+16,innerHeight-140)+'px';tip.hidden=false;return}}
     /* 滑鼠移到省份或海域上:顯示名稱、控制國(和勝利點) */const nameTip=()=>{if(r<0){tip.hidden=true;return}UI._pvR=null;
       if(r>=NL){const z=SEA(r);if(!z){tip.hidden=true;return}tip.innerHTML=`<b>${esc(z.name)}</b>${seaFleetTip(r)}`}else{const q=S.prov[r];tip.innerHTML=`<b>${esc(pname(r))}</b> <span class="mut">${q.c?esc(nm(q.c)):''}${PV[r]?` · 勝利點 ${PV[r]}`:''}${q.o&&q.o!==q.c?` · 原屬${esc(nm(q.o))}`:''}</span>`}tip.style.borderColor='#555';place()};
     const place=()=>{const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+e.offsetX+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+e.offsetY+16,innerHeight-140)+'px';tip.hidden=false};
