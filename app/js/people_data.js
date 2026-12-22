@@ -181,8 +181,8 @@ Object.assign(GSP,{
 PEOPLE2.ITA={
   leaders:[{n:'墨索里尼',tr:'領袖'},{n:'巴多格里奧',tr:'停戰政府',c:()=>!!S.fired.itaDepose,msg:'墨索里尼被罷黜,巴多格里奧組成停戰政府。'}],
   adv:[
-    {id:'ITA_ciano',role:'pol',n:'齊亞諾',cost:150,fd:{branch:{dip:-.15},focus:{ita_steel:.25}},x:'',out:{c:()=>pdEV('ita_council'),t:'「大議會的決議」時離開'},ai:1},
-    {id:'ITA_grandi',role:'pol',n:'格蘭迪',cost:150,m:{stab:.03},out:{c:()=>pdEV('ita_council'),t:'「大議會的決議」時離開(他提出了罷黜案)'}},
+    {id:'ITA_ciano',role:'pol',n:'齊亞諾',cost:150,fd:{branch:{dip:-.15},focus:{ita_steel:.25}},x:'',out:{c:()=>pdEV('ita_council'),t:'「大議會表決」(敵軍登陸本土時的事件)時離開'},ai:1},
+    {id:'ITA_grandi',role:'pol',n:'格蘭迪',cost:150,m:{stab:.03},out:{c:()=>pdEV('ita_council'),t:'「大議會表決」(敵軍登陸本土時的事件)時離開(他提出了罷黜案)'}},
     {id:'ITA_starace',role:'pol',n:'斯塔拉切',cost:100,m:{ws:.05,qual:-.02},out:{c:N=>p2Focus(N,'ita_nonbel'),t:'完成「非交戰國」,被撤換',f:'ita_nonbel'}},
     {id:'ITA_pirelli',role:'ind',n:'皮雷利',cost:150,m:{cons:.05,add_rubber:2},ai:1},
     {id:'ITA_agnelli',role:'ind',n:'阿涅利',cost:150,m:{milOut:.05},fd:{focus:{ita_fiat:-.25}}},
