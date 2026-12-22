@@ -225,10 +225,10 @@ function capPow(list,cap){list.sort((x,y)=>y[1]-x[1]);let used=0,s=0,n=0;for(con
 // 敵軍從 x 進攻我方省份 q 的攻擊力(留守判斷用;要用敵方的攻擊數值與 q 的地形,不是敵方在 x 的防禦數值)
 function enemyAtkPow(tag,x,q){const l=[];for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,q,true)]);return capPow(l,(WIDTH[PT[q]]||8)*13)}
 /* 進攻時留守要防的敵軍(所有國家相同):從 q 進攻 e 時,其他相鄰敵省最強一路的攻擊力,加上其餘各路合計的一半。
-   原本只看最強一路,幾個方向一起夾擊就守不住(法國局:德軍打里昂,第戎只剩 2 師,被 13 師攻下)。CAPT=oldkeep 恢復 */
+   原本只看最強一路,幾個方向一起夾擊就守不住(法國局:德軍打里昂,第戎只剩 2 師,被 13 師攻下)。先不啟用(8 局:滿洲國 7 局投降、重慶 3 局失守),延到 0.45;CAPT=newkeep 開啟 */
 const KEEP_REST=.5;
 function keepThr(tag,q,e){let mx=0,sum=0;for(const x of NB[q])if(x<NL&&x!==e&&atWar(tag,S.prov[x].c)){const v=enemyAtkPow(tag,x,q);sum+=v;if(v>mx)mx=v}
-  return typeof window!=='undefined'&&window.CAPT==='oldkeep'?mx:mx+(sum-mx)*KEEP_REST}
+  return typeof window!=='undefined'&&window.CAPT==='newkeep'?mx+(sum-mx)*KEEP_REST:mx}
 function enemyFrontPow(tag,p){const l=[];for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,p,false)]);return capPow(l,(WIDTH[PT[p]]||8)*13)}
 // 本土守備:島國(本土不和任何交戰國陸地相連)面對有海軍的敵人時,依敵我海軍強弱留 15%~40%;其他國家留 2 個師或 6%(取較少的)
 function navPowOf(pred){let s=0;for(const f of S.fleets)if(pred(f.tag))for(const k of SHIP_KEYS)s+=(f.ships[k]||0)*SHIPS[k].pow;return s}
