@@ -118,7 +118,7 @@ Object.assign(SPIRITS,{
   el_ftr:{n:'戰鬥機優先',d:'飛機工廠優先生產戰鬥機,轟炸機的補充變慢。',m:{homeAir:.2,bomb:-.2}},
   el_map:{n:'飛機生產部',d:'比佛布魯克勳爵主持飛機生產,不計代價地趕工。',m:{airOut:.2,consumer:.05}},
   el_hold:{n:'死守本土',d:'每一寸海灘都要守住。',m:{allDef:.05}},
-  el_carry:{n:'帝國繼續作戰',d:'本土失守時,政府與艦隊撤往加拿大繼續作戰。',m:{capHalf:1,allDef:-.03}},
+  el_carry:{n:'帝國繼續作戰',d:'本土失守時,政府與艦隊撤往加拿大繼續作戰。',m:{capHalf:1,will:.3,allDef:-.03}},
   el_gold:{n:'黃金外運',d:'英格蘭銀行的黃金運往加拿大,用來支付海外採購。',m:{consumer:-.05}},
   el_homefleet:{n:'本土艦隊集結',d:'主力艦集中在本土水域,護航兵力被抽走。',m:{nav:.1,convoy:.1}},
   el_area:{n:'區域轟炸',d:'夜間轟炸德國的工業城市;比較安全,但打不準。',m:{bmbLoss:-.4}},

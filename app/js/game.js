@@ -1191,13 +1191,13 @@ function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();
   if(t==='CHI'){if(ratio>=.96||N.provs===0)capitulate(t);return}
   if((capLost&&ratio>=(t==='CHI'?.9:big?.72:t==='FRA'?.25:.5)-sb)||ratio>=(t==='CHI'?.96:big?.9:.8)-sb||N.provs===0)capitulate(t)}
 // ---------- 投降進度與抗戰意志(測試版,所有國家同一套規則) ----------
-// 進度 = 失去勝利點比例×90 + 首都失守 20 + 這場戰爭被殲滅的師團比例×30 + 穩定度低於 50% 時每少 1% 加 0.5(最多 25)
+// 進度 = 失去「本土」勝利點比例×90(殖民地不算,區分見 colonial;本土全丟 + 首都失守 = 110,所有國家相同;想流亡續戰要靠抗戰意志提高門檻) + 首都失守 20 + 這場戰爭被殲滅的師團比例×30 + 穩定度低於 50% 時每少 1% 加 0.5(最多 25)
 // 門檻 = 100 ×(1 + 抗戰意志);抗戰意志平常為 0,只來自國家精神(國策、事件給予)
 const SURR_W={vp:90,cap:20,army:30,pol:25};
-function surrenderInfo(N){const vp=N.vpLost/Math.max(1,N.vpOwn);
+function surrenderInfo(N){const vpA=N.vpLost/Math.max(1,N.vpOwn);/* 全國比例:只用來扣掉穩定度裡失地的部分 */const vp=N.hOwn>0?N.hLost/N.hOwn:vpA;
   const capOf=p=>p!=null&&S.prov[p]&&S.prov[p].c!==N.tag&&!allied(N.tag,S.prov[p].c);const capLost=capOf(N.capital)||capOf(N.cap0);
   const dead=Math.max(0,N.stat.lostDiv-(N._lw0||0)),cur=S.units.filter(u=>u.tag===N.tag).length,army=dead/Math.max(1,dead+cur);
-  const st=Math.min(1,(N.stab!=null?N.stab:.5)+vp*.5)/* 投降的政治項目不再算「失去勝利點」造成的穩定度下降:勝利點已經在上面的 vp 項目算過一次 */;
+  const st=Math.min(1,(N.stab!=null?N.stab:.5)+vpA*.5)/* 投降的政治項目不再算「失去勝利點」造成的穩定度下降:勝利點已經在上面的 vp 項目算過一次 */;
   const parts={vp:vp*SURR_W.vp,cap:capLost?SURR_W.cap*(S.exp&&mods(N).capHalf?.5:1):0,/* 國策「帝國繼續作戰」等:首都項目減半 */army:army*SURR_W.army,pol:Math.min(SURR_W.pol,Math.max(0,.5-st)*50)};
   const will=mods(N).will||0;const total=parts.vp+parts.cap+parts.army+parts.pol;
   return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost,st}}

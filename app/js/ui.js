@@ -562,19 +562,19 @@ function surrenderHTML(N,other){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo
   let h=`<h2>${other?esc(nm(N.tag))+'的投降進度':'投降進度'}</h2><div class="row" style="border:0"><span class="grow"><b style="color:${col}">${Math.round(si.total)}</b> / 門檻 ${Math.round(si.thr)}</span></div>${!N.alive&&N.capSI?`<p class="small" style="color:#e07a6a">已於${dstr(N.capSI.d)}投降。以下是投降當下的進度(投降後領土與部隊已清空,不再重新計算)。</p>`:N.alive&&subjBound(N)?`<p class="small" style="color:#e0c070">${si.total>=si.thr?'已達投降門檻,但':''}${esc(nm(N.tag))}是${esc(nm(N.over))}的附屬國:宗主國還在作戰時,附屬國不會單獨投降,要等宗主國投降或停戰,或本土全部被佔領。</p>`:si.total>=si.thr?`<p class="small" style="color:#e07a6a">已達投降門檻。投降每週結算一次(${((3-S.day%7)+7)%7||'今'}${((3-S.day%7)+7)%7?' 天後':'天'});結算前降回門檻以下就不會投降。</p>`:''}
   <div style="height:8px;background:#2a2e27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${r*100}%;background:${col}"></div></div>
   <p class="small mut" style="margin:6px 0">進度達到門檻就投降(所有國家同一套規則)。門檻 = 100 ×(1 + 抗戰意志)。附屬國(自治領、傀儡國)例外:宗主國還在作戰時不會單獨投降,要等宗主國投降或停戰,或本土全部被佔領。</p>`;
-  h+=row('失去勝利點',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,spt(si.parts.vp));
+  h+=row('失去本土勝利點(殖民地不算)',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,spt(si.parts.vp));
   h+=row(N.cap0!=null&&N.cap0!==N.capital?`首都失守(遷都後,原首都${esc(pname(N.cap0))}被佔也算)`:'首都失守',si.capLost?'是':'否',spt(si.parts.cap));
   h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${si.army>0&&si.army<.1?(si.army*100).toFixed(1):Math.round(si.army*100)}% × ${SURR_W.army}`,spt(si.parts.army));
-  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${si.vp>0&&Math.round(si.st*100)!==Math.round((N.stab||0)*100)?`,扣掉失地的影響後 ${Math.round(si.st*100)}%`:''}`,spt(si.parts.pol));
-  {const d=Math.round(si.st*100)-Math.round((N.stab||0)*100);if(si.vp>0&&d>0)h+=`<p class="small mut" style="margin:2px 0 4px">穩定度 ${Math.round((N.stab||0)*100)}% 裡,有 ${d} 個百分點是失去勝利點造成的,這部分已經算在上面「失去勝利點」(+${Math.round(si.parts.vp)})裡,不重複算;扣掉後是 ${Math.round(si.st*100)}%${si.st>=.5?',沒有低於 50%,所以政治崩潰 +0':`,低於 50% 的部分才算進政治崩潰`}。</p>`}
+  h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${Math.round(si.st*100)!==Math.round((N.stab||0)*100)?`,扣掉失地的影響後 ${Math.round(si.st*100)}%`:''}`,spt(si.parts.pol));
+  {const d=Math.round(si.st*100)-Math.round((N.stab||0)*100);if(d>0)h+=`<p class="small mut" style="margin:2px 0 4px">穩定度 ${Math.round((N.stab||0)*100)}% 裡,有 ${d} 個百分點是失去勝利點造成的,這部分不重複算進政治崩潰;扣掉後是 ${Math.round(si.st*100)}%${si.st>=.5?',沒有低於 50%,所以政治崩潰 +0':`,低於 50% 的部分才算進政治崩潰`}。</p>`}
   h+=row('抗戰意志',srcs.length?srcs.join('、'):'無(只能由國策、事件取得)',`門檻 ${si.will>=0?'+':'−'}${Math.round(Math.abs(si.will)*100)}`);
   if(other&&N.alive){/* 敵國:列出還在對方手上的主要城市,讓玩家知道往哪裡推最有效 */
-    const L=[];S.prov.forEach((q,i)=>{if(P[i].tag===N.tag&&PV[i]>0&&!(q.c!==N.tag&&!allied(N.tag,q.c)))L.push(i)});
+    const L=[];S.prov.forEach((q,i)=>{if(P[i].tag===N.tag&&PV[i]>0&&(!(N.hOwn>0)||!colonial(N.tag,i))&&!(q.c!==N.tag&&!allied(N.tag,q.c)))L.push(i)});
     L.sort((a,b)=>PV[b]-PV[a]||(b===N.capital)-(a===N.capital));
     const top=L.slice(0,8);
-    h+=`<p class="small mut" style="margin:6px 0">失去勝利點和首都佔進度的大部分;只把敵軍逼退不會增加進度,要包圍或擊潰才算「被殲滅」。地盤大小本身不算,勝利點少的省份吃再多也漲得慢。</p>`;
-    if(top.length)h+=`<div class="small"><b>還在${esc(nm(N.tag))}手中的主要城市</b>(勝利點,佔下後的總進度增加約多少):</div>`+top.map(i=>{const cap=i===N.capital?` <span class="tag war">首都</span>`:'';
-      const gain=PV[i]/Math.max(1,N.vpOwn)*SURR_W.vp+(i===N.capital&&!si.capLost?SURR_W.cap:0);
+    h+=`<p class="small mut" style="margin:6px 0">失去本土勝利點和首都佔進度的大部分,打下殖民地不會增加進度;只把敵軍逼退不會增加進度,要包圍或擊潰才算「被殲滅」。地盤大小本身不算,勝利點少的省份吃再多也漲得慢。</p>`;
+    if(top.length)h+=`<div class="small"><b>還在${esc(nm(N.tag))}手中的本土主要城市</b>(勝利點,佔下後的總進度增加約多少):</div>`+top.map(i=>{const cap=i===N.capital?` <span class="tag war">首都</span>`:'';
+      const gain=PV[i]/Math.max(1,N.hOwn||N.vpOwn)*SURR_W.vp+(i===N.capital&&!si.capLost?SURR_W.cap:0);
       return `<div class="row" style="padding:2px 0"><span class="grow small">${esc(pname(i))}${cap}</span><span class="small mut">${PV[i]}</span><b class="small" style="width:44px;text-align:right">+${Math.round(gain)}</b></div>`}).join('')}
   return h}
 // 總覽各區的標題可以點擊收合(記住選擇);沒有選過的區塊依預設:和平時收起「投降進度」,平常收起「情報機構」
@@ -1682,7 +1682,7 @@ function showHelp(){const H=[
 ['佔領區','佔領外國領土會產生抵抗運動,降低產出、可能起義,而且會破壞經過的補給線;抵抗超過 60% 又沒有守軍的省份(新版規則)會切斷補給。駐軍可以壓制。剛佔領的城市要一段時間後,補給中心才會修好。'],
 ['停戰與和談','有些國策和決議可以提出停戰或和談。接受的一方依自己的處境決定:通常只有本土危急(只算本土,不算殖民地)時才會接受。和談只劃走戰勝方實際佔著的土地,其餘歸還。'],
 ['和平會議','國家投降後召開和會。各國依戰爭中的貢獻(擊傷、損失、投入兵力、援助、擊沉、擊落)得到點數,分四輪密封出價:土地、資源、裝備與工廠、流拍品。只有親自佔著首都的戰勝國,能在一開始表態時先付全價扶植傀儡,土地輪後依傀儡實際分到的土地比例退款;沒有人佔著首都時,戰敗國成為中立小國。盟友之間可以在土地輪之前私下協議。右側「全部拍品」清單可以查看每件拍品的去向。'],
-['民心與投降','戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。'+((UI.started?S.exp:UI.exp)?'「投降進度」由失去的勝利點、首都失守、軍隊被殲滅的比例、穩定度過低四項加總,達到門檻(100 ×(1 + 抗戰意志))就投降;穩定度那一項不重複計算失去勝利點的影響。總覽頁可以看各項數字。':'首都失守且失去一半以上勝利點,或失去 80% 勝利點就投降。')],
+['民心與投降','戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。'+((UI.started?S.exp:UI.exp)?'「投降進度」由失去的本土勝利點(殖民地不算)、首都失守、軍隊被殲滅的比例、穩定度過低四項加總,達到門檻(100 ×(1 + 抗戰意志))就投降;穩定度那一項不重複計算失去勝利點的影響。總覽頁可以看各項數字。':'首都失守且失去一半以上勝利點,或失去 80% 勝利點就投降。')],
 ['天氣','冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰;在本土以外過冬的部隊會有損耗。地圖可以切換「天氣」模式查看。'],
 ['存檔','頂列「存檔」:10 格手動存檔,另外每 30 天自動存一格。存檔放在這個瀏覽器裡,清除網站資料或用無痕視窗會消失;想長期保留,請用「匯出檔案」另存。']];
   /* 獨立的說明視窗:關閉鈕在上方、開啟時捲在最上面;寬螢幕分兩欄,窄螢幕一欄 */
