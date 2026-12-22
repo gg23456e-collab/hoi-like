@@ -15,6 +15,16 @@ function eqNeed(N){const d={},full={},ns={};for(const u of S.units){if(u.tag!==N
 function eqShortTxt(nd,k){const d=Math.round(nd.d[k]||0),o=Math.round(nd.ns[k]||0);return o>0?`${d}(其中 ${o} 來自缺乏補給的師,補給恢復前補不了)`:`${d}`}
 // 自己需要保留的量:缺額 + 交戰中約 60 天戰損(滿編需求的 10%)
 function eqKeep(N,k,nd){nd=nd||eqNeed(N);return (nd.d[k]||0)+(N.war.length?.1*(nd.full[k]||0):0)}
+/* 閒置的陸軍裝備(坦克、火砲、卡車;步槍本來就要留庫存,不算):扣掉部隊缺額、交戰預留、等待訓練的師之後,還夠編 2 個師以上。
+   持續 90 天後在頂部提示 30 天,同一種裝備一年最多一次。只有玩家,每週更新 */
+const SPARE_EQ=AID_LAND_EQ.filter(k=>k!=='inf'),SPARE_WAIT=90,SPARE_SHOW=30;
+function spareEq(N){const nd=eqNeed(N),out=[];for(const t of N.train||[])if(!t.paid){const e=tplStats(N,t.t).eq;for(const k in e)nd.d[k]=(nd.d[k]||0)+e[k]}
+  for(const k of SPARE_EQ){const free=(N.stock[k]||0)-eqKeep(N,k,nd);if(free<=0)continue;let b=null;for(const id of Object.keys(N.tpl||{})){const T=N.tpl[id];if(!tplCanUse(N,T))continue;const q=tplStats(N,id).eq[k]||0;if(q>0&&(!b||q>b.q))b={q,n:T.n}}
+    if(!b){if(free>=120)out.push({k,free:Math.floor(free),n:0})}else if(free>=2*b.q)out.push({k,free:Math.floor(free),n:Math.floor(free/b.q),tp:b.n})}return out}
+function spareTick(N){const L=spareEq(N),D=N.spD=N.spD||{};for(const k in D)if(!L.some(x=>x.k===k)){if(D[k].s!=null)D[k].d=null;else delete D[k]}
+  for(const x of L){const o=D[x.k]=D[x.k]||{d:S.day};if(o.d==null)o.d=S.day;if(S.day-o.d>=SPARE_WAIT&&(o.s==null||S.day-o.s>=365))o.s=S.day}}
+function spareNow(N){const D=N.spD;if(!D||!Object.keys(D).some(k=>D[k].d!=null&&D[k].s!=null&&S.day-D[k].s<SPARE_SHOW))return[];return spareEq(N).filter(x=>{const o=D[x.k];return o&&o.d!=null&&o.s!=null&&S.day-o.s<SPARE_SHOW})}
+if(typeof window!=='undefined')Object.assign(window,{spareEq,spareTick,spareNow});
 const aidRcv=(N,k)=>N.rcv&&N.rcv[k]||0;
 // 可以送出去的量(收到的不能轉送)
 function aidFree(N,k){return Math.max(0,Math.floor((N.stock[k]||0)-aidRcv(N,k)))}

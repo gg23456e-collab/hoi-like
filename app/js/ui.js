@@ -498,6 +498,7 @@ function todoItems(N){const L=[];
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr&&subjBound(N))L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達門檻,但我國是${nm(N.over)}的附屬國,宗主國還在作戰時不會單獨投降`]);else if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
   if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
   {const id=idleRear(N);UI.idleList=id.map(x=>x[0]);if(id.length){const n=id.reduce((a,x)=>a+x[1],0);L.push(['idle',`${n} 個師閒置在後方(沒有指派前線,或前線在海外、還沒渡海):${id.slice(0,2).map(x=>pname(x[0])+' '+x[1]+' 師').join('、')}${id.length>2?' 等':''}(點擊查看)`,false,'idle'])}}
+  /* 庫存裡放著沒用的坦克、火砲、卡車(不暫停) */if(S.exp&&typeof spareNow==='function')for(const x of spareNow(N))L.push(['army',`庫存有 ${x.free} ${x.k==='art'?'門':'輛'}${EQ[x.k].n}沒有部隊使用,${x.n?`依「${x.tp}」範本夠編 ${x.n} 個師(其他裝備與人力另計)`:'目前沒有師團範本用到它'}(點擊前往陸軍頁)`,false,'spare:'+x.k]);
   {const sp=N.spy;if(sp&&sp.ag>0&&spyFree(N)>0)L.push(['dip',`${spyFree(N)} 名特工閒置(外交分頁選一個國家派任務)`,false,'spy'])}
   {/* 只在交戰中、而且前線對象還在交戰時提醒(和平時期或對象已不在交戰,「全部前線」本來就沒有地方去) */const nf=N.war.length?(N.armies||[]).filter(A=>A.front&&!A.front.border&&(!A.front.tgt||atWar(N.tag,A.front.tgt))&&A._hadF===false&&!A.hold&&armyUnits(N,A).some(u=>!u.sea)):[];if(nf.length)L.push(['army',`${nf.map(A=>A.n).slice(0,2).join('、')}${nf.length>2?' 等':''}的前線已消失,部隊在原地待命(點擊前往陸軍分頁重新指派)`])}
   {const b=(S.blk||[]).filter(x=>S.day-x.d<=20&&atWar(S.player,S.prov[x.E].c));UI.blkList=b.map(x=>x.E);if(b.length)L.unshift(['blk',b.length===1?`${b[0].n} 個師前往${pname(b[0].dst)}的移動在${pname(b[0].E)}受阻、已取消(點擊查看)`:`${b.length} 道移動命令途中受阻、已取消(點擊查看)`])}
@@ -520,7 +521,7 @@ function todoMerge(L){const f=k=>L.find(x=>x[3]&&(x[3]===k||x[3].startsWith(k+':
   return L.filter(x=>!drop.has(x))}
 /* 提醒分級:紅色=不處理會失去東西,一定全部顯示;其他=會浪費東西,最多顯示 TODO_MAX 則,其餘收合 */
 const TODO_MAX=3,TODO_RED=new Set(['gar','weak','soon','rear','home','fdan']);
-const TODO_ORD=['empty','blk','short','focus','res','over','stall','eqOut','noGoal','mil','civ','train','trWait','idle','spy','pp','dock'];
+const TODO_ORD=['empty','blk','short','focus','res','over','stall','eqOut','noGoal','mil','civ','train','trWait','idle','spare','spy','pp','dock'];
 function todoRed(x){return TODO_RED.has(x[0])||!!x[2]||x[0]==='overview'}
 function todoRank(x){const k=(x[3]||x[0]).split(':')[0];const i=TODO_ORD.indexOf(k);return i<0?6.5:i}
 // 打贏但尚未佔領:最近 15 天內我方(或盟軍)打退守軍的省份,現在仍由敵方控制、裡面沒有敵軍,而且我方有師團在相鄰省份
