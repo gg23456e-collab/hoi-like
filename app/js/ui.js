@@ -1542,7 +1542,7 @@ function decisionsHTML(N){const L=decListUI(N);let h=`<h2 id="decH">決議</h2><
 // 國家精神列表(實驗模式)
 function spiritsHTML(N){const L=N.spirits||[];let h='<h2>國家精神</h2>';if(!L.length)return h+'<p class="small mut">目前沒有國家精神。</p>';
   for(const s of L){const D=SPIRITS[s.id];if(!D)continue;
-    const lvE=+spiritEff(N,s).lv.toFixed(3);const fx=Object.entries(D.m).map(([k,v])=>{const x=v*lvE;const t=spiritEffectText(s.id,lvE).split(',')[Object.keys(D.m).indexOf(k)];return `<span style="color:${spiritIsBad(k,x)?'#e8866a':'#8fcf6f'}">${esc(t)}</span>`}).join(' · ');
+    const lvE=+spiritEff(N,s).lv.toFixed(3);const fx=Object.entries(D.m).map(([k,v])=>{const x=v*lvE;const t=spiritEffectText(s.id,lvE).split(',')[Object.keys(D.m).indexOf(k)];return `<span style="color:${spiritIsBad(k,x)?'#e8866a':'#8fcf6f'}">${esc(t)}</span>`}).join(' · ')||(D.txt?`<span style="color:#e0c070">${esc(D.txt)}</span>`:'');
     h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(D.n)}</b>${lvE!==1?` <span class="tag">強度 ×${lvE}${s.tmp&&s.tmp.length?'(暫時加重,逐漸消退)':''}${s.id==='purge'&&lvE<spiritLvEff(s)?'(開戰後逐漸消退)':''}</span>`:''}${s.until?` <span class="small mut">剩 ${s.until-S.day} 天</span>`:''}<div class="small mut">${esc(D.d)}</div><div class="small">${fx}</div>${D.endTxt?`<div class="small mut">移除條件:${esc(D.endTxt)}</div>`:''}</span></div>`}
   return h}
 function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){el.hidden=true;return}const q=S.prov[p];
