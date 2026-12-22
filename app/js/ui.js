@@ -1055,11 +1055,12 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
   h+=`</aside><section class="cf-lots">`;
   const rN=c.round+1,show=c.stage==='bid'?c.lots.filter(L=>confInRound(L,rN)):c.lots;
   if(c.stage==='bid')h+=`<div class="cf-rhead">${CONF_RN[rN]}${show.length?'':':這一輪沒有拍品'}</div>`;
+  if(c.stage==='decl'||c.stage==='bid')h+=`<p class="cf-note cf-how">${c.stage==='decl'?`<b>吞併</b>:標下別國原有的領土會有抵抗,產出下降(最多 −70%),抵抗 60% 以上又沒有守軍還會切斷補給,要派兵駐守。${c.neg?'':`<b>傀儡</b>:領土留在當地政府手上,沒有抵抗,可以徵收產出;只有佔著首都的國家能扶植。`}<br>`:''}<b>估值</b>只能和這場${c.neg?'和談':'和會'}的其他項目比較${c.neg?'':':每場的估值加起來都差不多,國家越小,單塊的數字就越大'}。</p>`;
   for(const L of show){const kind=L.kind==='land'&&L.col?'col':L.kind;const won=L.win;const min=Math.ceil(L.base*CONF_MIN);const myH=L.hold[me]||0;
     const capP=c.stage==='decl'&&cf.gov&&G&&G.capLot===L.id/* 選了扶植傀儡:首都地區會保留給傀儡,不能兌現 */;
     const cashed=c.keep[me]?.[L.id]===false||c.stage==='decl'&&cf.cash[L.id]&&!capP;
     const H=Object.entries(L.hold).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
-    h+=`<div class="cf-lot${won?' won':''}${cashed?' cashed':''}" data-lot="${L.id}"><div class="cf-lt"><span class="cf-kind k-${kind}">${CONF_KIND[kind]}</span><b>${esc(L.n)}</b><span class="cf-base" title="基本價值(依勝利點、工廠、資源);底價 ${min}">${L.base}<small> 點</small></span></div>
+    h+=`<div class="cf-lot${won?' won':''}${cashed?' cashed':''}" data-lot="${L.id}"><div class="cf-lt"><span class="cf-kind k-${kind}">${CONF_KIND[kind]}</span><b>${esc(L.n)}</b>${L.kind==='gov'?`<span class="cf-base" title="先付全價,土地那一輪結束後按傀儡管到的地退款"><small>全價 </small>${L.base}<small> 點</small></span>`:`<span class="cf-base" title="底價 = 估值的 ${Math.round(CONF_MIN*100)}%,沒人競爭時出底價就能得標。估值依勝利點、工廠、資源,只能和這場${c.neg?'和談':'和會'}的其他項目比較"><small>底價 </small>${min}<small> 點</small><small class="cf-val">估值 ${L.base}</small></span>`}</div>
       <div class="cf-info">${esc(confLotInfo(L,c))}</div>`;
     if(H.length)h+=`<div class="cf-hold" title="佔領時的持有權:佔領者 20% 起,其餘按在那裡造成的傷害分。保留:自己標時打七折(乘上份額);兌現:當場拿點數,放棄這塊。"><span>持有權</span><div class="stk">${H.map(([t,v])=>`<i style="width:${v*100}%;background:${col[t]||'#6b6f63'}" title="${esc(nm(t))} ${Math.round(v*100)}%"></i>`).join('')}</div><small>${H.map(([t,v])=>`${esc(nm(t))} ${Math.round(v*100)}%`).join(' · ')}</small></div>`;
     const ds=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0).sort((a,b)=>(c.decl[b][L.id]-c.decl[a][L.id]));
