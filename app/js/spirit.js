@@ -31,6 +31,7 @@ const SPIRITS={
   fra_weary:{n:'戰間期的厭戰',d:'一戰的創傷讓民眾和軍隊都不願再戰。',m:{ws:-.1,qual:-.08},
     end:N=>N.war.length>0&&N.vpLost>0,endTxt:'本土遭到入侵'},
   chi_heavy:{n:'落後的重工業',d:'缺乏鋼鐵與機械工業,重裝備仰賴進口。',m:{milOut:-.15,heavyCost:.3,res_ind:-.15,qual:-.15}},
+  raj_vol:{n:'志願募兵',d:'殖民政府由英國直接統治,沒有徵兵制,印度軍全靠志願入伍,能動員的人遠少於人口。',m:{},txt:'動員門檻 ×0.3;本土有省份被敵軍佔領時改為 ×0.5'},
   chi_raw:{n:'訓練與火力不足',d:'大部分部隊是倉促徵集的步兵,缺乏火砲、軍官與訓練,單一個師的戰力遠不如列強的師:所有陸軍攻擊 −15%、防禦 −15%(中國各勢力都有)。',m:{allAtk:-.15,allDef:-.15}},
   chi_faction:{n:'派系林立的軍隊',d:'中央軍與各地方軍系各自為政,協同作戰困難。',m:{orgMax:-.15,org:-.15,flank:-.5}},
   usa_iso:{n:'孤立主義',d:'民意強烈反對捲入歐亞的戰爭。',m:{ws:-.1,noDeclare:1},
@@ -44,7 +45,7 @@ const SPIRITS={
   ita_unready:{n:'準備不足',d:'軍隊的裝備與訓練跟不上野心。',m:{prodCap:-.05,org:-.1}},
 };
 // 開局精神(取代原本寫死在程式裡的國家特例)
-const START_SPIRITS={SOV:['purge','winter_exp'],FIN:['winter_exp'],FRA:['fra_weary'],CHI:['chi_heavy','chi_faction','chi_raw'],PRC:['chi_raw'],SHX:['chi_raw'],GXC:['chi_raw'],YUN:['chi_raw'],XSM:['chi_raw'],USA:['usa_iso'],ENG:['eng_appease'],JAP:['jap_rivalry'],ITA:['ita_unready']};
+const START_SPIRITS={SOV:['purge','winter_exp'],FIN:['winter_exp'],FRA:['fra_weary'],CHI:['chi_heavy','chi_faction','chi_raw'],PRC:['chi_raw'],SHX:['chi_raw'],GXC:['chi_raw'],YUN:['chi_raw'],XSM:['chi_raw'],USA:['usa_iso'],ENG:['eng_appease'],JAP:['jap_rivalry'],ITA:['ita_unready'],RAJ:['raj_vol']};
 const SPIRIT_KEYS={allAtk:'攻擊',armAtk:'裝甲攻擊',allDef:'防禦',infAD:'步兵攻防',armAD:'裝甲攻防',org:'組織恢復',prodCap:'生產效率上限',cons:'建造速度',res:'研究速度',air:'空軍品質',nav:'艦艇火力',
   ppg:'政治點數(每日)',mpm:'每月人力',ws:'戰爭支持(目標值)',stab:'穩定度(目標值)',qual:'部隊素質',milOut:'軍工產出',heavyCost:'重裝備生產成本',artCost:'火砲生產成本',res_ind:'工業研究',res_inf:'步兵研究',res_arm:'裝甲研究',
   res_air:'空軍研究',res_nav:'海軍研究',res_doc:'學說研究',impCost:'進口占用的民用工廠',resPen:'缺資源懲罰減輕',consumer:'民生消費占比',shipOut:'造艦速度',add_oil:'石油產量',add_steel:'鋼鐵產量',add_rubber:'橡膠產量',add_tungsten:'鎢產量',add_chromium:'鉻產量',orgMax:'組織度上限',flank:'夾擊加成',winter:'嚴冬懲罰減輕',focusSpd:'國策速度',noDeclare:'不能主動宣戰',will:'抗戰意志',lend:'外援(軍工廠)',retake:'收復本國領土時攻擊',trainSpd:'訓練速度',fortDef:'要塞防禦',invAtk:'登陸攻擊',convoy:'運兵船團損失',occRes:'佔領區抵抗成長',occOut:'佔領區產出',genBonus:'將領指揮加成(等同 +1 星,不受 5 星上限)',homeMove:'本國核心領土內移動速度',cas:'近接空中支援效果',raidMul:'潛艇的通商破壞',medNav:'地中海內艦隊的海上威脅',navb:'海軍轟炸機對艦攻擊',medTorp:'地中海內海軍轟炸機對艦傷害',mtnAtk:'山地與丘陵攻擊',desertMove:'北非沙漠移動速度',homeAir:'本國上空戰鬥機戰力',raidDef:'受到的通商破壞',ocCap:'遠洋運力'};
@@ -79,7 +80,7 @@ function bumpSpirit(N,id,amt,days){if(!SPIRITS[id])return;N.spirits=N.spirits||[
 function spiritDay(N){if(!N.spirits||!N.spirits.length)return;for(const s of N.spirits.slice()){const D=SPIRITS[s.id];
   if(s.tmp){s.tmp=s.tmp.filter(b=>S.day-b.t0<b.d);N._m=null;if(!s.tmp.length){delete s.tmp;if(s.lv===0){removeSpirit(N,s.id,'整合完成');continue}}}
   if(s.until&&S.day>=s.until){removeSpirit(N,s.id,'期限已到');if(D&&D.then)addSpirit(N,D.then[0],D.then[1])}/* then:[精神, 天數] 期滿後接著出現的精神(例如梅福券到期) */else if(D&&D.end&&D.end(N))removeSpirit(N,s.id,D.endTxt);else if(D&&D.sync)D.sync(N,s)/* sync:每天依其他狀態調整等級 */}}
-function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.cap0=N.capital;N._lw0=0;for(const id of START_SPIRITS[N.tag]||[])if(!(id==='chi_raw'&&window.CAPT==='oldchiq'))N.spirits.push({id,until:0,lv:1});N._m=null}}
+function initSpirits(){for(const N of Object.values(S.nations)){N.spirits=[];N.cap0=N.capital;N._lw0=0;for(const id of START_SPIRITS[N.tag]||[])if(!(id==='chi_raw'&&window.CAPT==='oldchiq')&&!(id==='raj_vol'&&window.CAPT==='oldraj'))N.spirits.push({id,until:0,lv:1});N._m=null}}
 // 與大國交戰的天數(取最長的一場)
 function warDaysWithMajor(N){let d=0;for(const e of N.war){const E=N_(e);if(!E||!E.major)continue;const st=S.warStart[[e,N.tag].sort().join('-')];if(st!=null)d=Math.max(d,S.day-st)}return d}
 // 效果說明文字

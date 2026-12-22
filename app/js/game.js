@@ -1326,11 +1326,16 @@ function mobPop(N){return (mpNow(N)+mobLost(N))*(1+(mods(N).mpm||0))*MOB_POP}
 // 停戰後:既有部隊不受罰。門檻維持在停戰當時的動員率(最多到戰時門檻),部隊減少時跟著往下降,直到回到平時門檻;這段期間不能再往上擴軍
 const MOB_PT0=.15,MOB_PTW=.15;
 function mobPeaceOn(){return S.exp&&!mobOld()&&!(typeof window!=='undefined'&&window.CAPT==='oldthr')}
-function mobThr(N){const w=Math.max(0,Math.min(1,N.ws||0)),war=MOB_T0+MOB_TW*w;if(!mobPeaceOn())return war;
-  if(N.war.length){N._lw=S.day;N._lwR=null;return war}const pc=MOB_PT0+MOB_PTW*w;if(N._lw==null)return pc;
+/* 志願募兵(開局精神 raj_vol,直接統治的殖民地):動員門檻 ×0.3;原有領土有省份被敵軍佔領時 ×0.5。精神在開局時給,舊存檔不受影響 */
+const VOL_THR=.3,VOL_INV=.5;
+function volMul(N){if(!S.exp||typeof hasSpirit!=='function'||!hasSpirit(N,'raj_vol'))return 1;if(N._volD!==S.day){N._volD=S.day;let inv=false;for(let i=0;i<NL&&!inv;i++)if(P[i].tag===N.tag&&atWar(N.tag,S.prov[i].c))inv=true;N._volM=inv?VOL_INV:VOL_THR}return N._volM}
+function volTxt(N){const v=volMul(N);return v===1?'':`;志願募兵:門檻再 ×${v}(${v===VOL_INV?'本土有省份被敵軍佔領':`本土有省份被敵軍佔領時改為 ×${VOL_INV}`})`}
+function mobThr(N){const w=Math.max(0,Math.min(1,N.ws||0)),vm=volMul(N),war=(MOB_T0+MOB_TW*w)*vm;if(!mobPeaceOn())return war;
+  if(N.war.length){N._lw=S.day;N._lwR=null;return war}const pc=(MOB_PT0+MOB_PTW*w)*vm;if(N._lw==null)return pc;
   if(N._lwD!==S.day){N._lwD=S.day;const p=mobPop(N),r=p>0?mobSoldiers(N)/p:0;N._lwR=Math.min(war,N._lwR==null?r:Math.min(N._lwR,r+.005));if(N._lwR<=pc)N._lw=null}
   return Math.max(pc,N._lwR||0)}
-function mobThrTxt(N){if(!mobPeaceOn())return '門檻 = 20% + 戰爭支持 × 20%';
+function mobThrTxt(N){return mobThrTxt0(N)+volTxt(N)}
+function mobThrTxt0(N){if(!mobPeaceOn())return '門檻 = 20% + 戰爭支持 × 20%';
   if(N.war.length)return '戰時門檻 = 20% + 戰爭支持 × 20%(平時是 15% + 戰爭支持 × 15%)';
   if(N._lw!=null)return `停戰後復員中:平時門檻是 15% + 戰爭支持 × 15%,但戰時已經練好的部隊不受罰,門檻暫時維持在 ${Math.round(mobThr(N)*100)}%;部隊減少時門檻跟著往下降,回到平時門檻為止,這段期間不能再往上擴軍`;
   return '平時門檻 = 15% + 戰爭支持 × 15%;開戰後提高到 20% + 戰爭支持 × 20%'}
