@@ -11,10 +11,10 @@ Object.assign(SPIRITS,{
   chi_fort_first:{n:'江防與要塞',d:'沿長江與海岸構築工事,以陣地消耗敵軍。',m:{cons:.1,fortDef:.1}},
   chi_guerrilla:{n:'游擊戰',d:'在敵後襲擾,伺機收復失地。',m:{retake:.05}},
   chi_yumen:{n:'玉門油田',d:'西北的油田開始出油。',m:{add_oil:5}},
-  chi_burma:{n:'滇緬公路',d:'經緬甸通往海外的運輸線。對日戰爭期間,美國等海外援助最多能從這裡運進 6 座軍工廠的量;仰光失守就中斷。',m:{},
+  chi_burma:{n:'滇緬公路',d:'經由緬甸運入的援華物資。',m:{lend:3},
     end:N=>{const p=provByCity('仰光');return p>=0&&atWar(N.tag,S.prov[p].c)},endTxt:'仰光被敵方控制(滇緬公路中斷)'},
   chi_relief:{n:'賑濟災民',d:'中央統籌救濟戰亂與水旱災的難民。',m:{stab:.05,consumer:.03}},
-  chi_hump:{n:'駝峰航線',d:'越過喜馬拉雅山的空運補給線。滇緬公路中斷後,最多能運進 3 座軍工廠的海外援助。',m:{}},
+  chi_hump:{n:'駝峰航線',d:'越過喜馬拉雅山的空運補給線。',m:{lend:2}},
   chi_sov_aid:{n:'蘇聯援助',d:'蘇聯提供的飛機、火砲與顧問。這是貸款,中國用鎢、錫、茶葉、羊毛償還。',m:{lend:3,add_tungsten:-6},
     end:()=>atWar('SOV','GER')||atWar('SOV','JAP')||allied('SOV','JAP'),endTxt:'蘇聯與德國或日本交戰,或與日本同陣營(援助停止)'},
   chi_us_aid:{n:'美國援助',d:'美國的貸款與物資。桐油、華錫、鎢砂借款,中國用自己的物產償還。',m:{lend:3,add_tungsten:-6}},
@@ -95,9 +95,9 @@ function chiExped(N,n){const k=provByCity('昆明');let p=k>=0&&S.prov[k].c===N.
   if(p<0){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
 
 // ---------- 援華運輸路線:對日戰爭期間,援助要有路才運得進來,超過上限的部分不會送達(玩家和電腦相同) ----------
-// 西北公路:蘇聯的援助,最多 6。海外(美國等):滇緬公路 6;中斷後改駝峰航線 3;中印公路 +3。CAPT=oldcroute 用舊規則(公路直接給工廠、沒有上限)
+// 西北公路:蘇聯的援助,最多 6。海外(美國等):滇緬公路 6;中斷後改駝峰航線 3;中印公路 +3。目前停用(0.45 再做),CAPT=newcroute 開啟(重做時要把三條公路國家精神的 lend 拿掉,否則重複計算);預設是舊規則(公路直接給工廠、沒有上限)
 const CR_NW=6,CR_BURMA=6,CR_HUMP=3,CR_LEDO=3;
-function chiRouteOn(N){return !!(S.exp&&N&&N.tag==='CHI'&&N.alive&&alive('JAP')&&atWar('CHI','JAP')&&!(typeof window!=='undefined'&&window.CAPT==='oldcroute'))}
+function chiRouteOn(N){return !!(S.exp&&N&&N.tag==='CHI'&&N.alive&&alive('JAP')&&atWar('CHI','JAP')&&(typeof window!=='undefined'&&window.CAPT==='newcroute')/* 運輸上限移到 0.45 和海上貿易一起做;預設用舊規則 */)}
 function chiRoute(N){if(!chiRouteOn(N))return null;const U=N_('USA'),V=N_('SOV');let nw=S.sovAid||0,sea=0;const g=N.lend>0&&U&&U.alive?(mods(U).lendGive||0):0;sea=Math.max(0,Math.round((N.lend-nw)*(1+g)));
   const m=Math.round(mods(N).lend||0),sv=hasSpirit(N,'chi_sov_aid')?3:0;nw+=sv;sea+=m-sv;
   if(S.aidQ)for(const a of S.aidQ)if(a.k==='fac'&&a.t==='CHI'&&a.on){if(a.f==='SOV')nw+=a.n;else sea+=a.n}
@@ -161,7 +161,7 @@ FOCUS2.CHI=()=>[
   {id:'chi_yumen',n:'玉門油田',branch:'ind',tier:'m',x:4,y:3,req:['chi_inland'],ai:18,d:'開發西北的油田。',fx:[['spirit','chi_yumen']]},
   {id:'chi_reloc',n:'工廠內遷',branch:'ind',tier:'m',x:5,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:14,d:'把沿海與前線的工廠拆遷到大後方。',
     fx:[['fn','距離敵軍 300 公里內的工廠(最多 6 座,軍工優先)搬到大後方;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',chiRelocate]]},
-  {id:'chi_burma',n:'滇緬公路',branch:'ind',tier:'m',x:6,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:19,d:'修築經緬甸通往海外的運輸線。沒有這條路,對日戰爭期間美國等海外援助運不進來。',fx:[['spirit','chi_burma']]},
+  {id:'chi_burma',n:'滇緬公路',branch:'ind',tier:'m',x:6,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:19,d:'修築經緬甸通往海外的運輸線。',fx:[['spirit','chi_burma']]},
   {id:'chi_hump',n:'駝峰航線',branch:'ind',tier:'s',x:6,y:4,req:['chi_burma'],avail:C_HUMP,ai:28,d:'以空運越過喜馬拉雅山。',fx:[['spirit','chi_hump']]},
   // 軍事:先選主力
   {id:'chi_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['chi_air','chi_fort'],ai:4,d:'有限的資源集中在陸軍。',fx:[['spirit','chi_army_first'],['main','army']]},
@@ -180,7 +180,7 @@ FOCUS2.CHI=()=>[
   // 外交
   {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
     fx:[['tech','art2'],['fn','德國沒有走「親日路線」、也還沒和日本簽防共協定時,獲得精神「德國軍事顧問團」(之後德日簽約會撤走)',N=>{if(C_GER_OK.f(N))addSpirit(N,'ger_advisors')}]]},
-  {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,援助量可以疊加,但西北公路合計最多運進 6 座軍工廠的量。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
+  {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,效果可以疊加。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
   {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'向國際聯盟控訴日本的侵略。國際聯盟沒有軍隊,能做的只有譴責;但譴責的國家越多,日本買資源越難。',fx:[['pp',50],['fn','事件:英國、法國、美國各自決定「譴責日本」或「保持沉默」',chiLeague]]},
   {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all({f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天',v:N=>{const d=cWarDays(N.tag,'JAP');return d<0?'沒有與日本交戰':`${d} 天`}},{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
   {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助(取代「美國援助」)。',fx:[['unspirit','chi_us_aid'],['spirit','chi_lendlease'],['fn','整軍 +1 項:減輕「訓練與火力不足」(中央訓練團、租借法案、兵工廠標準化,順序不限)',N=>{N._m=null}]]},
@@ -251,7 +251,7 @@ Object.assign(SPIRITS,{
   cl_draft:{n:'新兵役法',d:'修訂兵役法,擴大徵兵。',m:{mpm:.1,stab:-.03}},
   cl_std:{n:'兵工廠標準化',d:'統一槍砲的規格。',m:{milOut:.05}},
   cl_sichuan:{n:'天府之國',d:'四川的糧食與人力支撐抗戰。',m:{stab:.05,consumer:-.03}},
-  cl_ledo:{n:'中印公路',d:'從印度經緬北通往雲南的公路。海外援助的運輸上限 +3 座軍工廠。',m:{},
+  cl_ledo:{n:'中印公路',d:'從印度經緬北通往雲南的公路。',m:{lend:3},
     end:N=>{const p=provByCity('密支那');return p>=0&&atWar(N.tag,S.prov[p].c)},endTxt:'密支那被敵方控制(中印公路中斷)'},
   cl_furnace:{n:'天爐戰法',d:'誘敵深入,三面合圍。',m:{allDef:.1}},
   cl_youth:{n:'十萬青年十萬軍',d:'知識青年投筆從戎,大學裡的研究人員變少。',m:{res:-.05}},
