@@ -1245,9 +1245,12 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 保證獨立是對特定國家的承諾,照舊一定參戰
   const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>{if(warRelevant(t,a))callers.add(t)});
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
-  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。`,true)}}
+  const jn=[];/* 跟著向玩家宣戰的國家,合成一則暫停說明 */
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。`,true)}}
+  if(jn.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`我國向${nm(b)}宣戰後,${jn.join('、')}依承諾向我國宣戰。這是自動發生的。`,true);
   // 攻方盟友是否加入
-  if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[];if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(t===S.player)pj.push(nm(e))}
+  if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[];if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
+    if(pe.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`${pe.join('、')}和${nm(a)}同陣營,跟著對我國開戰。這是自動發生的。`,true);
     if(pj.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`同陣營的${nm(a)}宣戰,我國依陣營規則自動與${pj.join('、')}進入戰爭。這不是可以選擇的事件;只有和對方有互不侵犯條約,或對方是不與我國接壤的小國時,才不會被拉進去。`,true)}
   syncSubjects();
   for(const N of Object.values(S.nations))if(N.alive&&N.ai)autoLines(N);
