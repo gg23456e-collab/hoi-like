@@ -164,12 +164,15 @@ function aiResearch(N){const slots=mods(N).slots;let guard=0;let lv=null;
 let _HL={d:-1,s:null};function homeLand(tag){if(_HL.d!==S.day||_HL.s!==S){_HL={d:S.day,s:S}}if(_HL[tag])return _HL[tag];const N=N_(tag);const set=new Set();const c=deployProv(N);
   if(c!=null&&c>=0){set.add(c);const q=[c];while(q.length){const x=q.pop();for(const y of NB[x])if(y<NL&&!set.has(y)&&S.prov[y].c===tag){set.add(y);q.push(y)}}}return _HL[tag]=set}
 function buildRisk(tag,i){/* 海外(陸路連不到首都)的省份:補給與防守都靠海運,至少算 1 */const far=!homeLand(tag).has(i);let r=far?1:0;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(atWar(tag,c))return 2;if(!friendly(tag,q))r=1;else if(r<1)for(const x of NB[q])if(x<NL&&atWar(tag,S.prov[x].c)){r=1;break}}return r}
+/* 電腦戰時的選址(所有電腦國家):離同一塊大陸上的敵軍領土 300 公里內(和工廠內遷同一個距離)排到最後;沒有交戰的鄰國不算風險,只看離敵人多遠。隔海的敵人不算。和平時期照 buildRisk */
+let _LM=null;function landMass(){if(_LM&&_LM.length===NL)return _LM;const L=new Array(NL).fill(-1);let k=0;for(let i=0;i<NL;i++){if(L[i]>=0)continue;const q=[i];L[i]=k;while(q.length){const x=q.pop();for(const y of NB[x])if(y<NL&&L[y]<0){L[y]=k;q.push(y)}}k++}return _LM=L}
+function aiSiteCost(N,c){const tag=N.tag;if(!S.exp)return 0;if(!N.war.length||window.CAPT==='oldsite')return buildRisk(tag,c)*20;const L=landMass();for(let q=0;q<NL;q++)if(L[q]===L[c]&&atWar(tag,S.prov[q].c)&&km(c,q)<=300)return 100;return homeLand(tag).has(c)?0:20}
 function aiBuild(N){if(N.cCiv<3)return;let guard=0;
   while(N.cons.length<Math.min(3,Math.ceil(N.cCiv/10))&&guard++<4){
     const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rh('bt',N.tag,S.day,guard)<.6?'civ':'mil'):'mil';
     if(N.major&&N.cDock>=6&&rh('bdk',N.tag,S.day,guard)<.18)b='dock';
     const cand=[];S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===i).length<q.sl&&!hostileAdj(N.tag,i)&&(b!=='dock'||P[i].s.length))cand.push(i)});
-    if(!cand.length)break;{const sc=i=>PV[i]+(rh('bp',N.tag,S.day,guard,i)-.5)*6-(S.exp?buildRisk(N.tag,i)*20:0);cand.sort((a,b)=>sc(b)-sc(a))}N.cons.push({b,p:cand[0],prog:0,f:0})}}
+    if(!cand.length)break;{const K=new Map(cand.map(i=>[i,PV[i]+(rh('bp',N.tag,S.day,guard,i)-.5)*6-aiSiteCost(N,i)]));cand.sort((a,b)=>K.get(b)-K.get(a))}N.cons.push({b,p:cand[0],prog:0,f:0})}}
 function aiShips(N){if(N.cDock<=0||N.ships.length)return;const can=k=>has(N,SHIPS[k].tech);
   const opts=N.major?['dd','ss','cl','dd',N.cDock>=12?'bb':'cl',N.tag==='ENG'?'cv':'ss']:['dd','ss'];
   const k=opts.filter(can);if(!k.length)return;N.ships.push({t:k[(rh('sh',N.tag,S.day,N.ships.length)*k.length)|0],prog:0,d:Math.min(10,N.cDock),rep:true})}
