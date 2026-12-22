@@ -81,7 +81,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     if(A._objK!==A.obj||dmin<A._objB||comingN>=2){if(A._objK!==A.obj||dmin<A._objB)A._objB=dmin;A._objK=A.obj;A._objD=S.day}
     else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){if(tag===S.player)ordFail(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。`,A.obj);A.obj=null;A._objK=null}}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到集團軍的前線或目標改變,或按「交還集團軍」
-  const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk){if(u.mDst!=null&&(u.path.length||u.att!=null))continue;/* 玩家命令還在執行(還沒抵達):不因集團軍的前線或目標改變而收回 */u.man=false;u.manK=null;u.manAtk=null;u.mDst=null}
+  const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk&&u.spA==null/* 集中攻勢的師由 spo.js 管 */){if(u.mDst!=null&&(u.path.length||u.att!=null))continue;/* 玩家命令還在執行(還沒抵達):不因集團軍的前線或目標改變而收回 */u.man=false;u.manK=null;u.manAtk=null;u.mDst=null}
   // 久攻不下:同一省連續失敗 3 次(中間沒有攻下),停止自動進攻這一省;是進攻目標本身就取消目標,部隊轉為防守。玩家重新設定目標會重置
   A._fail=A._fail||{};A._give=A._give||{};
   const failed=(e,r)=>{A._fail[e]=(A._fail[e]||0)+1;if(A._fail[e]<3||A._give[e]!=null)return;A._give[e]=S.day;
@@ -243,7 +243,7 @@ function eliteSwap(N){if(!S.exp||window.CAPT==='noswap')return;const tag=N.tag;l
         const oA=(N.armies||[]).find(B=>B.id===o.army);e.path=pe;e.rd=null;e.reT=S.day;mvNote(e,'sw',`${A.n}:換下${oA?oA.n:''}較弱的師,上${pname(p)}`);o.path=po;o.rd=null;o.reT=S.day;mvNote(o,'sw',`讓位給${A.n}的${UT(e).n||'師'}`);sw++;n++}}
     if(n)done.push(`${A.n} ${n} 個師`)}
   if(done.length&&tag===S.player)logAgg('swap','','mil',X=>{for(const d of done)aggAdd(X,d.replace(/ \d+ 個師$/,''),+d.match(/(\d+) 個師$/)[1])},X=>`本月精銳輪換:${aggList(X,' 個師')}換到進攻目標前的前線(前線補給上限已滿,和其他集團軍較弱的師對調)。`)}
-function plansTick(N){window._pullBuf={};
+function plansTick(N){window._pullBuf={};spoTick(N);
   /* 對手已投降或不再交戰的前線(不是邊境布防):清掉,不要讓卡片一直寫「對南斯拉夫前線」;持續自動防禦開著時交給它重新分配 */
   for(const A of N.armies||[]){const t=A.front&&A.front.tgt;if(!t||A.front.border||atWar(N.tag,t))continue;const X=N_(t);const why=!X||!X.alive||X.capSI?'已投降':'已不再交戰';A.front=null;A.manFront=false;if(N.tag===S.player)log(`${A.n}的對${nm(t)}前線已結束(${nm(t)}${why})。${N.autoDef?'持續自動防禦會重新分配它的前線。':'請重新指派前線,或交給自動防禦。'}`,'warn','mil');if(N.autoDef)N._adNow=true}
   for(const A of N.armies||[])armyPlanTick(N,A);eliteSwap(N);
