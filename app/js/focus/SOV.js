@@ -16,6 +16,8 @@ Object.assign(SPIRITS,{
   sov_t34:{n:'T-34 量產',d:'T-34 設計簡單,適合大量生產。',m:{armCost:-.1}},
   sov_il2:{n:'空中坦克',d:'伊爾-2 裝甲厚重,是紅軍地面部隊最重要的空中支援。',m:{cas:.15}},
   sov_stakh:{n:'生產競賽',d:'勞動模範帶動生產衝刺。',m:{milOut:.1}},
+  sov_strife:{n:'黨內暗鬥',d:'清洗中止後,史達林的權威受到質疑,黨內各派系互相猜忌。大敵當前時才會一致對外。',m:{stab:-.12,ppg:-.2},
+    end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'與大國交戰'},
   sov_nkvd:{n:'內務部',d:'內務部的秘密警察嚴密控制佔領區。',m:{occRes:-.15}},
   sov_plan:{n:'計畫經濟',d:'國家計畫委員會統一分配生產與消費。',m:{consumer:-.05}},
   sov_bigfleet:{n:'大艦隊',d:'造船廠優先建造大型艦艇,占用重工業。',m:{shipOut:.15,heavyCost:.05}},
@@ -60,7 +62,7 @@ FOCUS2.SOV=()=>[
   // 政治
   {id:'sov_const',n:'1936 年憲法',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'史達林憲法確立了蘇維埃國家的制度。',fx:[['stab',.05],['pp',50]]},
   {id:'sov_yezhov',n:'葉若夫主義',branch:'pol',tier:'m',x:0,y:1,req:['sov_const'],excl:['sov_halt'],ai:3,d:'擴大對黨內與軍中「人民公敵」的清洗,鞏固領袖的權力。',fx:[['stab',.1],['pp',100],['spirit','sov_nkvd']]},
-  {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹。',fx:[SLH('purge',-.5),['stab',-.1],['fn','剩下的「大清洗」可再靠「平反軍官」減輕,或在與大國交戰滿一年時移除',()=>{}]]},
+  {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹,但黨內各派系開始互相猜忌。',fx:[SLH('purge',-.5),['spirit','sov_strife'],['fn','剩下的「大清洗」可再靠「平反軍官」減輕,或在與大國交戰滿一年時移除',()=>{}]]},
   {id:'sov_beria',n:'貝利亞接掌內務部',branch:'pol',tier:'m',x:0,y:2,req:['sov_yezhov'],ai:8,d:'清洗趨緩,內務部由貝利亞接手。',fx:[SLH('purge',-.25),['fn','特工 +1',N=>FX.spy(N)]]},
   {id:'sov_rehab',n:'平反軍官',branch:'pol',tier:'s',x:0,y:3,reqAny:['sov_beria','sov_halt'],avail:CND.atWar(),ai:16,d:'釋放被捕的軍官,讓他們回到指揮崗位。',fx:[SLH('purge',-.25)]},
   {id:'sov_patrie',n:'偉大的衛國戰爭',branch:'pol',tier:'l',x:1,y:4,avail:S_WAR_GER,ai:17,d:'號召全體人民投入衛國戰爭。',
