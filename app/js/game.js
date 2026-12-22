@@ -352,6 +352,9 @@ const MED_SEAS=new Set([1341,1352,1491,1451,1434,1336,1416,1430,1399,1528,1333,1
 const medFleetsOf=t=>S.fleets.filter(f=>f.tag===t&&MED_SEAS.has(f.z)&&(f.ships.bb||f.ships.cv||f.ships.ca||f.ships.cl));
 function medW(f){return S.exp&&MED_SEAS.has(f.z)?1+(mods(N_(f.tag)||{done:[]}).medNav||0):1}
 function seaEnemyAt(tag,z){let en=0;for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*(.5+(m.subW||0)))*w*medW(f)}return en}
+/* 航線上最危險的海域(損失依這一片計算) */function routeWorst(tag,route){let r=0,z=null;for(const x of route||[]){const v=seaThreat(tag,x);if(v>r){r=v;z=x}}return{r,z}}
+function routeWorstTxt(tag,route){const w=routeWorst(tag,route);if(w.z==null)return '目前沒有敵艦威脅';return `最危險的是${SEA(w.z).name}(${w.r===Infinity?'那裡和鄰近海域都沒有我方水面艦':`敵方約為我方的 ${w.r.toFixed(1)} 倍`})`}
+/* 玩家的船團被攻擊時寫出在哪片海域、為什麼 */function convoyHitTxt(route,r){const w=routeWorst(S.player,route);const n=w.z!=null?SEA(w.z).name:'途中';return[n,r===Infinity?'那裡和鄰近海域都沒有我方水面艦護航':`敵方約為護航的 ${r.toFixed(1)} 倍`]}
 function routeThreat(tag,route){let r=0;for(const z of route||[]){const v=seaThreat(tag,z);if(v>r)r=v}return r}
 /* 內陸目的地的上岸港口:我方控制、沒有敵軍、有海路可到、從那裡有完全在我方控制區內的陸路到目的地;選「海運天數 + 陸路天數」最少的 */
 function inlandPort(u,dest){let best=null;for(let q=0;q<NL;q++){if(!P[q].s.length||!friendly(u.tag,q)||hostileUnits(u.tag,q).length||km(q,dest)>1500)continue;const lp=findPath(u.tag,q,dest,u.type,true);if(!lp)continue;const R=seaRoute(u.p,q,u.tag);if(!R)continue;
@@ -996,15 +999,15 @@ function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of
 function seaMoves(){embarkTick();const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once.has(k))return;once.add(k);if(c==='bad')logLoss(t);else log(t,c)};
   if(S._emb){for(const k in S._emb){const[a,b]=k.split('>').map(Number);const e=S._emb[k];const rt=e.rt||[],by={};for(const f of S.fleets)if(rt.includes(f.z)&&(f.tag===S.player||allied(S.player,f.tag))){const n=SHIP_KEYS.reduce((t,k)=>t+(f.ships[k]||0),0);if(n){const z=SEA(f.z);const key=z?z.name:'?';by[key]=(by[key]||0)+n}}
       const es=Object.keys(by).map(z=>`${z} ${by[z]} 艘`).join('、');
-      log(`${e.n} 個師從${pname(a)}登船,經海路前往${pname(b)}(約 ${e.d} 天)。護航:航線經過 ${rt.length} 片海域,${es?`目前其中 ${Object.keys(by).length} 片有我方與盟軍艦艇(${es})`:'目前都沒有我方艦隊'};抵達時依航線各海域「當時」的敵我艦隊計算損失,途中把艦隊調走就沒有護航。`,'','mil')}delete S._emb}for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
+      log(`${e.n} 個師從${pname(a)}登船,經海路前往${pname(b)}(約 ${e.d} 天)。航線:${rt.map(z=>SEA(z).name).join(' → ')};${es?`目前有我方與盟軍艦艇的海域:${es}`:'目前都沒有我方艦隊'};${routeWorstTxt(S.player,rt)}。抵達時依航線各海域「當時」的敵我艦隊計算損失,途中把艦隊調走就沒有護航。`,'','mil')}delete S._emb}for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
   const cf=Math.max(0,1+(mods(N_(u.tag)).convoy||0));
   if(convoyOld()){if(u.sea.danger){u.str*=1-.25*cf;if(u.tag===S.player)lg('hit'+u.sea.dst,'運輸船隊在途中遭到敵方艦隊攻擊,部隊受損。','bad')}arr.push(u);continue}
   // 抵達時依航線上「現在」的敵我比結算:敵方略強損失 25%,兩倍以上損失 50%;三倍以上的登陸船團被迫折返(損失照算、組織度歸零)
   const r=u.sea.para?0:routeThreat(u.tag,u.sea.route);
   if(r>0){const ls=(.25+.25*Math.min(1,r-1))*cf;u.str=Math.max(.05,u.str*(1-ls));
-    if(r>=3&&u.sea.inv&&friendly(u.tag,u.p)){const dst=u.sea.dst,rt=u.sea.route||[];u.sea=null;u.org=0;if(u.tag===S.player&&!once.has('tb'+dst)&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`前往${pname(dst)}的登陸船團被敵艦隊攔截,被迫折返`);if(u.tag===S.player)lg('tb'+dst,`前往${pname(dst)}的登陸船團被優勢敵艦隊攔截(${r===Infinity?'沒有護航艦隊':`敵方約為護航的 ${r.toFixed(1)} 倍`}),損失 ${Math.round(ls*100)}% 兵力後被迫折返。`,'bad');
+    if(r>=3&&u.sea.inv&&friendly(u.tag,u.p)){const dst=u.sea.dst,rt=u.sea.route||[];u.sea=null;u.org=0;if(u.tag===S.player&&!once.has('tb'+dst)&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`前往${pname(dst)}的登陸船團被敵艦隊攔截,被迫折返`);if(u.tag===S.player)lg('tb'+dst,`前往${pname(dst)}的登陸船團在${convoyHitTxt(rt,r)[0]}被優勢敵艦隊攔截(${convoyHitTxt(rt,r)[1]}),損失 ${Math.round(ls*100)}% 兵力後被迫折返。`,'bad');
       else if(atWar(S.player,u.tag)&&S.player&&(S.prov[dst].c===S.player||allied(S.player,S.prov[dst].c))){const fs=[...new Set(S.fleets.filter(f=>rt.includes(f.z)&&(f.tag===S.player||allied(S.player,f.tag))).map(f=>f.tag))];const by=fs.includes(S.player)?'我方艦隊':fs.length?`${fs.map(nm).join('、')}的艦隊`:'我方陣營的艦隊';lg('ic'+u.tag+dst,`${by}攔截了${nm(u.tag)}前往${pname(dst)}的登陸船團,敵軍被迫折返。`,'good')}continue}
-    if(u.tag===S.player)lg('hit'+u.sea.dst,`運輸船隊在途中遭到敵方艦隊攻擊(${r===Infinity?'沒有護航艦隊':`敵方約為護航的 ${r.toFixed(1)} 倍`}),損失 ${Math.round(ls*100)}% 兵力。`,'bad')}
+    if(u.tag===S.player)lg('hit'+u.sea.dst+':'+u.sea.from,`前往${pname(u.sea.dst)}的運輸船隊在${convoyHitTxt(u.sea.route,r)[0]}遭到敵方艦隊攻擊(${convoyHitTxt(u.sea.route,r)[1]}),損失 ${Math.round(ls*100)}% 兵力。`,'bad')}
   arr.push(u)}
   // 同一天抵達同一省份的同一國部隊一起登陸(合計攻擊力),不再一個師一個師分別判定
   const thenQ=[];const grp=new Map();for(const u of arr){const k=u.tag+'|'+u.sea.dst;if(!grp.has(k))grp.set(k,[]);grp.get(k).push(u)}

@@ -94,7 +94,7 @@ FOCUS2.SOV=()=>[
   // 外交
   {id:'sov_spain',n:'援助西班牙共和國',branch:'dip',tier:'s',x:11,y:0,avail:SCW_ON,ai:3.5,d:'向西班牙共和國提供武器與顧問。',fx:[['ws',.05],['rboost','arm',.5],['fn','內戰期間西班牙共和政府獲得 2 座軍工廠的援助(蘇聯軍工廠 −1);「西班牙黃金」:政治點數 +75',N=>{scwAid(N,2);FX.pp(N,75)}]]},
   {id:'sov_molotov',n:'莫洛托夫外交',branch:'dip',tier:'m',x:12,y:1,excl:['sov_cs'],avail:CND.gone('AUS'),ai:11,d:'與德國談判,用條約換取時間與勢力範圍。',
-    fx:[['pp',100],['fn','德國提出互不侵犯條約時,蘇聯(玩家也一樣)自動簽署,不會再詢問',N=>{N.molotov=1}]]},
+    fx:[['pp',100],['fn','德國提出互不侵犯條約時,蘇聯會自動簽署,不會再詢問',N=>{N.molotov=1}]]},
   {id:'sov_sphere',n:'勢力範圍',branch:'dip',tier:'m',x:12,y:2,req:['sov_molotov'],avail:S_PACT,ai:12,d:'依照秘密議定書,取得東歐的勢力範圍。',
     fx:[['event','winter','事件:冬季戰爭(列寧格勒安全)'],['event','baltic','事件:兼併波羅的海三國(法國首都失守,或德國與英法開戰滿 180 天後)'],['event','bess','事件:比薩拉比亞(同上)']]},
   {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科;莫斯科失守時改在遷都後的首都,首都也失守時改在不和敵軍接壤、價值最高的本國省份)',N=>sovDivAt(N,6,'莫斯科')]]},
