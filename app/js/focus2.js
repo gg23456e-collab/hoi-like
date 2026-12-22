@@ -22,7 +22,7 @@ const EFX={
   stab:{t:v=>`穩定度 ${v>0?'+':''}${Math.round(v*100)}%(一次性,之後數個月內逐漸回到原本水準)`,run:(N,v)=>FX.stab(N,v)},
   mp:{t:v=>`人力 +${v}k`,run:(N,v)=>FX.mp(N,v)},
   stock:{t:(k,v)=>`${EQ[k]?EQ[k].n:k} +${v}`,run:(N,k,v)=>FX.stock(N,k,v)},
-  div:{t:(n,type)=>`${type==='arm'?'裝甲師':'步兵師'} +${n}(在首都成軍;首都失守時改在不和敵軍接壤、價值最高的本國省份)`,run:(N,n,type)=>FX.div(N,n,type)},
+  div:{t:(n,type)=>`${type==='arm'?'裝甲師':'步兵師'} +${n}(不從庫存扣人力,但${(()=>{try{const N=S.player&&N_(S.player);return N&&giftMobTxt(N,n,tplStats(N,type==='arm'?'arm':'inf').mp||0)}catch(e){return ''}})()||'仍計入動員率'};在首都成軍;首都失守時改在不和敵軍接壤、價值最高的本國省份)`,run:(N,n,type)=>FX.div(N,n,type)},
   ships:{t:(o,at)=>'艦艇:'+Object.entries(o).map(([k,v])=>`${SHIPS[k].n} ${v}`).join('、')+(at?`(出現在${at[2]}一帶;那裡已不在我方手上時改到最近還在我方手上的沿海,那片海域敵方艦隊較強時改到安全的本國海域)`:''),run:(N,o,at)=>FX.ships(N,o,at)},
   slot:{t:()=>'研究槽 +1',run:N=>FX.slot(N)},
   resx:{t:v=>`研究速度 +${Math.round(v*100)}%`,run:(N,v)=>{N.resB=(N.resB||0)+v;N._m=null}},

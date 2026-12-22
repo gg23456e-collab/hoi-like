@@ -48,7 +48,11 @@ function lateDivs(N,kind,nmx,city){const id=lateTplId(N,kind);const n=lateDivN(N
   if(city){const c=provByCity(city);if(c>=0&&S.prov[c].c===N.tag)p=c}if(p<0)p=deployProv(N);if(p<0)return 0;
   const cat=tplStats(N,id).cat;for(let i=0;i<n;i++){const u=addUnit(N.tag,cat,p,1,.8,id);u.elite=true;u.nm=nmx;genGift(N,u)}
   if(N.tag===S.player)log(`${nmx}:${n} 個精銳${(LATE_TPL[id.slice(3)]||{}).n||'師'}在${pname(p)}成軍。`,'good')/* 寫兵種名稱,不寫範本名稱(範本可能被改名成「步兵師 2」) */;return n}
-const LATE_DIV_TXT=(kind,nmx,city)=>`送精銳${LATE_TPL[kind]?LATE_TPL[kind].n:'步兵師'}「${nmx}」(攻防 +15%;數量 = 軍工廠 × ${LATE_DIV_DAYS} 天產出 ÷ 每師裝備成本,${LATE_DIV_MIN}~${LATE_DIV_MAX} 個${(()=>{try{const P0=typeof S!=='undefined'&&S.player&&N_(S.player);return P0?`,以目前產能約 ${lateDivN(P0,kind)} 個`:''}catch(e){return ''}})()};裝備為本國目前最新代數,不扣裝備與人力${LATE_TPL[kind]&&LATE_TPL[kind].tech?`;還沒有對應科技時改給步兵師`:''})${city?`,部署在${city}(不在手上時放在首都;首都失守時改在不和敵軍接壤、價值最高的本國省份)`:''}`;
+// 國策送的師不從庫存扣人力,但士兵仍算在役:寫出完成後的動員率與軍工產出
+function giftMobTxt(N,n,mp){if(!S.exp||typeof mobInfo!=='function'||!N||!(n>0))return '';const a=mobInfo(N),b=mobInfo(N,n*mp),P=x=>(x*100).toFixed(1).replace(/\.0$/,'')+'%';
+  return `仍計入動員率(完成後約 ${P(a.r)} → ${P(b.r)},門檻 ${P(a.thr)}${b.mult<.995?`;軍工產出 ${P(a.mult)} → ${P(b.mult)}`:',不影響產出'})`}
+function lateMobTxt(N,kind){const k0=lateTplKey(N,kind),had=!!(N.tpl&&N.tpl[k0]),id=lateTplId(N,kind),mp=tplStats(N,id).mp||0;if(!had&&!S.units.some(u=>u.tag===N.tag&&u.tp===id))delete N.tpl[id];return giftMobTxt(N,lateDivN(N,kind),mp)}
+const LATE_DIV_TXT=(kind,nmx,city)=>`送精銳${LATE_TPL[kind]?LATE_TPL[kind].n:'步兵師'}「${nmx}」(攻防 +15%;數量 = 軍工廠 × ${LATE_DIV_DAYS} 天產出 ÷ 每師裝備成本,${LATE_DIV_MIN}~${LATE_DIV_MAX} 個${(()=>{try{const P0=typeof S!=='undefined'&&S.player&&N_(S.player);return P0?`,以目前產能約 ${lateDivN(P0,kind)} 個`:''}catch(e){return ''}})()};裝備為本國目前最新代數,不從庫存扣裝備與人力,但${(()=>{try{return S.player&&lateMobTxt(N_(S.player),kind)}catch(e){return ''}})()||'仍計入動員率'}${LATE_TPL[kind]&&LATE_TPL[kind].tech?`;還沒有對應科技時改給步兵師`:''})${city?`,部署在${city}(不在手上時放在首都;首都失守時改在不和敵軍接壤、價值最高的本國省份)`:''}`;
 // 國策效果寫法:['ldiv','hinf','X 部隊','昆明']
 EFX.ldiv={t:(k,nmx,city)=>LATE_DIV_TXT(k,nmx,city),run:(N,k,nmx,city)=>lateDivs(N,k,nmx,city)};
 

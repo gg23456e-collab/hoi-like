@@ -1067,17 +1067,17 @@ function navalDay(){
   for(const[z,fl]of byZ){if(fl.length<2)continue;
     /* 只有潛艇的艦隊之間不交戰(潛艇彼此幾乎無法發現、攻擊;所有國家相同) */const subVs=(a,b)=>S.exp&&window.CAPT!=='oldss'&&isSubFleet(a)&&isSubFleet(b);
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag)&&!subVs(f,g));if(!en.length)continue;
-      S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};/* 我國艦隊在場、而且有和我國交戰的艦隊時才算我方海戰(第三國之間的海戰只寫紀錄,不暫停) */if(fl.some(x=>x.tag===S.player)&&fl.some(x=>atWar(S.player,x.tag))){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;
+      S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};/* 我國艦隊在場、而且有和我國交戰的艦隊時才算我方海戰(第三國之間的海戰只寫紀錄,不暫停) */if(fl.some(x=>x.tag===S.player)&&fl.some(x=>atWar(S.player,x.tag))){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;/* 打不贏的小海戰:自動暫停另成一類 */const sm=S.navB[z].sm=mine<30&&en2>=mine*3?1:0;
           const msg=`${SEA(z).name}爆發海戰:我方戰力 ${Math.round(mine)}、敵方 ${Math.round(en2)}${en2>mine?`(敵方約為我方的 ${(en2/Math.max(1,mine)).toFixed(1)} 倍)`:''}。打不贏可以在海軍頁把艦隊調走,海戰會持續到一方離開或全滅`;
-          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg,false,+z)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag)&&fl.some(y=>atWar(x.tag,y.tag)))nb.tags.push(x.tag);/* 只記真的在交戰的國家:同一海域停著的中立國艦隊不算 */
+          log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(sm?'navs':'navb',msg,false,+z)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag)&&fl.some(y=>atWar(x.tag,y.tag)))nb.tags.push(x.tag);/* 只記真的在交戰的國家:同一海域停著的中立國艦隊不算 */
       const fire=navStr(f)*.07*(.7+rh('nv',S.day,f.id)*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
   // 我方艦隊在進行中的海戰損失過半:暫停一次(免得等海戰結束的總結出來,艦隊早就沒了)
   if(S.navB&&S.player)for(const z in S.navB){const nb=S.navB[z];if(!nb.p0||nb.half||nb.seen!==S.day)continue;let mine=0;for(const f of S.fleets)if(f.z===+z&&(f.tag===S.player||allied(S.player,f.tag)))mine+=navStr(f);
-    if(mine<nb.p0*.5){nb.half=1;const msg=`${SEA(+z).name}的海戰:我方艦隊戰力已從 ${Math.round(nb.p0)} 掉到 ${Math.round(mine)}。可以在海軍頁把艦隊調走`;logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',msg,false,+z)}}
+    if(mine<nb.p0*.5){nb.half=1;const msg=`${SEA(+z).name}的海戰:我方艦隊戰力已從 ${Math.round(nb.p0)} 掉到 ${Math.round(mine)}。可以在海軍頁把艦隊調走`;logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(nb.sm?'navs':'navb',msg,false,+z)}}
   joinDay();
   const before=S.fleets.length;
-  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)(w[f.z]=w[f.z]||[]).push(f);for(const z in w){const m=`我方${w[z].length>1?w[z].length+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!${wipeTxt(w[z])}`;logLoss(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',m,false,+z)}}
+  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)(w[f.z]=w[f.z]||[]).push(f);for(const z in w){const m=`我方${w[z].length>1?w[z].length+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!${wipeTxt(w[z])}`;logLoss(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(S.navB&&S.navB[z]&&S.navB[z].sm?'navs':'navb',m,false,+z)}}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
   navalNews();flushAnnih();flushBtStart();
   if(S.fleets.length!==before)S.dirtyMap=true;
