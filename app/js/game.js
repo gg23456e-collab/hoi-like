@@ -1191,11 +1191,13 @@ function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const
   const msg=`${SEA(+z).name}海戰結束(${S.day-nb.d+1} 天):${who(fr)} 對 ${who(t=>!fr(t))||'敵方'}${own?'':'(我國艦隊未參戰)'}。損失交換${ve>va*1.3?side+'佔優':va>ve*1.3?side+'吃虧':'互有損傷'}。${side}損失 ${txt(a)};敵方損失 ${txt(e)}。${(()=>{const c=seaControl(pl,+z),left=own&&!S.fleets.some(f=>f.tag===pl&&f.z===+z);return `戰後這片海域:${c.mine>c.en*1.2?'我方與盟軍控制':c.en>c.mine*1.2?'敵方控制':c.mine||c.en?'雙方相持':'沒有艦隊'}${left?'(我國艦隊已撤離)':''}。`})()}`;log(msg,own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):'');
   /* 海戰紀錄(總覽「戰報與紀錄」):保留最近 30 場,一般紀錄被擠掉後還查得到 */const NL2=S.navLog=S.navLog||[];NL2.push({d:S.day,msg,fr:nb.tags.filter(fr),en:nb.tags.filter(t=>!fr(t)),k:own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):''});if(NL2.length>30)NL2.shift()}}
 /* 全軍覆沒的艦隊損失了哪些船;剛下水、正在前往主力艦隊途中的新艦另外註明 */
-function wipeTxt(fs){const c={};let nw=0;for(const f of fs){for(const[k,n]of Object.entries(f._lost||{}))c[k]=(c[k]||0)+n;if(f.join)nw++}const t=SHIP_KEYS.filter(k=>c[k]).map(k=>`${SHIPS[k].n} ${c[k]} 艘`).join('、');
-  return t?`(損失 ${t}${nw?(fs.length>1?`;其中 ${nw} 支是剛下水、正前往主力艦隊的新艦`:',剛下水、正前往主力艦隊途中'):''})`:''}
+/* 分開寫:這場海戰的損失(f._lb,換一場就重算)和成軍以來的累計(f._lost);兩個一樣時只寫一次 */
+function wipeTxt(fs){const c={},b={};let nw=0;for(const f of fs){for(const[k,n]of Object.entries(f._lost||{}))c[k]=(c[k]||0)+n;const nb=S.navB&&S.navB[f.z];if(nb&&f._lb&&f._lb.k===f.z+'|'+nb.d)for(const[k,n]of Object.entries(f._lb.c))b[k]=(b[k]||0)+n;if(f.join)nw++}
+  const tx=o=>SHIP_KEYS.filter(k=>o[k]).map(k=>`${SHIPS[k].n} ${o[k]} 艘`).join('、');const tc=tx(c),tb=tx(b);const t=tb&&tb!==tc?`這場海戰損失 ${tb};成軍以來累計損失 ${tc}`:tb?`損失 ${tb}`:tc?`成軍以來累計損失 ${tc}`:'';
+  return t?`(${t}${nw?(fs.length>1?`;其中 ${nw} 支是剛下水、正前往主力艦隊的新艦`:',剛下水、正前往主力艦隊途中'):''})`:''}
 function fleetHP(f){let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].hp;return s}
 function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;g.dmg[k]+=dmg*g.ships[k]*SHIPS[k].hp/tot;
-  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;(g._lost=g._lost||{})[k]=(g._lost[k]||0)+1;/* 全軍覆沒時寫出損失了哪些船 */if(by)ctbAdd(g.tag,by,CTB_NAV,SHIPS[k].cost);{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))logLoss(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
+  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;(g._lost=g._lost||{})[k]=(g._lost[k]||0)+1;/* 全軍覆沒時寫出損失了哪些船 */if(by)ctbAdd(g.tag,by,CTB_NAV,SHIPS[k].cost);{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1;const bk=g.z+'|'+nb.d;if(!g._lb||g._lb.k!==bk)g._lb={k:bk,c:{}};g._lb.c[k]=(g._lb.c[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))logLoss(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
 // 艦隊路線上的危險海域:敵方水面戰力大於「我方在該海域的戰力 + 這支艦隊」
 function fleetDanger(f,path){const own=surfStr(f);const out=[];for(const z of path){if(z<NL)continue;const c=seaControl(f.tag,z);if(c.en>0&&c.en>c.mine+own)out.push({z,r:c.en/Math.max(1,own)})}return out}
 // 避開危險海域的路線(找不到時回傳 null);目的地本身不避開
@@ -1358,7 +1360,7 @@ function surrenderInfo(N){const vpA=N.vpLost/Math.max(1,N.vpOwn);/* 全國比例
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
 function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length||subjBound(N))continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
-function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice();const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
+function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice();/* 結算用:投降當下的盟友與敵國(投降後陣營會改變) */if(t===S.player)S.capAl={d:S.day,al:Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&X.major&&allied(t,X.tag)).map(X=>X.tag),en:wars0.slice()};const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
   if(!main){return}

@@ -104,8 +104,47 @@ function initGenerals(){S.gens={};let n=0;
   for(const N of Object.values(S.nations)){const L=GENERALS[N.tag]||[];
     for(const g of L){const id='g'+(n++);S.gens[id]={id,tag:N.tag,n:g[0],mar:!!g[1],sk:g[2],tr:g.slice(3),xp:0}}}}
 function gensOf(t){return Object.values(S.gens||{}).filter(g=>g.tag===t)}
+/* 自動產生的將領用該國真實將領的姓名(只有名字,能力照舊、沒有專屬故事);名單用完或沒有名單的國家才用「某國將軍(編號)」 */
+const GEN_POOL={
+  GER:'瓦爾特·馮·賴歇瑙|西格蒙德·李斯特|赫爾曼·巴爾克|埃哈德·勞斯|弗里茨·拜爾萊因|格奧爾格·馮·屈希勒爾|馬克西米利安·馮·魏克斯|愛德華·迪特爾|漢斯·胡貝|哈索·馮·曼陀菲爾|奧托·馮·克諾貝爾斯多夫|埃里希·赫普納|瓦爾特·馮·布勞希奇',
+  ENG:'理查·奧康納|布萊恩·霍羅克斯|奧利弗·利斯|理查·麥克里里|亨利·威爾遜|尼爾·里奇|菲利普·尼姆|肯尼斯·安德森|約翰·克羅克|菲利普·克里斯蒂森|蒙塔古·史托福|傑佛瑞·布魯克斯|諾埃爾·歐文',
+  FRA:'夏爾·亨齊格|安德烈·科拉普|勒內·奧爾里|約瑟夫·德·蒙薩貝爾|馬里-皮埃爾·柯尼希|菲利普·勒克萊爾|安德烈·普雷特拉|羅貝爾·圖雄|埃德加·德·拉米納|喬治·卡特魯|奧貝爾·弗雷爾|勒內·普里烏|讓·圖澤·杜維吉耶',
+  SOV:'列昂尼德·戈沃羅夫|羅季翁·馬利諾夫斯基|費奧多爾·托爾布欣|伊萬·巴格拉米揚|伊萬·切爾尼亞霍夫斯基|米哈伊爾·卡圖科夫|帕維爾·雷巴爾科|帕維爾·巴托夫|馬爾基安·波波夫|德米特里·列柳申科|安德烈·格列奇科|瓦西里·索科洛夫斯基|伊萬·彼得羅夫',
+  ITA:'伊塔洛·加里博爾迪|馬里奧·貝爾蒂|卡洛·傑洛索|維托里奧·安布羅西奧|朱塞佩·卡斯泰拉諾|恩里科·弗拉蒂尼|塔代奧·奧蘭多|弗朗切斯科·津加萊斯|朱塞佩·德·斯特凡尼斯|古列爾莫·納西|彼得羅·加澤拉|亞歷山德羅·皮爾齊奧·比羅利|埃齊奧·羅西|阿爾弗雷多·古佐尼',
+  USA:'科特尼·霍奇斯|雅各布·德弗斯|亞歷山大·帕奇|威廉·辛普森|盧西安·特拉斯科特|羅伯特·艾克爾伯格|勞頓·柯林斯|倫納德·傑羅|特洛伊·米德爾頓|馬修·李奇威|馬克斯韋爾·泰勒|韋德·海斯利普|曼頓·艾迪',
+  JAP:'板垣征四郎|阿南惟幾|飯田祥二郎|木村兵太郎|武藤章|牛島滿|河邊正三|橫山勇|百武晴吉|安達二十三|田中靜壹|藤江惠輔|後宮淳',
+  CHI:'顧祝同|胡宗南|余漢謀|蔣鼎文|張發奎|羅卓英|王耀武|孫連仲|廖耀湘|鄭洞國|方先覺|李玉堂|關麟徵|霍揆彰',
+  PRC:'賀龍|徐向前|聶榮臻|陳毅|粟裕|左權|羅榮桓|葉挺',
+  GXC:'黃紹竑|李品仙|廖磊|夏威|韋雲淞',
+  SHX:'楊愛源|孫楚|王靖國|趙承綬|陳長捷',
+  YUN:'孫渡|張沖|安恩溥|曾澤生',
+  XSM:'馬鴻賓|馬步青',
+  MAN:'于芷山|吉興|張海鵬',
+  POL:'斯坦尼斯瓦夫·馬切克|斯坦尼斯瓦夫·索薩博夫斯基|弗朗西斯澤克·克萊貝格|卡齊米日·索斯恩科夫斯基|朱利烏什·羅梅爾',
+  FIN:'保羅·塔爾韋拉|亞爾馬·西拉斯沃|魯本·拉古斯|雨果·奧斯特曼',
+  SPA:'恩里克·利斯特|胡安·莫德斯托|西普里亞諾·梅拉',
+  NSP:'何塞·恩里克·巴雷拉|胡安·亞圭|菲德爾·達維拉|拉斐爾·加西亞·巴利尼奧',
+  ROM:'康斯坦丁·康斯坦丁內斯庫|約安·拉科維策|格奧爾基·阿夫拉梅斯庫',
+  HUN:'費倫茨·松鮑特海伊|蓋佐·洛考托什|貝拉·米克洛什',
+  YUG:'米蘭·內迪奇|丹尼洛·卡拉法托維奇',
+  GRE:'喬治奧斯·措拉科格魯|康斯坦丁諾斯·文蒂里斯|斯拉西沃洛斯·察卡洛托斯',
+  TUR:'阿西姆·居恩迪茲|法赫雷丁·阿爾塔伊|卡澤姆·奧爾拜|薩利赫·奧穆爾塔克',
+  CAN:'安德魯·麥克諾頓|蓋伊·西蒙茲|查爾斯·福爾克斯',
+  AST:'萊斯利·莫斯黑德|斯坦利·薩維奇|戈登·貝內特|悉尼·羅厄爾',
+  NZL:'霍華德·基彭伯格|哈羅德·巴羅克勞',
+  SAF:'丹·皮納爾|喬治·布林克',
+  RAJ:'弗蘭克·梅瑟維|法蘭西斯·圖克|傑弗里·斯孔斯',
+  NET:'亨利·溫克爾曼',
+  NOR:'卡爾·古斯塔夫·弗萊舍',
+  CZE:'揚·瑟羅維|盧德維克·斯沃博達|路德維克·克雷伊奇',
+  BUL:'尼古拉·米霍夫'
+};
+function genPoolName(t){const used=new Set(Object.values(S.gens||{}).map(g=>g.n));return(GEN_POOL[t]||'').split('|').find(n=>n&&!used.has(n))||null}
+/* 舊存檔:把「義大利將軍(2)」換成姓名(每次讀檔後第一天檢查一次) */
+let _genFix=null;function fixGenNames(){if(_genFix===S)return;_genFix=S;for(const g of Object.values(S.gens||{}))if(g.generic&&/(將軍|元帥)\(\d+\)$/.test(g.n)){const n=genPoolName(g.tag);if(n)g.n=n}}
+{const o=window.step;if(o)window.step=function(){try{if(S&&S.gens)fixGenNames()}catch(e){}return o.apply(this,arguments)}}
 function genericGen(t,mar){const L=gensOf(t);const id='g'+Object.keys(S.gens).length+'_'+t;const k=L.filter(g=>g.generic).length+1;
-  const g={id,tag:t,n:`${nm(t)}${mar?'元帥':'將軍'}(${k})`,mar:!!mar,sk:mar?2:1,tr:[],xp:0,generic:true};S.gens[id]=g;return g}
+  const g={id,tag:t,n:genPoolName(t)||`${nm(t)}${mar?'元帥':'將軍'}(${k})`,mar:!!mar,sk:mar?2:1,tr:[],xp:0,generic:true};S.gens[id]=g;return g}
 function armyOfU(u){if(u.army==null)return null;const N=N_(u.tag);return N&&N.armies?N.armies.find(a=>a.id===u.army)||null:null}
 // 有條件的將領加成(中後期國策的精神;所有國家同一套鍵,條件寫在精神說明裡)
 const CHINA_AREA=new Set(['CHI','GXC','SHX','YUN','XSM','SIK','TIB','PRC','CCP','MEN','MAN']);
