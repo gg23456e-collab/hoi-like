@@ -27,8 +27,10 @@ function resCut(i){return !!(S.exp&&S.resist&&i<NL&&(S.resist[i]||0)>=RES_CUT&&o
 // 底線看佔領政策與原主國是否還在和佔領國作戰;佔領國每失去 10% 勝利點,底線 +5 點,最多 +25。CAPT='oldocc' 恢復舊規則(只升不降)
 const RES_FLOOR={soft:[.25,.1],std:[.4,.15],hard:[.55,.25]},RES_DROP=.01,OCC_KEEP_R=.4;
 function resOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldocc')}
-function occNeed(i){return resOn()&&PV[i]>=10?RES_GAR*2:RES_GAR}
-function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR[(C&&C.occPol)||'std']||RES_FLOOR.std;return Math.min(1,f[alive(core)&&atWar(core,q.c)?0:1]+Math.min(.25,.5*Math.max(0,(C&&C.vpLost||0)/Math.max(1,C&&C.vpOwn||1))))}
+/* 測試中的三種調法(定案後移除):CAPT=occA 交戰中底線 +15 點;occB 10 天降 1 點;occC 需要的守軍加倍(一般 1.4,大城市 2.1) */
+function occVar(k){return typeof window!=='undefined'&&window.CAPT===k}
+function occNeed(i){const big=resOn()&&PV[i]>=10;return occVar('occC')?RES_GAR*(big?3:2):big?RES_GAR*2:RES_GAR}
+function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR[(C&&C.occPol)||'std']||RES_FLOOR.std;const w=alive(core)&&atWar(core,q.c);return Math.min(1,f[w?0:1]+(w&&occVar('occA')?.15:0)+Math.min(.25,.5*Math.max(0,(C&&C.vpLost||0)/Math.max(1,C&&C.vpOwn||1))))}
 // 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
 /* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&(R[i]||0)>OCC_KEEP_R+.001))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計 0.7 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
@@ -56,7 +58,7 @@ function occTick(){const R=resArr();const up={};
     /* 佔領時間:前 6 個月 ×0.5,之後逐漸增強,滿 18 個月 ×2 */const mo=q.capD==null?10:(S.day-q.capD)/30;const tm=mo<6?.5:Math.min(2,.5+(mo-6)/12*1.5);
     /* 佔領國在輸:失去的勝利點比例 ×2,上限 ×2 */const lose=1+2*Math.min(.5,Math.max(0,(C.vpLost||0)/Math.max(1,C.vpOwn||1)));
     /* 和會劃走或託管的地:有條約與行政機關,比軍事佔領穩定 */const trt=(q.adm||q.trt)?.6:1;
-    const r0=R[i],fl=resOn()&&resGar(i)>=occNeed(i)?resFloor(i):null;if(fl!=null&&r0>fl){R[i]=Math.max(fl,r0-RES_DROP)}else R[i]=Math.min(fl!=null?fl:1,R[i]+.0065*pol.g*exile*front*tm*lose*trt/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0)+occArea(N_(q.c),i,'res'))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1)*(S.exp?soeMul(core,q.c):1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
+    const r0=R[i],fl=resOn()&&resGar(i)>=occNeed(i)?resFloor(i):null;if(fl!=null&&r0>fl){R[i]=Math.max(fl,r0-(occVar('occB')?RES_DROP/2:RES_DROP))}else R[i]=Math.min(fl!=null?fl:1,R[i]+.0065*pol.g*exile*front*tm*lose*trt/(1+1.4*g)*(PV[i]>=3?1.2:1)*(S.exp?Math.max(.2,1+(mods(N_(q.c)).occRes||0)+occArea(N_(q.c),i,'res'))*(q.occK||1):1)*(S.charter&&atWar(q.c,'USA')?1.25:1)*(S.exp?soeMul(core,q.c):1));/* 測試版:人物的佔領區抵抗修正;大西洋憲章:和美國交戰的佔領國 +25% */
     if(R[i]>.6)for(const u of (S.at[i]||[]))if(u.tag===q.c&&!u.sea&&u.str>.7)u.str=Math.max(.7,u.str-.001*(R[i]-.5)*10);/* 襲擊駐軍:最多每 5 天 −0.5%,兵力最低到七成 */
     if(R[i]>.85&&g<.5&&!alive(core))(up[core]=up[core]||[]).push(i)}
   for(const N of Object.values(S.nations))if(N.alive&&N.occPol==='hard'&&S.day%30===0&&S.prov.some((q,i)=>i<NL&&q.c===N.tag&&occupiedForeign(i)))N.stab=Math.max(0,(N.stab||0)-.05);
