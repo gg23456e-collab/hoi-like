@@ -398,6 +398,7 @@ function orderSea(u,dest,src,why){
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
   const route=seaRoute(u.p,dest,u.tag);if(!route)return '找不到可行的海路。'+(seaRoute(u.p,dest)?straitTxt(u.tag):'');
+  /* 電腦不主動超過遠洋運力(玩家可以超過,代價是恢復變慢) */if(ocOn()&&N_(u.tag).ai&&oversea(u.tag,dest)&&!oversea(u.tag,u.p)&&ocRoom(u.tag)<=0)return '遠洋運力不足。';
   const inv=atWar(u.tag,S.prov[dest].c);
   if(inv){const last=route[route.length-1];const sc=seaControl(u.tag,last);if(sc.mine<=0||sc.mine<sc.en)return `登陸需要在${SEA(last).name}握有制海權(派艦隊過去)。`}
   let danger=false;if(convoyOld()){for(const z of route){const sc=seaControl(u.tag,z);if(sc.en>sc.mine)danger=true}}else danger=routeThreat(u.tag,route)>0;
@@ -415,6 +416,23 @@ function navSup(u,E){if(!S.exp||u.tag!=='JAP'||!P[E].s.length)return false;const
 function provCap(p){return Math.floor((WIDTH[PT[p]]||8)*2.5)+Math.floor(PV[p]/2)}
 function sideCount(tag,p){let n=0;for(const u of S.at[p]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))n++;return n}
 function stackF(u){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nopen'))return 1;/* CAPT:測試用開關 */if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.7,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
+// 遠洋運力:離本國首都 5000 公里以上、陸路不相連、又不是本國(含開局附屬國)原有領土的師要靠遠洋船隊供應。
+// 上限 = 造船廠 ×(0.3+0.05×對大國作戰的月數,最高 1.8)×(1+國策加成);宗主國與附屬國共用。超過不禁止,但海外部隊的組織度恢復與補充變慢(最低 ×0.5)。所有國家相同;CAPT=nooc 關閉
+const OC_KM=5000,OC_BASE=.3,OC_STEP=.05,OC_MAX=1.8,OC_MIN=.5;
+function ocOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nooc')}
+function ocRoot(tag){const N=N_(tag),O=N&&N.over&&N_(N.over);return O&&O.alive?O.tag:tag}
+let _OCH={d:-1};
+function oversea(tag,p){const N=N_(tag);if(!N||N.capital==null||p==null||p>=NL)return false;const h=t=>OVERLORD[t]||t;if(h(P[p].tag)===h(tag)||km(p,N.capital)<=OC_KM)return false;const c0=MAP.caps[tag];if(c0!=null&&km(p,c0)<=OC_KM)return false;/* 遷都海外時,原首都附近仍算本國戰場 */
+  if(_OCH.d!==S.day||_OCH.S!==S)_OCH={d:S.day,S};const H=_OCH[tag]||(_OCH[tag]=bfsHops(tag,[N.capital],y=>friendly(tag,y)));return H[p]<0}
+function ocMonths(N){return Math.max(N.ocD||0,warDaysWithMajor(N))/30}
+function ocCap(tag){const r=ocRoot(tag),R=N_(r);let d=0;for(const X of Object.values(S.nations))if(X.alive&&(X.tag===r||X.over===r))d+=X.cDock||0;
+  return Math.floor(d*Math.min(OC_MAX,OC_BASE+OC_STEP*ocMonths(R))*(1+(mods(R).ocCap||0)))}
+/* 已在海外的師,加上正在運過去的師 */
+function ocCount(tag){const r=ocRoot(tag),G={};let n=0;for(const u of S.units){const g=G[u.tag]??(G[u.tag]=ocRoot(u.tag)===r);if(g&&oversea(u.tag,u.sea?u.sea.dst:u.p))n++}return n}
+function ocRoom(tag){return ocOn()?ocCap(tag)-ocCount(tag):1e9}
+let _OCF={d:-1};
+function ocF(u){if(!ocOn()||u.sea||!oversea(u.tag,u.p))return 1;if(_OCF.d!==S.day||_OCF.S!==S)_OCF={d:S.day,S};const r=ocRoot(u.tag);
+  return _OCF[r]??(_OCF[r]=(()=>{const n=ocCount(r),c=ocCap(r);return n>c?Math.max(OC_MIN,c/n):1})())}
 // 坦克集團軍:同一場進攻有 3 個以上(同國)裝甲師時,這些裝甲師的攻擊 +armMass(只在戰鬥結算時算)
 function armMass(pa){if(!S.exp)return;const by={};for(const x of pa)if(x[0].type==='arm')(by[x[0].tag]=by[x[0].tag]||[]).push(x);
   for(const t in by){const v=mods(N_(t)).armMass||0;if(v&&by[t].length>=3)for(const x of by[t])x[1]*=1+v}}
@@ -483,13 +501,13 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     // 冬季非戰鬥損耗:在本土以外作戰(敵國領土或前線)的部隊,不熟悉嚴寒、缺冬裝、補給線長;缺補給加倍
     if(!u.sea&&P[u.p]&&P[u.p].tag!==u.tag&&weather(u.p)==='winter'&&(atWar(u.tag,P[u.p].tag)||hostileAdj(u.tag,u.p)))u.str=Math.max(.1,u.str-WINTER_ATT*(inSupply(u)?1:2)*Math.max(0,1-(mods(N_(u.tag)).winter||0)));/* 「嚴冬懲罰減輕」也減少冬季損耗 */
     // 補充
-    if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u),rm=mods(N);const need=Math.min(.03*(1+(rm.reinf||0)),1-u.str),mpc=tp.mp*need*(1-(rm.reinfMp||0));/* 人海戰術、標準化零件、盤尼西林 */
+    if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u),rm=mods(N);const need=Math.min(.03*(1+(rm.reinf||0))*ocF(u),1-u.str),mpc=tp.mp*need*(1-(rm.reinfMp||0));/* 人海戰術、標準化零件、盤尼西林 */
       if(N.mp>=mpc&&canPay(N,tp,need)){N.mp-=mpc;const gs=pay(N,tp,need,'re');for(const k in gs)genMix(u,k,u.str*tp.eq[k],need*tp.eq[k],gs[k]);u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+mpc/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
   if(S.day%5===0)resTick();
   if(S.exp){genSwapTick();if(S.day%10===0)for(const N of NS)genSync(N)}/* 裝備代數:換裝;庫存各代合計對齊 */
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));
-  if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];spiritDay(N);p2Day(N);if(!N.war.length)N._lw0=N.stat.lostDiv;if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
+  if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];if(warDaysWithMajor(N)>0)N.ocD=ocMonths(N)*30+1;spiritDay(N);p2Day(N);if(!N.war.length)N._lw0=N.stat.lostDiv;if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
   for(let i=0;i<NS.length;i++){const N=NS[i];focusDay(N);if(N.ai&&(S.day+i)%5===0)aiFocus(N)}
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
@@ -725,7 +743,7 @@ function etaTo(us,b){let t=0;for(const u of us){if(u.p===b)continue;const n=u.pa
 // 只在某些地方有效的組織恢復:陸軍總司令部(雲南、廣西)、沙漠戰經驗(沙漠)、英法聯合參謀部(旁邊有英軍)
 function orgArea(u,m){let v=0;if(m.orgSW&&(P[u.p].tag==='YUN'||P[u.p].tag==='GXC'))v+=m.orgSW;if(m.orgDesert&&PT[u.p]==='desert')v+=m.orgDesert;
   if(m.orgAllyEng&&u.tag!=='ENG'){const near=[u.p,...NB[u.p]];if(near.some(p=>(S.at[p]||[]).some(x=>x.tag==='ENG'&&!x.sea)))v+=m.orgAllyEng}return v}
-function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org+(S.exp?orgArea(u,m):0))*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
+function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org+(S.exp?orgArea(u,m):0))*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*ocF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
 // 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
 // 進攻某省最大的不利因素(戰報、僵局提醒用):地形、要塞、塹壕、制空權、天氣、嚴冬,取對攻方影響最大的一項
 function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag));

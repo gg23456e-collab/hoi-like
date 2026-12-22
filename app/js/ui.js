@@ -457,6 +457,7 @@ function todoItems(N){const L=[];
   {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',`閒置造船廠 ${idleD} 座`])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr&&subjBound(N))L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達門檻,但我國是${nm(N.over)}的附屬國,宗主國還在作戰時不會單獨投降`]);else if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${Math.round(si.total)}/${Math.round(si.thr)},接近投降`])}
   if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
+  if(ocOn()){const n=ocCount(N.tag),c=ocCap(N.tag);if(n>c)L.push(['army',`遠洋運力超過上限(${n} / ${c} 師):遠洋部隊的組織度恢復與補充變慢`])}
   {const id=idleRear(N);UI.idleList=id.map(x=>x[0]);if(id.length){const n=id.reduce((a,x)=>a+x[1],0);L.push(['idle',`${n} 個師閒置在後方(沒有指派前線,或前線在海外、還沒渡海):${id.slice(0,2).map(x=>pname(x[0])+' '+x[1]+' 師').join('、')}${id.length>2?' 等':''}(點擊查看)`])}}
   {const sp=N.spy;if(sp&&sp.ag>0&&spyFree(N)>0)L.push(['dip',`${spyFree(N)} 名特工閒置(外交分頁選一個國家派任務)`])}
   {/* 只在交戰中、而且前線對象還在交戰時提醒(和平時期或對象已不在交戰,「全部前線」本來就沒有地方去) */const nf=N.war.length?(N.armies||[]).filter(A=>A.front&&!A.front.border&&(!A.front.tgt||atWar(N.tag,A.front.tgt))&&A._hadF===false&&!A.hold&&armyUnits(N,A).some(u=>!u.sea)):[];if(nf.length)L.push(['army',`${nf.map(A=>A.n).slice(0,2).join('、')}${nf.length>2?' 等':''}的前線已消失,部隊在原地待命(點擊前往陸軍分頁重新指派)`])}
@@ -693,12 +694,17 @@ function mobHtml(N,next){if(!S.exp||typeof mobInfo!=='function')return '';const 
     h+=`<div style="margin-top:4px;color:#c8b88a">再練步兵師的代價(動員率 → 軍工產出、建造速度):`+[1,5,10].map(k=>{const n=mobInfo(N,t.mp*k);return `${k} 個:${P(m.r)} → ${P(n.r)},產出 ${o(m)} → ${o(n)}`}).join(';')+`。</div>`;
     h+=`<div>${room>0?`到門檻前還能再練約 ${room} 個步兵師,不影響工業。`:'已經在門檻以上:再練每一個師都會降低產出。'}${eqN<1e9?`目前庫存的裝備夠再練約 ${eqN} 個步兵師。`:''}</div>`}
   return h+'</div></div>'}
+// 遠洋運力:陸軍分頁的說明
+function ocHtml(N){if(!ocOn())return '';const r=ocRoot(N.tag),R=N_(r),c=ocCap(N.tag),n=ocCount(N.tag),grp=Object.values(S.nations).filter(X=>X.alive&&X.over===r).length;if(!c&&!n)return '';
+  let d=0;for(const X of Object.values(S.nations))if(X.alive&&(X.tag===r||X.over===r))d+=X.cDock||0;const f=Math.min(OC_MAX,OC_BASE+OC_STEP*ocMonths(R)),b=mods(R).ocCap||0,over=n>c;
+  return `<div class="row"><div class="grow"><b>遠洋運力 <span style="${over?'color:#e07a6a':''}">${n} / ${c} 師</span></b><div class="small mut">離首都 ${OC_KM} 公里以上、陸路不相連的外國領土上的師(含正在運過去的)要靠遠洋船隊供應;本國與附屬國的原有領土不算。上限 = 造船廠 ${d} 座${grp?'(宗主國與附屬國合計,兵力也合計)':''} × ${f.toFixed(2)}${b?` × ${(1+b).toFixed(2)}(國策)`:''}。倍率隨對大國作戰的時間每月 +${OC_STEP},最高 ${OC_MAX}。要提高上限:多蓋造船廠${N.tag==='USA'&&!b?',或完成國策「自由輪」(+25%)':''}。${over?`<br><span style="color:#e8c07a">已經超過:遠洋部隊的組織度恢復與兵力補充 ×${Math.max(OC_MIN,c/n).toFixed(2)}(攻防戰力不變)。</span>`:'超過仍可派兵,但遠洋部隊的組織度恢復與兵力補充會變慢(最低 ×0.5)。'}</div></div></div>`}
 function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.player);
   const inf=us.filter(u=>u.type==='inf').length,arm=us.length-inf;
   let h=`<h2>陸軍</h2><div class="grid2"><div class="stat"><small>步兵師</small><b>${inf}</b></div><div class="stat"><small>裝甲師</small><b>${arm}</b></div><div class="stat"><small>訓練中</small><b>${N.train.length}</b></div><div class="stat"><small>缺乏補給</small><b>${us.filter(u=>!inSupply(u)).length}</b></div></div>`+mobHtml(N,true);
   h+=`<div class="row"><label class="grow" style="cursor:pointer"><input type="checkbox" data-act="autodeft"${N.autoDef?' checked':''}> <b>持續自動防禦</b><div class="small mut">每 15 天依威脅重新分配集團軍到各條前線(已設定進攻目標或駐守的不變)。</div></label><button class="sm" data-act="autodef">立刻分配</button></div>`;
   h+=`<div class="row"><label class="grow" style="cursor:pointer${N.autoDef?'':';opacity:.55'}"><input type="checkbox" data-act="autoret"${N.autoRetake!==false?' checked':''}${N.autoDef?'':' disabled'}> 自動收復本土${N.autoDef?'':'(要先開啟上面的「持續自動防禦」才會運作)'}<div class="small mut">本土省份被敵軍佔領時,先估算勝算:兵力夠才從預備隊、未編組的師與沒有指派前線的集團軍調兵,在失地旁集結,到齊再一起進攻;一次收復一處。緊鄰失地的前線部隊勝算夠時也會就近收復。不動駐守、手動下令的師,也不動已設定進攻目標或固守的集團軍。</div></label></div>`;
   if(S.exp)h+=`<div class="row"><label class="grow" style="cursor:pointer${N.autoDef?'':';opacity:.55'}"><input type="checkbox" data-act="autoocc"${N.autoOcc!==false?' checked':''}${N.autoDef?'':' disabled'}> 自動派守備到佔領區${N.autoDef?'':'(要先開啟上面的「持續自動防禦」才會運作)'}<div class="small mut">後方佔領區的抵抗超過 50% 時,從預備隊、未編組的師與沒有指派前線的集團軍派步兵師去駐守(優先派兵力低、距離近的),每省派到兵力合計 0.7 以上;守軍最多全軍 35%。抵抗超過 60% 又沒有守軍的省份會被游擊隊切斷補給。派出的師會標成「駐守」,抵抗降下來後自動解除。</div></label></div>`;
+  h+=ocHtml(N);
   // 「沒有師團在訓練」的提示放在範本下方(訓練佇列的位置),按下訓練時上面的範本按鈕不會移動
   h+=paneTemplates(N);
   if(!N.train.length)h+=`<p class="small" style="color:#e8c07a;border:1px solid #6a5a34;border-radius:6px;padding:6px 8px">目前沒有師團在訓練。在上方的師團範本旁按「訓練」就能增加部隊(需要人力與裝備)。</p>`;
