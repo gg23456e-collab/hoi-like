@@ -32,7 +32,7 @@ const SPIRITS={
     end:N=>N.war.length>0&&N.vpLost>0,endTxt:'本土遭到入侵'},
   chi_heavy:{n:'落後的重工業',d:'缺乏鋼鐵與機械工業,重裝備仰賴進口。',m:{milOut:-.15,heavyCost:.3,res_ind:-.15,qual:-.15}},
   raj_vol:{n:'志願募兵',d:'殖民政府由英國直接統治,沒有徵兵制,印度軍全靠志願入伍,能動員的人遠少於人口。',m:{},txt:'動員門檻 ×0.3;本土有省份被敵軍佔領時改為 ×0.5'},
-  chi_raw:{n:'訓練與火力不足',d:'大部分部隊是倉促徵集的步兵,缺乏火砲、軍官與訓練,單一個師的戰力遠不如列強的師:所有陸軍攻擊 −15%、防禦 −15%(中國各勢力都有)。',m:{allAtk:-.15,allDef:-.15}},
+  chi_raw:{n:'訓練與火力不足',d:'大部分部隊是倉促徵集的步兵,缺乏火砲、軍官與訓練,單一個師的戰力遠不如列強的師(中國各勢力都有,只有中華民國能靠整軍改善)。',m:{allAtk:-.15,allDef:-.15}},
   chi_faction:{n:'派系林立的軍隊',d:'中央軍與各地方軍系各自為政,協同作戰困難。',m:{orgMax:-.15,org:-.15,flank:-.5}},
   usa_iso:{n:'孤立主義',d:'民意強烈反對捲入歐亞的戰爭。',m:{ws:-.1,noDeclare:1},
     end:N=>N.war.some(e=>N_(e)&&N_(e).major),endTxt:'遭到大國攻擊或與大國交戰'},
@@ -65,9 +65,17 @@ function addSpirit(N,id,days,lv){if(!SPIRITS[id])return;N.spirits=N.spirits||[];
 function removeSpirit(N,id,why){if(!hasSpirit(N,id))return;N.spirits=N.spirits.filter(s=>s.id!==id);N._m=null;
   if(N.tag===S.player)log(`國家精神「${SPIRITS[id].n}」已移除${why?'('+why+')':''}。`,'good')}
 function setSpiritLv(N,id,lv){const s=N.spirits&&N.spirits.find(x=>x.id===id);if(!s)return;s.lv=Math.max(0,lv);N._m=null;if(s.lv<=0)removeSpirit(N,id)}
+// 中華民國整軍:中央訓練團、租借法案、兵工廠標準化,順序不限,完成幾項就減輕「訓練與火力不足」幾級;三項都完成後,「大反攻」消除最後的攻擊減成
+// 只有中華民國(CHI)能整軍,中共與地方勢力維持 −15%;玩家與電腦相同。CAPT='oldref' 恢復固定 −15%
+const REF_FOC=[['cl_train','中央訓練團'],['chi_lend','租借法案'],['cl_std','兵工廠標準化']],REF_LV=[[-.3,-.15],[-.22,-.1],[-.14,-.05],[-.05,0]];
+function refOn(N){return !!(N&&N.tag==='CHI'&&S.exp&&window.CAPT!=='oldref')}
+function refInfo(N){const d=(N.focus&&N.focus.done)||[],n=REF_FOC.filter(x=>d.includes(x[0])).length,c=n===3&&d.includes('cl_counter');const v=c?[0,0]:REF_LV[n];return{n,c,atk:v[0],def:v[1],left:REF_FOC.filter(x=>!d.includes(x[0])).map(x=>x[1])}}
+const refNum=v=>`攻擊 ${v[0]?'−'+Math.round(-v[0]*100)+'%':'不減'}、防禦 ${v[1]?'−'+Math.round(-v[1]*100)+'%':'不減'}`;
+function refTxt(N){const r=refInfo(N);if(r.c)return'整軍完成,已經發動大反攻:攻擊、防禦都不再減少';
+  return`整軍進度 ${r.n}/3。`+(r.n<3?`再完成 1 項:${refNum(REF_LV[r.n+1])}(還沒完成:${r.left.join('、')}${r.left.includes('租借法案')?';租借法案要等美國與日本交戰':''})`:'完成「大反攻」後,攻擊、防禦都不再減少')}
 // 併入 mods():加總各精神的修正
 // 精神實際生效的數值(含大清洗消退、閃擊攻勢新舊規則);spiritMods 與修正值明細共用
-function spiritEff(N,s){const D=SPIRITS[s.id];let lv=spiritLvEff(s),dm=D.m;if(s.id==='blitz_off'&&window.CAPT==='oldblitz')dm={allAtk:.2,armAtk:.4};if(s.id==='purge'&&window.CAPT!=='oldpurge')lv*=purgeFade(N);return{dm,lv}}
+function spiritEff(N,s){const D=SPIRITS[s.id];let lv=spiritLvEff(s),dm=D.m;if(s.id==='blitz_off'&&window.CAPT==='oldblitz')dm={allAtk:.2,armAtk:.4};if(s.id==='purge'&&window.CAPT!=='oldpurge')lv*=purgeFade(N);if(s.id==='chi_raw'&&refOn(N)){const r=refInfo(N);dm={allAtk:r.atk,allDef:r.def}}return{dm,lv}}
 function spiritMods(N,m){if(!N.spirits)return;for(const s of N.spirits){if(!SPIRITS[s.id])continue;const{dm,lv}=spiritEff(N,s);for(const[k,v]of Object.entries(dm))m[k]=(m[k]||0)+v*lv}}
 // 大清洗消退:和大國開戰後一年內線性消退(滿一年時精神本身也結束)
 function purgeFade(N){return Math.max(0,1-(typeof warDaysWithMajor==='function'?warDaysWithMajor(N):0)/365)}

@@ -170,7 +170,7 @@ FOCUS2.CHI=()=>[
   {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,效果可以疊加。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
   {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'向國際聯盟控訴日本的侵略。國際聯盟沒有軍隊,能做的只有譴責;但譴責的國家越多,日本買資源越難。',fx:[['pp',50],['fn','事件:英國、法國、美國各自決定「譴責日本」或「保持沉默」',chiLeague]]},
   {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all({f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天',v:N=>{const d=cWarDays(N.tag,'JAP');return d<0?'沒有與日本交戰':`${d} 天`}},{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
-  {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助(取代「美國援助」)。',fx:[['unspirit','chi_us_aid'],['spirit','chi_lendlease']]},
+  {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助(取代「美國援助」)。',fx:[['unspirit','chi_us_aid'],['spirit','chi_lendlease'],['fn','整軍 +1 項:減輕「訓練與火力不足」(中央訓練團、租借法案、兵工廠標準化,順序不限)',N=>{N._m=null}]]},
 ];
 
 // ---------- 決議 ----------
@@ -261,14 +261,14 @@ const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作�
   entry:{id:'cl_war',n:'持久抗戰',branch:'pol',tier:'s',avail:CND.any(L_WAR('JAP',1095),CND.focus('chi_cq','戰時首都重慶'),L_YEAR(1942)),d:'「以空間換取時間。」之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'cl_grain',n:'田賦徵實',branch:'ind',tier:'m',d:'田賦改收實物糧食。',fx:[['spirit','cl_grain']]},
-    {id:'cl_train',n:'中央訓練團',branch:'mil',tier:'m',d:'在重慶輪訓軍官與幹部。',fx:[['spirit','cl_train']]},
+    {id:'cl_train',n:'中央訓練團',branch:'mil',tier:'m',d:'在重慶輪訓軍官與幹部。',fx:[['spirit','cl_train'],['fn','整軍 +1 項:減輕「訓練與火力不足」(中央訓練團、租借法案、兵工廠標準化,順序不限)',N=>{N._m=null}]]},
+    {id:'cl_std',n:'兵工廠標準化',branch:'ind',tier:'m',avail:CND.focus('chi_arsenal','兵工署擴建'),d:'統一槍砲的規格。',fx:[['spirit','cl_std'],['fn','整軍 +1 項:減輕「訓練與火力不足」(中央訓練團、租借法案、兵工廠標準化,順序不限)',N=>{N._m=null}]]},
     {id:'cl_theater',n:'中國戰區',branch:'dip',tier:'m',avail:CL_USA,d:'盟軍成立中國戰區,蔣中正任最高統帥,美國派史迪威任參謀長。',fx:[['event','chi_stil','180 天後觸發「史迪威事件」:讓史迪威指揮(有將領的集團軍進攻 +10%,穩定度 −5%),或撤換史迪威(穩定度 +5%)']]},
   ],
   routes:[
     {n:'持久戰',cond:CND.any(CND.stalemate(),CND.all(L_WAR('JAP',1095),CND.controls('重慶'))),items:[
       {id:'cl_guerrilla',n:'敵後游擊區',branch:'mil',line:'army',tier:'l',avail:CND.focus('chi_guerrilla','游擊戰'),d:'擴大敵後的游擊根據地。',fx:[['fn','被佔領的中國領土抵抗 +25%',N=>FX.resist(N.tag,.25)]]},
       {id:'cl_draft',n:'新兵役法',branch:'pol',tier:'m',d:'修訂兵役法,擴大徵兵。',fx:[['spirit','cl_draft']]},
-      {id:'cl_std',n:'兵工廠標準化',branch:'ind',tier:'m',avail:CND.focus('chi_arsenal','兵工署擴建'),d:'統一槍砲的規格。',fx:[['spirit','cl_std']]},
       {id:'cl_swfort',n:'西南要塞',branch:'mil',line:'fort',tier:'m',d:'在西南的大城市周圍構築工事。',fx:[['lfort',['重慶','昆明','貴陽'],2]]},
       {id:'cl_sichuan',n:'天府之國',branch:'pol',tier:'m',avail:CND.controls('成都'),d:'四川的糧食與人力支撐抗戰。',fx:[['spirit','cl_sichuan']]},
       {id:'cl_ledo',n:'中印公路',branch:'ind',tier:'l',avail:CND.all(L_YEAR(1943),{f:N=>chiPartner(N,'USA')||chiPartner(N,'ENG'),t:'和美國或英國同陣營,或一起對日作戰'},CND.controls('密支那')),d:'從印度雷多經緬北修路到雲南。',fx:[['spirit','cl_ledo']]},
@@ -293,7 +293,7 @@ const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作�
       {id:'cl_ghq',n:'陸軍總司令部',branch:'mil',line:'army',tier:'m',d:'在昆明成立陸軍總司令部。',fx:[['spirit','cl_ghq']]},
       {id:'cl_retake',n:'收復失地',branch:'mil',line:'army',tier:'m',avail:CND.focus('chi_guerrilla','游擊戰'),d:'游擊隊配合正規軍收復失地。',fx:[['spirit','cl_retake']]},
       {id:'cl_repair',n:'交通部搶修隊',branch:'ind',tier:'m',d:'搶修收復地區的公路與鐵路。',fx:[['spirit','cl_repair']]},
-      {id:'cl_counter',n:'大反攻',branch:'mil',line:'army',tier:'l',d:'全面反攻。',fx:[['spirit','cl_counter',180]]},
+      {id:'cl_counter',n:'大反攻',branch:'mil',line:'army',tier:'l',d:'全面反攻。',fx:[['spirit','cl_counter',180],['fn','三項整軍都完成後:攻擊、防禦不再受「訓練與火力不足」影響',N=>{N._m=null}]]},
     ]},
   ]}))}
 DECISIONS.cl_mil={n:'國民兵團',d:'組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,
