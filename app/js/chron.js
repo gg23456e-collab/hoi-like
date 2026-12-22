@@ -56,7 +56,7 @@ function chronX(){const W=S.chronW=S.chronW||{c:{},a:{}};return W.x=W.x||{own:{}
 function chronFlips(){const me=S.player,X=chronX();for(let i=0;i<NL;i++){if(PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,o=X.own[i];if(o==null){X.own[i]=c;continue}
   if(o!==c){X.own[i]=c;if(o===me||c===me||allied(me,o)||allied(me,c))X.flip[i]=(X.flip[i]||0)+1}}}
 function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.length)return '';
-  const w=C.find(l=>l.k==='war');if(w){const m=Math.max(0,Math.round((S.day-w.d)/30.44));L.push(`從${dstr(w.d)}的第一場戰爭算起,打了 ${m>=12?Math.floor(m/12)+' 年'+(m%12?` ${m%12} 個月`:''):m+' 個月'}。`)}
+  /* 開局就在打的戰爭(例如義大利與衣索比亞)沒有宣戰紀錄,從 warStart 找;取最早的 */const ws=Object.entries(S.warStart||{}).filter(([k])=>k.split('-').includes(me)).map(([,d])=>d);const w1=C.find(l=>l.k==='war');const w=w1||ws.length?{d:Math.min(w1?w1.d:1e9,...ws)}:null;if(w){const m=Math.max(0,Math.round((S.day-w.d)/30.44));L.push(`從${dstr(w.d)}的第一場戰爭算起,過了 ${m>=12?Math.floor(m/12)+' 年'+(m%12?` ${m%12} 個月`:''):m+' 個月'}。`)}
   const fl=Object.entries(X.flip).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,2);if(fl.length)L.push(`${fl.map(([p,n])=>`${pname(+p)}易手 ${n} 次`).join(',')}。`);
   if(X.lost||X.kill)L.push(`${X.lost?`我國有 ${X.lost} 個師被殲滅,再也沒有回來`:'我國沒有整師被殲滅'}${X.kill?`;我軍殲滅敵軍 ${X.kill} 個師`:''}。`);
   if(X.gens)L.push(`${X.gens} 位將領離開後沒有再回來。`);

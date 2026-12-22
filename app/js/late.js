@@ -107,11 +107,13 @@ function lateCtrlSpirit(N,id,cities,why){let n=0;for(const c of cities){const p=
 // o:{to:[問的國家], title, why(給對方看的條件), inReg:i=>撤出的省份, keep:[戰爭繼續的國家], after:N=>{}}
 // 電腦控制的對方看自己划不划算:自己本土危急(撐不下去),或提議國停戰後會倒戈(o.defect,義大利)才接受;否則要求無條件投降
 // 被拒絕:提議國獲得「沒有退路」(戰爭支持 +5%,一年)
+/* o.restore:對方佔領的本國領土(省份條件 restore(i))一起歸還,不照一般和約「佔領區歸佔領者」 */
 function lateArmistice(N,o){const keep=o.keep||[];let any=false;const back=[];/* 歸還領土的國家也一起停戰 */
   const withdraw=T=>{const by={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||!o.inReg(i))continue;const k=P[i].tag;if(k===N.tag)continue;(by[k]=by[k]||[]).push(i)}
     for(const[k,ps]of Object.entries(by)){if(alive(k)){for(const i of ps)S.prov[i].c=k}else reviveNation(k,ps,null,'dem',T.fac||null);back.push(k)}};
   const ask1=t=>{const T=N_(t);if(!T||!T.alive||!atWar(N.tag,t))return;
     const acc=()=>{if(!any){withdraw(T);any=true}
+      if(o.restore)for(let i=0;i<NL;i++){const c=S.prov[i].c;if(o.restore(i)&&c!==N.tag&&atWar(N.tag,c)&&!keep.includes(c)&&(c===t||back.includes(c)||T.fac&&N_(c)&&N_(c).fac===T.fac||N_(c)&&N_(c).over===t)){S.prov[i].c=N.tag;S.prov[i].o=N.tag}}
       for(const X of [...N.war])if(!keep.includes(X)&&(X===t||back.includes(X)||(T.fac&&N_(X)&&N_(X).fac===T.fac)))makePeace(N.tag,X);
       refreshAll();log(`${nm(t)}接受了${nm(N.tag)}的停戰提議。`,'big');if(o.after)o.after(N,t)};
     const no=()=>{log(`${nm(t)}拒絕了${nm(N.tag)}的停戰提議,要求無條件投降。${nm(N.tag)}獲得精神「沒有退路」。`,'big');addSpirit(N,'l_noret',365)};
