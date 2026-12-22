@@ -103,6 +103,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
     if(N.homeZone==null){const c=pl.find(p=>P[p].s.length);if(c!=null)N.homeZone=P[c].s[0]}
   }
   for(const N of Object.values(S.nations))if(N.over&&!S.nations[N.over])N.over=null;
+  if(S.exp&&S.nations.ITA&&S.nations.ETH)ethDeploy();
   if(S.nations.ITA&&S.nations.ETH){S.nations.ITA.war.push('ETH');S.nations.ETH.war.push('ITA');S.warStart['ETH-ITA']=0;(S.warBy=S.warBy||{})['ETH-ITA']='ITA'}
   initGenerals();if(S.exp)initPeople2();for(const N of Object.values(S.nations)){N.pp=50;N.adv=[];N.tpl=defaultTpls();N.trade=[];N.focus={cur:null,prog:0,done:[]};initMorale(N);organize(N)}
   if(S.exp)initSpirits();
@@ -113,6 +114,13 @@ function makeNation(tag){if(S.nations[tag]){S.nations[tag].alive=true;return S.n
   const N={tag,alive:true,ideo:d[2],leader:d[3],major:!!d[15],mp:d[7],mpm:(typeof window!=='undefined'&&window.CAPT==='oldmpm'&&MPM_OLD[tag])||d[8],slots:d[14],stock:{inf:100,art:10,tank:0,ftr:0,bmb:0,cas:0,nav:0,trp:0,mot:0,mtank:0,htank:0},airAuto:true,wing:{},
     lines:[],ships:[],cons:[],train:[],res:[],done:[...startTechSet()._all],war:[],guar:[],just:null,justDone:null,ai:true,lend:0,raid:0,bombDmg:0,stat:{lostDiv:0,killDiv:0},fac:null,over:null,capital:0,cMil:0};
   S.nations[tag]=N;return N}
+/* 1936 年 1 月的衣索比亞戰場(0.44):雙方開局兵力照史實固定。衣軍主力在北方擋住從厄利垂亞南下的義軍,南方只有少數部隊;義軍主力在阿斯馬拉,摩加迪休是次要方向。
+   原本義軍在東非的師數是隨機的(1~6),衣軍首都只有 1 個師,義軍從阿斯馬拉一步就到首都,1/10 就結束 */
+const ETH_DEP={ETH:[['馬卡萊',4],['德塞',4],['阿迪斯阿貝巴',3],['哈勒爾',1],['季馬',1]],ITA:[['摩加迪休',1],['阿斯馬拉',4]]};
+function ethDeploy(){const pid=n=>P.findIndex((x,i)=>i<NL&&pname(i)===n);
+  for(const t of['ETH','ITA']){const D=ETH_DEP[t].map(([n,k])=>[pid(n),k]).filter(d=>d[0]>=0);const us=S.units.filter(u=>u.tag===t&&u.type==='inf'&&(t==='ETH'||P[u.p].lat<16&&P[u.p].lon>32));let k=0;
+    for(const[p,n]of D)for(let j=0;j<n;j++){if(us[k])us[k].p=p;else addUnit(t,'inf',p);k++}
+    for(;k<us.length;k++)us[k].p=t==='ITA'?S.nations.ITA.capital:S.nations.ETH.capital}}
 function addUnit(tag,type,p,str=1,org=1,tp){const u={id:S.nid++,tag,type,tp:tp||type,p,str,org,path:[],prog:0,att:null,entr:0,sea:null};S.units.push(u);return u}
 function addFleet(tag,z,ships,mis){const f={id:S.nid++,tag,z,ships:{...ships},dmg:{dd:0,cl:0,bb:0,cv:0,ss:0},path:[],prog:0,mis:mis||'patrol'};S.fleets.push(f);return f}
 
@@ -1374,7 +1382,7 @@ function surrenderInfo(N){const vpA=N.vpLost/Math.max(1,N.vpOwn);/* 全國比例
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
 function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length||subjBound(N))continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
-function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice();/* 結算用:投降當下的盟友與敵國(投降後陣營會改變) */if(t===S.player)S.capAl={d:S.day,al:Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&X.major&&allied(t,X.tag)).map(X=>X.tag),en:wars0.slice()};const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
+function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大利投降 = 「衣索比亞戰爭結束」事件(整個併入義屬東非);原本會走和平會議,留下一個還有軍隊的殘國 */if(S.exp&&t==='ETH'&&alive('ITA')&&atWar('ITA','ETH')&&!S.fired.eth&&typeof EVX!=='undefined'&&EVX.eth){S.fired.eth=true;S.firedD.eth=S.day;EVX.eth.run();return}const wars0=N.war.slice();/* 結算用:投降當下的盟友與敵國(投降後陣營會改變) */if(t===S.player)S.capAl={d:S.day,al:Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&X.major&&allied(t,X.tag)).map(X=>X.tag),en:wars0.slice()};const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
   if(!main){return}

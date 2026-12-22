@@ -140,8 +140,8 @@ Object.assign(DECISIONS,{
 
 // ---------- 事件 ----------
 Object.assign(EVX,{
-  /* 阿迪斯阿貝巴失守就結束(玩家也一樣):史實 1936/5 首都失守,海爾·塞拉西流亡英國,政府瓦解,抵抗轉為山區游擊。兩國都是電腦時,開戰 4 個月也會結束(照史實時間) */
-  eth:{early:[1936,3,1],pre:()=>{const p=provByCity('阿迪斯阿貝巴');return p>=0&&S.prov[p].c==='ITA'}/* 首都在 3/1 前就失守時立刻結束(原本要等到 3/1) */,trig:mo=>{const p=provByCity('阿迪斯阿貝巴');return (p>=0&&S.prov[p].c==='ITA')||(mo>=4&&N_('ETH').ai&&N_('ITA').ai)},lapse:()=>!alive('ETH')||!alive('ITA'),run(){
+  /* 阿迪斯阿貝巴失守就結束(玩家也一樣):史實 1936/5 首都失守,海爾·塞拉西流亡英國,政府瓦解,抵抗轉為山區游擊。兩國都是電腦時,最晚 1936/5/30 結束(史實 5/5 首都失守) */
+  eth:{early:[1936,3,1],pre:()=>{const p=provByCity('阿迪斯阿貝巴');return p>=0&&S.prov[p].c==='ITA'}/* 首都在 3/1 前就失守時立刻結束(原本要等到 3/1) */,trig:mo=>{const p=provByCity('阿迪斯阿貝巴');return (p>=0&&S.prov[p].c==='ITA')||(mo>=3&&N_('ETH').ai&&N_('ITA').ai)},lapse:()=>!alive('ETH')||!alive('ITA'),run(){S.units=S.units.filter(u=>u.tag!=='ETH');/* 衣軍解散、轉為游擊,不會整批變成義大利的師 */
     annex('ITA','ETH','阿迪斯阿貝巴失守,海爾·塞拉西皇帝流亡英國,衣索比亞政府瓦解,被併入義屬東非。');
     for(const t of['ITA','ETH'])if(t===S.player)notifyT(t,'衣索比亞戰爭結束','義大利軍攻陷首都阿迪斯阿貝巴。衣索比亞的軍隊與各地首領靠皇帝的威望維繫,皇帝流亡英國後,中央政府隨即瓦解,戰爭就此結束。\n\n各地的抵抗沒有停止,轉為山區游擊:義大利獲得國家精神「衣索比亞抵抗運動」。')}},
   albania:{byFocus:true,lapse:()=>!alive('ALB')||!alive('ITA')},
