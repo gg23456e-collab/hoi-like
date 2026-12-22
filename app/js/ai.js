@@ -724,10 +724,12 @@ function enemyNear(tag,z){const w=new Map([[z,1]]);for(const y of SEA(z).n){w.se
 // 1. 「已有陸地接觸就不登陸」只看登陸點附近 3 格,不再因為敵國在世界另一端和盟軍接壤就整國不登陸
 // 2. 所有交戰國的候選登陸點一起比較:主要國家、離敵國首都近、城市價值高的優先,守軍少只是其中一項(原本照宣戰順序,先找到的就去)
 // 3. 部隊離目標太遠(6 個海域內不到 3 個師)時,先把閒置的師運到離目標最近的友方港口集結,之後從那裡出發
-function landNear(tag,t,R){const seen=new Set([t]);let q=[t];for(let d=1;d<=R&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);if(friendly(tag,y))return true;nq.push(y)}q=nq}return false}
+// 只算走得過去的陸地(自己、盟友、交戰國);中立國不能穿過(原本日軍在金邊,隔著中立的暹羅也算和新加坡有陸地接觸)。CAPT=oldln 恢復
+function landNear(tag,t,R){const neu=S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldln');const seen=new Set([t]);let q=[t];for(let d=1;d<=R&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);if(friendly(tag,y))return true;if(neu&&!atWar(tag,S.prov[y].c))continue;nq.push(y)}q=nq}return false}
 function invValue(tag,t,ds){const X=N_(S.prov[t].c);let v=(PV[t]+2)*(X&&X.major?2:1)*(X&&X.over?.5:1);if(X&&X.capital!=null&&X.capital>=0&&km(t,X.capital)<700)v*=1.5;return v/(ds+20)}
 // 登陸要面對的守軍:目標省全算,旁邊一圈算一半(幾天內能趕到);兩圈外的不算(所有國家同一規則)
 function invDef(tag,t){let s=enemyPowerAt(tag,t);for(const q of NB[t])if(q<NL)s+=.5*enemyPowerAt(tag,q);return s}
+const INV_NEAR=2500;
 function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')return aiInvadeOld(N);
   if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
   const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;
@@ -736,6 +738,9 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
   /* 島國:本土必須留守的師不算可登陸兵力(否則「附近有兵」卻一個都派不出去,也不會從前線抽兵集結) */if(S.exp&&window.CAPT!=='oldsrc'&&isIsland(N)){const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null);const h0=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let sp0=mine.filter(u=>h0[u.p]>=0).length-homeGarrison(N,mine.length);for(let i=src.length-1;i>=0;i--)if(h0[src[i].p]>=0){if(sp0>0)sp0--;else src.splice(i,1)}}
   const ocR=ocRoom(tag);/* 遠洋運力剩下幾個師:用完時只有已在海外的師能登陸 */
   let best=null,blocked=null,needSea=null,needNear=null;
+  /* 派艦隊與集結的目標,優先選離我方(含盟友)港口 INV_NEAR 公里內的,同一級再比價值(原本日本艦隊為了孟買開去阿拉伯海,馬尼拉附近沒有制海權)。所有國家相同;CAPT=oldnear 恢復 */
+  const nrOn=S.exp&&window.CAPT!=='oldnear';let fp=null;const nearP=t=>{if(!nrOn)return 0;if(!fp){fp=[];for(let i=0;i<NL;i++)if(P[i].s.length&&friendly(tag,i))fp.push(i)}return fp.some(i=>km(i,t)<=INV_NEAR)?1:0};
+  const better=(t,val,o)=>{if(!o)return true;const a=nearP(t);return a!==o.nr?a>o.nr:val>o.val};
   /* 登陸派艦隊也只到艦隊活動範圍(離本國控制港口 3 個海域)內;本土受威脅時主力不接登陸任務(所有國家相同;CAPT=oldfr 恢復) */
   const frOn=S.exp&&window.CAPT!=='oldfr';const fdz=frOn?navRange(N):null;const fOK=t=>!fdz||P[t].s.some(z=>fdz.has(z));
   // 艦隊只去離本國控制的港口 8 個海域以內的目標(運兵船到得了、艦隊有補給;盟國港口不算,同艦隊活動範圍的理由);不會跑到半個地球外的北極海(所有國家相同)
@@ -746,10 +751,10 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
     for(let t=0;t<NL;t++){if(S.prov[t].c!==x||!P[t].s.length||PV[t]<3)continue;if(landNear(tag,t,3))continue;if(!intOn()?false:!(provInterest(tag,t)||N._rs==='ok'&&provValueD(N,t)))continue;/* 利益原則:只登陸有利益的地方 */
       const ds=window.CAPT==='inv351'?enemyPowerAt(tag,t):window.CAPT==='inv2ring'?enemyPowerNear(tag,t,2):invDef(tag,t);const val=invValue(tag,t,ds);
       const z=P[t].s.find(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5});
-      if(z==null){if((!needSea||val>needSea.val)&&portNear(t)&&fOK(t))needSea={t,val};continue}
+      if(z==null){if(better(t,val,needSea)&&portNear(t)&&fOK(t))needSea={t,val,nr:nearP(t)};continue}
       // 航線從離目標最近的可用部隊算起
       const dz=seaDistTo(t,tag);const near=[];const ocT=ocOn()&&ocR<=0&&oversea(tag,t);for(const u of src){if(ocT&&!oversea(tag,u.p))continue;let d=99;for(const a of P[u.p].s){const v=dz.get(a);if(v!=null&&v<d)d=v}if(d+1<=lim)near.push([u,d])}
-      if(near.length<3){if((!needNear||val>needNear.val)&&portNear(t,dz))needNear={t,val,dz};continue}
+      if(near.length<3){if(better(t,val,needNear)&&portNear(t,dz))needNear={t,val,dz,nr:nearP(t)};continue}
       near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t,tag);if(!rt||rt.length>lim)continue;
       if(!invOff){if(convoyOld()){if(rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue}
         else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||val>blocked.val)blocked={z:bz,val};continue}}}
@@ -781,7 +786,8 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
   /* 出航前看整條航線(不只目的地):沿途最強的敵方水面艦隊也要打得過(所有國家相同;CAPT=oldnav 恢復) */
   const pathOK=z=>!navSafeOn()||navStr(f)>fleetPathEnemy(f,z)*fx;
   if(blocked&&!convoyOld()&&f.z!==blocked.z&&(!fdz||fdz.has(blocked.z))&&navStr(f)>seaEnemyAt(tag,blocked.z)*fx&&pathOK(blocked.z)){orderFleet(f,blocked.z);f._inv=S.day+90;N._invT=S.day+12;return}
-  const tg=needSea||(needNear&&fOK(needNear.t)?needNear:null);if(!tg)return;const z=fdz?(P[tg.t].s.find(z=>fdz.has(z))??P[tg.t].s[0]):P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
+  /* 部隊正在往集結港時,艦隊留在那個目標附近守住制海權,不換去下一個目標 */const hold=nrOn&&needNear&&needNear.nr&&(N._stgT||0)>S.day&&fOK(needNear.t);
+  const tg=hold?needNear:needSea||(needNear&&fOK(needNear.t)?needNear:null);if(!tg)return;const z=fdz?(P[tg.t].s.find(z=>fdz.has(z))??P[tg.t].s[0]):P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
   if(f.z!==z&&navStr(f)>en*fx&&pathOK(z)){orderFleet(f,z);f._inv=S.day+90;N._invT=S.day+12}}
 function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
   const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;

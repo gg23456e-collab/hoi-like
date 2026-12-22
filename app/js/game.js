@@ -1237,7 +1237,8 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;const wars0=N.war.slice(
   if(t==='FRA'&&(factionOf(main)===S.fac.AX||main==='GER'||main==='ITA')){makeNation('VIC');colTo='VIC';
     S.prov.forEach((q,i)=>{if(q.o==='FRA'&&q.c==='FRA'&&!colonial('FRA',i)&&P[i].lat<46.6&&P[i].lon>-1){q.o='VIC';q.c='VIC'}});
     const V=N_('VIC');const vp=S.prov.map((q,i)=>i).filter(i=>S.prov[i].o==='VIC').sort((a,b)=>PV[b]-PV[a]);if(vp.length)V.capital=vp[0]}
-  else{const f=factionOf(t);if(f){const al=f.m.filter(m=>m!==t&&alive(m)).sort((a,b)=>N_(b).cMil-N_(a).cMil);if(al.length)colTo=al[0]}}
+  else{const f=factionOf(t);if(f){const nv={};/* 殖民地交給海軍最強的盟友(要靠海軍才守得住;原本看軍工,荷屬東印度會先給法國、再變成維琪法國的)。所有國家相同;CAPT=oldcol 恢復 */if(S.exp&&window.CAPT!=='oldcol')for(const x of S.fleets)nv[x.tag]=(nv[x.tag]||0)+surfStr(x);
+      const al=f.m.filter(m=>m!==t&&alive(m)).sort((a,b)=>(nv[b]||0)-(nv[a]||0)||N_(b).cMil-N_(a).cMil);if(al.length)colTo=al[0]}}
   if(colTo)S.prov.forEach((q,i)=>{if(q.o===t&&q.c===t&&colonial(t,i)){q.o=colTo;q.c=colTo}});
   for(const u of S.units)if(u.tag===t&&colTo&&S.prov[u.p].c===colTo&&colTo!=='VIC'){u.tag=colTo;u.path=[];u.att=null}
   // 和會:戰敗國的本土與殖民地留給和會分配;其中別國的核心領土(原主還在)直接還給原主
