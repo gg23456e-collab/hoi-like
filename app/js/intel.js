@@ -27,13 +27,13 @@ function resCut(i){return !!(S.exp&&S.resist&&i<NL&&(S.resist[i]||0)>=RES_CUT&&o
 function occGuardList(tag){const R=S.resist||[];const L=[];for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||(R[i]||0)<OCC_GUARD_R||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計 0.7 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
-function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
-  let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null)continue;if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
+function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
+  let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null||u.ogk==='port')continue;/* 留守港口的師由 playerPortGuard 管 */if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
   const got=[];const used=new Set();
   for(const p of L){if(n>=cap)break;let g=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null))g+=u.str;
     while(g<RES_GAR&&n<cap){const c=pool.filter(u=>!used.has(u)&&u.og==null&&u.type==='inf'&&!u.sea&&u.att==null&&!u.path.length&&(player||!cgLock(u)||u.p===p)).sort((a,b)=>(km(a.p,p)/400+a.str*2)-(km(b.p,p)/400+b.str*2))[0];if(!c)break;used.add(c);
       const path=c.p===p?[]:findPath(tag,c.p,p,c.type,true);if(!path)continue;mark(c,p);c.path=path;mvNote(c,'og');g+=c.str;n++;got.push([c,p])}}
-  for(const u of S.units)if(u.tag===tag&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path){u.path=path;mvNote(u,'og')}}
+  for(const u of S.units)if(u.tag===tag&&u.og!=null&&u.ogk!=='port'&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path){u.path=path;mvNote(u,'og')}}
   return got}
 // 玩家提醒:自己的佔領區抵抗快到切斷門檻、或已經切斷補給(同一省 60 天提醒一次)
 function occCutNotify(tag){const N=N_(tag);if(!N||!S.exp||!S.resist)return;N._ocw=N._ocw||{};const warn=[],cut=[];

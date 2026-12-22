@@ -386,7 +386,7 @@ function orderUnits(units,dest){let ok=0,fail='';const bad=[];
   return{ok,fail,bad}}
 /* 調動來源紀錄(只記錄,不影響任何判斷):每個師留最近 3 筆「日期、來源、理由、目的地」,顯示在師的資訊裡。
    每個設定移動路線或海運的地方都要呼叫 mvNote;測試時開 window.MVCHECK,沒帶來源的調動會記在 window.__mvBad */
-const MV_SRC={pl:'玩家下令',ad:'自動防禦',fr:'集團軍前線',at:'進攻',rt:'自動收復',og:'佔領區守備',hg:'本土守備',gd:'守備',rf:'援軍',rc:'召回',dc:'疏散',af:'電腦分兵',ax:'裝甲集中',pt:'平時布防',iv:'登陸作戰',bo:'突圍',pull:'撤兵',rd:'途中打通',bt:'續攻',pa:'空降',sw:'精銳輪換',ev:'事件',dec:'決議',sea:'海運'};
+const MV_SRC={pl:'玩家下令',ad:'自動防禦',fr:'集團軍前線',at:'進攻',rt:'自動收復',og:'佔領區守備',pg:'港口留守',hg:'本土守備',gd:'守備',rf:'援軍',rc:'召回',dc:'疏散',af:'電腦分兵',ax:'裝甲集中',pt:'平時布防',iv:'登陸作戰',bo:'突圍',pull:'撤兵',rd:'途中打通',bt:'續攻',pa:'空降',sw:'精銳輪換',ev:'事件',dec:'決議',sea:'海運'};
 function mvDst(u){return u.sea?u.sea.dst:u.path.length?u.path[u.path.length-1]:null}
 function mvNote(u,s,x){if(!u)return;const t=mvDst(u);if(t==null)return;const L=u.mv||(u.mv=[]);const l=L[L.length-1];if(l&&l.s===s&&l.t===t){l.d=S.day;if(x)l.x=x;return}
   const e={d:S.day,s,t};if(x)e.x=String(x).slice(0,24);L.push(e);if(L.length>3)L.shift()}
@@ -488,7 +488,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&S.exp&&typeof decCdNotify==='function')decCdNotify(N);if(N&&N.alive&&typeof mpNotify==='function')mpNotify(N);if(N&&N.alive&&N.autoDef&&(S.day%15===0||N._adNow)&&(N._adNow=false,true)&&typeof window!=='undefined'&&window.autoDefense){const k=()=>(N.armies||[]).map(A=>A.id+':'+(A.front?A.front.tgt+(A.front.border?'b':''):'-')).join(',');const k0=k();const r=window.autoDefense(N);if(window.farIdleNotify)window.farIdleNotify(N);if(r&&r.ok&&k()!==k0)log(r.msg.replace(/^自動防禦:/,'持續自動防禦重新分配前線:'),'','mil')}if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&S.exp&&N.autoDef&&N.autoOcc!==false&&N.war.length&&S.day%5===0)playerOccGuard(N);if(N&&N.alive)homeLostTick(N);if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.spA==null&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null;back++}for(const u of S.units)if(u.tag===N.tag&&u.mDst!=null&&!u.sea&&!u.path.length&&u.att==null){u.mDst=null;if(u.man&&u.manK==null){/* 未編組時下令的師抵達後:留在原地,直到它所屬集團軍的前線或目標改變 */const A=(N.armies||[]).find(a=>a.id===u.army);if(A)u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj}}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}/* 民用工廠閒置超過 30 天:暫停並彈窗提醒一次(同一段閒置只提醒一次;和頂部提示用同一個起算日) */if(N&&N.alive){const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;if(S.day-N._icD>=30&&!N._icW){N._icW=1;const m=`有 ${Math.floor(ic)} 座民用工廠已閒置 ${S.day-N._icD} 天(建造佇列沒有項目可以分給它們)。可以到建造頁排工程,或勾選「自動排建造」。`;log(m,'warn','eco');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('idle',m,true)}}else{N._icD=null;N._icW=0}}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&S.exp&&typeof decCdNotify==='function')decCdNotify(N);if(N&&N.alive&&typeof mpNotify==='function')mpNotify(N);if(N&&N.alive&&N.autoDef&&(S.day%15===0||N._adNow)&&(N._adNow=false,true)&&typeof window!=='undefined'&&window.autoDefense){const k=()=>(N.armies||[]).map(A=>A.id+':'+(A.front?A.front.tgt+(A.front.border?'b':''):'-')).join(',');const k0=k();const r=window.autoDefense(N);if(window.farIdleNotify)window.farIdleNotify(N);if(r&&r.ok&&k()!==k0)log(r.msg.replace(/^自動防禦:/,'持續自動防禦重新分配前線:'),'','mil')}if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&S.exp&&N.autoDef&&N.autoOcc!==false&&N.war.length&&S.day%5===0)playerOccGuard(N);if(N&&N.alive&&S.exp&&N.autoDef&&S.day%5===0)playerPortGuard(N);if(N&&N.alive)homeLostTick(N);if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.spA==null&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null;back++}for(const u of S.units)if(u.tag===N.tag&&u.mDst!=null&&!u.sea&&!u.path.length&&u.att==null){u.mDst=null;if(u.man&&u.manK==null){/* 未編組時下令的師抵達後:留在原地,直到它所屬集團軍的前線或目標改變 */const A=(N.armies||[]).find(a=>a.id===u.army);if(A)u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj}}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}/* 民用工廠閒置超過 30 天:暫停並彈窗提醒一次(同一段閒置只提醒一次;和頂部提示用同一個起算日) */if(N&&N.alive){const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;if(S.day-N._icD>=30&&!N._icW){N._icW=1;const m=`有 ${Math.floor(ic)} 座民用工廠已閒置 ${S.day-N._icD} 天(建造佇列沒有項目可以分給它們)。可以到建造頁排工程,或勾選「自動排建造」。`;log(m,'warn','eco');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('idle',m,true)}}else{N._icD=null;N._icW=0}}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
@@ -576,6 +576,13 @@ function usaEuropeNews(pl){if(!S.exp||S._usEu||pl==='USA'||!alive('USA')||!atWar
   const L=Object.entries(at).sort((a,b)=>b[1]-a[1]);if(!L.length)return;S._usEu=1;const n=L.reduce((a,x)=>a+x[1],0);
   log(`美軍抵達歐洲:首批 ${n} 個美國師已經在${L.slice(0,2).map(([p])=>`${pname(+p)}(${nm(S.prov[+p].c)})`).join('、')}${L.length>2?'等地':''}。美國開始在歐洲集結兵力。`,'big')}
 // 停著的艦隊:同一海域或相鄰海域有比它強 1.5 倍以上的敵方艦隊時提醒(同一支艦隊 20 天內只提醒一次),並建議最近的安全海域
+/* 離 z 最近、比較安全的海域(沒有則 null):目前沒有優勢敵艦、不緊鄰敵方海岸,優先靠近我方或盟國海岸 */function fleetSafeZone(tag,z){const bad=x=>{const c=seaControl(tag,x);return c.en>c.mine*.8};
+      const coast=x=>{let en=false,fr=false;for(const b of SEA(x).n){if(b>=NL)continue;const c=S.prov[b].c;if(atWar(tag,c))en=true;else if(allied(tag,c))fr=true}return{en,fr}};
+      const seen=new Set([z]);let fr=[z],alt=null;for(let d=0;d<6&&fr.length;d++){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);nx.push(b);if(bad(b))continue;const c=coast(b);if(c.en)continue;if(c.fr)return b;if(alt==null)alt=b}fr=nx}return alt}
+/* 玩家的「撤回」按鈕:停在原地、自己或旁邊海域的敵方艦隊有 1.5 倍以上戰力(和上面的警告同一個判斷),而且附近有安全海域的艦隊。每片海域一筆 */
+function fleetDangerList(tag){if(!S.exp||!N_(tag)||!N_(tag).war.length)return[];const by=new Map();for(const f of S.fleets)if(f.tag===tag&&!(f.path&&f.path.length)&&navStr(f)>0){if(!by.has(f.z))by.set(f.z,[]);by.get(f.z).push(f)}
+  const out=[];for(const [z,fs] of by){let fr=0;for(const g of S.fleets)if(g.z===z&&allied(tag,g.tag))fr+=navStr(g);let w=null;for(const x of [z,...SEA(z).n]){if(x<NL)continue;let en=0;for(const g of S.fleets)if(g.z===x&&atWar(tag,g.tag))en+=navStr(g);if(en>=fr*1.5&&(!w||en>w.en))w={z:x,en}}
+    if(!w)continue;const to=fleetSafeZone(tag,z);if(to!=null)out.push({z,fs,to,ez:w.z,r:w.en/Math.max(1,fr)})}return out}
 function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.length)return;
   for(const f of S.fleets){if(f.tag!==tag||(f.path&&f.path.length))continue;if(f._dw!=null&&S.day-f._dw<20)continue;if(navStr(f)<=0)continue;
     /* 和海戰本身一樣用全部艦艇的戰力(含潛艇、航艦);我方一律算這片海域我方與盟國的合計,不是單一艦隊 */
@@ -587,9 +594,7 @@ function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.le
     const here=S.fleets.filter(g=>g.z===f.z&&g.tag===tag&&!(g.path&&g.path.length));for(const g of here)g._dw=S.day;
     const tot=fr;
     /* 建議的安全海域:目前沒有優勢敵艦,而且不緊鄰敵方控制的海岸(敵方港口旁邊的海域現在空著,不代表安全);優先選靠近我方或盟國海岸的 */
-    const safe=(()=>{const bad=x=>{const c=seaControl(tag,x);return c.en>c.mine*.8};
-      const coast=x=>{let en=false,fr=false;for(const b of SEA(x).n){if(b>=NL)continue;const c=S.prov[b].c;if(atWar(tag,c))en=true;else if(allied(tag,c))fr=true}return{en,fr}};
-      const seen=new Set([f.z]);let fr=[f.z],alt=null;for(let d=0;d<6&&fr.length;d++){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);nx.push(b);if(bad(b))continue;const c=coast(b);if(c.en)continue;if(c.fr)return b;if(alt==null)alt=b}fr=nx}return alt})();
+    const safe=fleetSafeZone(tag,f.z);
     log(`我方停在${SEA(f.z).name}的艦隊(${here.length>1?`${here.length} 支,`:''}合計戰力 ${Math.round(tot)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍),可能會被攻擊。${safe!=null?`最近比較安全的海域是${SEA(safe).name}。`:'附近沒有安全的海域。'}`,'warn','mil')}}
 // 玩家勾選「持續自動防禦」+「自動派守備到佔領區」:和電腦同一套規則(occGuardAssign)。只用預備隊、不屬於集團軍的師、沒有指派前線的集團軍;不動駐守、手動下令的師
 /* 玩家自動派守備可以調的師(預備隊、未編組的師、沒有前線或目標的集團軍、前線補給上限已滿而在後方待命的師;不動駐守、手動下令的師) */function occGuardPool(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
@@ -602,6 +607,19 @@ function playerOccGuard(N){const tag=N.tag;
   const pool=occGuardPool(N);
   const n=S.units.filter(u=>u.tag===tag&&!u.sea).length;const got=occGuardAssign(tag,pool,Math.floor(n*OCC_GUARD_MAX),true);
   if(got.length){const by={};for(const[,p]of got)by[p]=(by[p]||0)+1;log(`自動派守備到佔領區:${got.length} 個師前往${Object.keys(by).slice(0,4).map(p=>pname(+p)).join('、')}${Object.keys(by).length>4?'等地':''}駐守(抵抗超過 50%,不守的話到 60% 會被游擊隊切斷補給)。`,'','mil')}}
+/* 留守重要港口(玩家的自動防禦,預設開啟):交戰國有艦隊時,本土勝利點 4 以上的沿海城市先各留 1 個師,再補到 2 個;合計最多全軍 5%。調兵範圍和佔領區守備相同(u.og + u.ogk='port') */
+const PORT_PV=4,PORT_N=2,PORT_MAX=.05;
+function portGuardList(tag){const N=N_(tag);if(!S.exp||!N||N.autoPort===false||!S.fleets.some(f=>atWar(tag,f.tag)&&navStr(f)>0))return[];const L=[];
+  for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i);return L.sort((a,b)=>PV[b]-PV[a])}
+function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L);let n=0,all=0;
+  for(const u of S.units){if(u.tag!==tag)continue;if(!u.sea)all++;if(u.og==null||u.ogk!=='port')continue;if(need.has(u.og))n++;else{u.og=null;u.ogk=null;u.gar=false}}
+  if(!L.length)return;const cap=Math.ceil(all*PORT_MAX),pool=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null&&!u.path.length&&u.att==null&&u.str>=.3),used=new Set(),by={};
+  const have=p=>S.units.filter(u=>!u.sea&&(u.og===p&&u.tag===tag||u.p===p&&!u.path.length&&u.att==null&&(u.tag===tag||allied(tag,u.tag))&&u.str>=.3)).length;
+  for(let k=1;k<=PORT_N;k++)for(const p of L){if(n>=cap)break;if(have(p)>=k)continue;
+    for(const u of pool.filter(u=>!used.has(u)&&(u.p===p||!need.has(u.p)||have(u.p)>PORT_N)).sort((a,b)=>km(a.p,p)-km(b.p,p)).slice(0,5)){const path=u.p===p?[]:findPath(tag,u.p,p,u.type,true);if(!path||u.p!==p&&!path.length)continue;
+      used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;u.path=path;mvNote(u,'pg');n++;by[p]=(by[p]||0)+1;break}}
+  for(const u of S.units)if(u.tag===tag&&u.ogk==='port'&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path)u.path=path}
+  const ks=Object.keys(by);if(ks.length)log(`留守重要港口:${ks.slice(0,5).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>5?' 等':''}(防敵軍登陸;合計最多全軍 5%,可以在陸軍頁關閉)。`,'','mil')}
 function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
   // 可用的部隊:不含駐守、手動下令、有進攻目標、固守或玩家手動指定前線的集團軍
   const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold||A.manFront))});/* 玩家手動指定前線的集團軍(例如比利時邊境布防)也不動用 */if(!avail.length)return;
