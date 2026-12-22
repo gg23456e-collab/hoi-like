@@ -377,9 +377,9 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         const don=fr.filter(p=>!stS.has(p)&&!neck.has(p)&&!pocket.has(p)&&!hit.has(p)&&ownC(S.prov[p].c)).sort((a,b)=>km(a,e)-km(b,e));let freed=0;
         for(const p of don){if(freed>=room)break;let en=0;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,p);if(en>=myP(p)*SP_SAFE)continue;
           const cut=Math.min(desired[p]*SP_TAKE,room-freed);if(cut<=0)continue;desired[p]-=cut;freed+=cut;(N._spFrom=N._spFrom||[]).push([p,cut])}
-        if(freed>0){for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room;if(!N._sp.n){N._sp.n=Math.round(freed);if(spSee(N._sp.c0)){/* 師數用範圍(偵察不會知道確切數字);寫出兵力主要從哪裡抽走,玩家可以反過來打那裡 */const n=N._sp.n,lo=Math.max(1,Math.round(n*.7)),hi=Math.max(lo+1,Math.round(n*1.3));
-          const srcP=(N._spFrom||[]).slice().sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);const src=srcP.map(pname);/* 記下抽調地段當時的師數:發動時再比一次,守軍明顯變少就通知玩家反擊機會 */N._sp.src=srcP.map(q=>[q,(S.at[q]||[]).filter(u=>!u.sea&&(S.player?atWar(S.player,u.tag):u.tag===tag)).length]);
-          log(`偵察報告:${nm(tag)}軍正在${pname(e)}一帶集結,準備集中進攻(估計從其他地段調來 ${lo}–${hi} 師${src.length?`,主要從${src.join('、')}一帶抽調,那裡的守軍可能變少`:''})。`,'warn','mil')}}}}}}
+        if(freed>0){for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room;if(!N._sp.n){N._sp.n=Math.round(freed);if(spSee(N._sp.c0)){/* 師數用範圍(偵察不會知道確切數字);寫出兵力主要從哪裡抽走,玩家可以反過來打那裡 */const dL=bfsHops(tag,stage,y=>friendly(tag,y)),fL=(N._spFrom||[]).filter(x=>dL[x[0]]>=0);/* 只列陸路走得到集結地的抽調來源 */const n=Math.round(fL.reduce((a,x)=>a+x[1],0)),lo=Math.max(1,Math.round(n*.7)),hi=Math.max(lo+1,Math.round(n*1.3));
+          const srcP=fL.slice().sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>x[0]);const src=srcP.map(pname);/* 記下抽調地段當時的師數:發動時再比一次,守軍明顯變少就通知玩家反擊機會 */N._sp.src=srcP.map(q=>[q,(S.at[q]||[]).filter(u=>!u.sea&&(S.player?atWar(S.player,u.tag):u.tag===tag)).length]);
+          log(`偵察報告:${nm(tag)}軍正在${pname(e)}一帶集結,準備集中進攻${n>=1?`(估計從其他地段調來 ${lo}–${hi} 師${src.length?`,主要從${src.join('、')}一帶抽調,那裡的守軍可能變少`:''})`:''}。`,'warn','mil')}}}}}}
     const INT=aiInterest(N,fr,desired,threat,assigned);/* 利益原則:主戰場/次要前線、主戰場是否吃緊 */
     /* 首都守軍下限(所有國家相同):首都在前線時,分配給首都的兵力至少是相鄰敵軍可攻擊戰力的 1.5 倍(換算成師數,不超過省份容量)。
        原本首都只照「威脅」比例分兵,鄰近敵軍少時守軍會被調去遠方戰線,敵軍集結後一擊就破(例如重慶)。CAPT=oldcapf 恢復 */
