@@ -261,6 +261,23 @@ function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;c
 // 每天:電腦國家受挫的進攻停止(戰力比低於 0.35,或打滿 20 天仍低於 0.7;見 battleStalled。檢查在 aiArmy 每 4 天一次的規劃之外,每天做)
 function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nostop')return;for(const b of S.battles||[]){if(!battleStalled(b))continue;const N=N_(b.at);if(!N||!N.ai)continue;
   let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&(inSupply(u)||b.r<.15)){/* 斷補給的部隊仍可突圍,但幾乎沒有勝算(0.15 以下)時也停 */u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
+// 後備接替(0.44,所有國家相同,玩家的集團軍也一樣):進攻中的師組織度低於 RL_OUT 就退下休整,由旁邊省份組織度 RL_IN 以上、閒置的師一換一補上。
+// 原本打累的師一直佔著進攻名額(寬度上限連它們一起算),旁邊有後備也上不去,同一批師打到組織度耗盡為止。
+// 只換不加:進攻的師數不變。同一省的後備優先(方向數不變);換上去之後那一省留下的兵力仍要擋得住其他敵軍(和發動進攻時的留守標準相同)。
+// 快停止的進攻(battleStalled)不換;玩家手動下令的師不動,玩家只用同一個集團軍的後備,並遵守留守設定。CAPT=oldrl 關閉
+const RL_OUT=.35,RL_IN=.7;
+function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).length)return;const on={};for(const u of S.units)if(u.att!=null&&!u.sea)(on[u.att]=on[u.att]||[]).push(u);
+  for(const b of S.battles){const E=b.E;if(battleStalled(b))continue;const T={};for(const u of on[E]||[])if(u.att===E&&u.org<RL_OUT&&!u.man)(T[u.tag]=T[u.tag]||[]).push(u);
+    for(const tag in T){const N=N_(tag);if(!N)continue;const pl=!N.ai,AM={};if(pl)for(const A of N.armies||[])AM[A.id]=A;const op=u=>u.lent&&u.lent.e===E?u.lent.a:u.army;
+      const res=[],thr={},pw={},idle={};for(const q of NB[E]){if(q>=NL||!friendly(tag,q)||!canStrike(tag,q,E))continue;let t=0;for(const x of NB[q])if(x<NL&&x!==E&&atWar(tag,S.prov[x].c))t=Math.max(t,enemyAtkPow(tag,x,q));thr[q]=t*.7;pw[q]=0;idle[q]={};
+        for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._stg>S.day)continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45)res.push([u,unitPow(u,E,true),d])}}
+      if(!res.length)continue;res.sort((x,y)=>y[1]-x[1]);const by={};let n=0;
+      for(const u of T[tag].sort((x,y)=>x.org-y.org)){const A=pl?AM[op(u)]:null;if(pl&&(!A||A.hold||A.obj==null))continue;
+        const ok=r=>{const v=r[0],q=v.p;if(r.x||pl&&v.army!==A.id)return false;if(pl&&q!==u.p&&(A.keep||0)>=idle[q][v.army])return false;return pw[q]-r[2]>=thr[q]||thr[q]<=0};
+        const r=res.find(r=>r[0].p===u.p&&ok(r))||res.find(ok);if(!r)continue;r.x=1;const v=r[0];pw[v.p]-=r[2];idle[v.p][v.army]--;
+        u.att=null;u.path=[];v.path=[E];v.rd=null;v.prog=0;mvNote(v,'at',pl?A.n+'(接替)':'後備接替');n++;if(pl)by[A.id]=(by[A.id]||0)+1}
+      if(n)window._RL=(window._RL||0)+n;
+      for(const k in by)if(tag===S.player){const A=AM[k];A._rlL=A._rlL||{};if(!(S.day-(A._rlL[E]??-99)<10)){A._rlL[E]=S.day;log(`${A.n}進攻${pname(E)}:${by[k]} 個打累的師(組織度低於 ${Math.round(RL_OUT*100)}%)退下休整,由旁邊的後備接替。之後會繼續輪換,不再逐次通知。`,'','mil')}}}}}
 // ---------- 利益原則(所有國家同一規則) ----------
 // 主戰場:自己的本土、盟友的本土、交戰國的本土(含被敵軍佔領的任何國家本土)。殖民地之間的戰線是次要前線。
 // 主戰場吃緊程度 H = 主戰場我方防守戰力 / 對面敵軍進攻戰力:H ≥ 1.5 有餘力;1.0~1.5 吃緊;< 1.0 危急(回到 1.2 才解除)。

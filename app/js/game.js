@@ -462,7 +462,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   rebuildIndex();
   moveUnits();
   rebuildIndex();
-  battles();if(typeof aiStopBattles==='function')aiStopBattles();
+  battles();if(typeof aiStopBattles==='function')aiStopBattles();relieveTired();
   seaMoves();
   rebuildIndex();
   const NS=Object.values(S.nations).filter(n=>n.alive);
