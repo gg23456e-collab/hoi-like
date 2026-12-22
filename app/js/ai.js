@@ -170,8 +170,10 @@ function buildRisk(tag,i){/* 海外(陸路連不到首都)的省份:補給與防
 /* 電腦戰時的選址(所有電腦國家):離同一塊大陸上的敵軍領土 300 公里內(和工廠內遷同一個距離)排到最後;沒有交戰的鄰國不算風險,只看離敵人多遠。隔海的敵人不算。和平時期照 buildRisk */
 let _LM=null;function landMass(){if(_LM&&_LM.length===NL)return _LM;const L=new Array(NL).fill(-1);let k=0;for(let i=0;i<NL;i++){if(L[i]>=0)continue;const q=[i];L[i]=k;while(q.length){const x=q.pop();for(const y of NB[x])if(y<NL&&L[y]<0){L[y]=k;q.push(y)}}k++}return _LM=L}
 function aiSiteCost(N,c){const tag=N.tag;if(!S.exp)return 0;if(!N.war.length||window.CAPT==='oldsite')return buildRisk(tag,c)*20;const L=landMass();for(let q=0;q<NL;q++)if(L[q]===L[c]&&atWar(tag,S.prov[q].c)&&km(c,q)<=300)return 100;return homeLand(tag).has(c)?0:20}
+/* 電腦同時開幾個工地(所有國家相同):可用的民用工廠每 10 座一個(一個工地最多 10 座)。原本最多 3 個,超過 30 座的部分整天閒置(1936 年美國 49 座閒 19 座)。CAPT=oldsites 恢復 */
+function aiSites(N){return S.exp&&window.CAPT!=='oldsites'?Math.max(1,Math.ceil(consCiv(N)/10)):Math.min(3,Math.ceil(N.cCiv/10))}
 function aiBuild(N){if(N.cCiv<3)return;let guard=0;
-  while(N.cons.length<Math.min(3,Math.ceil(N.cCiv/10))&&guard++<4){
+  while(N.cons.length<aiSites(N)&&guard++<4){
     const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rh('bt',N.tag,S.day,guard)<.6?'civ':'mil'):'mil';
     if(N.major&&N.cDock>=6&&rh('bdk',N.tag,S.day,guard)<.18)b='dock';
     const cand=[];S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===i).length<q.sl&&!hostileAdj(N.tag,i)&&(b!=='dock'||P[i].s.length))cand.push(i)});
