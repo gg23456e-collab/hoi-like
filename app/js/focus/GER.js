@@ -29,7 +29,7 @@ Object.assign(SPIRITS,{
   ger_mefo_due:{n:'梅福券到期',d:'票據到期,政府被迫增稅與印鈔來償還。',m:{stab:-.1,consumer:.05}},
   ger_interior:{n:'內線機動',d:'高速公路與鐵路網讓部隊在本土快速調動。',m:{homeMove:.3}},
   ger_stuka:{n:'斯圖卡',d:'俯衝轟炸機為裝甲部隊提供精準的空中支援。',m:{cas:.25}},
-  ger_luftx:{n:'空軍優先',d:'戈林的空軍在軍備預算中優先分配原料與工廠。',m:{airOut:.2}},
+  ger_luftx:{n:'空軍軍備優先',d:'戈林的空軍在軍備預算中優先分配原料與工廠。',m:{airOut:.2}},
   ger_raid:{n:'通商破壞',d:'潛艇專門攻擊敵國的商船。',m:{raidMul:.5}},
   ger_tungsten:{n:'中國鎢砂',d:'以軍火換取中國的鎢砂。',m:{add_tungsten:8}},
   // 給中華民國的(親華路線)

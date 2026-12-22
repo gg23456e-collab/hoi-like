@@ -128,7 +128,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   if(S.exp&&window.CAPT!=='nopull'){const enN=p=>NB[p].some(q=>q<NL&&(atWar(tag,S.prov[q].c)||hostileAt(tag,q)))/* 旁邊有交戰中的敵方:只有一條通道但旁邊沒有敵人(和平時期、鄰國中立)不算瓶頸 */,fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));const navyS=S.exp&&window.CAPT!=='oldbh'&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);const fnbB=p=>{const n=fnb(p);return n<=1&&navyS&&P[p].s.length>0&&!(P[p].tag===tag||allied(tag,P[p].tag))&&S.sup&&S.sup[tag]&&S.sup[tag][p]>0?99:n};/* 海上灘頭不算口袋或瓶頸(同上) */
     const free=u=>idle(u)&&!u.man&&!u.gar;A._pullL=A._pullL||{};const say=(p,t)=>{if(tag!==S.player||S.day-(A._pullL[p]??-99)<10)return;A._pullL[p]=S.day;log(t,'warn')};
     const AX2=new Set([...(A.obj!=null&&foc?foc:[]),...(A._held?[A._held.p]:[])]);const pocket=F.filter(p=>fnbB(p)===0),bad=F.filter(p=>{if(AX2&&AX2.has(p))return false;const n=fnbB(p);return n===1&&enN(p)||(n>=2&&A._risk&&A._risk[p])});
-    for(const p of bad){const all=(S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea);let out=all.length-keepN(p);if(out<=0)continue;
+    for(const p of bad){/* 已經下令撤走的不算留守:原本同一省有好幾個集團軍時,各自用還沒走的總數計算,會一起撤光 */const all=(S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea&&!(u.path.length&&u.att==null&&u.evD!=null&&u.evD===u.path[u.path.length-1]&&u.evD!==p));let out=all.length-keepN(p);if(out<=0)continue;
       const mine=all.filter(u=>u.army===A.id&&free(u)).sort((a,b)=>a.org*a.str-b.org*b.str);if(!mine.length)continue;
       const exits=NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(!exits.length)continue;
       /* 撤往的省份要安全:友軍鄰省 2 個以上、敵方鄰省不到一半、最近 20 天沒被判定危險(否則兩個危險省份之間來回撤) */
@@ -138,7 +138,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
         const cp0=N.capital,kc=cp0!=null?km(p,cp0):1e9;let bd=1e9;for(let i=0;i<NL;i++){if(dP[i]<=0||dE[i]<2||!friendly(tag,i)||fnb(i)<2)continue;if(cp0!=null&&km(i,cp0)>kc+200)continue;if(km(p,i)>PD+100)continue;/* 往首都(大後方)方向撤,不撤進半島、死巷 */const sc=dP[i]*3-Math.min(dE[i],4);if(sc<bd){bd=sc;dest=i}}}
       if(dest<0)continue;
       let n=0;for(const u of mine){if(out<=0)break;const path=findPath(tag,u.p,dest,u.type,true);if(!path||!path.length)continue;u.path=path;u.rd=null;u.reT=S.day;u.evD=dest;mvNote(u,'pull',A.n+'有被包圍的危險');have[p]--;if(dest in have)have[dest]++;out--;n++;moved++}
-      if(n&&tag===S.player&&!(S.day-(A._pullL[p]??-99)<10)){A._pullL[p]=S.day;/* 同一天同一省各集團軍的撤出合併成一則(plansTick 最後一起寫) */const B=(window._pullBuf=window._pullBuf||{})[p]=window._pullBuf[p]||{n:0,left:0,ar:[],dest:new Set(),one:exits.length===1};B.n+=n;B.left=Math.max(0,all.length-B.n);/* 多個集團軍從同一省撤:留守數要扣掉全部撤出的師 */B.ar.push(`${A.n} ${n}`);B.dest.add(pname(dest))}}
+      if(n&&tag===S.player&&!(S.day-(A._pullL[p]??-99)<10)){A._pullL[p]=S.day;/* 同一天同一省各集團軍的撤出合併成一則(plansTick 最後一起寫) */const B=(window._pullBuf=window._pullBuf||{})[p]=window._pullBuf[p]||{n:0,left:0,ar:[],dest:new Set(),one:exits.length===1};B.n+=n;B.left=Math.max(0,all.length-n);/* all 已經扣掉其他集團軍撤走的師 */B.ar.push(`${A.n} ${n}`);B.dest.add(pname(dest))}}
     if(pocket.length){const main=F.filter(p=>!pocket.includes(p)&&!bad.includes(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&u.army===A.id&&free(u)&&u.org>.3);if(!here.length)continue;
         const ex=NB[p].filter(q=>q<NL&&atWar(tag,S.prov[q].c)&&canStrike(tag,p,q));if(!ex.length)continue;
