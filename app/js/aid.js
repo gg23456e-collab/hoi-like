@@ -76,6 +76,7 @@ function aidFacNet(N){return S.aidQ?aidFacIn(N)-aidFacOut(N):0}
 function aidFacRoom(N,cap){return Math.max(0,Math.min(Math.floor(N.cMil*(cap||AID_FAC_CAP))-aidFacOut(N),N.cMil-lendOutOf(N)-aidFacOut(N)))}
 function aidFacWant(R){return !R.ai||R.war.length>0||coreLost(R)>.2}
 function aidLend(D,R,n,months){const w=aidWhy(D,R);if(w)return{ok:false,why:w};n=Math.min(Math.floor(n),aidFacRoom(D));if(!(n>0))return{ok:false,why:'沒有可以借出的軍工廠(上限是自己軍工廠的 25%,別人借來的不能轉借)'};
+  {const m=typeof chiRouteRoom==='function'?chiRouteRoom(R,D.tag):Infinity;if(m<=0)return{ok:false,why:`運不進去:${chiRouteText(R)||'援華路線不通'}`};n=Math.min(n,m)}
   if(!aidFacWant(R))return{ok:false,why:`${nm(R.tag)}婉拒:目前不需要`};const r=aidRoute(D.tag,R.tag);
   aidS().push({id:aidNewId(),k:'fac',f:D.tag,t:R.tag,n,arr:S.day+r.days,end:S.day+r.days+months*30,on:false});(S.aidN=S.aidN||{eq:0,fac:0,ic:0}).fac++;return{ok:true,n,days:r.days}}
 function aidRecall(id){const L=aidS(),i=L.findIndex(a=>a.id===id);if(i<0)return false;const a=L[i];if(a.k!=='fac')return false;L.splice(i,1);if(aidSeen(a.f,a.t))log(`${nm(a.f)}提前收回借給${nm(a.t)}的 ${a.n} 座軍工廠。`);return true}

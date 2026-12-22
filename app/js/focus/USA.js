@@ -40,7 +40,7 @@ function usaConvert(N,n){const ps=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(
   let k=0;for(const i of ps){const q=S.prov[i];while(q.civ>0&&k<n){q.civ--;q.mil++;k++}if(k>=n)break}refreshAll();return k}
 // 租借分配的對象:和軸心國(德、義、日)交戰的國家
 const U_AXIS=['GER','ITA','JAP'];
-function usaLLTargets(N){return Object.values(S.nations).filter(X=>X.alive&&X.tag!==N.tag&&!atWar(N.tag,X.tag)&&U_AXIS.some(a=>alive(a)&&atWar(X.tag,a))).map(X=>X.tag)}
+function usaLLTargets(N){return Object.values(S.nations).filter(X=>X.alive&&X.tag!==N.tag&&!atWar(N.tag,X.tag)&&U_AXIS.some(a=>alive(a)&&atWar(X.tag,a))&&!(X.tag==='CHI'&&chiRouteRoom(X,'USA')<=0)/* 援華路線滿了:運不進去,不再分配 */).map(X=>X.tag)}
 
 // ---------- 國策 ----------
 FOCUS2.USA=()=>[
