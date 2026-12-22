@@ -36,16 +36,17 @@ function buildAirZones(){
       let bd=900;for(const z of AZ){const d=kmLL(s.lat,s.lon,P[z.c].lat,P[z.c].lon);if(d<bd){bd=d;b=z.id}}}
     SAZ[s.id-NL]=b;if(b>=0)AZ[b].seas.push(s.id)}
   // 鄰接空域(供航程計算)
-  for(const z of AZ){const s=new Set();for(const p of z.p)for(const q of NB[p])if(q<NL&&PAZ[q]!==z.id)s.add(PAZ[q]);z.nb=[...s]}
+  for(const z of AZ){const s=new Set(),rim=new Set();for(const p of z.p)for(const q of NB[p])if(q<NL&&PAZ[q]!==z.id){s.add(PAZ[q]);rim.add(q)}z.nb=[...s];z.rim=[...rim]/* 緊鄰這個空域的省份 */}
 }
 function kmLL(la1,lo1,la2,lo2){const r=Math.PI/180;const dl=(la2-la1)*r,dn=(lo2-lo1)*r;const h=Math.sin(dl/2)**2+Math.cos(la1*r)*Math.cos(la2*r)*Math.sin(dn/2)**2;return 12742*Math.asin(Math.min(1,Math.sqrt(h)))}
 function zoneKm(a,b){return km(AZ[a].c,AZ[b].c)}
-// 可部署的空域:有己方或盟友控制的省份(機場),或距離機場空域 1000 公里內
+// 可部署的空域:有己方或盟友控制的省份(機場);己方或盟友控制的省份緊鄰這個空域(原本只量兩個空域中心的距離,北平–新京 1073 公里,站在邊界上也派不進去。CAPT=oldair 恢復);或距離機場空域 1000 公里內
 // 效能:空域距離是否在 1000 公里內的結果快取起來(地圖固定,結果不變);不建立暫存陣列。檢查順序與上限(前 400 個)和原本相同
 let AZ_NEAR=null;
 function azNear(a,b){const n=AZ.length;if(!AZ_NEAR||AZ_NEAR.n!==n){AZ_NEAR=new Uint8Array(n*n);AZ_NEAR.n=n}const i=a*n+b;let v=AZ_NEAR[i];if(!v){v=AZ_NEAR[i]=zoneKm(a,b)<=1000?1:2}return v===1}
 function airReach(tag){const base=new Set();for(const z of AZ)if(z.p.some(p=>friendly(tag,p)))base.add(z.id);
-  const r=new Set(base);for(const z of AZ){if(r.has(z.id))continue;let c=0,hit=false;
+  const adj=!(typeof window!=='undefined'&&window.CAPT==='oldair');
+  const r=new Set(base);for(const z of AZ){if(r.has(z.id))continue;if(adj&&z.rim.some(p=>friendly(tag,p))){r.add(z.id);continue}let c=0,hit=false;
     for(const b of z.nb){if(c++>=400)break;if(base.has(b)&&azNear(z.id,b)){hit=true;break}}
     if(!hit&&c<400)for(const b of base){if(c++>=400)break;if(azNear(z.id,b)){hit=true;break}}
     if(hit)r.add(z.id)}
