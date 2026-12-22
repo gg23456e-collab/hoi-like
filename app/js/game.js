@@ -49,7 +49,7 @@ function colonial(tag,p){const q=P[p];
 
 // ---------- 新遊戲 ----------
 function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
-  S={v:5,mapV:typeof MAP_V!=='undefined'?MAP_V:2,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
+  S={v:5,mapV:typeof MAP_V!=='undefined'?MAP_V:3,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
   const owned={};P.forEach(p=>{(owned[p.tag]=owned[p.tag]||[]).push(p.id)});
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
   for(const[tag,d]of Object.entries(NATION_DEF)){

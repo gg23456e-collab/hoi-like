@@ -38,16 +38,16 @@ function saveSinceTxt(ver){if(typeof CHANGES==='undefined')return '';const L=CHA
 async function loadFrom(slot){const meta=await sdbGet('meta',slot);const c=saveCompat(meta);if(!c.ok)return c;
   const s=await sdbGet('data',slot);if(typeof s!=='string')return{ok:false,why:'讀不到存檔資料。'};
   if(!applySaveText(s))return{ok:false,why:'存檔內容無法讀取,可能已損壞或需要重新開局。'};return c}
-/* 地圖改版(0.44.0):低地國家加了安特衛普、亞爾丁、鹿特丹三省(陸地編號 1331~1333),海域編號整體 +3。
-   舊存檔讀入時:海域編號(艦隊位置與航線、海運航線、本國海域、海戰紀錄)往後移,新省份照母省的擁有者、控制者、要塞建立 */
-const MAP_V=2,MAP_SPLITS=[[604,1331],[605,1332],[592,1333]];
-function migrateMap(o){if((o.mapV||1)>=MAP_V)return;const NL0=1331,K=MAP_SPLITS.length;const sh=x=>typeof x==='number'&&x>=NL0?x+K:x;
+/* 地圖改版(0.44.0):第 2 版低地國家加安特衛普、亞爾丁、鹿特丹三省(陸地編號 1331~1333);第 3 版衣索比亞北部加馬卡萊、德塞兩省(1334、1335)。
+   每加 K 省,海域編號整體 +K。舊存檔讀入時逐版轉換:海域編號(艦隊位置與航線、海運航線、本國海域、海戰紀錄)往後移,新省份照母省的擁有者、控制者、要塞建立 */
+const MAP_V=3,MAP_STEPS=[{v:2,nl:1331,add:[[604,1331],[605,1332],[592,1333]]},{v:3,nl:1334,add:[[1167,1334],[1167,1335]]}];
+function migrateMap(o){for(const M of MAP_STEPS){if((o.mapV||1)>=M.v)continue;const K=M.add.length;const sh=x=>typeof x==='number'&&x>=M.nl?x+K:x;
   for(const f of o.fleets||[]){f.z=sh(f.z);if(Array.isArray(f.path))f.path=f.path.map(sh)}
   for(const u of o.units||[])if(u.sea&&Array.isArray(u.sea.route))u.sea.route=u.sea.route.map(sh);
   for(const N of Object.values(o.nations||{})){if(N.homeZone!=null)N.homeZone=sh(N.homeZone);delete N._road;delete N._roadD}
   if(o.navB){const nb={};for(const k in o.navB)nb[sh(+k)]=o.navB[k];o.navB=nb}
-  if(Array.isArray(o.prov))for(const[par,id]of MAP_SPLITS){const q=o.prov[par];if(q&&!o.prov[id])o.prov[id]={...q,civ:0,mil:0,dock:0}}
-  o.mapV=MAP_V}
+  if(Array.isArray(o.prov))for(const[par,id]of M.add){const q=o.prov[par];if(q&&!o.prov[id])o.prov[id]={...q,civ:0,mil:0,dock:0}}
+  o.mapV=M.v}}
 function applySaveText(s){try{const o=JSON.parse(s);if(o.v!==SAVE_FMT)return false;migrateMap(o);S=o;/* 舊存檔:同一國兩個範本同名時加編號(新版存檔時已會自動加) */try{for(const N of Object.values(S.nations||{})){const seen={};for(const id of Object.keys(N.tpl||{})){const t=N.tpl[id];if(!t||!t.n)continue;if(seen[t.n]){let j=2;while(Object.values(N.tpl).some(x=>x&&x.n===t.n+' '+j))j++;t.n=t.n+' '+j;if(t._s)t._s.n=t.n}else seen[t.n]=1}}}catch(e){}/* 集團軍派出的調動路線標記不會寫進存檔:讀檔後補回,路上遇到敵軍照樣先估計勝算(否則會被當成手動命令直接進攻) */try{for(const u of S.units||[])if(u.rd!=null&&!u.man&&u.path&&u.path.length)Object.defineProperty(u,'_rdP',{value:u.path,writable:true,configurable:true,enumerable:false})}catch(e){}if(typeof UI!=='undefined'){UI.pauseWhy=null;UI.pauseList=null;UI._pb=null}/* 不留上一局的自動暫停訊息 */if(typeof btRestore==='function')btRestore();if(S.seed==null)S.seed=(Math.random()*4294967296)>>>0;const res0=S.player&&S.nations&&S.nations[S.player]&&S.nations[S.player].res?S.nations[S.player].res.map(r=>r.id):[];applyTechReq();{const P0=S.player&&S.nations&&S.nations[S.player];const lost=P0&&P0.res?res0.filter(id=>!P0.res.some(r=>r.id===id)):res0;if(lost.length&&typeof log==='function')setTimeout(()=>{log(`讀取舊版存檔:研究中的 ${lost.length} 項科技在目前的科技樹裡已經沒有了(科技樹改版),研究槽已清空,請到研究分頁重新選擇。`,'warn');if(typeof toast==='function')toast(`科技樹已改版:原本研究中的 ${lost.length} 項科技已移除,請重新選擇研究。`,'warn')},0)}/* 舊存檔沒有中型、重型坦克庫存欄位:補成 0(否則顯示 NaN,且沒有坦克也能訓練、補充坦克師) */for(const N of Object.values(S.nations||{})){if(!N.stock)continue;for(const k in EQ)if(typeof N.stock[k]!=='number'||!isFinite(N.stock[k]))N.stock[k]=0}S.speed=0;if(S.scwDone)NATION_DEF.NSP[0]='西班牙';refreshAll();rebuildIndex();computeSupply();computeAir();return true}catch(e){console.error(e);return false}}
 // 匯出成檔案
 async function saveExport(slot){const meta=await sdbGet('meta',slot);const data=await sdbGet('data',slot);if(!meta||typeof data!=='string')throw new Error('這格是空的');
