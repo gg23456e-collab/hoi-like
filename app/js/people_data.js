@@ -186,7 +186,7 @@ PEOPLE2.ITA={
     {id:'ITA_starace',role:'pol',n:'斯塔拉切',cost:100,m:{ws:.05,qual:-.02},out:{c:N=>p2Focus(N,'ita_nonbel'),t:'完成「非交戰國」,被撤換',f:'ita_nonbel'}},
     {id:'ITA_pirelli',role:'ind',n:'皮雷利',cost:150,m:{cons:.05,add_rubber:2},ai:1},
     {id:'ITA_agnelli',role:'ind',n:'阿涅利',cost:150,m:{milOut:.05},fd:{focus:{ita_fiat:-.25}}},
-    {id:'ITA_fermi',role:'res',n:'費米',cost:150,m:{res:.1},out:{c:N=>p2Focus(N,'ita_steel')||allied(N.tag,'GER'),notice:1,t:'完成「鋼鐵條約」或與德國同陣營(種族法),移民美國',f:'ita_steel',delay:30},ai:1},
+    {id:'ITA_fermi',role:'res',n:'費米',cost:150,m:{res:.1},out:{c:N=>S.day>=dayOf(1938,11,17)&&(p2Focus(N,'ita_steel')||allied(N.tag,'GER')),notice:1,t:'1938 年 11 月種族法之後,已完成「鋼鐵條約」或與德國同陣營時,移民美國',f:'ita_steel',delay:30},ai:1},
     {id:'ITA_crocco',role:'res',n:'克羅科',cost:150,m:{res_air:.1},ai:2},
     {id:'ITA_badoglio',role:'army',n:'巴多格里奧',cost:150,m:{allDef:.06},fd:{focus:{ita_badoglio:-.25}},
       out:{c:N=>pdWar(N.tag,'GRE')>=60&&!pdCity('雅典','ITA'),at:N=>pdWar(N.tag,'GRE')>=90&&!pdCity('雅典','ITA'),notice:1,t:'與希臘交戰滿 90 天仍未攻下雅典,辭職'},ai:1},
