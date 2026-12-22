@@ -416,7 +416,7 @@ function navStalled(N){if(!S.exp)return false;const w=N.war.filter(alive);return
 // 只剩一條路時看出口(電腦,所有國家相同):佔來的省份只靠一個省連著時,看那個出口守不守得住旁邊的敵軍。
 //   0 = 守得住(照常留兵、照常進攻);1 = 旁邊的敵軍打得贏(達到進攻門檻 1.25 倍):停止往外打,只留 2 師,其餘先退回出口;2 = 出口正在被打而且打不過:全部撤走。
 //   本國領土與首都不適用。CAPT='noexit' 關閉
-const EXIT_R=1.25,EXIT_KEEP=2;
+const EXIT_R=1.25,EXIT_KEEP=2,EXIT_NEW=15;/* 剛打下 15 天內的省不撤:讓攻勢有時間把缺口撐開(CAPT='exit0' 關閉) */
 function exitRisk(tag,e){const A=[],D=[],dirs=new Set();let bat=false;for(const x of NB[e]){if(x>=NL)continue;for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag)&&(u.att===e||u.org>.3)){A.push(u);dirs.add(x);if(u.att===e)bat=true}}
   if(!A.length)return 0;for(const u of S.at[e]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))D.push(u);if(!D.length)return 1;
   const w=(WIDTH[PT[e]]||8),T=A[0].tag;const ap=widthPow(A,e,true,Math.round(w*flankMult(T,dirs.size,e))*13)*zoneMod(T,e,1),dp=widthPow(D,e,false,w*13)*zoneMod(tag,e,1);
@@ -470,7 +470,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const navy=S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
       for(const p of fr){const c=comp[p];if(c<0||c===main||navy&&port[c])continue;pocket.add(p);neck.delete(p)}}
     const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
-    const XR={},XE={};if(S.exp&&window.CAPT!=='noexit')for(const p of neck){if(P[p].tag===tag||S.prov[p].an===tag||p===N.capital)continue;const e=exP[p]!=null?exP[p]:NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(e==null)continue;XE[p]=e;XR[p]=exitRisk(tag,e);if(window.XLOG&&XR[p])XLOG(tag,p,e,XR[p])}
+    const XR={},XE={};if(S.exp&&window.CAPT!=='noexit')for(const p of neck){if(P[p].tag===tag||S.prov[p].an===tag||p===N.capital)continue;if(window.CAPT!=='exit0'&&S.prov[p].capD!=null&&S.day-S.prov[p].capD<EXIT_NEW)continue;const e=exP[p]!=null?exP[p]:NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(e==null)continue;XE[p]=e;XR[p]=exitRisk(tag,e);if(window.XLOG&&XR[p])XLOG(tag,p,e,XR[p])}
     const keepX=p=>XR[p]===2?0:XR[p]===1?Math.min(EXIT_KEEP,keepN(p)):keepN(p);
     for(const p of neck)desired[p]=Math.min(desired[p],keepX(p));for(const p of pocket)desired[p]=0;
     /* 同陣營中國勢力的前線:最多派出可用兵力的一半,另一半留守自己的地盤(史實:桂系、滇軍出省抗戰,老家仍留部隊) */
