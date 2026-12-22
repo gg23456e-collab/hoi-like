@@ -6,6 +6,8 @@ await p.evaluate(c=>{window.CAPT=c||undefined},process.env.CAPT||'');
 // ATKLOG=1:另外記錄每場進攻的估計戰力比與結果(遊戲裡的 window.__atkLog,只記錄,不改判斷),輸出在結果的 atk 欄位
 await p.evaluate(a=>{window.ATKLOG=a?1:undefined},process.env.ATKLOG||'');
 // MVCHECK=1:檢查每一道調動有沒有記下來源(漏記的放在結果的 mvBad 欄位,應該是空的)
+// EFLOG=1:另外記錄德蘇戰線雙方的師數與戰力(結果的 ef 欄位)
+await p.evaluate(a=>{window.EFLOG=a?1:undefined},process.env.EFLOG||'');
 await p.evaluate(a=>{window.MVCHECK=a?1:undefined},process.env.MVCHECK||'');
 // ALTF=ITA:義大利電腦走非歷史國策(斯特雷沙);加入英法陣營後,盟友和德國交戰滿 7 天就對德國宣戰(模擬玩家用「加入盟友的戰爭」)
 await p.evaluate(a=>{window.ALTF=a||undefined;if(window.ALTF!=='ITA')return;const os=window.step;let wd=null;window.step=function(){const r=os.apply(this,arguments);const I=N_('ITA');if(I&&I.alive&&I.altStresa&&alive('GER')&&!atWar('ITA','GER')&&(allied('ITA','ENG')||allied('ITA','FRA'))&&(atWar('ENG','GER')||atWar('FRA','GER'))){if(wd==null)wd=S.day;if(S.day-wd>=7){declareWar('ITA','GER',{force:true});_R.itaWar=dateOf(S.day).y+'/'+dateOf(S.day).m}}else wd=null;return r}},process.env.ALTF||'');await p.evaluate(()=>{newGame('SWI',{exp:true});UI.started=true;computeSupply();rebuildIndex();computeAir();window.ask=function(t,ti,tx,o,d){try{(o[d||0]||o[0])[1]()}catch(e){}};
@@ -18,6 +20,21 @@ for(;;){const done=await p.evaluate(()=>{const e=dayOf(1944,1,1);const R=_R;cons
   {const x=dateOf(S.day);if(x.d===1&&x.m===1){R.docY=R.docY||{};R.lnY=R.lnY||{};for(const t of['GER','SOV','ENG','FRA','JAP','CHI','USA','ITA']){const N=N_(t);if(!N||!N.alive)continue;const c={};for(const id of N.done){const tt=TECH[id];if(tt)c[tt.l]=(c[tt.l]||0)+1}(R.lnY[t]=R.lnY[t]||{})[x.y]=c;(R.docY[t]=R.docY[t]||{})[x.y]=c.doc||0}}}for(const bt of S.battles||[]){const t=bt.at;if(!['JAP','GER','SOV'].includes(t))continue;const k=R.pile[t]=R.pile[t]||[0,0,0];k[0]++;const c=provCap(bt.E);if(bt.nAall>c*1.5)k[1]++;k[2]=Math.max(k[2],+(bt.nAall/c).toFixed(1))}
   for(const t of['POL','FRA','SOV','ENG','CHI','GER','ITA','JAP','USA'])if(!R.cap[t]&&!alive(t))R.cap[t]=ds();
   if(S.day%15===0)for(const t of['GER','ENG','FRA','SOV','USA','JAP','ITA','CHI']){const N=N_(t);if(!N)continue;for(const k of['inf2','inf3','inf4','art2','art3','arm1b','arm2','arm2b','arm4','arm3','ftr2','ftr2b','ftr3','res2','res3']){const key=t+':'+k;if(!R.tech[key]&&N.done.includes(k))R.tech[key]=ds()}if(!R.doc[t]&&typeof docOf==='function'&&docOf(N))R.doc[t]=docOf(N)+'@'+ds();const fd=(N.focus&&N.focus.done)||[];const fl=R.foc[t]=R.foc[t]||[];if(fd.length>fl.length)for(const id of fd.slice(fl.length))fl.push(id+'@'+ds())}
+  /* EFLOG=1:德蘇戰線紀錄(只讀,不改遊戲)。1941 年起每 90 天一筆,開戰後第一次檢查與之後每 30 天到滿一年各一筆。
+     軸心=和蘇聯交戰的國家(at 分國別);front=離敵方省份 1 步以內的師,near=3 步以內。p*=目前(兵力、組織度、補給都算)的平均單師戰力,f*=滿兵力滿組織度的單師戰力(平原) */
+  if(window.EFLOG&&S.day>=dayOf(1941,1,1)){const war=atWar('GER','SOV');if(war&&R.efW==null)R.efW=S.day;const due=war&&(S.day-R.efW)%30===0&&S.day-R.efW<=360||S.day%90===0;if(due){R.ef=R.ef||[];
+    const ax=t=>t==='SOV'?false:war?atWar(t,'SOV'):t==='GER';const F0=new Set(),F1=new Set();
+    const own=(i,s)=>s?S.prov[i].c==='SOV':ax(S.prov[i].c);
+    const ring=s=>{const d=new Map();let q=[];for(let i=0;i<NL;i++)if(own(i,s)&&NB[i].some(j=>j<NL&&own(j,!s))){d.set(i,1);q.push(i)}for(let k=2;k<=3;k++){const n=[];for(const i of q)for(const j of NB[i])if(j<NL&&!d.has(j)&&own(j,s)){d.set(j,k);n.push(j)}q=n}return d};
+    const pl=[...Array(NL).keys()].find(i=>PT[i]==='plains'&&!S.prov[i].fort);
+    const side=s=>{const d=ring(s);const o={at:{},n:0,front:0,near:0,prov:d.size,line:[...d.values()].filter(x=>x===1).length,arm:0,str:0,org:0,sup:0,pa:0,pd:0,fa:0,fd:0,gen:0,entr:0,def:0,off:0,ntype:{}};
+      const US=S.units.filter(u=>!u.sea&&(s?u.tag==='SOV':ax(u.tag)));o.n=US.length;for(const u of US){const k=d.get(u.p);if(!k)continue;o.near++;if(k===1)o.front++;o.at[u.tag]=(o.at[u.tag]||0)+1;const nn=UT(u).n;o.ntype[nn]=(o.ntype[nn]||0)+1;
+        if(u.type==='arm')o.arm++;o.str+=u.str;o.org+=u.org;o.sup+=inSupply(u)?1:0;o.gen+=typeof genU==='function'?genU(u,'inf'):0;o.entr+=u.entr||0;if(u.att!=null)o.off++;
+        o.pa+=unitPow(u,pl,true);o.pd+=unitPow(u,pl,false);const q={...u,str:1,org:1,entr:0};o.fa+=unitPow(q,pl,true);o.fd+=unitPow(q,pl,false)}
+      for(const k of['str','org','sup','pa','pd','fa','fd','gen','entr'])o[k]=+(o[k]/Math.max(1,o.near)).toFixed(2);return o};
+    const nat=t=>{const N=N_(t);if(!N||!N.alive)return null;const us=S.units.filter(u=>u.tag===t);return{d:us.length,arm:us.filter(u=>u.type==='arm').length,str:+(us.reduce((a,u)=>a+u.str,0)/Math.max(1,us.length)).toFixed(2),mp:Math.round(N.mp||0),mil:N.cMil||0,stab:+(N.stab||0).toFixed(2),will:+(N.ws||0).toFixed(2),lost:N.stat?N.stat.lostDiv:0,eq:N.eq?Object.fromEntries(Object.entries(N.eq).map(([k,v])=>[k,Math.round(v)])):null,allAtk:+mods(N).allAtk.toFixed(2),allDef:+mods(N).allDef.toFixed(2),doc:N.done.filter(i=>TECH[i]&&TECH[i].l==='doc').length}};
+    /* 德國師的分布:東線、其他戰線、後方 */const gd={east:0,west:0,rear:0};{const d=ring(false);for(const u of S.units)if(u.tag==='GER'&&!u.sea){if(d.has(u.p))gd.east++;else if(NB[u.p].some(j=>j<NL&&atWar('GER',S.prov[j].c)))gd.west++;else gd.rear++}}
+    R.ef.push({t:ds(),day:S.day,since:war?S.day-R.efW:null,ax:side(false),sov:side(true),GER:nat('GER'),SOV:nat('SOV'),gd})}}
   for(const pr of[['GER','POL'],['GER','FRA'],['GER','SOV'],['GER','USA'],['JAP','USA'],['JAP','CHI']]){const k=pr.join('-');if(!R.war[k]&&atWar(pr[0],pr[1]))R.war[k]=ds()}
   if(S.day%10===0)for(const c in CT){if(R.city[c])continue;const pi=provByCity(c);if(pi<0)continue;const o=S.prov[pi].c;if(o!==CT[c]&&!(CT[c]==='CHI'&&CHN_SET.has(o))&&!(N_(o)&&N_(o).over===CT[c]))R.city[c]=ds()+':'+o;if(c==='重慶')R.cqWar=atWar('CHI','JAP')?1:0}
   const x=dateOf(S.day);if(x.d===1&&x.m===1&&[1938,1940,1942,1943].includes(x.y)){const sn={};for(const t of['GER','SOV','ENG','FRA','JAP','CHI','USA','ITA']){const N=N_(t);if(!N||!N.alive)continue;

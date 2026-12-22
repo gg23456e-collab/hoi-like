@@ -795,11 +795,11 @@ function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=
 function btHowTxt(bt,tag){return `(${nm(tag)}最多 ${bt.maxA} 師進攻,守軍最多 ${bt.maxD} 師${btDefNote(bt.maxD,bt.maxDp,bt.maxDw,bt.dt,bt.td?[...bt.td]:null,bt.E!=null&&(P[bt.E].tag===S.player||S.prov[bt.E].o===S.player))},打了 ${S.day-bt.d0+1} 天)`}
 /* 除錯紀錄(預設關閉,只在 window.ATKLOG 開著時記錄;不存檔、不顯示在介面、不影響任何判斷):每次進攻下令時的估計戰力比,與戰鬥結束時的結果。
    window.__atkPred[進攻國|省份] = 最近一次下令時的估計;window.__atkLog = 每場進攻一筆(tests/sim 的 ATKLOG=1 會一起輸出) */
-function atkLogPred(tag,E,r,src){if(typeof window==='undefined'||!window.ATKLOG)return;(window.__atkPred=window.__atkPred||{})[tag+'|'+E]={r:+(+r).toFixed(2),d:S.day,src}}
+function atkLogPred(tag,E,r,src,k){if(typeof window==='undefined'||!window.ATKLOG)return;(window.__atkPred=window.__atkPred||{})[tag+'|'+E]={r:+(+r).toFixed(2),d:S.day,src,k:k?+k.toFixed(2):1}}
 function atkLogEnd(E,t){if(typeof window==='undefined'||!window.ATKLOG)return;const q=(window.__atkPred||{})[t.at+'|'+E];const est=q&&q.d>=t.d0-30&&q.d<=t.d0+3?q:null;
   const byId=new Map();for(const u of S.units)byId.set(u.id,u);const loss=m=>{let l=0,k=0;for(const[id,s0]of m){const u=byId.get(id);if(!u){l+=s0;k++}else l+=Math.max(0,s0-u.str)}return{l:+l.toFixed(1),k}};
   const c=S.prov[E].c,left=!(S.at[E]||[]).some(d=>!d.sea&&atWar(t.at,d.tag)),taken=c===t.at||allied(t.at,c);const alv=[...t.a.keys()].some(id=>byId.has(id));
-  const la=loss(t.a),ld=loss(t.d);(window.__atkLog=window.__atkLog||[]).push({d0:t.d0,d1:S.day,days:S.day-t.d0,at:t.at,dt:t.dt,E,est:est?est.r:null,src:est?est.src:null,r0:t.r0!=null?+t.r0.toFixed(2):null,r1:t.r!=null?+t.r.toFixed(2):null,res:taken?'攻下':left?'守方撤退':!alv?'攻方被殲滅':'停止或被擊退',nA:t.maxA,nD:t.maxD,la:la.l,ka:la.k,ld:ld.l,kd:ld.k})}
+  const la=loss(t.a),ld=loss(t.d);(window.__atkLog=window.__atkLog||[]).push({d0:t.d0,d1:S.day,days:S.day-t.d0,at:t.at,dt:t.dt,E,est:est?est.r:null,src:est?est.src:null,k:est?est.k:null,r0:t.r0!=null?+t.r0.toFixed(2):null,r1:t.r!=null?+t.r.toFixed(2):null,res:taken?'攻下':left?'守方撤退':!alv?'攻方被殲滅':'停止或被擊退',nA:t.maxA,nD:t.maxD,la:la.l,ka:la.k,ld:ld.l,kd:ld.k})}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
   return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)}${r.cmd?`(${r.cmd})`:''} ${r.ea||(r.nA1!=null&&r.nA1!==r.nA)?'最多 ':''}${r.nA} 師${r.nA1!=null&&r.nA1!==r.nA?`(最後一天 ${r.nA1} 師)`:''}進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD1!=null&&r.nD1!==r.nD?`最多 ${r.nD} 師(最後一天 ${r.nD1} 師)`:`${r.nD} 師`}${btDefNote(r.nD,r.nDp,r.nDw,r.dt,r.td,r.E!=null&&(P[r.E].tag===S.player||S.prov[r.E].o===S.player))},${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
@@ -810,7 +810,8 @@ var FORT_ORG=.1,FORT_W=0;
 // 攻方自己的損失不變(用人數換時間:兵力多的一方能持續施壓,但代價照付)。所有國家相同;CAPT='olddepth' 關閉
 var DEPTH_K=1.65;function depthOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='olddepth')}
 function depthF(resW,capW,E){if(!depthOn()||capW<=0)return 1;return 1+DEPTH_K/((TERRAIN[PT[E]]||{}).move||1)*Math.min(1,Math.max(0,resW/capW))}
-/* 估算用:一群要進攻的師,超出寬度的部分算預備隊。DEPTH_AI=false 時出擊判斷不算縱深壓力(只影響已開打的戰鬥) */var DEPTH_AI=false;function depthEst(us,capW,E){if(!depthOn()||!DEPTH_AI)return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(w-capW,capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
+/* 估算用:一群要進攻的師,超出寬度的部分算預備隊。最多算超出寬度的 DEPTH_EST 倍:電腦一個目標最多派 1.3 倍寬度,只算真的會派出去的預備隊(所有國家、玩家的集團軍相同;CAPT=oldde 不算)。
+   DEPTH_AI=true 是更早試過的版本(算滿 1 倍、派到 2 倍寬度):蘇聯 3 局有 2 局投降,太強,所以關著 */var DEPTH_AI=false,DEPTH_EST=.3;function depthEst(us,capW,E){if(!depthOn()||!DEPTH_AI&&window.CAPT==='oldde')return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(DEPTH_AI?w-capW:Math.min(w-capW,capW*DEPTH_EST),capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
