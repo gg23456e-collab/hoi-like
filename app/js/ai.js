@@ -493,7 +493,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(room>=1){const stS=new Set(stage),hit=new Set();for(const b of S.btLog||[])if(S.day-b.d1<=30&&b.dt===tag)hit.add(b.E);
         for(const p of fr)for(const x of NB[p])if(x<NL)for(const d of S.at[x]||[])if(!d.sea&&d.att===p&&atWar(tag,d.tag))hit.add(p);
         const myP=p=>{let v=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)v+=unitPow(u,p,false);return v};
-        const don=fr.filter(p=>!stS.has(p)&&!neck.has(p)&&!pocket.has(p)&&!hit.has(p)&&ownC(S.prov[p].c)).sort((a,b)=>km(a,e)-km(b,e));let freed=0;
+        const dS=window.CAPT!=='oldspf'?bfsHops(tag,stage,y=>friendly(tag,y)):null;/* 只從陸路走得到集結地的地段抽(原本隔海的駐軍也算進去,例如多倫的集結從海德拉巴抽,兵根本過不來,那裡的守軍卻被減少)。CAPT=oldspf 恢復 */
+        const don=fr.filter(p=>(!dS||dS[p]>=0)&&!stS.has(p)&&!neck.has(p)&&!pocket.has(p)&&!hit.has(p)&&ownC(S.prov[p].c)).sort((a,b)=>km(a,e)-km(b,e));let freed=0;
         for(const p of don){if(freed>=room)break;let en=0;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,p);if(en>=myP(p)*SP_SAFE)continue;
           const cut=Math.min(desired[p]*SP_TAKE,room-freed);if(cut<=0)continue;desired[p]-=cut;freed+=cut;(N._spFrom=N._spFrom||[]).push([p,cut])}
         if(freed>0){for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room;if(!N._sp.n){N._sp.n=Math.round(freed);if(spSee(N._sp.c0)){/* 師數用範圍(偵察不會知道確切數字);寫出兵力主要從哪裡抽走,玩家可以反過來打那裡 */const dL=bfsHops(tag,stage,y=>friendly(tag,y)),fL=(N._spFrom||[]).filter(x=>dL[x[0]]>=0);/* 只列陸路走得到集結地的抽調來源 */const n=Math.round(fL.reduce((a,x)=>a+x[1],0)),lo=Math.max(1,Math.round(n*.7)),hi=Math.max(lo+1,Math.round(n*1.3));
