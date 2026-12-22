@@ -136,7 +136,7 @@ function p2GenDay(N){const D=PEOPLE2[N.tag];
       else if(r.act==='away')p2GenAway(g,r.days,r.t);
       else if(r.act==='back'){g.gone=null;g.away=0;if(N.tag===S.player)log(`${g.n}${r.t},可以再指派。`,'good')}
       else if(r.act==='mar'){g.mar=true;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(N.tag===S.player)log(`${g.n}晉升元帥(${r.t})。`,'good');organize(N)}
-      else if(r.act==='move'){const T=N_(r.to);if(T&&T.alive){p2Handover(N,g,'調往'+nm(r.to));g.tag=r.to;g.hide=false;g.mar=false;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(r.tr)g.tr=r.tr.slice();if(r.to===S.player||N.tag===S.player)log(`${g.n}${r.t}。`,'good')}}}}}
+      else if(r.act==='move'){const T=N_(r.to);if(T&&T.alive){p2Handover(N,g,'調往'+nm(r.to));g.tag=r.to;g.hide=false;g.mar=false;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(r.tr)g.tr=r.tr.slice();if(r.to===S.player||N.tag===S.player)log(`${g.n}${typeof r.t==='function'?r.t():r.t}。`,'good')}}}}}
 // 開局:套用各國資料(新增、移除將領;領袖;隱藏未登場的人)
 function initPeople2(){for(const[t,D]of Object.entries(PEOPLE2)){const N=N_(t);if(!N)continue;
     for(const nmx of D.delGens||[])for(const g of gensOf(t))if(g.n===nmx)delete S.gens[g.id];
