@@ -115,7 +115,7 @@ function aiTplGen(N,T){const mk=has(N,'arm2'),hv=has(N,'arm3');const inf=has(N,'
 // 選取部隊的裝備代數(介面):各項裝備的平均代數
 function genSelHTML(us){const o=[];for(const k of GEN_KEYS){let s=0,n=0;for(const u of us){const e=UT(u).eq[k];if(e){const w=e*u.str;s+=genU(u,k)*w;n+=w}}if(!n)continue;const g=s/n;
   o.push(`${EQ[k].n} ${genName(k,Math.floor(g+1e-6))}${g-Math.floor(g+1e-6)>.05?`→${genName(k,Math.floor(g)+1)} ${Math.round((g-Math.floor(g))*100)}%`:''}`)}
-  return o.length?`<span class="small mut" title="部隊身上裝備的代數(戰力按代數計算;庫存有較新的一代時會慢慢換裝)">裝備:${o.join(' · ')}</span>`:''}
+  return o.length?`<span class="small mut selg" title="部隊身上裝備的代數(戰力按代數計算;庫存有較新的一代時會慢慢換裝)">裝備:${o.join(' · ')}</span>`:''}
 if(typeof window!=='undefined')window.genSelHTML=genSelHTML;
 // 新版規則的科技名稱與說明(步兵裝備 I~IV、火砲 I~III、輕/中/重型坦克):舊版照原文
 for(const t of TECHS)if(t.xn){const n0=t.n,d0=t.d;delete t.n;delete t.d;
