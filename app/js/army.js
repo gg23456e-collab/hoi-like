@@ -191,7 +191,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   /* 換了進攻目標或前線:等待天數重新計算(原本只有發動進攻才歸零,換目標後還顯示舊目標的等待天數) */{const wk=A.obj+'|'+(A.front?A.front.tgt:'');if(A._wk!==wk){A._wk=wk;A._w0=null;A._wN=null}}
   if(!A._why){A._w0=null;A._wN=null}else{if(A._w0==null)A._w0=S.day;const wd=S.day-A._w0;
     if(tag===S.player&&wd>=60&&(A._wN==null||S.day-A._wN>=120)){A._wN=S.day;const b=best;
-      log(`${A.n}已經 ${wd} 天沒有發動進攻${b&&b.e!=null?`:最有把握的是${pname(b.e)},戰力比 ${b.r.toFixed(2)}(需要 ${aR.toFixed(1)} 以上,${aR/Math.max(.05,b.r)>=2?`戰力要提高到現在的約 ${(aR/Math.max(.05,b.r)).toFixed(1)} 倍`:`還差約 ${Math.max(1,Math.round((aR/Math.max(.05,b.r)-1)*100))}% 的戰力`}${(()=>{const h=atkHandicap(tag,b.e);return h?`;最大的不利因素是${h[0]}`:''})()})`:''}。集團軍卡片上列有缺什麼和建議;也可以換一個較弱的目標,或補裝甲、火砲、空軍支援。`,'warn','mil')}}}
+      log(`${A.n}已經 ${wd} 天沒有發動進攻${b&&b.e!=null?`:最有把握的是${pname(b.e)},戰力比 ${b.r.toFixed(2)}(需要 ${aR.toFixed(1)} 以上,${aR/Math.max(.05,b.r)>=2?`戰力要提高到現在的約 ${(aR/Math.max(.05,b.r)).toFixed(1)} 倍`:`還差約 ${Math.max(1,Math.round((aR/Math.max(.05,b.r)-1)*100))}% 的戰力`}${(()=>{const h=atkHandicap(tag,b.e);return h?`;最大的不利因素是${h[0]}`:''})()})`:''}。集團軍卡片上列有缺什麼和建議;也可以換一個較弱的目標,或補裝甲、火砲、空軍支援${b&&b.e!=null&&aR>.8&&b.r>=.8?`;願意冒險的話,把集團軍卡片下方的「進攻門檻」調到 0.8 就會發動(戰力較弱硬攻,傷亡會比較大)`:aR>.8?'。集團軍卡片下方的「進攻門檻」可以調整多有把握才進攻':''}。`,'warn','mil')}}}
 // 下令時的預估戰力比:戰報用來和開打時、結束時的實際值對照,查估算誤差
 function predNote(tag,E,r,src){S.pred=S.pred||{};S.pred[tag+'|'+E]={r:+r.toFixed(2),d:S.day};atkLogPred(tag,E,r,src||'army')}
 function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,p,true);return s}
