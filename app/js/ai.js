@@ -7,7 +7,7 @@ function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(S.e
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
   aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
-  aiHomeGuard(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);aiInvade(N);aiDiplo(N);
+  aiHomeGuard(N);aiArmor(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);aiInvade(N);aiDiplo(N);
 }
 // 本土守備:交戰中的電腦國家保留守軍(守軍不參與前線分配)。首都一定至少留 1 個師(即使首都已是前線);只剩 3 省以下的國家每省至少 1 個師
 // 島國(日本、英國等)的大國:照舊在首都與前 3 大沿海城市留守軍(本土另有依海軍強弱的守備)
@@ -28,7 +28,7 @@ function colonyWant(N){const tag=N.tag;if(N._cw&&S.day-N._cw.d<30)return N._cw.l
 function guardAssign(N,want){const tag=N.tag;const all=S.units.filter(u=>u.tag===tag);
   for(const u of all)if(u.hg!=null&&want.some(w=>w[0]===u.hg)&&u.p!==u.hg&&!u.sea&&!u.path.length&&u.att==null)u.hg=null;/* 卡住到不了的守軍釋放,重新派 */
   for(const[p,n]of want){let have=all.filter(u=>u.hg===p).length;
-    while(have<n){const free=all.filter(u=>u.hg==null&&u.att==null&&!u.sea&&!u.path.length&&!hostileAdj(tag,u.p)&&!(u._stg>S.day))/* 電腦的部隊不靠集團軍調度:不在前線、沒在移動、沒在集結登陸的都可以派 */.sort((a,b)=>km(a.p,p)-km(b.p,p));let ok=false;
+    while(have<n){const free=all.filter(u=>u.hg==null&&u.att==null&&!u.sea&&!u.path.length&&!hostileAdj(tag,u.p)&&!(u._stg>S.day))/* 電腦的部隊不靠集團軍調度:不在前線、沒在移動、沒在集結登陸的都可以派 */.sort((a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p));let ok=false;
       for(const c of free.slice(0,12)){if(c.p===p){c.hg=p;c.path=[];ok=true;break}const path=findPath(tag,c.p,p,c.type,true);if(path&&path.length){c.hg=p;c.path=path;mvNote(c,'gd');ok=true;break}
         if(P[c.p].s.length&&orderSea(c,p,'gd')===true){c.hg=p;ok=true;break}}
       if(!ok)break;have++}}}
@@ -138,7 +138,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   // 每城多出來的守軍釋放
   for(const[p,n]of want){const h=us.filter(u=>u.hg===p);for(let k=n;k<h.length;k++)h[k].hg=null}
   for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;
-    while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>km(a.p,p)-km(b.p,p))[0];
+    while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null);const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p))[0]||free.sort((a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p))[0];
       if(!c)break;c.hg=p;c.path=c.p===p?[]:(findPath(tag,c.p,p,c.type,true)||[]);mvNote(c,'hg');have++}}
   if(cw2.length)guardAssign(N,cw2);
   /* 新版:佔領區守備(游擊隊切斷補給,見 resCut)。不從前線抽到只剩 1 個師;最多全軍 35% */
@@ -261,6 +261,34 @@ function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;c
 // 每天:電腦國家受挫的進攻停止(戰力比低於 0.35,或打滿 20 天仍低於 0.7;見 battleStalled。檢查在 aiArmy 每 4 天一次的規劃之外,每天做)
 function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nostop')return;for(const b of S.battles||[]){if(!battleStalled(b))continue;const N=N_(b.at);if(!N||!N.ai)continue;
   let hit=false;for(const u of b.us)if(u.tag===b.at&&u.att===b.E&&!u.man&&(inSupply(u)||b.r<.15)){/* 斷補給的部隊仍可突圍,但幾乎沒有勝算(0.15 以下)時也停 */u.att=null;u.path=[];hit=true}if(hit){N._stop=N._stop||{};N._stop[b.E]=S.day}}}
+// 裝甲師的運用(0.44,電腦,所有國家相同)。CAPT=oldax 關閉
+// 1. 守軍(後方城市、港口、邊境)優先派步兵;已經在當守軍的裝甲師,和後方閒置的步兵師換手。
+// 2. 不參加對 AX_FORT 級以上要塞的進攻,留給步兵和砲兵;僵持太久的突破(stallOK)和集中攻勢除外。
+// 3. 選出最適合裝甲的突破方向(平原、要塞低、離敵國首都近、守軍少;計畫要攻打的國家也算),把裝甲師和那裡的步兵師對調。對調不改變各省的師數,不會和前線分配互相拉扯。
+// 史實參照:1940 年德軍把裝甲師集中在盧森堡、亞爾丁方向,馬奇諾防線正面只留步兵。
+const AX_FORT=3,AX_PER=6,AX_MAX=4,AX_GAP=300,AX_KM=1500,AX_HOLD=20;
+const axOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldax');
+const axGar=u=>axOn()&&u.type==='arm'?1:0;
+const axNoFort=(u,e)=>axOn()&&u.type==='arm'&&(S.prov[e].fort||0)>=AX_FORT;
+function axTargets(N,n){const tag=N.tag,pt=planTarget(N),seen=new Set(),L=[];
+  for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;for(const e of NB[i]){if(e>=NL||seen.has(e))continue;const c=S.prov[e].c;const w=atWar(tag,c);if(!(w&&canStrike(tag,i,e)||pt&&c===pt))continue;seen.add(e);const f=S.prov[e].fort||0;if(f>=AX_FORT)continue;
+    const T=TERRAIN[PT[e]],cap=N_(c)&&N_(c).capital;let d=0;for(const u of S.at[e]||[])if(!u.sea&&!friendly(tag,u.p)&&u.org>.2)d++;
+    let v=T.arm*(1-.1*f)/(T.def*(1+.22*f))/(1+d/10);if(cap!=null&&cap>=0)v*=1+500/(200+km(e,cap));if(N._ax&&N._ax.l.includes(e))v*=1.3;/* 已選的方向優先,避免來回調動 */L.push([e,v])}}
+  L.sort((a,b)=>b[1]-a[1]);const out=[];for(const[e]of L){if(out.length>=n)break;if(out.every(x=>km(x,e)>=AX_GAP))out.push(e)}return out}
+function aiArmor(N){if(!axOn()||!N.war.length&&!planTarget(N))return;const tag=N.tag;const free=u=>!u.sea&&!u.path.length&&u.att==null&&!(u._stg>S.day)&&!(u._rf>S.day);
+  const us=S.units.filter(u=>u.tag===tag&&!u.sea),arm=us.filter(u=>u.type==='arm');if(!arm.length)return;
+  const go=(u,p,why)=>{const pa=findPath(tag,u.p,p,u.type,true);if(!pa||!pa.length)return false;u.path=pa;u.rd=null;mvNote(u,'ax',why);return true};
+  /* 守軍換手:後方閒置步兵 → 守軍,裝甲師解除守軍身分 */
+  for(const a of arm){if(a.hg==null||a.att!=null)continue;const c=us.filter(u=>u.type!=='arm'&&u.hg==null&&free(u)&&u.org>.3&&!hostileAdj(tag,u.p)&&km(u.p,a.hg)<AX_KM).sort((x,y)=>km(x.p,a.hg)-km(y.p,a.hg))[0];if(!c)continue;
+    if(c.p!==a.hg&&!go(c,a.hg,'守軍換手'))continue;c.hg=a.hg;c.og=a.og;a.hg=null;a.og=null}
+  const T=axTargets(N,Math.max(1,Math.min(AX_MAX,Math.floor(arm.length/AX_PER))));N._ax={d:S.day,l:T};if(!T.length)return;
+  const slot=T.map(e=>{const st=NB[e].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));const S0=new Set(st);let k=0;for(const a of arm){const d=a.path.length?a.path[a.path.length-1]:a.p;if(a.att===e||a.hg==null&&S0.has(d))k++}return{e,st,k,n:Math.ceil(arm.length/T.length)}});
+  const near=new Set();for(const s of slot)for(const q of s.st)near.add(q);
+  for(const a of arm){if(a.hg!=null||!free(a)||a.org<.55||near.has(a.p)||a._axD!=null&&S.day-a._axD<AX_HOLD)continue;
+    for(const s of slot.filter(s=>s.k<s.n&&s.st.length&&km(a.p,s.e)<AX_KM).sort((x,y)=>km(a.p,x.e)-km(a.p,y.e))){let ok=false;
+      for(const q of s.st.slice().sort((x,y)=>km(a.p,x)-km(a.p,y))){const c=(S.at[q]||[]).filter(u=>u.tag===tag&&u.type!=='arm'&&u.hg==null&&free(u)).sort((x,y)=>x.org-y.org)[0];const p0=a.p;
+        if(!c&&sideCount(tag,q)>=provCap(q))continue;if(!go(a,q,'突破方向:'+pname(s.e)))continue;a._axD=S.day;if(c&&go(c,p0,'和裝甲師對調'))c._axD=S.day;s.k++;ok=true;break}
+      if(ok)break}}}
 // 後備接替(0.44,所有國家相同,玩家的集團軍也一樣):進攻中的師組織度低於 RL_OUT 就退下休整,由旁邊省份組織度 RL_IN 以上、閒置的師一換一補上。
 // 原本打累的師一直佔著進攻名額(寬度上限連它們一起算),旁邊有後備也上不去,同一批師打到組織度耗盡為止。
 // 只換不加:進攻的師數不變。同一省的後備優先(方向數不變);換上去之後那一省留下的兵力仍要擋得住其他敵軍(和發動進攻時的留守標準相同)。
@@ -270,7 +298,7 @@ function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).lengt
   for(const b of S.battles){const E=b.E;if(battleStalled(b))continue;const T={};for(const u of on[E]||[])if(u.att===E&&u.org<RL_OUT&&!u.man)(T[u.tag]=T[u.tag]||[]).push(u);
     for(const tag in T){const N=N_(tag);if(!N)continue;const pl=!N.ai,AM={};if(pl)for(const A of N.armies||[])AM[A.id]=A;const op=u=>u.lent&&u.lent.e===E?u.lent.a:u.army;
       const res=[],thr={},pw={},idle={};for(const q of NB[E]){if(q>=NL||!friendly(tag,q)||!canStrike(tag,q,E))continue;let t=0;for(const x of NB[q])if(x<NL&&x!==E&&atWar(tag,S.prov[x].c))t=Math.max(t,enemyAtkPow(tag,x,q));thr[q]=t*.7;pw[q]=0;idle[q]={};
-        for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._stg>S.day)continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45)res.push([u,unitPow(u,E,true),d])}}
+        for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._stg>S.day)continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45&&(pl||!axNoFort(u,E)))res.push([u,unitPow(u,E,true),d])}}
       if(!res.length)continue;res.sort((x,y)=>y[1]-x[1]);const by={};let n=0;
       for(const u of T[tag].sort((x,y)=>x.org-y.org)){const A=pl?AM[op(u)]:null;if(pl&&(!A||A.hold||A.obj==null))continue;
         const ok=r=>{const v=r[0],q=v.p;if(r.x||pl&&v.army!==A.id)return false;if(pl&&q!==u.p&&(A.keep||0)>=idle[q][v.army])return false;return pw[q]-r[2]>=thr[q]||thr[q]<=0};
@@ -487,8 +515,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       let my=0,en=0;const seenE=new Set();for(const p of fr){let adj=false;for(const q of NB[p])if(q<NL&&S.prov[q].c===x){adj=true;if(!seenE.has(q)){seenE.add(q);for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag))en+=unitPow(d,q,false)}}
         if(adj)for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)my+=unitPow(u,p,false)}
       return sxC[x]=en>0&&my>=en*STALL_RATIO};
-    for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=enemyFrontPow(tag,e);let ap=0;const us=[];
-      for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle(u)&&!resp.has(u)&&u.org>.55&&u.str>.45);
+    for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=enemyFrontPow(tag,e);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
+      for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
         // 留守:足以擋住其他相鄰敵軍的兵力
         let thr=0;for(const x of NB[q])if(x!==e&&atWar(tag,S.prov[x].c))thr=Math.max(thr,enemyAtkPow(tag,x,q));
         here.sort((a,b)=>unitPow(a,q,false)/unitPow(a,e,true)-unitPow(b,q,false)/unitPow(b,e,true));
