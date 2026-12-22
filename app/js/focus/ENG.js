@@ -43,7 +43,7 @@ FOCUS2.ENG=()=>[
   {id:'e_special',n:'英美特殊關係',branch:'pol',tier:'m',x:1,y:4,req:['e_cabinet'],avail:{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'},ai:14,d:'與美國建立緊密的軍事與情報合作,引進美國的生產技術。',fx:[['fn','英國得到 2 座軍工廠的外援(變賣黃金與海外資產向美國購買,不扣美國的工廠)',N=>{N.lend+=2}],['spirit','el_special'],['spirit','el_cashdebt']]},
   {id:'e_ansov',n:'英蘇協定',branch:'pol',tier:'s',x:2,y:4,req:['e_cabinet'],avail:E_SOVGER,ai:13,d:'德國進攻蘇聯後,英蘇共同對抗德國。',
     fx:[['ws',.05],['fn','蘇聯獲得 2 座軍工廠的英國援助(英國軍工廠 −1)',N=>FX.lend(N,'SOV',2)]]},
-  {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,d:'拉攏蘇聯,組成對抗德國的聯盟。',
+  {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,bypass:{f:()=>allied('ENG','SOV'),t:'已經和蘇聯同一陣營'},d:'拉攏蘇聯,組成對抗德國的聯盟。',
     fx:[['ws',.05],['fn','發出事件邀請蘇聯加入同盟國(回覆後會跳出通知)。電腦控制的蘇聯只在和德國交戰時答應(史實上蘇聯在德國入侵前沒有加入英國陣營);玩家控制的蘇聯自己決定。拒絕時解鎖決議「再次邀請蘇聯」(到總覽的「決議」區塊使用)',N=>engGrandAsk(N)]]},
   // 工業
   {id:'e_shadow',n:'影子工廠',branch:'ind',tier:'m',x:5,y:0,ai:2,d:'在平時建立可轉為軍用的影子工廠。',fx:[['build','mil',2]]},
