@@ -379,6 +379,9 @@ function orderUnits(units,dest){let ok=0,fail='';const bad=[];
     /* 玩家的移動:內陸目的地(陸路到不了、也不靠海),例如季馬:海運到離目的地最近、走得到的我方港口,上岸再走陸路 */
     if(u.tag===S.player&&!P[dest].s.length&&friendly(u.tag,dest)&&P[u.p].s.length&&window.CAPT!=='oldmv'){const ck=u.p+'|'+u.type;units._ipc=units._ipc||{};if(!(ck in units._ipc))units._ipc[ck]=inlandPort(u,dest);const port=units._ipc[ck];if(port&&orderSea(u,port.p,'pl',`內陸目的地${pname(dest)}:先海運到${pname(port.p)}`)===true){u.sea.then=dest;ok++;units._inl=units._inl||{};units._inl[port.p]=(units._inl[port.p]||0)+1;continue}}
     const r=orderSea(u,dest,u.tag===S.player?'pl':'ev');if(r===true)ok++;else{fail=r;bad.push(u)}}
+  /* 登陸作戰:同一天下令、登陸同一省份的師,等航程最長的那批,同一天一起上岸(原本各算各的航程,近的港口先到就單獨登陸,例如 1+9 師)。一般海運不等。電腦的登陸(aiInvade)放在 0.44 一起測 */
+  units._wait=null;if(units[0]&&units[0].tag===S.player){const G=S.units.filter(u=>u.tag===S.player&&u.sea&&u.sea.inv&&!u.sea.para&&u.sea.dst===dest&&u.sea.d0===S.day);const m=Math.max(0,...G.map(u=>u.sea.days));
+    if(G.some(u=>u.sea.days!==m)){for(const u of G)u.sea.days=m;units._wait={n:G.length,d:m,ports:new Set(G.map(u=>u.sea.from)).size}}}
   if(units._inl&&units[0]&&units[0].tag===S.player)for(const[p,n]of Object.entries(units._inl))log(`${pname(dest)}在內陸、陸路走不到:${n} 個師先海運到${pname(+p)},上岸後走陸路前往${pname(dest)}。`,'','mil');
   return{ok,fail,bad}}
 /* 調動來源紀錄(只記錄,不影響任何判斷):每個師留最近 3 筆「日期、來源、理由、目的地」,顯示在師的資訊裡。
