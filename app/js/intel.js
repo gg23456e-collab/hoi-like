@@ -31,7 +31,7 @@ function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuard
   let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null)continue;if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
   const got=[];const used=new Set();
   for(const p of L){if(n>=cap)break;let g=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null))g+=u.str;
-    while(g<RES_GAR&&n<cap){const c=pool.filter(u=>!used.has(u)&&u.og==null&&u.type==='inf'&&!u.sea&&u.att==null&&!u.path.length).sort((a,b)=>(km(a.p,p)/400+a.str*2)-(km(b.p,p)/400+b.str*2))[0];if(!c)break;used.add(c);
+    while(g<RES_GAR&&n<cap){const c=pool.filter(u=>!used.has(u)&&u.og==null&&u.type==='inf'&&!u.sea&&u.att==null&&!u.path.length&&(player||!cgLock(u)||u.p===p)).sort((a,b)=>(km(a.p,p)/400+a.str*2)-(km(b.p,p)/400+b.str*2))[0];if(!c)break;used.add(c);
       const path=c.p===p?[]:findPath(tag,c.p,p,c.type,true);if(!path)continue;mark(c,p);c.path=path;mvNote(c,'og');g+=c.str;n++;got.push([c,p])}}
   for(const u of S.units)if(u.tag===tag&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path){u.path=path;mvNote(u,'og')}}
   return got}
