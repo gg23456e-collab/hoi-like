@@ -794,9 +794,34 @@ const BT=new Map();
 function btRestore(){BT.clear();for(const t of S._bt||[]){BT.set(t.E,{...t,a:new Map(t.a),d:new Map(t.d),ta:t.ta?new Set(t.ta):undefined,td:t.td?new Set(t.td):undefined})}delete S._bt}
 // 夾擊寬度(所有國家相同):攻方每多一個進攻方向,戰場寬度 +35%,最多 1.75 倍(舊規則 +50%、最多 2 倍,CAPT='oldwidth' 可切回)
 function flankMult(tag,dirs){const old=typeof window!=='undefined'&&window.CAPT==='oldwidth';const N=N_(tag);return Math.min(old?2:1.75,1+(old?.5:.35)*(dirs-1)*Math.max(0,1+((N&&mods(N).flank)||0)))}
-function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall};BT.set(b.E,t);btStart(b)}
+function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall,nA0:b.nAall};{const pl=S.player;if(pl&&(b.at===pl||b.dt===pl||allied(pl,b.at)||allied(pl,b.dt)))t.sn=btSnap(b,A,D)}BT.set(b.E,t);btStart(b)}
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
   t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.maxDw=Math.max(t.maxDw||0,D.length);if(S.player){const np=(S.at[b.E]||[]).filter(u=>!u.sea&&u.tag===S.player).length;t.maxDp=Math.max(t.maxDp||0,np)}t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall;t.nA1=b.nAall}
+// 戰鬥主因(只用來寫戰報,不影響戰鬥):開打時把戰力比拆成各項因素,正數=對攻方不利。o 是其他(單師戰力:裝備、編制、國家加成)
+function btSnap(b,A,D){const p=b.E,av=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:1,L=x=>Math.log(Math.max(.02,x));const oA=av(A,u=>u.org),oD=av(D,u=>u.org),q=S.prov[p];
+  const sA=av(A,u=>inSupply(u)?1:0),sD=av(D,u=>inSupply(u)?1:0);
+  const c={n:L(b.nD/b.nA),org:L((.55+.45*oD)/(.55+.45*oA)),str:L(av(D,u=>u.str)/av(A,u=>u.str)),ter:L(TERRAIN[PT[p]].def),fort:L(1+.22*(q.fort||0)),dig:L(1+.25*av(D,u=>u.entr||0)),air:L(b.zD/b.zA),wx:-L(wxAtk(p))-(A.some(u=>isWinter(p,u.tag))?L(.6):0),sup:L((.5+.5*sD)/(.5+.5*sA))};
+  let s=0;for(const k in c){c[k]=+c[k].toFixed(3);s+=c[k]}c.o=+(-L(b.r)-s).toFixed(3);
+  return{c,nA:b.nA,nD:b.nD,dirs:b.dirs,oA:+oA.toFixed(2),oD:+oD.toFixed(2),strA:+av(A,u=>u.str).toFixed(2),strD:+av(D,u=>u.str).toFixed(2),za:+(b.zD/b.zA).toFixed(2),t:TERRAIN[PT[p]].n,fort:q.fort||0,sA:+sA.toFixed(2),sD:+sD.toFixed(2),over:+Math.min(1,...A.map(u=>stackF(u))).toFixed(2)}}
+function btCause(t,o){const s=t.sn;if(!s)return null;const pc=x=>Math.round(x*100)+'%',c=s.c,r0=t.r0,f2=x=>(+x).toFixed(2);
+  if(!o.won){
+    if(/殲滅/.test(o.why))return o.why;
+    // 1. 下令後情況變了
+    if(o.rp!=null&&r0<o.rp*.75){const w=`勝算從 ${f2(o.rp)} 掉到 ${f2(r0)}`;
+      if(o.pn!=null&&t.nD0>=o.pn+2&&t.nD0>=o.pn*1.25)return `下令後守軍從 ${o.pn} 師增加到 ${t.nD0} 師,${w}`;
+      if(t.nA0<=t.maxA*.6)return `部隊沒有同時到,開打時只有 ${t.nA0} 師(後來最多 ${t.maxA} 師),${w}`}
+    // 2. 打到一半守軍增援
+    if(r0>=.8&&t.maxD>=t.nD0+2&&t.maxD>=t.nD0*1.3)return `交戰中守軍增援,從 ${t.nD0} 師增加到 ${t.maxD} 師`;
+    // 3. 開打時勝算不差:撤走,或組織度先耗盡
+    if(r0>=1){if(o.left)return '部隊打到一半被調走';return s.over<.95?`久攻不下,部隊超出補給上限,組織度恢復只有 ${pc(s.over)},無法輪替`:'久攻不下,進攻部隊的組織度先耗盡'}
+    // 4. 一開始就打不贏:取影響最大的一項
+    const K=Object.keys(c).sort((a,b)=>c[b]-c[a]),k=K[0];
+    const T={n:t.maxA>s.nA&&t.nA0>s.nA?`戰場寬度只容得下 ${s.nA} 師,守軍上場 ${s.nD} 師,人再多也排不上去`:`兵力不足,上場 ${s.nA} 師對守軍 ${s.nD} 師`,org:`部隊太累,開打時組織度只有 ${pc(s.oA)}(守軍 ${pc(s.oD)})`,str:`部隊殘缺,開打時兵力只有 ${pc(s.strA)}(守軍 ${pc(s.strD)})`,ter:`地形不利(${s.t})`,fort:`對方有 ${s.fort} 級要塞`,dig:`守軍構築了工事(守方 +${Math.round((Math.exp(c.dig)-1)*100)}%)`,air:`敵方握有制空權(守方 +${Math.round((s.za-1)*100)}%)`,wx:'天氣惡劣',sup:`補給不足,${pc(1-s.sA)}的進攻部隊斷了補給`,o:'單師戰力比守軍弱(裝備、編制、將領或國家加成)'};
+    /* 去掉最大的一項還是打不贏(勝算不到 0.9),就把第二項也寫出來 */return T[k]+(r0*Math.exp(c[k])<.9&&c[K[1]]>=.08?`;其次:${T[K[1]]}`:'')}
+  // 打贏:對攻方最有利的一項
+  if(r0<.8&&t.maxA>=t.nA0*1.3)return `後續部隊到齊,從 ${t.nA0} 師增加到 ${t.maxA} 師`;
+  const k=Object.keys(c).reduce((a,b)=>c[b]<c[a]?b:a);if(c[k]>-.05)return '雙方接近,守軍的組織度先耗盡';
+  return{n:s.dirs>1?`${s.dirs} 個方向夾擊,上場 ${s.nA} 師對 ${s.nD} 師`:`兵力較多,上場 ${s.nA} 師對 ${s.nD} 師`,org:`守軍太累,組織度只剩 ${pc(s.oD)}`,str:`守軍殘缺,兵力只剩 ${pc(s.strD)}`,air:'攻方握有制空權',sup:'守軍斷了補給',o:'單師戰力比守軍強(裝備、編制、將領或國家加成)'}[k]||'雙方接近,守軍的組織度先耗盡'}
 // 開始交戰寫進日誌:我方進攻每天合併成一則;敵軍進攻我方的重要城市(勝利點 5 以上或首都)個別寫
 function btStart(b){const pl=S.player;if(!pl)return;const q=S._bs=S._bs&&S._bs.d===S.day?S._bs:{d:S.day,a:[],dd:[]};
   if(b.at===pl)q.a.push(`${pname(b.E)}(${b.nAall} 對 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)})`);
@@ -821,9 +846,10 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
       const top=o=>Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([p,n])=>`${n} 師${pname(+p)}`).join('、');const P2=[];
       if(tired)P2.push(`${tired} 師組織度耗盡退出`);if(Object.keys(hit).length)P2.push(`改去進攻:${top(hit)}`);if(Object.keys(go).length)P2.push(`調往:${top(go)}`);if(stay)P2.push(`${stay} 師停在原地(戰力比不夠,不再進攻)`);
       if(P2.length)why+=`(${P2.join(';')})`}
-    const rec={E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nDw:t.maxDw,nDp:t.maxDp,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null,cmd:t.at===pl&&typeof p2Credit==='function'?p2Credit(pl,E,t.a)||null:null};
+    const pq=S.pred&&S.pred[t.at+'|'+E],pOk=pq&&pq.d>=t.d0-30&&pq.d<=t.d0+3;const left0=/^(攻方停止進攻|守方增援後)/.test(why)&&alive.filter(u=>u.org<.3).length<alive.length*.4;
+    const rec={cs:btCause(t,{won,why,rp:pOk?pq.r:null,pn:pOk&&pq.d<=t.d0?pq.nD:null,left:left0}),E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nDw:t.maxDw,nDp:t.maxDp,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null,cmd:t.at===pl&&typeof p2Credit==='function'?p2Credit(pl,E,t.a)||null:null};
     if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
-    if(mineA&&!won&&t.at===pl&&days>=3)log(btLine(rec),'','mil')}}
+    if(mineA&&!won&&t.at===pl&&days>=3)log(rec.cs?`${btHead(rec)}(點地名看詳細數字)`:btLine(rec),'','mil')}}
 /* 守方師數的說明:省內守軍包含盟軍與排不進戰場寬度的預備隊,分開寫(玩家常以為「37 對 18」是全部上場) */
 function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0&&dt&&allied(pl,dt))L.push('守軍全是盟軍,沒有我國部隊');
   if(inP&&nDp!=null&&nDp<nD)L.push(`其中我國 ${nDp} 師、盟軍 ${nD-nDp} 師`);if(nDw&&nDw<nD)L.push(`戰場寬度只容得下 ${nDw} 師同時上場`);return L.length?`(${L.join(';')})`:''}
@@ -835,6 +861,8 @@ function atkLogEnd(E,t){if(typeof window==='undefined'||!window.ATKLOG)return;co
   const byId=new Map();for(const u of S.units)byId.set(u.id,u);const loss=m=>{let l=0,k=0;for(const[id,s0]of m){const u=byId.get(id);if(!u){l+=s0;k++}else l+=Math.max(0,s0-u.str)}return{l:+l.toFixed(1),k}};
   const c=S.prov[E].c,left=!(S.at[E]||[]).some(d=>!d.sea&&atWar(t.at,d.tag)),taken=c===t.at||allied(t.at,c);const alv=[...t.a.keys()].some(id=>byId.has(id));
   const la=loss(t.a),ld=loss(t.d);(window.__atkLog=window.__atkLog||[]).push({d0:t.d0,d1:S.day,days:S.day-t.d0,at:t.at,dt:t.dt,E,est:est?est.r:null,src:est?est.src:null,r0:t.r0!=null?+t.r0.toFixed(2):null,r1:t.r!=null?+t.r.toFixed(2):null,res:taken?'攻下':left?'守方撤退':!alv?'攻方被殲滅':'停止或被擊退',nA:t.maxA,nD:t.maxD,la:la.l,ka:la.k,ld:ld.l,kd:ld.k})}
+/* 戰報標題:結果+主因一句話;詳細數字在 btLine(省份卡「上次在此的戰鬥」、陸軍頁「最近結束的戰鬥」可以展開) */
+function btHead(r){const x=dateOf(r.d1);return `${x.y}/${x.m} ${r.ta?r.ta.map(nm).join('+'):nm(r.at)}進攻${pname(r.E)}${r.won?(r.why==='守方撤退'?'成功(守軍撤退,尚未佔領)':'成功'):'失敗'}。主因:${r.cs||r.why}。`}
 function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
   return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)}${r.cmd?`(${r.cmd})`:''} ${r.ea||(r.nA1!=null&&r.nA1!==r.nA)?'最多 ':''}${r.nA} 師${r.nA1!=null&&r.nA1!==r.nA?`(最後一天 ${r.nA1} 師)`:''}進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD1!=null&&r.nD1!==r.nD?`最多 ${r.nD} 師(最後一天 ${r.nD1} 師)`:`${r.nD} 師`}${btDefNote(r.nD,r.nDp,r.nDw,r.dt,r.td,r.E!=null&&(P[r.E].tag===S.player||S.prov[r.E].o===S.player))},${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
