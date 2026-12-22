@@ -1249,7 +1249,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'p2dis':{if(p2Dismiss(N,k))toast('已解聘。同職位 30 天內不能再聘。','');break}
     case'fold':{UI.fold=UI.fold||{};const cur=UI.fold[k]!=null?UI.fold[k]:!!(FOLD_DEF[k]&&FOLD_DEF[k](N));UI.fold[k]=!cur;break}
     case'advopen':{UI.advOpen=UI.advOpen===k?null:k;break}
-    case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else toast('已聘用新顧問。','good');break}
+    case'hire':{const r=hireAdv(N,k);if(r!==true)toast(r,'warn');else if(!p2On(N))toast('已聘用新顧問。','good');/* 人物系統開著時,聘用的消息已經寫出是誰 */break}
     case'defopen':e.preventDefault();UI.defOpen=!UI.defOpen;renderPane(true);break;
     case'defpref':{N.defPref=N.defPref||{};const vv=b.dataset.v;if(vv)N.defPref[k]=vv;else delete N.defPref[k];renderPane(true);break}
     case'autofac':N.autoFac=!N.autoFac;if(N.autoFac){fillIdleDocks(N,true);const n=fillIdleLines(N,true);if(n)toast(`${n} 座閒置軍工廠已補進生產線。`,'good')}break;
@@ -1643,7 +1643,8 @@ function toastBox(t,ms){const box=$('toasts');box.prepend(t);/* 人物通知不�
 function fillToast(t,head,lines){t.textContent='';const hd=document.createElement('b');hd.textContent=head;t.appendChild(hd);
   for(const m of lines.slice(0,5)){const d=document.createElement('div');d.textContent='・'+m;t.appendChild(d)}
   if(lines.length>5){const d=document.createElement('div');d.className='mut';d.textContent=`…另外 ${lines.length-5} 項,請看戰報`;t.appendChild(d)}}
-function flushToasts(){UI.tqT=null;const L=UI.tq||[];UI.tq=[];if(!L.length)return;
+function flushToasts(){UI.tqT=null;let L=UI.tq||[];UI.tq=[];if(!L.length)return;
+  /* 同一件事已經有一則消息:「自動暫停:…」那一則不再重複(頂部的暫停橫幅仍會寫出原因) */{const has=new Set(L.map(x=>x[0]));L=L.filter(x=>!(x[0].startsWith('自動暫停:')&&has.has(x[0].slice(5))))}
   const lines=countLines(L.map(x=>x[0]));if(lines.length===1&&L.length===1){toast(L[0][0],L[0][1]);return}
   const rank={bad:4,warn:3,big:2,good:1};const k=L.reduce((a,[,x])=>(rank[x]||0)>(rank[a]||0)?x:a,'');
   const t=document.createElement('div');t.className='toast '+k;fillToast(t,`${L.length} 則消息`,lines);toastBox(t,7000)}
