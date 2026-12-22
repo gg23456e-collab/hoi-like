@@ -66,23 +66,6 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
   const cs=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=3&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
   for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
   return l}
-// 登陸守備(0.44,所有國家相同):敵人登陸得到的港口再加強,包括佔領來的領土(例如德國佔領的丹麥)。coastWant 只看本國原有領土,每城多半 1 個師。
-// 條件:交戰國有水面艦隊,從它們的港口 6 個海域內到得了(和電腦登陸的距離相同),而且敵方水面艦隊總戰力達到我方陣營的一半。
-// 每港最多補到 2 個師,總數最多全軍 4%;順序和電腦挑登陸點相同:勝利點高、離本國首都 700 公里內、守軍少的優先。殖民地另有 colonyWant,首都 3000 公里外的佔領地不守。CAPT=oldlg 關閉
-const LG_CAP=.04,LG_N=2,LG_SEA=6;
-function landGuardWant(N,nU){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&window.CAPT==='oldlg'))return[];const tag=N.tag,wk=N.war.join();if(N._lg&&S.day-N._lg.d<10&&N._lg.w===wk)return N._lg.l;const l=[];N._lg={d:S.day,w:wk,l};
-  let budget=Math.round(nU*LG_CAP);if(budget<=0)return l;
-  const sp=f=>f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv>0;const en=N.war.filter(t=>alive(t)&&S.fleets.some(f=>f.tag===t&&sp(f)));if(!en.length)return l;
-  let pe=0,pm=0;for(const f of S.fleets){if(en.includes(f.tag))pe+=surfStr(f);else if(allied(tag,f.tag))pm+=surfStr(f)}if(pe<pm*.5)return l;
-  const reach=new Set();for(const t of en){const dz=new Map(),q=[];for(let i=0;i<NL;i++)if(S.prov[i].c===t)for(const z of P[i].s)if(!dz.has(z)){dz.set(z,1);q.push(z)}
-    for(let k=0;k<q.length;k++){const d=dz.get(q[k]);if(d>=LG_SEA)continue;for(const y of seaNb(q[k],t))if(!dz.has(y)){dz.set(y,d+1);q.push(y)}}for(const z of q)reach.add(z)}
-  const cap=N.capital,val=p=>(PV[p]+2)*(cap!=null&&cap>=0&&km(p,cap)<700?1.5:1);const cs=[];
-  for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&PV[i]>=3&&P[i].s.some(z=>reach.has(z))&&!colonial(tag,i)&&(P[i].tag===tag||km(i,cap)<3000)&&!hostileAdj(tag,i))cs.push(i);
-  /* 一個一個師分:每次給「價值 ÷(已有守軍 + 1)」最高的港口(登陸方也是挑價值高、守軍少的);coastWant 已經派的先算進去 */
-  const base=new Map(coastOn()&&!isIsland(N)?coastWant(N,nU):[]),g=new Map();for(const p of cs)g.set(p,base.get(p)||0);
-  while(budget>0){let b=-1,bv=0;for(const p of cs){const k=g.get(p);if(k>=LG_N)continue;const v=val(p)/(k+1);if(v>bv){bv=v;b=p}}if(b<0)break;g.set(b,g.get(b)+1);budget--}
-  for(const p of cs)if(g.get(p)>(base.get(p)||0))l.push([p,g.get(p)]);
-  return l}
 // 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
 // 史實參照:關東軍、蘇聯遠東軍、德國 1939 年留守西線。window.CAPT='oldbw' 關閉
@@ -118,7 +101,7 @@ function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-
   for(const h in byX){const o=byX[h];let en=0;for(const k of o.q.values())en+=k;let sub=0;if(!BW_OLD())for(const p of o.p.keys())sub+=subN(p);const need=Math.round(en*BW_R*(hasNap(tag,h)?BW_NAP:1))-sub;if(need<=0)continue;
     let tw=0;for(const v of o.p.values())tw+=v;for(const[p,v]of o.p){const n=Math.min(budget,Math.max(1,Math.round(need*v/tw)));if(n<=0)break;add.set(p,(add.get(p)||0)+n);budget-=n}}
   for(const[p,n]of add)l.push([p,Math.min(n,provCap(p))]);return l}
-function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N).concat(landGuardWant(N,us.length)):[];
+function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag&&!(bwOn()&&N_(S.prov[u.hg].c)&&N_(S.prov[u.hg].c).over===tag)){u.hg=null;u.og=null}
   const want=[];
@@ -267,9 +250,11 @@ function planReady(N){const t=planTarget(N);if(!t)return 0;const L=S.units.filte
   return L.filter(u=>near.has(u.p)).length/L.length}
 // 測試版:超出省份補給上限時,把多出來的閒置師移到附近還有空位的己方或盟軍省份(交戰時優先移到非前線省份當預備隊)
 function aiDecongest(N){if(!S.exp||window.CAPT==='noai')return;const tag=N.tag;const inc={};const idle=u=>!u.path.length&&u.att==null&&!u.sea&&u.hg==null&&!(u._stg>S.day);let moved=0;
-  const room=q=>provCap(q)-sideCount(tag,q)-(inc[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
-  const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&sideCount(tag,u.p)>provCap(u.p))over.add(u.p);
-  for(const p of over){let k=sideCount(tag,p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
+  /* 空位依目的地計算(路上的己方和盟軍也算);超額只看停在省內的師,路過的不算(路過的會自己走掉,不必為它疏散)。CAPT=oldoth 恢復 */
+  const goS=window.CAPT!=='oldoth',dst={},stay={};if(goS)for(const u of S.units){if(u.sea||!(u.tag===tag||allied(tag,u.tag)))continue;const go=u.path.length>0,d=go?u.path[u.path.length-1]:u.p;dst[d]=(dst[d]||0)+1;if(!go)stay[u.p]=(stay[u.p]||0)+1}
+  const cnt=q=>goS?(stay[q]||0):sideCount(tag,q);const room=q=>provCap(q)-(goS?(dst[q]||0):sideCount(tag,q))-(inc[q]||0);const front=q=>NB[q].some(y=>y<NL&&atWar(tag,S.prov[y].c));
+  const over=new Set();for(const u of S.units)if(u.tag===tag&&!u.sea&&!over.has(u.p)&&cnt(u.p)>provCap(u.p))over.add(u.p);
+  for(const p of over){let k=cnt(p)-provCap(p);const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
     const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];const fp=N.war.length&&hostileAdj(tag,p);/* 前線省份(進攻集結):只往旁邊 2 格內、有空位的前線省份疏散,不往後方拉 */for(let i=0;i<NL;i++){if(!(d[i]>0))continue;if(fp){if(d[i]<=2&&hostileAdj(tag,i))cand.push(i)}else if(d[i]<=5&&(!hostileAdj(tag,i)||N.war.length===0))cand.push(i)}
     for(const u of here){if(k<=0||moved>=25)break;let best=-1,bs=-1e9;for(const q of cand){if(room(q)<1)continue;const sc=-d[q]-(N.war.length&&front(q)?3:0)+Math.min(3,room(q))*.2;if(sc>bs){bs=sc;best=q}}
       if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;mvNote(u,'dc','補給上限');inc[best]=(inc[best]||0)+1;k--;moved++}}}}
@@ -373,7 +358,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
-    const oth={};if(S.exp)for(const p of fr){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag)&&u.str>=.3&&u.org>=.2)n++;oth[p]=n}/* 盟軍殘兵不算佔位(和玩家相同) */
+    const oth={};if(S.exp){for(const p of fr)oth[p]=0;/* 盟軍依目的地計算:正在路上的也算(和玩家的集團軍相同)。只算已到的話,各國會同時往同一省派兵而超過上限。CAPT=oldoth 恢復 */const goS=window.CAPT!=='oldoth';for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=goS&&u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}}/* 盟軍殘兵不算佔位(和玩家相同) */
     {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,provCap(p)-oth[p]):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
       if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
     // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵
