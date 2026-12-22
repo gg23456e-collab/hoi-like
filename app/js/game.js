@@ -844,7 +844,7 @@ function btSnap(b,A,D){const p=b.E,av=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/
   const sA=av(A,u=>inSupply(u)?1:0),sD=av(D,u=>inSupply(u)?1:0);
   const c={n:L(b.nD/b.nA),org:L((.55+.45*oD)/(.55+.45*oA)),str:L(av(D,u=>u.str)/av(A,u=>u.str)),ter:L(TERRAIN[PT[p]].def),fort:L(1+.22*(q.fort||0)),dig:L(1+.25*av(D,u=>u.entr||0)),air:L(b.zD/b.zA),wx:-L(wxAtk(p))-(A.some(u=>isWinter(p,u.tag))?L(.6):0),sup:L((.5+.5*sD)/(.5+.5*sA))};
   let s=0;for(const k in c){c[k]=+c[k].toFixed(3);s+=c[k]}c.o=+(-L(b.r)-s).toFixed(3);
-  return{c,nA:b.nA,nD:b.nD,dirs:b.dirs,oA:+oA.toFixed(2),oD:+oD.toFixed(2),strA:+av(A,u=>u.str).toFixed(2),strD:+av(D,u=>u.str).toFixed(2),za:+(b.zD/b.zA).toFixed(2),t:TERRAIN[PT[p]].n,fort:q.fort||0,sA:+sA.toFixed(2),sD:+sD.toFixed(2),over:+Math.min(1,...A.map(u=>stackF(u))).toFixed(2)}}
+  return{c,nA:b.nA,nD:b.nD,dirs:b.dirs,oA:+oA.toFixed(2),oD:+oD.toFixed(2),strA:+av(A,u=>u.str).toFixed(2),strD:+av(D,u=>u.str).toFixed(2),za:+(b.zD/b.zA).toFixed(2),sa:+supAt(b.at,PAZ[p]).toFixed(2)/* 攻方在這個空域的制空權 */,t:TERRAIN[PT[p]].n,fort:q.fort||0,sA:+sA.toFixed(2),sD:+sD.toFixed(2),over:+Math.min(1,...A.map(u=>stackF(u))).toFixed(2)}}
 function btCause(t,o){const s=t.sn;if(!s)return null;const pc=x=>Math.round(x*100)+'%',c=s.c,r0=t.r0,f2=x=>(+x).toFixed(2);
   if(!o.won){
     if(/殲滅/.test(o.why))return o.why;
@@ -858,12 +858,12 @@ function btCause(t,o){const s=t.sn;if(!s)return null;const pc=x=>Math.round(x*10
     if(r0>=1){if(o.left)return '部隊打到一半被調走';return s.over<.95?`久攻不下,部隊超出補給上限,組織度恢復只有 ${pc(s.over)},無法輪替`:'久攻不下,進攻部隊的組織度先耗盡'}
     // 4. 一開始就打不贏:取影響最大的一項
     const K=Object.keys(c).sort((a,b)=>c[b]-c[a]),k=K[0];
-    const T={n:t.maxA>s.nA&&t.nA0>s.nA?`戰場寬度只容得下 ${s.nA} 師,守軍上場 ${s.nD} 師,人再多也排不上去`:`兵力不足,上場 ${s.nA} 師對守軍 ${s.nD} 師`,org:`部隊太累,開打時組織度只有 ${pc(s.oA)}(守軍 ${pc(s.oD)})`,str:`部隊殘缺,開打時兵力只有 ${pc(s.strA)}(守軍 ${pc(s.strD)})`,ter:`地形不利(${s.t})`,fort:`對方有 ${s.fort} 級要塞`,dig:`守軍構築了工事(守方 +${Math.round((Math.exp(c.dig)-1)*100)}%)`,air:`敵方握有制空權(守方 +${Math.round((s.za-1)*100)}%)`,wx:'天氣惡劣',sup:`補給不足,${pc(1-s.sA)}的進攻部隊斷了補給`,o:'單師戰力比守軍弱(裝備、編制、將領或國家加成)'};
+    const T={n:t.maxA>s.nA&&t.nA0>s.nA?`戰場寬度只容得下 ${s.nA} 師,守軍上場 ${s.nD} 師,人再多也排不上去`:`兵力不足,上場 ${s.nA} 師對守軍 ${s.nD} 師`,org:`部隊太累,開打時組織度只有 ${pc(s.oA)}(守軍 ${pc(s.oD)})`,str:`部隊殘缺,開打時兵力只有 ${pc(s.strA)}(守軍 ${pc(s.strD)})`,ter:`地形不利(${s.t})`,fort:`對方有 ${s.fort} 級要塞`,dig:`守軍構築了工事(守方 +${Math.round((Math.exp(c.dig)-1)*100)}%)`,air:(()=>{const me=S.player&&(t.at===S.player||allied(S.player,t.at));return `${me?'敵方':'守方'}空軍佔優(守方戰力 +${Math.round((s.za-1)*100)}%,含近接支援${s.sa!=null?`;${me?'我方':'攻方'}開打時在這個空域的制空權 ${pc(s.sa)}`:''})`})(),wx:'天氣惡劣',sup:`補給不足,${pc(1-s.sA)}的進攻部隊斷了補給`,o:'單師戰力比守軍弱(裝備、編制、將領或國家加成)'};
     /* 去掉最大的一項還是打不贏(勝算不到 0.9),就把第二項也寫出來 */return T[k]+(r0*Math.exp(c[k])<.9&&c[K[1]]>=.08?`;其次:${T[K[1]]}`:'')}
   // 打贏:對攻方最有利的一項
   if(r0<.8&&t.maxA>=t.nA0*1.3)return `後續部隊到齊,從 ${t.nA0} 師增加到 ${t.maxA} 師`;
   const k=Object.keys(c).reduce((a,b)=>c[b]<c[a]?b:a);if(c[k]>-.05)return '雙方接近,守軍的組織度先耗盡';
-  return{n:s.dirs>1?`${s.dirs} 個方向夾擊,上場 ${s.nA} 師對 ${s.nD} 師`:`兵力較多,上場 ${s.nA} 師對 ${s.nD} 師`,org:`守軍太累,組織度只剩 ${pc(s.oD)}`,str:`守軍殘缺,兵力只剩 ${pc(s.strD)}`,air:'攻方握有制空權',sup:'守軍斷了補給',o:'單師戰力比守軍強(裝備、編制、將領或國家加成)'}[k]||'雙方接近,守軍的組織度先耗盡'}
+  return{n:s.dirs>1?`${s.dirs} 個方向夾擊,上場 ${s.nA} 師對 ${s.nD} 師`:`兵力較多,上場 ${s.nA} 師對 ${s.nD} 師`,org:`守軍太累,組織度只剩 ${pc(s.oD)}`,str:`守軍殘缺,兵力只剩 ${pc(s.strD)}`,air:'攻方空軍佔優(制空權與近接支援)',sup:'守軍斷了補給',o:'單師戰力比守軍強(裝備、編制、將領或國家加成)'}[k]||'雙方接近,守軍的組織度先耗盡'}
 // 開始交戰寫進日誌:我方進攻每天合併成一則;敵軍進攻我方的重要城市(勝利點 5 以上或首都)個別寫
 function btStart(b){const pl=S.player;if(!pl)return;const q=S._bs=S._bs&&S._bs.d===S.day?S._bs:{d:S.day,a:[],dd:[]};
   if(b.at===pl)q.a.push(`${pname(b.E)}(${b.nAall} 對 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)})`);
