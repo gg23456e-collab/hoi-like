@@ -1,6 +1,6 @@
 # 更新內容
 
-目前版本 v0.43.24。本檔由 `node tools/changelog.js` 從 `app/js/version.js` 產生,請勿手動編輯。
+目前版本 v0.43.25。本檔由 `node tools/changelog.js` 從 `app/js/version.js` 產生,請勿手動編輯。
 
 ## v0.44.0(2026-12-19)
 
