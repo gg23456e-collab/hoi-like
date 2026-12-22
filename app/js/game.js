@@ -494,7 +494,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
     if(cut.length){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');const msg=`${cut.length} 個師斷了補給(可能被包圍):${w}。${escapeTxt(pl,cut[0].p)}`;
       /* 不管自動暫停有沒有打開,都寫進戰報與重大戰損(兩個師以上;一個師的補給時有時無太常見,只跳自動暫停) */if(cut.length>=2)logLoss(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0].p)}
-    pocketCheck(pl);regionPocketCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
+    pocketCheck(pl);regionPocketCheck(pl);corridorCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
@@ -570,31 +570,49 @@ function regionPocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;cons
       +(ports.length?`要保住部隊:趁港口還在時從${pn}海運撤回,或增援、加強空軍與海軍支援。`:'只能嘗試突圍,或增援打通補給線。');
     if(lv>=2){logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,main)}else log(msg,'warn','mil')}
   for(const k in W)if(!live.has(+k))delete W[k]}
+// 深入敵後的提前警告(只提醒玩家,不影響電腦與戰鬥):我方 6 師以上只靠「一個省份」和後方相連、那一帶沒有港口,而且通道旁邊的敵軍不比通道守軍弱。
+// 上面的大口袋警告要等到已經連不回去才出現,這個在還連得到的時候就先講。同一條通道 30 天內只講一次
+const COR_DIV=6;
+function corridorInfo(tag){const N=N_(tag);const ok=x=>x<NL&&friendly(tag,x)&&!hostileAt(tag,x);const caps=[];for(const X of Object.values(S.nations))if(X.alive&&(X.tag===tag||allied(tag,X.tag))&&X.capital!=null&&X.capital>=0&&ok(X.capital))caps.push(X.capital);if(!caps.length)return[];
+  const reach=c=>{const r=new Set(caps.filter(x=>x!==c)),q=[...r];for(let i=0;i<q.length;i++)for(const y of NB[q[i]])if(y!==c&&!r.has(y)&&ok(y)){r.add(y);q.push(y)}return r};
+  const all=reach(-1),mine={};for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.dead&&all.has(u.p))mine[u.p]=(mine[u.p]||0)+1;const out=[];
+  for(const c of all){if(caps.includes(c)||NB[c].filter(y=>y<NL&&atWar(tag,S.prov[y].c)).length<2||NB[c].filter(y=>all.has(y)).length<2)continue;
+    const r=reach(c),g=[];for(const x of all)if(x!==c&&!r.has(x))g.push(x);if(!g.length||g.some(x=>P[x].s.length))continue;let n=0,main=g[0];for(const x of g){n+=mine[x]||0;if((mine[x]||0)>(mine[main]||0))main=x}if(n<COR_DIV)continue;
+    let ep=0,dp=0;for(const y of NB[c])if(y<NL)for(const u of S.at[y]||[])if(!u.sea&&atWar(tag,u.tag))ep+=unitPow(u,c,true);const D=(S.at[c]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));for(const u of D)dp+=unitPow(u,c,false);
+    if(!ep||ep<dp)continue;out.push({c,n,main,g,nD:D.length,r:dp>0?ep/dp:Infinity})}
+  return out.sort((a,b)=>b.n-a.n||b.r-a.r)}
+function corridorCheck(tag){const N=N_(tag);if(!S.exp||!N||!N.war.length)return;const W=N._cor=N._cor||{};
+  for(const x of corridorInfo(tag)){if(W[x.c]!=null&&S.day-W[x.c]<30)continue;W[x.c]=S.day;const m=pname(x.c);
+    const msg=`注意:${pname(x.main)}一帶的 ${x.n} 個${nm(tag)}師,只靠${m}這一個省份和後方相連。${m}${x.nD?`只有 ${x.nD} 個師防守,旁邊的敵軍約為守軍的 ${x.r.toFixed(1)} 倍`:'沒有守軍,旁邊就有敵軍'};一旦失守,這 ${x.n} 個師會整批被包圍、斷補給。可以增援${m},或趁現在把部隊撤回來。`;
+    logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,x.c);return}}
 // 美軍第一次在歐洲登陸或抵達(英國本土也算)時,通知同陣營的玩家一次:參戰後先看到的多半是太平洋的戰報,歐洲的玩家要等很久才知道美軍來了
 function usaEuropeNews(pl){if(!S.exp||S._usEu||pl==='USA'||!alive('USA')||!atWar('USA','GER')||!allied(pl,'USA'))return;
   const at={};for(const u of S.units){if(u.tag!=='USA'||u.sea)continue;const p=u.p;if(p>=NL||P[p].lon<-12||P[p].lon>45||P[p].lat<34)continue;at[p]=(at[p]||0)+1}
   const L=Object.entries(at).sort((a,b)=>b[1]-a[1]);if(!L.length)return;S._usEu=1;const n=L.reduce((a,x)=>a+x[1],0);
   log(`美軍抵達歐洲:首批 ${n} 個美國師已經在${L.slice(0,2).map(([p])=>`${pname(+p)}(${nm(S.prov[+p].c)})`).join('、')}${L.length>2?'等地':''}。美國開始在歐洲集結兵力。`,'big')}
 // 停著的艦隊:同一海域或相鄰海域有比它強 1.5 倍以上的敵方艦隊時提醒(同一支艦隊 20 天內只提醒一次),並建議最近的安全海域
-/* 離 z 最近、比較安全的海域(沒有則 null):目前沒有優勢敵艦、不緊鄰敵方海岸,優先靠近我方或盟國海岸 */function fleetSafeZone(tag,z){const bad=x=>{const c=seaControl(tag,x);return c.en>c.mine*.8};
+/* 離 z 最近、比較安全的海域(沒有則 null):目前沒有優勢敵艦、不緊鄰敵方海岸,優先靠近我方或盟國海岸 */function fleetSafeZone(tag,z,hp){const bad=x=>{const c=seaControl(tag,x);return c.en>c.mine*.8||hp>0&&navBmbDay(tag,x)*30>=hp*.2};
       const coast=x=>{let en=false,fr=false;for(const b of SEA(x).n){if(b>=NL)continue;const c=S.prov[b].c;if(atWar(tag,c))en=true;else if(allied(tag,c))fr=true}return{en,fr}};
       const seen=new Set([z]);let fr=[z],alt=null;for(let d=0;d<6&&fr.length;d++){const nx=[];for(const a of fr)for(const b of SEA(a).n){if(b<NL||seen.has(b))continue;seen.add(b);nx.push(b);if(bad(b))continue;const c=coast(b);if(c.en)continue;if(c.fr)return b;if(alt==null)alt=b}fr=nx}return alt}
+/* 敵方海軍轟炸機每天對這片海域造成的總傷害(和 air.js 的結算同一條公式;分攤給海域裡所有和它交戰的艦隊) */function navBmbDay(tag,z){let t=0;for(const N of Object.values(S.nations)){if(!N.alive||!N.wing||!atWar(tag,N.tag))continue;for(const k in N.wing){const w=N.wing[k];if(w.nav>0&&AZ[k]&&AZ[k].seas.includes(z))t+=w.nav*mods(N).navb*supAt(N.tag,+k)*.012*(MED_SEAS.has(z)?1+(mods(N).medTorp||0):1)}}return t}
+/* 停在 z 的我方艦隊會不會被飛機炸光:照目前的敵機,30 天內會損失兩成以上才算。回傳 {hp,day:每天損失,days:約幾天全滅} */function fleetAirDanger(tag,z,fs){const d=navBmbDay(tag,z);if(d<=0)return null;const all=S.fleets.filter(f=>f.z===z&&allied(tag,f.tag));const hp=fs.reduce((a,f)=>a+fleetHP(f),0),day=d*fs.length/Math.max(1,all.length);return hp>0&&day*30>=hp*.2?{hp,day,days:Math.max(1,Math.ceil(hp/day))}:null}
 /* 玩家的「撤回」按鈕:停在原地、自己或旁邊海域的敵方艦隊有 1.5 倍以上戰力(和上面的警告同一個判斷),而且附近有安全海域的艦隊。每片海域一筆 */
 function fleetDangerList(tag){if(!S.exp||!N_(tag)||!N_(tag).war.length)return[];const by=new Map();for(const f of S.fleets)if(f.tag===tag&&!(f.path&&f.path.length)&&navStr(f)>0){if(!by.has(f.z))by.set(f.z,[]);by.get(f.z).push(f)}
   const out=[];for(const [z,fs] of by){let fr=0;for(const g of S.fleets)if(g.z===z&&allied(tag,g.tag))fr+=navStr(g);let w=null;for(const x of [z,...SEA(z).n]){if(x<NL)continue;let en=0;for(const g of S.fleets)if(g.z===x&&atWar(tag,g.tag))en+=navStr(g);if(en>=fr*1.5&&(!w||en>w.en))w={z:x,en}}
-    if(!w)continue;const to=fleetSafeZone(tag,z);if(to!=null)out.push({z,fs,to,ez:w.z,r:w.en/Math.max(1,fr)})}return out}
+    const air=fleetAirDanger(tag,z,fs);if(!w&&!air)continue;const to=fleetSafeZone(tag,z,fs.reduce((a,f)=>a+fleetHP(f),0));if(to!=null)out.push({z,fs,to,ez:w?w.z:null,r:w?w.en/Math.max(1,fr):0,air})}return out}
 function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.length)return;
   for(const f of S.fleets){if(f.tag!==tag||(f.path&&f.path.length))continue;if(f._dw!=null&&S.day-f._dw<20)continue;if(navStr(f)<=0)continue;
     /* 和海戰本身一樣用全部艦艇的戰力(含潛艇、航艦);我方一律算這片海域我方與盟國的合計,不是單一艦隊 */
     let fr=0;for(const g of S.fleets)if(g.z===f.z&&allied(tag,g.tag))fr+=navStr(g);
     let worst=null;for(const z of [f.z,...SEA(f.z).n]){if(z<NL)continue;let en=0;for(const g of S.fleets){if(g.z===z&&atWar(tag,g.tag))en+=navStr(g)}
       if(en>=fr*1.5&&(!worst||en>worst.en))worst={z,en,r:en/Math.max(1,fr)}}
-    if(!worst)continue;
+    if(!worst){const here=S.fleets.filter(g=>g.z===f.z&&g.tag===tag&&!(g.path&&g.path.length));const air=fleetAirDanger(tag,f.z,here);if(!air)continue;for(const g of here)g._dw=S.day;const to=fleetSafeZone(tag,f.z,air.hp);
+      log(`敵方海軍轟炸機正在攻擊我方停在${SEA(f.z).name}的艦隊,照目前的規模約 ${air.days} 天會全部沉沒。${to!=null?`最近比較安全的海域是${SEA(to).name}。`:'附近沒有安全的海域,可以派戰鬥機到這個空域。'}`,'warn','mil');continue}
     /* 同一海域的我方艦隊一起報一次,戰力寫這片海域我方與盟國的合計(判斷危險時也是用合計) */
     const here=S.fleets.filter(g=>g.z===f.z&&g.tag===tag&&!(g.path&&g.path.length));for(const g of here)g._dw=S.day;
     const tot=fr;
     /* 建議的安全海域:目前沒有優勢敵艦,而且不緊鄰敵方控制的海岸(敵方港口旁邊的海域現在空著,不代表安全);優先選靠近我方或盟國海岸的 */
-    const safe=fleetSafeZone(tag,f.z);
+    const safe=fleetSafeZone(tag,f.z,here.reduce((a,g)=>a+fleetHP(g),0));
     log(`我方停在${SEA(f.z).name}的艦隊(${here.length>1?`${here.length} 支,`:''}合計戰力 ${Math.round(tot)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍),可能會被攻擊。${safe!=null?`最近比較安全的海域是${SEA(safe).name}。`:'附近沒有安全的海域。'}`,'warn','mil')}}
 // 玩家勾選「持續自動防禦」+「自動派守備到佔領區」:和電腦同一套規則(occGuardAssign)。只用預備隊、不屬於集團軍的師、沒有指派前線的集團軍;不動駐守、手動下令的師
 /* 玩家自動派守備可以調的師(預備隊、未編組的師、沒有前線或目標的集團軍、前線補給上限已滿而在後方待命的師;不動駐守、手動下令的師) */function occGuardPool(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
