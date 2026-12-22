@@ -1,6 +1,10 @@
 # 更新內容
 
-目前版本 v0.43.52。本檔由 `node tools/changelog.js` 從 `app/js/version.js` 產生,請勿手動編輯。
+目前版本 v0.43.53。本檔由 `node tools/changelog.js` 從 `app/js/version.js` 產生,請勿手動編輯。
+
+## v0.43.53(2026-12-22)
+
+- 撒哈拉的某個綠洲多了一個小彩蛋
 
 ## v0.43.52(2026-12-22)
 
