@@ -464,7 +464,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   computeAir();
   airDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&S.exp&&typeof decCdNotify==='function')decCdNotify(N);if(N&&N.alive&&typeof mpNotify==='function')mpNotify(N);if(N&&N.alive&&N.autoDef&&(S.day%15===0||N._adNow)&&(N._adNow=false,true)&&typeof window!=='undefined'&&window.autoDefense){const k=()=>(N.armies||[]).map(A=>A.id+':'+(A.front?A.front.tgt+(A.front.border?'b':''):'-')).join(',');const k0=k();const r=window.autoDefense(N);if(window.farIdleNotify)window.farIdleNotify(N);if(r&&r.ok&&k()!==k0)log(r.msg.replace(/^自動防禦:/,'持續自動防禦重新分配前線:'),'','mil')}if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&S.exp&&N.autoDef&&N.autoOcc!==false&&N.war.length&&S.day%5===0)playerOccGuard(N);if(N&&N.alive&&S.exp&&N.autoDef&&S.day%5===0)playerPortGuard(N);if(N&&N.alive){allyPinDay(N);homeLostTick(N)};if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null;back++}for(const u of S.units)if(u.tag===N.tag&&u.mDst!=null&&!u.sea&&!u.path.length&&u.att==null){u.mDst=null;if(u.man&&u.manK==null){/* 未編組時下令的師抵達後:留在原地,直到它所屬集團軍的前線或目標改變 */const A=(N.armies||[]).find(a=>a.id===u.army);if(A)u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj}}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}/* 民用工廠閒置超過 30 天:暫停並彈窗提醒一次(同一段閒置只提醒一次;和頂部提示用同一個起算日) */if(N&&N.alive){const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;if(S.day-N._icD>=30&&!N._icW){N._icW=1;const m=`有 ${Math.floor(ic)} 座民用工廠已閒置 ${S.day-N._icD} 天(建造佇列沒有項目可以分給它們)。可以到建造頁排工程,或勾選「自動排建造」。`;log(m,'warn','eco');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('idle',m,true)}}else{N._icD=null;N._icW=0}}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&S.exp&&typeof decCdNotify==='function')decCdNotify(N);if(N&&N.alive&&typeof mpNotify==='function')mpNotify(N);if(N&&N.alive&&N.autoDef&&(S.day%15===0||N._adNow)&&(N._adNow=false,true)&&typeof window!=='undefined'&&window.autoDefense){const k=()=>(N.armies||[]).map(A=>A.id+':'+(A.front?A.front.tgt+(A.front.border?'b':''):'-')).join(',');const k0=k();const r=window.autoDefense(N);if(window.farIdleNotify)window.farIdleNotify(N);/* 只在方向增減、本土被入侵,或某個方向的師數變動兩成以上(至少 5 師)時才寫一則;只是集團軍互換不寫 */if(r&&r.ok&&k()!==k0){const a=N._adRep,b=r.rep||{};const ks=new Set([...Object.keys(a||{}),...Object.keys(b)]);const big=!a||[...ks].some(t=>!a[t]||!b[t]||a[t][1]!==b[t][1]||Math.abs(a[t][0]-b[t][0])>=Math.max(5,a[t][0]*.2));if(big){N._adRep=b;log(r.msg,'','mil')}}}if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&S.exp&&N.autoDef&&N.autoOcc!==false&&N.war.length&&S.day%5===0)playerOccGuard(N);if(N&&N.alive&&S.exp&&N.autoDef&&S.day%5===0)playerPortGuard(N);if(N&&N.alive){allyPinDay(N);homeLostTick(N)};if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null;back++}for(const u of S.units)if(u.tag===N.tag&&u.mDst!=null&&!u.sea&&!u.path.length&&u.att==null){u.mDst=null;if(u.man&&u.manK==null){/* 未編組時下令的師抵達後:留在原地,直到它所屬集團軍的前線或目標改變 */const A=(N.armies||[]).find(a=>a.id===u.army);if(A)u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj}}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}/* 民用工廠閒置超過 30 天:暫停並彈窗提醒一次(同一段閒置只提醒一次;和頂部提示用同一個起算日) */if(N&&N.alive){const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;if(S.day-N._icD>=30&&!N._icW){N._icW=1;const m=`有 ${Math.floor(ic)} 座民用工廠已閒置 ${S.day-N._icD} 天(建造佇列沒有項目可以分給它們)。可以到建造頁排工程,或勾選「自動排建造」。`;log(m,'warn','eco');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('idle',m,true)}}else{N._icD=null;N._icW=0}}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
@@ -523,8 +523,8 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     /* 和上次警告比:倍數沒有明顯上升(不到 1.25 倍)、通道沒有變少,只記紀錄不暫停 */const pv=PS[p];const calm=!!pv&&r<pv.r*1.25&&esc.length>=pv.e;PS[p]={r:calm?pv.r:r,e:calm?pv.e:esc.length};
     /* 最近 30 天在這一省守住過(攻方失敗):寫進警告,只記紀錄不暫停 */
     const held=(S.btLog||[]).filter(b=>b.E===p&&!b.won&&(b.dt===tag||allied(tag,b.dt))&&S.day-b.d1<=30).pop();
-    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const msg=`${pname(p)}的 ${n} 個${nm(tag)}師${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;下面的倍數是連盟軍一起算)`:''}有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍,往後方有補給的通道${esc.length?`只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上已經沒有,只靠港口海運':'已經沒有'}。可以趁補給線還在時撤出,或增援、加強空軍支援。`+(()=>{if(tag!==S.player)return'';const m=D.filter(u=>u.tag===tag&&u.man).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})()+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');
-    if(held||calm)log(msg+(calm&&!held?'(和上次警告相比局勢沒有明顯變化,不暫停)':''),'warn');else logLoss(msg,'bad');if(!held&&!calm&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
+    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const mTxt=`${pname(p)}的 ${n} 個${nm(tag)}師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,${esc.length?`退路只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上沒有退路,只靠港口海運':'已經沒有退路'}。建議趁補給線還在時撤出,或增援。`+(()=>{if(tag!==S.player)return'';const m=D.filter(u=>u.tag===tag&&u.man).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})();const mDt=`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;倍數是連盟軍一起算)`:''}。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');const msg=dtl(mTxt,mDt);
+    if(held||calm)log(msg+(calm&&!held?'和上次警告相比局勢沒有明顯變化,不暫停。':''),'warn');else logLoss(msg,'bad');if(!held&&!calm&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
 // 大口袋警告(登陸場、被切斷的整塊地區):把相連的我方與盟軍省份當成一塊,連不回自己或盟國首都的就算口袋;裡面我方 4 師以上、周圍有敵軍時警告
 // 等級:1 注意(補給只靠一個港口,或周圍敵軍不比守軍弱)、2 危險(敵軍 1.5 倍以上,或只靠一個港口且敵軍不比守軍弱)、3 緊急(已經有部隊斷補給,或沒有港口)
 // 等級上升時再警告;2 級以上寫進重大戰損並自動暫停,30 天後仍未解除再提醒一次;1 級只講一次。只是提醒,不影響電腦與戰鬥
@@ -637,19 +637,19 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
     /* 這一省已經失敗或得而復失過:每多一次,需要的勝算 +50%(1.2 → 1.8 → 2.4),不再用剛好夠的兵力反覆送進去 */const nf=(RT[b]&&RT[b].f)||0,need=1.2*(1+.5*nf);
     if(D.length&&ap<=dp*need)continue;
     // 旁邊省份的敵軍開打後幾天內就會增援:算進去(只補到戰場寬度)勝算仍要 1.2 以上才打
-    const O2=retakeOdds(tag,b,us,{near:true});if(O2.nNear&&ap<=O2.dp*need){N._rtN=N._rtN||{};if(!(N._rtN.all>S.day)&&!(N._rtN['n'+b]>S.day)){N._rtN.all=S.day+30;N._rtN['n'+b]=S.day+180;/* 和「沒有派兵」的其他提示共用間隔:只寫最優先的一處 */log(`自動收復本土:${pname(b)}${D.length?`守軍 ${D.length} 師`:'目前沒有守軍'},但旁邊有敵軍 ${O2.nNear} 師可以增援,算進去勝算只有 ${(ap/Math.max(.1,O2.dp)).toFixed(1)},沒有派兵。`,'','mil')}continue}
+    const O2=retakeOdds(tag,b,us,{near:true});if(O2.nNear&&ap<=O2.dp*need){N._rtN=N._rtN||{};if(!(N._rtN.all>S.day)&&!(N._rtN['n'+b]>S.day)){N._rtN.all=S.day+30;N._rtN['n'+b]=S.day+180;/* 和「沒有派兵」的其他提示共用間隔:只寫最優先的一處 */log(dtl(`沒有派兵收復${pname(b)}:旁邊有敵軍 ${O2.nNear} 師會來增援。算進去是${whyWeak(us,b,D.length+O2.nNear)}。`,`${D.length?`省內守軍 ${D.length} 師`:'省內目前沒有守軍'},把旁邊的敵軍算進去,勝算是 ${(ap/Math.max(.1,O2.dp)).toFixed(1)}(要 ${need.toFixed(1)} 以上才會打)。自動收復只調預備隊、未編組的師、沒有指派前線的集團軍,以及前線補給上限已滿而在後方待命的師;有進攻目標、手動指揮、駐守的師不算。`),'','mil')}continue}
     // 前線上的師:只派排得進戰場寬度的部分,其餘原地守住前線
     const go=[];let w=0;for(const u of us.sort((x,y)=>unitPow(y,b,true)-unitPow(x,b,true))){const uw=UT(u).w;if(go.length&&w+uw>cap)continue;go.push(u);w+=uw}
     nb++;/* 預估寫算進旁邊增援的勝算(實際開打後增援很快就到,只算省內守軍會固定高估) */const rAll=ap/Math.max(.1,O2.dp);if(D.length&&typeof predNote==='function')predNote(tag,b,rAll);for(const u of go){u.path=[b];u.rd=null;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔')}
     {const R=RT[b]=RT[b]||{f:0};R.on=S.day;R.r=D.length?rAll:null}
     const fromA={};for(const u of go){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
-    log(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length||O2.nNear?rAll.toFixed(1):'無守軍'}${O2.nNear?`,已算進旁邊可以增援的敵軍 ${O2.nNear} 師;只算省內守軍是 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'}`:''}${RT[b].f?`;第 ${RT[b].f+1} 次嘗試`:''};${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}
+    log(dtl(`自動收復本土:${go.length} 個師進攻${pname(b)}(勝算 ${D.length||O2.nNear?rAll.toFixed(1):'無守軍'}${RT[b].f?`,第 ${RT[b].f+1} 次嘗試`:''})。`,`${O2.nNear?`勝算已算進旁邊可以增援的敵軍 ${O2.nNear} 師;只算省內守軍是 ${D.length?(ap/Math.max(.1,dp)).toFixed(1):'無守軍'}。`:''}參加的部隊:${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')}。`))}
   /* 提示只寫最優先的一處,而且全部合計每 20 天最多一則(避免每個被佔省份各跳一則) */N._rtN=N._rtN||{};const once=(b,msg)=>{if(!(N._rtN.all>S.day)&&!(N._rtN[b]>S.day)){N._rtN.all=S.day+30;N._rtN[b]=S.day+180;log(msg,'warn')}};
-  for(const b of (resp.none||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}附近沒有可調動的部隊(只從預備隊、未編組的師、沒有指派前線的集團軍,以及前線補給上限已滿而在後方待命的師調兵;前線的師不會被抽走),請自行決定是否調兵。`);
-  for(const[b,r,x]of (resp.weak||[]).slice(0,1))once(b,`自動收復本土:${pname(b)}的敵軍太強(約需目前可調兵力的 ${r.toFixed(1)} 倍),沒有派兵。${x?`算法:守軍 ${x.nD} 師${x.nNear?`,加上旁邊可以增援的 ${x.nNear} 師`:''};我方可調 ${x.n} 師(只算預備隊、未編組的師、沒有指派前線的集團軍,以及前線補給上限已滿而在後方待命的師;有進攻目標、手動指揮、駐守的師不算)。自己選部隊右鍵預估時,只算省內守軍、而且用你選的所有部隊,所以數字會不一樣。`:''}`);
+  for(const b of (resp.none||[]).slice(0,1))once(b,dtl(`沒有派兵收復${pname(b)}:附近沒有預備隊或沒任務的師可以調(前線的師不會被抽走)。要打請自己下令。`,'自動收復只調預備隊、未編組的師、沒有指派前線的集團軍,以及前線補給上限已滿而在後方待命的師;有進攻目標、手動指揮、駐守的師不算。'));
+  for(const[b,r,x]of (resp.weak||[]).slice(0,1))once(b,dtl(`沒有派兵收復${pname(b)}:敵軍太強。自動收復只調預備隊和沒任務的師,目前不夠;要打請自己下令。`,`約需目前可調兵力的 ${r.toFixed(1)} 倍。${x?`守軍 ${x.nD} 師${x.nNear?`,加上旁邊可以增援的 ${x.nNear} 師`:''};我方可調 ${x.n} 師(有進攻目標、手動指揮、駐守的師不算)。自己選部隊右鍵預估時,只算省內守軍、而且用你選的所有部隊,所以數字會不一樣。`:''}`));
   const sent=[...resp].filter(u=>!before.get(u)&&u.path.length&&friendly(tag,u.path[u.path.length-1]));
   if(sent.length){const b=sent[0]._rtB;const fromA={};for(const u of sent){const k=u.army!=null&&Ar[u.army]?Ar[u.army].n:'未編組的師';fromA[k]=(fromA[k]||0)+1}
-    log(`自動收復本土:調 ${sent.length} 個師到${b!=null?pname(b):'失地'}旁集結,到齊後一起進攻(${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')})。`)}}
+    log(`自動收復本土:調 ${sent.length} 個師到${b!=null?pname(b):'失地'}旁集結,到齊後一起進攻。${DT_SEP}${Object.entries(fromA).map(([k,n])=>`${k} ${n} 師`).join('、')}。`)}}
 function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
@@ -683,7 +683,7 @@ function moveUnits(){
       if(r>1.2){predNote(u.tag,nx,r,'route');for(const x of grp){x.path=[nx];x.rd=null;mvNote(x,'rd','戰力比 '+r.toFixed(2))}say(`${An}前往前線途中在${pname(nx)}遇到敵軍,沒有安全的繞路;${grp.length} 個師估計戰力比 ${r.toFixed(2)},順路進攻打通。`,'go');if(hostileAt(u.tag,nx)&&u.path[0]===nx){u.att=nx;u.prog=0}continue}
       // 3. 停下回報
       u.path=[];u.rd=null;
-      say(`${An}前往前線的調動被擋住:${pname(nx)}有敵軍,沒有安全的繞路`+(O?`,就地 ${grp.length} 個師對敵軍 ${O.nD} 師${O.nNear?`(旁邊還有 ${O.nNear} 師可能增援)`:''},戰力比只有 ${r.toFixed(2)}(要 1.2 以上才會順路打;敵軍減少後可以手動下令,或等集團軍下次調動時重新估計)`:'')+`,部隊已停下。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要進攻請設定進攻目標或手動下令。`),'');continue}
+      const nE=(O?O.nD:(S.at[nx]||[]).filter(d=>!d.sea&&atWar(u.tag,d.tag)).length)+(O&&O.nNear||0);say(dtl(`${An}的調動在${pname(nx)}被擋住,部隊停下了:${!O&&grp.length?'那裡不能從這一省進攻':(grp.length?'':`敵軍 ${nE} 師,`)+whyWeak(grp,nx,nE)}。調動途中沒把握不會自己開打。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要打請設定進攻目標或手動下令。`),O?`沒有安全的繞路。敵軍 ${O.nD} 師${O.nNear?`,旁邊還有 ${O.nNear} 師可能增援`:''};勝算 ${r.toFixed(2)},要 1.2 以上才會順路打。敵軍減少後,集團軍下次調動時會重新估計。`:'沒有安全的繞路。'),'');continue}
     if(noSupBlock(u,nx)){u.path=[];u.rd=null;if(u.tag===S.player){S._nsL=S._nsL||{};if(!(S._nsL[u.id]>S.day)){S._nsL[u.id]=S.day+10;log(`${pname(u.p)}的部隊斷了補給,不能推進到敵方控制的${pname(nx)}(沒有彈藥、糧食與油料無法進攻)。只能往我方控制的地區移動;目標省份緊鄰我方有補給的省份時可以往那裡突圍。`,'warn','mil')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
@@ -741,8 +741,8 @@ function allyPinDay(N){const pl=N.tag;if(!N.war.length){S.alM=null;return}const 
   if(dateOf(S.day).d!==1)return;const r=allyPin(pl);if(r.n)log(`盟友戰況:${allyPinTxt(pl,r)}。`,'','mil');S.alM={a:{},d:{}}}
 function homeLostTick(N){const L=homeLostList(N.tag);const D=S.hlD=S.hlD||{};const now=new Set(L);for(const k in D)if(!now.has(+k))delete D[k];for(const p of L)if(D[p]==null)D[p]=S.day;if(!L.length){delete S.hlSig;return}
   const old=Math.max(...L.map(p=>S.day-D[p]));if(!(old===14||old>14&&(old-14)%30===0))return;const en=L.reduce((s,p)=>s+(S.at[p]||[]).filter(d=>!d.sea&&atWar(N.tag,d.tag)).length,0);
-  const m=`本國領土(含殖民地)仍有 ${L.length} 個省份被敵軍佔領(最久已 ${old} 天,省內敵軍 ${en} 師):${L.slice(0,4).map(pname).join('、')}${L.length>4?' 等':''}。自動收復找不到部隊時不會自己打回來,請調兵或設定進攻目標。`;
-  const ex=homeExile(N);if(ex&&(old-14)%90!==0)return;/* 被佔的省份和上次提醒相同時只記在戰報、不暫停 */const sig=[...L].sort((x,y)=>x-y).join(',');const same=S.hlSig===sig;S.hlSig=sig;log(m+(same?'(名單沒有變化,不暫停)':''),'bad');if(!ex&&!same&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,L[0])}
+  const m=`本國領土(含殖民地)仍有 ${L.length} 個省份被敵軍佔領:${L.slice(0,4).map(pname).join('、')}${L.length>4?' 等':''}。自動收復找不到部隊時不會自己打回來,請調兵或設定進攻目標。`+DT_SEP+`最久已 ${old} 天,省內敵軍 ${en} 師。`;
+  const ex=homeExile(N);if(ex&&(old-14)%90!==0)return;/* 被佔的省份和上次提醒相同時只記在戰報、不暫停 */const sig=[...L].sort((x,y)=>x-y).join(',');const same=S.hlSig===sig;S.hlSig=sig;log(m+(same?'名單沒有變化,不暫停。':''),'bad');if(!ex&&!same&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,L[0])}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
 function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
@@ -849,7 +849,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     const pq=S.pred&&S.pred[t.at+'|'+E],pOk=pq&&pq.d>=t.d0-30&&pq.d<=t.d0+3;const left0=/^(攻方停止進攻|守方增援後)/.test(why)&&alive.filter(u=>u.org<.3).length<alive.length*.4;
     const rec={cs:btCause(t,{won,why,rp:pOk?pq.r:null,pn:pOk&&pq.d<=t.d0?pq.nD:null,left:left0}),E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nDw:t.maxDw,nDp:t.maxDp,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null,cmd:t.at===pl&&typeof p2Credit==='function'?p2Credit(pl,E,t.a)||null:null};
     if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
-    if(mineA&&!won&&t.at===pl&&days>=3)log(rec.cs?`${btHead(rec)}(點地名看詳細數字)`:btLine(rec),'','mil')}}
+    if(mineA&&!won&&t.at===pl&&days>=3)log(rec.cs?dtl(btHead(rec),btLine(rec)):btLine(rec),'','mil')}}
 /* 守方師數的說明:省內守軍包含盟軍與排不進戰場寬度的預備隊,分開寫(玩家常以為「37 對 18」是全部上場) */
 function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0&&dt&&allied(pl,dt))L.push('守軍全是盟軍,沒有我國部隊');
   if(inP&&nDp!=null&&nDp<nD)L.push(`其中我國 ${nDp} 師、盟軍 ${nD-nDp} 師`);if(nDw&&nDw<nD)L.push(`戰場寬度只容得下 ${nDw} 師同時上場`);return L.length?`(${L.join(';')})`:''}
@@ -908,7 +908,7 @@ function battles(){S.battles=[];
     if(S.exp&&!(S.at[E]||[]).some(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag))))advanceInto(E,groups.get(E));
     /* 長途移動途中經過敵軍省份、戰力比低於 0.35(和攻勢受挫停止同一門檻):不硬打,取消移動並通知玩家 */
     if(r<.35){const cx={};for(const a of A)if(a.path.length>1&&a.path[a.path.length-1]!==E){if(a.tag===S.player){const dst=a.path[a.path.length-1];cx[dst]=(cx[dst]||0)+1}a.att=null;a.path=[]}
-      for(const dst in cx)log(`前往${pname(+dst)}的命令中止:途經的${pname(E)}由敵軍控制,戰力比只有 ${r.toFixed(2)}(低於 0.35),${cx[dst]} 個師不硬打,移動已取消。`,'warn')}
+      for(const dst in cx)log(dtl(`前往${pname(+dst)}的 ${cx[dst]} 個師停下了:途中的${pname(E)}有敵軍 ${Dall.length} 師,硬打沒有勝算。`,`勝算只有 ${r.toFixed(2)},低於 0.35 就不硬打,移動已取消。`),'warn')}
     {const blk={};for(const a of A)if(a.org<.08){if(a.tag===S.player&&a.path.length>1){const dst=a.path[a.path.length-1];blk[dst]=(blk[dst]||0)+1}a.att=null;a.path=[]}
       // 長途移動途中被敵軍擋下、進攻失敗:告訴玩家命令沒有完成(待辦清單可以點擊定位到擋路的省份)
       for(const dst in blk){const n=blk[dst];log(`前往${pname(+dst)}的命令受阻:${pname(E)}由敵軍控制,途中進攻失敗,${n} 個師組織度耗盡、移動已取消。`,'warn');
@@ -1385,10 +1385,20 @@ function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function'
 const LOG_CATS=[['all','全部'],['loss','重大戰損'],['mil','軍事'],['dip','外交政治'],['eco','建設研究'],['intel','情報'],['ppl','人物']];
 function logCat(msg){if(/研究|完工|下水|完成部署|國策完成|研究槽|顧問|累積了實戰經驗/.test(msg))return 'eco';
   if(/宣戰|和約|加入了|保證|投降|政變|條約|協定|藉口|陣營|內戰|援助|租借|獨立|傀儡|割讓|進駐|禁運|罷工|遷往維琪|退出|成立了|你開始以/.test(msg))return 'dip';return 'mil'}
-function log(msg,kind,cat){const c=cat||logCat(msg);
+/* 訊息分兩段:dtl(原因用白話寫的短句, 算式與數字)。log 存成 msg 與 dt,戰報顯示短句,按「詳細」才看到後半;通知與自動暫停只顯示短句 */
+const DT_SEP='\u2063';
+function dtl(a,b){return b?a+DT_SEP+b:a}
+function dtS(m){m=String(m);const i=m.indexOf(DT_SEP);return i<0?m:m.slice(0,i)}
+/* 我方師數不比對方少(或差不多)卻不打時,寫出差在哪裡:只寫師數會讓人看不懂 */
+function whyWeak(us,E,nD){const n=us.length;if(!n)return '附近的師組織度或兵力不夠,不能進攻';if(n<nD*.9)return `敵軍 ${nD} 師,我方只有 ${n} 師`;
+  const av=f=>us.reduce((s,u)=>s+f(u),0)/n,D=(S.at[E]||[]).filter(u=>!u.sea&&atWar(us[0].tag,u.tag)),L=x=>Math.log(Math.max(.02,x)),c=[];
+  const o=av(u=>u.org),st=av(u=>u.str),sp=av(u=>inSupply(u)?1:0),dg=D.length?D.reduce((s,u)=>s+(u.entr||0),0)/D.length:0,ft=S.prov[E].fort||0,td=TERRAIN[PT[E]].def;
+  c.push([-L(.55+.45*o),`組織度只有 ${Math.round(o*100)}%`],[-L(st),`兵力只剩 ${Math.round(st*100)}%`],[-L(.5+.5*sp),'部分部隊斷了補給'],[L(1+.22*ft),`對方有 ${ft} 級要塞`],[L(1+.25*dg),'守軍構築了工事'],[L(td),`地形對守方有利(${TERRAIN[PT[E]].n})`]);
+  c.sort((a,b)=>b[0]-a[0]);return `我方 ${n} 師對敵軍 ${nD} 師,但${c[0][0]>=.1?c[0][1]:'裝備和單師戰力比較弱'},勝算不夠`}
+function log(msg,kind,cat){let dt;{const i=typeof msg==='string'?msg.indexOf(DT_SEP):-1;if(i>=0){dt=msg.slice(i+1);msg=msg.slice(0,i)}}const c=cat||logCat(msg);
   // 同樣的文字 10 天內又出現:合併成一則(×次數,日期更新),不另起一則;重大事件照常
-  if(kind!=='big'){const i=S.log.slice(0,30).findIndex(l=>l.msg===msg&&S.day-l.d<=10);if(i>=0){const o=S.log.splice(i,1)[0];o.n=(o.n||1)+1;o.d=S.day;S.log.unshift(o);return}}
-  S.log.unshift({d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c,S._aggK||undefined)}
+  if(kind!=='big'){const i=S.log.slice(0,30).findIndex(l=>l.msg===msg&&S.day-l.d<=10);if(i>=0){const o=S.log.splice(i,1)[0];o.n=(o.n||1)+1;o.d=S.day;if(dt)o.dt=dt;S.log.unshift(o);return}}
+  S.log.unshift(dt?{d:S.day,msg,dt,kind:kind||'',c}:{d:S.day,msg,kind:kind||'',c});if(S.log.length>300)S.log.length=300;if(typeof onLog==='function')onLog(msg,kind,c,S._aggK||undefined)}
 function logI(msg,kind){log(msg,kind,'intel')}
 /* 例行訊息每月合併成一則:同一種訊息在同一個月只佔一行,有新的就原地更新文字、移到最上面(不另起一行、不另跳通知)。
    upd(A) 累計這次的內容,render(A) 產生整行文字;回傳 true 代表這是本月第一則 */
@@ -1399,7 +1409,7 @@ function logAgg(key,kind,cat,upd,render){const x=dateOf(S.day),mk=x.y*12+x.m;S.a
 function aggAdd(A,k,w){A.it[k]=(A.it[k]||0)+(w||1)}
 function aggList(A,u){return Object.entries(A.it).map(([k,n])=>u?`${k} ${n}${u}`:n>1?`${k} ×${n}`:k).join('、')}
 // 重大戰損與危險(斷補給、被殲滅、艦隊覆沒、主力艦被擊沉):照常寫進戰報,另外留在「重大戰損」清單(最多 100 條,不會被其他紀錄擠掉),不受自動暫停設定影響
-function logLoss(msg,kind){log(msg,kind||'bad','mil');const L=S.lossLog=S.lossLog||[];if(L[0]&&L[0].msg===msg&&S.day-L[0].d<=10){L[0].d=S.day;L[0].n=(L[0].n||1)+1}else L.unshift({d:S.day,msg,kind:kind||'bad'});if(L.length>100)L.length=100}
+function logLoss(msg,kind){log(msg,kind||'bad','mil');const dt=dtS(msg)!==msg?msg.slice(msg.indexOf(DT_SEP)+1):null;msg=dtS(msg);const L=S.lossLog=S.lossLog||[];if(L[0]&&L[0].msg===msg&&S.day-L[0].d<=10){L[0].d=S.day;L[0].n=(L[0].n||1)+1;if(dt)L[0].dt=dt}else L.unshift(dt?{d:S.day,msg,dt,kind:kind||'bad'}:{d:S.day,msg,kind:kind||'bad'});if(L.length>100)L.length=100}
 
 // ---------- 存檔 ----------
 function serialize(){const o={...S};delete o.at;delete o.sup;delete o.supPen;/* 讀檔時 computeSupply 會重算(原本佔存檔一半以上,全是 0) */delete o.air;delete o.zair;delete o.battles;delete o._navLog;

@@ -393,7 +393,7 @@ function apLabel(){const ks=Object.keys(AP_NAMES);const on=ks.filter(k=>UI.ap&&U
 // 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
 /* 傀儡國在名單裡註明宗主國,例如「盧森堡(德國傀儡)」 */function nmSub(t){const X=N_(t);return nm(t)+(X&&X.over&&alive(X.over)?`(${nm(X.over)}傀儡)`:'')}
 const AP_PRI={guer:2,navs:2,idle:2,opp:3,navb:5,enc:5,home:5,city:4,war:4,ally:4,ord:3,inv:3,good:2,gen:2,world:2,dec:1,focus:1,res:1};
-function autoPauseHit(k,msg,modal,p){if(!UI.started||!UI.ap||!UI.ap[k])return;const pr=AP_PRI[k]||1;
+function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap[k])return;const pr=AP_PRI[k]||1;
   const L=UI.pauseList=(UI.pauseList||[]).filter(x=>x.msg!==msg);L.push({k,msg,p,pr});L.sort((a,b)=>b.pr-a.pr);UI.pauseWhy=L[0];UI._pb=null;if(S.player)renderTop();
   if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}
   // 已經有事件視窗開著:重要的暫停(海戰、包圍、失地)排到下一個視窗,不會被後面的事件蓋掉
@@ -671,7 +671,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   else h+=N.war.filter(alive).map(t=>{const ws=warScore(S.player,t);return`<div class="row">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="small mut" title="我方角度:正數表示我方佔優">戰況</span>${bar(.5+ws/2,ws<0?'r':'')}<span class="num small">${ws>=0?'+':''}${Math.round(ws*100)}</span><button class="sm ghost" data-act="ctbgo" data-k="${t}" title="到外交分頁看各國對${esc(nm(t))}的擊傷、損失、投入兵力">各國貢獻</button></div>`}).join('');
   {const aw=allyWarFoes(N);if(aw.length)h+='<p class="small" style="color:#e0b050">盟友正在和'+aw.map(t=>esc(nm(t))).join('、')+'作戰,我國還沒參戰。陣營只在對方攻打陣營成員時自動參戰;盟友因為保證別國而開戰時不會拉我國進去。想參戰可以到「外交」分頁選對方,按「加入盟友的戰爭」(準備 7 天)。</p>'}
   const lf=UI.logF||'all';const cat=l=>l.c||logCat(l.msg);
-  h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=lf==='loss'?(S.lossLog||[]):S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return ((lf==='loss'?'<p class="small mut" style="margin:2px 0 4px">斷補給、被擊退後沒有補給、被包圍殲滅、艦隊損失過半或覆沒、主力艦被擊沉、登陸船團受損。保留最近 100 條,不會被其他紀錄擠掉,也不受自動暫停設定影響。</p>':'')+LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${linkPlaces(esc(l.msg))}${l.n>1?` <b class="mut" title="同樣的訊息在 10 天內出現了 ${l.n} 次(是 ${l.n} 件不同的事,不是重複記錄);日期是最後一次">(10 天內 ${l.n} 次)</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
+  h+='<h2>戰報與紀錄</h2><div class="btns" style="margin-bottom:4px">'+LOG_CATS.map(([k,n])=>`<button class="sm${lf===k?' pri':''}" data-act="logf" data-k="${k}">${n}</button>`).join('')+'</div>'+((()=>{const LL=lf==='loss'?(S.lossLog||[]):S.log.filter(l=>lf==='all'||cat(l)===lf);const n=UI.logN||40;return ((lf==='loss'?'<p class="small mut" style="margin:2px 0 4px">斷補給、被擊退後沒有補給、被包圍殲滅、艦隊損失過半或覆沒、主力艦被擊沉、登陸船團受損。保留最近 100 條,不會被其他紀錄擠掉,也不受自動暫停設定影響。</p>':'')+LL.slice(0,n).map(l=>`<div class="log ${l.kind}"><span class="d">${dstr(l.d)}</span>${linkPlaces(esc(l.msg))}${l.dt?` <button class="sm ghost" data-act="logdt" data-k="${esc(l.d+'|'+l.msg.slice(0,40))}">${UI.logDt===l.d+'|'+l.msg.slice(0,40)?'收起':'詳細'}</button>${UI.logDt===l.d+'|'+l.msg.slice(0,40)?`<div class="small mut">${linkPlaces(esc(l.dt))}</div>`:''}`:''}${l.n>1?` <b class="mut" title="同樣的訊息在 10 天內出現了 ${l.n} 次(是 ${l.n} 件不同的事,不是重複記錄);日期是最後一次">(10 天內 ${l.n} 次)</b>`:''}</div>`).join('')||'<p class="small mut">目前沒有這類紀錄。</p>')+(LL.length>n?`<button class="sm ghost" data-act="logmore">顯示更早的紀錄(還有 ${LL.length-n} 條;最多保留最近 300 條)</button>`:'')})());
   return foldSecs(h,N)}
 function paneProd(){const N=N_(S.player);/* 每日產量和實際結算同一套:動員率、穩定度、破交、轟炸都算進去 */const mobM=S.exp&&typeof mobInfo==='function'?mobInfo(N).mult:1,stM=stabMult(N);const used=lineFactories(N),av=availMil(N);
   let h=`<h2>軍工廠生產線</h2><p class="small mut">已分配 ${used} / ${av} 座軍工廠。效率會隨時間提高(上限 ${pct(mods(N).prodCap)})。${N.raid+N.bombDmg>0?`目前因破交與轟炸減產 ${pct(1-(1-N.raid)*(1-N.bombDmg))}。`:''}${stM<.995?`穩定度低,減產 ${pct(1-stM)}。`:''}${mobM<.995?`動員率超過門檻,減產 ${pct(1-mobM)}。`:''}下面的每日產量已經算進這些減產。</p>`+mobHtml(N);
@@ -909,7 +909,9 @@ function autoDefense(N){organize(N);const tag=N.tag;
   const miss=fr.filter(f=>!got[f.tgt]).map(f=>nm(f.tgt));
   /* 每個方向寫出理由:邊界附近敵軍師數、佔全部威脅的比例、是否本土被入侵、玩家設為優先 */const Wt=fr.reduce((a,f)=>a+f.w,0)||1;const why=f=>`附近敵軍約 ${f.en} 師、威脅佔 ${Math.round(f.w/Wt*100)}%${f.inv?'、本土被入侵(加重 3 倍)':''}${pref[f.tgt]==='pri'?'、你設為優先':''}${f.border?'、尚未交戰':''}`;
   const txt=fr.filter(f=>plan[f.tgt]).map(f=>`${nm(f.tgt)}方向共 ${got[f.tgt]} 師(${why(f)}):${plan[f.tgt].join('、')}`).join(';');/* 師數是這個方向的合計,寫在前面,免得看起來像最後一個集團軍的師數 */
-  return{ok:true,msg:`自動防禦:${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${spare.length?`;${fr.some(f=>!room(f))?`前線已滿(${fr.filter(f=>!room(f)).map(f=>`${nm(f.tgt)}方向上限約 ${f.cap} 師`).join('、')})`:'附近沒有走得到、還有空位的前線'},${spare.join('、')}留在原地當預備隊`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地${farA?`,其中 ${farA} 個(${farX} 師)超過當地前線需要的兵力,留在原地當預備隊`:''}`:''}${unr.length?`;${unr.map(f=>nm(f.tgt)).join('、')}的前線和參與分配的集團軍(${Ar.slice(0,3).map(A=>A.n).join('、')}${Ar.length>3?' 等':''})不在同一塊相連的陸地上,不派兵${exN?`(另外 ${exN} 個集團軍手動指定前線、設了進攻目標、固守或設為守備池,不參與自動分配)`:''}`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`}}
+  /* 短句:每個方向幾師、為什麼多派;集團軍名單與威脅計算放進詳細 */const nR=spare.length+(reserve?1:0);const sh=fr.filter(f=>plan[f.tgt]).map(f=>{const y=[f.inv?'本土被入侵,優先防守':'',pref[f.tgt]==='pri'?'你設為優先':'',f.border?'尚未交戰':''].filter(Boolean).join(',');return `${nm(f.tgt)}方向 ${got[f.tgt]} 師${y?`(${y})`:''}`}).join('、');
+  const full=`${txt}${reserve?`;${reserve.n}留作預備隊`:''}${moved.length?`;兵力不平均,${moved.join('、')}`:''}${spare.length?`;${fr.some(f=>!room(f))?`前線已滿(${fr.filter(f=>!room(f)).map(f=>`${nm(f.tgt)}方向上限約 ${f.cap} 師`).join('、')})`:'附近沒有走得到、還有空位的前線'},${spare.join('、')}留在原地當預備隊`:''}${far.length?`;海外 ${far.length} 個集團軍守在原本的陸地${farA?`,其中 ${farA} 個(${farX} 師)超過當地前線需要的兵力,留在原地當預備隊`:''}`:''}${unr.length?`;${unr.map(f=>nm(f.tgt)).join('、')}的前線和參與分配的集團軍(${Ar.slice(0,3).map(A=>A.n).join('、')}${Ar.length>3?' 等':''})不在同一塊相連的陸地上,不派兵${exN?`(另外 ${exN} 個集團軍手動指定前線、設了進攻目標、固守或設為守備池,不參與自動分配)`:''}`:''}${miss.length?`。集團軍不足,${miss.join('、')}方向沒有部署`:''}。`;
+  return{ok:true,rep:Object.fromEntries(fr.filter(f=>plan[f.tgt]).map(f=>[f.tgt,[got[f.tgt],f.inv?1:0]])),msg:dtl(`自動防禦調整了前線:${sh}。${spare.length&&fr.some(f=>!room(f))?'前線已滿,':''}${nR?`${nR} 個集團軍當預備隊。`:''}${miss.length?`集團軍不足,${miss.join('、')}方向沒有部署。`:''}`,full)}}
 function frontOpts(N){return [...(N.war.length?[{tgt:null},...N.war.filter(alive).map(t=>({tgt:t}))]:[]),...borderNations(N).filter(t=>!atWar(N.tag,t)).map(t=>({tgt:t,border:true}))]}
 function frontPicker(N,A){if(UI.frontPick!==A.id)return '';const O=frontOpts(N);
   if(!O.length)return '<div class="small mut" style="margin-top:4px">沒有交戰國,也沒有接壤的國家可以布防。</div>';
@@ -1346,6 +1348,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selnogar':UI.units=UI.units.filter(u=>!u.gar);UI.dirty=true;renderSel();break;
     case'selown':UI.units=UI.units.filter(u=>k==='n'?!u.gar&&(u.army==null||!(N.armies||[]).some(a=>a.id===u.army)):!u.gar&&'a'+u.army===k);UI.dirty=true;renderSel();break;
     case'gotoyard':openTab('prod');setTimeout(()=>{const y=document.getElementById('yard'),pn=$('pane');if(y)pn.scrollTop+=y.getBoundingClientRect().top-pn.getBoundingClientRect().top-8},60);return;
+    case'logdt':UI.logDt=UI.logDt===k?null:k;break;
     case'logmore':UI.logN=(UI.logN||40)+100;break;
     case'seltpl':UI.units=UI.units.filter(u=>UT(u).n===k);UI.dirty=true;renderSel();break;
     case'manback':N.manKeep=!N.manKeep;break;
@@ -1716,7 +1719,7 @@ function routineToast(msg,ak){let t=UI.rt;if(!t||!t.isConnected){t=UI.rt=documen
 // 產量顯示:每日不到 1 時改用「約每 X 天 1」
 const EQ_UNIT={inf:'份',art:'門',tank:'輛',mtank:'輛',htank:'輛',mot:'輛',ftr:'架',bmb:'架',cas:'架',nav:'架',trp:'架'};
 function perDay(v,k){const u=EQ_UNIT[k]||'';if(!(v>0))return '每日 0'+u;if(v>=1)return '每日 '+v.toFixed(1)+' '+u;const d=1/v;return '約每 '+(d<10?d.toFixed(1):Math.round(d))+' 天 1 '+u}
-function toast(msg,kind){const t=document.createElement('div');t.className='toast '+(kind||'');t.style.whiteSpace='pre-line';t.textContent=msg;toastBox(t,4500)}
+function toast(msg,kind){msg=dtS(msg);const t=document.createElement('div');t.className='toast '+(kind||'');t.style.whiteSpace='pre-line';t.textContent=msg;toastBox(t,4500)}
 window.toast=toast;window.centerOn=(x,y,k)=>centerOn(x,y,k);
 // 更新內容(資料在 version.js)
 function showChanges(){const m=$('modal');
