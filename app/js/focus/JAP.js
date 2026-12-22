@@ -40,6 +40,9 @@ const jWarDays=t=>{const st=S.warStart[['JAP',t].sort().join('-')];return atWar(
 const jChinaOcc=()=>{let n=0;for(let i=0;i<NL;i++)if(CHN_SET.has(S.prov[i].o)&&!CHN_SET.has(S.prov[i].c)&&(S.prov[i].c==='JAP'||allied('JAP',S.prov[i].c)))n++;return n};
 // 理由是缺石油,不是禁運本身:禁運、封鎖、油田被佔都算(石油供應不到需求的一半)
 const J_EMB={f:N=>embargoed('USA','JAP')||!!(N&&N.oilAvg!=null&&N.oilAvg<.5),t:'遭到美國石油禁運,或石油供應長期不到需求的一半(約 3 個月平均)'};
+/* 禁運後先談判:電腦在禁運滿 40 天後才開始準備對美開戰(史實 1941/8/1 禁運、10/18 東條組閣、12/7 開戰);玩家不受限。CAPT=oldjp 恢復 */
+const J_TALK=40,jOld=()=>typeof window!=='undefined'&&window.CAPT==='oldjp';
+const J_WARPREP={...J_EMB,f:N=>J_EMB.f(N)&&(!N||!N.ai||jOld()||!embargoed('USA','JAP')||S.embJ==null||S.day-S.embJ>=J_TALK)};
 const J_FRA_DOWN={f:()=>!alive('FRA')||alive('VIC'),t:'德國戰勝法國'};
 const J_TAISEI={f:N=>jWarDays('CHI')>=1095||J_FRA_DOWN.f(N),t:'與中國交戰滿 3 年,或德國戰勝法國',v:()=>{const d=jWarDays('CHI');return d<0?'沒有與中國交戰':`與中國交戰 ${d} 天`}};
 const jCtrl=city=>{const p=provByCity(city);return p>=0&&(S.prov[p].c==='JAP'||allied('JAP',S.prov[p].c))};
@@ -74,7 +77,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_mob',n:'國家總動員法',branch:'pol',tier:'m',x:0,y:2,reqAny:['jap_tosei','jap_kodo'],avail:J_CHI_WAR,ai:9,d:'政府可以不經議會調度人力與物資。',fx:[['ws',.1],['spirit','jap_mob'],['decision','jap_seishin','解鎖決議「國民精神總動員運動」:「國際譴責」−1 級(有「國際譴責」時才能用)']]},
   {id:'jap_ighq',n:'大本營統合',branch:'pol',tier:'l',x:0,y:3,req:['jap_mob'],ai:14,d:'陸海軍在大本營之下協調作戰與資源分配。',fx:[JLH('jap_rivalry',-.5)]},
   {id:'jap_taisei',n:'大政翼贊會',branch:'pol',tier:'m',x:1,y:3,req:['jap_mob'],avail:J_TAISEI,ai:16,d:'解散政黨,建立舉國一致的新體制。',fx:[['stab',.1],['spirit','jap_taisei']]},
-  {id:'jap_tojo',n:'東條內閣',branch:'pol',tier:'s',x:1,y:4,req:['jap_taisei'],avail:J_EMB,ai:19,d:'陸軍大臣東條英機組閣,準備對美開戰。',
+  {id:'jap_tojo',n:'東條內閣',branch:'pol',tier:'s',x:1,y:4,req:['jap_taisei'],avail:J_WARPREP,ai:19,d:'陸軍大臣東條英機組閣,準備對美開戰。',
     fx:[['ws',.15],['fn','「對美開戰準備」天數 −50%',N=>jFdm(N,'jap_usawar',.5)],['event','tojo','事件:東條英機出任首相']]},
   {id:'jap_wang',n:'扶植汪政權',branch:'pol',tier:'m',x:2,y:0,avail:CND.controls('南京'),ai:11,d:'拉攏汪精衛,在南京另立政府。',
     fx:[['decision','jap_wang_gov','解鎖決議「建立南京國民政府」']]},
@@ -117,7 +120,7 @@ FOCUS2.JAP=()=>[
     fx:[['spirit','jap_south'],['fn','解鎖決議「進駐北部印度支那」與「進駐南部印度支那」',N=>{for(const id of['jap_indo_n','jap_indo_s'])EFX.decision.run(N,id)}]]},
   {id:'jap_nap',n:'日蘇中立條約',branch:'dip',tier:'s',x:11.5,y:2,req:['jap_south'],avail:{f:N=>alive('SOV')&&!atWar(N.tag,'SOV')&&(!N.ai||S.day>=dayOf(1941,1,1)),t:'蘇聯存在,且沒有與日本交戰'},ai:11.5,/* 電腦照史實 1941 年以後才簽 */d:'穩住北方,專心南進。',
     fx:[['fn','與蘇聯簽訂互不侵犯條約(5 年;電腦不會主動破壞,滿洲的駐軍可以抽調)',N=>{addNap(N.tag,'SOV',1825);log('日本與蘇聯簽訂中立條約。','big')}]]},
-  {id:'jap_usawar',n:'對美開戰準備',branch:'dip',tier:'l',x:12.5,y:2,req:['jap_south'],avail:J_EMB,ai:19.5,d:'石油耗盡之前,奪取南方的資源。',
+  {id:'jap_usawar',n:'對美開戰準備',branch:'dip',tier:'l',x:12.5,y:2,req:['jap_south'],avail:J_WARPREP,ai:19.5,d:'石油耗盡之前,奪取南方的資源。',
     fx:[['event','pearl','觸發「偷襲珍珠港」事件(完成「機動部隊」才能重創美國艦隊)']]},
 ];
 
@@ -131,7 +134,7 @@ Object.assign(DECISIONS,{
     fx:[['event','indo1','事件:維琪法國決定是否接受']],ai:()=>true},
   jap_indo_s:{n:'進駐南部印度支那',d:'取得進攻東南亞的跳板。美國將考慮實施石油禁運。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),{f:()=>!!S.fired.indoN,t:'已進駐北部印度支那'}),
-    fx:[['event','indo2','事件:維琪法國決定是否接受;美國會考慮石油禁運']],ai:()=>S.day>=dayOf(1941,6,1)},/* 電腦照史實 1941 年中才南進(史實 1941/7);玩家不受限制 */
+    fx:[['event','indo2','事件:維琪法國決定是否接受;美國會考慮石油禁運']],ai:()=>S.day>=(jOld()?dayOf(1941,6,1):dayOf(1941,7,20))},/* 電腦照史實 1941 年 7 月下旬才南進;玩家不受限制 */
   jap_seishin:{n:'國民精神總動員運動',d:'以「舉國一致、盡忠報國、堅忍持久」為口號,動員國民對抗國際的譴責與經濟壓力。「國際譴責」−1 級,戰爭支持 +3%。',cat:'pol',cost:50,once:true,
     avail:{f:N=>hasSpirit(N,'jap_condemn'),t:'受到「國際譴責」'},
     fx:[['fn','「國際譴責」−1 級',N=>{const s=N.spirits.find(x=>x.id==='jap_condemn');if(s)setSpiritLv(N,'jap_condemn',(s.lv==null?1:s.lv)-1)}],['ws',.03]],ai:()=>true},
@@ -162,7 +165,7 @@ Object.assign(EVX,{
   // 石油禁運:日本進駐南部印度支那;或與中國交戰滿 4 年且佔領 25 省以上(史實 1941/8,盧溝橋事變後約 4 年)。由美國決定
   embargo:{early:[1937,1,1],trig:()=>!!S.fired.indoS||(jWarDays('CHI')>=1460&&jChinaOcc()>=25),lapse:()=>!alive('JAP')||!alive('USA'),run(){
     ask('USA','對日石油禁運','日本在中國與東南亞的擴張威脅到美國的利益。要凍結日本資產並實施石油禁運嗎?(英國、荷蘭會跟進)',[
-      ['實施禁運',()=>{S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();
+      ['實施禁運',()=>{S.embJ=S.day;S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();
         const J=N_('JAP');if(J&&J.oilRes){J.oilRes=0;addSpirit(J,'jap_oilres',365)}
         log('美國、英國與荷蘭宣布對日本實施石油禁運!',(S.player==='JAP'||S.player==='USA')?'big':'warn')}],
       ['繼續貿易',()=>{}]],0,'JAP')}},
