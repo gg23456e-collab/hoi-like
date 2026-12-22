@@ -436,6 +436,7 @@ function autoShips(N){const used=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);
   while(free>0){const d=Math.min(10,free);N.ships.push({t:mix[i%mix.length],prog:0,d,rep:true});free-=d;i++;n++}return n}
 window.todoItems=(...a)=>todoItems(...a);/* 測試用 */window.renderSel=(...a)=>renderSel(...a);/* 測試用 */window.renderPinfo=(...a)=>renderPinfo(...a);/* 測試用 */window.renderPane=(...a)=>renderPane(...a);window.renderTop=(...a)=>renderTop(...a);window.markManual=(...a)=>markManual(...a);window.UI_=UI;/* 測試用 */
 function todoItems(N){const L=[];
+  if(N.autoDef&&(N._alyF||[]).length){const T=N._alyF.filter(t=>alive(t)&&atWar(N.tag,t)&&!(N.defPref||{})[t]);if(T.length)L.push(['army',`自動防禦沒有派兵去盟友對${T.map(nm).join('、')}的戰線。${ALLY_HINT}(點擊前往陸軍頁)`,false,'allyFr:'+T.slice().sort().join('-')])}
   const F=N.focus||{cur:null,done:[]};if(!F.cur&&focusList(S.player).some(f=>focusAvail(N,f)))L.push(['focus','尚未選擇國策',false,'focus']);
   const sl=mods(N).slots-N.res.length;if(sl>0&&Object.keys(TECH).some(id=>techAvail(N,id)))L.push(['res',`研究槽空著 ${sl} 個`,false,'res']);
   if(N.autoFac)fillIdleLines(N);/* 自動補產線:同一天裡工廠數剛變動(例如城市收復、搬遷完成)時先補上,不顯示過時的閒置提醒 */
@@ -798,7 +799,7 @@ function genLine(g){if(!g)return '<span class="mut">無</span>';return `<b>${esc
 function paneArmies(N){let h=`<h2>集團軍</h2><label class="small" style="display:block;cursor:pointer;margin:2px 0 6px"><input type="checkbox" data-act="manback"${N.manKeep?'':' checked'}> 手動下令進攻的師團,進攻結束(攻下或停止)後自動交還集團軍</label><p class="small mut">每個集團軍最多 ${ARMY_MAX} 個師,由一位將領指揮(能力每級 +3% 戰力,外加特長);元帥最多統領 ${MAR_MAX} 個集團軍(每級 +2%)。新訓練的師團會自動編入附近的集團軍;選取師團後按「駐守」可以讓它們留在原地,不被集團軍調走。</p>`;
   h+=`<div class="btns"><button class="sm pri" data-act="autodef" title="依照威脅,自動把集團軍分配到各條前線或邊境(已設定進攻目標的集團軍不變)">自動防禦</button></div>`;
   {const nb=defDirs(N);const pf=N.defPref||{};
-    if(nb.length)h+=`<details class="small"${UI.defOpen?' open':''}><summary data-act="defopen">自動防禦的方向(優先 / 排除)</summary><p class="mut">自動防禦依威脅分配:鄰國在邊界附近的兵力、是否正在對你製造戰爭藉口、是否與你的盟友交戰;附庸國與宗主國一起計算;和平的民主國家威脅較低。交戰國就算不和你接壤,只要和盟友的土地接壤也會派兵過去,不想去就選「排除」。「優先」威脅 ×4,「排除」不布防。</p>`+nb.map(({t,via})=>{const v=pf[t]||'';const b=(k,l)=>`<button class="sm ${v===k?'pri':'ghost'}" data-act="defpref" data-k="${t}" data-v="${k}">${l}</button>`;return `<div class="row"><span class="grow">${flagHTML(t,'s')} ${esc(nm(t))}${OVERLORD[t]&&alive(OVERLORD[t])?` <span class="mut">(${esc(nm(OVERLORD[t]))}的附庸)</span>`:''}${via?` <span class="mut">${via.length?`(經${esc(via.slice(0,2).map(nm).join('、'))}${via.length>2?'等國':''}的土地接壤)`:'(目前沒有接壤)'}</span>`:''}</span>${b('','一般')}${b('pri','優先')}${b('ex','排除')}</div>`}).join('')+'</details>'}
+    if(nb.length)h+=`<details class="small"${UI.defOpen?' open':''}><summary data-act="defopen">自動防禦的方向(優先 / 排除)</summary><p class="mut">自動防禦依威脅分配:鄰國在邊界附近的兵力、是否正在對你製造戰爭藉口、是否與你的盟友交戰;附庸國與宗主國一起計算;和平的民主國家威脅較低。<b>只有盟友和它接壤的交戰國,標為「盟友的戰線」,預設不派兵;想幫忙請選「優先」。</b>「優先」威脅 ×4,「排除」不布防。</p>`+nb.map(({t,via,ally})=>{const v=pf[t]||'';const b=(k,l)=>`<button class="sm ${v===k?'pri':'ghost'}" data-act="defpref" data-k="${t}" data-v="${k}">${l}</button>`;return `<div class="row"><span class="grow">${flagHTML(t,'s')} ${esc(nm(t))}${OVERLORD[t]&&alive(OVERLORD[t])?` <span class="mut">(${esc(nm(OVERLORD[t]))}的附庸)</span>`:''}${via?` <span class="mut">${via.length?`(經${esc(via.slice(0,2).map(nm).join('、'))}${via.length>2?'等國':''}的土地接壤)`:'(目前沒有接壤)'}</span>`:''}${ally?`<div class="small" style="color:${v==='pri'?'#a7d38c':'#e8c07a'}">盟友的戰線:${v==='pri'?'會派兵幫忙':'不會自動派兵,想幫忙請按「優先」'}</div>`:''}</span>${b('',ally?'不派兵':'一般')}${b('pri','優先')}${b('ex','排除')}</div>`}).join('')+'</details>'}
   {const L=(S.btLog||[]).filter(r=>r.at===N.tag||r.dt===N.tag||allied(N.tag,r.at)||allied(N.tag,r.dt)).slice(-8).reverse();if(L.length)h+=`<details class="small"${UI.btOpen?' open':''}><summary data-act="btopen">最近結束的戰鬥(${L.length})</summary>${L.map(r=>`<div class="row"><span title="攻方 對 守方" style="white-space:nowrap">${(r.ta||[r.at]).map(x=>flagHTML(x,'s')).join('')} <span class="mut">對</span> ${(r.td||[r.dt]).map(x=>flagHTML(x,'s')).join('')}</span><span class="grow">${btHTML(r)}</span></div>`).join('')}</details>`}
   {const gs=S.units.filter(u=>u.tag===N.tag&&u.gar);if(gs.length){const by={};for(const u of gs)by[u.p]=(by[u.p]||0)+1;
     h+=`<div class="row"><span class="grow"><b>駐守部隊</b> <span class="small mut">${gs.length} 個師 · 不屬於集團軍,不會被調走</span><div class="small">${Object.entries(by).map(([p,n])=>`${esc(pname(+p))} ${n}`).join('、')}</div></span></div>`}}
@@ -825,18 +826,24 @@ function farIdleNotify(N){const W=N._farW=N._farW||{};
 window.farIdleNotify=farIdleNotify;
 window.autoDefense=(...a)=>autoDefense(...a);window.defDirs=N=>defDirs(N);/* 測試用 */
 /* 自動防禦會考慮的方向(和 autoDefense 用同一套條件):直接接壤的國家,加上經盟友或附庸的土地碰得到的交戰國;via = 經過哪些國家的土地 */
-function defDirs(N){const nb=borderNations(N).filter(t=>!allied(N.tag,t)),out=nb.map(t=>({t,via:null}));
-  for(const t of N.war){if(!alive(t)||nb.includes(t))continue;const by={};for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c===N.tag||!friendly(N.tag,i))continue;if(NB[i].some(q=>q<NL&&S.prov[q].c===t))by[c]=(by[c]||0)+1}
-    const v=Object.keys(by).sort((a,b)=>by[b]-by[a]);if(v.length)out.push({t,via:v})}
+function defDirs(N){const LD=friendComp(N.tag),nb=borderNations(N).filter(t=>!allied(N.tag,t)),out=nb.map(t=>({t,via:null}));
+  for(const t of N.war){if(!alive(t)||nb.includes(t))continue;const by={};let oth=0;for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c===N.tag||!friendly(N.tag,i))continue;if(NB[i].some(q=>q<NL&&S.prov[q].c===t)){by[c]=(by[c]||0)+1;if(!allyFrontProv(N,i,LD))oth++}}
+    const v=Object.keys(by).sort((a,b)=>by[b]-by[a]);if(v.length)out.push({t,via:v,ally:!oth})}
   for(const t in N.defPref||{})if(N.defPref[t]&&alive(t)&&!allied(N.tag,t)&&!out.some(x=>x.t===t))out.push({t,via:[]});/* 以前設定過、現在碰不到的:仍列出來,才能改回來 */
   return out}
+/* 盟友的戰線:和首都同一塊陸地、而且是盟友(不是我國或我國附庸)土地上的前線省份。預設不自動派兵,選「優先」才派;海外的(例如英軍已經在法國)是玩家自己送過去的,照舊分配 */
+function allyFrontProv(N,i,LD){const c=S.prov[i].c;return c!==N.tag&&OVERLORD[c]!==N.tag&&N.capital!=null&&LD[i]===LD[N.capital]}
+const ALLY_HINT='想幫忙的話,到陸軍頁「自動防禦的方向」把它設成「優先」';
 function autoDefense(N){organize(N);const tag=N.tag;
   // 只看本土(首都 1500 公里內的核心省份)的邊界;本土沒有陸地邊界時才看全部
   const cap=N.capital;const home=i=>S.prov[i].c===tag&&P[i].tag===tag&&(cap==null||km(i,cap)<1500);
   const bmap=only=>{const m={};for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||(only&&!home(i)))continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(c&&c!==tag&&alive(c)&&!allied(tag,c))(m[c]=m[c]||new Set()).add(i)}}return m};
   let bm=bmap(true);if(!Object.keys(bm).length)bm=bmap(false);
   // 交戰國不管戰線在哪都列進來:經過自己、附庸或盟友的土地和它接壤就算(例如日本經滿洲國對中國)
-  for(const t of N.war){if(!alive(t)||bm[t])continue;const set=new Set();for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>q<NL&&S.prov[q].c===t))set.add(i)}if(set.size)bm[t]=set}
+  const aly=[],LD0=friendComp(tag),pf0=N.defPref||{};for(const t of N.war){if(!alive(t)||bm[t])continue;const set=new Set();let al=0;for(let i=0;i<NL;i++){if(!friendly(tag,i))continue;if(NB[i].some(q=>q<NL&&S.prov[q].c===t)){if(pf0[t]!=='pri'&&allyFrontProv(N,i,LD0))al++;else set.add(i)}}if(set.size)bm[t]=set;else if(al&&pf0[t]!=='ex')aly.push(t)}
+  /* 沒有派兵的盟友戰線:每個交戰國第一次出現時寫一則日誌,右側提醒也會列出(N._alyF) */
+  N._alyF=aly;{const W=N._alyW=N._alyW||{};const nw=aly.filter(t=>!W[t]);for(const t of nw)W[t]=S.day||1;if(nw.length&&tag===S.player)log(`自動防禦沒有派兵去盟友對${nw.map(nm).join('、')}的戰線。${ALLY_HINT}。`,'','mil')}
+  const alyT=aly.length?`沒有派兵去盟友對${aly.map(nm).join('、')}的戰線;${ALLY_HINT}。`:'';
   // 威脅:對方(含宗主國與其附庸)在邊界 600 公里內的師團數 + 全國師團數 ×0.1(最多 8);大國、意識形態不同、正在對我製造藉口、與我的盟友交戰時加重,和平的民主國家減輕;玩家可設定優先(×4)或排除
   // 附庸國與宗主國合併計算(例如滿洲國 + 日本):兵力一起算,態度看宗主國
   const head=t=>{const o=OVERLORD[t];return o&&alive(o)&&!allied(tag,o)?o:t};
@@ -855,7 +862,7 @@ function autoDefense(N){organize(N);const tag=N.tag;
   {const inv={};for(let i=0;i<NL;i++)if(P[i].tag===tag&&(cap==null||km(i,cap)<1500)&&atWar(tag,S.prov[i].c)){const c=S.prov[i].c;inv[c]=(inv[c]||0)+1;const h=OVERLORD[c];if(h)inv[h]=(inv[h]||0)+1}
     if(Object.keys(inv).length){for(const f of fr)if(f.war&&inv[f.tgt]){f.w*=3;f.inv=true}fr=fr.filter(f=>f.war||pref[f.tgt]==='pri')}}
   fr.sort((a,b)=>b.w-a.w);if(!N.war.length){const top=Math.max(0,...fr.map(x=>x.w0));fr=fr.filter(x=>x.w>=top*.25&&x.w>1).slice(0,3)}
-  if(!fr.length)return{ok:false,msg:N.war.length?'沒有與交戰國陸地接壤的前線(可能需要經海路作戰),部隊維持原位。':'沒有接壤的潛在威脅,部隊維持原位。'};
+  if(!fr.length)return{ok:false,msg:N.war.length?(alyT?'我國領土沒有和交戰國接壤,部隊維持原位。'+alyT:'沒有與交戰國陸地接壤的前線(可能需要經海路作戰),部隊維持原位。'):'沒有接壤的潛在威脅,部隊維持原位。'};
   /* 只分配和這些前線在同一塊陸地上的集團軍;在別的陸地(殖民地、海外)的集團軍改守自己那塊陸地上的交戰前線,沒有就維持原狀 */
   const LD=friendComp(tag),frL=new Set();for(const f of fr)for(const i of bm[f.tgt])frL.add(LD[i]);const far=[];
   /* 剛攻下目標(20 天內)或正在進攻的集團軍不重新分配,免得打下馬特魯港就被調去另一條前線 */const busyA=A=>!!A._held||armyUnits(N,A).some(u=>!u.sea&&u.att!=null);
