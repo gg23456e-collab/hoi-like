@@ -394,7 +394,11 @@ function orderUnits(units,dest){let ok=0,fail='';const bad=[];
     if(u.p===dest){u.path=[];u.att=null;ok++;continue}
     // 目的地是己方省份時,先找不經過敵佔省份的路線;沒有這種路線才走會穿過敵軍的路(並提示)
     let path=friendly(u.tag,dest)?findPath(u.tag,u.p,dest,u.type,true):null;
-    let warnThru=false;if(!path){path=findPath(u.tag,u.p,dest,u.type);/* 會穿過敵區的提醒:確定走陸路才寫(原本先寫了,接著又自動改走海路,兩則矛盾) */if(path&&friendly(u.tag,dest)&&path.some(q=>q!==dest&&!friendly(u.tag,q))&&u.tag===S.player)warnThru=true}
+    let warnThru=false;if(!path){path=findPath(u.tag,u.p,dest,u.type);
+      /* 進攻敵方省份:最短路線會先穿過別的敵區時,有完全在我方控制區內的路線、而且不超過原路的 1.5 倍(+2 天)就走安全的(和移動途中繞路同一標準)。CAPT=oldroute 恢復 */
+      if(path&&!friendly(u.tag,dest)&&window.CAPT!=='oldroute'){const mid=path.find(q=>q!==dest&&!friendly(u.tag,q));if(mid!=null){const alt=findPath(u.tag,u.p,dest,u.type,true);const cost=pa=>{let c=0,x=u.p;for(const y of pa){c+=travelDays(x,y,u.type,UT(u).spd);x=y}return c};
+        if(alt&&alt.length&&cost(alt)<=cost(path)*1.5+2){path=alt;const V=units._via=units._via||new Map();V.set(mid,(V.get(mid)||0)+1)}}}
+      /* 會穿過敵區的提醒:確定走陸路才寫(原本先寫了,接著又自動改走海路,兩則矛盾) */if(path&&friendly(u.tag,dest)&&path.some(q=>q!==dest&&!friendly(u.tag,q))&&u.tag===S.player)warnThru=true}
     /* 玩家的移動:目的地是我方省份、兩邊都靠海,而陸路要穿過不是我方的地方(敵區、中立國),或比海路慢一倍以上時,自動改走海運(例如塔蘭托到阿爾巴尼亞) */
     if(path&&u.tag===S.player&&friendly(u.tag,dest)&&P[u.p].s.length&&P[dest].s.length&&window.CAPT!=='oldmv'){const R=seaRoute(u.p,dest,u.tag);
       if(R){const sd=Math.round(3+R.length*1.4);let ld=0,a=u.p;for(const b of path){ld+=travelDays(a,b,u.type,UT(u).spd);a=b}const thru=path.some(q=>q!==dest&&!friendly(u.tag,q));

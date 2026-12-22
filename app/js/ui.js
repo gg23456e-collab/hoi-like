@@ -304,11 +304,11 @@ function markManual(us){const N=N_(S.player);markManual._og=0;for(const u of us)
 function orderFeedback(us,r,res){if(!res.ok)return;
   if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||allied(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c){let na=0;for(const u of S.units){if(u.sea||u.tag===S.player||!allied(S.player,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)na++}toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師${na?`(其中盟軍 ${na} 師,我們調不動)`:''}(超出時全省部隊的組織度恢復變慢)。`,'warn')}}
   const sea=us.filter(u=>u.sea&&u.sea.dst===r),land=res.ok-sea.length,enemy=atWar(S.player,S.prov[r].c);
-  const wr=[];
+  const wr=[],rw=[];/* rw:路線提醒,排在最前面 */
   let m=`${res.ok} 個師團${enemy?'進攻':'前往'}${pname(r)}`;
   if(sea.length){const d=Math.max(...sea.map(u=>u.sea.days));m+=sea.length===res.ok?`,經海路${sea[0].sea.inv?'登陸':'運輸'},約 ${d} 天`:`(其中 ${sea.length} 個經海路,約 ${d} 天)`;if(us._wait)m+=`(${us._wait.n} 個師從 ${us._wait.ports} 個港口出發,會等齊後同一天一起登陸)`;if(sea.some(u=>u.sea.auto))m+=sea.some(u=>u.sea.auto==='thru')?'(陸路要穿過敵區或中立國,自動改走海路)':'(陸路比海路慢一倍以上,自動改走海路)';if(sea.some(u=>u.sea.danger))m+='。注意:航線經過敵方控制的海域';
     if(sea.some(u=>u.sea.inv)&&enemy){const v=invPow(S.player,sea.filter(u=>u.sea.inv),r);if(v.nD){const x=v.ap/Math.max(1,v.dp*.8);wr.push(`登陸預估:登陸戰力 ${Math.round(v.ap)}(登陸時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。登陸戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:登陸失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。航行途中被敵艦攻擊還會再損失兵力。`)}else wr.push(`登陸預估:${pname(r)}目前沒有守軍,抵達時沒有守軍就直接登陸成功。`)}}
-  else if(land){const L=us.filter(u=>!u.sea).map(u=>u.path.length);const mx=Math.max(0,...L);if(mx)m+=`,最遠的需走 ${mx} 個省份`}
+  else if(land){const L=us.filter(u=>!u.sea).map(u=>u.path.length);const mx=Math.max(0,...L);if(mx)m+=`,最遠的需走 ${mx} 個省份`;if(us._via&&us._via.size){m+=`(已避開敵方控制的${[...us._via.keys()].slice(0,2).map(pname).join('、')},改走我方控制的路線)`;us._via=null}}
   // 多批部隊抵達時間不同:先到的會單獨開打
   if(enemy){const eta=u=>{if(u.sea&&u.sea.dst===r)return u.sea.days;let d=0,a=u.p;for(const b of u.path){if(b===r)break;d+=travelDays(a,b,u.type,UT(u).spd)-(a===u.p?u.prog||0:0);a=b}return Math.max(0,Math.round(d))};
     const all=S.units.filter(u=>u.tag===S.player&&(u.sea?u.sea.dst===r:(u.att===r||u.path.includes(r)||NB[u.p].includes(r)&&us.includes(u))));
@@ -321,13 +321,13 @@ function orderFeedback(us,r,res){if(!res.ok)return;
     if(bad.length)wr.push(`調走後沒有守軍:${bad.slice(0,3).join('、')}${bad.length>3?' 等':''}。敵軍可以直接開進來佔領;想守住請至少留 1 個師。`)}
   // 路線途中要先打下的敵方省份:部隊會在那裡先開打,勝算另外算
   {const mid=new Map();for(const u of us){if(u.sea||!u.path.length)continue;for(const q of u.path){if(q===r)break;if(hostileAt(S.player,q)){if(!mid.has(q))mid.set(q,[]);mid.get(q).push(u);break}}}
-    for(const[q,g]of[...mid].slice(0,2).reverse()){const nD=(S.at[q]||[]).filter(d=>!d.sea&&atWar(S.player,d.tag)).length;const v=S.exp?attackPreview(S.player,g,q):null;
+    for(const[q,g]of[...mid].slice(0,2)){const nD=(S.at[q]||[]).filter(d=>!d.sea&&atWar(S.player,d.tag)).length;const v=S.exp?attackPreview(S.player,g,q):null;
       /* 手動「移動」(目的地是我方)途中遇到敵區不會開打,會繞路或停下(moveUnits,CAPT=oldman);手動「進攻」才會在途中先打。預告要和實際行為一致 */
-      if(S.exp&&!enemy&&window.CAPT!=='oldman')wr.unshift(`路線經過敵區:${g.length} 個師的路線要經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師)。移動命令不會自動進攻,走到那裡前會先找安全的繞路,找不到就停下回報。要打下${pname(q)}請另外對它下進攻命令${v?`(預估戰力比 ${v.r.toFixed(2)}${v.r<.9?',偏低':''})`:''},或把部隊移到港口改走海路。`);
-      else wr.unshift(`途中會先打仗:${g.length} 個師的路線要先經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師),會在那裡先開打${v?`,那一仗的預估戰力比 ${v.r.toFixed(2)}${v.r<.9?'(偏低)':''}`:''}。上面的預估只算${pname(r)}。可以先打下${pname(q)},或把部隊移到港口改走海路。`)}
-    if(mid.size>2)wr.splice(Math.min(2,wr.length),0,`另有 ${mid.size-2} 處途中省份也要先打。`)}
+      if(S.exp&&!enemy&&window.CAPT!=='oldman')rw.push(`路線經過敵區:${g.length} 個師的路線要經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師)。移動命令不會自動進攻,走到那裡前會先找安全的繞路,找不到就停下回報。要打下${pname(q)}請另外對它下進攻命令${v?`(預估戰力比 ${v.r.toFixed(2)}${v.r<.9?',偏低':''})`:''},或把部隊移到港口改走海路。`);
+      else rw.push(`途中會先打仗:${g.length} 個師的路線要先經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師),會在那裡先開打${v?`,那一仗的預估戰力比 ${v.r.toFixed(2)}${v.r<.9?'(偏低)':''}`:''}。上面的預估只算${pname(r)}。可以先打下${pname(q)},或把部隊移到港口改走海路。`)}
+    if(mid.size>2)rw.push(`另有 ${mid.size-2} 處途中省份也要先打。`)}
   let pv=null;if(enemy&&S.exp){pv=attackPreview(S.player,us.filter(u=>!u.sea),r);if(pv){m+=`。預估戰力比 ${pv.r.toFixed(2)}${pv.r2!=null?`(只算省內守軍;旁邊 ${pv.reinf} 師敵軍增援時約 ${pv.r2.toFixed(2)})`:''},可上場 ${pv.nA} / ${pv.nAll} 師`;predNote(S.player,r,pv.r)}}
-  if(pv&&pv.r<.6)wr.unshift(`勝算偏低:${previewTxt(pv).split('\n').slice(1).join(';')}`);toast(m+'。',pv&&pv.r<.6?'warn':'good');if(wr.length)toast(wr.join('\n'),'warn');attackTip().hidden=true;UI.ping={p:r,t:performance.now(),enemy}}
+  if(pv&&pv.r<.6)wr.unshift(`勝算偏低:${previewTxt(pv).split('\n').slice(1).join(';')}`);wr.unshift(...rw);toast(m+'。',pv&&pv.r<.6?'warn':'good');if(wr.length)toast(wr.join('\n'),'warn');attackTip().hidden=true;UI.ping={p:r,t:performance.now(),enemy}}
 function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)/1400;if(a>=1){UI.ping=null;return}
   const[x,y]=toS(P[g.p].x,P[g.p].y);ctx.strokeStyle=g.enemy?`rgba(235,90,60,${1-a})`:`rgba(255,241,194,${1-a})`;ctx.lineWidth=3;
   for(const o of[0,.35]){const b=(a+o)%1;ctx.beginPath();ctx.arc(x,y,8+b*26,0,7);ctx.stroke()}UI.dirty=true}
