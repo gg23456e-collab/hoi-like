@@ -194,7 +194,7 @@ const FL_NOOCC={f:N=>{if(N.vpLost>0)return false;for(let i=0;i<NL;i++)if(P[i].ta
     {n:'保衛巴黎',cond:CND.any(CND.homeDanger(),L_ENEMY_CTRL('里爾','梅斯')),items:[
       {id:'fl_paris',n:'巴黎防衛',branch:'mil',line:'army',tier:'m',d:'在巴黎與漢斯周圍構築工事。',fx:[['lfort',['巴黎','漢斯'],2]]},
       {id:'fl_weygand',n:'魏剛刺蝟陣地',branch:'mil',line:'army',tier:'l',d:'以村莊與森林為據點,全方位防禦。',fx:[['spirit','fl_weygand']]},
-      {id:'fl_bordeaux',n:'政府遷往波爾多',branch:'pol',tier:'m',d:'政府遷往波爾多。',fx:[['spirit','fl_bordeaux']]},
+      {id:'fl_bordeaux',n:'政府遷往波爾多',branch:'pol',tier:'m',avail:L_OWN('波爾多'),d:'政府遷往波爾多。',fx:[['spirit','fl_bordeaux']]},
       {id:'fl_brittany',n:'布列塔尼堡壘',branch:'mil',line:'army',tier:'m',d:'在布列塔尼構築最後的據點。',fx:[['lfort',['布雷斯特','雷恩'],2]]},
       {id:'fl_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛祖國。',fx:[['decision','fl_arm','解鎖決議「全民武裝」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       {id:'fl_homeair',n:'本土防空',branch:'mil',line:'air',tier:'s',d:'戰鬥機留守本土,前線的空中掩護變少。',fx:[['spirit','fl_homeair']]},

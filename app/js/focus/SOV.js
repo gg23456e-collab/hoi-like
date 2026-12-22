@@ -177,7 +177,7 @@ function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||
 {const base=FOCUS2.SOV;FOCUS2.SOV=()=>base().concat(lateTree({y0:7,
   entry:{id:'sl_front',n:'一切為了前線',branch:'pol',tier:'s',avail:CND.any(CND.all(CND.focus('sov_patrie','偉大的衛國戰爭'),L_WAR('GER',365)),L_YEAR(1942),CND.homeDanger()),/* 本土危急也能進入:德軍入侵的第一年最需要「寸土不讓」 */d:'「一切為了前線,一切為了勝利!」之後依戰況開放三條路線。',fx:[['pp',25]]},
   shared:[
-    {id:'sl_kuib',n:'遷都古比雪夫',branch:'pol',tier:'m',d:'政府機關遷往古比雪夫,史達林留守莫斯科。',fx:[['spirit','sl_kuib']]},
+    {id:'sl_kuib',n:'遷都古比雪夫',branch:'pol',tier:'m',avail:L_OWN('古比雪夫'),d:'政府機關遷往古比雪夫,史達林留守莫斯科。',fx:[['spirit','sl_kuib']]},
     {id:'sl_ranks',n:'恢復軍銜與肩章',branch:'mil',tier:'m',d:'恢復軍官的肩章與傳統。',fx:[['spirit','sl_ranks'],['ws',.05],['pp',-50]]},
     {id:'sl_partisan',n:'游擊運動中央司令部',branch:'pol',tier:'m',avail:CND.focus('sov_partisan','游擊運動'),d:'統一指揮敵後的游擊隊。',fx:[['fn','被佔領的蘇聯領土抵抗 +20%',N=>FX.resist(N.tag,.2)]]},
   ],
