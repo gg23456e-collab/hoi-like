@@ -182,7 +182,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .log a.plk{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}.log a.plk:hover{color:#fff}
 #toasts{position:fixed;top:124px;left:calc((100% - 384px)/2);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:50;pointer-events:none;width:min(460px,60vw)}
 .toast{background:rgba(20,24,18,.96);border:1px solid var(--line);border-left:4px solid var(--warn);padding:7px 12px;border-radius:6px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5);animation:tin .25s ease-out}
-.toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--red)}.toast.big{border-left-color:#e6c98a}
+.toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--red)}.toast.big{border-left-color:#e6c98a}.toast.ppl{border-left-color:#9fb8d8;line-height:1.6}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
 .tut-hl{outline:3px solid #e8c27a!important;outline-offset:2px;border-radius:6px;animation:tutp 1.2s ease-in-out infinite}
@@ -303,6 +303,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 <script src="js/focus/USA.js"></script>
 <script src="js/people2.js"></script>
 <script src="js/people_data.js"></script>
+<script src="js/people_story.js"></script>
 <script src="js/intel.js"></script>
 <script src="js/ai.js"></script>
 <script src="js/aid.js"></script>

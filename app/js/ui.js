@@ -654,7 +654,7 @@ function paneProd(){const N=N_(S.player);const used=lineFactories(N),av=availMil
   const sc=SHIP_KEYS.filter(k=>has(N,SHIPS[k].tech));
   h+=N.cDock?`<div class="btns">${sc.map(k=>`<button class="sm" data-act="addship" data-k="${k}">+ ${SHIPS[k].n}</button>`).join('')}</div><div class="btns"><button class="sm" data-act="autoship" title="把閒置的造船廠排滿驅逐艦、潛艇、巡洋艦(勾選重複);戰艦與航艦請自行安排">自動分配</button></div>`:'<p class="mut small">沒有造船廠。可以在「建造」分頁的沿海省份建造。</p>';
   return h}
-function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p class="small mut">生產線需要資源,不足時產出最多降到 30%;石油也是裝甲師、飛機與艦隊的燃料,缺油會降低它們的戰力。每進口 ${CIV_PER} 單位資源占用 1 座民用工廠(目前 ${N.tradeCiv||0} 座);出口則讓你多得民用工廠(目前 ${N.exportCiv||0} 座)。</p>`;
+function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p class="small mut">生產線需要資源,不足時產出最多降到 ${(()=>{const rp=mods(N).resPen||0,f=Math.round((.3+.7*Math.min(1,rp))*100);return f===30?'30%':`${f}%(一般國家 30%,${rp<0?'國家精神加重':'國家精神等減輕'}了缺資源的懲罰;造船廠不受影響,仍是 30%)`})()};石油也是裝甲師、飛機與艦隊的燃料,缺油會降低它們的戰力。每進口 ${CIV_PER} 單位資源占用 1 座民用工廠(目前 ${N.tradeCiv||0} 座);出口則讓你多得民用工廠(目前 ${N.exportCiv||0} 座)。</p>`;
   h+=`<div class="row" style="font-size:12px"><span style="width:3.5em"></span><span class="grow mut">產量 / 需求 · 進口 · 出口</span><span class="mut" style="width:3em">滿足</span><span style="width:5.2em"></span></div>`;
   for(const k of RES_KEYS){const p=N.rp[k],d=N.rd[k],i=(N.ri&&N.ri[k])||0,x=(N.rx&&N.rx[k])||0,r=N.rr[k];
     h+=`<div class="row"><b style="width:3.5em">${RES[k]}</b><span class="grow small num">${p.toFixed(1)} / ${d.toFixed(1)}${i?` · <span style="color:#a7d38c">+${i.toFixed(0)}</span>`:''}${x?` · <span style="color:#e8a07a">−${x.toFixed(0)}</span>`:''}</span><span class="num small" style="width:3em;${r<1?'color:#e8a07a':''}">${Math.round(r*100)}%</span><button class="sm" data-act="imp" data-k="${k}" data-v="-1">−</button><button class="sm" data-act="imp" data-k="${k}" data-v="1">進口</button></div>`}
@@ -1610,14 +1610,18 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
   const b=m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);let end='';try{end=typeof chronEndText==='function'?chronEndText():''}catch(e){}
   showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}${end?`\n\n戰爭結束了。\n${end}`:''}\n\n(「返回主選單」會重新整理頁面;存檔都還在。按「關閉」可以留在地圖上繼續看。)`,[...((S.chron||[]).length?[['翻閱回憶錄',()=>{showMemoir(0)}]]:[]),['看結算',()=>{showReport()}],['返回主選單',()=>{location.reload()}],['關閉',()=>{}]])};
-window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
+window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(c==='ppl'){if(kind&&kind!=='lead'&&!window._pModal)pplToast(msg,kind);return}/* 人物:自己一張卡片 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
 // 例行訊息(部署、研究、下水等)共用一張卡片,原地更新,不再一張張疊上去。詳細內容仍在戰報
 const TOAST_MAX=2;
 function toastQ(msg,kind,c,ak){if(c==='eco'&&kind==='good'){routineToast(msg,ak);return}
   UI.tq=UI.tq||[];UI.tq.push([msg,kind]);if(!UI.tqT)UI.tqT=setTimeout(flushToasts,0)}
+/* 人物通知:一張卡片,停 9 秒、不暫停;還在畫面上時又有人物的事就加進同一張(最多 4 則),重新計時 */
+function pplToast(msg,kind){let t=UI.pt;if(!t||!t.isConnected){t=UI.pt=document.createElement('div');t.className='toast ppl';t._L=[];toastBox(t,9000)}else{clearTimeout(t._tm);t._tm=setTimeout(()=>t.remove(),9000)}
+  t._L.push(msg);t.textContent='';const hd=document.createElement('b');hd.textContent='人物';t.appendChild(hd);const L=t._L.slice(-4);if(t._L.length>4){const d=document.createElement('div');d.className='mut';d.textContent=`另外 ${t._L.length-4} 則,請看戰報的「人物」`;t.appendChild(d)}
+  for(const m of L){const d=document.createElement('div');/* 故事和說明分開:最後一段括號是說明,用小字 */const x=m.match(/^(.*[。」!])\((.+)\)$/);d.textContent=x?x[1]:m;t.appendChild(d);if(x){const s=document.createElement('div');s.className='mut small';s.textContent=x[2];t.appendChild(s)}}}
 function countLines(L){const m=new Map();for(const x of L)m.set(x,(m.get(x)||0)+1);return[...m].map(([x,n])=>n>1?`${x}(同樣的事發生 ${n} 次)`:x)}
-function toastBox(t,ms){const box=$('toasts');box.prepend(t);while(box.children.length>TOAST_MAX)box.lastChild.remove();t._tm=setTimeout(()=>t.remove(),ms)}
+function toastBox(t,ms){const box=$('toasts');box.prepend(t);/* 人物通知不佔一般通知的張數,不會被擠掉 */const L=[...box.children].filter(x=>!x.classList.contains('ppl'));while(L.length>TOAST_MAX)L.pop().remove();t._tm=setTimeout(()=>t.remove(),ms)}
 function fillToast(t,head,lines){t.textContent='';const hd=document.createElement('b');hd.textContent=head;t.appendChild(hd);
   for(const m of lines.slice(0,5)){const d=document.createElement('div');d.textContent='・'+m;t.appendChild(d)}
   if(lines.length>5){const d=document.createElement('div');d.className='mut';d.textContent=`…另外 ${lines.length-5} 項,請看戰報`;t.appendChild(d)}}

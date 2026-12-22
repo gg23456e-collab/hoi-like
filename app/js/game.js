@@ -1297,7 +1297,7 @@ function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function'
 
 // ---------- 紀錄 ----------
 // 紀錄分類:mil 軍事、dip 外交政治、eco 建設研究、intel 情報(情報系統明確標記,其餘依內容判斷)
-const LOG_CATS=[['all','全部'],['loss','重大戰損'],['mil','軍事'],['dip','外交政治'],['eco','建設研究'],['intel','情報']];
+const LOG_CATS=[['all','全部'],['loss','重大戰損'],['mil','軍事'],['dip','外交政治'],['eco','建設研究'],['intel','情報'],['ppl','人物']];
 function logCat(msg){if(/研究|完工|下水|完成部署|國策完成|研究槽|顧問|累積了實戰經驗/.test(msg))return 'eco';
   if(/宣戰|和約|加入了|保證|投降|政變|條約|協定|藉口|陣營|內戰|援助|租借|獨立|傀儡|割讓|進駐|禁運|罷工|遷往維琪|退出|成立了|你開始以/.test(msg))return 'dip';return 'mil'}
 function log(msg,kind,cat){const c=cat||logCat(msg);

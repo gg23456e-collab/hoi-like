@@ -53,8 +53,16 @@ const ADV_ROLE2={pol:'政治',ind:'工業',res:'科學',army:'陸軍參謀',air:
 // 被迫離開(辭職、撤換、召回、清洗…):職位立刻可以再聘,下一位半價
 function p2Leave(N,a,why,quiet){const st=p2St(N);if(st.gone[a.id])return;st.gone[a.id]={why,d:S.day};delete st.warn[a.id];
   const was=(N.adv||[]).includes(a.id);if(was){N.adv=N.adv.filter(x=>x!==a.id);st.half[a.role]=true;N._m=null}
-  if(quiet)return;if(N.tag===S.player&&was){notify(`${a.n}離開`,`${a.n}(${ADV_ROLE2[a.role]})離開了:${why}。這個職位可以立刻再聘,下一位半價。`);}
-  else if(N.tag===S.player)log(`${a.n}已無法聘用:${why}。`,'')}
+  const sy=pStory(a.id,'o',N);if(!quiet&&N.tag===S.player&&was){pNotify(`${a.n}離開`,`${sy?sy+'\n':''}${a.n}(${ADV_ROLE2[a.role]})離開了:${why}。這個職位可以立刻再聘,下一位半價。`,sy?`${sy}(${ADV_ROLE2[a.role]}顧問,${why};這個職位下一位半價)`:'');return}
+  /* 沒聘用的人離開:自己國家的寫一則人物通知;其他大國只寫在職的,而且只進戰報 */
+  if(N.tag===S.player){if(a.out&&a.out.msg||a.in&&!(st.seen&&st.seen[a.id]))return;/* 已經有事件說明,或根本還沒登場 */log(`${sy||a.n+'離開了。'}(沒有聘用的${ADV_ROLE2[a.role]}顧問,${why};${a.back?`${a.back.t}後可以再聘用`:'之後不能聘用'})`,'mut','ppl')}
+  else if(was&&HIST_TAGS.includes(N.tag))log(`${nm(N.tag)}:${sy||`${a.n}(${ADV_ROLE2[a.role]})離開,${why}。`}`,'','ppl')}
+/* 人物訊息:全部歸在戰報的「人物」分類。pNotify 用在需要玩家處理的事(在職顧問、將領離開),照舊跳出視窗;其他只跳小通知,不暫停 */
+function pNotify(title,text,msg){if(typeof window!=='undefined')window._pModal=1;try{log(msg||title+':'+text.replace(/\n/g,''),'big','ppl')}finally{if(typeof window!=='undefined')window._pModal=0}if(typeof showEvent==='function')showEvent(null,title,text,[['了解',()=>{}]])}
+/* 登場通知(只有玩家的國家):條件從不成立變成成立時說一次。開局或讀舊存檔的第一天只記下現況,不通知 */
+function p2Arrive(N,st){if(N.tag!==S.player)return;const first=!st.seen;const W=st.seen=st.seen||{};
+  for(const a of p2Adv(N.tag)){if(!a.in||W[a.id]||st.gone[a.id]||!a.in.c(N))continue;W[a.id]=1;if(first)continue;const c=p2Cost(N,a);
+    log(`${pStory(a.id,'i',N)||a.n+'登場。'}(${ADV_ROLE2[a.role]}顧問,可以聘用,${c} 政治點數)`,'good','ppl')}}
 // ---------- 修正加總(由 peopleMods 呼叫) ----------
 function p2Mods(N,m){const add=o=>{if(o)for(const[k,v]of Object.entries(o))m[k]=(m[k]||0)+v};
   const lt=LTRAIT2[N.ltr];if(lt){add(lt.m);if(lt.mf)add(lt.mf(N))}
@@ -70,17 +78,17 @@ function p2FocusMod(N,f){const src=[];if(!p2On(N))return{pct:0,src};const lt=LTR
 // leaders:[{n,tr,c(N),msg}],由後往前找第一個條件成立的人
 function p2LeaderCheck(N){const D=PEOPLE2[N.tag];if(!D||!D.leaders)return;let L=null;for(let i=D.leaders.length-1;i>=0;i--){const x=D.leaders[i];if(!x.c||x.c(N)){L=x;break}}
   if(!L||(N.leader===L.n&&N.ltr===L.tr))return;const first=N._p2l==null;N.leader=L.n;N.ltr=L.tr;N._p2l=1;N._m=null;const st=p2St(N);(st.ld=st.ld||{})[L.n]=S.day;
-  if(!first&&L.msg){if(N.tag===S.player||allied(S.player,N.tag))log(L.msg,'big');else log(L.msg,HIST_TAGS.includes(N.tag)?'lead':'');if(N.tag!==S.player&&HIST_TAGS.includes(N.tag)&&typeof apWorld==='function')apWorld(L.msg)}}
+  if(!first&&L.msg){if(N.tag===S.player||allied(S.player,N.tag))log(L.msg,'big','ppl');else log(L.msg,HIST_TAGS.includes(N.tag)?'lead':'','ppl');if(N.tag!==S.player&&HIST_TAGS.includes(N.tag)&&typeof apWorld==='function')apWorld(L.msg)}}
 // ---------- 每日 ----------
-function p2Day(N){if(!p2On(N))return;const st=p2St(N);p2LeaderCheck(N);
+function p2Day(N){if(!p2On(N))return;const st=p2St(N);p2LeaderCheck(N);p2Arrive(N,st);
   for(const a of p2Adv(N.tag)){
-    if(st.gone[a.id]){if(a.back&&a.back.c(N)){delete st.gone[a.id];if(N.tag===S.player)log(`${a.n}可以再次聘用(${a.back.t})。`,'good')}continue}
+    if(st.gone[a.id]){if(a.back&&a.back.c(N)){delete st.gone[a.id];if(N.tag===S.player)log(`${pStory(a.id,'b',N)||a.n+'回來了。'}(${ADV_ROLE2[a.role]}顧問,可以再次聘用:${a.back.t})`,'good','ppl')}continue}
     if(!a.out||!a.out.c)continue;const hit=a.out.c(N);
     if(!hit){if(st.warn[a.id]&&a.out.notice){delete st.warn[a.id]}continue}
     const hired=(N.adv||[]).includes(a.id);
-    if(a.out.notice&&hired){if(!st.warn[a.id]){st.warn[a.id]=a.out.at?-1:S.day+30;if(N.tag===S.player)notify(`${a.n}即將離開`,`${a.n}(${ADV_ROLE2[a.role]})${a.out.at?'即將':'將在 30 天後'}離開:${a.out.t}。可以先準備接任人選。`);continue}}
+    if(a.out.notice&&hired){if(!st.warn[a.id]){st.warn[a.id]=a.out.at?-1:S.day+30;if(N.tag===S.player)pNotify(`${a.n}即將離開`,`${a.n}(${ADV_ROLE2[a.role]})${a.out.at?'即將':'將在 30 天後'}離開:${a.out.t}。可以先準備接任人選。`);continue}}
     if(a.out.at?!a.out.at(N):(a.out.notice&&hired&&S.day<st.warn[a.id]))continue;
-    if(a.out.msg&&N.tag===S.player)notify(a.n,a.out.msg);
+    if(a.out.msg&&N.tag===S.player)pNotify(a.n,a.out.msg);
     p2Leave(N,a,a.out.t,!hired)}
   const m=mods(N);if(m.tension)S.wt=Math.min(100,S.wt+m.tension/30);
   p2GenDay(N)}
@@ -116,8 +124,8 @@ function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2
 function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!N.armies)return;const A=N.armies.find(a=>a.id===d.army);if(!A||!A.gen)return;
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
   if(rh('cap',g.id,S.day)<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
-function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;if(g.tag===S.player)notify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`);p2Handover(N,g,why)}
-function p2GenAway(g,days,why){g.away=S.day+days;const N=N_(g.tag);if(N){const pa=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id).map(A=>[A.n,A.mar===g.id?1:0]);if(pa.length)g._prevA=pa;else delete g._prevA}const ho=N?p2Handover(N,g,why,true):'';if(g.tag===S.player){log(`${g.n}${why},${days} 天後回來。${ho}`,'warn');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}}
+function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;const sy=gStory(g,'c')&&!/^:/.test(why)?gStory(g,'c'):gStory(g,'o');if(g.tag===S.player){const w=why.replace(/^:/,'');sy?pNotify(`${g.n}離開`,`${sy}\n(${w}${temp?'':',不會再回來'})`,`${sy}(${w}${temp?'':',不會再回來'})`):pNotify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`,`${g.n}${why}${temp?'。':',不會再回來。'}`)}else if(!g.generic&&HIST_TAGS.includes(g.tag))log(`${nm(g.tag)}將領:${sy||`${g.n}${why}。`}`,'','ppl');p2Handover(N,g,why)}
+function p2GenAway(g,days,why){g.away=S.day+days;g._awy=why;const N=N_(g.tag);if(N){const pa=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id).map(A=>[A.n,A.mar===g.id?1:0]);if(pa.length)g._prevA=pa;else delete g._prevA}const ho=N?p2Handover(N,g,why,true):'';if(g.tag===S.player){const sy=/被俘|殉國/.test(why)?gStory(g,'c'):gStory(g,'a');log(`${sy}${g.n}${why},${days} 天後回來。${ho}`,'warn','ppl');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}}
 // 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領
 function p2Handover(N,g,why,ret){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return '';
   for(const A of arms){if(A.gen===g.id)A.gen=null;if(A.mar===g.id){A.mar=null;A._hm=g.id}}organize(N);
@@ -125,18 +133,18 @@ function p2Handover(N,g,why,ret){const arms=(N.armies||[]).filter(A=>A.gen===g.i
   const gp=[],mp={};
   for(const A of arms){if(A._hm===g.id){const m=A.mar&&S.gens[A.mar];const k=m?m.n:'(無人)';(mp[k]=mp[k]||[]).push(A.n)}else{const ng=A.gen&&S.gens[A.gen];gp.push(`${A.n}由${ng?ng.n:'(無人)'}`)}delete A._hm}
   const parts=[];if(gp.length)parts.push(gp.join('、')+'指揮');for(const k in mp)parts.push(`元帥由${k}接任(${mp[k].join('、')})`);
-  const txt=parts.length?'接替:'+parts.join(';')+'。':'';if(ret)return txt;if(N.tag===S.player&&txt)log(`${g.n}${why}。${txt}`,'warn')}
+  const txt=parts.length?'接替:'+parts.join(';')+'。':'';if(ret)return txt;if(N.tag===S.player&&txt)log(`${g.n}離開後的${txt}`,'','ppl')}
 function p2GenDay(N){const D=PEOPLE2[N.tag];
-  for(const g of gensOf(N.tag)){if(g.away&&g.away<=S.day){g.away=0;if(g.tag===S.player){let t='';if(g._prevA&&g._prevA.length){const now=g._prevA.map(([n,m])=>{const A=(N.armies||[]).find(x=>x.n===n);if(!A||A.gen===g.id||A.mar===g.id)return null;const k=m?A.mar:A.gen;return `${n}目前由${k&&S.gens[k]?S.gens[k].n:'(無人)'}${m?'擔任元帥':'指揮'}`}).filter(Boolean);if(now.length)t=`原本指揮${g._prevA.map(x=>x[0]).join('、')};${now.join('、')}。要換回來請到陸軍頁換將領。`}log(`${g.n}回到部隊,可以再指派。${t}`,'good')}delete g._prevA}
+  for(const g of gensOf(N.tag)){if(g.away&&g.away<=S.day){g.away=0;if(g.tag===S.player){let t='';if(g._prevA&&g._prevA.length){const now=g._prevA.map(([n,m])=>{const A=(N.armies||[]).find(x=>x.n===n);if(!A||A.gen===g.id||A.mar===g.id)return null;const k=m?A.mar:A.gen;return `${n}目前由${k&&S.gens[k]?S.gens[k].n:'(無人)'}${m?'擔任元帥':'指揮'}`}).filter(Boolean);if(now.length)t=`原本指揮${g._prevA.map(x=>x[0]).join('、')};${now.join('、')}。要換回來請到陸軍頁換將領。`}log(`${/被俘/.test(g._awy||'')?gStory(g,'b'):''}${g.n}回到部隊,可以再指派。${t}`,'good','ppl')}delete g._prevA}
     const X=p2G(g);if(!X)continue;
     const pp=X.ppf?X.ppf(g):X.pp;if(pp&&S.day%pp[1]===0&&(N.armies||[]).some(A=>A.gen===g.id||A.mar===g.id))N.pp=Math.max(0,(N.pp||0)-pp[0]);
     for(const r of X.rules||[]){const k=r.id||r.act;if((g.done||{})[k])continue;if(!r.c(N,g))continue;(g.done=g.done||{})[k]=1;
-      if(r.act==='show'){g.hide=false;if(N.tag===S.player)log(`${g.n}登場,可以指派:${r.t}。`,'good')}
+      if(r.act==='show'){g.hide=false;if(N.tag===S.player)log(`${gStory(g,'i')||g.n+'登場。'}(可以指派:${r.t})`,'good','ppl')}
       else if(r.act==='gone'){g.gone=r.t;p2GenGone(g,`:${r.t}`,(X.rules||[]).some(b=>b.act==='back'))}
       else if(r.act==='away')p2GenAway(g,r.days,r.t);
-      else if(r.act==='back'){g.gone=null;g.away=0;if(N.tag===S.player)log(`${g.n}${r.t},可以再指派。`,'good')}
-      else if(r.act==='mar'){g.mar=true;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(N.tag===S.player)log(`${g.n}晉升元帥(${r.t})。`,'good');organize(N)}
-      else if(r.act==='move'){const T=N_(r.to);if(T&&T.alive){p2Handover(N,g,'調往'+nm(r.to));g.tag=r.to;g.hide=false;g.mar=false;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(r.tr)g.tr=r.tr.slice();if(r.to===S.player||N.tag===S.player)log(`${g.n}${typeof r.t==='function'?r.t(N,g):r.t}。`,'good')}}}}}
+      else if(r.act==='back'){g.gone=null;g.away=0;if(N.tag===S.player)log(`${gStory(g,'b')||g.n+r.t+'。'}(可以再指派)`,'good','ppl')}
+      else if(r.act==='mar'){g.mar=true;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(N.tag===S.player)log(`${gStory(g,'m')||g.n+'晉升元帥。'}(${r.t})`,'good','ppl');organize(N)}
+      else if(r.act==='move'){const T=N_(r.to);if(T&&T.alive){p2Handover(N,g,'調往'+nm(r.to));g.tag=r.to;g.hide=false;g.mar=false;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(r.tr)g.tr=r.tr.slice();if(r.to===S.player||N.tag===S.player)log(`${gStory(g,'v')}${g.n}${typeof r.t==='function'?r.t(N,g):r.t}。`,'good','ppl')}}}}}
 // 開局:套用各國資料(新增、移除將領;領袖;隱藏未登場的人)
 function initPeople2(){for(const[t,D]of Object.entries(PEOPLE2)){const N=N_(t);if(!N)continue;
     for(const nmx of D.delGens||[])for(const g of gensOf(t))if(g.n===nmx)delete S.gens[g.id];
