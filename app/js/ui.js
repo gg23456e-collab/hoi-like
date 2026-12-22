@@ -555,7 +555,7 @@ function renderTop(){spdLock();if(!S.player){return}const N=N_(S.player);
     tip['穩定度']=`目標值 ${pct(ts)},${tr(ts,N.stab||0)}(每天移動差距的 1%)。\n${stabEffTxt(N)}\n詳細來源見「總覽」分頁。`;
     tip['戰爭支持']=`目標值 ${pct(tw)},${tr(tw,N.ws||0)}(每天移動差距的 1.2%)。\n詳細來源見「總覽」分頁。`}
   /* 政治點數到上限 999:換顏色並寫明再累積會浪費 */const ppMax=(N.pp||0)>=999;if(ppMax)tip['政治點數']='政治點數已達上限 999,之後每天增加的點數都會浪費。可以用在決議、顧問或外交。';
-  $('chips').innerHTML=c.map(([a,b])=>a==='政治點數'&&ppMax?`<div class="chip" title="${esc(tip[a])}"><small>${a}</small><b style="color:#e8a040">${b} <span style="font-size:11px">已達上限,再累積會浪費</span></b></div>`:`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
+  $('chips').innerHTML=c.map(([a,b])=>a==='政治點數'&&ppMax?`<div class="chip" title="${esc(tip[a])}"><small>${a}</small><b style="color:#e8a040">${b} <span style="font-size:11px">已滿</span></b></div>`:`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
   $('date').textContent=dstr(S.day)}
 function stabEffTxt(N){const st=N.stab||0;const m=stabMult(N);const pol=Math.min(25,Math.max(0,.5-st)*50);
   return `目前效果:工廠與建造 ×${m.toFixed(2)}${N.war.length?`,投降進度 +${Math.round(pol)}`:''}${coupStab(N)<.15?`,低穩定已 ${N.lowStab||0} 天(超過 90 天可能政變)`:''}。`}
@@ -682,7 +682,7 @@ function paneProd(){const N=N_(S.player);/* 每日產量和實際結算同一套
   const sc=SHIP_KEYS.filter(k=>has(N,SHIPS[k].tech));
   h+=N.cDock?`<div class="btns">${sc.map(k=>`<button class="sm" data-act="addship" data-k="${k}">+ ${SHIPS[k].n}</button>`).join('')}</div><div class="btns"><button class="sm" data-act="autoship" title="把閒置的造船廠排滿驅逐艦、潛艇、巡洋艦(勾選重複);戰艦與航艦請自行安排">自動分配</button></div>`:'<p class="mut small">沒有造船廠。可以在「建造」分頁的沿海省份建造。</p>';
   return h}
-function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p class="small mut">進口占用 ${N.tradeCiv||0} 座民用工廠;出口多得 ${N.exportCiv||0} 座。</p>${xo('rsc','說明',`生產線需要資源,不足時產出最多降到 ${(()=>{const rp=mods(N).resPen||0,f=Math.round((.3+.7*Math.min(1,rp))*100);return f===30?'30%':`${f}%(一般國家 30%,${rp<0?'國家精神加重':'國家精神等減輕'}了缺資源的懲罰;造船廠不受影響,仍是 30%)`})()};石油也是裝甲師、飛機與艦隊的燃料,缺油會降低它們的戰力。每進口 ${CIV_PER} 單位資源占用 1 座民用工廠;出口則讓你多得民用工廠。`)}`;
+function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p class="small mut">進口占用 ${N.tradeCiv||0} 座民用工廠;出口多得 ${N.exportCiv||0} 座。</p>${xo('rsc','說明',`生產線需要資源,不足時產出最多降到 ${(()=>{const rp=mods(N).resPen||0,f=Math.round((.3+.7*Math.min(1,rp))*100);return f===30?'30%':`${f}%(一般國家 30%,${rp<0?'國家精神加重':'國家精神等減輕'}了缺資源的懲罰;造船廠不受影響,仍是 30%)`})()};石油也是裝甲師、飛機與艦隊的燃料,缺油會降低它們的戰力。每進口 ${CIV_PER} 單位資源占用 1 座民用工廠;出口則讓你多得民用工廠。交戰國之間不貿易,也不和敵人的盟友貿易(兩國有互不侵犯條約時例外)。`)}`;
   h+=`<div class="row" style="font-size:12px"><span style="width:3.5em"></span><span class="grow mut">產量 / 需求 · 進口 · 出口</span><span class="mut" style="width:3em">滿足</span><span style="width:5.2em"></span></div>`;
   for(const k of RES_KEYS){const p=N.rp[k],d=N.rd[k],i=(N.ri&&N.ri[k])||0,x=(N.rx&&N.rx[k])||0,r=N.rr[k];
     h+=`<div class="row"><b style="width:3.5em">${RES[k]}</b><span class="grow small num">${p.toFixed(1)} / ${d.toFixed(1)}${i?` · <span style="color:#a7d38c">+${i.toFixed(0)}</span>`:''}${x?` · <span style="color:#e8a07a">−${x.toFixed(0)}</span>`:''}</span><span class="num small" style="width:3em;${r<1?'color:#e8a07a':''}">${Math.round(r*100)}%</span><button class="sm" data-act="imp" data-k="${k}" data-v="-1">−</button><button class="sm" data-act="imp" data-k="${k}" data-v="1">進口</button></div>`}

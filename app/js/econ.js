@@ -41,9 +41,13 @@ function resDemand(N){const o={};for(const k of RES_KEYS)o[k]=0;
   for(const l of N.lines){const nd=RES_NEED[l.eq];if(!nd||!l.f)continue;for(const k in nd)o[k]+=nd[k]*l.f}
   const docks=Math.min(N.cDock,N.ships.reduce((a,s)=>a+(s.d||5),0));for(const k in DOCK_NEED)o[k]+=DOCK_NEED[k]*docks;
   o.oil+=fuelNeed(N);return o}
+// 不和「敵人的盟友」貿易(所有國家相同,買賣雙方都算):任一方正和對方的盟友交戰就不成交,原有的合約也停止;兩國之間有互不侵犯條約(例如蘇日)時照常。CAPT='oldally' 恢復
+function tradeFoe(a,b){if(window.CAPT==='oldally')return false;const A=N_(a),B=N_(b);if(!A||!B||(typeof hasNap==='function'&&hasNap(a,b)))return false;return A.war.some(e=>alive(e)&&allied(b,e))||B.war.some(e=>alive(e)&&allied(a,e))}
 // 每 5 天重算:資源平衡、滿足率
 function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
-  for(const N of NS){N.trade=(N.trade||[]).filter(t=>alive(t.from)&&!atWar(N.tag,t.from)&&!embargoed(t.from,N.tag)&&t.amt>0);N.rp=resProd(N);N.rd=resDemand(N)}
+  const stopT={};for(const N of NS){N.trade=(N.trade||[]).filter(t=>{if(!alive(t.from)||atWar(N.tag,t.from)||embargoed(t.from,N.tag)||!(t.amt>0))return false;if(!tradeFoe(N.tag,t.from))return true;
+      const o=N.tag===S.player?t.from:t.from===S.player?N.tag:null;if(o)(stopT[o]=stopT[o]||[]).push((o===N.tag?'出口':'進口')+RES[t.r]);return false});N.rp=resProd(N);N.rd=resDemand(N)}
+  if(Object.keys(stopT).length)log(`貿易停止:${Object.entries(stopT).map(([o,l])=>`${nm(o)}(${[...new Set(l)].join('、')})`).join('、')}。雙方有一方正和對方的盟友交戰,不再貿易。`,'warn');
   // 測試版:出口國的產量掉了(產地被佔領等),出口合約要跟著縮減:先顧自己的需求,剩下的才能出口;從最新簽的合約開始減量,買方之後會改找別的賣家
   if(S.exp&&window.CAPT!=='oldexp'){const by={};for(const N of NS)for(const t of N.trade){const k=t.from+'|'+t.r;(by[k]=by[k]||[]).push([N,t])}
     for(const k in by){const [from,r]=k.split('|');const X=N_(from);if(!X||!X.rp)continue;const avail=Math.max(0,X.rp[r]-X.rd[r]);let tot=by[k].reduce((a,x)=>a+x[1].amt,0);if(tot<=avail+.05)continue;
@@ -63,7 +67,7 @@ function dockResMult(N){if(!N.rr)return 1;let r=1;for(const k in DOCK_NEED)r=Mat
 function fuelMult(N){if(!N||!N.rr)return 1;return .75+.25*N.rr.oil}
 // 可出口量
 function surplus(N,k){if(!N.rp)return 0;return N.rp[k]-N.rd[k]-((N.rx&&N.rx[k])||0)}
-function bestSeller(N,k,amt){let best=null,bv=(amt||TRADE_UNIT)-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(s>bv){bv=s;best=X}}return best}
+function bestSeller(N,k,amt){let best=null,bv=(amt||TRADE_UNIT)-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(window.CAPT==='oldally'?X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)):tradeFoe(N.tag,X.tag))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(s>bv){bv=s;best=X}}return best}
 function embargoed(seller,buyer){return !!(S.embargo&&S.embargo[seller]&&S.embargo[seller].includes(buyer))}
 function addImport(N,k,amt){amt=amt||TRADE_UNIT;const X=bestSeller(N,k,amt);if(!X)return `找不到有多餘${RES[k]}可以出口的國家。`;
   if(N.cCiv-(N.tradeCiv||0)<2)return '民用工廠不足,無法再增加進口。';
@@ -81,7 +85,7 @@ function aiTrade(N){if(!N.rd)return;
   for(const k of RES_KEYS){for(let n=0;n<5;n++){const sup=N.rp[k]+((N.ri&&N.ri[k])||0)-((N.rx&&N.rx[k])||0);if(N.rd[k]-sup<.25)break;
     if((N.tradeCiv||0)>N.cCiv*.3){N.tradeWhy[k]=`貿易已占用 ${Math.round(N.tradeCiv||0)} 座民用工廠,達到自動貿易的上限(30%)。可以手動增加進口。`;break}
     // 測試版:依缺口大小下單(缺 1 買 1,最多 4);原本一律 4 單位,小國缺 1 也買 4,把世界市場鎖住
-    const r=addImport(N,k,newT?Math.min(TRADE_UNIT,Math.max(1,Math.ceil(N.rd[k]-sup))):TRADE_UNIT);if(r!==true){N.tradeWhy[k]=r;break}}}}
+    let am=newT?Math.min(TRADE_UNIT,Math.max(1,Math.ceil(N.rd[k]-sup))):TRADE_UNIT;/* 沒有一國賣得出這麼多時,改成小量分批買 */if(newT&&window.CAPT!=='oldally')while(am>.25&&!bestSeller(N,k,am))am=am>2?2:am/2;const r=addImport(N,k,am);if(r!==true){N.tradeWhy[k]=r;break}}}}
 // ---------- 戰爭支持度與穩定度 ----------
 const WS0={fas:.65,com:.5,dem:.25,neu:.35},ST0={fas:.65,com:.6,dem:.7,neu:.55};
 const WS_OVR={GER:.6,ENG:.3,FRA:.22,USA:.12,JAP:.6,CHI:.55,SOV:.5,POL:.5,FIN:.5},ST_OVR={FRA:.5,SOV:.5,CHI:.4,SPA:.3,PRC:.6,ITA:.6,ROM:.5,YUG:.45,GRE:.5};
