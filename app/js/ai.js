@@ -524,14 +524,16 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     /* 已經海運出去、還沒到前線的遠征部隊(在海上往盟國領土,或在盟國領土的後方)也算已派出;原本只算前線省份,運到港口的師不算,於是每天繼續運,幾乎整支陸軍都被送走。CAPT=oldexpd 恢復 */
     if(S.exp&&window.CAPT!=='oldexpd'){const abroad=x=>x!=null&&x<NL&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c)&&!ownC(S.prov[x].c);
       for(const u of S.units){if(u.tag!==tag||u.hg!=null)continue;if(u.sea){if(abroad(u.sea.dst))totA++}else if(!(u.p in assigned)&&abroad(u.p)&&!(u.path.length&&u.path[u.path.length-1] in assigned))totA++}}
+    /* 遠征名額只管還沒出國的師(所有國家相同):已經在盟國領土後方的師本來就算在名額裡,照常分配前線。原本名額一滿就全部跳過,它們佔著自己的名額,一直停在後方(法國局:雷恩的 13 個流亡師兩年多沒動)。CAPT=oldquota 恢復 */
+    const outQ=x=>S.exp&&window.CAPT!=='oldquota'&&window.CAPT!=='oldexpd'&&x<NL&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c)&&!ownC(S.prov[x].c);
     const SV=seaVacOn()?seaVac(tag,fr,desired,assigned,neck,pocket,homeD):null;
     for(const u of back){if(cres&&cresK<cres&&cresZone(N,u.p)){cresK++;continue}/* 首都預備隊:留在首都附近 */if(homeD[u.p]>=0&&homeN<=garrison)continue;
-      if(!own.length&&totA>=usable)break;
+      const out=outQ(u.p);if(!own.length&&totA>=usable&&!out)continue;
       if(moved>40)break;
       const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bs=-1e9;
       // 只送往還有空位的前線;全部滿了就留在後方當預備隊
       for(const p of fr){if(dU[p]<0||desired[p]-assigned[p]<.5)continue;if(remote(p)&&rA>=rCap)continue;if(kinFront(tag,p)&&!kinFront(tag,u.p)&&!((N._kinLeft||0)>=1))continue;/* 同陣營中國勢力前線的上限(逐省取整會超過) */const sc=(desired[p]-assigned[p])-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
-      if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;mvNote(u,'af','分配前線');u._wt=null;if(SV&&homeD[u.p]>=0)SV.take(best);assigned[best]++;totA++;moved++;if(kinFront(tag,best)&&!kinFront(tag,u.p))N._kinLeft--;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
+      if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;mvNote(u,'af','分配前線');u._wt=null;if(SV&&homeD[u.p]>=0)SV.take(best);assigned[best]++;if(!out)totA++;moved++;if(kinFront(tag,best)&&!kinFront(tag,u.p))N._kinLeft--;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
       /* 在海外等待的師:未滿 60 天留在原地;滿了就改派到其他有空位的前線,內陸的先走到最近的港口 */
       if(SV&&!(homeD[u.p]>=0)&&SV.comp[u.p]>=0/* 附近有前線才要等;所在地區沒有前線的師照舊馬上調走 */){if(u._wt==null||u._wp!==SV.comp[u.p]){u._wt=S.day;u._wp=SV.comp[u.p]}if(S.day-u._wt<SEA_WAIT)continue;
         if(!P[u.p].s.length){if(!SV.v.some((x,k)=>x>=.5&&k!==SV.comp[u.p]))continue;let g=-1,gd=1e9;for(let i=0;i<NL;i++)if(dU[i]>0&&dU[i]<gd&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i)){gd=dU[i];g=i}
@@ -540,7 +542,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       // 先選 3000 公里內的港口(離前線步數少的優先,再看距離);近處沒有才往遠處送。遠方戰場受 15% 上限限制
       if(P[u.p].s.length&&(N._seaT||0)<S.day){let c=-1,cd=1e9,cR=false;const ocN=ocOn()&&!oversea(tag,u.p)&&ocRoom(tag)<=0;for(let i=0;i<NL;i++){if(S.prov[i].c!==tag&&!allied(tag,S.prov[i].c))continue;if(!P[i].s.length||dF[i]<0||dF[i]>4||neck.has(i)||pocket.has(i))continue;if(ocN&&oversea(tag,i))continue;/* 遠洋運力用完 */if(SV&&!SV.has(i))continue;/* 那段前線沒有空位 */if(kinFront(tag,i)&&!((N._kinLeft||0)>=1))continue;if(INT.dI&&!(INT.dI[i]>=0&&INT.dI[i]<=4))continue;/* 只運往主戰場附近的港口 */if(dU[i]>=0)continue;if(!(S.sup[tag]&&S.sup[tag][i]))continue;/* 只海運到有補給的省份 */
           const isR=!!dO&&(dN[i]<0||dN[i]>4);if(isR&&rA>=rCap)continue;const k=km(u.p,i);const sc=dF[i]+(k>3000?100:0)+k/1e5;if(sc<cd){cd=sc;c=i;cR=isR}}
-        if(c>=0&&orderSea(u,c,'af','海運到前線')===true){if(SV)SV.take(c);u._wt=null;moved++;totA++;if(kinFront(tag,c))N._kinLeft--;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
+        if(c>=0&&orderSea(u,c,'af','海運到前線')===true){if(SV)SV.take(c);u._wt=null;moved++;if(!out)totA++;if(kinFront(tag,c))N._kinLeft--;if(cR)rA++;if(homeD[u.p]>=0)homeN--;if(moved%6===0)N._seaT=S.day+20}}}
     /* 首都預備隊不足:把還沒派出去的待命部隊調到首都附近(一次最多 8 個) */
     if(cres&&cresK<cres){let k=Math.min(cres-cresK,8);for(const u of back){if(k<=0)break;if(!idle(u)||u.path.length||cresZone(N,u.p))continue;const path=findPath(tag,u.p,N.capital,u.type,true);if(path&&path.length){u.path=path;mvNote(u,'af','首都預備隊');k--;cresK++}}}
     // 島國本土增援:本土守軍低於需要時,從後方或威脅最小的前線抽調待命部隊,經海路運回本土港口
