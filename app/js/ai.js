@@ -298,7 +298,13 @@ function cityGuard(N){const tag=N.tag;N._cgN=null;for(const u of S.units)if(u.ta
   o.forEach((c,k)=>{c.n=Math.max(2,Math.min(c.n,left-2*(o.length-k-1)));left-=c.n});
   N._cgN={};for(const c of L){N._cgN[c.p]=c.n;/* 守軍身分的師先算,再來是閒置、組織度高的步兵 */
     const me=(by[c.p]||[]).filter(u=>u.att==null).sort((a,b)=>(b.hg!=null)-(a.hg!=null)||(a.type==='arm')-(b.type==='arm')||b.org-a.org);
-    me.slice(0,c.n).forEach((u,k)=>{u._cg=S.day+4;if(k<2)u._cga=S.day+4})}}
+    me.slice(0,c.n).forEach((u,k)=>{u._cg=S.day+4;if(k<2)u._cga=S.day+4});
+    /* 換防先到再走(所有電腦國家相同):停留的守軍不到下限時,已經接到調令、但人還在城裡的師取消調動,留下來守城;接防的師到了才會再被調走。
+       原本調令是敵軍還沒來時下的,山區要走三、四十天才出得了城,敵軍到了也照走(重慶 16 師裡有 5 師在離開)。撤出突出部、突圍、登陸、事件要求的撤離不取消。CAPT=oldstay 關閉 */
+    let sh=c.n-(by[c.p]||[]).length;if(sh>0&&!(typeof window!=='undefined'&&window.CAPT==='oldstay')){
+      const lv=(S.at[c.p]||[]).filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.att==null&&u.evD==null&&!(u._stg>S.day)&&!cgKeepGo(u)).sort((x,y)=>(x.hg!=null)-(y.hg!=null)||(x.type==='arm')-(y.type==='arm')||y.org*y.str-x.org*x.str);
+      for(const u of lv){if(sh--<=0)break;u.path=[];u.prog=0;u._cg=S.day+4;if(typeof window!=='undefined'&&window.STAYLOG)STAYLOG(tag,c.p,u)}}}}
+const cgKeepGo=u=>{const l=u.mv&&u.mv[u.mv.length-1];return !!l&&(['bo','iv','pull','ev','dec'].includes(l.s)||l.s==='af'&&l.x==='前線調整')};
 // 裝甲師的運用(0.44,電腦,所有國家相同)。CAPT=oldax 關閉
 // 1. 守軍(後方城市、港口、邊境)優先派步兵;已經在當守軍的裝甲師,和後方閒置的步兵師換手。
 // 2. 不參加對 AX_FORT 級以上要塞的進攻,留給步兵和砲兵;僵持太久的突破(stallOK)和集中攻勢除外。

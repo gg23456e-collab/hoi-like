@@ -370,12 +370,17 @@ function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)
 
 // ---------- 主迴圈 ----------
 let last=performance.now(),acc=0;
-function loop(now){const dt=Math.min(.25,(now-last)/1000);last=now;
+/* 推進或畫面出錯時:暫停並告訴玩家,主迴圈繼續跑(原本整個迴圈停掉,日期不動、地圖不能移動,也沒有任何提示) */
+function loopErr(e){console.error(e);acc=0;if(S)S.speed=0;const k=String(e&&e.message);if(UI._errK===k&&performance.now()-(UI._errT||0)<8000)return;UI._errK=k;UI._errT=performance.now();
+  const at=(String(e&&e.stack||'').match(/js\/([\w./]+\.js)[^\s:]*:(\d+)/)||[]).slice(1).join(':');
+  try{askYes(`遊戲在${S?dstr(S.day):''}出錯,已經自動暫停。\n\n錯誤訊息:${k}${at?`(${at})`:''}\n\n・可以先存檔、匯出檔案,連同這段訊息回報。\n・要繼續玩,建議讀取較早的自動存檔;直接按繼續可能會再停在同一天。`,'知道了','關閉')}catch(_){}
+  }
+function loop(now){try{loopBody(now)}catch(e){try{loopErr(e)}catch(_){}}requestAnimationFrame(loop)}
+function loopBody(now){const dt=Math.min(.25,(now-last)/1000);last=now;
   if(UI.started&&S.speed&&!UI.evOpen&&!S.over){acc+=dt*SPEEDS[S.speed];let n=0;const t0=performance.now();/* 每幀最多花約 12 毫秒推進,電腦算不快時降速而不是卡住畫面 */const ff=S.speed===6;while(acc>=1&&n<(ff?60:4)&&S.speed&&!UI.evOpen&&(n===0||performance.now()-t0<(ff?45:12))){acc-=1;step();n++;UI.dirty=true}if(acc>2)acc=2;if(n)UI.tick=true}else acc=0;
   if(S&&S.conf&&S.conf.wait&&!UI.confOn&&UI.started)confOpen();/* 和會進行中(含讀檔) */
   pauseBadge();if(UI.dirty)draw();
-  if(UI.tick&&(now-UI.lastPane>600||!S.speed||UI.evOpen)){/* 暫停或跳出事件時立刻更新,頂部日期才不會比日誌慢一天 */UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down&&!(UI.paneHover&&now-(UI.paneT||0)<3000))renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}
-  requestAnimationFrame(loop)}
+  if(UI.tick&&(now-UI.lastPane>600||!S.speed||UI.evOpen)){/* 暫停或跳出事件時立刻更新,頂部日期才不會比日誌慢一天 */UI.tick=false;UI.lastPane=now;renderTop();if(!UI.down&&!(UI.paneHover&&now-(UI.paneT||0)<3000))renderPane();renderSel(true);if(UI.prov>=0)renderPinfo()}}
 
 // ---------- 介面框架 ----------
 const TABS=[['overview','總覽'],['prod','生產'],['build','建造'],['res','研究'],['army','陸軍'],['air','空軍'],['navy','海軍'],['dip','外交']];
