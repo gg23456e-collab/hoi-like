@@ -1423,7 +1423,7 @@ function mpW(){if(_mpW)return _mpW;const V={},C={};for(let i=0;i<NL;i++){const t
   const w=new Float64Array(NL);for(let i=0;i<NL;i++){const t=P[i].tag;if(!t)continue;w[i]=.5*(V[t]?PV[i]/V[t]:1/C[t])+.5/C[t]}return _mpW={w,C}}
 function mpTarget(N){if(typeof window!=='undefined'&&window.CAPT==='oldmp')return N.mpm;const{w,C}=mpW();const tag=N.tag;
   let own=0,add=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==tag)continue;const t=P[i].tag;
-    if(t===tag)own+=w[i];else if(q.an===tag&&t){const B=N_(t);if(B&&B.mpm)add+=B.mpm*w[i]}}
+    if(t===tag)own+=w[i];else if(q.an===tag&&t&&!q.nd/* 併入但不徵兵(波希米亞和摩拉維亞保護國、斯洛伐克) */){const B=N_(t);if(B&&B.mpm)add+=B.mpm*w[i]}}
   return (C[tag]?N.mpm*own:N.mpm)+add}/* 沒有本土資料的國家(維琪等)照原數字 */
 function mpTick(N){const t=mpTarget(N);N.mpE=N.mpE==null?t:N.mpE+(t-N.mpE)/3}
 const mpNow=N=>N.mpE==null?N.mpm:N.mpE;
