@@ -64,7 +64,7 @@ const ILH=(id,d)=>['spiritLv',id,d];
 const I_MAINS=['ita_army','ita_navy','ita_air'];
 FOCUS2.ITA=()=>[
   // 政治
-  {id:'ita_empire',n:'帝國宣言',branch:'pol',tier:'s',x:1,y:0,avail:I_ETH_DONE,ai:2,d:'墨索里尼宣布義大利帝國成立。',fx:[['ws',.05],['pp',50],['decision','ita_gold','解鎖決議「黃金獻給祖國」']]},
+  {id:'ita_empire',n:'帝國宣言',branch:'pol',tier:'s',x:1,y:0,avail:I_ETH_DONE,ai:2,d:'墨索里尼宣布義大利帝國成立。',fx:[['ws',.05],['pp',50]]},
   {id:'ita_corp',n:'統合主義國家',branch:'pol',tier:'m',x:0,y:1,req:['ita_empire'],ai:6,d:'以統合主義組織經濟與社會。',fx:[['stab',.05],['build','civ',1],['spirit','ita_corpx']]},
   {id:'ita_mvsn',n:'黑衫軍',branch:'pol',tier:'m',x:1,y:1,req:['ita_empire'],ai:10,d:'擴充國家安全志願民兵。',fx:[['mp',100],['decision','ita_mvsn_mob','解鎖決議「黑衫軍動員」']]},
   {id:'ita_aoi',n:'東非總督府',branch:'pol',tier:'m',x:2,y:1,req:['ita_empire'],ai:14,d:'整頓義屬東非的統治與建設。',
@@ -95,12 +95,12 @@ FOCUS2.ITA=()=>[
   {id:'ita_mas',n:'MAS 突擊艇隊',branch:'mil',line:'navy',tier:'m',x:9.5,y:2,req:['ita_mare'],ai:20,d:'以快艇與蛙人襲擊敵方港口。',fx:[['ships',{dd:4}],['decision','ita_frog','解鎖決議「蛙人突襲」']]},
   {id:'ita_sm79',n:'SM.79 魚雷轟炸機',branch:'mil',line:'air',tier:'m',x:10.5,y:1,reqAny:I_MAINS,ai:24,d:'量產魚雷轟炸機。',fx:[['stock','nav',100],['tech','navb1'],['spirit','ita_torp']]},
   // 外交
-  {id:'ita_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'m',x:12,y:0,excl:['ita_stresa'],ai:2.5,d:'與德國結盟。',
+  {id:'ita_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'m',x:12,y:0,excl:['ita_stresa'],bypass:{f:()=>allied('ITA','GER'),t:'已經和德國同一陣營'},ai:2.5,d:'與德國結盟。',
     fx:[['fn','德國已有陣營時加入;否則德國邀請時自動同意',N=>{N.itaAxis=1;const G=N_('GER');if(G&&G.alive&&G.fac&&!atWar(N.tag,'GER'))joinFaction(N.tag,G.fac)}]]},
   {id:'ita_spain',n:'援助佛朗哥',branch:'dip',tier:'s',x:13,y:0,avail:SCW_ON,ai:3.5,d:'派遣志願軍與飛機支援西班牙的國民軍。',fx:[['ws',.05],['rboost','air',.5],['fn','派出志願軍團(最多 3 個師);內戰結束後活著歸國的師成為精銳「西班牙老兵」',N=>itaCTV(N)]]},
-  {id:'ita_alb',n:'阿爾巴尼亞問題',branch:'dip',tier:'m',x:12,y:1,req:['ita_axis'],avail:I_AUS,ai:11.5,d:'把阿爾巴尼亞納入義大利的控制。',fx:[['event','albania','事件:入侵阿爾巴尼亞']]},
+  {id:'ita_alb',n:'阿爾巴尼亞問題',branch:'dip',tier:'m',x:12,y:1,req:['ita_axis'],avail:I_AUS,bypass:CND.gone('ALB'),ai:11.5,d:'把阿爾巴尼亞納入義大利的控制。',fx:[['event','albania','事件:入侵阿爾巴尼亞']]},
   {id:'ita_steel',n:'鋼鐵條約',branch:'dip',tier:'s',x:11.5,y:2,req:['ita_alb'],ai:12.5,d:'與德國簽訂正式的軍事同盟。',fx:[['fn','事件:全面履約,或以卡瓦列羅備忘錄換取德國物資',N=>itaSteel(N)]]},
-  {id:'ita_greece',n:'希臘問題',branch:'dip',tier:'m',x:12.5,y:2,req:['ita_alb'],avail:I_AT_WAR_WEST,ai:18.5,d:'從阿爾巴尼亞進攻希臘。',fx:[['event','grc','事件:進攻希臘']]},
+  {id:'ita_greece',n:'希臘問題',branch:'dip',tier:'m',x:12.5,y:2,req:['ita_alb'],avail:I_AT_WAR_WEST,bypass:{f:()=>!alive('GRE')||atWar('ITA','GRE'),t:'希臘已不存在,或已經和希臘交戰'},ai:18.5,d:'從阿爾巴尼亞進攻希臘。',fx:[['event','grc','事件:進攻希臘']]},
   {id:'ita_stresa',n:'斯特雷沙陣線',branch:'dip',tier:'m',x:14,y:0,excl:['ita_axis'],hist:false,d:'與英法站在一起對抗德國。',
     fx:[['fn','不加入軸心國,歷史上的軸心國事件不再發生',N=>{N.altStresa=1;if(N.fac&&N.fac==='AX')leaveFaction(N.tag)}],['stab',.05]]},
   {id:'ita_danube',n:'多瑙河保護',branch:'dip',tier:'s',x:13.5,y:1,req:['ita_stresa'],hist:false,d:'保護多瑙河流域的小國不受德國吞併(1934 年羅馬議定書:義大利、奧地利、匈牙利)。',fx:[['guar','AUS'],['guar','HUN']]},
@@ -123,7 +123,8 @@ const itaFrogTargets=N=>N.war.filter(t=>itaFrogFleets(N,t).length);
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
-  ita_gold:{n:'黃金獻給祖國',d:'號召民眾捐出黃金與婚戒,對抗國際聯盟的制裁。',cat:'econ',cost:25,once:true,
+  ita_gold:{n:'黃金獻給祖國',d:'號召民眾捐出黃金與婚戒,對抗國際聯盟的制裁。',cat:'eco',cost:25,once:true,open:true,/* 受制裁期間就能用(史實 1935 年 12 月),不必等衣索比亞戰爭結束 */
+    vis:{f:N=>N.tag==='ITA'&&hasSpirit(N,'ita_sanction'),t:'正受到國際聯盟制裁'},
     avail:{f:N=>hasSpirit(N,'ita_sanction'),t:'正受到國際聯盟制裁'},
     fx:[['fn','「國際聯盟制裁」減半',N=>{const s=N.spirits.find(x=>x.id==='ita_sanction');if(s)setSpiritLv(N,'ita_sanction',+((s.lv==null?1:s.lv)-.5).toFixed(2))}],['stab',.03]],ai:()=>true},
   ita_frog:{n:t=>`蛙人突襲:${nm(t)}`,d:'以人操魚雷潛入敵方錨地,攻擊停在地中海的艦隊(約一艘戰艦的損傷)。',cat:'war',cost:40,cd:365,
@@ -133,7 +134,7 @@ Object.assign(DECISIONS,{
     ai:(N,t)=>(N.pp||0)>60},
   ita_mvsn_mob:{n:'黑衫軍動員',d:'把黑衫軍編成作戰部隊:人力 +5 萬,並組建 1 個步兵師(扣一般步兵師的裝備與人力;不夠時未滿編)。',cat:'war',cost:30,cd:120,
     fx:[['mp',50],['fn','步兵師 +1(扣裝備與人力)',N=>decDiv(N,1)],['stab',-.02]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)},
-  ita_coal:{n:'向德國購買煤炭',d:'以外匯向德國購買煤炭,維持鋼鐵生產。',cat:'econ',cost:25,cd:180,
+  ita_coal:{n:'向德國購買煤炭',d:'以外匯向德國購買煤炭,維持鋼鐵生產。',cat:'eco',cost:25,cd:180,
     vis:CND.allied('GER'),avail:CND.allied('GER'),fx:[['spirit','ita_coal',180]],ai:N=>N.war.length>0},
 });
 

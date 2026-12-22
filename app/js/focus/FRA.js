@@ -116,7 +116,7 @@ Object.assign(DECISIONS,{
     noT:'我國目前沒有和德國、比利時、義大利、西班牙接壤。',targets:N=>['GER','BEL','ITA','SPA'].filter(t=>alive(t)&&neighborTags(N).includes(t)),
     tok:(N,t)=>decFortBusy(N,'fra_line')?'上一批防線工程還沒完工':fraLineSpots(N,t).length?true:'這段邊境的要塞都已經是 3 級(上限)或已在建造中,執行不會有效果',
     fx:t=>[['fn',`與${t==='BEL'?'比利時、盧森堡':nm(t)}接壤的省份各排一項要塞工程(建造速度 +50%)`,N=>decQueueForts(N,fraLineSpots(N,t),'fra_line',.5)]],ai:(N,t)=>t==='GER'&&(N.pp||0)>120},
-  fra_cash:{n:'現購自運',d:'付現金、自己運送,向美國購買戰鬥機:戰鬥機 +80;代價是 180 天內民生消費占比 +12%(約少 3~4 座可用於建造的民用工廠,代表付出去的外匯與黃金)。',cat:'econ',cost:30,cd:90,
+  fra_cash:{n:'現購自運',d:'付現金、自己運送,向美國購買戰鬥機:戰鬥機 +80;代價是 180 天內民生消費占比 +12%(約少 3~4 座可用於建造的民用工廠,代表付出去的外匯與黃金)。',cat:'eco',cost:30,cd:90,
     avail:{f:N=>{const U=N_('USA');if(!U||!U.alive||atWar(N.tag,'USA')||hasSpirit(U,'usa_neutral'))return false;const d=(U.focus&&U.focus.done)||[];return d.includes('u_cash')||d.includes('u_inter')||U.war.length>0},t:'美國開放軍售(美國完成「現購自運」或「介入主義」,或美國已參戰),且沒有中立法'},
     fx:[['stock','ftr',80],['spirit','fra_gold',180]],ai:N=>N.war.length>0&&(N.pp||0)>60},
   fra_colconsc:{n:'殖民地徵兵',d:'在北非與其他殖民地徵兵:人力 +10 萬,並在北非組建 1 個步兵師(扣一般步兵師的裝備與人力;不夠時未滿編)。',cat:'war',cost:40,cd:120,cdN:N=>N.fraFastConsc?60:120,
