@@ -102,7 +102,7 @@ function draw(){if(S.dirtyMap)recomputeBorders();normView();
   else for(let o=Math.floor(mx0/W);o*W<=mx1;o++){const ox=o*W;drawWorld(k,ox,mx0-ox,vy0,mx1-ox,vy1)}
   // 螢幕座標層
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  if(UI.mode==='name'){UI.counters=[];UI.fleetHits=[];drawCities();drawBattles();drawPing();drawPlaceNames()}else{drawCities();drawForts();drawPlans();if(UI.mode==='air')drawAirLabels();else drawLabels();drawArrows();drawSeaMoves();drawBattles();drawPing();drawFleets();drawUnits();drawCityNames()}
+  if(UI.mode==='name'){UI.counters=[];UI.fleetHits=[];drawCities();drawBattles();drawPing();drawPlaceNames()}else{drawCities();drawForts();drawPlans();if(UI.mode==='air')drawAirLabels();else drawLabels();drawArrows();drawSeaMoves();drawBattles();drawPing();drawFleets();drawEmpty();drawUnits();drawCityNames()}
   if(UI.box){const b=UI.box;ctx.strokeStyle='#f3e3b5';ctx.setLineDash([4,3]);ctx.lineWidth=1;ctx.strokeRect(Math.min(b.x0,b.x1)+.5,Math.min(b.y0,b.y1)+.5,Math.abs(b.x1-b.x0),Math.abs(b.y1-b.y0));ctx.setLineDash([])}
   UI.dirty=false}
 // 縮小檢視時:整張世界先畫進一張快取圖,之後只在地圖內容改變時重畫
@@ -180,11 +180,19 @@ const UNIT_HIDE_K=.6;
 /* 地圖縮小時簡化牌子(只改畫面):同一省的盟友合併成一塊、敵方合併成一塊、中立國照陣營合併;離前線遠、不到 3 個師的別國部隊縮成小圓點;自己在後方駐守的師縮成「駐」字。
    放大到 SPLIT_K 以上、或選取中的部隊,一律完整顯示。艦隊同樣合併 */
 const SPLIT_K=2;
+/* 縮到看得見大半個歐洲時,自己在後方、不到 3 個師的省份也縮成小圓點 */const OWN_DOT_K=1;
 function sideKey(t){const me=S.player;return t===me?'0':allied(me,t)?'1':atWar(me,t)?'2':'3'+((N_(t)||{}).fac||t)}
 /* 前線省份:旁邊有和控制國交戰的國家、省內有敵對雙方,或和玩家的領土相鄰(邊境對面有多少部隊要看得到) */
 function nearFront(p,tags){const c=S.prov[p].c;if(tags.some(t=>atWar(c,t)))return true;for(const q of NB[p])if(q<NL){const d=S.prov[q].c;if(atWar(c,d)||c!==S.player&&d===S.player)return true}return false}
 function simplify(m,p){const G=new Map();for(const[t,us]of m){const k=sideKey(t);if(!G.has(k))G.set(k,[]);G.get(k).push([t,us])}const near=nearFront(p,[...m.keys()]);m.clear();
-  for(const k of[...G.keys()].sort()){const L=G.get(k).sort((a,b)=>b[1].length-a[1].length),us=L.length>1?L.flatMap(x=>x[1]):L[0][1];us._by=L.length>1?L.map(x=>[x[0],x[1].length]):null;us._sm=near?'':k==='0'?(us.every(u=>u.gar)?'gar':''):us.length<3?'dot':'';m.set(L[0][0],us)}}
+  for(const k of[...G.keys()].sort()){const L=G.get(k).sort((a,b)=>b[1].length-a[1].length),us=L.length>1?L.flatMap(x=>x[1]):L[0][1];us._by=L.length>1?L.map(x=>[x[0],x[1].length]):null;us._sm=near?'':k==='0'&&us.every(u=>u.gar)?'gar':us.length<3&&(k!=='0'||UI.k<OWN_DOT_K)?'dot':'';m.set(L[0][0],us)}}
+/* 空城提示:和我方或參戰盟友的控制區相鄰的敵國城市(勝利點 3 以上),守軍只有 0~1 個師。敵軍師數地圖上本來就看得到,這裡只是標出來 */
+const EMPTY_VP=3;
+function emptyCities(){const me=S.player,o=[];if(!me||!S.at||!N_(me)||!N_(me).war.length)return o;
+  for(let i=0;i<NL;i++){if(!(PV[i]>=EMPTY_VP))continue;const c=S.prov[i].c;if(!atWar(me,c))continue;let n=0;for(const u of S.at[i]||[])if(!u.sea&&atWar(me,u.tag))n++;if(n>1)continue;
+    if(NB[i].some(q=>{if(q>=NL)return false;const d=S.prov[q].c;return d===me||allied(me,d)&&atWar(d,c)}))o.push([i,n])}return o}
+function drawEmpty(){UI.emp=null;if(UI.k<UNIT_HIDE_K)return;const L=emptyCities();UI.emp=new Map(L);if(!L.length)return;ctx.save();
+  for(const[p]of L){const[x,y]=toS(P[p].x,P[p].y);if(x<-20||y<-20||x>cv.width/dpr+20||y>cv.height/dpr+20)continue;const R0=UI.k<1?10:14;ctx.fillStyle='rgba(150,235,150,.2)';ctx.beginPath();ctx.arc(x,y,R0,0,7);ctx.fill();ctx.setLineDash([]);ctx.lineWidth=4;ctx.strokeStyle='rgba(12,30,12,.75)';ctx.stroke();ctx.setLineDash([5,3]);ctx.lineWidth=2.4;ctx.strokeStyle='#b4ff9a';ctx.stroke()}ctx.restore()}
 function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:17,CW=k<.7?10:12;
   const byP=new Map();for(const u of S.units){if(u.sea)continue;let m=byP.get(u.p);if(!m){m=new Map();byP.set(u.p,m)}if(!m.has(u.tag))m.set(u.tag,[]);m.get(u.tag).push(u)}
   const selSet=new Set(UI.units);const simp=k<SPLIT_K&&!!S.player;
@@ -270,10 +278,10 @@ function bindMap(){let st=null;
     /* 滑鼠在合併的牌子、小圓點或「駐」字上:列出各國師數(選了師團、指著交戰國時仍顯示進攻預估) */
     {const mx=e.offsetX,my=e.offsetY,c=UI.counters.find(c=>(c.us._by||c.us._sm)&&mx>=c.x&&mx<=c.x+c.w&&my>=c.y&&my<=c.y+c.h);
       if(c&&!(us.length&&r>=0&&r<NL&&atWar(S.player,S.prov[r].c))){UI._pvR=null;const by=c.us._by||[[c.t,c.us.length]];const k=sideKey(c.t);
-        tip.innerHTML=`<b>${esc(pname(c.p))}的${k==='0'?'駐守部隊':k==='1'?'盟軍':k==='2'?'敵軍':'部隊'}</b>\n${by.map(([t,n])=>`${esc(nm(t))} ${n} 個師`).join('、')}\n<span class="mut">放大地圖會分開顯示</span>`;
+        tip.innerHTML=`<b>${esc(pname(c.p))}的${k==='0'?(c.us._sm==='gar'?'駐守部隊':'我軍'):k==='1'?'盟軍':k==='2'?'敵軍':'部隊'}</b>\n${by.map(([t,n])=>`${esc(nm(t))} ${n} 個師`).join('、')}\n<span class="mut">放大地圖會分開顯示</span>`;
         tip.style.borderColor=k==='1'?'#5a7fc0':k==='2'?'#a0503c':'#555';const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+mx+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+my+16,innerHeight-140)+'px';tip.hidden=false;return}}
     /* 滑鼠移到省份或海域上:顯示名稱、控制國(和勝利點) */const nameTip=()=>{if(r<0){tip.hidden=true;return}UI._pvR=null;
-      if(r>=NL){const z=SEA(r);if(!z){tip.hidden=true;return}tip.innerHTML=`<b>${esc(z.name)}</b>${seaFleetTip(r)}`}else{const q=S.prov[r];tip.innerHTML=`<b>${esc(pname(r))}</b> <span class="mut">${q.c?esc(nm(q.c)):''}${PV[r]?` · 勝利點 ${PV[r]}`:''}${q.o&&q.o!==q.c?` · 原屬${esc(nm(q.o))}`:''}</span>`}tip.style.borderColor='#555';place()};
+      if(r>=NL){const z=SEA(r);if(!z){tip.hidden=true;return}tip.innerHTML=`<b>${esc(z.name)}</b>${seaFleetTip(r)}`}else{const q=S.prov[r];tip.innerHTML=`<b>${esc(pname(r))}</b> <span class="mut">${q.c?esc(nm(q.c)):''}${PV[r]?` · 勝利點 ${PV[r]}`:''}${q.o&&q.o!==q.c?` · 原屬${esc(nm(q.o))}`:''}</span>${UI.emp&&UI.emp.has(r)?`\n<span style="color:#a5e39a">空城:守軍只有 ${UI.emp.get(r)} 個師</span>`:''}`}tip.style.borderColor='#555';place()};
     const place=()=>{const b=cv.getBoundingClientRect();tip.style.left=Math.min(b.left+e.offsetX+16,innerWidth-330)+'px';tip.style.top=Math.min(b.top+e.offsetY+16,innerHeight-140)+'px';tip.hidden=false};
     // 盟軍師團的國籍:滑鼠移到有盟軍(非本國)部隊的省份上,列出各國師數
     if(r>=0&&r<NL&&(!us.length||!atWar(S.player,S.prov[r].c))){const cnt={};for(const u of S.at[r]||[])if(u.tag!==S.player&&allied(S.player,u.tag))cnt[u.tag]=(cnt[u.tag]||0)+1;
@@ -376,9 +384,11 @@ function openTab(k){UI.scr=UI.scr||{};UI.scr[UI.tab]=$('pane').scrollTop;UI.tab=
 function buildChrome(){
   $('tabs').innerHTML=TABS.map(([k,n])=>`<button data-tab="${k}">${n}</button>`).join('');
   $('tabs').onclick=e=>{const b=e.target.closest('[data-tab]');if(b)openTab(b.dataset.tab)};
+  try{UI.todoMin=!!localStorage.getItem('wf-tdmin')}catch(_){}
   $('todo').onclick=e=>{{const x=e.target.closest('[data-tdx]');if(x){const id=x.dataset.tdx;const N=N_(S.player);const it=todoItems(N).find(y=>todoSid(y)===id);const red=!it||todoRed(it);askPick(`忽略這項提醒多久?\n${it?'「'+it[1].slice(0,60)+'」\n':''}(隨時可以從右邊的「已忽略」恢復。包圍、首都失守、投降等警報不受影響)`,['30 天','90 天','直到情況改變',...(red?[]:['這局不再提醒'])]).then(i=>{if(i<0)return;const sn=N.todoSn=N.todoSn||{};sn[id]={u:i===0?S.day+30:i===1?S.day+90:null,t:it?it[1].slice(0,60):''};if(i===3)sn[id].ev=1;renderTodo();
       const t=document.createElement('div');t.className='toast';t.textContent=`已忽略這項提醒(${['30 天','90 天','直到情況改變','這局不再提醒'][i]})。 `;const bt=document.createElement('button');bt.className='sm';bt.textContent='復原';bt.style.pointerEvents='auto';bt.onclick=()=>{const m=N_(S.player).todoSn;if(m)delete m[id];renderTodo();t.remove()};t.appendChild(bt);toastBox(t,8000)});return}
     if(e.target.closest('[data-fwd]')){fleetPull((UI.fdList||[])[0]);return}
+    if(e.target.closest('[data-tdc]')){UI.todoMin=!UI.todoMin;if(UI.todoMin){const N=N_(S.player),sn=N.todoSn||{};UI.todoSeen=todoItems(N).filter(todoRed).map(todoSid).filter(i=>!sn[i])}try{localStorage.setItem('wf-tdmin',UI.todoMin?'1':'')}catch(_){}renderTodo();return}
     if(e.target.closest('[data-tdr]')){todoMuted();return}
     if(e.target.closest('[data-tdm]')){UI.todoAll=!UI.todoAll;renderTodo();return}}
     const b=e.target.closest('[data-todo]');if(!b)return;const k=b.dataset.todo;if(k==='dec'){UI.tab='overview';UI.fold=UI.fold||{};UI.fold['決議']=false;renderPane(true);const e=document.getElementById('decH');if(e)e.scrollIntoView({block:'start'});return}if(k==='focus')showFocus();else if(k==='fdan'){const d=(UI.fdList||[])[0];if(!d)return;centerOn(SEA(d.z).x,SEA(d.z).y,UI.k);UI.fleet=d.fs[0];UI.units=[];renderSel();UI.dirty=true}else if(k==='over'){const g=UI.ovList||[];if(!g.length)return;UI.ovI=((UI.ovI||0)+1)%g.length;const p=g[UI.ovI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='weak'||k==='soon'){const g=(k==='soon'?UI.soonList:UI.weakList)||[];if(!g.length)return;UI.wkI=((UI.wkI||0)+1)%g.length;const p=g[UI.wkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='empty'){const g=UI.emptyList||[];if(!g.length)return;UI.emI=((UI.emI||0)+1)%g.length;const p=g[UI.emI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='blk'){const g=UI.blkList||[];if(!g.length)return;UI.bkI=((UI.bkI||0)+1)%g.length;const p=g[UI.bkI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='idle'){const g=UI.idleList||[];if(!g.length)return;UI.idI=((UI.idI||0)+1)%g.length;const p=g[UI.idI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='home'){const g=UI.homeList||[];if(!g.length)return;UI.hmI=((UI.hmI||0)+1)%g.length;const p=g[UI.hmI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='rear'){const g=UI.rearList||[];if(!g.length)return;UI.rrI=((UI.rrI||0)+1)%g.length;const p=g[UI.rrI];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else if(k==='gar'){const g=UI.garList||[];if(!g.length)return;UI.garI=((UI.garI||0)+1)%g.length;const p=g[UI.garI%g.length];UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));renderPinfo();UI.dirty=true}else{if(k==='dip'&&b.dataset.dip)UI.dipSel=b.dataset.dip;openTab(k)}};
@@ -599,7 +609,10 @@ function renderTodo(){const el=$('todo');if(!el||!S.player||!UI.started)return;c
   for(const id in sn){const v=sn[id];if(v.ev)continue;if(v.u!=null?S.day>=v.u:!now.has(id))delete sn[id]}
   const V=L0.filter(x=>!sn[todoSid(x)]);const nSn=Object.keys(sn).length;el.hidden=!V.length&&!nSn;const red=V.filter(todoRed),oth=V.filter(x=>!todoRed(x)).map((x,i)=>[x,i]).sort((a,b)=>todoRank(a[0])-todoRank(b[0])||a[1]-b[1]).map(x=>x[0]);
   const more=oth.length>TODO_MAX+1?oth.length-TODO_MAX:0;const L=red.concat(more&&!UI.todoAll?oth.slice(0,TODO_MAX):oth);
-  const h=L.map(x=>{const[k,t]=x;return `<span class="tdw">${k==='overview'?'':`<button class="sm tdx" data-tdx="${esc(todoSid(x))}" title="不再提醒這一項(可以選多久,之後隨時能恢復)">×</button>`}<button class="sm${todoRed(x)?' alarm':''}" data-todo="${k}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} title="${k==='gar'||k==='weak'||k==='soon'||k==='rear'||k==='home'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>${k==='fdan'&&UI.fdList&&UI.fdList[0]&&UI.fdList[0].to!=null?'<button class="sm" data-fwd="1" title="把這片海域的我方艦隊開到最近的安全海域(會先問你)">撤回</button>':''}</span>`}).join('')
+  /* 收合成一行:收合之後才出現的緊急提醒會讓這一行變紅 */
+  if(UI.todoMin&&V.length){const ids=red.map(todoSid);UI.todoSeen=(UI.todoSeen||ids/* 剛開遊戲或讀檔:當時已有的不算新的 */).filter(i=>ids.includes(i));const nw=red.filter(x=>!UI.todoSeen.includes(todoSid(x)));
+    const h=`<button class="sm tdc${nw.length?' alarm':''}" data-tdc="1" title="點擊展開">${nw.length?`新的緊急提醒:${esc(nw[0][1].slice(0,16))}${nw[0][1].length>16?'…':''}(共 ${V.length} 則)`:`${V.length} 則提醒(點擊展開)`}</button>`;if(el.innerHTML!==h)el.innerHTML=h;return}
+  const h=(V.length?'<button class="sm ghost tdr" data-tdc="1" title="把提醒收成一行,不擋住地圖;有新的緊急提醒時會變紅">收合提醒</button>':'')+L.map(x=>{const[k,t]=x;return `<span class="tdw">${k==='overview'?'':`<button class="sm tdx" data-tdx="${esc(todoSid(x))}" title="不再提醒這一項(可以選多久,之後隨時能恢復)">×</button>`}<button class="sm${todoRed(x)?' alarm':''}" data-todo="${k}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} title="${k==='gar'||k==='weak'||k==='soon'||k==='rear'||k==='home'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>${k==='fdan'&&UI.fdList&&UI.fdList[0]&&UI.fdList[0].to!=null?'<button class="sm" data-fwd="1" title="把這片海域的我方艦隊開到最近的安全海域(會先問你)">撤回</button>':''}</span>`}).join('')
     +(more?`<button class="sm ghost tdr" data-tdm="1">${UI.todoAll?'收起':`還有 ${more} 則(點擊展開)`}</button>`:'')+(nSn?`<button class="sm ghost tdr" data-tdr="1" title="查看並恢復忽略的提醒">已忽略 ${nSn} 項(點擊查看、恢復)</button>`:'');if(el.innerHTML!==h){if(el.childNodes.length)morphPane(el,h);else el.innerHTML=h}}/* 只改有變的部分,按鈕不會在點擊途中被換掉 */
 /* 已忽略的提醒:列出每一項和期限,可以逐項或全部恢復 */
 function todoMuted(){const N=N_(S.player),sn=N.todoSn=N.todoSn||{};const ks=Object.keys(sn);if(!ks.length)return;
@@ -1747,7 +1760,7 @@ function seedRandom(x){let a=x>>>0;Math.random=function(){a=a+0x6D2B79F5>>>0;let
 function seedOf(v){v=String(v||'').trim();if(!v)return (Math.floor(Math.random()*1e9)+1)>>>0;if(/^\d+$/.test(v))return (+v)>>>0;let h=2166136261;for(const c of v){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
 function startGame(t){const sd=seedOf(UI.seedIn);seedRandom(sd);newGame(t,{exp:!!UI.exp});S.gseed=sd;if(S.player&&N_(S.player)){N_(S.player).joinMain=true;/* 新遊戲預設開啟持續自動防禦(只影響玩家,每個國家相同;舊存檔維持原設定;隨時可以在陸軍頁關掉) */N_(S.player).autoDef=true;N_(S.player)._adNow=true;log('參謀部的「持續自動防禦」已開啟:每 15 天依各方向的威脅,重新把集團軍分配到各條前線,所以你的部隊可能會被調走;它也會自動收復失去的本土、派兵駐守佔領區。想保住自己的佈置,可以把集團軍設為「固守」、把師團設為「駐守」,或手動指定集團軍的前線、設定進攻目標;不想用的話,可以在陸軍頁關掉。','big')}UI.started=true;computeSupply();rebuildIndex();computeAir();afterStart();
   setTimeout(()=>showEvent(null,`${nm(t)},1936 年`,`你是${N_(t).leader}領導下的${nm(t)}。遊戲目前暫停:先看看右側的生產、研究與外交分頁,準備好後按空白鍵或右上角的速度按鈕開始。歷史上的重大事件會依時間發生,輪到你決定時會跳出選項。第一次玩的話,建議先看新手教學。`,[['新手教學',()=>setTimeout(()=>showTut(0),50)],['直接開始',()=>{}]]),200);histTick()}
-function afterStart(){renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
+function afterStart(){UI.todoSeen=null;renderStart();UI.prov=-1;UI.units=[];UI.fleet=null;const c=N_(S.player).capital;centerOn(P[c].x,P[c].y,1.05);recomputeBorders();setSpeed(0);renderTop();renderPane(true);renderPinfo()}
 
 // ---------- 事件與彈窗 ----------
 // 事件視窗下方寫出還有幾則待處理(排隊中的視窗增加時即時更新)
@@ -1848,7 +1861,7 @@ function targetList(N,A){const us=armyUnits(N,A).filter(u=>!u.sea);/* 距離從�
 function planHint(A){let el=document.getElementById('planhint');if(!el){el=document.createElement('div');el.id='planhint';el.style.cssText='position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:8;max-width:calc(100% - 20px);background:#7a2a1a;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0008;pointer-events:none';($('mapwrap')||document.body).appendChild(el)}
   if(UI.planArmy==null){el.hidden=true;return}el.textContent=UI.spo&&UI.spo.pick?`選擇${A?A.n:'集團軍'}集中攻勢的目標:在地圖上右鍵點敵方省份,或從集團軍卡片的清單選。按 Esc 取消。`:`設定${A?A.n:'集團軍'}的進攻目標:在地圖上右鍵點選敵方省份,或從集團軍卡片的城市清單選。${S.player&&N_(S.player).war.length?'':'還沒開戰:會記成開戰後目標。'}按 Esc 取消。`;el.hidden=false}
 function showHelp(){const H=[
-['地圖與部隊','左鍵拖曳移動地圖,滾輪縮放;想看某個省份時,按右下角的 🔍(或快捷鍵 F)輸入省份或城市名稱。地圖縮得很小時不顯示部隊標記。點師團標記選取(Shift 加選,Shift+拖曳框選),右鍵點省份移動或進攻(也可以按選取列的「移動到…」輸入地名,艦隊同樣適用);下令後自動取消選取,按住 Shift 再右鍵可保留。重要城市守軍不足時,點上方的提醒選取該城,省份資訊裡有「派兵增援」。相鄰省份有敵軍時會自動發動攻擊。「駐守」讓師團留在原地,不被集團軍、前線或自動防禦調走(地圖標「駐」)。一疊部隊太多時可以「拆開」。點交戰標記(圓形 ✕)看戰鬥資訊:兵力、組織、地形、要塞、空軍等。'],
+['地圖與部隊','左鍵拖曳移動地圖,滾輪縮放;想看某個省份時,按右下角的 🔍(或快捷鍵 F)輸入省份或城市名稱。地圖縮小時標記會簡化:小圓點是離前線遠、不到 3 個師的部隊(顏色是那個國家),「駐」字是自己在後方駐守的師,方塊角落的小數字是合併了幾個國家;滑鼠移上去會列出各國師數,放大就分開顯示。前線旁邊的部隊一律是方塊。縮得更小時不顯示部隊標記。綠色虛線圈是「空城」:緊鄰我方或盟軍的敵國城市(勝利點 3 以上),守軍只有 0~1 個師。點師團標記選取(Shift 加選,Shift+拖曳框選),右鍵點省份移動或進攻(也可以按選取列的「移動到…」輸入地名,艦隊同樣適用);下令後自動取消選取,按住 Shift 再右鍵可保留。重要城市守軍不足時,點上方的提醒選取該城,省份資訊裡有「派兵增援」。相鄰省份有敵軍時會自動發動攻擊。「駐守」讓師團留在原地,不被集團軍、前線或自動防禦調走(地圖標「駐」)。一疊部隊太多時可以「拆開」。點交戰標記(圓形 ✕)看戰鬥資訊:兵力、組織、地形、要塞、空軍等。'],
 ['跨海與艦隊','選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;登陸敵方沿海省份前,要先用艦隊取得附近海域的制海權。點船艦圖示選取艦隊,右鍵點海域移動。'],
 ['時間與提醒','空白鍵暫停/繼續,1–5 調整速度。開著國策樹、科技樹、和會等視窗時時間暫停。頂列「自動暫停」可以選擇哪些事件發生時自動暫停。地圖右上角的待辦提醒列出還沒處理的事(沒選國策、研究槽空著、工廠閒置等),點一下就會跳到對應的頁面。'],
 ['總覽','各區的標題可以點擊收合(會記住你的選擇)。這裡可以開國策樹、執行決議、用政治點數聘用顧問(按「任用/換人」才列出候選人)、招募特工、選擇佔領政策,並查看投降進度。'],
