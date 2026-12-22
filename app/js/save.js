@@ -2,7 +2,7 @@
 // SAVE_FMT 是「存檔格式版本」,和遊戲版號分開:只有底層資料結構改變、舊檔讀不了時才調高。
 'use strict';
 const SAVE_FMT=5,SAVE_SLOTS=['m1','m2','m3','m4','m5','m6','m7','m8','m9','m10'],SAVE_AUTO='auto';
-const SAVE_NOTE='目前為實驗版本,更新可能使舊存檔無法載入,或無法正確套用新規則。';
+const SAVE_NOTE='遊戲還在開發中,更新後舊存檔可能無法載入,或無法正確套用更新後的規則。';
 let _sdb=null,_sdbDb=null;
 function sdbOpen(){if(_sdb)return _sdb;_sdb=new Promise((ok,bad)=>{if(!window.indexedDB){bad(new Error('這個瀏覽器不支援 IndexedDB'));return}
   const r=indexedDB.open('wf1936',1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('meta'))db.createObjectStore('meta');if(!db.objectStoreNames.contains('data'))db.createObjectStore('data')};

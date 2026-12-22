@@ -120,7 +120,7 @@ function warlordEval(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0)
   return{s,ok:s>=.5,why}}
 function warlordScore(C,T){return warlordEval(C,T).s}
 function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ev=warlordEval(C,T),ok=ev.ok;
-  ask(t,'國民政府的邀請',`${nm(C.tag)}邀請你併入國民政府:領土、部隊與工廠都將歸中央指揮。要接受嗎?`,
+  ask(t,'國民政府的邀請',`${nm(C.tag)}邀請你併入國民政府:領土、部隊與工廠都將歸中央指揮。要接受嗎?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・婉拒:沒有任何變化。`,
     [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`+(C.tag===S.player&&ev.why.length?`主要原因:${ev.why.join('、')}。條件沒有改變前,再次邀請也會被婉拒。`:''),'warn')}]],ok?0:1,C.tag)}
 // 併入:只併入未被佔領的地盤(被佔領的省份歸屬改變,控制權不變);穩定度一次下降 5~10%;
 // 「派系林立」暫時加重 20%(180 天消退);併入的軍工廠 180 天內從 50% 恢復到 100%

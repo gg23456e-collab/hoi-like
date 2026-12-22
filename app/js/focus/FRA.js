@@ -133,10 +133,10 @@ Object.assign(EVX,{
 });
 EXP_EVENTS.push(
   {id:'armistice',cond:()=>alive('FRA'),run(){const F=N_('FRA');const si=surrenderInfo(F);
-    ask('FRA','停戰',`首都失守,軍隊節節敗退(投降進度 ${Math.round(si.total)} / ${Math.round(si.thr)})。政府內部主張停戰的聲音越來越大。要怎麼做?\n・請求停戰:法國立刻投降,由戰勝國召開和會決定法國的命運;你是法國時遊戲到此結束。\n・遷往阿爾及爾:首都移到阿爾及爾(阿爾及爾還在我方手上時才會搬;巴黎失守仍算在投降進度裡);得到「帝國的抵抗」:投降門檻 +30%、穩定度 -10%。戰爭繼續,本土仍被佔領。`,[
-      ['請求停戰',()=>{log('法國政府請求停戰。','big');capitulate('FRA')}],
+    ask('FRA','停戰',`首都失守,軍隊節節敗退(投降進度 ${Math.round(si.total)} / ${Math.round(si.thr)})。政府內部主張停戰的聲音越來越大。要怎麼做?\n・遷往阿爾及爾:戰爭繼續,本土仍被佔領。得到「帝國的抵抗」:投降門檻從 ${Math.round(si.thr)} 提高到 ${Math.round(si.thr+30)},穩定度 −10%。阿爾及爾還在我方手上時,首都才會搬過去;搬了之後,巴黎失守仍算在投降進度裡。\n・請求停戰:法國立刻投降,由戰勝國召開和會決定法國的命運。這局遊戲到此結束。`,[
       ['遷往阿爾及爾,繼續作戰',()=>{S.fired.fraFight=true;const a=provByCity('阿爾及爾');if(a>=0&&S.prov[a].c==='FRA'){F.capital=a;S.dirtyMap=true}
-        addSpirit(F,'fra_empire');log('法國政府遷往阿爾及爾,依託殖民地繼續作戰。','big')}]],0)}},
+        addSpirit(F,'fra_empire');log('法國政府遷往阿爾及爾,依託殖民地繼續作戰。','big')}],
+      ['請求停戰',()=>{log('法國政府請求停戰。','big');capitulate('FRA')}]],1/* 電腦法國照舊請求停戰;玩家看到的第一個(醒目)按鈕是繼續作戰 */)}},
 );
 
 // ================= 中後期國策(設計稿:docs/法國中後期國策大綱.md) =================
