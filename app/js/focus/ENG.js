@@ -43,7 +43,7 @@ FOCUS2.ENG=()=>[
   {id:'e_special',n:'英美特殊關係',branch:'pol',tier:'m',x:1,y:4,req:['e_cabinet'],avail:{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'},ai:14,d:'與美國建立緊密的軍事與情報合作,引進美國的生產技術。',fx:[['fn','英國得到 2 座軍工廠的外援(變賣黃金與海外資產向美國購買,不扣美國的工廠)',N=>{N.lend+=2}],['spirit','el_special'],['spirit','el_cashdebt']]},
   {id:'e_ansov',n:'英蘇協定',branch:'pol',tier:'s',x:2,y:4,req:['e_cabinet'],avail:E_SOVGER,ai:13,d:'德國進攻蘇聯後,英蘇共同對抗德國。',
     fx:[['ws',.05],['fn','蘇聯獲得 2 座軍工廠的英國援助(英國軍工廠 −1)',N=>FX.lend(N,'SOV',2)]]},
-  {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,bypass:{f:()=>allied('ENG','SOV'),t:'已經和蘇聯同一陣營'},d:'拉攏蘇聯,組成對抗德國的聯盟。',
+  {id:'e_grand',n:'大同盟',branch:'pol',tier:'m',x:3,y:3,req:['e_czech'],hist:false,avail:{f:()=>alive('SOV')&&!atWar('ENG','SOV'),t:'蘇聯存在,且沒有和英國交戰'},bypass:{f:()=>allied('ENG','SOV'),t:'已經和蘇聯同一陣營'},d:'拉攏蘇聯,組成對抗德國的聯盟。',
     fx:[['ws',.05],['fn','發出事件邀請蘇聯加入同盟國(回覆後會跳出通知)。電腦控制的蘇聯只在和德國交戰時答應(史實上蘇聯在德國入侵前沒有加入英國陣營)。拒絕時解鎖決議「再次邀請蘇聯」(到總覽的「決議」區塊使用)',N=>engGrandAsk(N)]]},
   // 工業
   {id:'e_shadow',n:'影子工廠',branch:'ind',tier:'m',x:5,y:0,ai:2,d:'在平時建立可轉為軍用的影子工廠。',fx:[['build','mil',2]]},
@@ -138,6 +138,8 @@ Object.assign(SPIRITS,{
   el_arsenal:{n:'戰時生產部',d:'統一調度全國的軍需生產。',m:{prodCap:.1}},
 });
 const EL_SOVOK={f:()=>alive('SOV')&&allied('ENG','SOV')&&atWar('SOV','GER')&&atWar('ENG','GER'),t:'和蘇聯同陣營,且都和德國交戰'};
+/* 霸王行動:西歐還有地方要解放才有意義 */
+const EL_WEST={f:N=>S.prov.some((q,i)=>i<NL&&['FRA','BEL','NET','LUX'].includes(P[i].tag)&&atWar(N.tag,q.c)),t:'敵人還佔領著法國、比利時、荷蘭或盧森堡的土地'};
 const EL_USAOK={f:()=>alive('USA')&&allied('ENG','USA'),t:'美國存在,且和英國同陣營'};
 const EL_ALONE=CND.any(CND.homeDanger(),CND.all(L_FELL('FRA'),CND.atWarWith('GER')));EL_ALONE.t='本土危急,或法國已投降而且英國和德國交戰中';
 const EL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1941),CND.atWarWith('GER'),{f:N=>!homeDanger(N)&&!(N.vpLost>0),t:'英國本土沒有被佔領'}));
@@ -176,7 +178,7 @@ function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];fo
     {n:'解放歐洲',cond:EL_LIB,items:[
       {id:'el_torch',n:'火炬行動',branch:'mil',line:'army',tier:'l',avail:L_ENEMY_CTRL('的黎波里','班加西','突尼斯'),d:'英美聯軍在法屬北非登陸。',fx:[['spirit','el_torch',180]]},
       {id:'el_belly',n:'歐洲的柔軟下腹',branch:'mil',line:'army',tier:'m',avail:CND.atWarWith('ITA'),d:'從西西里與義大利半島進攻軸心國。',fx:[['spirit','el_belly']]},
-      {id:'el_overlord',n:'霸王行動',branch:'mil',line:'army',tier:'l',avail:CND.all(CND.focus('e_mulberry','人工港'),EL_USAOK),d:'橫渡英吉利海峽,在諾曼第登陸。',fx:[['spirit','el_overlord',180]]},
+      {id:'el_overlord',n:'霸王行動',branch:'mil',line:'army',tier:'l',avail:CND.all(CND.focus('e_mulberry','人工港'),EL_USAOK,EL_WEST),d:'橫渡英吉利海峽,在諾曼第登陸。',fx:[['spirit','el_overlord',180]]},
       {id:'el_cruiser',n:'巡航戰車量產',branch:'ind',line:'army',tier:'m',d:'克倫威爾與彗星戰車量產。',fx:[['spirit','el_cruiser']]},
       {id:'el_para',n:'空降部隊',branch:'mil',line:'army',tier:'m',d:'第 1 與第 6 空降師成軍。',fx:[['tech','para1'],['tech','para2']]},
       {id:'el_21ag',n:'第 21 集團軍群',branch:'mil',line:'army',tier:'m',d:'蒙哥馬利指揮英國與加拿大的主力。',fx:[['spirit','el_21ag']]},

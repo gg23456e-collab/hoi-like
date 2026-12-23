@@ -301,7 +301,8 @@ function eqFlow(N,kind,k,x){let F=N.eqF;if(!F||S.day-F.d0>=30){if(F)N.eqFL={d:S.
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
 // 只能從自己的領土,或與目標交戰中的國家的領土發動進攻(不能借道沒有參戰的盟國,例如參戰前的義大利)
 // 站在敵方控制的省份(例如剛被敵軍奪回、還沒撤走)時,也可以向相鄰的敵方省份進攻
-function canStrike(tag,from,to){const h=S.prov[from].c;return h===tag||atWar(tag,h)||atWar(h,S.prov[to].c)}
+/* 目標省份在我方陣營手上(只是有敵軍闖進來)時,可以從任何盟友的省份過去清除(所有國家相同;CAPT=oldcs 恢復) */
+function canStrike(tag,from,to){const h=S.prov[from].c;return h===tag||atWar(tag,h)||atWar(h,S.prov[to].c)||window.CAPT!=='oldcs'&&S.exp&&friendly(tag,from)&&friendly(tag,to)}
 function hostileAdj(tag,p){for(const q of NB[p])if(atWar(tag,S.prov[q].c))return true;return false}
 // 新艦下水的海域:玩家可指定(必須鄰接本國控制的沿海省份),否則用母港。
 // 測試版:預定海域的敵方艦隊比我方強時,改到最近、敵方不佔優的本國沿岸海域(所有國家同一規則)
@@ -393,7 +394,11 @@ function medW(f){return S.exp&&MED_SEAS.has(f.z)?1+(mods(N_(f.tag)||{done:[]}).m
 function seaEnemyAt(tag,z){let en=0;for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*(.5+(m.subW||0)))*w*medW(f)}return en}
 /* 航線上最危險的海域(損失依這一片計算) */function routeWorst(tag,route){let r=0,z=null;for(const x of route||[]){const v=seaThreat(tag,x);if(v>r){r=v;z=x}}return{r,z}}
 function routeWorstTxt(tag,route){const w=routeWorst(tag,route);if(w.z==null)return '目前沒有敵艦威脅';return `最危險的是${SEA(w.z).name}(${w.r===Infinity?'那裡和鄰近海域都沒有我方水面艦':`敵方約為我方的 ${w.r.toFixed(1)} 倍`})`}
-/* 玩家的船團被攻擊時寫出在哪片海域、為什麼 */function convoyHitTxt(route,r){const w=routeWorst(S.player,route);const n=w.z!=null?SEA(w.z).name:'途中';return[n,r===Infinity?'那裡和鄰近海域都沒有我方水面艦護航':`敵方約為護航的 ${r.toFixed(1)} 倍`]}
+/* 玩家的船團被攻擊時寫出在哪片海域、為什麼 *//* 登陸或空降失敗後撤回:出發的省份已經不在我方手上(或有敵軍)時,改到離目標最近、沒有敵軍的我方或盟友港口(所有國家相同;CAPT=oldinvh 恢復)。回傳戰報用的一句話 */
+function invHome(us,dst){if(window.CAPT==='oldinvh')return'';const tag=us[0].tag,ok=q=>friendly(tag,q)&&!hostileUnits(tag,q).length,bad=us.filter(u=>!ok(u.p));if(!bad.length)return'';
+  let b=-1,bd=1e9;for(let q=0;q<NL;q++){if(!P[q].s.length||!ok(q))continue;const d=km(q,dst);if(d<bd){bd=d;b=q}}if(b<0)return'';
+  for(const u of bad){u.p=b;u.path=[];u.att=null;u.prog=0}return `${bad.length===us.length?'':`其中 ${bad.length} 個師的`}出發地已經不在我方手上,改撤到${pname(b)}。`}
+function convoyHitTxt(route,r){const w=routeWorst(S.player,route);const n=w.z!=null?SEA(w.z).name:'途中';return[n,r===Infinity?'那裡和鄰近海域都沒有我方水面艦護航':`敵方約為護航的 ${r.toFixed(1)} 倍`]}
 function routeThreat(tag,route){let r=0;for(const z of route||[]){const v=seaThreat(tag,z);if(v>r)r=v}return r}
 /* 內陸目的地的上岸港口:我方控制、沒有敵軍、有海路可到、從那裡有完全在我方控制區內的陸路到目的地;選「海運天數 + 陸路天數」最少的 */
 function inlandPort(u,dest){let best=null;for(let q=0;q<NL;q++){if(!P[q].s.length||!friendly(u.tag,q)||hostileUnits(u.tag,q).length||km(q,dest)>1500)continue;const lp=findPath(u.tag,q,dest,u.type,true);if(!lp)continue;const R=seaRoute(u.p,q,u.tag);if(!R)continue;
@@ -536,7 +541,9 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   // 實驗模式:大國的素質差異改由國家精神表現(qual)
   return v*(S.exp&&N.major?1:(QUAL[u.tag]||1))*(1+(m.qual||0))}
 function isWinter(p,tag){const m=dateOf(S.day).m;if(!(m===12||m<=2)||P[p].lat<=48||P[p].lon<=23)return false;if(!S.exp){if(tag==='FIN')return false;if(tag==='SOV')return S.prov[p].o==='FIN'}return true}
-function inSupply(u){const s=S.sup&&S.sup[u.tag];return !s||s[u.p]>0}
+/* 補給每 2 天重算一次:這兩天剛佔領、緊鄰有補給的我方省份,先當作有補給(所有國家相同;CAPT=oldsuplag 恢復) */
+function supFresh(u,s){const q=S.prov[u.p];if(!S.exp||window.CAPT==='oldsuplag'||!q||q.capD==null||S.day-q.capD>1||!friendly(u.tag,u.p))return false;for(const y of NB[u.p])if(y<NL&&friendly(u.tag,y)&&s[y]>0&&s[y]<=10)return true;return false}
+function inSupply(u){const s=S.sup&&S.sup[u.tag];return !s||s[u.p]>0||supFresh(u,s)}
 
 // ---------- 每日推進 ----------
 function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
@@ -1145,12 +1152,12 @@ function seaMoves(){embarkTick();const arr=[];const once=new Set();const lg=(k,t
       const zs=new Set(P[dst].s);let alt=-1,bd=1e9;for(let q=0;q<NL;q++){if(q===dst||!ok(q)||!P[q].s.some(z=>zs.has(z)))continue;const d=Math.hypot(P[q].x-P[dst].x,P[q].y-P[dst].y);if(d<bd){bd=d;alt=q}}
       if(alt<0&&from0!=null&&ok(from0))alt=from0;const en=hostileUnits(tag,dst).length;
       if(alt>=0){for(const u of us)u.p=alt;if(tag===S.player){const m=`${us.length} 個師前往${pname(dst)}的海運抵達時,目的地已${en?`有敵軍 ${en} 師`:'被敵方佔領'}。一般海運不會自動登陸作戰,改在${alt===from0?'出發港':''}${pname(alt)}上岸。要搶回${pname(dst)}請另外下令登陸或進攻。`;log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('ord',m,false,alt)}continue}}
-    if(!canEnter(tag,dst))continue;
+    if(!canEnter(tag,dst)){invHome(us,dst);continue}
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
       if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}成功!`,'good')}
-      else{for(const u of us){u.str*=.5;u.org=0}/* 守方是玩家:登陸被擊退也要通知,不然只看得到對方出發的訊息,地圖上卻沒有敵軍 */if(tag!==S.player&&S.player&&(S.prov[dst].c===S.player||D.some(d=>d.tag===S.player)))log(`${nm(tag)}軍 ${us.length} 個師在${pname(dst)}${para?'空降':'登陸'},被守軍擊退:${para?'空降':'登陸'}戰力 ${Math.round(ap)},守軍 ${D.length} 個師的防禦 ${Math.round(dp)}。對方兵力減半,撤回出發地。`,'good','mil');if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回:${us.length} 個師的${para?'空降':'登陸'}戰力 ${Math.round(ap)}(${para?'空降':'登陸'}時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};要超過守軍的 0.8 倍才能成功。部隊兵力減半、組織度歸零。`,'bad')}}
+      else{for(const u of us){u.str*=.5;u.org=0}const hm=invHome(us,dst);/* 守方是玩家:登陸被擊退也要通知,不然只看得到對方出發的訊息,地圖上卻沒有敵軍 */if(tag!==S.player&&S.player&&(S.prov[dst].c===S.player||D.some(d=>d.tag===S.player)))log(`${nm(tag)}軍 ${us.length} 個師在${pname(dst)}${para?'空降':'登陸'},被守軍擊退:${para?'空降':'登陸'}戰力 ${Math.round(ap)},守軍 ${D.length} 個師的防禦 ${Math.round(dp)}。對方兵力減半,撤回出發地。`,'good','mil');if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回:${us.length} 個師的${para?'空降':'登陸'}戰力 ${Math.round(ap)}(${para?'空降':'登陸'}時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};要超過守軍的 0.8 倍才能成功。部隊兵力減半、組織度歸零。${hm}`,'bad')}}
     else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.08:.15):.3)*po2}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good');else if(tag===S.player&&!para)log(`${us.length} 個師經海路抵達${pname(dst)},已經上岸。`,'good','mil')}}
   /* 內陸目的地:海運到最近的港口後,上岸接著走陸路(只走我方控制區) */
   for(const[u,t]of thenQ){if(u.sea||u.p===t||!friendly(u.tag,u.p))continue;const pt=friendly(u.tag,t)?findPath(u.tag,u.p,t,u.type,true):null;if(pt&&pt.length){u.path=pt;u.rd=null;u.att=null;u.prog=0;mvNote(u,'pl','上岸後走陸路')}else if(u.tag===S.player)lg('thn'+t,`部隊在${pname(u.p)}上岸,但現在沒有完全在我方控制區內、通往${pname(t)}的陸路,留在港口待命。`,'warn')}}

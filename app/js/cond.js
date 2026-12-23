@@ -4,7 +4,7 @@ const CND={
   // 戰爭
   atWar:()=>({f:N=>N.war.length>0,t:'交戰中'}),
   peace:()=>({f:N=>!N.war.length,t:'和平時期'}),
-  atWarWith:t=>({f:N=>atWar(N.tag,t),t:`與${nm(t)}交戰中`}),
+  atWarWith:t=>({f:N=>atWar(N.tag,t),t:`與${nm(t)}交戰中`,v:N=>allied(N.tag,t)?'同一陣營的盟友,不會交戰':''}),
   warMajor:(days=0)=>({f:N=>days?warDaysWithMajor(N)>=days:N.war.some(e=>N_(e)&&N_(e).major),t:days?`與大國交戰滿 ${days} 天`:'與大國交戰中',v:days?N=>`${warDaysWithMajor(N)} 天`:null}),
   tension:x=>({f:()=>S.wt>=x,t:`世界緊張度 ${x}% 以上`,v:()=>`${Math.floor(S.wt)}%`}),
   // 國內
@@ -41,7 +41,7 @@ const CND={
   any:(...cs)=>({f:N=>cs.some(c=>c.f(N)),t:cs.map(c=>c.cs&&c.j!==',或'?`(${c.t})`:c.t).join(',或'),cs,j:',或'}),
 };
 // 條件說明加上目前的值,例如「與大國交戰滿 180 天(目前 120 天)」;已達成的不加
-function condText(c,N){if(!c)return '';try{if(c.cs)return c.cs.map(x=>x.cs&&x.j!==c.j?`(${condText(x,N)})`:condText(x,N)).join(c.j);if(c.v&&N&&!c.f(N))return `${c.t}(目前 ${c.v(N)})`}catch(e){}return c.t}
+function condText(c,N){if(!c)return '';try{if(c.cs)return c.cs.map(x=>x.cs&&x.j!==c.j?`(${condText(x,N)})`:condText(x,N)).join(c.j);if(c.v&&N&&!c.f(N)){const v=c.v(N);if(v!=='')return `${c.t}(目前 ${v})`}}catch(e){}return c.t}
 function condOK(c,N){try{return !c||c.f(N)}catch(e){console.error(e);return false}}
 
 // ---------- 戰況紀錄 ----------

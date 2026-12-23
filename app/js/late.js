@@ -52,7 +52,7 @@ function lateDivs(N,kind,nmx,city){const id=lateTplId(N,kind);const n=lateDivN(N
 function giftMobTxt(N,n,mp){if(!S.exp||typeof mobInfo!=='function'||!N||!(n>0))return '';const a=mobInfo(N),b=mobInfo(N,n*mp),P=x=>(x*100).toFixed(1).replace(/\.0$/,'')+'%';
   return `仍計入動員率(完成後約 ${P(a.r)} → ${P(b.r)},門檻 ${P(a.thr)}${b.mult<.995?`;軍工產出 ${P(a.mult)} → ${P(b.mult)}`:',不影響產出'})`}
 function lateMobTxt(N,kind){const k0=lateTplKey(N,kind),had=!!(N.tpl&&N.tpl[k0]),id=lateTplId(N,kind),mp=tplStats(N,id).mp||0;if(!had&&!S.units.some(u=>u.tag===N.tag&&u.tp===id))delete N.tpl[id];return giftMobTxt(N,lateDivN(N,kind),mp)}
-const LATE_DIV_TXT=(kind,nmx,city)=>`送精銳${LATE_TPL[kind]?LATE_TPL[kind].n:'步兵師'}「${nmx}」(攻防 +15%;數量 = 軍工廠 × ${LATE_DIV_DAYS} 天產出 ÷ 每師裝備成本,${LATE_DIV_MIN}~${LATE_DIV_MAX} 個${(()=>{try{const P0=typeof S!=='undefined'&&S.player&&N_(S.player);return P0?`,以目前產能約 ${lateDivN(P0,kind)} 個`:''}catch(e){return ''}})()};裝備為本國目前最新代數,不從庫存扣裝備與人力,但${(()=>{try{return S.player&&lateMobTxt(N_(S.player),kind)}catch(e){return ''}})()||'仍計入動員率'}${LATE_TPL[kind]&&LATE_TPL[kind].tech?`;還沒有對應科技時改給步兵師`:''})${city?`,部署在${city}(不在手上時放在首都;首都失守時改在不和敵軍接壤、價值最高的本國省份)`:''}`;
+const LATE_DIV_TXT=(kind,nmx,city)=>`送精銳${LATE_TPL[kind]?LATE_TPL[kind].n:'步兵師'}「${nmx}」(攻防 +15%;數量 = 軍工廠 × ${LATE_DIV_DAYS} 天產出 ÷ 每師裝備成本,${LATE_DIV_MIN}~${LATE_DIV_MAX} 個${(()=>{try{const P0=typeof S!=='undefined'&&S.player&&N_(S.player);return P0?`,以目前產能約 ${lateDivN(P0,kind)} 個,實際照完成那天的產能計算`:''}catch(e){return ''}})()};裝備為本國目前最新代數,不從庫存扣裝備與人力,但${(()=>{try{return S.player&&lateMobTxt(N_(S.player),kind)}catch(e){return ''}})()||'仍計入動員率'}${LATE_TPL[kind]&&LATE_TPL[kind].tech?`;還沒有對應科技時改給步兵師`:''})${city?`,部署在${city}(不在手上時放在首都;首都失守時改在不和敵軍接壤、價值最高的本國省份)`:''}`;
 // 國策效果寫法:['ldiv','hinf','X 部隊','昆明']
 EFX.ldiv={t:(k,nmx,city)=>LATE_DIV_TXT(k,nmx,city),run:(N,k,nmx,city)=>lateDivs(N,k,nmx,city)};
 
@@ -79,7 +79,7 @@ function lateTree(spec){const out=[];const E=spec.entry,y0=spec.y0;let ai=spec.a
 
 // ---------- 共用條件 ----------
 function warDaysWith(N,t){const st=S.warStart&&S.warStart[[t,N.tag].sort().join('-')];return atWar(N.tag,t)&&st!=null?S.day-st:0}
-const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${days} 天`,v:N=>{const d=warDaysWith(N,t);return d<0?`沒有與${nm(t)}交戰`:`${d} 天`}});
+const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${days} 天`,v:N=>{const d=warDaysWith(N,t);return allied(N.tag,t)?'同一陣營的盟友,不會交戰':d<0?`沒有與${nm(t)}交戰`:`${d} 天`}});
 const L_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年以後`,v:()=>`${dateOf(S.day).y} 年`});
 const L_FELL=t=>({f:()=>!alive(t)||!!(N_(t)&&N_(t).capSI),t:`${nm(t)}已投降`});
 const L_ENEMY_CTRL=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&atWar(N.tag,S.prov[p].c)}),t:`敵人控制${cs.join('或')}`});
