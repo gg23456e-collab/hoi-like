@@ -698,14 +698,18 @@ function rtTrack(N){const tag=N.tag,me=tag===S.player;N._rt=N._rt||{};const RT=N
     if(R.give!=null&&S.day-R.give>=180){R.give=null;R.f=0}}
   return RT}
 const rtStopped=(N,e)=>{const R=N._rt&&N._rt[e];return !!R&&(R.give!=null||(R.lastF!=null&&S.day-R.lastF<20))};
-function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
+// 被登陸先回防(電腦,所有國家相同;CAPT=oldhd 關閉):敵軍在本土登陸時(homeThreat 的孤立敵佔區),最多同時收復 HD_MAX 個省;
+// 待命的師不夠就抽前線的師,前線省份至少留 HD_KEEP 個師,派去收復的師合計不超過全軍 HD_CAP。和敵國陸上戰線相連的失地照原本規則
+const HD_MAX=3,HD_KEEP=10,HD_CAP=.2;
+function landedHome(N){if(!S.exp||window.CAPT==='oldhd')return new Set();const v=homeThreat(N);return new Set(v&&v.pv||[])}
+function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;const LH=opt.stage?new Set():landedHome(N);let hdB=LH.size?Math.floor(mine.length*HD_CAP)-mine.filter(u=>u._rtB!=null&&LH.has(u._rtB)&&S.day-(u._rtD||0)<40&&(u.path.length||u.att!=null)).length:0;
     // 被佔的本國省份:首都最優先,其次勝利點高的、30 天內剛失守的
     const breach=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===tag&&atWar(tag,q.c))breach.push(i)}
     // 旁邊還有我方省份的(還收得回來、也最急)優先,30 天內剛失守的再加;深在敵後的排最後(要靠前線推進才收得回)
     const edge=i=>NB[i].some(q=>q<NL&&friendly(tag,q));
     const pri=i=>(i===N.capital?99:0)+PV[i]+(S.day-(S.prov[i].capD||-99)<30?5:0)+(edge(i)?10:-50);breach.sort((a,b)=>pri(b)-pri(a));
     const resp=new Set();resp.none=[];resp.weak=[];let rb=0;const max=opt.max||1;
-    for(const b of breach){if(rb>=max)break;if(stopped(b))continue;
+    for(const b of breach){const ld=LH.has(b);if(rb>=(ld?Math.max(max,HD_MAX):max)){if(LH.size)continue;break}if(stopped(b))continue;
       // 防守戰力和實際戰鬥一樣算:戰場寬度、地形、要塞、空優,加上正在開進的敵軍;攻方寬度看夾擊方向數
       const O0=retakeOdds(tag,b,[],{near:true}),ds=O0.dp;const need=ds*1.3+.5;/* 旁邊省份可以增援的敵軍也算進去(只補到戰場寬度) */
       const pw=us=>retakeOdds(tag,b,us).ap;
@@ -723,6 +727,9 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
       /* 首都守軍下限也適用於收復失地:首都的師只抽超過下限的部分(見 aiArmy 的首都守軍下限) */
       let capFree=1e9;{const K=N._capK,c=N.capital;if(K&&S.day-K.d<=1&&c!=null&&c>=0)capFree=(S.at[c]||[]).filter(u=>u.tag===tag&&!u.sea&&!u.path.length).length-K.n}
       const cand=mine.filter(u=>!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&(!u.path.length||reroute(u))&&u.org>.4&&!onFront(u.p)&&(u.p!==N.capital||capFree-->0)).sort((x,y)=>dB[x.p]-dB[y.p]);
+      if(ld){/* 前線的師排在待命的師後面,每省抽到剩 HD_KEEP 為止 */const stay={},ex=[];for(const u of mine)if(!u.path.length&&u.att==null&&!resp.has(u))stay[u.p]=(stay[u.p]||0)+1;
+        for(const u of mine)if(!resp.has(u)&&dB[u.p]>0&&dB[u.p]<=7&&u.att==null&&!u.path.length&&u.org>.4&&u.p!==N.capital&&onFront(u.p)&&stay[u.p]>HD_KEEP){stay[u.p]--;ex.push(u)}
+        cand.push(...ex.sort((x,y)=>dB[x.p]-dB[y.p]));cand.length=Math.max(0,Math.min(cand.length,hdB))}
       if(!cand.length){resp.none.push(b);continue}
       // 兵力足夠才派:由近到遠挑到夠為止;全部加起來還不夠就不派(不再零星送兵)
       const pick=[];for(const u of cand){pick.push(u);if(pw(near.concat(pick))>need)break}
@@ -734,7 +741,7 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;
           let best=null;for(const sl of slots){if(sl.k>=sl.cap)continue;const pp=findPath(tag,u.p,sl.x,u.type,true);if(pp&&pp.length&&(!best||pp.length<best[1].length))best=[sl,pp]}
           if(!best)continue;best[0].k++;path=best[1]}
         else{path=findPath(tag,u.p,b,u.type,true);/* 不穿過其他敵佔省份 */if(!path||!path.length)continue}
-        u.path=path;u._rtB=b;u._rtD=S.day;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔');n++}
+        u.path=path;u._rtB=b;u._rtD=S.day;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔');n++;if(ld)hdB--}
       if(n){rb++;if(!opt.stage){const R=(N._rt=N._rt||{})[b]=(N._rt||{})[b]||{f:0};if(R.on==null){R.on=S.day;R.r=null}}}}
   return resp}
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
@@ -770,13 +777,13 @@ function navRange(N){const tag=N.tag;if(N._navR&&N._navR.d===S.day)return N._nav
 // 受威脅時主力艦隊不接登陸任務,已經出發的取消
 function homeOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldhome')}
 function homeThreat(N){if(!homeOn())return null;const tag=N.tag;if(N._hT&&N._hT.d===S.day)return N._hT.v;let v=null;
-  const c=N.capital;if(c!=null&&c>=0){const home=bfsHops(tag,[c],y=>P[y].tag===tag);const seen=new Uint8Array(NL);const bz=new Set();
+  const c=N.capital;if(c!=null&&c>=0){const home=bfsHops(tag,[c],y=>P[y].tag===tag);const seen=new Uint8Array(NL);const bz=new Set(),pv=[];
     for(let p=0;p<NL;p++){if(home[p]<0||seen[p]||!atWar(tag,S.prov[p].c))continue;const st=[p];seen[p]=1;const comp=[p];let inside=true;
       while(st.length){const x=st.pop();for(const y of NB[x]){if(y>=NL||seen[y]||!atWar(tag,S.prov[y].c))continue;seen[y]=1;if(home[y]<0){inside=false;continue}st.push(y);comp.push(y)}}
-      if(inside&&comp.some(x=>(S.at[x]||[]).some(u=>!u.sea&&atWar(tag,u.tag))))for(const x of comp)for(const z of P[x].s)bz.add(z)}
+      if(inside&&comp.some(x=>(S.at[x]||[]).some(u=>!u.sea&&atWar(tag,u.tag))))for(const x of comp){pv.push(x);for(const z of P[x].s)bz.add(z)}}
     let own=0;for(const f of S.fleets)if(f.tag===tag)own+=surfStr(f);const hz=new Set();S.prov.forEach((q,i)=>{if(q.o===tag&&q.c===tag&&PV[i]>=5&&home[i]>=0)for(const z of P[i].s)hz.add(z)});
     let en=0;for(const f of S.fleets)if(hz.has(f.z)&&atWar(tag,f.tag))en+=surfStr(f);
-    if(bz.size||en>=Math.max(30,own*.3))v={bz:[...bz],en}}
+    if(bz.size||en>=Math.max(30,own*.3))v={bz:[...bz],en,pv}}
   Object.defineProperty(N,'_hT',{value:{d:S.day,v},writable:true,configurable:true,enumerable:false});return v}
 function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
   {let m=null,mv=0;for(const f of fl)if(!isSubFleet(f)){const v=surfStr(f);if(v>mv){mv=v;m=f}}N._hMain=m?m.id:null;if(m&&homeThreat(N))for(const f of fl)f._inv=0}
