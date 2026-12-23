@@ -714,7 +714,8 @@ function rtTrack(N){const tag=N.tag,me=tag===S.player;N._rt=N._rt||{};const RT=N
 const rtStopped=(N,e)=>{const R=N._rt&&N._rt[e];return !!R&&(R.give!=null||(R.lastF!=null&&S.day-R.lastF<20))};
 // 被登陸先回防(電腦,所有國家相同;CAPT=oldhd 關閉):敵軍在本土登陸時(homeThreat 的孤立敵佔區),最多同時收復 HD_MAX 個省;
 // 待命的師不夠就抽前線的師,前線省份至少留 HD_KEEP 個師,派去收復的師合計不超過全軍 HD_CAP。和敵國陸上戰線相連的失地照原本規則
-const HD_MAX=3,HD_KEEP=10,HD_CAP=.2;
+// 「被登陸」只算靠海、而且整塊都是 HD_DAYS 天內丟的敵佔區;佔了更久的(例如 1938 年的上海)和內陸被突破的照原本規則一次收復一處
+const HD_MAX=3,HD_KEEP=10,HD_CAP=.2,HD_DAYS=120;
 function landedHome(N){if(!S.exp||window.CAPT==='oldhd')return new Set();const v=homeThreat(N);return new Set(v&&v.pv||[])}
 function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;const LH=opt.stage?new Set():landedHome(N);let hdB=LH.size?Math.floor(mine.length*HD_CAP)-mine.filter(u=>u._rtB!=null&&LH.has(u._rtB)&&S.day-(u._rtD||0)<40&&(u.path.length||u.att!=null)).length:0;
     // 被佔的本國省份:首都最優先,其次勝利點高的、30 天內剛失守的
@@ -723,7 +724,7 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;const LH=opt.stage?ne
     const edge=i=>NB[i].some(q=>q<NL&&friendly(tag,q));
     const pri=i=>(i===N.capital?99:0)+PV[i]+(S.day-(S.prov[i].capD||-99)<30?5:0)+(edge(i)?10:-50);breach.sort((a,b)=>pri(b)-pri(a));
     const resp=new Set();resp.none=[];resp.weak=[];let rb=0;const max=opt.max||1;
-    for(const b of breach){const ld=LH.has(b);if(rb>=(ld?Math.max(max,HD_MAX):max)){if(LH.size)continue;break}if(stopped(b))continue;
+    for(const b of breach){const ld=LH.has(b);if(rb>=(ld?Math.max(max,HD_MAX):max)){if(LH.size)continue;break}/* 剛被登陸的省:先前零星反攻受挫的 20 天冷卻,兵力足夠時可以提早解除(連續收不回的 180 天暫停照舊) */const sx=stopped(b);if(sx&&(!ld||rtStopped(N,b)))continue;
       // 防守戰力和實際戰鬥一樣算:戰場寬度、地形、要塞、空優,加上正在開進的敵軍;攻方寬度看夾擊方向數
       const O0=retakeOdds(tag,b,[],{near:true}),ds=O0.dp;const need=ds*1.3+.5;/* 旁邊省份可以增援的敵軍也算進去(只補到戰場寬度) */
       const pw=us=>retakeOdds(tag,b,us).ap;
@@ -731,6 +732,9 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;const LH=opt.stage?ne
       const act=u=>u._rtB===b&&S.day-(u._rtD||0)<40;
       const near=[];for(const q of NB[b])for(const u of (S.at[q]||[]))if(u.tag===tag&&!u.sea)near.push(u);
       for(const u of mine)if(u.path.length&&!near.includes(u)&&(u.path[u.path.length-1]===b||NB[b].includes(u.path[u.path.length-1])&&act(u)))near.push(u);
+      if(ld){/* 剛被登陸的省:旁邊能出動的師合起來夠強,就一起進攻(不等 20 天冷卻);不夠就等增援到旁邊集合,不讓先到的師單獨上去 */
+        const go=near.filter(u=>mine.includes(u)&&!u.path.length&&u.att==null&&!u.sea&&u.org>.55&&!cgStay(u)&&!resp.has(u)&&NB[b].includes(u.p)&&canStrike(tag,u.p,b));
+        if(go.length&&pw(go)>need){for(const u of go){u.path=[b];u._rtB=b;u._rtD=S.day;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔')}if(N._stop)delete N._stop[b];const R=(N._rt=N._rt||{})[b]=N._rt[b]||{f:0};if(R.on==null){R.on=S.day;R.r=null}rb++;continue}}
       const en=mine.some(u=>act(u)&&(u.path.length||NB[b].includes(u.p)));if(en){rb++;continue}/* 這一處已經在收復中:一次只收復一處 */
       if(pw(near)>need)continue;
       const dB=bfsHops(tag,[b],y=>friendly(tag,y)||y===b);
@@ -749,14 +753,14 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;const LH=opt.stage?ne
       const pick=[];for(const u of cand){pick.push(u);if(pw(near.concat(pick))>need)break}
       if(!(pw(near.concat(pick))>need)){resp.weak.push([b,need/Math.max(1,pw(near.concat(pick))),{n:near.length+pick.length,nD:O0.nD,nNear:O0.nNear}]);continue}
       // 玩家集結點:失地旁所有己方省份,每省不超過補給上限(同陣營已在或正前往的師都算),滿了就換一省;全滿就原地等
-      let slots=null;if(opt.stage){slots=NB[b].filter(x=>x<NL&&friendly(tag,x)).map(x=>{let k=0;for(const v of S.at[x]||[])if(!v.sea&&(v.tag===tag||allied(tag,v.tag)))k++;for(const v of mine)if(v.path.length&&v.path[v.path.length-1]===x)k++;return{x,k,cap:provCap(x)}})}
+      let slots=null;const stg=opt.stage||ld;if(stg){slots=NB[b].filter(x=>x<NL&&friendly(tag,x)).map(x=>{let k=0;for(const v of S.at[x]||[])if(!v.sea&&(v.tag===tag||allied(tag,v.tag)))k++;for(const v of mine)if(v.path.length&&v.path[v.path.length-1]===x)k++;return{x,k,cap:provCap(x)}})}
       let n=0;for(const u of pick){let path;
-        if(opt.stage){if(NB[b].includes(u.p)&&friendly(tag,u.p)){resp.add(u);u._rtB=b;u._rtD=S.day;n++;continue}
+        if(stg){if(NB[b].includes(u.p)&&friendly(tag,u.p)){resp.add(u);u._rtB=b;u._rtD=S.day;n++;continue}
           let best=null;for(const sl of slots){if(sl.k>=sl.cap)continue;const pp=findPath(tag,u.p,sl.x,u.type,true);if(pp&&pp.length&&(!best||pp.length<best[1].length))best=[sl,pp]}
           if(!best)continue;best[0].k++;path=best[1]}
         else{path=findPath(tag,u.p,b,u.type,true);/* 不穿過其他敵佔省份 */if(!path||!path.length)continue}
         u.path=path;u._rtB=b;u._rtD=S.day;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔');n++;if(ld)hdB--}
-      if(n){rb++;if(!opt.stage){const R=(N._rt=N._rt||{})[b]=(N._rt||{})[b]||{f:0};if(R.on==null){R.on=S.day;R.r=null}}}}
+      if(n){rb++;if(!stg){const R=(N._rt=N._rt||{})[b]=(N._rt||{})[b]||{f:0};if(R.on==null){R.on=S.day;R.r=null}}}}
   return resp}
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
   const w={};let tw=0;
@@ -794,7 +798,7 @@ function homeThreat(N){if(!homeOn())return null;const tag=N.tag;if(N._hT&&N._hT.
   const c=N.capital;if(c!=null&&c>=0){const home=bfsHops(tag,[c],y=>P[y].tag===tag);const seen=new Uint8Array(NL);const bz=new Set(),pv=[];
     for(let p=0;p<NL;p++){if(home[p]<0||seen[p]||!atWar(tag,S.prov[p].c))continue;const st=[p];seen[p]=1;const comp=[p];let inside=true;
       while(st.length){const x=st.pop();for(const y of NB[x]){if(y>=NL||seen[y]||!atWar(tag,S.prov[y].c))continue;seen[y]=1;if(home[y]<0){inside=false;continue}st.push(y);comp.push(y)}}
-      if(inside&&comp.some(x=>(S.at[x]||[]).some(u=>!u.sea&&atWar(tag,u.tag))))for(const x of comp){pv.push(x);for(const z of P[x].s)bz.add(z)}}
+      if(inside&&comp.some(x=>(S.at[x]||[]).some(u=>!u.sea&&atWar(tag,u.tag)))){const nw=comp.some(x=>P[x].s.length)&&comp.every(x=>S.prov[x].capD!=null&&S.day-S.prov[x].capD<=HD_DAYS);/* pv:剛被登陸的省份(見 landedHome) */for(const x of comp){if(nw)pv.push(x);for(const z of P[x].s)bz.add(z)}}}
     let own=0;for(const f of S.fleets)if(f.tag===tag)own+=surfStr(f);const hz=new Set();S.prov.forEach((q,i)=>{if(q.o===tag&&q.c===tag&&PV[i]>=5&&home[i]>=0)for(const z of P[i].s)hz.add(z)});
     let en=0;for(const f of S.fleets)if(hz.has(f.z)&&atWar(tag,f.tag))en+=surfStr(f);
     if(bz.size||en>=Math.max(30,own*.3))v={bz:[...bz],en,pv}}
