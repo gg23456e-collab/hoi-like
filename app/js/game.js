@@ -15,7 +15,11 @@ let DATE_C=null;
 function dateOf(d){let c=DATE_C;if(!c||c.k!==d){const t=new Date(DAY0+d*864e5);c=DATE_C={k:d,y:t.getUTCFullYear(),m:t.getUTCMonth()+1,d:t.getUTCDate()}}return{y:c.y,m:c.m,d:c.d}}
 function dstr(d){const t=dateOf(d);return`${t.y}年${t.m}月${t.d}日`}
 function dayOf(y,m,d){return Math.round((Date.UTC(y,m-1,d)-DAY0)/864e5)}
-function nm(tag){return NATION_DEF[tag]?NATION_DEF[tag][0]:tag}
+/* 和會扶植的傀儡政府換名字(例如「波蘭親德政府」):N.pup = 扶植它的國家;脫離宗主國後自動恢復原名。開局就有的附屬國不改名,所有國家相同 */
+const PUP_AB={GER:'德',JAP:'日',ITA:'義',ENG:'英',FRA:'法',USA:'美',SOV:'蘇',CHI:'中'},PUP_N={PRC:'延安',SHX:'山西',GXC:'廣西',XSM:'西北',CHI:'中國',SOV:'俄羅斯'};
+const nm0=tag=>NATION_DEF[tag]?NATION_DEF[tag][0]:tag;
+const pupName=(t,o)=>`${PUP_N[t]||nm0(t)}親${PUP_AB[o]||nm0(o)}政府`;
+function nm(tag){if(!NATION_DEF[tag])return tag;const N=typeof S!=='undefined'&&S&&S.nations&&S.nations[tag];return N&&N.pup&&N.pup===N.over&&N.alive?pupName(tag,N.pup):NATION_DEF[tag][0]}
 function SEA(id){return Z[id-NL]}
 
 function initMap(m){
