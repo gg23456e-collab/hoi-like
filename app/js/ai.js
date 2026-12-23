@@ -107,6 +107,14 @@ function borderWant(N,nU){const tag=N.tag;const wk=N.war.join();if(N._bw&&S.day-
 /* 大國首都守軍(電腦,所有大國相同):戰爭中留全軍 5%,最少 2 師、最多 8 師。超過 2 師的部分只從不和敵軍接壤的後方調,不抽前線,也不佔縱深防守的 10% 名額。
    原本最多 2 師:德國全軍 167~236 師時柏林只有 2~3 師,從海上或空中過來就能直接拿下。CAPT=oldcapg 關閉 */
 const CAPG_R=.05,CAPG_MAX=8;const capGuard=(N,n)=>N.major&&S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcapg')?Math.max(2,Math.min(CAPG_MAX,Math.round(n*CAPG_R))):0;
+/* 派 1 個師去守 p(所有國家相同):先選走陸路到得了、閒置又最近的;沒有的話,閒置的師改走海運(內陸目的地先運到最近的港口再走陸路);再沒有才抽正在移動或前線旁的師。都到不了就先空著,下次再試。
+   原本沒有陸路也照樣指派,師會永遠停在原地(例如日本本土的師被派去守滿洲邊境)。CAPT=oldhgp 恢復 */
+function hgSend(N,p,have,free){const tag=N.tag;const by=(a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p);const hops=bfsHops(tag,[p],y=>friendly(tag,y));
+  const walk=L=>{let k=0;for(const c of L){if(c.p===p){c.hg=p;c.path=[];mvNote(c,'hg');return true}if(hops[c.p]<0)continue;if(k++>=4)break;const path=findPath(tag,c.p,p,c.type,true);if(path&&path.length){c.hg=p;c.path=path;mvNote(c,'hg');return true}}return false};
+  const idle=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort(by);if(walk(idle))return true;
+  let k=0;for(const c of idle){if(!P[c.p].s.length)continue;if(k++>=3)break;if(P[p].s.length){if(orderSea(c,p,'hg')===true){c.hg=p;return true}}else{const q=inlandPort(c,p);if(q&&orderSea(c,q.p,'hg')===true){c.sea.then=p;c.hg=p;return true}}}
+  if(p===N.capital&&have>=2){const c=free.find(u=>u.p===p);if(c){c.hg=p;c.path=[];mvNote(c,'hg');return true}}
+  return walk(free.sort(by))}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag&&!(bwOn()&&N_(S.prov[u.hg].c)&&N_(S.prov[u.hg].c).over===tag)){u.hg=null;u.og=null}
@@ -141,10 +149,12 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   const cwm=new Map(cw.map(w=>[w[0],w[1]]));for(const x of want)if(cwm.has(x[0]))cwm.set(x[0],Math.max(cwm.get(x[0]),x[1]));
   for(let k=want.length-1;k>=0;k--)if(cwm.has(want[k][0]))want.splice(k,1);const cw2=[...cwm];
   const wantSet=new Set([...want,...cw2].map(w=>w[0]));for(const u of us)if(u.hg!=null&&u.og==null&&!wantSet.has(u.hg))u.hg=null;/* 佔領區守軍(u.og)由 occGuardAssign 管 */
+  /* 派了卻到不了、停在原地的守軍:釋放後重新派(原本名額算已補上,永遠不會動) */const HGP=!(typeof window!=='undefined'&&window.CAPT==='oldhgp');
+  if(HGP)for(const u of us)if(u.hg!=null&&u.og==null&&u.p!==u.hg&&!u.path.length&&u.att==null)u.hg=null;
   // 每城多出來的守軍釋放
   for(const[p,n]of want){const h=us.filter(u=>u.hg===p);for(let k=n;k<h.length;k++)h[k].hg=null}
-  for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;
-    while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null&&(!cgLock(u)||u.p===p));const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p))[0]||(p===N.capital&&have>=2?free.find(u=>u.p===p):free.sort((a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p))[0]);
+  for(const[p,n]of want){let have=us.filter(u=>u.hg===p).length;if(HGP&&have<n)have+=S.units.filter(u=>u.tag===tag&&u.sea&&u.hg===p).length;/* 還在海上的也算 */
+    while(have<n){const free=us.filter(u=>u.hg==null&&u.att==null&&!u.sea&&(!cgLock(u)||u.p===p));if(HGP){if(!hgSend(N,p,have,free))break;have++;continue}const c=free.filter(u=>!u.path.length&&!hostileAdj(tag,u.p)).sort((a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p))[0]||(p===N.capital&&have>=2?free.find(u=>u.p===p):free.sort((a,b)=>axGar(a)-axGar(b)||km(a.p,p)-km(b.p,p))[0]);
       if(!c)break;c.hg=p;c.path=c.p===p?[]:(findPath(tag,c.p,p,c.type,true)||[]);mvNote(c,'hg');have++}}
   if(cw2.length)guardAssign(N,cw2);
   /* 新版:佔領區守備(游擊隊切斷補給,見 resCut)。不從前線抽到只剩 1 個師;最多全軍 35% */
