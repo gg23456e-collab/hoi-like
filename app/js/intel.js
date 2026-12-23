@@ -23,17 +23,16 @@ function garrisonAt(tag,i){let g=0;for(const u of (S.at[i]||[]))if(u.tag===tag&&
 const RES_CUT=.6,RES_GAR=.7,OCC_GUARD_R=.5,OCC_GUARD_MAX=.35;
 function resGar(i){const c=S.prov[i].c;let g=0;for(const u of (S.at[i]||[]))if(!u.sea&&(u.tag===c||allied(c,u.tag)))g+=u.str;return g}
 function resCut(i){return !!(S.exp&&S.resist&&i<NL&&(S.resist[i]||0)>=RES_CUT&&occupiedForeign(i)&&resGar(i)<RES_GAR)}
-// 抵抗下降(0.44,所有國家相同):守軍兵力合計夠(0.7;勝利點 10 以上的城市 1.4)時,抵抗每 5 天朝底線降 1 個百分點;低於底線時照原規則上升,到底線為止。
+// 抵抗下降(0.44,所有國家相同):守軍兵力合計夠(1.4;勝利點 10 以上的城市 2.1)時,抵抗每 5 天朝底線降 1 個百分點;低於底線時照原規則上升,到底線為止。
 // 底線看佔領政策與原主國是否還在和佔領國作戰;佔領國每失去 10% 勝利點,底線 +5 點,最多 +25。CAPT='oldocc' 恢復舊規則(只升不降)
 const RES_FLOOR={soft:[.25,.1],std:[.4,.15],hard:[.55,.25]},RES_DROP=.01,OCC_KEEP_R=.4;
 function resOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldocc')}
-/* 待重測的調法(定案後移除):CAPT=occC 需要的守軍加倍(一般 1.4,大城市 2.1);occA、occB 已淘汰 */
-function occVar(k){return typeof window!=='undefined'&&window.CAPT===k}
-function occNeed(i){const big=resOn()&&PV[i]>=10;return occVar('occC')?RES_GAR*(big?3:2):big?RES_GAR*2:RES_GAR}
+/* 讓抵抗下降需要的守軍兵力:一般 1.4(2 個滿編師),勝利點 10 以上的城市 2.1(3 個滿編師) */
+function occNeed(i){return resOn()?RES_GAR*(PV[i]>=10?3:2):RES_GAR}
 function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR[(C&&C.occPol)||'std']||RES_FLOOR.std;const w=alive(core)&&atWar(core,q.c);return Math.min(1,f[w?0:1]+Math.min(.25,.5*Math.max(0,(C&&C.vpLost||0)/Math.max(1,C&&C.vpOwn||1))))}
 // 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
 /* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&(R[i]||0)>OCC_KEEP_R+.001))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
-// 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計 0.7 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
+// 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計達 occNeed 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
 function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
   let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null||u.ogk)continue;/* 留守港口與首都的師由 playerPortGuard、playerCapGuard 管 */if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
