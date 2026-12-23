@@ -42,6 +42,8 @@ function usaConvert(N,n){const ps=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(
 const U_AXIS=['GER','ITA','JAP'];
 function usaLLTargets(N){return Object.values(S.nations).filter(X=>X.alive&&X.tag!==N.tag&&!atWar(N.tag,X.tag)&&U_AXIS.some(a=>alive(a)&&atWar(X.tag,a))&&!(X.tag==='CHI'&&chiRouteRoom(X,'USA')<=0)/* 援華路線滿了:運不進去,不再分配 */).map(X=>X.tag)}
 
+function usaLLWorst(ts){let best=null,bv=-1;for(const t of ts){const X=N_(t),v=X.vpOwn>0?X.vpLost/X.vpOwn:0;if(v>bv){bv=v;best=t}}return best}
+
 // ---------- 國策 ----------
 FOCUS2.USA=()=>[
   // 政治
@@ -102,8 +104,9 @@ Object.assign(DECISIONS,{
     noT:'目前沒有正在和軸心國作戰、而且我國沒和它交戰的國家。',targets:N=>usaLLTargets(N),
     avail:{f:N=>!hasSpirit(N,'usa_neutral')&&(N.llGiven||0)<6,t:'中立法已解除,且這個決議提供的援助還不到 6 座',v:N=>(N.llGiven||0)>=6?'已達上限 6 座,不能再分配':`已分配 ${N.llGiven||0}/6 座`},
     fx:t=>[['fn',`${nm(t)}獲得 1 座軍工廠的援助(美國軍工廠 −1)`,N=>{FX.lend(N,t,1,'租借分配');N.llGiven=(N.llGiven||0)+1}]],
-    // 電腦:給失去最多勝利點的國家
-    ai:(N,t)=>{if((N.pp||0)<60)return false;const ts=usaLLTargets(N).map(x=>N_(x));let best=null,bv=-1;for(const X of ts){const v=X.vpOwn>0?X.vpLost/X.vpOwn:0;if(v>bv){bv=v;best=X.tag}}return best===t}},
+    // 電腦:給失去最多勝利點的國家;玩家的選單也預設選這一國
+    def:(N,ts)=>usaLLWorst(ts),
+    ai:(N,t)=>(N.pp||0)>=60&&usaLLWorst(usaLLTargets(N))===t},
   u_panam:{n:'泛美防衛會議',d:'召集美洲各國共同防衛西半球:和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利保持中立)。',cat:'dip',cost:50,once:true,
     avail:CND.all(CND.warMajor(),CND.inFaction()),
     fx:[['fn','和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利保持中立)',N=>{const j=[];for(const X of uLatin()){if(X.war.length||X.fac||U_PANAM_OUT.includes(X.tag))continue;joinFaction(X.tag,N.fac,true);j.push(nm(X.tag))}

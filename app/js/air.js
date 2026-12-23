@@ -145,6 +145,7 @@ function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.
   const lost=Math.min(w.trp,8);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
   u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');return true}
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
+const HM_IDLE=.25;
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);
   const front={},home={},ind={},naval={};const why={};const indP=[];const enSeen=new Set();
@@ -173,7 +174,9 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const fr=top(front,6),hm=top(home,3);
   /* 戰鬥機:前線空域再依敵方在那裡的飛機加權;沒有敵機的空域只要少量就有制空權,不必放滿 */
   const frF=(()=>{const ea={};let te=0;for(const[z]of fr){let e=0;for(const t of N.war){const X=N_(t);const W2=X&&X.wing&&X.wing[z];if(W2)e+=(W2.ftr||0)+.5*((W2.cas||0)+(W2.bmb||0))}ea[z]=e;te+=e}return te>0?fr.map(([z,v])=>[z,v*(.3+2*ea[z]/te)]):fr})();
-  if(N.war.length&&fr.length){spread(frF,'ftr',st('ftr')*.72);spread(hm,'ftr',st('ftr')*.28)}else spread(hm,'ftr',st('ftr'));
+  /* 後方:有敵機的空域照舊,沒有敵機的只留四分之一,省下的送前線。原本固定 28% 留在後方(羅馬 289 架、敵機 0)。所有國家和玩家的自動部署相同;CAPT=oldhm 恢復 */
+  const hmE=S.exp&&window.CAPT!=='oldhm'?hm.map(([z,v])=>{let e=0;for(const t of N.war){const X=N_(t),w=X&&X.wing&&X.wing[z];if(w)e+=(w.ftr||0)+(w.cas||0)+(w.bmb||0)}return[z,e>=1?v:v*HM_IDLE]}):hm;
+  if(N.war.length&&fr.length){const sm=L=>L.reduce((a,x)=>a+x[1],0),hs=hm.length?.28*sm(hmE)/sm(hm):0;spread(frF,'ftr',st('ftr')*(1-hs));if(hs>0)spread(hmE,'ftr',st('ftr')*hs)}else spread(hm,'ftr',st('ftr'));
   if(!(fr.length&&spread(fr,'cas',st('cas'))))spread(hm,'cas',st('cas'));
   const it=top(ind,3);if(!(it.length&&spread(it,'bmb',st('bmb'))))if(!(fr.length&&spread(fr,'bmb',st('bmb'))))spread(hm,'bmb',st('bmb'));
   const nv=top(naval,3);if(!(nv.length&&spread(nv,'nav',st('nav'))))spread(hm,'nav',st('nav'));

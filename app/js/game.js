@@ -262,8 +262,8 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   // 造船
   // 造船廠變少(失地、轟炸):分配超過現有造船廠時,從排在後面的項目往前縮減(每項至少 1 座),畫面與實際一致
   // 造船廠回來時,照縮減前的數量補回(和軍工廠產線相同)
-  {const tot0=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);let over=tot0-Math.max(N.cDock,N.ships.length);if(over>0){for(let i=N.ships.length-1;i>=0&&over>0;i--){const s=N.ships[i],d=Math.min(10,s.d||5),cut=Math.min(over,d-1);if(cut>0){if(s.d0==null)s.d0=d;s.d=d-cut;over-=cut}}
-    if(N.tag===S.player)log(`造艦分配合計 ${tot0} 座,超過現有的 ${N.cDock} 座造船廠,已從排在後面的項目縮減(造船廠增加時照原本的數量補回)。`,'warn')}
+  {const tot0=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);let over=tot0-Math.max(N.cDock,N.ships.length);if(over>0){const chg=[];for(let i=N.ships.length-1;i>=0&&over>0;i--){const s=N.ships[i],d=Math.min(10,s.d||5),cut=Math.min(over,d-1);if(cut>0){if(s.d0==null)s.d0=d;s.d=d-cut;over-=cut;chg.unshift(`第 ${i+1} 項${SHIPS[s.t].n} ${d}→${s.d} 座`)}}
+    if(N.tag===S.player)log(`造艦分配合計 ${tot0} 座,超過現有的 ${N.cDock} 座造船廠,已從最後一項往前縮減:${chg.slice(0,6).join('、')}${chg.length>6?` 等 ${chg.length} 項`:''}。造船廠增加時照原本的數量補回;想先保住哪一項,到造船廠清單按 ↑ 往前排。`,'warn')}
    else if(over<0)for(const s of N.ships){if(over>=0)break;if(s.d0!=null&&s.d<s.d0){const add=Math.min(-over,s.d0-s.d);s.d+=add;over+=add;if(s.d>=s.d0)s.d0=null}}}
   let docks=N.cDock;
   for(const s of N.ships){if(docks<=0)break;const d=Math.min(docks,s.d||5);docks-=d;s.prog+=d*mult*dockResMult(N)*(1+(m.shipOut||0));
@@ -714,17 +714,23 @@ function playerOccGuard(N){const tag=N.tag;
   if(got.length){const by={};for(const[,p]of got)by[p]=(by[p]||0)+1;log(`自動派守備到佔領區:${got.length} 個師前往${Object.keys(by).slice(0,4).map(p=>pname(+p)).join('、')}${Object.keys(by).length>4?'等地':''}駐守(抵抗超過 50%,不守的話到 60% 會被游擊隊切斷補給)。`,'','mil')}}
 /* 留守重要港口(玩家的自動防禦,預設開啟):交戰國有艦隊時,本土勝利點 4 以上的沿海城市先各留 1 個師,再補到 2 個;合計最多全軍 5%。調兵範圍和佔領區守備相同(u.og + u.ogk='port') */
 const PORT_PV=4,PORT_N=2,PORT_MAX=.05;
-function portGuardList(tag){const N=N_(tag);if(!S.exp||!N||N.autoPort===false||!S.fleets.some(f=>atWar(tag,f.tag)&&navStr(f)>0))return[];const L=[];
-  for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i);return L.sort((a,b)=>PV[b]-PV[a])}
+/* 大城市(0.44.2):勝利點 10 以上的本土城市,2 個省份內有交戰國控制的省份時也各留 2 個師,內陸和前線上的都算(和電腦「前線大城市最少 2 師」相同),已在城裡的師優先;和港口共用 5% 上限,最靠近敵軍的先派。CAPT=oldpcg 關閉 */
+const PCG_PV=10;
+function bigCityNear(tag,i){if(PV[i]<PCG_PV||P[i].tag!==tag||S.prov[i].c!==tag||colonial(tag,i)||window.CAPT==='oldpcg')return 0;if(hostileAdj(tag,i))return 2;return NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0}
+function portGuardList(tag){const N=N_(tag);if(!S.exp||!N||N.autoPort===false||!N.war.length)return[];const fl=S.fleets.some(f=>atWar(tag,f.tag)&&navStr(f)>0);const L=[],bc={};
+  for(let i=0;i<NL;i++){const b=bigCityNear(tag,i);if(b){bc[i]=b;L.push(i)}else if(fl&&P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i)}return L.sort((a,b)=>(bc[b]||0)-(bc[a]||0)||PV[b]-PV[a])}
 function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L);let n=0,all=0;
   for(const u of S.units){if(u.tag!==tag)continue;if(!u.sea)all++;if(u.og==null||u.ogk!=='port')continue;if(need.has(u.og))n++;else{u.og=null;u.ogk=null;u.gar=false}}
   if(!L.length)return;const cap=Math.ceil(all*PORT_MAX),pool=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null&&!u.path.length&&u.att==null&&u.str>=.3),used=new Set(),by={};
   const have=p=>S.units.filter(u=>!u.sea&&(u.og===p&&u.tag===tag||u.p===p&&!u.path.length&&u.att==null&&u.tag===tag/* 只算本國的師:盟軍隨時會調走 */&&u.str>=.3)).length;
-  for(let k=1;k<=PORT_N;k++)for(const p of L){if(n>=cap)break;if(have(p)>=k)continue;
+  /* 前線上的大城市:只算已經指定駐守的師(前線的師隨時會移走),先把城裡現有的師留下來,不夠再從後方派 */
+  const front=new Set(L.filter(p=>bigCityNear(tag,p)===2)),own=p=>S.units.filter(u=>u.tag===tag&&!u.sea&&u.og===p).length;
+  for(const p of front)for(const u of (S.at[p]||[]).filter(u=>{if(u.tag!==tag||u.sea||u.type!=='inf'||u.og!=null||u.hg!=null||u.man||u.gar||u.vol||u.path.length||u.att!=null||u.str<.3)return false;const A=u.army!=null&&(N.armies||[]).find(A=>A.id===u.army);return !(A&&(A.obj!=null||A.hold||A.manFront))}).sort((a,b)=>b.org*b.str-a.org*a.str)){if(n>=cap||own(p)>=PORT_N)break;used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;n++;by[p]=(by[p]||0)+1}
+  for(let k=1;k<=PORT_N;k++)for(const p of L){if(n>=cap)break;if((front.has(p)?own(p):have(p))>=k)continue;
     for(const u of pool.filter(u=>!used.has(u)&&(u.p===p||!need.has(u.p)||have(u.p)>PORT_N)).sort((a,b)=>km(a.p,p)-km(b.p,p)).slice(0,5)){const path=u.p===p?[]:findPath(tag,u.p,p,u.type,true);if(!path||u.p!==p&&!path.length)continue;
       used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;u.path=path;mvNote(u,'pg');n++;by[p]=(by[p]||0)+1;break}}
   for(const u of S.units)if(u.tag===tag&&u.ogk==='port'&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path)u.path=path}
-  const ks=Object.keys(by);if(ks.length)log(`留守重要港口:${ks.slice(0,5).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>5?' 等':''}(防敵軍登陸;合計最多全軍 5%,可以在陸軍頁關閉)。`,'','mil')}
+  const ks=Object.keys(by);if(ks.length)log(`留守重要港口與大城市:${ks.slice(0,5).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>5?' 等':''}(合計最多全軍 5%,可以在陸軍頁關閉)。`,'','mil')}
 /* 首都留守(玩家的自動防禦,平時和戰時都有):首都沒有本國的師時派 1 個步兵師。先用閒置的師,沒有才從師最多、沒有任務的集團軍抽(不抽緊鄰敵軍的師);首都緊鄰敵軍時由前線負責,不另外派 */
 function playerCapGuard(N){if(!S.exp)return;const tag=N.tag,c=N.capital,ok=c!=null&&S.prov[c]&&S.prov[c].c===tag&&!hostileAdj(tag,c);
   for(const u of S.units)if(u.tag===tag&&u.ogk==='cap'&&(!ok||u.og!==c)){u.og=null;u.ogk=null;u.gar=false}

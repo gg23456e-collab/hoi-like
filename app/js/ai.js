@@ -6,7 +6,7 @@ function isAI(t){return alive(t)&&N_(t).ai}
 function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(S.exp)return aiTplGen(N,T);if(has(N,'mech1')&&!T.b.mech){T.b={arm:4,mech:2,art:1}}else if(has(N,'mot1')&&!T.b.mot&&!T.b.mech){T.b={arm:4,mot:1,art:1}}}
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
-  aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
+  aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);aiDemob(N);
   aiHomeGuard(N);cityGuard(N);beachHead(N);aiArmor(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);expForce(N);aiInvade(N);aiDiplo(N);
 }
 // 本土守備:交戰中的電腦國家保留守軍(守軍不參與前線分配)。首都一定至少留 1 個師(即使首都已是前線);只剩 3 省以下的國家每省至少 1 個師
@@ -211,6 +211,14 @@ function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0,mpNeed=0
   if(!n||sum/n>=AI_REFILL_STR)return false;if(S.exp&&window.CAPT!=='oldmpref'&&N.mp<mpNeed)return true;/* 人力不夠補滿現有的師:人力先留給補充 */for(const k in need)if((N.stock[k]||0)<need[k])return true;return false}
 // 首都受威脅:首都或相鄰省份有交戰國的師
 function capThreat(N){const c=N.capital;if(c==null||c<0)return false;return [c,...NB[c]].some(p=>p<NL&&(S.at[p]||[]).some(u=>!u.sea&&atWar(N.tag,u.tag)))}
+/* 電腦超額動員時縮編(0.44.2,電腦,所有國家相同):超過門檻太多、工業懲罰超過 AI_MOB_CRISIS(20%,電腦本來就願意承受的上限)時,每 10 天解散後方最弱的步兵師,最多全軍 3%,降到上限以內為止。只在交戰中(平時的軍隊是開局的歷史配置,停戰後另有復員規則)。
+   不動守軍、待命登陸、志願軍、精銳和緊鄰敵軍的師;人力與裝備照玩家解散的規則退回。原本電腦只會停止訓練:義大利丟掉殖民地後動員率 61%,軍工一直 −80%。CAPT=olddmb 關閉 */
+const DMB_DAYS=10,DMB_R=.03;
+function aiDemob(N){if(!S.exp||mobOld()||window.CAPT==='olddmb'||!N.war.length||S.day-(N._dmb||-99)<DMB_DAYS)return;const pen=x=>mobInfo(N,-x).pen;if(pen(0)<=AI_MOB_CRISIS)return;N._dmb=S.day;
+  const us=S.units.filter(u=>u.tag===N.tag),max=Math.max(1,Math.round(us.length*DMB_R));if(us.length<=5)return;
+  const L=us.filter(u=>!u.sea&&u.type==='inf'&&u.hg==null&&u.og==null&&!u.vol&&!u.elite&&!u._xf&&!(u._stg>S.day)&&!(u._rf>S.day)&&!cgLock(u)&&!disbandWhy(u)).sort((a,b)=>a.str-b.str||a.id-b.id);
+  const out=[];let x=0;for(const u of L){if(out.length>=max||pen(x)<=AI_MOB_CRISIS)break;out.push(u);x+=(UT(u).mp||0)*u.str}
+  if(out.length){disbandUnits(N,out);N._dmbN=(N._dmbN||0)+out.length}}
 function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   /* 新版規則:電腦的擴軍判斷看動員率(和玩家同一條規則):平時不超過門檻,戰時練完後工業懲罰不超過 10% 才繼續練;不再有固定的同時訓練數與師數上限
@@ -307,7 +315,7 @@ function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nost
 // 前線大城市的守軍下限(0.44,電腦,所有國家相同)。CAPT=oldcg 關閉
 // 前線上勝利點 CG_PV 以上的本國城市:守軍至少是相鄰敵軍可攻擊戰力的 1 倍(首都 1.5 倍),換算成師數,最少 2 師,不超過省份補給上限;非首都城市合計最多全軍 CG_SHARE。
 // 只算已經在城裡停留的師:下限以內的師不准調走,接防的人到了才能走。原本路上的師也算守軍,帳面有人、實際是空城(列寧格勒常被芬蘭直接走進去)
-const CG_PV=10,CG_SHARE=.33;
+const CG_PV=10,CG_SHARE=.33,CGC_KM=500,CGC_R=.2;
 const cgOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcg');
 const cgLock=u=>u._cg>=S.day;/* 不准調走(仍可從城裡進攻) */
 const cgStay=u=>u._cga>=S.day;/* 最少的 2 師:也不參加進攻 */
@@ -317,6 +325,10 @@ function cityGuard(N){const tag=N.tag;N._cgN=null;for(const u of S.units)if(u.ta
     let en=0;for(const x of NB[i])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,i);const me=by[i]||[];
     let v=0,n=0;for(const u of me){v+=unitPow(u,i,false);n++}if(!n)for(const u of S.units){if(u.tag!==tag||u.sea)continue;v+=unitPow(u,i,false);if(++n>=20)break}const per=n?Math.max(.01,v/n):1;
     const cap=i===N.capital;L.push({p:i,cap,n:Math.min(Math.max(2,provCap(i)),Math.max(2,Math.ceil(en*(cap?1.5:1)/per)))})}
+  /* 首都還沒在前線、但附近(CGC_KM 公里內)的本土已有省份被敵軍佔領:首都也先留守軍,至少全軍 12%(2~8 師),敵軍更強時照擋得住最強一股的兵力(1.5 倍),最多全軍 CGC_R。
+     原本敵軍到隔壁才有下限:大阪、名古屋先後被空降,東京 27 個師都被調去收復,首都只剩 2 師。CAPT=oldcgc 關閉 */
+  {const c=N.capital;if(c!=null&&c>=0&&window.CAPT!=='oldcgc'&&S.prov[c].c===tag&&!hostileAdj(tag,c)){let en=-1;for(let i=0;i<NL;i++)if(P[i].tag===tag&&atWar(tag,S.prov[i].c)&&km(i,c)<=CGC_KM)en=Math.max(en,enemyAtkPow(tag,i,c));
+    if(en>=0){const me=(by[c]||[]);let v=0,n=0;for(const u of me){v+=unitPow(u,c,false);n++}if(n){const k=Math.min(provCap(c),Math.max(2,Math.round(army*CGC_R)),Math.max(2,Math.min(CAPG_MAX,Math.round(army*CRES_R)),Math.ceil(en*1.5/Math.max(.01,v/n))));L.push({p:c,cap:true,n:k});N._capK={d:S.day,n:k}}}}}
   const o=L.filter(c=>!c.cap).sort((a,b)=>PV[b.p]-PV[a.p]);let left=Math.max(2*o.length,Math.floor(army*CG_SHARE));/* 勝利點高的先滿足;每城至少 2 師 */
   o.forEach((c,k)=>{c.n=Math.max(2,Math.min(c.n,left-2*(o.length-k-1)));left-=c.n});
   N._cgN={};for(const c of L){N._cgN[c.p]=c.n;/* 守軍身分的師先算,再來是閒置、組織度高的步兵 */

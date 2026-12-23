@@ -369,9 +369,12 @@ function volunteers(from,to,n){const N=N_(from);if(!N||!alive(to)||atWar(from,to
   if(!us.length)return '沒有可派遣的師團。';const p=deployProv(N_(to));if(p<0)return '目的地無法部署。';
   for(const u of us){u.vol=from;u.tag=to;u.army=null;u.p=p;u.path=[];u.att=null}
   log(`${nm(from)}向${nm(to)}派出 ${us.length} 個師的志願軍。`,(from===S.player||to===S.player)?'good':'');return true}
-function returnVolunteers(host){const back={};for(const u of S.units){if(u.vol&&u.tag===host){const H=N_(u.vol);if(!H||!H.alive){u.vol=null;continue}const p=deployProv(H);if(p<0)continue;const R=back[u.vol]=back[u.vol]||{n:0,v:0,p};R.n++;u.tag=u.vol;u.vol=null;if(u.ctv){u.ctv=null;u.elite=true;u.nm='西班牙老兵';R.v++}/* 義大利「援助佛朗哥」 */u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null}}
-  /* 志願軍回國時告訴玩家(原本沒有任何訊息,不知道部隊去了哪裡) */if(S.player&&back[S.player]){const R=back[S.player];log(`派往${nm(host)}的志願軍 ${R.n} 個師回國,部署在${pname(R.p)}${R.v?`;其中 ${R.v} 個師成為精銳「西班牙老兵」(攻防 +15%)`:''}。`,'good','mil')}}
-function volTick(){if(S.scwDone&&NATION_DEF.NSP)NATION_DEF.NSP[0]='西班牙';for(const u of S.units)if(u.vol&&!(atWar(u.tag,'SPA')||atWar(u.tag,'NSP')))returnVolunteers(u.tag)}
+function returnVolunteers(host,why,from){const back={};for(const u of S.units){if(u.vol&&u.tag===host&&(!from||u.vol===from)){const H=N_(u.vol);if(!H||!H.alive){u.vol=null;continue}const p=deployProv(H);if(p<0)continue;const R=back[u.vol]=back[u.vol]||{n:0,v:0,p};R.n++;u.tag=u.vol;u.vol=null;if(u.ctv){u.ctv=null;u.elite=true;u.nm='西班牙老兵';R.v++}/* 義大利「援助佛朗哥」 */u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null}}
+  /* 志願軍回國時告訴玩家(原本沒有任何訊息,不知道部隊去了哪裡) */if(S.player&&back[S.player]){const R=back[S.player];log(`派往${nm(host)}的志願軍 ${R.n} 個師回國${why?`(${why})`:''},部署在${pname(R.p)}${R.v?`;其中 ${R.v} 個師成為精銳「西班牙老兵」(攻防 +15%)`:''}。`,'good','mil')}}
+function volTick(){if(S.scwDone&&NATION_DEF.NSP)NATION_DEF.NSP[0]='西班牙';
+  /* 志願軍留到接受國不再打仗為止;接受國和派出國自己打起來也回國。原本只認西班牙內戰,派去其他戰爭的 10 天內就被送回來。CAPT=oldvol 恢復 */
+  if(typeof window!=='undefined'&&window.CAPT==='oldvol'){for(const u of S.units)if(u.vol&&!(atWar(u.tag,'SPA')||atWar(u.tag,'NSP')))returnVolunteers(u.tag);return}
+  for(const u of S.units){if(!u.vol)continue;const H=N_(u.tag);if(!H||!H.war.length)returnVolunteers(u.tag,`${nm(u.tag)}已經停戰`);else if(atWar(u.tag,u.vol))returnVolunteers(u.tag,`${nm(u.tag)}和${nm(u.vol)}已經開戰`,u.vol)}}
 const SCW_EVENTS=[
  {id:'scw',d:[1936,7,17],cond:()=>alive('SPA')&&N_('SPA').ideo==='dem',run(){spanishCivilWar()}},
  {id:'vol_ax',d:[1936,8,20],cond:()=>S.scw&&alive('NSP')&&atWar('NSP','SPA'),run(){for(const[t,n]of[['GER',2],['ITA',3]])if(alive(t)&&N_(t).ai)volunteers(t,'NSP',n)}},
