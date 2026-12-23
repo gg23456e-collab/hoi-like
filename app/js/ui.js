@@ -160,7 +160,14 @@ function drawPlaceNames(){const k=UI.k,W=cv.width/dpr,H=cv.height/dpr,boxes=[],f
     const t=sea?q.name:pname(i);const f=`${sea?'italic 500':'600'} ${fs}px "Noto Sans TC",sans-serif`;ctx.font=f;const w=ctx.measureText(t).width/2+3,h=fs/2+2;
     if(hit(x-w,y-h,x+w,y+h))continue;boxes.push([x-w,y-h,x+w,y+h]);txt(t,x,y,f,sea?'#bfe0f0':UI.prov===i?'#fff6d8':'#f4ecd6',sea?'rgba(8,20,30,.85)':'rgba(15,12,8,.85)')}}
 /* 城市名最後才畫(在部隊標記之上),部隊多的地方也看得到城市名 */
-function drawCityNames(){for(const[t,x,y,f]of UI.cityTx||[])txt(t,x,y,f,'#f4ecd6','rgba(15,12,8,.85)')}
+/* 城市名稱避開部隊方塊:預設寫在城市上方,被擋住時依序試右、左、下方與稍遠的位置,選重疊最少的;重要的城市先放,名稱之間也互相避開 */
+const NAME_OFF=[[0,-10,0],[1,0,2],[-1,0,2],[0,13,3],[1,-13,4],[-1,-13,4],[1,13,4],[-1,13,4],[0,-24,7],[0,27,8],[1,-26,9],[-1,-26,9],[1,26,9],[-1,26,9]];
+function drawCityNames(){const L=(UI.cityTx||[]).slice().sort((a,b)=>(b[4]||0)-(a[4]||0));const R=(UI.counters||[]).map(c=>[c.x-1,c.y-1,c.x+c.w+1,c.y+c.h+1]);
+  for(const[t,x,y,f]of L){ctx.font=f;const w=ctx.measureText(t).width+4,h=(parseInt(f.split(' ')[1])||11)+3,cy=y+10;let best=null,bs=1e9;
+    const near=R.filter(r=>r[2]>x-1.5*w-12&&r[0]<x+1.5*w+12&&r[3]>cy-26-h&&r[1]<cy+27+h);
+    for(const[sx,dy,pen]of NAME_OFF){const nx=x+sx*(w/2+7),ny=cy+dy,l=nx-w/2,u=ny-h/2;let o=0;for(const r of near){const ox=Math.min(l+w,r[2])-Math.max(l,r[0]),oy=Math.min(u+h,r[3])-Math.max(u,r[1]);if(ox>0&&oy>0)o+=ox*oy}
+      const sc=o/(w*h)*100+pen;if(sc<bs){bs=sc;best=[nx,ny,l,u]}if(!o)break}
+    R.push([best[2],best[3],best[2]+w,best[3]+h]);txt(t,best[0],best[1],f,'#f4ecd6','rgba(15,12,8,.85)')}}
 function drawCities(){const k=UI.k;UI.cityTx=[];
   for(const p of P){if(!p.c.length)continue;const c=p.c[0];const vp=c[1];if(vp<5&&k<1.6)continue;if(vp<10&&k<.95)continue;
     const[x,y]=toS(c[2]+.5,c[3]+.5);if(x<-50||y<-20||x>cv.width/dpr+50||y>cv.height/dpr+20)continue;
@@ -168,7 +175,7 @@ function drawCities(){const k=UI.k;UI.cityTx=[];
     ctx.fillStyle=isCap?'#f6e7b8':'#ece4cf';ctx.strokeStyle='#1a1712';ctx.lineWidth=1.2;
     if(isCap){ctx.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?2.4:5.6;ctx[i?'lineTo':'moveTo'](x+Math.cos(a)*r,y+Math.sin(a)*r)}ctx.closePath();ctx.fill();ctx.stroke()}
     else{ctx.fillRect(x-2.5,y-2.5,5,5);ctx.strokeRect(x-2.5,y-2.5,5,5)}
-    if(k>1.15||(vp>=15&&k>.7))UI.cityTx.push([c[0],x,y-10,`500 ${k>2?13:11}px "Noto Sans TC",sans-serif`])}
+    if(k>1.15||(vp>=15&&k>.7))UI.cityTx.push([c[0],x,y-10,`500 ${k>2?13:11}px "Noto Sans TC",sans-serif`,vp+(isCap?100:0)])}
   if(k>2.3)for(const p of P){if(p.c.length)continue;const[x,y]=toS(p.x,p.y);txt(p.name||'',x,y-12,'400 11px "Noto Sans TC",sans-serif','rgba(25,20,14,.8)',null)}}
 function drawForts(){if(UI.k<.75)return;for(let i=0;i<NL;i++){const f=S.prov[i].fort;if(!f)continue;const[x,y]=toS(P[i].x,P[i].y);if(x<-20||y<-20||x>cv.width/dpr+20||y>cv.height/dpr+20)continue;
   const bx=x-16,by=y-16;ctx.fillStyle='#3b3a34';ctx.strokeStyle='#e8dcc0';ctx.lineWidth=1;for(let k=0;k<f;k++){ctx.fillRect(bx+k*6,by,5,6);ctx.strokeRect(bx+k*6+.5,by+.5,4,5)}}}
