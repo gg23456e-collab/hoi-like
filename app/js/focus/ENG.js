@@ -199,7 +199,7 @@ function engGrandAsk(N){const V=N_('SOV');if(!V||!V.alive||!N.fac||atWar('SOV',N
   const yes=()=>{if(V.fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')};
   const sovAI=V.ai;/* 電腦蘇聯的條件是固定的:拒絕時寫出原因和怎樣會改變,玩家才知道下次什麼時候再邀請 */
   const yes0=()=>{yes();if(sovAI&&N.tag===S.player)notify('大同盟','蘇聯接受邀請,加入同盟國,共同對抗德國。')};
-  const no=()=>{N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');
+  const no=()=>{if(N.tag===S.player)ltrMark('fac','SOV');N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');
     if(sovAI&&N.tag===S.player){const t='蘇聯外交人民委員部回覆:「英國還沒證明願意為東歐流血,蘇聯不會為倫敦簽字。」\n拒絕原因:蘇聯還沒和德國交戰(電腦控制的蘇聯只在和德國交戰時加入同盟國)。德蘇開戰後,可以在總覽的「決議」區塊用「再次邀請蘇聯」再邀一次。';log('蘇聯拒絕加入同盟國:'+t.split('\n')[1],'big');notify('大同盟:蘇聯拒絕',t)}
     else log('蘇聯拒絕加入同盟國。英國可以在總覽的「決議」區塊再次邀請。','big')};
   ask('SOV','大同盟','英國邀請蘇聯加入同盟國,共同對抗德國。',[['加入',yes0],['拒絕',no]],atWar('SOV','GER')?0:1,sovAI&&N.tag===S.player?undefined:N.tag)}

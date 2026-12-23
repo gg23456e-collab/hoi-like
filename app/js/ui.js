@@ -412,7 +412,7 @@ function buildChrome(){
   $('spd').innerHTML=['❚❚','1','2','3','4','5','⏩'].map((s,i)=>`<button data-s="${i}" title="${i===6?'快轉:盡量快地推進,直到下一次自動暫停或事件(要停在哪些事情,可以在自動暫停設定裡勾選)':i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
   // 自動暫停(存在瀏覽器;預設關閉)
-  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold','good','dec','ally','ord','world','opp','idle'])if(UI.ap[k]==null)UI.ap[k]=true;for(const k of['guer','navs'])if(UI.ap[k]==null)UI.ap[k]=false;/* 這幾類太頻繁,預設只寫進戰報、不暫停;決議冷卻對舊設定也關一次,之後照玩家勾選 */try{if(!localStorage.getItem('wf-ap2')){UI.ap.dec=false;localStorage.setItem('wf-ap2','1');localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}}catch(_){UI.ap.dec=false}/* 預設開啟;新項目對舊設定也預設開啟 */
+  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold','good','dec','ally','ord','world','opp','idle','mail'])if(UI.ap[k]==null)UI.ap[k]=true;for(const k of['guer','navs'])if(UI.ap[k]==null)UI.ap[k]=false;/* 這幾類太頻繁,預設只寫進戰報、不暫停;決議冷卻對舊設定也關一次,之後照玩家勾選 */try{if(!localStorage.getItem('wf-ap2')){UI.ap.dec=false;localStorage.setItem('wf-ap2','1');localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}}catch(_){UI.ap.dec=false}/* 預設開啟;新項目對舊設定也預設開啟 */
   for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
   $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
   $('saveb').onclick=()=>showSaves()/* 選國畫面也能開(只能載入) */;
@@ -440,7 +440,7 @@ function buildChrome(){
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
 // 頂端按鈕寫出勾了幾類,滑鼠移上去列出開著與關著的類別(避免「開」被當成全部都會停)
-const AP_NAMES={focus:'國策完成',res:'研究槽空出',war:'開戰',city:'城市失守',enc:'斷補給/包圍',home:'本土失守',gen:'將領',navb:'海戰',navs:'懸殊的小海戰',guer:'游擊隊切斷補給',inv:'敵軍登陸',good:'收復城市',dec:'決議冷卻',ally:'盟友投降或退出陣營',ord:'命令失效',world:'外交與世界大事',opp:'反擊機會',idle:'民用工廠閒置'};
+const AP_NAMES={focus:'國策完成',res:'研究槽空出',war:'開戰',city:'城市失守',enc:'斷補給/包圍',home:'本土失守',gen:'將領',navb:'海戰',navs:'懸殊的小海戰',guer:'游擊隊切斷補給',inv:'敵軍登陸',good:'收復城市',dec:'決議冷卻',ally:'盟友投降或退出陣營',ord:'命令失效',world:'外交與世界大事',opp:'反擊機會',idle:'民用工廠閒置',mail:'各國來信'};
 function apLabel(){const ks=Object.keys(AP_NAMES);const on=ks.filter(k=>UI.ap&&UI.ap[k]);const b=$('apb');b.textContent=on.length?`自動暫停:${on.length}/${ks.length} 類`:'自動暫停:關';b.classList.toggle('ghost',!on.length);
   b.title=`開著:${on.map(k=>AP_NAMES[k]).join('、')||'無'}\n關著:${ks.filter(k=>!on.includes(k)).map(k=>AP_NAMES[k]).join('、')||'無'}\n點一下調整。`}
 // 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
@@ -453,6 +453,7 @@ function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap
   if(pr>=4&&UI.evOpen&&!$('modal').hidden&&UI.evq){UI.evq.unshift({tag:null,title:'自動暫停',text:msg,opts:[['了解',()=>{}]],d0:S.day});evMore();return}
   const was=S.speed;if(was)setSpeed(0);if(was||pr>=4)toastQ(`自動暫停:${msg}`,'warn')}
 window.autoPauseHit=autoPauseHit;
+/* 各國來信(letters.js):開著時暫停並開視窗,關掉後只在側邊提示 */window.ltrShow=function(t,title,text){if(!UI.started)return;if(UI.ap&&UI.ap.mail){if(S.speed)setSpeed(0);showEvent(t,title,text,[['收下',()=>{}]])}else toastQ(text.split('\n')[0],'')};
 // 遊戲內確認視窗(取代瀏覽器原生 confirm):回傳 Promise<boolean>;開著時遊戲暫停推進
 // 多個選項的對話框:回傳選到的序號,取消回傳 -1
 function askPick(msg,opts){return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
@@ -1509,21 +1510,21 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       if(!r.ok){log(`借工廠給${nm(T.tag)}沒有成功:${r.why}。`,'warn');break}A.f='';const m=`借給${nm(T.tag)} ${r.n} 座軍工廠 ${+A.m||3} 個月,約 ${r.days} 天後開始生產。`;log(m,'good');break}
     case'aidrecall':{if(aidRecall(+k))toast('已收回。','good');break}
     case'aidreq':{const T=N_(UI.dipSel),A=UI.aid;const n=Math.floor(+A.rn||0);if(!(n>0)){toast('請先輸入數量。','warn');break}const fac=A.rk==='fac';
-      const r=aidAsk(N,T,fac?'fac':'eq',A.rk,n);if(!r.ok){const m=`${nm(T.tag)}拒絕了援助請求:${r.why}。`;log(m,'warn');break}
+      const r=aidAsk(N,T,fac?'fac':'eq',A.rk,n);ltrNeed(T.tag);if(!r.ok){ltrMark('aidref',T.tag);const m=`${nm(T.tag)}拒絕了援助請求:${r.why}。`;log(m,'warn');break}
       const what=fac?`軍工廠 ${r.n} 座(3 個月)`:`${EQ[A.rk].n} ${r.n}`;
       const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
         if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');renderPane(true)};
       if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
     case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t,true);UI.dirty=true}else log(peaceWhy(t,S.player),'warn');/* log 的 warn 也會跳提示,同時留在戰報 */break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
-    case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
+    case'unguar':ltrUnmark('guar',UI.dipSel);N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
     case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}
       if((N.pp||0)<INVITE_PP){toast(`政治點數不足(邀請需要 ${INVITE_PP})。`,'warn');break}
       const wars=T.war.filter(alive);
       askYes(`邀請${nm(t)}加入${f.n}?\n・花費:政治點數 ${INVITE_PP},世界緊張度 +2%\n・${nm(t)}會接受。\n・陣營是防禦同盟:${wars.length?`${nm(t)}目前和${wars.map(nm).join('、')}交戰,加入後陣營成員不會自動加入這些戰爭;`:''}之後只要有成員遭到攻擊,其他成員都會向攻擊者宣戰。`,'邀請','取消')
         .then(ok=>{if(!ok||N.fac!==fk||T.fac)return;payInvite(N);joinFaction(t,fk);renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true});break}
     case'join':{const t=UI.dipSel;const T=N_(t);const why=joinWhy(S.player,T.fac);if(why){toast(`無法加入:${why}`,'warn');break}/* 先說明陣營規則:之後自動參戰的情況不能選擇 */const fk=T.fac;askYes(`加入${S.fac[fk].n}?\n・陣營成員被攻擊時,我國會自動參戰(對方是大國或和我國陸地接壤的戰爭)。\n・陣營盟友主動對新的國家開戰時,如果對方是大國或和我國陸地接壤,我國也會跟著參戰,不能選擇(例如德國進攻南斯拉夫)。\n・加入時不會加入盟友已經在打的戰爭;要參加的話,可以到外交頁另外宣戰。`,'加入','取消').then(ok=>{if(!ok)return;if(!joinWhy(S.player,fk))joinFaction(S.player,fk);renderPane(true)});break}
-    case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;askYes(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`).then(ok=>{if(!ok)return;leaveFaction(S.player);log('你退出了陣營。');renderPane(true);UI.dirty=true});break}
+    case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;askYes(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`).then(ok=>{if(!ok)return;{const al=Object.values(S.nations).filter(X=>X.alive&&X.tag!==S.player&&!X.over&&allied(S.player,X.tag)&&X.war.length).sort((a,b)=>b.vp-a.vp);if(al[0])ltrMark('left',al[0].tag,{top:1})}leaveFaction(S.player);log('你退出了陣營。');renderPane(true);UI.dirty=true});break}
     case'mkfac':{const key='P'+S.player;S.fac[key]={n:nm(S.player)+'同盟',leader:S.player,m:[S.player],c:NCOL(S.player)};N.fac=key;log(`你成立了${S.fac[key].n}。`,'big');break}
     case'pclose':UI.prov=-1;$('pinfo').hidden=true;UI.dirty=true;return;
     case'evopt':return;
@@ -2018,8 +2019,8 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
     if(e.target.closest('[data-memo]')){showMemoir(1);return}
     const b=e.target.closest('[data-rm]');if(b){UI.repM=+b.dataset.rm;showReport()}}}
 // ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------
-const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'✉️',hold:'🛡️'};
-const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['dip','外交'],['focus','國策']];
+const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'📨',hold:'🛡️',mail:'✉️'};
+const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['mail','來信'],['dip','外交'],['focus','國策']];
 function showMemoir(back){const m=$('modal'),C=S.chron||[];const ys=[...new Set(C.map(l=>dateOf(l.d).y))];
   if(UI.memY==null||!ys.includes(UI.memY))UI.memY=ys.length?ys[ys.length-1]:dateOf(S.day).y;if(back!=null)UI.memBack=back;
   const L=C.filter(l=>dateOf(l.d).y===UI.memY);const cnt={};for(const l of L)cnt[l.k]=(cnt[l.k]||0)+1;

@@ -308,7 +308,7 @@ function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))ret
   const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・日中停戰。\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5:投降門檻 +5,一年)。`;
   const acc=()=>{for(const i of jlChqProv())S.prov[i].c='CHI';makePeace(N.tag,'CHI');refreshAll();log(`中國接受了日本的和談:黃河以南的佔領區歸還中國,日中停戰。`,'big')};
   const chiAI=C.ai,me=chiAI&&N.tag===S.player;
-  const no=()=>{addSpirit(C,'cl_refuse',365);if(me){const al=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP'));const t='重慶回覆:「'+(al?'盟友已經和我們並肩作戰,':'')+'只要還有一寸土地可守,中國不會在佔領線上簽字。」\n拒絕原因:'+jlChqWhy(C)+'。中國獲得精神「拒絕和談」(一年)。';log('中國拒絕了日本的和談提議:'+t.split('\n')[1],'big');notify('日本的和談提議:中國拒絕',t)}else log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
+  const no=()=>{if(C.tag===S.player)ltrMark('peace',N.tag);addSpirit(C,'cl_refuse',365);if(me){const al=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP'));const t='重慶回覆:「'+(al?'盟友已經和我們並肩作戰,':'')+'只要還有一寸土地可守,中國不會在佔領線上簽字。」\n拒絕原因:'+jlChqWhy(C)+'。中國獲得精神「拒絕和談」(一年)。';log('中國拒絕了日本的和談提議:'+t.split('\n')[1],'big');notify('日本的和談提議:中國拒絕',t)}else log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
   const acc0=()=>{acc();if(me)notify('日本的和談提議','中國接受了和談:黃河以南的佔領區歸還中國,日中停戰。')};
   ask('CHI','日本的和談提議',why,[['接受',acc0],['拒絕',no]],jlChqAiOK(C)?0:1,me?undefined:N.tag)}
 /* 電腦中國拒絕和談的原因(條件和 jlChqAiOK 相同) */
