@@ -3,7 +3,7 @@
 // 談的是「兩邊」:提議國與對方,加上各自的附屬國;陣營領袖談和時,同陣營的小國一起停戰(大國與玩家各自決定)
 // CAPT=oldpn 恢復舊規則(只看戰況)
 const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90};
-const PN_FORCE=[[.1,60],[.2,40],[.35,20],[.5,10]],PN_STRONG=[[3,-20],[1.5,-10]];
+const PN_FORCE=[[.1,60],[.2,40],[1/3,20],[.5,10]],PN_STRONG=[[3,-20],[1.5,-10]];
 const pnOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpn');
 const pnS=()=>S.pn||(S.pn={st:{},no:{}});
 const pnKey=(a,b)=>[a,b].sort().join('-');
