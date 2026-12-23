@@ -210,6 +210,6 @@ const PEOPLE_EVENTS=[
  {id:'dala',d:[1938,4,10],cond:()=>!S.exp&&alive('FRA')&&N_('FRA').ideo==='dem',run(){setLeader('FRA','達拉第','重整軍備','達拉第出任法國總理,開始重整軍備。')}},
  {id:'church',d:[1940,5,10],cond:()=>!S.exp&&alive('ENG')&&N_('ENG').war.length>0,run(){setLeader('ENG','邱吉爾','堅持到底','邱吉爾出任英國首相:「我們絕不投降。」')}},
  {id:'reyn',d:[1940,3,21],cond:()=>!S.exp&&alive('FRA')&&N_('FRA').war.length>0,run(){setLeader('FRA','雷諾','重整軍備','雷諾接任法國總理。')}},
- {id:'embargo',d:[1941,7,26],cond:()=>alive('JAP')&&alive('USA')&&!allied('USA','JAP')&&N_('JAP').war.length>0,run(){S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();log('美國、英國與荷蘭宣布對日本實施石油禁運!',(S.player==='JAP'||S.player==='USA')?'big':'warn')}},
+ {id:'embargo',d:[1941,7,26],cond:()=>alive('JAP')&&alive('USA')&&!allied('USA','JAP')&&!atWar('USA','JAP')/* 已經開戰就沒有禁運可言 */&&N_('JAP').war.length>0,run(){S.embargo=S.embargo||{};const by=[];for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP')){(S.embargo[t]=S.embargo[t]||[]).push('JAP');if(!atWar(t,'JAP'))by.push(nm(t))}resTick();log(`${by.length>1?by.slice(0,-1).join('、')+'與'+by[by.length-1]:by[0]}宣布對日本實施石油禁運!`,(S.player==='JAP'||S.player==='USA')?'big':'warn')}},
  {id:'tojo',d:[1941,10,18],cond:()=>!S.exp&&alive('JAP'),run(){setLeader('JAP','東條英機','軍部內閣','東條英機出任日本首相,軍部全面掌權。')}},
 ];

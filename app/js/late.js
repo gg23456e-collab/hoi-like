@@ -111,15 +111,25 @@ function lateCtrlSpirit(N,id,cities,why){let n=0;for(const c of cities){const p=
 function lateArmistice(N,o){const keep=o.keep||[];let any=false;const back=[];/* 歸還領土的國家也一起停戰 */
   const withdraw=T=>{const by={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||!o.inReg(i))continue;const k=P[i].tag;if(k===N.tag)continue;(by[k]=by[k]||[]).push(i)}
     for(const[k,ps]of Object.entries(by)){if(alive(k)){for(const i of ps)S.prov[i].c=k}else reviveNation(k,ps,null,'dem',T.fac||null);back.push(k)}};
-  const ask1=t=>{const T=N_(t);if(!T||!T.alive||!atWar(N.tag,t))return;
-    const acc=()=>{if(!any){withdraw(T);any=true}
-      if(o.restore)for(let i=0;i<NL;i++){const c=S.prov[i].c;if(o.restore(i)&&c!==N.tag&&atWar(N.tag,c)&&!keep.includes(c)&&(c===t||back.includes(c)||T.fac&&N_(c)&&N_(c).fac===T.fac||N_(c)&&N_(c).over===t)){S.prov[i].c=N.tag;S.prov[i].o=N.tag}}
-      for(const X of [...N.war])if(!keep.includes(X)&&(X===t||back.includes(X)||(T.fac&&N_(X)&&N_(X).fac===T.fac)))makePeace(N.tag,X);
-      refreshAll();log(`${nm(t)}接受了${nm(N.tag)}的停戰提議。`,'big');if(o.after)o.after(N,t)};
-    const no=()=>{log(`${nm(t)}拒絕了${nm(N.tag)}的停戰提議,要求無條件投降。${nm(N.tag)}獲得精神「沒有退路」。`,'big');addSpirit(N,'l_noret',365)};
-    if(!T.ai)ask(t,o.title,o.why,[['接受',acc],['拒絕(要求無條件投降)',no]],0,N.tag);
-    else if(homeDanger(T)||o.defect)acc();else no()};
-  for(const t of o.to)ask1(t)}
+  /* 玩家自己決定:陣營裡別的國家接受停戰,不會替玩家(和玩家的附屬國)答應。hOK:null = 還沒回答 */
+  const hm=S.player,H=hm&&N_(hm),hu=H&&H.alive&&!H.ai&&hm!==N.tag&&!(H.over&&alive(H.over))&&atWar(N.tag,hm)&&!keep.includes(hm)?hm:null;let hOK=null,last=null;
+  const mineH=x=>!!hu&&(x===hu||!!N_(x)&&N_(x).over===hu),skip=x=>hOK!==true&&mineH(x);
+  const no=t=>{log(`${nm(t)}拒絕了${nm(N.tag)}的停戰提議,要求無條件投降。${nm(N.tag)}獲得精神「沒有退路」。`,'big');addSpirit(N,'l_noret',365)};
+  /* only:只算玩家和玩家的附屬國(玩家不是被提議的國家,只是同陣營) */
+  const acc=(t,only)=>{const T=N_(t);if(!any){withdraw(T);any=true}last=t;
+    const inc=c=>!skip(c)&&(only?mineH(c):c===t||back.includes(c)||T.fac&&N_(c)&&N_(c).fac===T.fac||N_(c)&&N_(c).over===t);
+    if(o.restore)for(let i=0;i<NL;i++){const c=S.prov[i].c;if(o.restore(i)&&c!==N.tag&&atWar(N.tag,c)&&!keep.includes(c)&&inc(c)){S.prov[i].c=N.tag;S.prov[i].o=N.tag}}
+    for(const X of [...N.war])if(!keep.includes(X)&&inc(X)&&atWar(N.tag,X))makePeace(N.tag,X,false,true);
+    refreshAll();log(`${nm(t)}接受了${nm(N.tag)}的停戰提議。`,'big')};
+  const ask1=t=>{const T=N_(t);if(!T||!T.alive||skip(t)||!atWar(N.tag,t))return;if(homeDanger(T)||o.defect)acc(t);else no(t)};
+  /* 全部答覆完才決定停戰後的去向;之後還停在中立國領土上的部隊移到最近的我方省份 */
+  const fin=()=>{if(!any)return;if(o.after)o.after(N,last);else nearSweep()};
+  const askH=(yes,nay)=>ask(hu,o.title,o.why+'\n\n同陣營的其他國家各自決定;拒絕的話,我國(和我國的附屬國)會繼續和'+nm(N.tag)+'作戰。',[['接受',yes],['拒絕(要求無條件投降)',nay]],0,N.tag);
+  const rest=()=>{for(const t of o.to)ask1(t)};
+  if(hu&&o.to.includes(hu)){askH(()=>{hOK=true;acc(hu);rest();fin()},()=>{hOK=false;no(hu);rest();fin()});return}
+  rest();
+  if(hu&&any&&H.fac&&N_(last).fac===H.fac){askH(()=>{hOK=true;acc(hu,true);fin()},()=>{hOK=false;no(hu);fin()});return}
+  fin()}
 
 // 付費動員(國民義勇隊、全民武裝):照常扣裝備與人力,每次使用軍工產出 −5%(精神等級疊加)
 function lateMobDiv(N,sid,name,n){const u=decDiv(N,n||2,deployProv(N));const s=(N.spirits||[]).find(x=>x.id===sid);if(s)setSpiritLv(N,sid,(s.lv==null?1:s.lv)+1);else addSpirit(N,sid,0,1);

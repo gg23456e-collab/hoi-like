@@ -75,16 +75,17 @@ function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0&&!L.res
 function confBidsAI(c,X){const r=c.round+1/* 這次要開標的輪次 */;
   // 第 1 輪(土地)預留後面幾輪想要的物品的點數
   const resv=r===1?c.lots.filter(L=>L.kind!=='land'&&L.kind!=='gov'&&!L.win&&confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8).reduce((s,L)=>s+L.base,0):0;
-  const P=Math.max(0,c.pts[X]-Math.min(resv,c.pts[X]*.4));if(!(P>=1))return{};
+  let P=Math.max(0,c.pts[X]-Math.min(resv,c.pts[X]*.4));if(!(P>=1))return{};
+  /* 私下協議換來的地(別國答應不搶)優先出價,而且先留足標價(原本買了保證,自己卻沒有預算標) */const dl=new Set();if(window.CAPT!=='olddeal')for(const d of c.deals||[]){if(d.a===X)dl.add(d.l);if(d.b===X&&d.s!=null)dl.add(d.s)}
   let cand=c.lots.filter(L=>confInRound(L,r)&&c.keep[X]?.[L.id]!==false&&confCan(X,L,c)).map(L=>({L,v:confVal(X,L,c)})).filter(o=>o.v/o.L.base>=(o.L.kind==='land'&&!c.neg?confLandTh(c,X,o.L)/* 領土:扣掉駐軍與抵抗的代價後還划算才標(點數本身不值錢);和談只談邊境一小塊,門檻同其他拍賣品 */:r>=4?.6:.8));
   // 第一輪避開:別國「非常想要」而且點數比我多,我自己又沒那麼想要
   if(r===1)cand=cand.filter(o=>!((c.decl[X]||{})[o.L.id]<2&&c.parts.some(Y=>Y!==X&&(c.decl[Y]||{})[o.L.id]===2&&c.pts[Y]>P)));
   // 集中火力:從最想要的開始挑,預估價格(基本價值 × 競爭)加起來不超過預算為止;點數按估價分給挑中的
-  cand.sort((a,b)=>b.v/b.L.base-a.v/a.L.base);const f=r===1?.9:1,budget=P*f,ex=r>=4?.8:1.15;const pick=[];let cost=0;
+  cand.sort((a,b)=>(dl.has(b.L.id)-dl.has(a.L.id))||b.v/b.L.base-a.v/a.L.base);const f=r===1?.9:1,ex=r>=4?.8:1.15;{const nd=cand.reduce((s,o)=>s+(dl.has(o.L.id)?o.L.base*ex:0),0);if(nd)P=Math.max(P,Math.min(c.pts[X],nd/f))}const budget=P*f;const pick=[];let cost=0;
   for(const o of cand){const e=o.L.base*ex;if(cost+e>budget&&pick.length)continue;pick.push(o);cost+=e}cand=pick;
   const sv=cand.reduce((s,o)=>s+o.v,0);if(!sv)return{};
   const out={};let left=P;const cap=r>=4?3:1.6;
-  for(const o of cand){const min=Math.ceil(o.L.base*CONF_MIN);let b=Math.min(Math.round(budget*o.v/sv),Math.round(o.v*cap),left);if(b<min){if(left>=min)b=min;else continue}out[o.L.id]=b;left-=b}
+  for(const o of cand){const min=Math.ceil(o.L.base*CONF_MIN);let b=Math.min(Math.round(budget*o.v/sv),Math.round(o.v*cap),left);if(dl.has(o.L.id))b=Math.max(b,Math.min(left,Math.round(Math.min(o.L.base*ex,o.v*cap))));if(b<min){if(left>=min)b=min;else continue}out[o.L.id]=b;left-=b}
   return out}
 // 兌現:當場拿到點數,放棄這塊
 function confCash(c,X,L){if(L.resv||!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(c.keep[X]=c.keep[X]||{})[L.id]=false;const g=Math.round(CONF_CASH*L.base*L.hold[X]);c.pts[X]+=g;return g}
@@ -122,15 +123,15 @@ function confDealAns(c,a,b,L,pts,B){if(L.win||!confCan(b,L,c))return `${nm(b)}�
   if(!(pts>0)||pts>c.pts[a])return '點數不夠';const need=Math.ceil(CONF_DEAL[d]*confVal(b,L,c));return pts<need?`${nm(b)}覺得太少(至少要 ${need} 點)`:''}
 function confDealDo(c,a,b,L,pts,B){pts=pts||0;c.pts[a]-=pts;c.pts[b]+=pts;c.ban=c.ban||{};(c.ban[b]=c.ban[b]||{})[L.id]=1;if(B)(c.ban[a]=c.ban[a]||{})[B.id]=1;(c.deals=c.deals||[]).push({a,b,l:L.id,p:pts,s:B?B.id:null,r:c.round+1})}
 // 電腦主動談:對「非常想要」的地,找點數夠多的對手;先試交換,再試補償(補償不超過自己估價的一半)。對玩家的提議放進 c.offers 等玩家決定
-function confDealsAI(c){const me=S.player,human=me&&c.parts.includes(me)&&!N_(me).ai;c.offers=[];
-  for(const a of c.parts){if(human&&a===me)continue;let n=0;
+function confDealsAI(c){const me=S.player,human=me&&c.parts.includes(me)&&!N_(me).ai;c.offers=[];const od=window.CAPT==='olddeal';
+  for(const a of c.parts){if(human&&a===me)continue;let n=0,cm=0/* 已經談好的地要付的標價(基本價值合計)和還沒答覆的補償:都要留著 */;const can=(L,p)=>od?c.pts[a]-p>=Math.ceil(L.base*CONF_MIN):c.pts[a]-p>=cm+L.base;
     for(const L of c.lots){if(n>=2)break;if(L.win||L.kind==='gov'||(c.decl[a]||{})[L.id]!==2||!confCan(a,L,c))continue;const va=confVal(a,L,c);
       for(const b of c.parts){if(n>=2||b===a||!((c.decl[b]||{})[L.id]>0)||!confCan(b,L,c)||c.pts[b]<.5*c.pts[a])continue;const d=c.decl[b][L.id];
-        if(human&&b===me){const p=Math.ceil(CONF_DEAL[d]*L.base);if(p<=.5*va&&c.pts[a]-p>=Math.ceil(L.base*CONF_MIN))c.offers.push({a,l:L.id,p});n++;continue}
+        if(human&&b===me){const p=Math.ceil(CONF_DEAL[d]*L.base);if(p<=.5*va&&can(L,p)){c.offers.push({a,l:L.id,p});cm+=L.base+p}n++;continue}
         const B=c.lots.find(x=>x!==L&&!x.win&&(c.decl[b]||{})[x.id]===2&&confCan(a,x,c)&&(c.decl[a]||{})[x.id]>0&&confVal(a,x,c)<va);
-        if(B&&!confDealAns(c,a,b,L,0,B)){confDealDo(c,a,b,L,0,B);n++;continue}
-        const p=Math.ceil(CONF_DEAL[d]*confVal(b,L,c));if(p>.5*va||c.pts[a]-p<Math.ceil(L.base*CONF_MIN))continue;
-        if(!confDealAns(c,a,b,L,p)){confDealDo(c,a,b,L,p);n++}}}}
+        if(B&&(od||can(L,0))&&!confDealAns(c,a,b,L,0,B)){confDealDo(c,a,b,L,0,B);cm+=L.base;n++;continue}
+        const p=Math.ceil(CONF_DEAL[d]*confVal(b,L,c));if(p>.5*va||!can(L,p))continue;
+        if(!confDealAns(c,a,b,L,p)){confDealDo(c,a,b,L,p);cm+=L.base;n++}}}}
   return c.offers}
 // ---- 開始、進行、結算 ----
 function confStart(t,wars,pot,main){const c=confBuild(t,wars,pot);if(!c){confFallback(t,pot,main);return}confRun(c)}
@@ -241,6 +242,7 @@ function confApplyNeg(c){const L=c.t,g=c.neg;const out=[];S.conf=null;const sw=n
 // 把某國的部隊從歸還的省份撤回本土
 function confEvict(i,by){if(!alive(by))return;for(const u of S.units)if(u.p===i&&u.tag===by&&!u.sea){const d=deployProv(N_(by));if(d>=0){S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=d;(S.at[d]=S.at[d]||[]).push(u);u.path=[];u.att=null}}}
 function confMonthly(){for(let i=0;i<NL;i++){const q=S.prov[i];if(!q.adm||S.day<q.adm.until)continue;const by=q.adm.by;delete q.adm;
+    /* 已經換別國控制(例如被打下來):不再照暫管約定送走 */if(q.c!==by&&window.CAPT!=='oldadm'){if(!alive(q.o))q.o=q.c;continue}
     if(alive(q.o)&&!atWar(q.o,by)){q.c=q.o;confEvict(i,by);
       if(q.o===S.player||by===S.player)log(`${nm(by)}暫管期滿,${pname(i)}歸還${nm(q.o)}。`)}
     else if(!alive(q.o)){q.o=by;q.c=by}}

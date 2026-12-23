@@ -931,7 +931,7 @@ const EVENTS=[
    ask('JAP','進駐北部法屬印度支那','切斷援華的滇越鐵路:要求維琪法國允許日軍進駐北部印度支那?',[['提出要求',()=>ask('VIC','日本的要求','日本要求進駐北部印度支那。維琪法國無力抵抗。',[['接受',()=>{cede(l,'JAP');log('日軍進駐北部法屬印度支那。','big')}],['拒絕',()=>declareWar('JAP','VIC')]],0)],['不要',()=>{}]],0)}},
  {id:'indo2',d:[1941,7,28],cond:()=>alive('JAP')&&alive('VIC'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat<24&&P[i].lat>8)l.push(i);if(!l.length)return;
-   ask('JAP','進駐南部法屬印度支那','取得進攻東南亞的跳板:要求進駐南部印度支那?(美國將實施石油禁運)',[['提出要求',()=>{cede(l,'JAP');S.wt+=5;log('日軍進駐南部法屬印度支那,美國凍結日本資產並實施石油禁運。','big')}],['不要',()=>{}]],0)}},
+   ask('JAP','進駐南部法屬印度支那','取得進攻東南亞的跳板:要求進駐南部印度支那?'+(alive('USA')&&!atWar('USA','JAP')?'(美國將實施石油禁運)':''),[['提出要求',()=>{cede(l,'JAP');S.wt+=5;log('日軍進駐南部法屬印度支那'+(alive('USA')&&!atWar('USA','JAP')?',美國凍結日本資產並實施石油禁運。':'。'),'big')}],['不要',()=>{}]],0)}},
  {id:'pearl',d:[1941,12,7],cond:()=>alive('JAP')&&alive('USA')&&!atWar('JAP','USA')&&!allied('JAP','USA'),run(){
    ask('JAP','偷襲珍珠港','聯合艦隊已就位。要同時偷襲珍珠港並進攻英美荷在東南亞的屬地嗎?',[['發動攻擊',()=>{
      declareWar('JAP','USA');for(const t of['ENG','NET'])if(alive(t)&&!atWar('JAP',t))declareWar('JAP',t);

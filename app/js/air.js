@@ -60,6 +60,7 @@ function airQ(N){return mods(N).air}
 function supAt(tag,z){if(z==null||z<0)return .5;const r=S.zair&&S.zair[z];if(!r)return .5;let own=0,en=0;
   for(const t in r.F){if(allied(tag,t))own+=r.F[t];else if(atWar(tag,t))en+=r.F[t]}
   if(own+en<1)return .5;return (own+1)/(own+en+2)}
+/* 顯示用:無條件捨去。49.6% 不能顯示成 50%(空降門檻 50%、海上補給 65%) */function supPct(tag,z){return Math.floor(supAt(tag,z)*100+1e-6)}
 function supProv(tag,p){return supAt(tag,PAZ[p])}
 // 地面戰鬥的空軍修正:制空權 + 近接支援
 // 國策的空域條件:中美空軍混合團(usMix:空域裡有美國戰鬥機)、馬基 C.202(medAir:地中海與北非空域)
@@ -133,9 +134,13 @@ function paraCheck(u,dest){const N=N_(u.tag);
   const rng=has(N_(u.tag),'para2')?1000:700;if(km(u.p,dest)>rng)return `距離超過 ${rng} 公里,運輸機航程不足。`;
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
   const z=PAZ[dest];const w=N.wing&&N.wing[z];if(!w||w.trp<30)return `目標所在的${AZ[z].name}需要至少 30 架運輸機。`;
-  if(supAt(u.tag,z)<.5)return `${AZ[z].name}的制空權不足 50%。`;
+  if(supAt(u.tag,z)<.5)return `${AZ[z].name}的制空權不足 50%(目前 ${supPct(u.tag,z)}%)。`;
   if(u.org<.7)return '部隊組織度不足。';
   return null}
+// 空降預估(下令前的滑鼠提示與下令後的通知共用;和抵達時的判定同一套算法):派得出幾個師、戰力夠不夠
+function paraPlan(us,r){const tag=us[0].tag,N=N_(tag),w=N.wing&&N.wing[PAZ[r]];let trp=w?w.trp:0,err='';const ok=[];for(const u of us){const e=paraCheck(u,r)||(trp<30?`${AZ[PAZ[r]].name}的運輸機不夠(每師用掉 8 架,剩不到 30 架就不能再派)。`:null);if(e){err=err||e;continue}ok.push(u);trp-=Math.min(trp,8)}
+  const v=ok.length?invPow(tag,ok,r):null;return{ok,err,trp:w?Math.floor(w.trp):0,v,x:v&&v.nD?v.ap/Math.max(1,v.dp*.8):null}}
+function paraTxt(v){const x=v.ap/Math.max(1,v.dp*.8);return `空降戰力 ${Math.round(v.ap)}(空降時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。空降戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。`}
 function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.tag);const w=N.wing[PAZ[dest]];
   const lost=Math.min(w.trp,8);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
   u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');return true}
@@ -152,7 +157,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   // 戰略轟炸目標:工廠數 ÷ (1 + 離我方主要前線的距離/500 公里),超過 1500 公里不炸;優先炸主戰場附近的工業(原本只看工廠數,會挑遠方沒有防空的城市)
   {const FP=[],FA=[];for(let p=0;p<NL;p++)if(friendly(tag,p)&&NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c))){FA.push(p);if((S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea).length>=2)FP.push(p)}if(!FP.length)FP.push(...FA);/* 主要前線:我方至少 2 個師駐在的前線省份(避免殖民地零星前線把遠方目標算成「靠近前線」) */const step=Math.max(1,Math.ceil(FP.length/60));const fps=FP.filter((_,i)=>i%step===0);
     const iz={};for(const[p,z,f]of indP){let d=fps.length?1e9:2000;for(const x of fps){const k=km(p,x);if(k<d)d=k}if(d>1500)continue;/* 離主要前線 1500 公里以上不轟炸,轟炸機改去支援前線 */ind[z]=(ind[z]||0)+f/(1+d/500);const o=iz[z]||(iz[z]={fac:0,km:1e9,tp:-1,tf:0});o.fac+=f;o.km=Math.min(o.km,d);if(f>o.tf){o.tf=f;o.tp=p}}
-    for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:Math.round(supAt(tag,+z)*100),tp:iz[z].tp}}}
+    for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:supPct(tag,+z),tp:iz[z].tp}}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
   for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat)delete front[z]}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
