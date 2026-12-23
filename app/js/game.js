@@ -1049,14 +1049,14 @@ function battles(){S.battles=[];
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
 // 測試版:突圍。被包圍、沒有退路時,若兩格內有己方或盟軍的省份,可以嘗試穿過中間的敵方省份突圍。
 // 中間的敵軍兵力越多(相對於口袋裡的己方兵力)越難;成功時兵力 −50%、組織度歸零,失敗則被殲滅
-function breakout(d){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:不突圍 */const own=(S.at[d.p]||[]).filter(u=>!u.sea&&u.tag===d.tag).reduce((s,u)=>s+u.str,0)||d.str;
+function breakout(d,by){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:不突圍 */const own=(S.at[d.p]||[]).filter(u=>!u.sea&&u.tag===d.tag).reduce((s,u)=>s+u.str,0)||d.str;
   let best=null,bp=0;for(const q of NB[d.p]){if(q>=NL||!atWar(d.tag,S.prov[q].c))continue;
     const r=NB[q].find(x=>x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x));if(r==null)continue;
     const en=(S.at[q]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).reduce((s,u)=>s+u.str,0);const pr=Math.max(0,.8-.25*en/Math.max(.5,own));
     if(pr>bp){bp=pr;best=[q,r]}}
   if(!best||rh('bo',d.id,S.day)>=bp)return false;
   const r=best[1];const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=fortEntr(d.tag,r);d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d,rf0,'突圍');
-  (N_(d.tag).stat.brk=(N_(d.tag).stat.brk||0)+1);if(d.tag===S.player)log(`一個${UT(d).n}從${pname(best[0])}突圍,退到${pname(r)}(兵力折損一半)。`,'warn');return true}
+  (N_(d.tag).stat.brk=(N_(d.tag).stat.brk||0)+1);if(d.tag===S.player||by===S.player){/* 戰報:同一天、同一條路線合併成一則,寫出中間省份有多少部隊攔截 */const X=S.brkQ=S.brkQ||{},k=[rf0,best[0],r,d.tag].join(':');const g=(S.at[best[0]]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).length;const q=X[k]=X[k]||{f:rf0,m:best[0],r,t:d.tag,n:0,g};q.n++}return true}
 function advanceInto(E,us){let cap=false;
   for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */
     S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=fortEntr(u.tag,E);u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
@@ -1083,12 +1083,14 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
     const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=q;(S.at[q]=S.at[q]||[]).push(d);d.path=[];d.att=null;d.entr=fortEntr(d.tag,q);d.org=dm.retreatEase?.25:0;p2Retreated(d,rf0,undefined,by);
     /* 玩家的師團在沒有補給時被擊退:5 天內再被擊退就沒有退路(會被殲滅),先提醒 */if(d.tag===S.player&&!again&&!inSupply(d)){const W=S.rtwQ=S.rtwQ||{};W[q]=(W[q]||0)+1}}
   else if(p2Dunkirk(d)){}
-  else if(S.exp&&breakout(d)){}
+  else if(S.exp&&breakout(d,by)){}
   else if(seaEvac(d)){}
   else{d.dead=true;p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;
     if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};if(by===S.player&&q.cr==null&&typeof p2Credit==='function')q.cr=p2Credit(by,d.p);if(by===S.player&&typeof p2Rec==='function')p2Rec(by,d.p,'k');const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
 // 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
-function flushAnnih(){if(S.sevQ){for(const[p,n]of Object.entries(S.sevQ))logLoss(`${n>1?n+' 個師':'一個師'}在${pname(+p)}被包圍,由艦隊從海上撤回本國(重裝備丟失,兵力剩一半)。`,'warn');S.sevQ=null}if(S.sevE){for(const[k,n]of Object.entries(S.sevE)){const[p,t]=k.split(':');log(`${nm(t)}的${n>1?' '+n+' 個師':'一個師'}在${pname(+p)}被擊退、無路可退,由艦隊從海上撤走(兵力剩一半左右)。`,'','mil')}S.sevE=null}if(S.rtwQ){for(const[p,n]of Object.entries(S.rtwQ))logLoss(`${n>1?n+' 個師':'一個師'}在沒有補給的情況下被擊退到${pname(+p)}。斷補給時再被擊退,只能退到有補給的相鄰省份,沒有就會被殲滅(5 天內第二次被擊退則一律沒有退路):可以趁現在撤往有補給的地方,或打通補給線。`,'warn');S.rtwQ=null}
+function flushAnnih(){if(S.brkQ){for(const q of Object.values(S.brkQ)){const me=q.t===S.player,N=q.n>1?q.n+' 個師':'一個師';
+    log(`${me?'我軍':nm(q.t)}的${/^\d/.test(N)?' ':''}${N}從${pname(q.f)}突圍,穿過${pname(q.m)}退到${pname(q.r)}(兵力折損一半)。${me?'':q.g?`${pname(q.m)}${q.g<=3?'只':''}有 ${q.g} 個師,沒能攔住。`:`${pname(q.m)}沒有部隊攔截。`}`,me?'warn':'','mil')}S.brkQ=null}
+  if(S.sevQ){for(const[p,n]of Object.entries(S.sevQ))logLoss(`${n>1?n+' 個師':'一個師'}在${pname(+p)}被包圍,由艦隊從海上撤回本國(重裝備丟失,兵力剩一半)。`,'warn');S.sevQ=null}if(S.sevE){for(const[k,n]of Object.entries(S.sevE)){const[p,t]=k.split(':');log(`${nm(t)}的${n>1?' '+n+' 個師':'一個師'}在${pname(+p)}被擊退、無路可退,由艦隊從海上撤走(兵力剩一半左右)。`,'','mil')}S.sevE=null}if(S.rtwQ){for(const[p,n]of Object.entries(S.rtwQ))logLoss(`${n>1?n+' 個師':'一個師'}在沒有補給的情況下被擊退到${pname(+p)}。斷補給時再被擊退,只能退到有補給的相鄰省份,沒有就會被殲滅(5 天內第二次被擊退則一律沒有退路):可以趁現在撤往有補給的地方,或打通補給線。`,'warn');S.rtwQ=null}
   if(!S.annQ)return;for(const q of Object.values(S.annQ)){const tot=Object.values(q.n).reduce((a,b)=>a+b,0);const det=Object.entries(q.n).map(([k,v])=>v>1?`${k} ×${v}`:k).join('、');
     if(q.mine)logLoss(tot===1?`一個${det}在${pname(q.p)}被包圍殲滅!`:`${tot} 個師在${pname(q.p)}被包圍殲滅!(${det})`,'bad');
     else log(tot===1?`${q.cr||'我軍'}在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`${q.cr||'我軍'}在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
