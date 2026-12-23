@@ -1339,11 +1339,20 @@ function makePeace(a,b,neg){if(neg&&typeof confNegStart==='function'&&confNegSta
 function warScore(t,other){// 正值代表 t 佔優
   const T=N_(t),O=N_(other);let tl=0,ol=0;S.prov.forEach((q,i)=>{if(q.o===t&&q.c===other)tl+=PV[i];if(q.o===other&&q.c===t)ol+=PV[i]});
   return ol/Math.max(1,O.vpOwn)-tl/Math.max(1,T.vpOwn)}
-function aiAcceptPeace(ai,other){const s=warScore(ai,other);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
+/* 互相打不到的戰爭(0.44,所有國家相同):只能經過雙方自己的土地,以及正在和其中一方交戰的國家的土地;中間隔著沒參戰的國家,而且至少一方走不到海邊,就算打不到。
+   交戰滿一年還打不到,電腦願意停戰(兩個電腦國家每週檢查、自動停戰)。例如日中停戰後,日本和內陸的雲南。CAPT=oldfar 關閉 */
+const FAR_DAYS=365;
+function warReach(a,b){const ok=c=>c===a||c===b||!!N_(c)&&(atWar(c,a)||atWar(c,b));
+  const walk=t=>{const seen=new Set(),fr=[];let sea=false;for(let i=0;i<NL;i++)if(S.prov[i].c===t){seen.add(i);fr.push(i)}
+    while(fr.length){const x=fr.pop();if(P[x].s.length)sea=true;for(const y of NB[x])if(y<NL&&!seen.has(y)&&ok(S.prov[y].c)){if(S.prov[y].c===(t===a?b:a))return{hit:true};seen.add(y);fr.push(y)}}return{sea}};
+  const A=walk(a);if(A.hit)return true;return!!A.sea&&!!walk(b).sea}
+function farPeace(a,b){if(!S.exp||typeof window!=='undefined'&&window.CAPT==='oldfar')return false;const st=S.warStart[[a,b].sort().join('-')];return st!=null&&S.day-st>=FAR_DAYS&&!warReach(a,b)}
+function farPeaceWeekly(){for(const N of Object.values(S.nations)){if(!N.alive||!N.ai||N.over)continue;for(const e of N.war.slice()){const X=N_(e);if(!(e>N.tag)||!X||!X.alive||!X.ai||X.over||!atWar(N.tag,e)||!farPeace(N.tag,e))continue;log(`${nm(N.tag)}和${nm(e)}中間隔著沒有參戰的國家,互相打不到,雙方停戰。`);S.farN=(S.farN||0)+1;makePeace(N.tag,e,true)}}}
+function aiAcceptPeace(ai,other){if(farPeace(ai,other))return true;const s=warScore(ai,other);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
   if(S.prov[N_(ai).capital].c!==ai)return true;return s<-.3||(len>365&&s<-.1)}
 // 電腦拒絕和談時告訴玩家卡在哪個條件(條件和 aiAcceptPeace 相同)
 function peaceWhy(ai,other){const s=Math.round(warScore(ai,other)*100);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);
-  return `${nm(ai)}拒絕和談:他們認為自己還能打下去。從${nm(ai)}的角度看,戰況是 ${s>0?'+':''}${s}(外交頁顯示的是你這一方的角度,也就是 ${-s>0?'+':''}${-s});要 −30 以下,或交戰滿 365 天後 −10 以下才會接受(目前交戰 ${len} 天);首都被佔領時也會接受。歷史事件提出的和約是另一套條件,不受這裡影響。`}
+  return `${nm(ai)}拒絕和談:他們認為自己還能打下去。從${nm(ai)}的角度看,戰況是 ${s>0?'+':''}${s}(外交頁顯示的是你這一方的角度,也就是 ${-s>0?'+':''}${-s});要 −30 以下,或交戰滿 365 天後 −10 以下才會接受(目前交戰 ${len} 天);首都被佔領時,或交戰滿一年而雙方互相打不到(中間隔著沒有參戰的國家,也不能走海路)時,也會接受。歷史事件提出的和約是另一套條件,不受這裡影響。`}
 // 附屬國(N.over,開局取自 OVERLORD)只能加入宗主國所在的陣營;宗主國換陣營時,附屬國一起跟著換
 // 自動暫停「外交與世界大事」:別國的宣戰(牽涉大國)、加入陣營、投降、大國換領導人;和我國直接有關的已經由「開戰」等類別處理
 // 盟友投降或退出陣營:另成一類自動暫停(預設開啟、用視窗顯示),只列實際受影響的集團軍與部隊
@@ -1421,7 +1430,7 @@ function surrenderInfo(N){const vpA=N.vpLost/Math.max(1,N.vpOwn);/* 全國比例
   const will=mods(N).will||0;const total=parts.vp+parts.cap+parts.army+parts.pol;
   return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost,st}}
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
-function surrenderWeekly(){for(const N of Object.values(S.nations))if(N.alive)capLoseTick(N);let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
+function surrenderWeekly(){for(const N of Object.values(S.nations))if(N.alive)capLoseTick(N);let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();farPeaceWeekly();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length||subjBound(N))continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
 function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大利投降 = 「衣索比亞戰爭結束」事件(整個併入義屬東非);原本會走和平會議,留下一個還有軍隊的殘國 */if(S.exp&&t==='ETH'&&alive('ITA')&&atWar('ITA','ETH')&&!S.fired.eth&&typeof EVX!=='undefined'&&EVX.eth){S.fired.eth=true;S.firedD.eth=S.day;EVX.eth.run();return}const wars0=N.war.slice();/* 結算用:投降當下的盟友與敵國(投降後陣營會改變) */if(t===S.player)S.capAl={d:S.day,al:Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&X.major&&allied(t,X.tag)).map(X=>X.tag),en:wars0.slice()};const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
