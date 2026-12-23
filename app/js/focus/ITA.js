@@ -155,10 +155,10 @@ if(EVX.axis){EVX.axis.run=function(){const I=N_('ITA');if(I&&I.itaAxis&&S.fac.AX
 EXP_EVENTS.push(
   {id:'ita_ethres',cond:()=>alive('ITA')&&itaEastAfrica(N_('ITA')).length>0,run(){const I=N_('ITA');addSpirit(I,'ita_guerrilla',0,I.itaGov?.5:1);
     if(I.tag===S.player)notifyT('ITA','東非的抵抗','衣索比亞的抵抗運動在山區持續游擊,牽制了大量部隊。')}},
-  /* 玩家:停戰走中後期國策「大議會表決」的同一套流程(停戰 → 中立或加入同盟國),遊戲繼續。電腦的義大利暫時照舊直接投降,0.44 一起測 */
+  /* 玩家:停戰走中後期國策「大議會表決」的同一套流程(停戰 → 中立或加入同盟國),遊戲繼續。電腦的義大利走同一套:停戰後加入同盟國(史實:1943/9 停戰,10 月對德宣戰);CAPT=olditav 恢復直接投降。斯特雷沙路線的電腦照舊直接投降 */
   {id:'ita_council',cond:()=>alive('ITA'),run(){const I=N_('ITA');const si=surrenderInfo(I);const me=I.tag===S.player,foes=I.war.filter(alive).sort((a,b)=>(N_(b).major?1:0)-(N_(a).major?1:0)),big=foes.filter(t=>N_(t).major);
     ask('ITA','大議會表決',`敵軍已經登陸義大利本土(投降進度 ${Math.round(si.total)} / ${Math.round(si.thr)})。法西斯大議會要求墨索里尼交出軍隊指揮權。要怎麼做?${me?`\n\n・停戰:墨索里尼下台,和${big.map(nm).join('、')}等所有交戰國停戰。義軍撤出佔領的外國領土;對方歸還佔領的義大利本土,已經佔領的殖民地則歸對方。之後由你選擇中立或加入同盟國,遊戲繼續。\n・繼續作戰:穩定度 −10%,戰爭支持 +10%。這個表決不會再出現。`:''}`,[
-      ['罷黜墨索里尼,請求停戰',()=>{if(me){S.fired.itaDepose=true;I._ilAsk=0;ilCouncil(I,foes);return}S.fired.itaDepose=true;log('義大利國王罷黜墨索里尼,新政府請求停戰。','big');capitulate('ITA')}],
+      ['罷黜墨索里尼,請求停戰',()=>{if(me||!I.altStresa&&!(typeof window!=='undefined'&&window.CAPT==='olditav')){S.fired.itaDepose=true;I._ilAsk=0;ilCouncil(I,foes);return}S.fired.itaDepose=true;log('義大利國王罷黜墨索里尼,新政府請求停戰。','big');capitulate('ITA')}],
       ['繼續作戰',()=>{FX.stab(I,-.1);FX.ws(I,.1);log('墨索里尼壓下大議會的反對,義大利繼續作戰。','big')}]],0)}},
 );
 
@@ -196,7 +196,7 @@ function ilAfter(N){if(N._ilAsk)return;N._ilAsk=1;
     ['中立',()=>{if(N.fac)leaveFaction(N.tag);log('義大利退出軸心,宣布中立。','big')}],
     ['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag);FX.joinAllies(N);FX.joinWars(N);log('義大利加入同盟國,對德國宣戰。','big')}]],1)}
 function ilCouncil(N,to){const me=N.tag===S.player;FX.lead(N,'巴多格里奧',null);log(`大議會表決:墨索里尼被罷黜,巴多格里奧政府向${to?to.filter(t=>N_(t).major).map(nm).join('、')+'等交戰國':'英國、美國'}提出停戰。`,'big');
-  lateArmistice(N,{restore:me?itaHome:null,to:to||['ENG','USA'],title:'義大利的停戰提議',why:'義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),雙方停止作戰。之後義大利自己選擇中立或加入同盟國。',inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
+  lateArmistice(N,{restore:me||to?itaHome:null,to:to||['ENG','USA'],title:'義大利的停戰提議',why:`義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),${to?'對方歸還佔領的義大利本土、已經佔領的殖民地歸對方,':''}雙方停止作戰。之後義大利自己選擇中立或加入同盟國。`,inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 // 斯特雷沙路線(和英法站在一起對抗德國)的中後期:入口、三條路線的條件照舊,只把只適合軸心路線的國策換成斯特雷沙版(同一個位置)
 const IS_ON=()=>window.CAPT!=='oldstr'&&!!(N_('ITA')&&N_('ITA').altStresa);
 const SV=(a,b)=>IS_ON()?{...a,...b}:a;
