@@ -67,11 +67,11 @@ const PRE_PV=5;function portThreat(N){if(!S.exp||typeof window!=='undefined'&&wi
   return[...R].filter(h=>{const X=N_(h);return h!==tag&&N.over!==h&&X&&X.alive&&X.major&&X.ideo!==N.ideo&&!atWar(tag,h)&&!allied(tag,h)&&!hasNap(tag,h)&&S.fleets.some(f=>f.tag===h&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0)})}
 /* 守大港(0.45,所有國家相同,島國也適用):和有海軍的國家交戰時,勝利點 10 以上的港口 4 師、5~9 的 2 師、3~4 的 1 師,總數最多全軍 10%(原本 2/1/1、5%,而且排進縱深守備名單的港口只剩 1 師,漢堡就是這樣)。
    已經有守軍的港口變成前線後,守軍留下。開戰前先守的港口(portThreat)不變。島國的港口守軍算進本土守備(homeGarrison),不重複保留。CAPT=oldpg 恢復 */
-const PG_N=[4,2,1],PG_MAX=.1,PG_RAMP=60;function pgOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpg')}
+const PG_N=[4,2,1],PG_MAX=.1,PG_RAMP=60,PG_WT=50;function pgOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpg')}
 function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};let pg=pgOn();let budget=Math.round(nU*(pg?PG_MAX:.05));if(budget<=0)return l;let w0=1e9;/* 最早和有海軍的敵國開戰的日子 */
   const th=[];for(const t of N.war){const T=N_(t);if(!T||!T.alive||!S.fleets.some(f=>f.tag===t&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0))continue;
-    {const d=(S.warStart||{})[[tag,t].sort().join('-')];w0=Math.min(w0,d==null?-1e9:d)}for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
-  /* 布防要時間:開戰頭 PG_RAMP 天照原本的數量(史實:1937 年 7 月上海只有保安隊)。CAPT=noramp 關閉 */if(pg&&window.CAPT!=='noramp'&&S.day-w0<PG_RAMP){pg=false;budget=Math.round(nU*.05)}N._cst.full=pg;
+    {const d=(S.warStart||{})[[tag,t].sort().join('-')];if(d!=null)w0=Math.min(w0,d)/* 跟著宗主國參戰的國家沒有開戰日,不算 */}for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
+  /* 布防要時間:世界緊張度不到 PG_WT 時,開戰頭 PG_RAMP 天照原本的數量(史實:1937 年 7 月上海只有保安隊);緊張度夠高時各國早已動員(1939 年),直接照新數量。CAPT=noramp 關閉 */if(pg&&window.CAPT!=='noramp'&&S.wt<PG_WT&&w0<1e9&&S.day-w0<PG_RAMP){pg=false;budget=Math.round(nU*.05)}N._cst.full=pg;
   /* 佔領來的內陸大城市(勝利點 10 以上、和平併吞的不算):交戰國在 3000 公里內有省份時留 2 個師,和沿海城市共用全軍 5% 的上限。例如巴黎、華沙、基輔、南京。CAPT=oldocity 關閉 */
   const ic=[];if(!(typeof window!=='undefined'&&window.CAPT==='oldocity')){const en=[];for(let i=0;i<NL;i++)if(N.war.includes(S.prov[i].c))en.push(i);for(let i=0;i<NL;i++)if(PV[i]>=10&&bigOcc(tag,i)&&!hostileAdj(tag,i)&&en.some(q=>km(q,i)<3000))ic.push(i)}
   let pre=false;if(!th.length){if(pg)budget=Math.round(nU*.05);const pt=portThreat(N);if(pt.length){pre=true;for(let i=0;i<NL;i++)if(P[i].s.length&&pt.some(h=>S.prov[i].c===h||N_(S.prov[i].c)&&N_(S.prov[i].c).over===h))th.push(i)}}
