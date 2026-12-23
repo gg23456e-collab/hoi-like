@@ -87,10 +87,13 @@ const SP_CD=90,SP_CD_KM=250;function spCool(N,e){const C=N._spCD;if(!C)return fa
 function spSee(c){return!!S.player&&(c===S.player||allied(S.player,c))}
 function spTrack(N){const tag=N.tag;if(!N._spR||!N._spR.length)return;N._spR=N._spR.filter(R=>{if(friendly(tag,R.e)){if(spSee(R.c0))log(`${nm(tag)}的集中攻勢打下了${pname(R.e)}(發動後 ${S.day-R.d} 天,投入 ${R.n} 師)。`,'bad','mil');return false}
   if(S.day-R.d>20){if(spSee(R.c0))log(`${nm(tag)}對${pname(R.e)}的集中攻勢沒有成功(發動後 20 天仍未攻下,投入 ${R.n} 師)。`,'good','mil');return false}return true})}/* 反擊機會(只是訊息):集中攻勢發動時,偵察報告提過的抽調地段如果守軍明顯變少(少 25% 以上、至少 2 師),而且和玩家控制的省份相鄰,通知玩家 */
+/* 反擊機會的簡單評估:要塞等級,以及旁邊的我軍現在進攻的預估戰力比 */
+function spOppTxt(q){const f=S.prov[q].fort||0,us=[];for(const x of NB[q])if(x<NL)for(const u of S.at[x]||[])if(u.tag===S.player&&!u.sea&&canStrike(u.tag,u.p,q))us.push(u);const v=us.length&&typeof attackPreview==='function'?attackPreview(S.player,us,q):null;
+  const t=f?`那裡有 ${f} 級要塞。`:'';if(!v)return t;const r=v.r2!=null?Math.min(v.r,v.r2):v.r;return `${t}旁邊的我軍(${us.length} 師)全部進攻,預估戰力比約 ${r.toFixed(2)}${r<.6?',目前很難攻下,可以先當情報、集結更多兵力再打':r<1?',勝算偏低':',有機會攻下'}。`}
 function spOpp(N){const sp=N._sp;if(!sp||!sp.src||!S.player||!spSee(sp.c0))return;const tag=N.tag;
   for(const[q,n0]of sp.src){if(S.prov[q].c!==tag&&!(N_(S.prov[q].c)&&N_(S.prov[q].c).over===tag))continue;const n1=(S.at[q]||[]).filter(u=>!u.sea&&atWar(S.player,u.tag)).length;
     if(!(n0-n1>=2&&n1<=n0*.75))continue;if(!NB[q].some(x=>x<NL&&S.prov[x].c===S.player))continue;
-    const m=`反擊機會:${nm(tag)}軍把兵力集中到${pname(sp.e)}去了,${pname(q)}的守軍從約 ${n0} 師減到約 ${n1} 師,是集結以來最薄的時候。可以到陸軍頁把集團軍的進攻目標設成${pname(q)},或選取師團直接下令。`;
+    const m=`反擊機會:${nm(tag)}軍把兵力集中到${pname(sp.e)}去了,${pname(q)}的守軍從約 ${n0} 師減到約 ${n1} 師,是集結以來最薄的時候。${spOppTxt(q)}可以到陸軍頁把集團軍的進攻目標設成${pname(q)},或選取師團直接下令。`;
     log(m,'good','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('opp',m,false,q)}}
 function spOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsp')}
 function bwOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbw')}
