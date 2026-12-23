@@ -1304,7 +1304,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
   const t=UI.dipSel&&alive(UI.dipSel)&&UI.dipSel!==S.player?UI.dipSel:null;
   if(t){const T=N_(t);const f=T.fac?S.fac[T.fac]:null;
     h+=`<div class="row" style="border:0;gap:10px">${flagHTML(t,'big')}<div class="grow"><b style="font:900 20px 'Noto Serif TC',serif">${esc(nm(t))}</b> <button class="sm ghost" data-act="dippin" data-k="${t}" title="${(N.pins||[]).includes(t)?'取消釘選':'釘選:放在外交頁最上面,隨時查看'}">${(N.pins||[]).includes(t)?'★ 已釘選':'☆ 釘選'}</button><div class="small mut">${esc(T.leader)} · ${IDEO[T.ideo]} · ${f?esc(f.n):'無陣營'} · 軍工 ${T.cMil} · 師團 ${S.units.filter(u=>u.tag===t).length}</div>${subjSumHTML(t)}</div></div><div class="btns">`;
-    if(atWar(S.player,t)){const ws=warScore(S.player,t);h+=`<span class="small" title="我方角度:正數表示我方佔優。對方的角度正負號相反,對方要在它的角度是 −30 以下(交戰滿一年後 −10 以下)才會接受和談;首都被佔領,或交戰滿一年而雙方互相打不到時也會接受">戰況(我方角度)${ws>=0?'+':''}${Math.round(ws*100)}</span><button data-act="peace">提議和談</button>`}
+    if(atWar(S.player,t)){const ws=warScore(S.player,t);h+=`<span class="small" title="我方角度:正數表示我方佔優。對方的角度正負號相反,對方要在它的角度是 −${30+Math.round(peaceWill(t)*100)} 以下(交戰滿一年後 −${10+Math.round(peaceWill(t)*100)} 以下)才會接受和談${peaceWill(t)>0?'(已加上它的抗戰意志)':''};首都被佔領,或交戰滿一年而雙方互相打不到時也會接受">戰況(我方角度)${ws>=0?'+':''}${Math.round(ws*100)}</span><button data-act="peace">提議和談</button>`}
     else if(!allied(S.player,t)){
       if(N.just&&N.just.tgt===t)h+=`<span class="small mut">正在製造戰爭藉口,剩 ${N.just.days} 天</span>`;
       else if(N.justDone&&N.justDone.tgt===t&&S.day<N.justDone.until)h+=`<button class="pri" data-act="war">宣戰</button>`;
