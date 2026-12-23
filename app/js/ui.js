@@ -185,14 +185,15 @@ function ucat(u){const s=UT(u);return s.af>=.4?'裝':s.spd>=30?'摩':'步'}
 // 縮放倍率低於這個值時隱藏部隊標記
 const UNIT_HIDE_K=.6;
 /* 地圖縮小時簡化牌子(只改畫面):同一省的盟友合併成一塊、敵方合併成一塊、中立國照陣營合併;離前線遠、不到 3 個師的別國部隊縮成小圓點;自己在後方駐守的師縮成「駐」字。
-   放大到 SPLIT_K 以上、或選取中的部隊,一律完整顯示。艦隊同樣合併 */
-const SPLIT_K=2;
+   合併的牌子下面有顏色條:照各國師數分長短。放大到 SPLIT_K2 以上才一國一塊;選取中的部隊一律完整顯示。艦隊同樣合併 */
+/* SPLIT_K~SPLIT_K2:盟友仍合併成一塊,但不縮成圓點;再放大才一國一塊 */const SPLIT_K=2,SPLIT_K2=4,STRIP_N=2;/* STRIP_N 以上牌子變大,顏色條寫出各國師數;以下只有細顏色條 */
+const stripMin=n=>String(n).length*5+4;
 /* 縮到看得見大半個歐洲時,自己在後方、不到 3 個師的省份也縮成小圓點 */const OWN_DOT_K=1;
 function sideKey(t){const me=S.player;return t===me?'0':allied(me,t)?'1':atWar(me,t)?'2':'3'+((N_(t)||{}).fac||t)}
 /* 前線省份:旁邊有和控制國交戰的國家、省內有敵對雙方,或和玩家的領土相鄰(邊境對面有多少部隊要看得到) */
 function nearFront(p,tags){const c=S.prov[p].c;if(tags.some(t=>atWar(c,t)))return true;for(const q of NB[p])if(q<NL){const d=S.prov[q].c;if(atWar(c,d)||c!==S.player&&d===S.player)return true}return false}
 function simplify(m,p){const G=new Map();for(const[t,us]of m){const k=sideKey(t);if(!G.has(k))G.set(k,[]);G.get(k).push([t,us])}const near=nearFront(p,[...m.keys()]);m.clear();
-  for(const k of[...G.keys()].sort()){const L=G.get(k).sort((a,b)=>b[1].length-a[1].length),us=L.length>1?L.flatMap(x=>x[1]):L[0][1];us._by=L.length>1?L.map(x=>[x[0],x[1].length]):null;us._sm=near?'':k==='0'&&us.every(u=>u.gar)?'gar':us.length<3&&(k!=='0'||UI.k<OWN_DOT_K)?'dot':'';m.set(L[0][0],us)}}
+  for(const k of[...G.keys()].sort()){const L=G.get(k).sort((a,b)=>b[1].length-a[1].length),us=L.length>1?L.flatMap(x=>x[1]):L[0][1];us._by=L.length>1?L.map(x=>[x[0],x[1].length]):null;us._sm=near||UI.k>=SPLIT_K?'':k==='0'&&us.every(u=>u.gar)?'gar':us.length<3&&(k!=='0'||UI.k<OWN_DOT_K)?'dot':'';m.set(L[0][0],us)}}
 /* 空城提示:和我方或參戰盟友的控制區相鄰的敵國城市(勝利點 3 以上),守軍只有 0~1 個師。敵軍師數地圖上本來就看得到,這裡只是標出來 */
 const EMPTY_VP=3;
 function emptyCities(){const me=S.player,o=[];if(!me||!S.at||!N_(me)||!N_(me).war.length)return o;
@@ -200,16 +201,17 @@ function emptyCities(){const me=S.player,o=[];if(!me||!S.at||!N_(me)||!N_(me).wa
     if(NB[i].some(q=>{if(q>=NL)return false;const d=S.prov[q].c;return d===me||allied(me,d)&&atWar(d,c)}))o.push([i,n])}return o}
 function drawEmpty(){UI.emp=null;if(UI.k<UNIT_HIDE_K)return;const L=emptyCities();UI.emp=new Map(L);if(!L.length)return;ctx.save();
   for(const[p]of L){const[x,y]=toS(P[p].x,P[p].y);if(x<-20||y<-20||x>cv.width/dpr+20||y>cv.height/dpr+20)continue;const R0=UI.k<1?10:14;ctx.fillStyle='rgba(150,235,150,.2)';ctx.beginPath();ctx.arc(x,y,R0,0,7);ctx.fill();ctx.setLineDash([]);ctx.lineWidth=4;ctx.strokeStyle='rgba(12,30,12,.75)';ctx.stroke();ctx.setLineDash([5,3]);ctx.lineWidth=2.4;ctx.strokeStyle='#b4ff9a';ctx.stroke()}ctx.restore()}
-function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:17,CW=k<.7?10:12;
+function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,CW=k<.7?10:12;
   const byP=new Map();for(const u of S.units){if(u.sea)continue;let m=byP.get(u.p);if(!m){m=new Map();byP.set(u.p,m)}if(!m.has(u.tag))m.set(u.tag,[]);m.get(u.tag).push(u)}
-  const selSet=new Set(UI.units);const simp=k<SPLIT_K&&!!S.player;
-  for(const[p,m]of byP){if(simp)simplify(m,p);let sx=0;const[x0,y0]=toS(P[p].x,P[p].y);let off=0;
-    for(const[t,us]of m){const cats=[...new Set(us.map(ucat))].sort((a,b)=>CAT_ORD.indexOf(a)-CAT_ORD.indexOf(b));const W_=W0+(cats.length-1)*CW;const x=x0-W_/2,y=y0+6+off*(H_+3);off++;
+  const selSet=new Set(UI.units);const simp=k<SPLIT_K2&&!!S.player;
+  /* 有自己部隊的省份最後畫,不會被別省的牌子蓋住 */const order=[...byP].sort((a,b)=>(a[1].has(S.player)?1:0)-(b[1].has(S.player)?1:0));
+  for(const[p,m]of order){if(simp)simplify(m,p);let sx=0;const[x0,y0]=toS(P[p].x,P[p].y);let off=0;
+    for(const[t,us]of m){const cats=[...new Set(us.map(ucat))].sort((a,b)=>CAT_ORD.indexOf(a)-CAT_ORD.indexOf(b));const by=us._by,big=by&&k>=STRIP_N,nb=by&&k>=STRIP_N,sh=by?nb?12:4:0;const H_=(k<.7?14:17)+(big?3:0);const W_=Math.max(W0+(cats.length-1)*CW+(big?12:0),nb?by.reduce((a,q)=>a+stripMin(q[1]),0):0);const x=x0-W_/2,y=y0+6+off,dy=H_+3+(by?sh+2:0);off+=dy;
       if(x<-40||y<-30||x>cv.width/dpr+40||y>cv.height/dpr+30)continue;
       const sel=us.some(u=>selSet.has(u));const mine=t===S.player;
-      if(k<UNIT_HIDE_K&&!sel){off--;continue}/* 縮得很小時不畫部隊(太擠又拖慢畫面),只保留選取中的 */
+      if(k<UNIT_HIDE_K&&!sel){off-=dy;continue}/* 縮得很小時不畫部隊(太擠又拖慢畫面),只保留選取中的 */
       if(sel)us._sm='';
-      if(us._sm&&!sel){off--;const g=us._sm==='gar',w=g?12:8,cx=x0+sx,cy=y+6;sx+=w+2;
+      if(us._sm&&!sel){off-=dy;const g=us._sm==='gar',w=g?12:8,cx=x0+sx,cy=y+6;sx+=w+2;
         if(g){ctx.fillStyle='#3a5a8a';ctx.fillRect(cx-6,cy-6,12,12);ctx.strokeStyle='#e8e0c8';ctx.lineWidth=1;ctx.strokeRect(cx-5.5,cy-5.5,11,11);txt('駐',cx,cy+.5,'700 9px "Noto Sans TC",sans-serif','#fff',null)}
         else{ctx.fillStyle=UI.mode==='rel'?REL[relOf(t)][0]:NCOL(t);ctx.strokeStyle='#f0e6c8';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(cx,cy,3.6,0,7);ctx.fill();ctx.stroke()}
         UI.counters.push({x:cx-7,y:cy-7,w:14,h:14,p,t,us});continue}
@@ -219,12 +221,13 @@ function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,H_=k<.7?14:
       // 兵種文字
       ctx.fillStyle='rgba(12,10,8,.78)';ctx.fillRect(x+2,y+2,cats.length*CW+2,H_-4);
       txt(cats.join(''),x+3+cats.length*CW/2,y+H_/2,`700 ${k<.7?9:11}px "Noto Sans TC",sans-serif`,'#f3ead2',null);
-      txt(String(us.length),x+W_-8,y+H_/2-.5,`700 ${k<.7?10:12}px "Noto Sans TC",sans-serif`,'#0f0d0a',null);
+      txt(String(us.length),x+W_-(big?14:8),y+H_/2-.5,`700 ${k<.7?10:big?15:12}px "Noto Sans TC",sans-serif`,'#0f0d0a',null);
       const str=us.reduce((a,u)=>a+u.str,0)/us.length,org=us.reduce((a,u)=>a+u.org,0)/us.length;
       ctx.fillStyle='#111';ctx.fillRect(x,y+H_,W_,4);ctx.fillStyle='#8dbb72';ctx.fillRect(x,y+H_,W_*str,2);ctx.fillStyle='#d9a441';ctx.fillRect(x,y+H_+2,W_*org,2);
       if(mine&&us.some(u=>u.gar)){const g=us.every(u=>u.gar);ctx.fillStyle=g?'#3a5a8a':'#5a6a80';ctx.fillRect(x-8,y-5,11,11);ctx.strokeStyle='#e8e0c8';ctx.lineWidth=1;ctx.strokeRect(x-7.5,y-4.5,10,10);txt('駐',x-2.5,y+.5,'700 8px "Noto Sans TC",sans-serif','#fff',null)}/* 駐守標示:全部駐守深藍,部分駐守灰藍 */
-      if(us._by){ctx.fillStyle='#f3ead2';ctx.fillRect(x+W_-4,y-5,10,10);ctx.strokeStyle='#151210';ctx.lineWidth=1;ctx.strokeRect(x+W_-3.5,y-4.5,9,9);txt(String(us._by.length),x+W_+1,y+.5,'700 8px "Noto Sans TC",sans-serif','#151210',null)}/* 角落數字:合併了幾國 */
-      UI.counters.push({x,y,w:W_,h:H_+4,p,t,us})}}
+      if(by){/* 顏色條:各國師數,照比例分長短 */const yy=y+H_+4,tot=us.length;let xx=x;ctx.fillStyle='#151210';ctx.fillRect(x-1,yy-.5,W_+2,sh+1.5);const mn=n=>nb?stripMin(n):Math.min(4,W_/by.length),ex=W_-by.reduce((a,q)=>a+mn(q[1]),0);
+        by.forEach(([c,n],q)=>{const w=q===by.length-1?x+W_-xx:mn(n)+ex*n/tot;ctx.fillStyle=NCOL(c);ctx.fillRect(xx+.5,yy+.5,w-1,sh-.5);if(nb)txt(String(n),xx+w/2,yy+sh/2+.5,'700 10px "Noto Sans TC",sans-serif','#0f0d0a',null);xx+=w})}
+      UI.counters.push({x,y,w:W_,h:H_+4+(by?sh+1:0),p,t,us})}}
   // 海運中的部隊
   for(const u of S.units){if(!u.sea)continue;const a=P[u.sea.from],b=P[u.sea.dst];const f=1-u.sea.days/Math.max(1,(u.sea.tot||(u.sea.tot=u.sea.days)));
     // 沿著航線(經過的海域中心)畫,不再直線穿過陸地
