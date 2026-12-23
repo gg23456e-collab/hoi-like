@@ -7,7 +7,7 @@ function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(S.e
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
   aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
-  aiHomeGuard(N);cityGuard(N);aiArmor(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);expForce(N);aiInvade(N);aiDiplo(N);
+  aiHomeGuard(N);cityGuard(N);beachHead(N);aiArmor(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);expForce(N);aiInvade(N);aiDiplo(N);
 }
 // 本土守備:交戰中的電腦國家保留守軍(守軍不參與前線分配)。首都一定至少留 1 個師(即使首都已是前線);只剩 3 省以下的國家每省至少 1 個師
 // 島國(日本、英國等)的大國:照舊在首都與前 3 大沿海城市留守軍(本土另有依海軍強弱的守備)
@@ -327,6 +327,20 @@ function cityGuard(N){const tag=N.tag;N._cgN=null;for(const u of S.units)if(u.ta
     let sh=c.n-(by[c.p]||[]).length;if(sh>0&&!(typeof window!=='undefined'&&window.CAPT==='oldstay')){
       const lv=(S.at[c.p]||[]).filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.att==null&&u.evD==null&&!(u._stg>S.day)&&!cgKeepGo(u)).sort((x,y)=>(x.hg!=null)-(y.hg!=null)||(x.type==='arm')-(y.type==='arm')||y.org*y.str-x.org*x.str);
       for(const u of lv){if(sh--<=0)break;u.path=[];u.prog=0;u._cg=S.day+4;if(typeof window!=='undefined'&&window.STAYLOG)STAYLOG(tag,c.p,u)}}}}
+// 登陸後先站穩港口(0.44,電腦,所有國家相同)。CAPT=oldbh 關閉
+// 登陸佔領港口後 BH_DAYS 天內:港口留 BH_KEEP 個師;其他師先打隔壁有港口的敵方省份,勝算不夠就在港口等,打下來或期滿才往內陸走。
+// 原本登陸部隊三天內就全部往內陸走,隔壁的上海沒人打,港口也只剩 0~2 個師,被奪回後整批斷補給。史實:日軍 1937 年先打三個月上海才往南京
+const BH_DAYS=30,BH_KEEP=3;
+const bhOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbh');
+function bhMark(tag,p){const N=N_(tag);if(!N||!bhOn()||!P[p].s.length||!friendly(tag,p))return;(N._bh=N._bh||{})[p]=S.day}
+function beachHead(N){if(!N._bh)return;const tag=N.tag;for(const k in N._bh){const p=+k;if(!bhOn()||!N.war.length||S.day-N._bh[k]>BH_DAYS||!friendly(tag,p)){delete N._bh[k];continue}
+    const here=S.units.filter(u=>u.tag===tag&&u.p===p&&!u.sea&&!u.path.length&&u.att==null&&!u.man);if(!here.length)continue;
+    here.sort((a,b)=>(a.type==='arm')-(b.type==='arm')||unitPow(b,p,false)-unitPow(a,p,false));const lock=u=>{u._cg=S.day+4;u._cga=S.day+4};here.slice(0,BH_KEEP).forEach(lock);const rest=here.slice(BH_KEEP);
+    const T=NB[p].filter(e=>e<NL&&P[e].s.length&&atWar(tag,S.prov[e].c)&&canStrike(tag,p,e)).sort((a,b)=>PV[b]-PV[a]);if(!T.length)continue;
+    /* 已經在打隔壁港口的師也算進寬度與兵力 */for(const e of T){const on=S.units.filter(u=>u.tag===tag&&!u.sea&&(u.att===e||u.path.length===1&&u.path[0]===e));const us=rest.filter(u=>u.org>.55&&u.str>.45&&!axNoFort(u,e)&&!(u._cg>=S.day));if(!us.length)continue;
+      const capW=(WIDTH[PT[e]]||8)*13,all=on.concat(us),ap=capPow(all.map(u=>[u,unitPow(u,e,true)*zoneMod(tag,e,1)]),capW)*depthEst(all,capW,e),need=enemyFrontPow(tag,e)*zoneMod(S.prov[e].c,e,1)*1.25;if(ap<=need)continue;
+      let w=0;for(const u of on)w+=UT(u).w;us.sort((a,b)=>unitPow(b,e,true)-unitPow(a,e,true));for(const u of us){if(w&&w+UT(u).w>capW*(depthOn()?2:1.3))break;w+=UT(u).w;u.path=[e];mvNote(u,'at','登陸後打隔壁港口')}break}
+    rest.filter(u=>!u.path.length).forEach(lock)}}
 const cgKeepGo=u=>{const l=u.mv&&u.mv[u.mv.length-1];return !!l&&(['bo','iv','pull','ev','dec'].includes(l.s)||l.s==='af'&&l.x==='前線調整')};
 // 裝甲師的運用(0.44,電腦,所有國家相同)。CAPT=oldax 關閉
 // 1. 守軍(後方城市、港口、邊境)優先派步兵;已經在當守軍的裝甲師,和後方閒置的步兵師換手。
