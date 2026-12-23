@@ -1170,7 +1170,7 @@ function navalDay(){
     if(mine<nb.p0*.5){nb.half=1;const msg=`${SEA(+z).name}的海戰:我方艦隊戰力已從 ${Math.round(nb.p0)} 掉到 ${Math.round(mine)}。可以在海軍頁把艦隊調走`;logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(nb.sm?'navs':'navb',msg,false,+z)}}
   joinDay();
   const before=S.fleets.length;
-  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)(w[f.z]=w[f.z]||[]).push(f);for(const z in w){const m=`我方${w[z].length>1?w[z].length+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!${wipeTxt(w[z])}`;logLoss(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(S.navB&&S.navB[z]&&S.navB[z].sm?'navs':'navb',m,false,+z)}}
+  {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)(w[f.z]=w[f.z]||[]).push(f);for(const z in w){const sm=wipeSmall(w[z],+z),m=sm||`我方${w[z].length>1?w[z].length+' 支艦隊':'一支艦隊'}在${SEA(+z).name}全軍覆沒!${wipeTxt(w[z])}`;logLoss(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(sm||S.navB&&S.navB[z]&&S.navB[z].sm?'navs':'navb',m,false,+z)}}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
   navalNews();flushAnnih();flushBtStart();
   if(S.fleets.length!==before)S.dirtyMap=true;
@@ -1189,6 +1189,9 @@ function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const
   /* 海戰紀錄(總覽「戰報與紀錄」):保留最近 30 場,一般紀錄被擠掉後還查得到 */const NL2=S.navLog=S.navLog||[];NL2.push({d:S.day,msg,fr:nb.tags.filter(fr),en:nb.tags.filter(t=>!fr(t)),k:own?(ve>va*1.3?'good':va>ve*1.3?'bad':'warn'):''});if(NL2.length>30)NL2.shift()}}
 /* 全軍覆沒的艦隊損失了哪些船;剛下水、正在前往主力艦隊途中的新艦另外註明 */
 /* 分開寫:這場海戰的損失(f._lb,換一場就重算)和成軍以來的累計(f._lost);兩個一樣時只寫一次 */
+/* 總共只有一兩艘船(成軍以來也只有這些)時不寫「全軍覆沒」,直接寫被擊沉的船;三艘以上回傳空字串 */
+function wipeSmall(fs,z,air){const c={};let n=0;for(const f of fs)for(const[k,v]of Object.entries(f._lost||{})){c[k]=(c[k]||0)+v;n+=v}if(!n||n>2)return '';const nw=fs.every(f=>f.join||f.jw);
+  return `${nw?'剛下水、正要去主力艦隊會合的':'我方'}${SHIP_KEYS.filter(k=>c[k]).map(k=>`${c[k]===1?'一':'兩'}艘${SHIPS[k].n}`).join('和')}在${SEA(z).name}${air?'遭敵機擊沉':'被擊沉'}。`}
 function wipeTxt(fs){const c={},b={};let nw=0;for(const f of fs){for(const[k,n]of Object.entries(f._lost||{}))c[k]=(c[k]||0)+n;const nb=S.navB&&S.navB[f.z];if(nb&&f._lb&&f._lb.k===f.z+'|'+nb.d)for(const[k,n]of Object.entries(f._lb.c))b[k]=(b[k]||0)+n;if(f.join)nw++}
   const tx=o=>SHIP_KEYS.filter(k=>o[k]).map(k=>`${SHIPS[k].n} ${o[k]} 艘`).join('、');const tc=tx(c),tb=tx(b);const t=tb&&tb!==tc?`這場海戰損失 ${tb};成軍以來累計損失 ${tc}`:tb?`損失 ${tb}`:tc?`成軍以來累計損失 ${tc}`:'';
   return t?`(${t}${nw?(fs.length>1?`;其中 ${nw} 支是剛下水、正前往主力艦隊的新艦`:',剛下水、正前往主力艦隊途中'):''})`:''}
