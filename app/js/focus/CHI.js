@@ -125,7 +125,7 @@ function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ev=warlor
     [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`+(C.tag===S.player&&ev.why.length?`主要原因:${ev.why.join('、')}。條件沒有改變前,再次邀請也會被婉拒。`:''),'warn')}]],ok?0:1,C.tag)}
 // 併入:只併入未被佔領的地盤(被佔領的省份歸屬改變,控制權不變);穩定度一次下降 5~10%;
 // 「派系林立」暫時加重 20%(180 天消退);併入的軍工廠 180 天內從 50% 恢復到 100%
-function integrateWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;refreshAll();const size=T.provs/Math.max(1,C.provs),gm=T.cMil;
+function integrateWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;if(!annexOK(C.tag,t)){/* 等待回覆期間我國停戰了 */if(C.tag===S.player||t===S.player)log(`${nm(t)}還在和我國沒有交戰的國家作戰,不能併入。`,'warn');return}refreshAll();const size=T.provs/Math.max(1,C.provs),gm=T.cMil;
   annex(C.tag,t,`${nm(t)}併入國民政府。`);refreshAll();
   if(S.exp)for(const g of gensOf(t)){g.tag=C.tag;if(C.tag===S.player)log(`${g.n}加入國民政府的將領名冊。`,'good')}/* 測試版:地方軍的將領併入 */
   FX.stab(C,-Math.min(.1,.05+.05*Math.min(1,size*4)));bumpSpirit(C,'chi_faction',.2,180);
@@ -190,8 +190,8 @@ FOCUS2.CHI=()=>[
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
   chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,note:(t,N)=>{const T=N_(t);if(!T)return'';const e=warlordEval(N,T);return e.ok?'目前的意願:會接受':`目前的意願:不會接受(${e.why.join('、')||'整體條件不足'})`},
-    d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。\n和「盟友」的差別:加入統一戰線的地方軍是你的盟友,會自動一起對日作戰,但部隊由電腦指揮、工廠也不歸你;併入後領土、部隊、工廠都由你直接指揮,代價是穩定度與派系懲罰。',
-    cat:'pol',cost:50,cd:180,noT:'沒有可以邀請的地方軍系(都已併入、滅亡,或正在和我國交戰)。',targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)),
+    d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。\n對方正在和某國作戰、而我國沒有和那國交戰時(例如我國已經和日本停戰,對方還在抗日),不能邀請。\n和「盟友」的差別:加入統一戰線的地方軍是你的盟友,會自動一起對日作戰,但部隊由電腦指揮、工廠也不歸你;併入後領土、部隊、工廠都由你直接指揮,代價是穩定度與派系懲罰。',
+    cat:'pol',cost:50,cd:180,noT:'沒有可以邀請的地方軍系(都已併入、滅亡,正在和我國交戰,或正在和我國沒有交戰的國家作戰)。',targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)&&annexOK(N.tag,t)),
     fx:t=>[['fn',`事件:${nm(t)}決定是否接受`,N=>inviteWarlord(N,t)]],ai:(N,t)=>t!=='PRC'&&warlordScore(N,N_(t))>=.5},
   chi_relief:{n:'賑濟委員會',d:'戰亂與水旱災造成大量難民,由中央設立賑濟委員會統籌救濟,安定後方。180 天內穩定度目標值 +5%,但民生消費占比 +3%(救濟要花錢,可用於建造的民用工廠變少);期間再執行只會重設期限,不會疊加。穩定度越高,地方軍系越願意接受中央的邀請。',
     cat:'pol',cost:35,cd:180,open:true,vis:{f:N=>N.tag==='CHI',t:'中華民國'},avail:{f:N=>(N.stab||0)<.8,t:'穩定度低於 80%'},

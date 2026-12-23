@@ -1521,7 +1521,9 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
         if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');renderPane(true)};
       if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
-    case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){makePeace(S.player,t,true);UI.dirty=true}else log(peaceWhy(t,S.player),'warn');/* log 的 warn 也會跳提示,同時留在戰報 */break}
+    case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){/* 先確認再停戰:寫明會不會開和會、土地怎麼算、停戰後還在和誰打 */
+      const cf=!S.conf&&typeof confNeg==='function'&&window.CAPT!=='oldconf'?confNeg(S.player,t):null;const off=new Set(cf?[...cf.neg.sw,...cf.neg.sl]:[t,...Object.values(S.nations).filter(X=>X.over===t).map(X=>X.tag)]);const left=N.war.filter(x=>alive(x)&&!off.has(x));
+      askYes(`${nm(t)}願意和談。\n\n${cf?'・會召開和會,只談雙方實際佔著的土地;談完就停戰,沒有談到的佔領區歸還原本的國家。':'・立刻停戰,不召開和會;雙方佔著的省份歸佔領的一方。'}${left.length?`\n・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}。`:''}\n\n要現在開始嗎?`,'開始和談','先不要').then(ok=>{if(!ok||!alive(t)||!atWar(S.player,t))return;makePeace(S.player,t,true);UI.dirty=true;renderPane(true)})}else log(peaceWhy(t,S.player),'warn');/* log 的 warn 也會跳提示,同時留在戰報 */break}
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
     case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}

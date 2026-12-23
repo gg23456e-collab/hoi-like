@@ -1533,12 +1533,14 @@ function mobPen(r,thr){if(mobOld())return Math.max(0,(r-thr)*MOB_SLOPE);const x=
 function mobOver(N){if(!S.exp||mobOld())return 0;const m=mobInfo(N);return Math.max(0,(m.r-m.thr)*100)}
 function mobInfo(N,extra){const pop=mobPop(N),sol=mobSoldiers(N)+(extra||0),r=pop>0?sol/pop:0,thr=mobThr(N),pen=mobPen(r,thr);return{sol,pop,r,thr,pen,mult:Math.max(0,1-pen)}}
 function mobMult(N){if(!S.exp||(typeof window!=='undefined'&&(window.CAPT==='nomob'||window.CAPT==='oldtrain')))return 1;if(N._mobD===S.day)return N._mobM;N._mobD=S.day;return N._mobM=mobInfo(N).mult}
+/* 和平併入的限制(0.44,所有國家相同):b 正在交戰的對象,a 也要在和它交戰,才能把 b 併進來;否則一併入戰爭就憑空消失,對方佔著的省份變成和平狀態下的佔領區(例如日中停戰後,仍在抗日的山西併入國民政府)。一起對同一個敵人作戰時不受限。CAPT=oldanx 關閉 */
+function annexOK(a,b){return !S.exp||typeof window!=='undefined'&&window.CAPT==='oldanx'||N_(b).war.every(x=>!alive(x)||atWar(a,x))}
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   S.prov.forEach(q=>{if(q.o===b){q.o=a;q.an=a/* 和平吞併:當地人口可以徵兵(投降後的佔領區不行) */}if(q.c===b)q.c=a});
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
   for(const f of S.fleets)if(f.tag===b)f.tag=a;
   for(const e of B.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==b)}
-  N_(a).stock.inf+=B.stock.inf;leaveFaction(b);B.alive=false;B.war=[];
+  N_(a).stock.inf+=B.stock.inf;leaveFaction(b);B.alive=false;B.anx=a;/* 併入誰(訊息用) */B.war=[];
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==b);
   refreshAll();log(why||`${nm(a)}吞併了${nm(b)}。`,'big')}
 function cede(list,to){for(const p of list){const q=S.prov[p];const was=q.o;q.o=to;q.c=to;for(const u of S.units)if(u.p===p&&u.tag!==to){const p2=deployProv(N_(u.tag));if(p2>=0)u.p=p2}}refreshAll()}
