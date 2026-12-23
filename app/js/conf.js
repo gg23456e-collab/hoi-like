@@ -149,6 +149,12 @@ function confFallback(t,pot,main){for(const i of pot){const q=S.prov[i];if(q.c==
 function vicZone(i){return !colonial('FRA',i)&&P[i].lat<46.6&&P[i].lon>-1}
 const vicOK=(c,L)=>!c.vic||L.ps.every(vicZone);
 const vicOcc=(c,gw)=>gw||(Object.entries(c.pts0||{}).filter(([x])=>alive(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0]||null;
+// 某國標下這塊地後要派多少師駐守(只供顯示,判斷和實際的佔領規則相同):n = 一定會有抵抗的省份;col = 戰敗國的海外殖民地,只有原主國還在才會抵抗;here = 該國已經在那裡的師
+function confGar(c,L,X){let n=0,col=0,np=0;for(const i of L.ps){const q=S.prov[i],o=q.c,core=P[i].tag;q.c=X;const occ=occupiedForeign(i);const cl=!occ&&core===c.t&&core!==X&&colonial(core,i)&&!alive(core);q.c=o;
+    const k=Math.ceil(typeof occNeed==='function'?occNeed(i):RES_GAR);if(occ&&!(core===c.t&&colonial(core,i))){n+=k;np++}else if(occ||cl)col+=k}
+  const ps=new Set(L.ps);let here=0;for(const u of S.units)if(u.tag===X&&!u.sea&&ps.has(u.p))here++;return{n,np,col,here}}
+function confGarText(c,L,X){const g=confGar(c,L,X);if(!g.n&&!g.col)return '駐守:不會有抵抗,不必為此派兵';
+  return `駐守:${g.n?`抵抗升高後約需 <b>${g.n}</b> 個師`:''}${g.col?`${g.n?';':''}海外殖民地只有${nm(c.t)}沒滅亡時才有抵抗,約需 <b>${g.col}</b> 個師`:''}${g.here?`(你現在有 ${g.here} 個師在那裡)`:''}`}
 function confLandDest(c,L){const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&alive(L.by)&&!cz(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];
   const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h))&&vicOK(c,L);if(!h&&!vicOK(c,L)&&vicOcc(c,gw))return{adm:vicOcc(c,gw),gw};return h&&!back?{adm:h,gw}:{adm:null,gw}}
 function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const out=[];S.conf=null;
