@@ -1,0 +1,8 @@
+5e224861af3bd7eea0ccbc7d216221b6  r_1188.out
+ced97ad0ee9277e23f248dca67decef4  r_4049.out
+90c37dcbef20c6ae3ef40924df96f4f9  r_4670.out
+37a6c0e9d560d4bb74243acca4dc4480  r_473.out
+3059bbd3defa80cd56c75b7eb0edaafc  r_6035.out
+bc523ada80d8465ab310112b121a88f8  r_692.out
+e69b4aa80fb5ac4df74baef0c06b642c  r_8318.out
+abff3c066c9e4ad331139d58b09e4680  r_9810.out
