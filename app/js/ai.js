@@ -495,6 +495,19 @@ function exitRisk(tag,e){const A=[],D=[],dirs=new Set();let bat=false;for(const 
   if(!A.length)return 0;for(const u of S.at[e]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))D.push(u);if(!D.length)return 1;
   const w=(WIDTH[PT[e]]||8),T=A[0].tag;const ap=widthPow(A,e,true,Math.round(w*flankMult(T,dirs.size,e))*13)*zoneMod(T,e,1),dp=widthPow(D,e,false,w*13)*zoneMod(tag,e,1);
   return ap>=dp*EXIT_R?(bat?2:1):0}
+// 不擠在一省(0.45,電腦,所有國家相同;CAPT=oldstk 關閉):前線一省最多分配 STK_MAX 個本國師,多的分給其他前線;前線都滿了,就派到 STK_R 步內自己的空虛省份(少於 STK_N 師)當第二線。
+// 例外:首都、旁邊就是準備進攻的國家(N.plan)的省、集中攻勢的集結地(見 SP_*)
+const STK_MAX=15,STK_R=3,STK_N=2,STK_MV=8;
+const stkOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldstk');
+const stkFree=(N,p,pt)=>p===N.capital||!!pt&&NB[p].some(q=>q<NL&&S.prov[q].c===pt);
+function stkSpread(N,fr,desired,assigned,idle,pt){if(!stkOn())return;const tag=N.tag,stage=N._sp?new Set(NB[N._sp.e]):null;let dst=null,mv=0;
+  for(const p of fr){if(mv>=STK_MV)break;let k=Math.floor((assigned[p]||0)-Math.max(STK_MAX,Math.ceil(desired[p]||0)));if(k<=0||stkFree(N,p,pt)||stage&&stage.has(p))continue;
+    if(!dst){dst={};for(const u of S.units)if(u.tag===tag&&!u.sea){const d=u.path.length?u.path[u.path.length-1]:u.p;dst[d]=(dst[d]||0)+1}}
+    const here=(S.at[p]||[]).filter(u=>u.tag===tag&&u.hg==null&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
+    const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];for(let i=0;i<NL;i++)if(d[i]>0&&d[i]<=STK_R&&S.prov[i].c===tag&&!hostileAdj(tag,i)&&(dst[i]||0)<STK_N)cand.push(i);
+    const v=i=>PV[i]+(P[i].s.length?3:0)-d[i]*2-(dst[i]||0)*3;
+    for(const u of here){if(k<=0||mv>=STK_MV)break;let b=-1;for(const i of cand)if((dst[i]||0)<STK_N&&(b<0||v(i)>v(b)))b=i;if(b<0)break;const path=findPath(tag,u.p,b,u.type,true);if(!path||!path.length){cand.splice(cand.indexOf(b),1);continue}
+      u.path=path;mvNote(u,'dc','不擠在一省');dst[b]=(dst[b]||0)+1;assigned[p]--;k--;mv++}}}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!(u._rf>S.day&&(u.p===u._rfP||u.path[u.path.length-1]===u._rfP)&&S.prov[u._rfP].c===tag));/* 就近增援中的師(見 aiReinforce)暫不調動 */if(!mine.length)return;
   const idle0=u=>!u.path.length&&u.att==null&&!u.sea&&!(u._stg>S.day&&!hostileAdj(u.tag,u.p)),idle=u=>idle0(u)&&!cgLock(u);/* 前線大城市的守軍下限以內不准調走; 集結中準備登陸的師不調去前線 */
@@ -523,7 +536,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
     const oth={};if(S.exp){for(const p of fr)oth[p]=0;/* 盟軍依目的地計算:正在路上的也算(和玩家的集團軍相同)。只算已到的話,各國會同時往同一省派兵而超過上限。CAPT=oldoth 恢復 */const goS=window.CAPT!=='oldoth';for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=goS&&u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}}/* 盟軍殘兵不算佔位(和玩家相同) */
-    {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,provCap(p)-oth[p]):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
+    {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,Math.min(provCap(p)-oth[p],stkOn()&&!stkFree(N,p,pt)?STK_MAX:1e9)):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
       if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
     // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length;
@@ -630,6 +643,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;mvNote(u,'af','補強缺口');assigned[best]++;assigned[p]--;k--;shifts++}}}
     // 後方被突破:就近調兵收復本土(玩家勾選「自動收復本土」時用同一套規則)
     aiRecall(N,mine,idle,INT,assigned,seaVacOn()?seaVac(tag,fr,desired,assigned,neck,pocket,homeD):null);
+    stkSpread(N,fr,desired,assigned,idle,pt);
     rtTrack(N);const resp=retakeHome(N,mine,e=>stopped(e)||rtStopped(N,e));/* 電腦:兵力足夠才派、一次一處,抵達即進攻;連續 3 次收不回就暫停這一省 180 天(和玩家相同) */
     // 突圍(測試版):完全被包圍的省份,兵力夠時往最接近己方主要戰線的方向進攻,打開缺口
     if(pocket.size){const main=fr.filter(p=>!pocket.has(p)&&!neck.has(p));const dM=main.length?bfsHops(tag,main,()=>true):null;
