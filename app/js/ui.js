@@ -479,6 +479,23 @@ function askYes(msg,yes='確定',no='取消',html){if(window.__autoYes)return Pr
   bg.onclick=e=>{const b=e.target.closest('[data-yn]');if(b){done(b.dataset.yn==='1');return}if(e.target===bg){/* 點到視窗外:不再默默當成取消(原本看起來像下面的按鈕壞了),提醒先回答這個視窗 */const d=bg.firstElementChild;if(d){d.style.borderColor='#e8c07a';d.style.boxShadow='0 0 0 3px rgba(232,192,122,.5),0 8px 30px rgba(0,0,0,.5)';if(!d.querySelector('.ynhint')){const t=document.createElement('p');t.className='ynhint small';t.style.cssText='margin:8px 0 0;color:#e8c07a';t.textContent=`請先按${[yes,no].filter(Boolean).map(x=>`「${x}」`).join('或')}(或按 Esc 取消),下面的畫面暫時不能操作。`;d.appendChild(t)}}}};
   addEventListener('keydown',kd,true);document.body.appendChild(bg);bg.querySelector('[data-yn]:last-child').focus()})}
 window.askYes=askYes;
+// 新和談機制:選條件 → 看對方的分數 → 送出(規則在 peace.js)
+function pnDialog(t){const me=S.player,why=pnWhy(me,t);if(why){toast(why,'warn');return}
+  const bl=pnBlocks(me,t),X=new Set(pnSide(me)),pick=new Set();for(const b of bl)if(!X.has(b.o))pick.add(b.id);let kind='keep';const C={},base=pnBase(t,me,C);
+  const body=()=>{const rows=[...base,...pnTerms(t,me,bl,kind,pick)],tot=pnSum(rows),ok=tot>=PN.OK;
+    const bt=bl.length?`<div style="max-height:30vh;overflow:auto;margin:6px 0">${bl.map(b=>{const k=pnKeeps(b,kind,pick);return`<label class="row small" style="gap:8px"><input type="checkbox" data-pnb="${b.id}" ${k?'checked':''} ${kind==='pick'?'':'disabled'}><span class="grow">${esc(b.n)} <span class="mut">${b.ps.length} 省,原屬${esc(nm(b.o))},現由${esc(nm(b.c))}佔領</span></span><b>→ ${esc(nm(k?b.c:b.o))}</b></label>`}).join('')}</div>`:'<p class="small mut">雙方沒有互相佔領的地,停戰後邊界不變。</p>';
+    return `<div class="btns">${[['restore','恢復原狀'],['keep','維持現狀'],['pick','逐塊決定']].map(([k,n])=>`<button data-pnk="${k}" class="${kind===k?'on pri':''}" aria-pressed="${kind===k}">${n}</button>`).join('')}</div>
+      <p class="small mut" style="margin:8px 0 0">${{restore:'雙方互相歸還佔領的地。',keep:'雙方各自留下現在佔到的地。',pick:'勾選的地歸佔領的一方,沒勾的歸還原本的國家。'}[kind]}</p>${bt}
+      <h3 style="margin:10px 0 4px">${esc(nm(t))}怎麼想(滿 ${PN.OK} 分就答應)</h3>${rows.map(([n,v])=>`<div class="row small"><span class="grow">${esc(n)}</span><b class="num" style="color:${v>0?'#9fc77e':v<0?'#e0907a':'inherit'}">${v>0?'+':v<0?'−':''}${Math.abs(v)}</b></div>`).join('')}
+      <div class="row" style="border-top:1px solid #5a6450;margin-top:4px;padding-top:4px"><span class="grow"><b>合計</b></span><b class="num">${tot<0?'−':''}${Math.abs(tot)} / ${PN.OK}</b></div>
+      <p class="small" style="color:${ok?'#9fc77e':'#e8c07a'};margin:6px 0">${ok?`${esc(nm(t))}會答應。`:`${esc(nm(t))}會拒絕,還差 ${PN.OK-tot} 分。現在送出的話,${PN.GAP} 天內不能再向它提議。`}</p>
+      ${pnAfter(me,t).map(x=>`<p class="small" style="margin:2px 0;color:#e8c07a">${esc(x)}</p>`).join('')}`};
+  const pr=askYes(`向${nm(t)}提議和談`,'送出提議','先不要','<div id="pnbox"></div>');const box=$('pnbox');
+  if(box){const p=box.closest('[role=dialog]');if(p)p.style.maxWidth='min(620px,94vw)';const draw=()=>{const s=box.querySelector('div[style*="30vh"]'),y=s?s.scrollTop:0;box.innerHTML=body();const n=box.querySelector('div[style*="30vh"]');if(n)n.scrollTop=y};draw();
+    box.addEventListener('click',e=>{const k=e.target.closest('[data-pnk]');if(k){if(k.dataset.pnk==='pick'&&kind!=='pick'){pick.clear();for(const b of bl)if(pnKeeps(b,kind))pick.add(b.id)}kind=k.dataset.pnk;draw()}});
+    box.addEventListener('change',e=>{const k=e.target.closest('[data-pnb]');if(k){k.checked?pick.add(+k.dataset.pnb):pick.delete(+k.dataset.pnb);draw()}})}
+  pr.then(ok=>{if(!ok||!alive(t)||!atWar(me,t))return;const s=pnScore(t,me,bl,kind,pick,C);
+    if(s.tot>=PN.OK){pnDo(me,t,kind,pick,bl);toast(`${nm(t)}答應了,雙方停戰。`,'good')}else{pnS().no[me+'>'+t]=S.day;log(`${nm(t)}拒絕了我國的和談提議(${s.tot} / ${PN.OK} 分)。${PN.GAP} 天後才能再提。`,'warn')}UI.dirty=true;renderPane(true)})}
 // 和會進行中:時間暫停,速度鍵與快捷鍵停用
 function spdLock(){const on=!!(S&&S.conf&&S.conf.wait);for(const b of $('spd').children){b.disabled=on;b.title=on?'和平會議進行中,時間暫停':''}}
 function setSpeed(s){if(S.over)return;if(s&&S.conf&&S.conf.wait){toast('和平會議進行中,時間暫停。','warn');return}S.speed=s;if(s)UI.lastSpd=s;for(const b of $('spd').children)b.classList.toggle('on',+b.dataset.s===s);pauseBadge()}
@@ -1242,7 +1259,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
           ${D.t==='buy'?`<label>給 <input type="number" min="1" step="1" data-cfdeal="p" value="${esc(String(D.p))}" style="width:70px"> 點(你有 ${c.pts[me]})</label>`:`<label>我不標 <select data-cfdeal="s"><option value="">選一塊</option>${gives.map(x=>`<option value="${x.id}"${+D.s===x.id&&D.s!==''?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`}
           <div class="cf-dbtn"><button class="sm pri" data-cf="dsend">提出</button><button class="sm" data-cf="dcancel">取消</button></div><small class="mut">每輪每個國家每塊只能談一次;答應了就自動執行,不能反悔。</small></div>`}
       h+=`<div class="cf-ctl"><label>出價 <input type="number" min="0" step="1" data-cfbid="${L.id}" value="${cf.bids[L.id]??''}" placeholder="底價 ${min}"></label>${myH>0&&c.keep[me]?.[L.id]!==false?`<small class="mut">你有 ${Math.round(myH*100)}% 持有權:出 ${min} 點算 ${Math.round(confEff(c,me,L,min))}</small>`:''}</div>`}
-    else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'&&c.neg?`:歸還${esc(nm(c.t))}`:L.kind==='land'?(d=>d.adm?`:由${esc(nm(d.adm))}暫管 3 年後歸還${esc(nm(c.t))}`:`:歸還${esc(nm(c.t))}${d.gw?'(傀儡政府)':''}`)(confLandDest(c,L)):''}</div>`;
+    else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'&&c.neg?`:歸還${esc(nm(c.t))}`:L.kind==='land'?(d=>d.or.all?`:${esc(d.or.txt)}`:(d.or.txt?`:${esc(d.or.txt)};其餘`:'')+(d.adm?`:由${esc(nm(d.adm))}暫管 3 年後歸還${esc(nm(c.t))}`:`:歸還${esc(nm(c.t))}${d.gw?'(傀儡政府)':''}`))({...confLandDest(c,L),or:confOrphText(c,L)}):''}</div>`;
     h+='</div>'}
   h+=`</section>`+confAllHTML(c,col)+`</div>`;
   // 底部
@@ -1268,7 +1285,7 @@ function confAllHTML(c,col){const off=UI.cfAllOff;let h=`<aside class="cf-all${o
       else if(c.stage==='decl'||c.round<r)st=`第 ${r} 輪`;
       else if(c.stage==='bid'&&confInRound(L,c.round+1))st='<b>本輪</b>';
       else if(L.kind!=='land'&&c.round<4)st='流拍 → 第 4 輪';
-      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const d=confLandDest(c,L);st=d.adm?`流拍 → ${esc(nm(d.adm))}暫管`:d.gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`}
+      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const d=confLandDest(c,L),or=confOrphText(c,L);st=or.all?`流拍 → ${esc(or.txt)}`:d.adm?`流拍 → ${esc(nm(d.adm))}暫管`:d.gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`}
       else st='流拍';
       const ds=c.parts.filter(t=>(c.decl[t]||{})[L.id]>0);
       h+=`<div class="cf-ar${L.win?' won':''}" data-lot="${L.id}"><span class="cf-an">${esc(L.n)}</span><span class="cf-as">${st}</span>${ds.length&&!L.win?`<span class="cf-ad">${ds.map(t=>flagHTML(t,'s')).join('')}</span>`:''}</div>`}}
@@ -1338,7 +1355,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
   const t=UI.dipSel&&alive(UI.dipSel)&&UI.dipSel!==S.player?UI.dipSel:null;
   if(t){const T=N_(t);const f=T.fac?S.fac[T.fac]:null;
     h+=`<div class="row" style="border:0;gap:10px">${flagHTML(t,'big')}<div class="grow"><b style="font:900 20px 'Noto Serif TC',serif">${esc(nm(t))}</b> <button class="sm ghost" data-act="dippin" data-k="${t}" title="${(N.pins||[]).includes(t)?'取消釘選':'釘選:放在外交頁最上面,隨時查看'}">${(N.pins||[]).includes(t)?'★ 已釘選':'☆ 釘選'}</button><div class="small mut">${esc(T.leader)} · ${IDEO[T.ideo]} · ${f?esc(f.n):'無陣營'} · 軍工 ${T.cMil} · 師團 ${S.units.filter(u=>u.tag===t).length}</div>${infoDipHTML(T)}${subjSumHTML(t)}</div></div><div class="btns">`;
-    if(atWar(S.player,t)){const ws=warScore(S.player,t);h+=`<span class="small" title="我方角度:正數表示我方佔優。對方的角度正負號相反,對方要在它的角度是 −${30+Math.round(peaceWill(t)*100)} 以下(交戰滿一年後 −${10+Math.round(peaceWill(t)*100)} 以下)才會接受和談${peaceWill(t)>0?'(已加上它的抗戰意志)':''};交戰滿一年而雙方互相打不到時也會接受">戰況(我方角度)${ws>=0?'+':''}${Math.round(ws*100)}</span><button data-act="peace">提議和談</button>`}
+    if(atWar(S.player,t)){const ws=warScore(S.player,t);const pnN=typeof pnOn==='function'&&pnOn(),pw=pnN?pnWait(S.player,t):0;h+=pnN?`<span class="small" title="我方角度:正數表示我方佔優">戰況(我方角度)${ws>=0?'+':''}${Math.round(ws*100)}</span><button data-act="peace" title="先選條件,對方照離投降多遠、盟友、兵力、僵持多久和條件打分數,滿 ${PN.OK} 分就答應">提議和談${pw?`(還要 ${pw} 天)`:''}</button>`:`<span class="small" title="我方角度:正數表示我方佔優。對方的角度正負號相反,對方要在它的角度是 −${30+Math.round(peaceWill(t)*100)} 以下(交戰滿一年後 −${10+Math.round(peaceWill(t)*100)} 以下)才會接受和談${peaceWill(t)>0?'(已加上它的抗戰意志)':''};交戰滿一年而雙方互相打不到時也會接受">戰況(我方角度)${ws>=0?'+':''}${Math.round(ws*100)}</span><button data-act="peace">提議和談</button>`}
     else if(!allied(S.player,t)){
       if(N.just&&N.just.tgt===t)h+=`<span class="small mut">正在製造戰爭藉口,剩 ${N.just.days} 天</span>`;
       else if(N.justDone&&N.justDone.tgt===t&&S.day<N.justDone.until)h+=`<button class="pri" data-act="war">宣戰</button>`;
@@ -1556,7 +1573,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
         if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');renderPane(true)};
       if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
-    case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){/* 先確認再停戰:寫明會不會開和會、土地怎麼算、停戰後還在和誰打 */
+    case'peace':{const t=UI.dipSel;if(typeof pnOn==='function'&&pnOn()){pnDialog(t);break}if(aiAcceptPeace(t,S.player)||!N_(t).ai){/* 先確認再停戰:寫明會不會開和會、土地怎麼算、停戰後還在和誰打 */
       const cf=!S.conf&&typeof confNeg==='function'&&window.CAPT!=='oldconf'?confNeg(S.player,t):null;const off=new Set(cf?[...cf.neg.sw,...cf.neg.sl]:[t,...Object.values(S.nations).filter(X=>X.over===t).map(X=>X.tag)]);const left=N.war.filter(x=>alive(x)&&!off.has(x));
       askYes(`${nm(t)}願意和談。\n\n${cf?'・會召開和會,只談雙方實際佔著的土地;談完就停戰,沒有談到的佔領區歸還原本的國家。':'・立刻停戰,不召開和會;雙方佔著的省份歸佔領的一方。'}${left.length?`\n・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}。`:''}\n\n要現在開始嗎?`,'開始和談','先不要').then(ok=>{if(!ok||!alive(t)||!atWar(S.player,t))return;makePeace(S.player,t,true);UI.dirty=true;renderPane(true)})}else log(peaceWhy(t,S.player),'warn');/* log 的 warn 也會跳提示,同時留在戰報 */break}
     case'guar':{const t=UI.dipSel;if(N.guar.includes(t))break;askYes(guarText(N,t),'保證獨立','取消').then(ok=>{if(!ok||!alive(t)||atWar(S.player,t)||N.guar.includes(t))return;const again=!!(N.guarBrkT&&N.guarBrkT[t]);guarAdd(N,t);log(`你保證了${nm(t)}的獨立。`);
