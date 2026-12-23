@@ -2,7 +2,7 @@
 // 條件:restore 恢復原狀(互相歸還)/ keep 維持現狀(各自留下佔到的地)/ pick 逐塊決定
 // 談的是「兩邊」:提議國與對方,加上各自的附屬國;陣營領袖談和時,同陣營的小國一起停戰(大國與玩家各自決定)
 // CAPT=oldpn 恢復舊規則(只看戰況)
-const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90};
+const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90,SOFT:5};
 const PN_FORCE=[[.1,60],[.2,40],[1/3,20],[.5,10]],PN_STRONG=[[3,-20],[1.5,-10]];
 const pnOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpn');
 const pnS=()=>S.pn||(S.pn={st:{},no:{}});
@@ -44,7 +44,11 @@ function pnScore(x,y,bl,kind,pick,C){const rows=[...pnBase(x,y,C),...pnTerms(x,y
 function pnLeaves(x,y){const N=N_(x);if(!N.fac||!S.fac[N.fac]||pnLead(x)||N.over&&alive(N.over))return false;const own=new Set(pnSide(x)),other=pnSide(y);return S.fac[N.fac].m.some(m=>alive(m)&&!own.has(m)&&other.some(o=>atWar(m,o)))}
 // 停戰後 x 還在和誰打
 const pnLeft=(x,y)=>{const o=new Set(pnSide(y));return N_(x).war.filter(e=>alive(e)&&!o.has(e))};
-const pnWait=(a,b)=>{const d=pnS().no[a+'>'+b];return d==null?0:Math.max(0,PN.GAP-(S.day-d))};
+/* 條件對 x 有多苛刻(付出減得到,1 = 1% 勝利點,不封頂) */
+function pnCost(x,y,bl,kind,pick){const X=new Set(pnSide(x)),vx=pnVP(x),vy=pnVP(y);let c=0;for(const L of bl){const k=pnKeeps(L,kind,pick);if(X.has(L.o)){if(k)c+=L.v/vx}else c+=(k?-1:1)*L.v/vy}return c*100}
+/* 被拒絕後 PN.GAP 天內,同樣或更苛刻的條件不能再提;比上次至少寬 PN.SOFT 就可以馬上提(玩家與電腦相同)。回傳還要等幾天 */
+function pnWait(a,b,cost){const d=pnS().no[a+'>'+b];if(!d)return 0;const w=PN.GAP-(S.day-d[0]);return w>0&&cost>d[1]-PN.SOFT?w:0}
+const pnRefuse=(a,b,cost)=>{pnS().no[a+'>'+b]=[S.day,+cost.toFixed(1)]};
 // 執行:a 是提議的一方
 function pnDo(a,b,kind,pick,bl0){const bl=bl0||pnBlocks(a,b),A=pnSide(a),B=pnSide(b),out=[],lv=[[a,b],[b,a]].filter(([x,y])=>pnLeaves(x,y)).map(x=>x[0]);
   const pals=S.player?[a,b].filter(x=>x!==S.player&&allied(S.player,x)):[];let back=0;const got={};
@@ -65,21 +69,26 @@ const PN_AI=['restore','keep'];
 function pnWeekly(){if(!pnOn())return;pnTick();if(S.conf)return;const C={};
   for(const N of Object.values(S.nations)){if(!N.alive||!N.ai||N.over)continue;const x=N.tag;
     for(const y of N.war.slice()){const Y=N_(y);if(!Y||!Y.alive||Y.over||!atWar(x,y))continue;const hum=!Y.ai;if(!hum&&!(x<y))continue;if(hum&&y!==S.player)continue;
-      const bx=pnSum(pnBase(x,y,C));if(bx+PN.GAIN<PN.OK)continue;const by=pnSum(pnBase(y,x,C));if(!hum&&by+PN.GAIN<PN.OK)continue;if(hum&&pnWait(x,y))continue;
+      const bx=pnSum(pnBase(x,y,C));if(bx+PN.GAIN<PN.OK)continue;const by=pnSum(pnBase(y,x,C));if(!hum&&by+PN.GAIN<PN.OK)continue;
       const bl=pnBlocks(x,y);let best=null;
-      for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK)continue;if(!best||sy>best.sy)best={k,sy}}
+      for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK||hum&&pnWait(x,y,pnCost(y,x,bl,k)))continue;if(!best||sy>best.sy)best={k,sy}}
       if(!best)continue;if(!hum){pnDo(x,y,best.k,null,bl);continue}
-      pnS().no[x+'>'+y]=S.day;pnOffer(x,y,best.k)}}}
+      pnRefuse(x,y,pnCost(y,x,bl,best.k))/* 回答之前不重複提 */;pnOffer(x,y,best.k)}}}
 const PN_NAME={restore:'恢復原狀:雙方互相歸還佔領的地',keep:'維持現狀:雙方各自留下佔到的地',pick:'逐塊決定'};
-function pnResult(me,t,bl,kind,pick){const X=new Set(pnSide(me)),L=[[],[],[],[]];for(const b of bl){const k=pnKeeps(b,kind,pick),mine=X.has(b.o);L[mine?(k?0:1):(k?2:3)].push(b.n)}
-  const f=(n,a)=>a.length?`・${n}:${a.slice(0,6).join('、')}${a.length>6?` 等 ${a.length} 塊`:''}`:'';
-  return[f('我方得到',L[2]),f('我方收回',L[1]),f('我方讓出',L[0]),f('歸還對方',L[3])].filter(Boolean)}
 function pnAfter(me,t){const r=[],left=pnLeft(me,t);if(pnLeaves(me,t))r.push(`・我國單獨談和,會退出${S.fac[N_(me).fac].n}`);
   if(left.length)r.push(`・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}`);return r}
+// 停戰後的得失(以 me 的角度):省份、工廠、資源,以及要撤回的師
+function pnGain(me,t,bl,kind,pick){const X=new Set(pnSide(me)),g={get:null,back:null,give:null,ret:null};let out=0;
+  for(const b of bl){const k=pnKeeps(b,kind,pick),mine=X.has(b.o),key=mine?(k?'give':'back'):(k?'get':'ret');const z=g[key]=g[key]||{n:0,mil:0,civ:0,dock:0,rs:{}};
+    for(const i of b.ps){const q=S.prov[i];z.n++;z.mil+=q.mil||0;z.civ+=q.civ||0;z.dock+=q.dock||0;if(PR[i])for(const r in PR[i])z.rs[r]=(z.rs[r]||0)+PR[i][r]}
+    if(!X.has(k?b.c:b.o)){const ps=new Set(b.ps);for(const u of S.units)if(u.tag===me&&!u.sea&&ps.has(u.p))out++}}
+  return{...g,out}}
+const pnGainText=z=>[`${z.n} 省`,z.mil?`軍工廠 ${z.mil}`:'',z.civ?`民用工廠 ${z.civ}`:'',z.dock?`造船廠 ${z.dock}`:'',...Object.entries(z.rs).filter(x=>x[1]>=.5).map(([k,v])=>`${RES[k]} ${Math.round(v)}`)].filter(Boolean).join('、');
 function pnOffer(x,me,k){const bl=pnBlocks(x,me);
-  ask(me,`${nm(x)}提議和談`,`${nm(x)}派來使者,提議停戰。\n條件:${PN_NAME[k]}\n${[...pnResult(me,x,bl,k),...pnAfter(me,x)].join('\n')}\n\n拒絕的話,${nm(x)}至少 ${PN.GAP} 天內不會再提。你也可以拒絕後,到外交頁提出自己的條件。`,
-    [['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k)}],['拒絕',()=>{pnS().no[x+'>'+me]=S.day;log(`我國拒絕了${nm(x)}的和談提議。`)}]],1)}
+  const text=`${nm(x)}派來使者,提議停戰。\n條件:${PN_NAME[k]}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的。你也可以拒絕後,到外交頁提出自己的條件。`;
+  const opts=[['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k)}],['拒絕',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));log(`我國拒絕了${nm(x)}的和談提議。`)}]];
+  if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)}
 // 玩家提議前擋下的原因
 function pnWhy(me,t){const T=N_(t),M=N_(me);if(T.over&&alive(T.over)&&atWar(me,T.over))return `${nm(t)}是${nm(T.over)}的附屬國,要和${nm(T.over)}談。`;
   if(M.over&&alive(M.over)&&atWar(M.over,t))return `我國是${nm(M.over)}的附屬國,要由${nm(M.over)}談和。`;if(S.conf)return '和平會議進行中,結束後再提。';
-  const w=pnWait(me,t);return w?`${nm(t)}上次拒絕了和談,還要 ${w} 天才能再提。`:''}
+  return ''}
