@@ -489,7 +489,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   S.day++;
   const dt=dateOf(S.day);
   rebuildIndex();
-  moveUnits();
+  moveUnits();walkInNotify();
   rebuildIndex();
   battles();if(typeof aiStopBattles==='function')aiStopBattles();
   seaMoves();
@@ -700,6 +700,22 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
 /* 玩家造船廠閒置多久(N.dockD = 開始閒置的日子);造艦佇列因為造完而空掉時通知一次 */
 function dockIdle(N,n0){if(N.tag!==S.player)return;const idle=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(!(N.cDock>0&&idle>0)){N.dockD=null;return}if(N.dockD==null)N.dockD=S.day;
   if(n0>0&&!N.ships.length)log(`造艦佇列空了,${N.cDock} 座造船廠停工。要繼續造艦,請到生產頁排入新的艦艇,或按「自動分配」。`,'warn','eco')}
+// 走進下一省:每天的進度(marchRate)與需要天數的倍率(marchTm);moveUnits 和「進佔中」的天數顯示共用
+function marchRate(u,nx){return armMoveMult(u,nx)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1)}/* 國策「內線機動」、「沙漠機動」(北非沙漠) */
+function marchTm(u,nx){const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
+      // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
+      if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
+  return tm}
+/* 我方正走進敵方控制、但沒有守軍的省份:{n 師數, left 最快還要幾天};沒有就回傳 null */
+function walkIn(p,man){const me=S.player;if(!me||p>=NL||!atWar(me,S.prov[p].c)||hostileAt(me,p))return null;let n=0,left=1e9;
+  for(const u of S.units){if(u.tag!==me||u.sea||u.att!=null||u.path[0]!==p||man&&!(u.man&&u.manAtk===p)||!NB[u.p].includes(p))continue;n++;const r=marchRate(u,p);if(r>0)left=Math.min(left,Math.max(1,Math.ceil((travelDays(u.p,p,u.type,UT(u).spd)*marchTm(u,p)-u.prog)/r)))}
+  return n&&left<1e9?{n,left}:null}
+/* 手動下令進攻、目標剛好沒有守軍時,部隊是走進去佔領,不會有戰鬥;寫進日誌,敵軍回防時也通知 */
+function walkInNotify(){if(!S.player||!S.exp)return;const W=S._wk=S._wk||{};const ps=new Set();for(const u of S.units)if(u.tag===S.player&&u.man&&!u.sea&&u.manAtk!=null&&u.path[0]===u.manAtk)ps.add(u.manAtk);
+  for(const p in W)if(!ps.has(+p))delete W[p];
+  for(const p of ps){const w=walkIn(p,true);
+    if(w){if(!W[p]&&w.left>=2){W[p]=1;log(`${pname(p)}目前沒有守軍:${w.n} 個師正在走進去佔領,最快還要約 ${w.left} 天。敵軍回防就會變成進攻。`,'','mil')}}
+    else if(W[p]&&hostileAt(S.player,p)){delete W[p];const n=(S.at[p]||[]).filter(u=>!u.sea&&atWar(S.player,u.tag)).length;log(`敵軍 ${n} 師在我方抵達前回防${pname(p)},進佔變成進攻。`,'warn','mil')}}}
 function moveUnits(){
   for(const u of S.units){if(u.sea||u.att!=null||!u.path.length)continue;
     const nx=u.path[0];
@@ -737,10 +753,8 @@ function moveUnits(){
     if(noSupBlock(u,nx)){u.path=[];u.rd=null;if(u.tag===S.player){S._nsL=S._nsL||{};if(!(S._nsL[u.id]>S.day)){S._nsL[u.id]=S.day+10;log(`${pname(u.p)}的部隊斷了補給,不能推進到敵方控制的${pname(nx)}(沒有彈藥、糧食與油料無法進攻)。只能往我方控制的地區移動;目標省份緊鄰我方有補給的省份時可以往那裡突圍。`,'warn','mil')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
     if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
-    u.prog+=armMoveMult(u,nx)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1);/* 國策「內線機動」、「沙漠機動」(北非沙漠) */u.entr=0;
-    const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
-      // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
-      if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
+    u.prog+=marchRate(u,nx);u.entr=0;
+    const tm=marchTm(u,nx);
     if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;

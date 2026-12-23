@@ -1578,6 +1578,7 @@ function selSplitHTML(){const us=UI.units;if(us.length<2)return '';const cc={};f
   return h}
 // 戰鬥資訊:雙方兵力、組織、優勢與各項因素(數值取自今天的戰鬥結算)
 function lastBattle(p,at){const L=S.btLog||[];for(let i=L.length-1;i>=0;i--)if(L[i].E===p&&(!at||L[i].at===at||allied(L[i].at,at)))return L[i];return null}
+function walkInHTML(p){const w=walkIn(p);return w?`<div class="battle"><b>正在進佔</b><div class="small">這裡目前沒有守軍,${w.n} 個師正在走進去,最快還要約 ${w.left} 天。敵軍回防就會變成進攻。</div></div>`:''}
 function lastBattleHTML(p){const r=lastBattle(p);if(!r)return '';return `<div class="battle"><b>上次在此的戰鬥</b><div class="small">${btHTML(r)}</div></div>`}
 /* 戰報:先寫結果和主因,按「詳細」才展開全部數字;舊存檔的戰報沒有主因,照舊整段顯示 */
 function btHTML(r){if(!r.cs)return esc(btLine(r));const k=r.d0+'|'+r.E+'|'+r.at,on=UI.btDet===k;return `${esc(btHead(r))} <button class="sm ghost" data-act="btdet" data-k="${esc(k)}">${on?'收起':'詳細'}</button>${on?`<div class="mut">${esc(btLine(r))}</div>`:''}`}
@@ -1688,7 +1689,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}${(()=>{const mine=us.filter(u=>u.tag===S.player);if(!mine.length)return'';const N=N_(S.player);const g={};
     for(const u of mine){const A=u.army!=null&&(N.armies||[]).find(a=>a.id===u.army);const k=u.gar?'守備部隊':A?A.n:'未編入集團軍';g[k]=(g[k]||0)+1}
     return `<br><span class="small mut">${Object.entries(g).map(([k,n])=>`${esc(k)} ${n} 師`).join('、')}</span>`})()}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
-  ${battleHTML(p)||lastBattleHTML(p)}
+  ${walkInHTML(p)}${battleHTML(p)||lastBattleHTML(p)}
   ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}${(()=>{if(!S.player||q.c!==S.player)return'';const w=weakAt(N_(S.player),p);return w?`<div class="small" style="color:#e8a07a;margin-top:6px">守軍不足:${esc(w.why)}</div><div class="btns"><button class="sm pri" data-act="reinf">派兵增援</button></div>`:''})()}`;el.hidden=false}
 
 
