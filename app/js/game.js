@@ -330,7 +330,9 @@ let _strait=null;function straitInfo(){if(_strait)return _strait;const zi=n=>{co
   const ps=[];for(let i=0;i<NL;i++){const n=pname(i);if(n==='哥本哈根'||n==='洛蘭島'||n==='基爾'||n==='馬爾默')ps.push(i)}return _strait={a,b,ps}}
 function straitShut(tag){if(!tag||!S.exp)return null;const T=straitInfo();if(T.a<0||T.b<0)return null;for(const p of T.ps){const c=S.prov[p].c;if(atWar(tag,c))return {p,c}}return null}
 function seaNb(z,tag){const n=SEA(z).n;if(!tag)return n;const T=straitInfo();if(z!==T.a&&z!==T.b)return n;if(!straitShut(tag))return n;const o=z===T.a?T.b:T.a;return n.filter(y=>y!==o)}
-function straitTxt(tag){const x=straitShut(tag);return x?`丹麥海峽的${pname(x.p)}由交戰國${nm(x.c)}控制,艦隊和運兵船無法進出波羅的海。`:''}
+/* 一次列出所有擋路的省份(原本只寫第一個,拿下一個才看到下一個) */
+function straitTxt(tag){if(!straitShut(tag))return'';const by=new Map();for(const p of straitInfo().ps){const c=S.prov[p].c;if(!atWar(tag,c))continue;if(!by.has(c))by.set(c,[]);by.get(c).push(pname(p))}
+  return `丹麥海峽被封鎖:${[...by].map(([c,l])=>`${l.join('、')}由交戰國${nm(c)}控制`).join(';')}。這些地方全部拿下,或和控制國停戰後,艦隊和運兵船才能進出波羅的海。`}
 function seaRoute(from,to,tag){const A=P[from].s,B=new Set(P[to].s);if(!A.length||!B.size)return null;
   const prev=new Map();const q=[];for(const z of A){prev.set(z,-1);q.push(z)}
   for(let i=0;i<q.length;i++){const z=q[i];if(B.has(z)){const r=[];for(let x=z;x!==-1;x=prev.get(x))r.push(x);return r.reverse()}
@@ -374,6 +376,11 @@ function seaChoice(units,dest){if(!P[dest]||!P[dest].s.length||!atWar(S.player,S
   for(const u of units){if(u.sea||u.tag!==S.player||!P[u.p].s.length||u.p===dest||NB[u.p].includes(dest))continue;const path=findPath(u.tag,u.p,dest,u.type);if(!path||!path.length)continue;const mid=path.filter(q=>q!==dest&&!friendly(u.tag,q));if(!mid.length)continue;const rt=seaRoute(u.p,dest,u.tag);if(!rt)continue;
     n++;mid.forEach(q=>thru.add(q));let d=0,a=u.p;for(const b of path){d+=travelDays(a,b,u.type,UT(u).spd);a=b}ld=Math.max(ld,d);sd=Math.max(sd,Math.round(6+rt.length*1.4));if(z==null){const L=rt[rt.length-1],c=seaControl(u.tag,L);if(c.mine<=0||c.mine<c.en)z=L}}
   return n?{n,ld:Math.round(ld),sd,thru:[...thru],noCtl:z}:null}
+/* 玩家下令當下就檢查會不會在開打那天被取消(和 moveUnits、resolveCombat 同一條規則):第一個有敵軍的省份,從它前一省能不能進攻、組織度夠不夠。回傳原因,可以進攻時回傳 '' */
+const ATK_ORG=.08;function atkBlock(u,path){let a=u.p;for(const b of path){if(hostileAt(u.tag,b)){
+    if(!canStrike(u.tag,a,b))return `${pname(a)}屬於${nm(S.prov[a].c)},它和${nm(S.prov[b].c)}沒有交戰,不能從那裡進攻${pname(b)}。請改從自己的領土,或和${nm(S.prov[b].c)}交戰的盟國領土進攻。`;
+    if(a===u.p&&u.org<ATK_ORG)return `部隊組織度低於 ${Math.round(ATK_ORG*100)}%,太累了無法進攻${pname(b)}。先原地休息,等組織度恢復再下令。`;return''}
+  a=b}return''}
 /* opt.sea:玩家選了「經海路登陸」,在沿海、又不和目標相鄰的師一律走海路 */
 function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=null;
   for(const u of units){if(u.sea)continue;delete u.ths;
@@ -390,6 +397,7 @@ function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=nul
     if(path&&u.tag===S.player&&friendly(u.tag,dest)&&P[u.p].s.length&&P[dest].s.length&&window.CAPT!=='oldmv'){const R=seaRoute(u.p,dest,u.tag);
       if(R){const sd=Math.round(3+R.length*1.4);let ld=0,a=u.p;for(const b of path){ld+=travelDays(a,b,u.type,UT(u).spd);a=b}const thru=path.some(q=>q!==dest&&!friendly(u.tag,q));
         if((thru||ld>sd*2)&&orderSea(u,dest,'pl','自動改走海路')===true){if(!thru&&u.sea.danger){/* 只是比較快、航線卻有敵艦威脅:還是走陸路 */u.sea=null;if(S._emb)delete S._emb[u.p+'>'+dest]}else{u.sea.auto=thru?'thru':'far';ok++;continue}}}}
+    if(path&&u.tag===S.player&&S.exp&&atWar(u.tag,S.prov[dest].c)){const why=atkBlock(u,path);if(why){fail=why;bad.push(u);continue}}
     if(path){if(warnThru&&!units._warned){units._warned=1;log(`前往${pname(dest)}沒有完全在我方控制區內的路線,部隊會穿過敵佔省份(途中會發生戰鬥)。`,'warn')}u.path=path;u.rd=null;u.att=null;u.prog=0;if(u.tag===S.player)mvNote(u,'pl');else mvNote(u,'ev');ok++;continue}
     /* 目的地在沒有交戰的國家手上:直接說原因(原本會改試海運,只回報「不在沿海省份」) */
     if(u.tag===S.player&&!canEnter(u.tag,dest)){fail=`${pname(dest)}由${nm(S.prov[dest].c)}控制,你和它沒有交戰,也不是同陣營,部隊不能進入。要打的話先到外交頁宣戰。`;bad.push(u);continue}
@@ -917,7 +925,8 @@ var DEPTH_K=1.65;function depthOn(){return S.exp&&!(typeof window!=='undefined'&
 function depthF(resW,capW,E){if(!depthOn()||capW<=0)return 1;return 1+DEPTH_K/((TERRAIN[PT[E]]||{}).move||1)*Math.min(1,Math.max(0,resW/capW))}
 /* 估算用:一群要進攻的師,超出寬度的部分算預備隊。DEPTH_AI=false 時出擊判斷不算縱深壓力(只影響已開打的戰鬥) */var DEPTH_AI=false;function depthEst(us,capW,E){if(!depthOn()||!DEPTH_AI)return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(w-capW,capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
 function battles(){S.battles=[];
-  const groups=new Map();const zb=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<.08||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
+  const groups=new Map();const zb=new Map();const tired=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<ATK_ORG||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){if(u.tag===S.player&&u.org<ATK_ORG){const k=u.p+'|'+u.att;tired.set(k,(tired.get(k)||0)+1)}u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
+  for(const[k,n]of tired){const[a,b]=k.split('|').map(Number);log(`${pname(a)}的 ${n} 個師組織度低於 ${Math.round(ATK_ORG*100)}%,太累了無法進攻${pname(b)},命令已取消。先原地休息,等組織度恢復再下令。`,'warn','mil')}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
   for(let[E,A]of groups){let D=(S.at[E]||[]).filter(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag)));
     if(!D.length){for(const a of A){a.att=null;if(a.path[0]!==E){a.path=[E];mvNote(a,'bt')}}continue}
