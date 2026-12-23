@@ -59,7 +59,8 @@ function hireAdv(N,id){if(p2On(N))return p2Hire(N,id);const a=advList(N.tag).fin
 function peopleMods(N,m){const add=o=>{for(const[k,v]of Object.entries(o))m[k]=(m[k]||0)+v};
   m.ppg=0;m.mpm=0;if(p2On(N)){p2Mods(N,m);return}const lt=leaderTrait(N);if(lt)add(lt.m);
   for(const a of advHired(N))add(ADV_TRAIT[a.tr].m)}
-function ppDay(N){const m=mods(N);N.pp=Math.min(999,(N.pp||0)+(N.major?1:.6)+(m.ppg||0))}
+function ppRate(N){return(N.major?1:.6)+(mods(N).ppg||0)-guarUpkeep(N)}
+function ppDay(N){N.pp=Math.max(Math.min(0,N.pp||0),Math.min(999,(N.pp||0)+ppRate(N)))}
 // ---------- 將領 ----------
 const GTRAIT={
   armor:{n:'裝甲專家',d:'裝甲師攻擊 +15%'},

@@ -1445,9 +1445,28 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
     if(nb){p.push([`和${nm(X.tag)}接壤(意識形態不同的大國)`,INV_W.nb]);const e=ateNb(X.tag,t);if(e)p.push([`${nm(X.tag)}併吞了鄰國${NATION_DEF[e][0]}`,INV_W.ate])}
     if(dem)p.push([`${nm(X.tag)}正在索取領土或準備宣戰`,INV_W.dem]);const v=p.reduce((a,x)=>a+x[1],0);if(!best||v>best.v)best={v,p}}
   if(best)parts.push(...best.p);
-  const g=f.m.filter(m=>N_(m).guar.includes(t));if(g.length)parts.push([`${g.slice(0,2).map(nm).join('、')}保證它的獨立`,INV_W.guar]);
+  const g=f.m.filter(m=>N_(m).guar.includes(t)&&!guarDistrust(N_(m)));if(g.length)parts.push([`${g.slice(0,2).map(nm).join('、')}保證它的獨立`,INV_W.guar]);
   if(TRAD_NEUTRAL.has(t)&&!N.war.length)parts.push(['傳統中立國',INV_W.neu]);
   const raw=parts.reduce((a,x)=>a+x[1],0);return{s:Math.floor(raw+1e-9),ok:raw>=INV_NEED-1e-9,parts}}
+/* 保證獨立(0.45,所有國家相同):自己按的保證每天扣 GUAR_PP 政治點數(N.guarB 記下日期),國策和事件給的不扣。
+   取消:戰爭支持 −GUAR_WS;對方正受到威脅(有國家在索取領土、製造戰爭藉口或準備進攻)時再扣穩定度 −GUAR_STAB;GUAR_BRK 天內其他受保證國的加入意願不算我國的保證 */
+const GUAR_PP=.2,GUAR_WS=.05,GUAR_STAB=.05,GUAR_BRK=180;
+const guarPaid=(N,t)=>!!(N.guarB&&N.guarB[t]!=null&&N.guar.includes(t));
+function guarUpkeep(N){if(!N.guarB)return 0;let k=0;for(const t of N.guar)if(N.guarB[t]!=null&&alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t))k++;/* 已經同陣營或互相交戰的不算 */return k*GUAR_PP}
+const guarDistrust=N=>N.guarBrk!=null&&S.day-N.guarBrk<GUAR_BRK;
+function guarThreat(t){return Object.values(S.nations).some(X=>X.alive&&X.tag!==t&&!atWar(X.tag,t)&&(demandsOn(X.tag,t)||planTarget(X)===t))}
+function guarAdd(N,t){if(N.guar.includes(t))return;N.guar.push(t);(N.guarB=N.guarB||{})[t]=S.day}
+function guarDrop(N,t){const thr=guarThreat(t);N.guar=N.guar.filter(x=>x!==t);if(N.guarB)delete N.guarB[t];(N.guarBrkT=N.guarBrkT||{})[t]=S.day;N.guarBrk=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);if(thr)N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);return thr}
+/* 誰最可能進攻 t:只用公開的事(索取領土、製造藉口、接壤的不同意識形態大國、併吞過它的鄰國) */
+function guarFoes(N,t){const T=N_(t),l=[];for(const X of Object.values(S.nations)){if(!X.alive||X.tag===t||X.tag===N.tag||X.over||allied(X.tag,t)||atWar(X.tag,t))continue;let v=0,w=[];if(demandsOn(X.tag,t)){v+=30;w.push('正在索取領土或準備宣戰')}
+    if(X.major&&X.ideo!==T.ideo&&borders(t,X.tag)){v+=15;w.push('接壤的大國');if(ateNb(X.tag,t)){v+=10;w.push('併吞過它的鄰國')}}if(v)l.push({t:X.tag,v,w:w.join('、')})}return l.sort((a,b)=>b.v-a.v).slice(0,2)}
+function guarText(N,t){const T=N_(t),me=N.tag,nms=l=>l.slice(0,5).map(nm).join('、')+(l.length>5?` 等 ${l.length} 國`:''),dv=x=>S.units.reduce((a,u)=>a+(u.tag===x&&!u.sea?1:0),0);
+  const fb=factionOf(t),w=new Set(fb?fb.m.filter(x=>x!==t&&alive(x)):[]);for(const X of Object.values(S.nations))if(X.alive&&X.tag!==me&&X.tag!==t&&X.guar.includes(t))w.add(X.tag);w.delete(me);
+  const fa=factionOf(me),no=fa?fa.m.filter(x=>x!==me&&alive(x)&&!w.has(x)):[],fo=guarFoes(N,t),fal=fo.filter(x=>allied(x.t,me)).map(x=>x.t),nap=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&hasNap(me,X.tag)&&!allied(X.tag,t)).map(X=>X.tag),wr=T.war.filter(alive);
+  return `要保證${nm(t)}的獨立嗎?\n\n・${nm(t)}被攻擊時,我國會自動參戰,到時候不會再問一次。${wr.length?`\n・它正在和${nms(wr)}交戰:保證只管以後的新戰爭,現在不會參戰。`:''}${nap.length?`\n・我國和${nms(nap)}有互不侵犯條約:它們進攻時,我國不會參戰。`:''}${fal.length?`\n・${nms(fal)}是我國的盟友:盟友進攻它時,我國不會參戰,這份保證擋不住。`:''}\n・會一起保護它的國家:${w.size?nms([...w]):'沒有'}${no.length?`\n・不會跟著參戰的盟友:${nms(no)}(陣營只保護被攻擊的成員)`:''}\n・目前最可能進攻它的國家:${fo.length?fo.map(x=>`${nm(x.t)}(${x.w},${dv(x.t)} 師)`).join('、')+`。我國 ${dv(me)} 師,${nm(t)} ${dv(t)} 師`:'看不出來'}\n・它如果被併入或割讓領土,保證可能直接失效。\n\n代價:維持期間每天 −${GUAR_PP} 政治點數。取消時戰爭支持 −${Math.round(GUAR_WS*100)}%;在它受到威脅時取消,穩定度再 −${Math.round(GUAR_STAB*100)}%。${fa?`\n好處:它加入我國陣營的意願 +${INV_W.guar}。`:''}`}
+/* 保證成立當天的回電(遊戲寫的,不是史料原文) */
+const GUAR_RE={CZE:'「我們把貴國的聲明唸給全國聽了。請務必記得。」',POL:'「聲明收到了。我們已經放進檔案櫃,和其他幾國的放在一起。」',AUS:'「謝謝。最近願意這樣說的國家不多。」',CHI:'「來電已經譯好,抄送各部隊。」'},GUAR_GEN=['「聲明收到。外交部今天晚一點才熄燈。」','「我們已經把貴國大使館的電話,抄在總理桌上。」','「謝謝。希望這份聲明永遠用不到。」'];
+function guarReply(t,again){if(again)return'「這是貴國的第二份聲明。第一份,我們也還留著。」';return GUAR_RE[t]||GUAR_GEN[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%GUAR_GEN.length]}
 const invScoreText=r=>`加入意願 ${r.s} / ${INV_NEED}(${r.parts.map(([n,v])=>`${n} ${v<0?'−':'+'}${Math.abs(Math.round(v))}`).join(';')})`;
 function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
   // 共產與法西斯互不結盟;曾和陣營成員交戰過的國家不加入(例如政變後的蘇聯被拉進軸心國)

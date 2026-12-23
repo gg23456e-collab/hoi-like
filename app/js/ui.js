@@ -752,7 +752,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
     h+=det(mp.ts,N.stab||0,0,'穩定度','1%')+det(mp.tw,N.ws||0,.02,'戰爭支持','1.2%')}
   if(S.exp)h+=spiritsHTML(N)+decisionsHTML(N);
   if(p2On(N))h+=p2AdvPane(N);else{
-  h+=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。聘用一位顧問需要 ${ADV_COST} 點,每個職位一人,換人不退點數。</p>`;
+  h+=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 ${ppRate(N)<0?'−':'+'}${Math.abs(ppRate(N)).toFixed(1)}${guarUpkeep(N)?`,已扣掉維持保證 ${guarUpkeep(N).toFixed(1)}`:''})。聘用一位顧問需要 ${ADV_COST} 點,每個職位一人,換人不退點數。</p>`;
   const hired=advHired(N);
   for(const[r,rn]of Object.entries(ADV_ROLE)){const cur=hired.find(a=>a.role===r);const cand=advList(S.player).filter(a=>a.role===r&&(!cur||a.id!==cur.id));
     h+=`<div class="row"><span class="grow"><small class="mut">${rn}</small><div>${cur?`<b>${esc(cur.n)}</b> <span class="small mut">${ADV_TRAIT[cur.tr].d}</span>`:'<span class="mut">空缺</span>'}</div>${cand.map(a=>`<div class="small">${esc(a.n)}:${ADV_TRAIT[a.tr].d} <button class="sm" data-act="hire" data-k="${a.id}" ${(N.pp||0)<ADV_COST?`disabled title="政治點數不足(需要 ${ADV_COST})"`:''}>聘用</button>${(N.pp||0)<ADV_COST?` <span class="small mut">(政治點數不足)</span>`:''}${cur?` <span class="small mut">(將取代${esc(cur.n)})</span>`:''}</div>`).join('')}</span></div>`}}
@@ -1343,7 +1343,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
       if(N.just&&N.just.tgt===t)h+=`<span class="small mut">正在製造戰爭藉口,剩 ${N.just.days} 天</span>`;
       else if(N.justDone&&N.justDone.tgt===t&&S.day<N.justDone.until)h+=`<button class="pri" data-act="war">宣戰</button>`;
       else h+=allyWarFoes(N).includes(t)?`<button data-act="justify" title="同陣營盟友正在和${esc(nm(t))}作戰,準備 7 天後可以宣戰">加入盟友對${esc(nm(t))}的戰爭(準備 7 天)</button>`:`<button data-act="justify">製造戰爭藉口</button>`;
-      h+=N.guar.includes(t)?`<button data-act="unguar">取消保證</button>`:`<button data-act="guar">保證獨立</button>`;
+      h+=N.guar.includes(t)?`<button data-act="unguar" title="${guarPaid(N,t)?`維持中:每天 −${GUAR_PP} 政治點數。`:'國策或事件給的保證,不扣政治點數。'}取消要付代價,按下後會先說明">取消保證</button>`:`<button data-act="guar" title="它被攻擊時,我國會自動參戰。按下後會先列出誰會一起參戰與代價">保證獨立</button>`;
       if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac){const c=inviteCost(t,N.fac),iw=inviteWhy(t,N.fac);h+=`<button data-act="invite" title="花費政治點數 ${c}(25 + 對方的師數;已有共同敵人的國家只要 25)、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${c})</button><div class="small mut" style="flex-basis:100%">${iw?`不會接受邀請:${esc(iw)}`:'會接受邀請'}</div>`}
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
@@ -1559,8 +1559,10 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'peace':{const t=UI.dipSel;if(aiAcceptPeace(t,S.player)||!N_(t).ai){/* 先確認再停戰:寫明會不會開和會、土地怎麼算、停戰後還在和誰打 */
       const cf=!S.conf&&typeof confNeg==='function'&&window.CAPT!=='oldconf'?confNeg(S.player,t):null;const off=new Set(cf?[...cf.neg.sw,...cf.neg.sl]:[t,...Object.values(S.nations).filter(X=>X.over===t).map(X=>X.tag)]);const left=N.war.filter(x=>alive(x)&&!off.has(x));
       askYes(`${nm(t)}願意和談。\n\n${cf?'・會召開和會,只談雙方實際佔著的土地;談完就停戰,沒有談到的佔領區歸還原本的國家。':'・立刻停戰,不召開和會;雙方佔著的省份歸佔領的一方。'}${left.length?`\n・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}。`:''}\n\n要現在開始嗎?`,'開始和談','先不要').then(ok=>{if(!ok||!alive(t)||!atWar(S.player,t))return;makePeace(S.player,t,true);UI.dirty=true;renderPane(true)})}else log(peaceWhy(t,S.player),'warn');/* log 的 warn 也會跳提示,同時留在戰報 */break}
-    case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
-    case'unguar':ltrUnmark('guar',UI.dipSel);N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
+    case'guar':{const t=UI.dipSel;if(N.guar.includes(t))break;askYes(guarText(N,t),'保證獨立','取消').then(ok=>{if(!ok||!alive(t)||atWar(S.player,t)||N.guar.includes(t))return;const again=!!(N.guarBrkT&&N.guarBrkT[t]);guarAdd(N,t);log(`你保證了${nm(t)}的獨立。`);
+      const x=guarReply(t,again);log(`${nm(t)}來電:${x}`,'');chron(`${nm(t)}來電:${x}`,'mail');if(window.ltrShow)window.ltrShow(t,`${nm(t)}來電`,x);UI.dirty=true;renderPane(true)});break}
+    case'unguar':{const t=UI.dipSel,thr=guarThreat(t),ot=N.guar.filter(x=>x!==t&&alive(x)&&!allied(N.tag,x));
+      askYes(`確定要取消對${nm(t)}的保證嗎?\n・戰爭支持 −${Math.round(GUAR_WS*100)}%${thr?`\n・${nm(t)}正受到威脅,這時候抽手:穩定度 −${Math.round(GUAR_STAB*100)}%`:''}${ot.length?`\n・其他受我國保證的國家(${ot.slice(0,4).map(nm).join('、')}${ot.length>4?` 等 ${ot.length} 國`:''})半年內不再因為保證而增加加入意願`:''}`,'取消保證','維持').then(ok=>{if(!ok||!N.guar.includes(t))return;const r=guarDrop(N,t);ltrUnmark('guar',t);log(`我國取消了對${nm(t)}的保證:戰爭支持 −${Math.round(GUAR_WS*100)}%${r?`、穩定度 −${Math.round(GUAR_STAB*100)}%`:''}。`,'warn');UI.dirty=true;renderPane(true)});break}
     case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}
       const cost=inviteCost(t,fk);if((N.pp||0)<cost){toast(`政治點數不足(邀請需要 ${cost})。`,'warn');break}
       const wars=T.war.filter(alive);
@@ -2201,7 +2203,7 @@ function p2OutHTML(N,a){const st=p2St(N);
   if(a.out&&a.out.keep&&p2Focus(N,a.out.keep))return `<div class="small mut">不會離開(已完成「${esc(p2FocusName(N.tag,a.out.keep))}」)</div>`;
   return a.out?`<div class="small" style="color:${P2R}">離開:${esc(a.out.t)}${a.back?`;${esc(a.back.t)}後可以再聘`:''}</div>`:'<div class="small mut">不會離開</div>'}
 function p2AdvPane(N){const D=PEOPLE2[N.tag];const st=p2St(N);
-  let h=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 +${((N.major?1:.6)+(mods(N).ppg||0)).toFixed(1)})。每個職位一人;同職位換人直接取代。自己解聘不花點數,但同職位 30 天內不能再聘;顧問被迫離開時,職位可以立刻再聘,下一位半價。紅字是離開的條件。</p>`;
+  let h=`<h2>顧問</h2><p class="small mut">政治點數 ${Math.floor(N.pp||0)}(每日 ${ppRate(N)<0?'−':'+'}${Math.abs(ppRate(N)).toFixed(1)}${guarUpkeep(N)?`,已扣掉維持保證 ${guarUpkeep(N).toFixed(1)}`:''})。每個職位一人;同職位換人直接取代。自己解聘不花點數,但同職位 30 天內不能再聘;顧問被迫離開時,職位可以立刻再聘,下一位半價。紅字是離開的條件。</p>`;
   for(const[r,rn]of Object.entries(ADV_ROLE2)){const L=p2Adv(N.tag).filter(a=>a.role===r);if(!L.length)continue;const cur=p2Role(N,r);
     const title=r==='pol'&&D.polTitle?D.polTitle:rn;const lock=st.lock[r]>S.day?st.lock[r]-S.day:0;
     h+=`<div class="row" style="align-items:flex-start"><span class="grow"><small class="mut">${esc(title)}${st.half[r]?' · <span style="color:#a7d38c">下一位半價</span>':''}${lock?` · <span style="color:${P2B}">${lock} 天後才能再聘</span>`:''}</small>`;
