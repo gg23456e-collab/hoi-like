@@ -1368,14 +1368,18 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   const allyMsg=S.player&&t!==S.player&&(allied(S.player,t)||typeof coBell==='function'&&coBell(S.player,t))?allyExitNote(t,`向${nm(main)}投降,退出戰爭`):null;
   evacAllies(t);
   // 海外殖民地:維琪法國或交給盟友
-  let colTo=null;
+  let colTo=null,colAl=[];
   if(t==='FRA'&&(factionOf(main)===S.fac.AX||main==='GER'||main==='ITA')){makeNation('VIC');colTo='VIC';
     S.prov.forEach((q,i)=>{if(q.o==='FRA'&&q.c==='FRA'&&!colonial('FRA',i)&&P[i].lat<46.6&&P[i].lon>-1){q.o='VIC';q.c='VIC'}});
     const V=N_('VIC');const vp=S.prov.map((q,i)=>i).filter(i=>S.prov[i].o==='VIC').sort((a,b)=>PV[b]-PV[a]);if(vp.length)V.capital=vp[0]}
   else{const f=factionOf(t);if(f){const nv={};/* 殖民地交給海軍最強的盟友(要靠海軍才守得住;原本看軍工,荷屬東印度會先給法國、再變成維琪法國的)。所有國家相同;CAPT=oldcol 恢復 */if(S.exp&&window.CAPT!=='oldcol')for(const x of S.fleets)nv[x.tag]=(nv[x.tag]||0)+surfStr(x);
-      const al=f.m.filter(m=>m!==t&&alive(m)).sort((a,b)=>(nv[b]||0)-(nv[a]||0)||N_(b).cMil-N_(a).cMil);if(al.length)colTo=al[0]}}
-  if(colTo)S.prov.forEach((q,i)=>{if(q.o===t&&q.c===t&&colonial(t,i)){q.o=colTo;q.c=colTo}});
-  for(const u of S.units)if(u.tag===t&&colTo&&S.prov[u.p].c===colTo&&colTo!=='VIC'){u.tag=colTo;u.path=[];u.att=null}
+      const al=f.m.filter(m=>m!==t&&alive(m)).sort((a,b)=>(nv[b]||0)-(nv[a]||0)||N_(b).cMil-N_(a).cMil);if(al.length)colTo=al[0];colAl=al.filter(m=>wars0.some(e=>atWar(m,e)))}}
+  /* 盟友只接手「守得住」的殖民地:正在和同一批敵人作戰,而且 COL_KM 公里內有自己的領土(荷屬東印度 → 英國);其他留給和會分配(原本利比亞會交給沒有參戰的日本)。所有國家相同;CAPT=oldcolc 恢復 */
+  if(colTo&&colTo!=='VIC'&&useConf&&S.exp&&window.CAPT!=='oldcolc'){const COL_KM=2000,ps=colAl.map(m=>[m,S.prov.map((q,i)=>i).filter(i=>i<NL&&S.prov[i].c===m)]);const give=new Map();
+    S.prov.forEach((q,i)=>{if(q.o!==t||q.c!==t||!colonial(t,i))return;const m=ps.find(([,L])=>L.some(x=>km(x,i)<=COL_KM));if(m)give.set(i,m[0])});
+    for(const[i,m]of give){S.prov[i].o=m;S.prov[i].c=m}for(const u of S.units)if(u.tag===t&&!u.sea&&give.has(u.p)){u.tag=give.get(u.p);u.path=[];u.att=null}}
+  else{if(colTo)S.prov.forEach((q,i)=>{if(q.o===t&&q.c===t&&colonial(t,i)){q.o=colTo;q.c=colTo}});
+  for(const u of S.units)if(u.tag===t&&colTo&&S.prov[u.p].c===colTo&&colTo!=='VIC'){u.tag=colTo;u.path=[];u.att=null}}
   // 和會:戰敗國的本土與殖民地留給和會分配;其中別國的核心領土(原主還在)直接還給原主
   let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=P[i].tag;if(X&&X!==t&&alive(X)&&!atWar(X,q.c===t?main:q.c)&&X!==main&&!allied(X,t)){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
   S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
