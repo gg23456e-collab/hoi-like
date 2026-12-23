@@ -296,19 +296,28 @@ function launchZone(N){const Ls=launchZones(N);let z=N.rally!=null&&Ls.has(N.ral
 function launchShip(N,t){const LZ=launchZone(N);let z=LZ.z;if(z==null)return;
   const sub=t==='ss';
   /* 玩家選項:新艦自動開往主力艦隊(戰力最大的水面艦隊)合併;潛艇不跟 */
-  if(N.joinMain&&!sub){const mn=mainFleet(N);if(mn&&mn.z!==z){const g=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');g.ships[t]=1;g.join=mn.id;joinRoute(N,g);
+  if(N.joinMain&&!sub){const mn=mainFleet(N);if(mn&&mn.z!==z){
+    /* 已經有新艦在這裡等航線安全:併進同一支,不要一艘一支 */const wt=S.fleets.find(f=>f.tag===N.tag&&f.jw&&!f.join&&f.z===z&&!f.path.length);if(wt){wt.ships[t]++;const n=SHIP_KEYS.reduce((a,k)=>a+wt.ships[k],0);if(N.tag===S.player)log(`新的${SHIPS[t].n}已在${SEA(z).name}下水,加入等候的新艦(共 ${n} 艘);航線安全後會一起前往主力艦隊。`,'');return}
+    const g=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');g.ships[t]=1;g.join=mn.id;joinRoute(N,g);if(!g.join)g.jw=1;
     if(N.tag===S.player)log(`新的${SHIPS[t].n}已在${SEA(z).name}下水,${g.join?`正前往加入主力艦隊(主力目前在${SEA(mn.z).name}${mn.path&&mn.path.length?`,正開往${SEA(mn.path[mn.path.length-1]).name}`:''})`:'但前往主力艦隊的航線上有較強的敵方艦隊,先留在下水海域'}。`,g.join?'good':'warn');return}}
   let f=S.fleets.find(f=>f.tag===N.tag&&f.z===z&&!f.path.length&&!f.join&&(sub?isSubFleet(f):!isSubFleet(f)));
   if(!f)f=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');f.ships[t]++;
   if(N.tag===S.player){if(LZ.moved==null&&!LZ.danger)logAgg('ship','good','eco',A=>{aggAdd(A,SHIPS[t].n);A.z=z},A=>`本月新艦下水:${aggList(A,' 艘')}(最近一艘加入${SEA(A.z).name}的艦隊)。`);else log(`新的${SHIPS[t].n}已下水,加入${SEA(z).name}的艦隊。`+(LZ.moved!=null?`(${SEA(LZ.moved).name}有較強的敵方艦隊,改在這裡下水)`:`注意:這個海域的敵方艦隊比我方強,而且附近沒有安全的本國海域。`),'warn')}}
-function mainFleet(N){let best=null,bs=0;for(const f of S.fleets)if(f.tag===N.tag&&!f.join&&!isSubFleet(f)){const v=navStr(f);if(v>bs){bs=v;best=f}}return best}
+function mainFleet(N){let best=null,bs=0;for(const f of S.fleets)if(f.tag===N.tag&&!f.join&&!f.jw&&!isSubFleet(f)){/* jw=等航線安全的新艦,不算主力 */const v=navStr(f);if(v>bs){bs=v;best=f}}return best}
 // 新艦開往主力艦隊:航線上(含目的地)任一海域敵方比我方強就不出發,清掉 join
 function joinRoute(N,g){const mn=S.fleets.find(x=>x.id===g.join);if(!mn){g.join=null;g.path=[];return}if(!orderFleet(g,mn.z)){g.join=null;return}
   if(S.exp&&g.path.some(x=>{const c=seaControl(N.tag,x);return c.en>c.mine})){g.path=[];g.join=null}}
 // 每天:到了主力艦隊所在海域就合併;主力移動了就重新導航
-function joinDay(){for(const g of S.fleets){if(!g.join)continue;const mn=S.fleets.find(x=>x.id===g.join&&SHIP_KEYS.some(k=>x.ships[k]>0));if(!mn){g.join=null;continue}
+/* 航線危險而停下的新艦(jw):同海域的併成一支,每 5 天再試一次;玩家自己下令移動或關掉「自動開往主力艦隊」就不再管 */
+function joinWait(){const W=S.fleets.filter(g=>g.jw&&!g.join);if(!W.length)return;const at={};
+  for(const g of W){const N=N_(g.tag);if(!N||!N.alive||!N.joinMain||g.path.length||isSubFleet(g)){delete g.jw;continue}
+    const k=g.tag+g.z,b=at[k];if(b){for(const s of SHIP_KEYS){b.ships[s]+=g.ships[s];b.dmg[s]+=g.dmg[s];g.ships[s]=0;g.dmg[s]=0}g._merged=1;continue}at[k]=g}
+  if(S.day%5)return;
+  for(const k in at){const g=at[k],N=N_(g.tag),mn=mainFleet(N);if(!mn){delete g.jw;continue}g.join=mn.id;if(mn.z===g.z){delete g.jw;continue}joinRoute(N,g);
+    if(g.join){delete g.jw;if(g.tag===S.player)log(`航線安全了:在${SEA(g.z).name}等候的 ${SHIP_KEYS.reduce((a,s)=>a+g.ships[s],0)} 艘新艦出發,前往${SEA(mn.z).name}加入主力艦隊。`,'good')}}}
+function joinDay(){joinWait();for(const g of S.fleets){if(!g.join||g._merged)continue;const mn=S.fleets.find(x=>x.id===g.join&&SHIP_KEYS.some(k=>x.ships[k]>0));if(!mn){g.join=null;continue}
     if(g.z===mn.z){for(const k of SHIP_KEYS){mn.ships[k]+=g.ships[k];mn.dmg[k]+=g.dmg[k];g.ships[k]=0;g.dmg[k]=0}g.join=null;g._merged=1;continue}
-    if(!g.path.length||g.path[g.path.length-1]!==mn.z){joinRoute(N_(g.tag),g);if(!g.join&&g.tag===S.player)log(`開往主力艦隊的新艦停在${SEA(g.z).name}:航線上有較強的敵方艦隊。`,'warn')}}
+    if(!g.path.length||g.path[g.path.length-1]!==mn.z){joinRoute(N_(g.tag),g);if(!g.join)g.jw=1;if(!g.join&&g.tag===S.player)log(`開往主力艦隊的新艦停在${SEA(g.z).name}:航線上有較強的敵方艦隊。安全後會自動再出發。`,'warn')}}
   if(S.fleets.some(g=>g._merged)){S.fleets=S.fleets.filter(g=>!g._merged);S.dirtyMap=true}}
 function isSubFleet(f){return f.ships.ss>0&&!f.ships.dd&&!f.ships.cl&&!f.ships.bb&&!f.ships.cv}
 function pname(p){return P[p].name||('省份 '+p)}
@@ -503,7 +512,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
-    if(cut.length){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');const msg=`${cut.length} 個師斷了補給(可能被包圍):${w}。${escapeTxt(pl,cut[0].p)}`;
+    if(cut.length){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');const msg=`${cut.length} 個師斷了補給(可能被包圍):${w}。${supCutTxt(pl,cut)}`;
       /* 不管自動暫停有沒有打開,都寫進戰報與重大戰損(兩個師以上;一個師的補給時有時無太常見,只跳自動暫停) */if(cut.length>=2)logLoss(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0].p)}
     pocketCheck(pl);regionPocketCheck(pl);corridorCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
@@ -537,6 +546,14 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
 }
 // 玩家勾選「持續自動防禦」+「自動收復本土」:和電腦同一套收復規則(retakeHome);不動手動下令的師、已設定進攻目標或固守的集團軍;20 天內進攻受挫的省份不再派
 // 斷補給時說明怎麼救:最近一個有補給的我方省份,以及途中要經過幾個敵方省份
+/* 斷補給的原因:看斷補給的師最多的那塊陸地。沿海都被較強敵艦控制 → 海運中斷;沒有港口 → 陸路被切斷;其他情況照舊寫最近的補給 */
+function supCutTxt(tag,cut){const L=friendComp(tag),n={};for(const u of cut)if(L[u.p]>=0)n[L[u.p]]=(n[L[u.p]]||0)+1;const k=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];const esc0=escapeTxt(tag,(cut.find(u=>L[u.p]===+k)||cut[0]).p);if(k==null)return esc0;
+  const Z=new Set();let any=false;for(let i=0;i<NL;i++)if(L[i]===+k){if(S.sup[tag]&&S.sup[tag][i]>0)any=true;for(const z of P[i].s)Z.add(z)}
+  if(any){const rc=cut.some(u=>(S._rcut||[]).includes(u.p));return rc?'原因:佔領區的抵抗太高,游擊隊切斷了補給,需要增派守軍。'+esc0:esc0}
+  if(!Z.size)return '原因:陸路被敵軍切斷,這一帶也沒有港口。'+esc0;
+  const bad=[...Z].map(z=>({z,...seaControl(tag,z)})).filter(x=>x.en>x.mine).sort((a,b)=>(b.en-b.mine)-(a.en-a.mine));
+  if(bad.length)return `原因:海運中斷。這一帶靠港口補給,但${bad.length===Z.size?'沿海都':''}被較強的敵方艦隊控制:${bad.slice(0,2).map(x=>`${SEA(x.z).name}(敵方戰力 ${Math.round(x.en)},我方 ${Math.round(x.mine)})`).join('、')}${bad.length>2?' 等':''}。艦隊奪回其中一片海域的優勢,或打通陸路,補給就會恢復。`;
+  return '原因:海運中斷。這一帶靠港口補給,但從我方港口過來的航線被敵方艦隊切斷,或距離太遠(最多 3 個海域)。'}
 function escapeTxt(tag,p0){const sup=S.sup&&S.sup[tag];if(!sup)return'';const prev=new Map([[p0,-1]]);const Q=[p0];let hit=-1;
   while(Q.length&&hit<0){const p=Q.shift();for(const q of NB[p]){if(q>=NL||prev.has(q)||!canEnter(tag,q))continue;prev.set(q,p);if(sup[q]>0&&friendly(tag,q)&&!hostileAt(tag,q)){hit=q;break}Q.push(q)}}
   if(hit<0)return'附近找不到有補給的我方省份,只能靠海運或空投補給撐住。';const path=[];for(let q=hit;q!==p0&&q>=0;q=prev.get(q))path.unshift(q);
@@ -757,6 +774,10 @@ function moveUnits(){
     const tm=marchTm(u,nx);
     if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
+/* 首都新聞:寫出一起進攻的國家(這場戰鬥中出過力、占攻方師數一成以上),先進城的寫在後面;城市歸屬不變 */
+function capNews(p,tag,old){const bt=typeof BT!=='undefined'&&BT.get(p),c={};let n=0;if(bt&&(bt.at===tag||allied(bt.at,tag)))for(const u of S.units)if(bt.a.has(u.id)||u.att===p){c[u.tag]=(c[u.tag]||0)+1;n++}
+  const L=Object.keys(c).filter(t=>c[t]>=n*.1&&(t===tag||allied(t,tag))).sort((a,b)=>c[b]-c[a]);if(!L.includes(tag))L.push(tag);const w=`${nm(old)}的首都${pname(p)}!`;if(L.length<2)return `${nm(tag)}攻佔了${w}`;
+  return `${L.slice(0,3).map(nm).join('、')}${L.length>3?'等國':''}聯軍攻佔了${w}(參戰:${L.slice(0,4).map(t=>`${nm(t)}${c[t]?` ${c[t]} 師`:''}`).join('、')};${nm(tag)}的部隊先進城)`}
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
   const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;{const W=N_(tag);if(W)(W._gain||(W._gain={}))[old]=S.day}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;q.lost=old;ctbCapture(p,old);
   // 國策「焦土」:本國核心省份失守時,工廠全部被破壞
@@ -772,7 +793,7 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
   // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
   /* 本土小省份(勝利點 5 以下)收回時也寫日誌,和失守的通知對應(重要城市由 cityNews 通知) */if(tag===S.player&&homeLand0(tag,p)&&PV[p]<5&&atWar(tag,old)){const R=N_(tag)._rt&&N_(tag)._rt[p];log(`我軍收復本土省份${pname(p)}${R&&R.on!=null?'(自動收復)':''}。`,'good','mil')}
   if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。${defPriNote(old,p,tag)}`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
-  if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(`${nm(tag)}攻佔了${nm(old)}的首都${pname(p)}!`,'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);relocateCapital(old)}
+  if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(capNews(p,tag,old),'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);relocateCapital(old)}
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
 // 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上
 function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
