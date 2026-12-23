@@ -163,11 +163,11 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   const T=new Set();for(const p of F)for(const q of NB[p])if(q<NL&&isEn(S.prov[q].c))T.add(q);
   const used=new Set();
   const keep=A.keep||0;const left={};if(keep)for(const u of us)if(idle(u))left[u.p]=(left[u.p]||0)+1;/* 每個省份至少留守 keep 個師不參加進攻 */
-  let launched=false,best=null;const aR=A.atkR||1;/* 進攻門檻:預估戰力比達到這個值才進攻(玩家可設定,預設 1.0) */
+  let launched=false,best=null,ob=null;/* ob:指定目標自己沒有打的原因(介面用) */const aR=A.atkR||1;/* 進攻門檻:預估戰力比達到這個值才進攻(玩家可設定,預設 1.0) */
   const base2=Math.min(...F.map(p=>km(p,A.obj)))+50;
   for(const e of [...T].filter(e=>!(A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)&&A._give[e]==null&&km(e,A.obj)<=base2).sort((a,b)=>km(a,A.obj)-km(b,A.obj)).slice(0,5)){
     const us2=[];for(const q of NB[e]){if(q>=NL||!canStrike(tag,q,e))continue;/* 站在沒有參戰的盟友省份上不能從那裡進攻(和電腦同一條規則),不算進這次進攻 */for(const u of (S.at[q]||[]))if(u.army===A.id&&u.tag===tag&&!u.man&&idle(u)&&!used.has(u)&&u.org>.55&&u.str>.4){if(keep&&(left[q]||0)<=keep)continue;us2.push(u);if(keep)left[q]--}}
-    if(!us2.length)continue;const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
+    if(!us2.length){if(e===A.obj)ob={e,n:0};continue}const D=(S.at[e]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));const cap=(WIDTH[PT[e]]||8)*13;
     // 借兵:前線省份常被其他集團軍的師佔滿補給上限,它們不會參加這次進攻。自己的兵力不夠時,借用相鄰省份裡「沒有進攻目標」的本國集團軍的閒置師
     // (組織度、兵力門檻相同;每個省份至少留 1 個師,或那個集團軍自己設的留守數)
     const lend=[];{const AM={};for(const B of N.armies||[])AM[B.id]=B;
@@ -183,7 +183,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     const ds=withDefOrg(DD,etaTo(us2,e),()=>widthPow(DD,e,false,cap));/* 守軍走到時已恢復的組織度 */const dz=ds*zoneMod(S.prov[e].c,e,1);let ap=odds(us2),bor=0;
     if(lend.length&&DD.length&&!(ap>dz*aR)){const ap2=odds(us2.concat(lend));if(ap2>dz*aR){ap=ap2;bor=lend.length;us2.push(...lend);/* 借來的師記下借用的集團軍:戰功算在發動進攻的集團軍(只影響紀錄與顯示) */for(const u of lend)u.lent={a:A.id,e}}}
     if(!DD.length||ap>dz*aR){/* 空省份也要算旁邊會趕來增援的敵軍(否則會出現 1 對 6、勝算 0.30) */for(const u of us2){u.path=[e];u.rd=null;used.add(u);mvNote(u,'at',A.n+(u.lent&&u.lent.a===A.id&&u.army!==A.id?'(借調)':''))}launched=true;
-      if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day};if(DD.length)predNote(tag,e,ap/Math.max(.1,dz))}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(!best||r>best.r){
+      if(bor&&tag===S.player){A._borL=A._borL||{};if(!(S.day-(A._borL[e]??-99)<10)){A._borL[e]=S.day;log(`${A.n}進攻${pname(e)}:另借用旁邊沒有進攻目標的集團軍 ${bor} 個師一起進攻(戰力比 ${(ap/Math.max(.1,dz)).toFixed(2)});打完會回到原本的集團軍。`)}}A._atk=A._atk||{};if(!A._atk[e])A._atk[e]={d:S.day};if(DD.length)predNote(tag,e,ap/Math.max(.1,dz))}else{if(keep)for(const u of us2)left[u.p]=(left[u.p]||0)+1;const r=ap/Math.max(.1,dz);if(e===A.obj)ob={e,r,thr:aR,n:us2.length,nD:D.length,nr:nr.length+inc.length};if(!best||r>best.r){
       // 介面用:這一省為什麼打不動。我方:相鄰可用、相鄰但組織度或兵力不足、還在路上、留守、超出戰場寬度;敵方:要塞、工事、地形、空中優勢
       const adj=us.filter(u=>NB[u.p].includes(e)&&!u.man&&u.att==null&&!u.path.length);const lo=adj.filter(u=>!(u.org>.55&&u.str>.4)).length;
       const road=us.filter(u=>u.path.length&&u.att==null&&NB[u.path[u.path.length-1]].includes(e)).length;const kept=keep?adj.filter(u=>u.org>.55&&u.str>.4).length-us2.length:0;
@@ -191,7 +191,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
       let w=0,fit=0;for(const u of all.slice().sort((x,y)=>unitPow(y,e,true)-unitPow(x,e,true))){const uw=UT(u).w;if(w&&w+uw>wA)continue;w+=uw;fit++}
       const Ds=D.length?D:inc;const entr=Ds.length?Ds.reduce((a2,d)=>a2+(d.entr||0),0)/Ds.length:0;const am=zoneMod(tag,e,1)/Math.max(.1,zoneMod(S.prov[e].c,e,1));
       best={e,r,thr:aR,n:us2.length,lo,road,kept:Math.max(0,kept),wide:Math.max(0,all.length-fit),dirs,fort:S.prov[e].fort||0,entr,tdef:(TERRAIN[PT[e]]||{}).def||1,tn:(TERRAIN[PT[e]]||{}).n||'',air:am,nD:D.length}}}}
-  /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length};
+  /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length,obj:ob};
   // 僵局提醒:連續 60 天都在等待、沒有發動進攻時通知一次(之後每 120 天提醒一次)
   /* 換了進攻目標或前線:等待天數重新計算(原本只有發動進攻才歸零,換目標後還顯示舊目標的等待天數) */{const wk=A.obj+'|'+(A.front?A.front.tgt:'');if(A._wk!==wk){A._wk=wk;A._w0=null;A._wN=null;A._wK=null}}
   if(!A._why){A._w0=null;A._wN=null;A._wK=null}else{if(A._w0==null)A._w0=S.day;const wd=S.day-A._w0;
@@ -250,6 +250,6 @@ function eliteSwap(N){if(!S.exp||window.CAPT==='noswap')return;const tag=N.tag;l
   if(done.length&&tag===S.player)logAgg('swap','','mil',X=>{for(const d of done)aggAdd(X,d.replace(/ \d+ 個師$/,''),+d.match(/(\d+) 個師$/)[1])},X=>`本月精銳輪換:${aggList(X,' 個師')}換到進攻目標前的前線(前線補給上限已滿,和其他集團軍較弱的師對調)。`)}
 function plansTick(N){window._pullBuf={};spoTick(N);
   /* 對手已投降或不再交戰的前線(不是邊境布防):清掉,不要讓卡片一直寫「對南斯拉夫前線」;持續自動防禦開著時交給它重新分配 */
-  for(const A of N.armies||[]){const t=A.front&&A.front.tgt;if(!t||A.front.border||atWar(N.tag,t))continue;const X=N_(t);const why=!X||!X.alive||X.capSI?'已投降':'已不再交戰';A.front=null;A.manFront=false;if(N.tag===S.player)log(`${A.n}的對${nm(t)}前線已結束(${nm(t)}${why})。${N.autoDef?'持續自動防禦會重新分配它的前線。':'請重新指派前線,或交給自動防禦。'}`,'warn','mil');if(N.autoDef)N._adNow=true}
+  for(const A of N.armies||[]){const t=A.front&&A.front.tgt;if(!t||A.front.border||atWar(N.tag,t))continue;const X=N_(t);const why=!X||!X.alive||X.capSI?(X&&X.anx&&!X.alive?'已併入'+nm(X.anx):'已投降'):'已不再交戰';A.front=null;A.manFront=false;if(N.tag===S.player)log(`${A.n}的對${nm(t)}前線已結束(${nm(t)}${why})。${N.autoDef?'持續自動防禦會重新分配它的前線。':'請重新指派前線,或交給自動防禦。'}`,'warn','mil');if(N.autoDef)N._adNow=true}
   for(const A of N.armies||[])armyPlanTick(N,A);eliteSwap(N);
   for(const[p,B]of Object.entries(window._pullBuf)){const d=[...B.dest].join('、');const one=(B.ar.length===1?`${B.ar[0].replace(/ \d+$/,'')}:${pname(+p)}有被包圍的危險,撤出 ${B.n} 個師到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`:`${pname(+p)}有被包圍的危險:${B.ar.length} 個集團軍共撤出 ${B.n} 個師(${B.ar.join('、')})到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`);/* 每月合併成一行:本月次數與總數,加上最近一次的細節 */logAgg('pull','warn','mil',A=>{A.dv=(A.dv||0)+B.n;A.last=one},A=>A.n>1?`本月因有被包圍的危險自動撤兵 ${A.n} 次,共撤出 ${A.dv} 個師。最近一次:${A.last}`:A.last)}window._pullBuf=null}

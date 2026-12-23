@@ -78,7 +78,7 @@ function occTick(){const R=resArr();const up={};
 // ---------- 間諜 ----------
 const SPY_COST=50,SPY_MAX=4,CI_COST=75;
 const SPY_OPS={
-  intel:{n:'收集情報',d:'一年內進攻該國控制的省份時攻擊 +10%',days:30,base:.85},
+  intel:{n:'收集情報',d:'一年內進攻該國控制的省份時攻擊 +10%,並可在外交頁看到對方的動員率、減產和裝備狀況',days:30,base:.85},
   sabot:{n:'破壞工業',d:'摧毀目標 1 座軍工廠或民用工廠',days:75,base:.55,hostile:1},
   resist:{n:'支援抵抗運動',d:'該國佔領區的抵抗程度 +25%',days:40,base:.7,hostile:1},
   steal:{n:'竊取科技',d:'獲得一項對方已完成、你還沒有而且用得上的科技(前置科技已完成;沒有造船廠也沒有艦隊時不偷海軍科技;陸軍學說只能偷自己學說路線的,還沒選路線時不能偷)',days:60,base:.5},
@@ -94,13 +94,17 @@ function opAllowed(N,t,k){const O=SPY_OPS[k];if(!O||!alive(t)||t===N.tag)return 
   if(k==='steal'&&!stealable(N,N_(t)).length)return `${nm(t)}沒有你用得上的科技(前置科技要先完成;沒有造船廠也沒有艦隊時不偷海軍科技)。`;
   if(spyOf(N).ops.some(o=>o.t===t&&o.k===k))return '已經有特工在執行這項任務。';if(spyFree(N)<1)return '沒有空閒的特工,先招募一名。';return true}
 function startOp(N,t,k){const r=opAllowed(N,t,k);if(r!==true)return r;spyOf(N).ops.push({t,k,d:SPY_OPS[k].days});return true}
+/* 一國的裝備狀況:庫存和全軍編制需要量相比。見底=補不滿現有的師,或庫存不到編制的 2%;吃緊=不到 10%。只用來顯示 */
+function eqState(t){const N=N_(t),tot={},gap={};for(const u of S.units){if(u.tag!==t)continue;const e=UT(u).eq;for(const k in e){if(OPT_EQ[k])continue;tot[k]=(tot[k]||0)+e[k];if(u.str<1)gap[k]=(gap[k]||0)+e[k]*(1-u.str)}}
+  const out=[],low=[];for(const k in tot){if(tot[k]<1)continue;const st=N.stock[k]||0;if(st<(gap[k]||0)||st<tot[k]*.02)out.push(k);else if(st<tot[k]*.1)low.push(k)}return{out,low}}
+function eqStateTxt(t){const s=eqState(t),L=a=>a.map(k=>EQ[k]?EQ[k].n:k).join('、');return '裝備:'+(s.out.length?`見底(${L(s.out)})`:'')+(s.out.length&&s.low.length?'、':'')+(s.low.length?`吃緊(${L(s.low)})`:'')+(s.out.length||s.low.length?'':'充足')}
 function intelOn(a,b){const N=N_(a);return !!(N&&N.intel&&N.intel[b]>S.day)}
 function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.ops)o.d--;
   const done=s.ops.filter(o=>o.d<=0);s.ops=s.ops.filter(o=>o.d>0);
   for(const o of done){const T=N_(o.t);if(!T||!T.alive)continue;const O=SPY_OPS[o.k];
     const ch=Math.max(.1,O.base-.12*((T.spy&&T.spy.ci)||0)+(o.k==='coup'?(.4-(T.stab||0)):0)+(o.k==='intel'&&N.ultra===o.t?.2:0));/* 超級機密:對德國的情報行動成功率 +20% */const me=N.tag===S.player,them=o.t===S.player;
     if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them){const w=nm(N.tag);logAgg('ci','good','intel',A=>aggAdd(A,w),A=>`本月反情報單位破獲了 ${A.n} 次間諜行動(${aggList(A)})。`)}continue}
-    if(o.k==='intel'){N.intel=N.intel||{};N.intel[o.t]=S.day+365;if(me)logI(`已取得${nm(o.t)}的軍事情報:一年內進攻其省份攻擊 +10%。`,'good')}
+    if(o.k==='intel'){N.intel=N.intel||{};N.intel[o.t]=S.day+365;if(me)logI(`已取得${nm(o.t)}的軍事情報:一年內進攻其省份攻擊 +10%。${eqStateTxt(o.t)}(外交頁可以查看動員率和裝備,一年內隨時更新)。`,'good')}
     else if(o.k==='sabot'){let n=1;const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c===o.t&&S.prov[i].mil+S.prov[i].civ>0).sort((a,b)=>(S.prov[b].mil+S.prov[b].civ)-(S.prov[a].mil+S.prov[a].civ));
       for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();
       if(me)logI(`破壞行動成功:${nm(o.t)}損失 1 座工廠。`,'good');if(them)logI(`${nm(N.tag)}的特工炸毀了我們 1 座工廠!`,'bad')}

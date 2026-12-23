@@ -6,8 +6,8 @@ function isAI(t){return alive(t)&&N_(t).ai}
 function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(S.exp)return aiTplGen(N,T);if(has(N,'mech1')&&!T.b.mech){T.b={arm:4,mech:2,art:1}}else if(has(N,'mot1')&&!T.b.mot&&!T.b.mech){T.b={arm:4,mot:1,art:1}}}
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
-  aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);
-  aiHomeGuard(N);cityGuard(N);aiArmor(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);expForce(N);aiInvade(N);aiDiplo(N);
+  aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);aiDemob(N);
+  aiHomeGuard(N);cityGuard(N);beachHead(N);aiArmor(N);aiReinforce(N);aiArmy(N);aiDecongest(N);aiNavy(N);expForce(N);aiInvade(N);aiDiplo(N);
 }
 // 本土守備:交戰中的電腦國家保留守軍(守軍不參與前線分配)。首都一定至少留 1 個師(即使首都已是前線);只剩 3 省以下的國家每省至少 1 個師
 // 島國(日本、英國等)的大國:照舊在首都與前 3 大沿海城市留守軍(本土另有依海軍強弱的守備)
@@ -73,7 +73,7 @@ function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n=
   let pre=false;if(!th.length){const pt=portThreat(N);if(pt.length){pre=true;for(let i=0;i<NL;i++)if(P[i].s.length&&pt.some(h=>S.prov[i].c===h||N_(S.prov[i].c)&&N_(S.prov[i].c).over===h))th.push(i)}}
   if(!th.length&&!ic.length)return l;
   const cs=ic.slice();const icS=new Set(ic);/* 佔領來的沿海城市也算(原本只守本國原有領土,法國投降後德國佔領的港口沒人守)。CAPT=oldcst2 恢復 */const occ=!(typeof window!=='undefined'&&window.CAPT==='oldcst2');for(let i=0;i<NL;i++)if((occ||P[i].tag===tag)&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=(pre?PRE_PV:3)&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
-  for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!icS.has(p)&&!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10?2:1,budget);if(n<=0)break;l.push([p,n]);budget-=n}
+  for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!icS.has(p)&&!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10&&!pre?2:1,budget)/* 開戰前先守的港口一律 1 師;開戰後大城市照舊 2 師 */;if(n<=0)break;l.push([p,n]);budget-=n}
   return l}
 // 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
@@ -211,6 +211,14 @@ function aiUnderstrength(N){if(!N.war.length)return false;let n=0,sum=0,mpNeed=0
   if(!n||sum/n>=AI_REFILL_STR)return false;if(S.exp&&window.CAPT!=='oldmpref'&&N.mp<mpNeed)return true;/* 人力不夠補滿現有的師:人力先留給補充 */for(const k in need)if((N.stock[k]||0)<need[k])return true;return false}
 // 首都受威脅:首都或相鄰省份有交戰國的師
 function capThreat(N){const c=N.capital;if(c==null||c<0)return false;return [c,...NB[c]].some(p=>p<NL&&(S.at[p]||[]).some(u=>!u.sea&&atWar(N.tag,u.tag)))}
+/* 電腦超額動員時縮編(0.44.2,電腦,所有國家相同):超過門檻太多、工業懲罰超過 AI_MOB_CRISIS(20%,電腦本來就願意承受的上限)時,每 10 天解散後方最弱的步兵師,最多全軍 3%,降到上限以內為止。只在交戰中(平時的軍隊是開局的歷史配置,停戰後另有復員規則)。
+   不動守軍、待命登陸、志願軍、精銳和緊鄰敵軍的師;人力與裝備照玩家解散的規則退回。原本電腦只會停止訓練:義大利丟掉殖民地後動員率 61%,軍工一直 −80%。CAPT=olddmb 關閉 */
+const DMB_DAYS=10,DMB_R=.03;
+function aiDemob(N){if(!S.exp||mobOld()||window.CAPT==='olddmb'||!N.war.length||S.day-(N._dmb||-99)<DMB_DAYS)return;const pen=x=>mobInfo(N,-x).pen;if(pen(0)<=AI_MOB_CRISIS)return;N._dmb=S.day;
+  const us=S.units.filter(u=>u.tag===N.tag),max=Math.max(1,Math.round(us.length*DMB_R));if(us.length<=5)return;
+  const L=us.filter(u=>!u.sea&&u.type==='inf'&&u.hg==null&&u.og==null&&!u.vol&&!u.elite&&!u._xf&&!(u._stg>S.day)&&!(u._rf>S.day)&&!cgLock(u)&&!disbandWhy(u)).sort((a,b)=>a.str-b.str||a.id-b.id);
+  const out=[];let x=0;for(const u of L){if(out.length>=max||pen(x)<=AI_MOB_CRISIS)break;out.push(u);x+=(UT(u).mp||0)*u.str}
+  if(out.length){disbandUnits(N,out);N._dmbN=(N._dmbN||0)+out.length}}
 function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   /* 新版規則:電腦的擴軍判斷看動員率(和玩家同一條規則):平時不超過門檻,戰時練完後工業懲罰不超過 10% 才繼續練;不再有固定的同時訓練數與師數上限
@@ -307,7 +315,7 @@ function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nost
 // 前線大城市的守軍下限(0.44,電腦,所有國家相同)。CAPT=oldcg 關閉
 // 前線上勝利點 CG_PV 以上的本國城市:守軍至少是相鄰敵軍可攻擊戰力的 1 倍(首都 1.5 倍),換算成師數,最少 2 師,不超過省份補給上限;非首都城市合計最多全軍 CG_SHARE。
 // 只算已經在城裡停留的師:下限以內的師不准調走,接防的人到了才能走。原本路上的師也算守軍,帳面有人、實際是空城(列寧格勒常被芬蘭直接走進去)
-const CG_PV=10,CG_SHARE=.33;
+const CG_PV=10,CG_SHARE=.33,CGC_KM=500,CGC_R=.2;
 const cgOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcg');
 const cgLock=u=>u._cg>=S.day;/* 不准調走(仍可從城裡進攻) */
 const cgStay=u=>u._cga>=S.day;/* 最少的 2 師:也不參加進攻 */
@@ -317,6 +325,10 @@ function cityGuard(N){const tag=N.tag;N._cgN=null;for(const u of S.units)if(u.ta
     let en=0;for(const x of NB[i])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,i);const me=by[i]||[];
     let v=0,n=0;for(const u of me){v+=unitPow(u,i,false);n++}if(!n)for(const u of S.units){if(u.tag!==tag||u.sea)continue;v+=unitPow(u,i,false);if(++n>=20)break}const per=n?Math.max(.01,v/n):1;
     const cap=i===N.capital;L.push({p:i,cap,n:Math.min(Math.max(2,provCap(i)),Math.max(2,Math.ceil(en*(cap?1.5:1)/per)))})}
+  /* 首都還沒在前線、但附近(CGC_KM 公里內)的本土已有省份被敵軍佔領:首都也先留守軍,至少全軍 12%(2~8 師),敵軍更強時照擋得住最強一股的兵力(1.5 倍),最多全軍 CGC_R。
+     原本敵軍到隔壁才有下限:大阪、名古屋先後被空降,東京 27 個師都被調去收復,首都只剩 2 師。CAPT=oldcgc 關閉 */
+  {const c=N.capital;if(c!=null&&c>=0&&window.CAPT!=='oldcgc'&&S.prov[c].c===tag&&!hostileAdj(tag,c)){let en=-1;for(let i=0;i<NL;i++)if(P[i].tag===tag&&atWar(tag,S.prov[i].c)&&km(i,c)<=CGC_KM)en=Math.max(en,enemyAtkPow(tag,i,c));
+    if(en>=0){const me=(by[c]||[]);let v=0,n=0;for(const u of me){v+=unitPow(u,c,false);n++}if(n){const k=Math.min(provCap(c),Math.max(2,Math.round(army*CGC_R)),Math.max(2,Math.min(CAPG_MAX,Math.round(army*CRES_R)),Math.ceil(en*1.5/Math.max(.01,v/n))));L.push({p:c,cap:true,n:k});N._capK={d:S.day,n:k}}}}}
   const o=L.filter(c=>!c.cap).sort((a,b)=>PV[b.p]-PV[a.p]);let left=Math.max(2*o.length,Math.floor(army*CG_SHARE));/* 勝利點高的先滿足;每城至少 2 師 */
   o.forEach((c,k)=>{c.n=Math.max(2,Math.min(c.n,left-2*(o.length-k-1)));left-=c.n});
   N._cgN={};for(const c of L){N._cgN[c.p]=c.n;/* 守軍身分的師先算,再來是閒置、組織度高的步兵 */
@@ -327,6 +339,20 @@ function cityGuard(N){const tag=N.tag;N._cgN=null;for(const u of S.units)if(u.ta
     let sh=c.n-(by[c.p]||[]).length;if(sh>0&&!(typeof window!=='undefined'&&window.CAPT==='oldstay')){
       const lv=(S.at[c.p]||[]).filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.att==null&&u.evD==null&&!(u._stg>S.day)&&!cgKeepGo(u)).sort((x,y)=>(x.hg!=null)-(y.hg!=null)||(x.type==='arm')-(y.type==='arm')||y.org*y.str-x.org*x.str);
       for(const u of lv){if(sh--<=0)break;u.path=[];u.prog=0;u._cg=S.day+4;if(typeof window!=='undefined'&&window.STAYLOG)STAYLOG(tag,c.p,u)}}}}
+// 登陸後先站穩港口(0.44,電腦,所有國家相同)。CAPT=oldbh 關閉
+// 登陸佔領港口後 BH_DAYS 天內:港口留 BH_KEEP 個師;其他師先打隔壁有港口的敵方省份,勝算不夠就在港口等,打下來或期滿才往內陸走。
+// 原本登陸部隊三天內就全部往內陸走,隔壁的上海沒人打,港口也只剩 0~2 個師,被奪回後整批斷補給。史實:日軍 1937 年先打三個月上海才往南京
+const BH_DAYS=30,BH_KEEP=3;
+const bhOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbh');
+function bhMark(tag,p){const N=N_(tag);if(!N||!bhOn()||!P[p].s.length||!friendly(tag,p))return;(N._bh=N._bh||{})[p]=S.day}
+function beachHead(N){if(!N._bh)return;const tag=N.tag;for(const k in N._bh){const p=+k;if(!bhOn()||!N.war.length||S.day-N._bh[k]>BH_DAYS||!friendly(tag,p)){delete N._bh[k];continue}
+    const here=S.units.filter(u=>u.tag===tag&&u.p===p&&!u.sea&&!u.path.length&&u.att==null&&!u.man);if(!here.length)continue;
+    here.sort((a,b)=>(a.type==='arm')-(b.type==='arm')||unitPow(b,p,false)-unitPow(a,p,false));const lock=u=>{u._cg=S.day+4;u._cga=S.day+4};here.slice(0,BH_KEEP).forEach(lock);const rest=here.slice(BH_KEEP);
+    const T=NB[p].filter(e=>e<NL&&P[e].s.length&&atWar(tag,S.prov[e].c)&&canStrike(tag,p,e)).sort((a,b)=>PV[b]-PV[a]);if(!T.length)continue;
+    /* 已經在打隔壁港口的師也算進寬度與兵力 */for(const e of T){const on=S.units.filter(u=>u.tag===tag&&!u.sea&&(u.att===e||u.path.length===1&&u.path[0]===e));const us=rest.filter(u=>u.org>.55&&u.str>.45&&!axNoFort(u,e)&&!(u._cg>=S.day));if(!us.length)continue;
+      const capW=(WIDTH[PT[e]]||8)*13,all=on.concat(us),ap=capPow(all.map(u=>[u,unitPow(u,e,true)*zoneMod(tag,e,1)]),capW)*depthEst(all,capW,e),need=enemyFrontPow(tag,e)*zoneMod(S.prov[e].c,e,1)*1.25;if(ap<=need)continue;
+      let w=0;for(const u of on)w+=UT(u).w;us.sort((a,b)=>unitPow(b,e,true)-unitPow(a,e,true));for(const u of us){if(w&&w+UT(u).w>capW*(depthOn()?2:1.3))break;w+=UT(u).w;u.path=[e];mvNote(u,'at','登陸後打隔壁港口')}break}
+    rest.filter(u=>!u.path.length).forEach(lock)}}
 const cgKeepGo=u=>{const l=u.mv&&u.mv[u.mv.length-1];return !!l&&(['bo','iv','pull','ev','dec'].includes(l.s)||l.s==='af'&&l.x==='前線調整')};
 // 裝甲師的運用(0.44,電腦,所有國家相同)。CAPT=oldax 關閉
 // 1. 守軍(後方城市、港口、邊境)優先派步兵;已經在當守軍的裝甲師,和後方閒置的步兵師換手。
@@ -523,7 +549,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
        安全段:最近 30 天沒被進攻、現在也沒被進攻,而且相鄰敵軍的攻擊力不到我方守軍的 0.8 倍;每段最多抽一半;不抽瓶頸、口袋。CAPT=oldsp 關閉 */
     if(spOn())spTrack(N);
     N._spFrom=null;
-    if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS||!atWar(tag,S.prov[e].c)||friendly(tag,e)){if(S.day-N._sp.d>SP_DAYS&&window.CAPT!=='oldspc')(N._spCD=N._spCD||{})[e]=S.day;if(N._sp.n&&S.day-N._sp.d>SP_DAYS&&spSee(N._sp.c0))log(`${nm(tag)}在${pname(e)}一帶的集結已解散(${SP_DAYS} 天內沒有發動進攻${N._sp.mx!=null?`;集結期間最高戰力比 ${N._sp.mx.toFixed(2)},門檻 1.00`:''})。這一帶 ${SP_CD} 天內不會再集結。`,'good','mil');N._sp=null}else{
+    if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS||!atWar(tag,S.prov[e].c)||friendly(tag,e)){if(S.day-N._sp.d>SP_DAYS&&window.CAPT!=='oldspc')(N._spCD=N._spCD||{})[e]=S.day;if(N._sp.n&&S.day-N._sp.d>SP_DAYS&&spSee(N._sp.c0)){/* 集結期間也可能由其他進攻計畫打過這裡:照實寫 */const now=S.units.some(u=>u.tag===tag&&u.att===e),hit=(S.btLog||[]).some(r=>r.E===e&&r.at===tag&&r.d1>=N._sp.d);log(`${nm(tag)}在${pname(e)}一帶的集結已經 ${SP_DAYS} 天,${now?'進攻還在進行,不再從其他地段增調部隊':hit?'期間進攻過但沒有攻下,已經解散':`沒有發動進攻,已經解散${N._sp.mx!=null?`(最高戰力比 ${N._sp.mx.toFixed(2)},門檻 1.00)`:''}`}。這一帶 ${SP_CD} 天內不會再集結。`,now?'warn':'good','mil')};N._sp=null}else{
       const frS=new Set(fr),stage=NB[e].filter(q=>frS.has(q)&&canStrike(tag,q,e)&&!neck.has(q)&&!pocket.has(q));const capF=p=>Math.max(1,provCap(p)-(oth[p]||0));
       let room=0;for(const q of stage)room+=Math.max(0,capF(q)-desired[q]);
       if(room>=1){const stS=new Set(stage),hit=new Set();for(const b of S.btLog||[])if(S.day-b.d1<=30&&b.dt===tag)hit.add(b.E);
@@ -917,7 +943,7 @@ const EVENTS=[
    ask('JAP','進駐北部法屬印度支那','切斷援華的滇越鐵路:要求維琪法國允許日軍進駐北部印度支那?',[['提出要求',()=>ask('VIC','日本的要求','日本要求進駐北部印度支那。維琪法國無力抵抗。',[['接受',()=>{cede(l,'JAP');log('日軍進駐北部法屬印度支那。','big')}],['拒絕',()=>declareWar('JAP','VIC')]],0)],['不要',()=>{}]],0)}},
  {id:'indo2',d:[1941,7,28],cond:()=>alive('JAP')&&alive('VIC'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat<24&&P[i].lat>8)l.push(i);if(!l.length)return;
-   ask('JAP','進駐南部法屬印度支那','取得進攻東南亞的跳板:要求進駐南部印度支那?(美國將實施石油禁運)',[['提出要求',()=>{cede(l,'JAP');S.wt+=5;log('日軍進駐南部法屬印度支那,美國凍結日本資產並實施石油禁運。','big')}],['不要',()=>{}]],0)}},
+   ask('JAP','進駐南部法屬印度支那','取得進攻東南亞的跳板:要求進駐南部印度支那?'+(alive('USA')&&!atWar('USA','JAP')?'(美國將實施石油禁運)':''),[['提出要求',()=>{cede(l,'JAP');S.wt+=5;log('日軍進駐南部法屬印度支那'+(alive('USA')&&!atWar('USA','JAP')?',美國凍結日本資產並實施石油禁運。':'。'),'big')}],['不要',()=>{}]],0)}},
  {id:'pearl',d:[1941,12,7],cond:()=>alive('JAP')&&alive('USA')&&!atWar('JAP','USA')&&!allied('JAP','USA'),run(){
    ask('JAP','偷襲珍珠港','聯合艦隊已就位。要同時偷襲珍珠港並進攻英美荷在東南亞的屬地嗎?',[['發動攻擊',()=>{
      declareWar('JAP','USA');for(const t of['ENG','NET'])if(alive(t)&&!atWar('JAP',t))declareWar('JAP',t);
@@ -940,12 +966,12 @@ const EVENTS=[
      if(ap)ask(ap,'慕尼黑會議','德國要求取得蘇台德地區。是否同意以換取和平?',[['同意',()=>{if(!N_('CZE').ai)ask('CZE','慕尼黑協定','列強決定把蘇台德割讓給德國。你要接受嗎?',[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);else doIt()}],['拒絕,保證捷克獨立',()=>{N_(ap).guar.push('CZE');log(`${nm(ap)}保證捷克斯洛伐克的獨立。`,'big')}]],0);
      else if(!N_('CZE').ai)ask('CZE','慕尼黑協定','英法同意把蘇台德割讓給德國。你要接受嗎?',[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);
      else doIt()}],['放棄要求',()=>{}]],0)}},
- {id:'prague',d:[1939,3,15],cond:()=>alive('GER')&&alive('CZE')&&!atWar('GER','CZE')&&S.fired.munichOK,run(){
+ {id:'prague',d:[1939,3,15],cond:()=>alive('GER')&&alive('CZE')&&!atWar('GER','CZE')&&annexOK('GER','CZE')&&S.fired.munichOK,run(){
    ask('GER','佔領捷克',`德國可以佔領捷克斯洛伐克的剩餘部分。${Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'))?'\n後果:已有國家保證捷克獨立('+Object.values(S.nations).filter(n=>n.alive&&n.guar.includes('CZE')).map(n=>nm(n.tag)).join('、')+'),選擇佔領會直接對捷克宣戰,保證國會一起參戰。':'\n後果:捷克會收到最後通牒,屈服就整個併入德國;若選擇抵抗則會開戰。'}要行動嗎?`,[['佔領',()=>{
      const g=Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'));
      if(g)declareWar('GER','CZE');else ask('CZE','德國的最後通牒','德國要求接管捷克斯洛伐克剩餘領土。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和德國開戰。',[['屈服',()=>{annex('GER','CZE','德國佔領了捷克斯洛伐克。');if(window.CAPT!=='oldczmp')for(let i=0;i<NL;i++)if(P[i].tag==='CZE'&&S.prov[i].o==='GER'&&!SUDETEN.includes(pname(i)))S.prov[i].nd=1/* 史實:保護國的捷克人和斯洛伐克人不編入德軍。CAPT=oldczmp 恢復 */}],['抵抗',()=>declareWar('GER','CZE')]],0)}],['暫不行動',()=>{}]],0)}},
  {id:'guarPOL',d:[1939,3,31],cond:()=>alive('POL'),run(){for(const t of['ENG','FRA'])if(alive(t)&&!N_(t).guar.includes('POL')&&!allied(t,'POL'))ask(t,'保證波蘭獨立',alive('GER')&&atWar(t,'GER')?'德國的擴張威脅到波蘭。我國已經在和德國作戰,這份保證是表明立場:別的國家進攻波蘭時,我國也會參戰。要保證波蘭的獨立嗎?':'德國的擴張威脅到波蘭。要保證波蘭的獨立嗎?(德國若進攻波蘭,你會自動參戰)',[['提供保證',()=>{N_(t).guar.push('POL');log(`${nm(t)}保證波蘭的獨立。`,'big')}],['不要',()=>{}]],0)}},
- {id:'albania',d:[1939,4,7],cond:()=>alive('ITA')&&alive('ALB')&&!atWar('ITA','ALB'),run(){
+ {id:'albania',d:[1939,4,7],cond:()=>alive('ITA')&&alive('ALB')&&!atWar('ITA','ALB')&&annexOK('ITA','ALB'),run(){
    ask('ITA','入侵阿爾巴尼亞','義大利可以出兵阿爾巴尼亞。要行動嗎?',[['出兵',()=>ask('ALB','義大利的最後通牒','義大利要求接管阿爾巴尼亞。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和義大利開戰。',[['屈服',()=>annex('ITA','ALB','義大利吞併了阿爾巴尼亞。')],['抵抗',()=>declareWar('ITA','ALB')]],0)],['不要',()=>{}]],0)}},
  {id:'pact',d:[1939,8,23],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!allied('SOV','ENG')&&!allied('SOV','FRA'),run(){
    const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};

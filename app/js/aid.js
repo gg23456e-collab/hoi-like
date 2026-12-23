@@ -90,6 +90,9 @@ function aidLend(D,R,n,months){const w=aidWhy(D,R);if(w)return{ok:false,why:w};n
   if(!aidFacWant(R))return{ok:false,why:`${nm(R.tag)}婉拒:目前不需要`};const r=aidRoute(D.tag,R.tag);
   aidS().push({id:aidNewId(),k:'fac',f:D.tag,t:R.tag,n,arr:S.day+r.days,end:S.day+r.days+months*30,on:false});(S.aidN=S.aidN||{eq:0,fac:0,ic:0}).fac++;return{ok:true,n,days:r.days}}
 function aidRecall(id){const L=aidS(),i=L.findIndex(a=>a.id===id);if(i<0)return false;const a=L[i];if(a.k!=='fac')return false;L.splice(i,1);if(aidSeen(a.f,a.t))log(`${nm(a.f)}提前收回借給${nm(a.t)}的 ${a.n} 座軍工廠。`);return true}
+// 受援國投降:借給它的軍工廠立刻還給出借國,運送中的裝備退回(所有國家相同);原本和會讓它以傀儡政府存續時,要等到期或路線中斷才還。CAPT=oldcapaid 恢復
+function aidCap(t){if(!S.aidQ||window.CAPT==='oldcapaid')return;for(let i=S.aidQ.length-1;i>=0;i--){const a=S.aidQ[i];if(a.t!==t)continue;S.aidQ.splice(i,1);const F=N_(a.f);if(!F||!F.alive)continue;
+  if(a.k==='fac'){if(aidSeen(a.f,t))log(`${nm(t)}投降,${nm(a.f)}借出的 ${a.n} 座軍工廠已收回。`)}else{if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n;if(aidSeen(a.f,t))log(`${nm(t)}投降,還在路上的${EQ[a.e].n} ${a.n} 退回${nm(a.f)}。`)}}}
 // 每天:到貨、到期、路線斷了退回
 function aidDay(){if(!S.aidQ||!S.aidQ.length){aidClamp();return}const L=S.aidQ;
   for(let i=L.length-1;i>=0;i--){const a=L[i],F=N_(a.f),T=N_(a.t);const gone=!F||!F.alive||!T||!T.alive||atWar(a.f,a.t);

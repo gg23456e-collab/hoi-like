@@ -227,7 +227,7 @@ PEOPLE2.SOV={
     {id:'SOV_shaposhnikov',role:'army',n:'沙波什尼科夫',cost:150,m:{allDef:.06},fd:{focus:{sov_deep:-.25}},ai:1},
     {id:'SOV_meretskov',role:'army',n:'梅列茨科夫',cost:150,m:{allAtk:.05},in:{c:()=>p2Date(1940),t:'1940 年起'}},
     {id:'SOV_smushkevich',role:'air',n:'斯穆什克維奇',cost:150,m:{res_air:.1},
-      out:{c:N=>atWar(N.tag,'GER')&&!p2Focus(N,'sov_halt'),t:'巴巴羅薩初期空軍損失慘重,被捕(事先完成「停止清洗」就不會發生)',
+      out:{c:N=>atWar(N.tag,'GER')&&!(N_('GER')&&N_('GER').over)&&!p2Focus(N,'sov_halt'),t:'巴巴羅薩初期空軍損失慘重,被捕(事先完成「停止清洗」就不會發生)',
         msg:'德軍入侵後,紅軍航空兵在地面上損失慘重。清洗仍在進行,前空軍司令斯穆什克維奇被內務部逮捕。',keep:'sov_halt'},ai:1},
     {id:'SOV_novikov',role:'air',n:'諾維科夫',cost:150,m:{air:.08},in:{c:N=>atWar(N.tag,'GER'),t:'與德國交戰中'},ai:0},
     {id:'SOV_kuznetsov',role:'nav',n:'庫茲涅佐夫',cost:150,m:{nav:.05},fd:{focus:{sov_bigfleet:-.25}},in:{c:()=>p2Date(1939),t:'1939 年起'}},

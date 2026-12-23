@@ -60,6 +60,7 @@ function airQ(N){return mods(N).air}
 function supAt(tag,z){if(z==null||z<0)return .5;const r=S.zair&&S.zair[z];if(!r)return .5;let own=0,en=0;
   for(const t in r.F){if(allied(tag,t))own+=r.F[t];else if(atWar(tag,t))en+=r.F[t]}
   if(own+en<1)return .5;return (own+1)/(own+en+2)}
+/* 顯示用:無條件捨去。49.6% 不能顯示成 50%(空降門檻 50%、海上補給 65%) */function supPct(tag,z){return Math.floor(supAt(tag,z)*100+1e-6)}
 function supProv(tag,p){return supAt(tag,PAZ[p])}
 // 地面戰鬥的空軍修正:制空權 + 近接支援
 // 國策的空域條件:中美空軍混合團(usMix:空域裡有美國戰鬥機)、馬基 C.202(medAir:地中海與北非空域)
@@ -125,6 +126,12 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
 }
 // ---------- 空降 ----------
+/* 0.44.2:運輸機要載得動才能跳。每師要 PARA_TR 架,損失 PARA_LOSS 架,其餘 PARA_BUSY 天後才能再出動;同一個師 PARA_REST 天內不能再跳。
+   原本每師只用掉 8 架、沒有載運量:376 架一次空降 39 個師,跳完馬上又能再跳,可以一路跳過整條戰線。N.paraOut=[{z:空域,n:架數,d:回來的日子}] */
+const PARA_TR=60,PARA_LOSS=8,PARA_BUSY=10,PARA_REST=30;
+function paraFree(N,z){const w=N.wing&&N.wing[z];let bz=0,ba=0;for(const o of N.paraOut||[])if(o.d>S.day){ba+=o.n;if(o.z===+z)bz+=o.n}return Math.max(0,Math.floor(Math.min((w?w.trp:0)-bz,(N.stock.trp||0)-ba)))}
+function paraBack(N){const L=(N.paraOut||[]).filter(o=>o.d>S.day);return L.length?Math.min(...L.map(o=>o.d))-S.day:0}
+function paraShort(N,z,n){const b=paraBack(N);return `${AZ[z].name}能出動的運輸機不夠:一個師要 ${PARA_TR} 架,現在有 ${n} 架${b?`(有些剛飛過,最快 ${b} 天後能再出動)`:''}。`}
 function paraCheck(u,dest){const N=N_(u.tag);
   if(!has(N,'para1'))return '需要先研究「傘兵」科技。';
   if(u.type!=='inf')return '只有步兵師可以空降。';
@@ -132,14 +139,21 @@ function paraCheck(u,dest){const N=N_(u.tag);
   if(dest>=NL)return '只能空降到陸地省份。';
   const rng=has(N_(u.tag),'para2')?1000:700;if(km(u.p,dest)>rng)return `距離超過 ${rng} 公里,運輸機航程不足。`;
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
-  const z=PAZ[dest];const w=N.wing&&N.wing[z];if(!w||w.trp<30)return `目標所在的${AZ[z].name}需要至少 30 架運輸機。`;
-  if(supAt(u.tag,z)<.5)return `${AZ[z].name}的制空權不足 50%。`;
+  const z=PAZ[dest];{const n=paraFree(N,z);if(n<PARA_TR)return paraShort(N,z,n)}
+  if(supAt(u.tag,z)<.5)return `${AZ[z].name}的制空權不足 50%(目前 ${supPct(u.tag,z)}%)。`;
   if(u.org<.7)return '部隊組織度不足。';
+  if(u.paraD!=null&&S.day-u.paraD<PARA_REST)return `這個師剛空降過,要休整 ${PARA_REST} 天(還要 ${PARA_REST-(S.day-u.paraD)} 天)。`;
   return null}
+// 空降預估(下令前的滑鼠提示與下令後的通知共用;和抵達時的判定同一套算法):派得出幾個師、戰力夠不夠
+function paraPlan(us,r){const tag=us[0].tag,N=N_(tag),tr0=paraFree(N,PAZ[r]);let trp=tr0,err='';const ok=[];for(const u of us){const e=paraCheck(u,r)||(trp<PARA_TR?`運輸機只載得動 ${ok.length} 個師(一個師要 ${PARA_TR} 架)。`:null);if(e){err=err||e;continue}ok.push(u);trp-=PARA_TR}
+  const v=ok.length?invPow(tag,ok,r):null;return{ok,err,trp:tr0,v,x:v&&v.nD?v.ap/Math.max(1,v.dp*.8):null}}
+function paraTxt(v){const x=v.ap/Math.max(1,v.dp*.8);return `空降戰力 ${Math.round(v.ap)}(空降時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。空降戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。`}
 function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.tag);const w=N.wing[PAZ[dest]];
-  const lost=Math.min(w.trp,8);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
+  const lost=Math.min(w.trp,PARA_LOSS);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
+  N.paraOut=(N.paraOut||[]).filter(o=>o.d>S.day);N.paraOut.push({z:PAZ[dest],n:PARA_TR-PARA_LOSS,d:S.day+PARA_BUSY});u.paraD=S.day;
   u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');return true}
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
+const HM_IDLE=.25;
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);
   const front={},home={},ind={},naval={};const why={};const indP=[];const enSeen=new Set();
@@ -152,7 +166,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   // 戰略轟炸目標:工廠數 ÷ (1 + 離我方主要前線的距離/500 公里),超過 1500 公里不炸;優先炸主戰場附近的工業(原本只看工廠數,會挑遠方沒有防空的城市)
   {const FP=[],FA=[];for(let p=0;p<NL;p++)if(friendly(tag,p)&&NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c))){FA.push(p);if((S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea).length>=2)FP.push(p)}if(!FP.length)FP.push(...FA);/* 主要前線:我方至少 2 個師駐在的前線省份(避免殖民地零星前線把遠方目標算成「靠近前線」) */const step=Math.max(1,Math.ceil(FP.length/60));const fps=FP.filter((_,i)=>i%step===0);
     const iz={};for(const[p,z,f]of indP){let d=fps.length?1e9:2000;for(const x of fps){const k=km(p,x);if(k<d)d=k}if(d>1500)continue;/* 離主要前線 1500 公里以上不轟炸,轟炸機改去支援前線 */ind[z]=(ind[z]||0)+f/(1+d/500);const o=iz[z]||(iz[z]={fac:0,km:1e9,tp:-1,tf:0});o.fac+=f;o.km=Math.min(o.km,d);if(f>o.tf){o.tf=f;o.tp=p}}
-    for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:Math.round(supAt(tag,+z)*100),tp:iz[z].tp}}}
+    for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:supPct(tag,+z),tp:iz[z].tp}}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
   for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat)delete front[z]}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
@@ -168,7 +182,9 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const fr=top(front,6),hm=top(home,3);
   /* 戰鬥機:前線空域再依敵方在那裡的飛機加權;沒有敵機的空域只要少量就有制空權,不必放滿 */
   const frF=(()=>{const ea={};let te=0;for(const[z]of fr){let e=0;for(const t of N.war){const X=N_(t);const W2=X&&X.wing&&X.wing[z];if(W2)e+=(W2.ftr||0)+.5*((W2.cas||0)+(W2.bmb||0))}ea[z]=e;te+=e}return te>0?fr.map(([z,v])=>[z,v*(.3+2*ea[z]/te)]):fr})();
-  if(N.war.length&&fr.length){spread(frF,'ftr',st('ftr')*.72);spread(hm,'ftr',st('ftr')*.28)}else spread(hm,'ftr',st('ftr'));
+  /* 後方:有敵機的空域照舊,沒有敵機的只留四分之一,省下的送前線。原本固定 28% 留在後方(羅馬 289 架、敵機 0)。所有國家和玩家的自動部署相同;CAPT=oldhm 恢復 */
+  const hmE=S.exp&&window.CAPT!=='oldhm'?hm.map(([z,v])=>{let e=0;for(const t of N.war){const X=N_(t),w=X&&X.wing&&X.wing[z];if(w)e+=(w.ftr||0)+(w.cas||0)+(w.bmb||0)}return[z,e>=1?v:v*HM_IDLE]}):hm;
+  if(N.war.length&&fr.length){const sm=L=>L.reduce((a,x)=>a+x[1],0),hs=hm.length?.28*sm(hmE)/sm(hm):0;spread(frF,'ftr',st('ftr')*(1-hs));if(hs>0)spread(hmE,'ftr',st('ftr')*hs)}else spread(hm,'ftr',st('ftr'));
   if(!(fr.length&&spread(fr,'cas',st('cas'))))spread(hm,'cas',st('cas'));
   const it=top(ind,3);if(!(it.length&&spread(it,'bmb',st('bmb'))))if(!(fr.length&&spread(fr,'bmb',st('bmb'))))spread(hm,'bmb',st('bmb'));
   const nv=top(naval,3);if(!(nv.length&&spread(nv,'nav',st('nav'))))spread(hm,'nav',st('nav'));
