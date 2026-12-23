@@ -790,7 +790,10 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   const ex=[];if(N.tradeCiv)ex.push(`進口資源佔 ${N.tradeCiv} 座`);if(N.exportCiv)ex.push(`出口收入 +${N.exportCiv} 座`);if(sm<.995)ex.push(`穩定度偏低 ×${sm.toFixed(2)}`);
   let h=`<h2>建造</h2><p class="small mut">${N.cCiv} 座民用工廠,其中 ${Math.round((.12+(mods(N).consumer||0))*100)}% 用於民生${ex.length?','+ex.join(','):''};實際 <b>${civ}</b> 座可投入建造。工廠依佇列順序分配,每項工程最多 10 座,所以排在前面的先蓋好。</p>`;
   const sp=UI.prov>=0&&S.prov[UI.prov].c===S.player&&S.prov[UI.prov].o===S.player?UI.prov:-1;
-  h+=`<p class="small">${sp>=0?`建造地點:<b>${esc(pname(sp))}</b>(${slotsUsed(sp)} / ${S.prov[sp].sl} 格)`:'目前會自動選擇最適合的省份。先在地圖上點選你的省份,可以指定地點。'}</p>`;
+  h+=`<p class="small">${sp>=0?`建造地點:<b>${esc(pname(sp))}</b>(${slotsUsed(sp)} / ${S.prov[sp].sl} 格)`:UI.prov>=0&&S.prov[UI.prov].c===S.player?`選取的${esc(pname(UI.prov))}是佔領地,還不是我國領土。`:'目前會自動選擇最適合的省份。先在地圖上點選你的省份,可以指定地點。'}</p>`;
+  /* 選取的省份蓋不了:按下去之前就寫明會改建在哪裡 */
+  {const w=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;if(w>=0){const by={};for(const k in BUILD){if(k==='fort')continue;const q=buildSpot(N,k,w);if(q!=null)(by[q]=by[q]||[]).push(BUILD[k].n)}const L=Object.entries(by);
+    if(L.length)h+=`<p class="small" style="color:#e8c27a">目前選取的${esc(pname(w))}不能蓋:${L.map(([q,n])=>+q<0?`${n.join('、')}(相連的領土也沒有地方,不會排入)`:`${n.join('、')}(會改建在<b>${esc(pname(+q))}</b>)`).join(';')}。要蓋在其他地方,請先在地圖上點選那個省份。</p>`}}
   {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座${(N.tradeCiv|0)>0?`<span class="mut">(進口貿易用掉 ${N.tradeCiv|0} 座;自動貿易增減進口時,閒置數也會跟著變)</span>`:''}</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項軍工廠</button></div>`}
   h+=`<div class="row" style="border:0"><label class="grow small" style="cursor:pointer"><input type="checkbox" data-act="autocons"${N.autoCons?' checked':''}> 自動排建造:民用工廠閒置時,自動排入軍工廠(地點自動選)</label></div>`;
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
@@ -1066,8 +1069,10 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   const scope=A.obj!=null?`<p class="small mut" style="margin:4px 0">進攻目標是${esc(pname(A.obj))}:集團軍會從前線上離目標最近的省份一路往目標推進,不一定直接打目標本身。</p>`:'';
   // 等待中:有進攻目標但這幾天沒有出手(勝算不足或部隊還沒到前線)
   const W=A._why&&S.day-A._why.d<5?A._why:null;let ws='';
-  if(A.obj!=null&&W&&!A.hold)say(W.best?`等待進攻:${esc(pname(W.best.e))},戰力比 ${W.best.r.toFixed(2)}(需要 ${(W.best.thr||1).toFixed(1)})`:'等待進攻:部隊正在集結或恢復',WC);
-  if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">${armyWhyTxt(W.best)+((t=>t?'<br>'+t:'')(armyTplTip(N,A,W.best)))}${A._w0!=null&&S.day-A._w0>=30?`<br>從 ${dstr(A._w0)}起已經等待 ${S.day-A._w0} 天(和日誌「幾天沒有發動進攻」是同一個計數;換目標或前線時重新計算)。`:''}</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。</p>`;
+  /* 卡片只寫勝算最高的省份時,補上指定目標自己為什麼沒打 */
+  const OB=W&&W.obj&&W.best&&W.best.e!==A.obj&&W.obj.e===A.obj?W.obj:null;const obT=!OB?'':OB.n?`指定目標${esc(pname(A.obj))}:戰力比 ${OB.r.toFixed(2)},不到 ${OB.thr.toFixed(1)},所以還沒打(我方相鄰可用 ${OB.n} 師;守軍 ${OB.nD} 師${OB.nr?`,另外算進旁邊可能趕來增援的 ${OB.nr} 師`:''})。`:`指定目標${esc(pname(A.obj))}:旁邊沒有可以進攻的師(要有組織度 55% 以上、兵力 40% 以上、站在能出擊的省份),所以還沒打。`;
+  if(A.obj!=null&&W&&!A.hold)say(W.best?`等待進攻:${esc(pname(W.best.e))},戰力比 ${W.best.r.toFixed(2)}(需要 ${(W.best.thr||1).toFixed(1)})${OB?`;目標${esc(pname(A.obj))}${OB.n?` ${OB.r.toFixed(2)}`:'旁邊沒有可用的師'}`:''}`:'等待進攻:部隊正在集結或恢復',WC);
+  if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">${(obT?obT+'<br>':'')+armyWhyTxt(W.best)+((t=>t?'<br>'+t:'')(armyTplTip(N,A,W.best)))}${A._w0!=null&&S.day-A._w0>=30?`<br>從 ${dstr(A._w0)}起已經等待 ${S.day-A._w0} 天(和日誌「幾天沒有發動進攻」是同一個計數;換目標或前線時重新計算)。`:''}</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。</p>`;
   {const mu=armyUnits(N,A).filter(u=>u.man&&(u.path.length||u.att!=null));if(mu.length){say(`手動移動中 ${mu.length} 師`,'#9fc3e0');const g={};for(const u of mu){const d=u.att!=null?u.att:u.path[u.path.length-1];g[d]=(g[d]||0)+1}
     ws+=`<p class="small" style="color:#9fc3e0;margin:4px 0">手動移動中:${Object.entries(g).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([d,n])=>`${n} 個師前往${esc(pname(+d))}`).join('、')}${Object.keys(g).length>3?'等':''}。抵達前集團軍不會指揮它們;要交還,選取後按「交還集團軍」。</p>`}}
   {const mi=armyUnits(N,A).filter(u=>u.man&&!u.path.length&&u.att==null);if(mi.length){say(`手動停在原地 ${mi.length} 師(集團軍不會調動)`,'#9fc3e0');const w=[...new Set(mi.map(u=>pname(u.p)))].slice(0,3).join('、');
@@ -1553,6 +1558,10 @@ function fillCons(N){const keep=UI.prov;UI.prov=-1;let n=0;const ot=toast;let wh
 // 勾選「自動排建造」時由遊戲每 5 天呼叫
 window.autoConsFill=N=>{const n=fillCons(N);if(n)log(`建造佇列空出:自動排入 ${n} 項軍工廠。`,'','eco');
   /* 排不進去(例如沒有空的建築格)而還有民用工廠閒置:說明原因,60 天提醒一次 */const idle=idleCiv(N);if(idle>=5&&!(N._consW>S.day)){N._consW=S.day+60;log(`自動排建造:還有 ${Math.floor(idle)} 座民用工廠閒置,沒辦法再排軍工廠${N._consWhy?`(${N._consWhy.replace(/[。.]$/,'')})`:''}。可以研究擴大工業用地,或手動排不佔建築格的項目(例如基礎設施、要塞)。`,'warn','eco')}return n};
+/* 在選取的省份蓋不了時會改建在哪裡(和 playerBuild 同一套規則):回傳省份、-1 = 沒有地方、null = 選取的省份可以蓋(要塞的選址另外說明) */
+function buildSpot(N,b,want){const ok=q=>{const x=S.prov[q];if(x.c!==N.tag)return false;if(b==='aa')return (x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa').length<5;return x.o===N.tag&&slotsUsed(q)<x.sl&&(b!=='dock'||P[q].s.length)};
+  if(want>=0&&ok(want))return null;const land=want>=0?bfsHops(N.tag,[want],y=>friendly(N.tag,y)):null;
+  const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&(!land||land[i]>=0)&&!hostileAdj(N.tag,i))c.push(i)});const rk=i=>S.exp&&b!=='aa'?buildRisk(N.tag,i):0;/* 先選後方(不接壤交戰國或非盟國),再看勝利點 */c.sort((a,c2)=>(rk(a)-rk(c2))||(PV[c2]-PV[a]));return c.length?c[0]:-1}
 function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;
   const ok=q=>{const x=S.prov[q];if(b==='aa')return x.c===S.player&&(x.aa||0)+N.cons.filter(c=>c.p===q&&c.b==='aa').length<5;if(b==='fort')return x.c===S.player&&(x.fort||0)+N.cons.filter(c=>c.p===q&&c.b==='fort').length<3;return x.c===S.player&&x.o===S.player&&slotsUsed(q)<x.sl&&(b!=='dock'||P[q].s.length)};
   /* 點選了自己的省份但那裡蓋不了:只在相連的領土(隔著盟國也算)找別的地點,找不到就不蓋。原本會從全世界挑,馬賽的要塞蓋到撒哈拉去 */
@@ -1563,7 +1572,7 @@ function playerBuild(b){const N=N_(S.player);let p=UI.prov;const want=UI.prov>=0
     const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&near(i)&&NB[i].some(q=>q<NL&&!friendly(S.player,q)))c.push(i)});c.sort((a,c2)=>(war(c2)-war(a))||(fl(a)-fl(c2))||(PV[c2]-PV[a]));if(!c.length){if(land)noLand();else toast('沒有可以建造要塞的邊境省份。','warn');return}
     const q=c[0],why=`${war(q)?'和交戰國接壤':'和非盟國接壤'}、目前要塞 ${fl(q)} 級${c.length>1?'、在同樣要塞等級的邊境裡價值最高':''}`;
     toast((p>=0&&S.prov[p].c===S.player?'選取的省份要塞已滿,':'沒有選取省份,')+`自動建在${pname(q)}(${why})。想指定位置:先點選省份再按建造。`,'warn');p=q}
-  if(p<0||!ok(p)){const c=[];S.prov.forEach((x,i)=>{if(ok(i)&&near(i)&&!hostileAdj(S.player,i))c.push(i)});const rk=i=>S.exp&&b!=='aa'?buildRisk(S.player,i):0;/* 先選後方(不接壤交戰國或非盟國),再看勝利點 */c.sort((a,c2)=>(rk(a)-rk(c2))||(PV[c2]-PV[a]));p=c.length?c[0]:-1;
+  if(p<0||!ok(p)){p=buildSpot(N,b,want);if(p==null)p=-1;
     if(UI.prov>=0&&S.prov[UI.prov].c===S.player&&p>=0)toast(`選取的省份無法建造,改建在${pname(p)}。`,'warn')}
   if(p<0&&land){noLand();return}
   if(p<0){toast(b==='dock'?'沒有可建造的沿海省份。':'沒有可建造的省份。','warn');return}
