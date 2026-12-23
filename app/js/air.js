@@ -126,6 +126,12 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
 }
 // ---------- 空降 ----------
+/* 0.44.2:運輸機要載得動才能跳。每師要 PARA_TR 架,損失 PARA_LOSS 架,其餘 PARA_BUSY 天後才能再出動;同一個師 PARA_REST 天內不能再跳。
+   原本每師只用掉 8 架、沒有載運量:376 架一次空降 39 個師,跳完馬上又能再跳,可以一路跳過整條戰線。N.paraOut=[{z:空域,n:架數,d:回來的日子}] */
+const PARA_TR=60,PARA_LOSS=8,PARA_BUSY=10,PARA_REST=30;
+function paraFree(N,z){const w=N.wing&&N.wing[z];let bz=0,ba=0;for(const o of N.paraOut||[])if(o.d>S.day){ba+=o.n;if(o.z===+z)bz+=o.n}return Math.max(0,Math.floor(Math.min((w?w.trp:0)-bz,(N.stock.trp||0)-ba)))}
+function paraBack(N){const L=(N.paraOut||[]).filter(o=>o.d>S.day);return L.length?Math.min(...L.map(o=>o.d))-S.day:0}
+function paraShort(N,z,n){const b=paraBack(N);return `${AZ[z].name}能出動的運輸機不夠:一個師要 ${PARA_TR} 架,現在有 ${n} 架${b?`(有些剛飛過,最快 ${b} 天後能再出動)`:''}。`}
 function paraCheck(u,dest){const N=N_(u.tag);
   if(!has(N,'para1'))return '需要先研究「傘兵」科技。';
   if(u.type!=='inf')return '只有步兵師可以空降。';
@@ -133,16 +139,18 @@ function paraCheck(u,dest){const N=N_(u.tag);
   if(dest>=NL)return '只能空降到陸地省份。';
   const rng=has(N_(u.tag),'para2')?1000:700;if(km(u.p,dest)>rng)return `距離超過 ${rng} 公里,運輸機航程不足。`;
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
-  const z=PAZ[dest];const w=N.wing&&N.wing[z];if(!w||w.trp<30)return `目標所在的${AZ[z].name}需要至少 30 架運輸機。`;
+  const z=PAZ[dest];{const n=paraFree(N,z);if(n<PARA_TR)return paraShort(N,z,n)}
   if(supAt(u.tag,z)<.5)return `${AZ[z].name}的制空權不足 50%(目前 ${supPct(u.tag,z)}%)。`;
   if(u.org<.7)return '部隊組織度不足。';
+  if(u.paraD!=null&&S.day-u.paraD<PARA_REST)return `這個師剛空降過,要休整 ${PARA_REST} 天(還要 ${PARA_REST-(S.day-u.paraD)} 天)。`;
   return null}
 // 空降預估(下令前的滑鼠提示與下令後的通知共用;和抵達時的判定同一套算法):派得出幾個師、戰力夠不夠
-function paraPlan(us,r){const tag=us[0].tag,N=N_(tag),w=N.wing&&N.wing[PAZ[r]];let trp=w?w.trp:0,err='';const ok=[];for(const u of us){const e=paraCheck(u,r)||(trp<30?`${AZ[PAZ[r]].name}的運輸機不夠(每師用掉 8 架,剩不到 30 架就不能再派)。`:null);if(e){err=err||e;continue}ok.push(u);trp-=Math.min(trp,8)}
-  const v=ok.length?invPow(tag,ok,r):null;return{ok,err,trp:w?Math.floor(w.trp):0,v,x:v&&v.nD?v.ap/Math.max(1,v.dp*.8):null}}
+function paraPlan(us,r){const tag=us[0].tag,N=N_(tag),tr0=paraFree(N,PAZ[r]);let trp=tr0,err='';const ok=[];for(const u of us){const e=paraCheck(u,r)||(trp<PARA_TR?`運輸機只載得動 ${ok.length} 個師(一個師要 ${PARA_TR} 架)。`:null);if(e){err=err||e;continue}ok.push(u);trp-=PARA_TR}
+  const v=ok.length?invPow(tag,ok,r):null;return{ok,err,trp:tr0,v,x:v&&v.nD?v.ap/Math.max(1,v.dp*.8):null}}
 function paraTxt(v){const x=v.ap/Math.max(1,v.dp*.8);return `空降戰力 ${Math.round(v.ap)}(空降時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。空降戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。`}
 function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.tag);const w=N.wing[PAZ[dest]];
-  const lost=Math.min(w.trp,8);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
+  const lost=Math.min(w.trp,PARA_LOSS);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
+  N.paraOut=(N.paraOut||[]).filter(o=>o.d>S.day);N.paraOut.push({z:PAZ[dest],n:PARA_TR-PARA_LOSS,d:S.day+PARA_BUSY});u.paraD=S.day;
   u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');return true}
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
 const HM_IDLE=.25;
