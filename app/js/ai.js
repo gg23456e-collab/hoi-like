@@ -523,7 +523,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(en>0){let v=0,n=0;for(const u of mine)if(!u.sea&&S.prov[u.p].c===tag){v+=unitPow(u,c,false);n++;if(n>=40)break}const per=n?v/n:1;
         const need=Math.min(Math.max(1,provCap(c)-(oth[c]||0)),Math.ceil(en*1.5/Math.max(.01,per)));if(desired[c]<need)desired[c]=need;N._capK={d:S.day,n:need}}}}
     /* 前線大城市的守軍下限:分配的師數不低於下限 */if(N._cgN)for(const k in N._cgN){const c=+k;if(c!==N.capital&&c in desired&&!pocket.has(c)&&!neck.has(c)&&desired[c]<N._cgN[k])desired[c]=N._cgN[k]}
-    if(neck.size){let out=0;for(const p of neck){let k=Math.floor(assigned[p]-keepX(p));if(k<=0)continue;const exit=XE[p]!=null?XE[p]:NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
+    if(neck.size){let out=0;for(const p of neck){/* 首都只剩一條退路時,撤兵仍要留下首都守軍下限(原本下限要 18 師、突出部撤兵卻同時把人調走,重慶因此從 23 師剩 4 師)。所有電腦國家相同;CAPT=oldneck 恢復 */const kp=p===N.capital&&S.exp&&window.CAPT!=='oldneck'?Math.max(keepX(p),desired[p]):keepX(p);let k=Math.floor(assigned[p]-kp);if(k<=0)continue;const exit=XE[p]!=null?XE[p]:NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
       const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle0(u)).sort((a,b)=>a.org-b.org);
       for(const u of here){if(k<=0||out>40)break;let dest=exit;let bd=-1e9;if(!(XR[p]===1&&(S.at[exit]||[]).length<provCap(exit)))for(const q of fr){if(neck.has(q)||pocket.has(q)||desired[q]-assigned[q]<=0)continue;const sc=(desired[q]-assigned[q])-km(p,q)/400;if(sc>bd){bd=sc;dest=q}}
         if(dest==null)break;const path=findPath(tag,u.p,dest,u.type,true);if(path&&path.length){u.path=path;mvNote(u,'af','前線調整');assigned[p]--;if(dest in assigned)assigned[dest]++;k--;out++}}}}
