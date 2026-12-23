@@ -1568,7 +1568,10 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
         .then(ok=>{if(!ok||N.fac!==fk||T.fac)return;payInvite(N,t);joinFaction(t,fk);renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true});break}
     case'join':{const t=UI.dipSel;const T=N_(t);const why=joinWhy(S.player,T.fac);if(why){toast(`無法加入:${why}`,'warn');break}/* 先說明陣營規則:之後自動參戰的情況不能選擇 */const fk=T.fac;askYes(`加入${S.fac[fk].n}?\n・陣營成員被攻擊時,我國會自動參戰(對方是大國或和我國陸地接壤的戰爭)。\n・陣營盟友主動對新的國家開戰時,如果對方是大國或和我國陸地接壤,我國也會跟著參戰,不能選擇(例如德國進攻南斯拉夫)。\n・加入時不會加入盟友已經在打的戰爭;要參加的話,可以到外交頁另外宣戰。`,'加入','取消').then(ok=>{if(!ok)return;if(!joinWhy(S.player,fk))joinFaction(S.player,fk);renderPane(true)});break}
     case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;askYes(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`).then(ok=>{if(!ok)return;{const al=Object.values(S.nations).filter(X=>X.alive&&X.tag!==S.player&&!X.over&&allied(S.player,X.tag)&&X.war.length).sort((a,b)=>b.vp-a.vp);if(al[0])ltrMark('left',al[0].tag,{top:1})}leaveFaction(S.player);log('你退出了陣營。');renderPane(true);UI.dirty=true});break}
-    case'mkfac':{const key='P'+S.player;S.fac[key]={n:nm(S.player)+'同盟',leader:S.player,m:[S.player],c:NCOL(S.player)};N.fac=key;log(`你成立了${S.fac[key].n}。`,'big');break}
+    case'mkfac':{const d0=nm(S.player)+'同盟';let v=d0;/* 先確認、可以取名 */
+      const pr=askYes('成立新陣營?\n\n・你是領袖,可以到外交頁邀請其他國家。\n・成員被攻擊時,其他成員會一起參戰。\n・之後可以退出,沒有成員的陣營會消失。','成立','取消',`<label class="small" style="display:block;margin:0 0 12px">陣營名稱(最多 12 個字)<input id="mkfn" maxlength="12" value="${esc(d0)}" style="display:block;width:100%;margin-top:4px"></label>`);
+      const inp=document.getElementById('mkfn');if(inp)inp.addEventListener('input',()=>{v=inp.value});
+      pr.then(ok=>{const M=N_(S.player);if(!ok||!M||M.fac)return;const key='P'+S.player;const n0=v.trim().slice(0,12)||d0;const n=Object.values(S.fac).some(f=>f.n===n0)?d0:n0;S.fac[key]={n,leader:S.player,m:[S.player],c:NCOL(S.player)};M.fac=key;log(`你成立了${n}。`,'big');renderPane(true);renderTop();UI.dirty=true});break}
     case'pclose':UI.prov=-1;$('pinfo').hidden=true;UI.dirty=true;return;
     case'evopt':return;
   }

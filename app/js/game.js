@@ -722,6 +722,7 @@ function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.le
 function playerOccGuard(N){const tag=N.tag;
   const pool=occGuardPool(N);
   const n=S.units.filter(u=>u.tag===tag&&!u.sea).length;const got=occGuardAssign(tag,pool,Math.floor(n*OCC_GUARD_MAX),true);
+  const ms=occGuardMissing(tag);N._ogM=ms.length?{d:S.day,l:ms}:null;
   if(got.length){const by={};for(const[,p]of got)by[p]=(by[p]||0)+1;log(`自動派守備到佔領區:${got.length} 個師前往${Object.keys(by).slice(0,4).map(p=>pname(+p)).join('、')}${Object.keys(by).length>4?'等地':''}駐守(抵抗超過 50%,不守的話到 60% 會被游擊隊切斷補給)。`,'','mil')}}
 /* 留守重要港口(玩家的自動防禦,預設開啟):交戰國有艦隊時,本土勝利點 4 以上的沿海城市先各留 1 個師,再補到 2 個;合計最多全軍 5%。調兵範圍和佔領區守備相同(u.og + u.ogk='port') */
 const PORT_PV=4,PORT_N=2,PORT_MAX=.05;
@@ -956,9 +957,12 @@ function flankMult(tag,dirs,E){const old=typeof window!=='undefined'&&window.CAP
   /* 要塞是整圈的工事:多方向夾擊多出來的寬度,每級要塞少 25%(單方向進攻不受影響) */const fl=E!=null&&E>=0&&E<NL&&S.prov[E]?S.prov[E].fort||0:0;if(!fl||(typeof window!=='undefined'&&window.CAPT==='oldfw'))return f;return 1+(f-1)*Math.max(0,1-.25*fl)}
 // 攻勢受挫(所有國家、玩家集團軍相同):戰力比低於 0.35 立即停止;或同一場進攻打滿 20 天、戰力比仍低於 0.7 也停止。CAPT=oldstop 只用 0.35
 const STOP_R=.35,STOP_LONG_D=20,STOP_LONG_R=.7;
-function battleAge(b){const t=BT.get(b.E);return t&&t.at===b.at?S.day-t.d0:0}
+function battleAge(b){const t=BT.get(b.E);return t&&(t.cur||t.at)===b.at?S.day-(t.cd!=null?t.cd:t.d0):0}
 function battleStalled(b){if(b.r<STOP_R)return true;return !(typeof window!=='undefined'&&window.CAPT==='oldstop')&&b.r<STOP_LONG_R&&battleAge(b)>=STOP_LONG_D}
-function btTrack(b,A,D){let t=BT.get(b.E);if(!t||t.at!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall,nA0:b.nAall};{const pl=S.player;if(pl&&(b.at===pl||b.dt===pl||allied(pl,b.at)||allied(pl,b.dt)))t.sn=btSnap(b,A,D)}BT.set(b.E,t);btStart(b)}
+function btTrack(b,A,D){let t=BT.get(b.E);
+  /* 同一場進攻換成盟友當主攻(各國的師數每天在變):同一筆戰報接著記,不重來(原本整筆不見,例如義大利打下烏爾姆,最後一天主攻是法國)。玩家主攻過就算玩家的戰報;打滿 20 天的計算照舊從換主攻那天起算 */
+  if(t&&(t.cur||t.at)!==b.at&&allied(t.cur||t.at,b.at)){t.cur=b.at;t.cd=S.day;if(b.at===S.player)t.at=b.at}
+  if(!t||(t.cur||t.at)!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall,nA0:b.nAall};{const pl=S.player;if(pl&&(b.at===pl||b.dt===pl||allied(pl,b.at)||allied(pl,b.dt)))t.sn=btSnap(b,A,D)}BT.set(b.E,t);btStart(b)}
   if(t.sn){t.fr=t.fr||new Map();for(const u of A)t.fr.set(u.id,[u.p,S.prov[u.p].c])}/* 從哪一省進攻、當時誰控制(戰報判斷原因用) */
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
   t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.maxDw=Math.max(t.maxDw||0,D.length);if(S.player){const np=(S.at[b.E]||[]).filter(u=>!u.sea&&u.tag===S.player).length;t.maxDp=Math.max(t.maxDp||0,np)}t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall;t.nA1=b.nAall}
@@ -1017,6 +1021,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     const pq=S.pred&&S.pred[t.at+'|'+E],pOk=pq&&pq.d>=t.d0-30&&pq.d<=t.d0+3;const left0=/^(攻方停止進攻|守方增援後)/.test(why)&&alive.filter(u=>u.org<.3).length<alive.length*.4;
     const rec={cs:btCause(t,{won,why,src,rp:pOk?pq.r:null,pn:pOk&&pq.d<=t.d0?pq.nD:null,left:left0}),E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nDw:t.maxDw,nDp:t.maxDp,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null,cmd:t.at===pl&&typeof p2Credit==='function'?p2Credit(pl,E,t.a)||null:null};
     if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
+    if(mineA&&won&&t.at===pl&&days>=3)log(dtl(btHead(rec)+(c!==pl&&allied(pl,c)?`這一省由${nm(c)}控制。`:''),btLine(rec)),'good','mil');
     if(mineA&&!won&&t.at===pl&&days>=3)log(rec.cs?dtl(btHead(rec),btLine(rec)):btLine(rec),'','mil')}}
 /* 守方師數的說明:省內守軍包含盟軍與排不進戰場寬度的預備隊,分開寫(玩家常以為「37 對 18」是全部上場) */
 function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0&&dt&&allied(pl,dt))L.push('守軍全是盟軍,沒有我國部隊');
@@ -1335,7 +1340,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>{if(warRelevant(t,a))callers.add(t)});
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
   const jn=[];/* 跟著向玩家宣戰的國家,合成一則暫停說明 */
-  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。`,true)}}
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
   if(jn.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`我國向${nm(b)}宣戰後,${jn.join('、')}依承諾向我國宣戰。這是自動發生的。`,true);
   // 攻方盟友是否加入
   if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[];if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
@@ -1623,8 +1628,11 @@ function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   for(const f of S.fleets)if(f.tag===b)f.tag=a;
   for(const e of B.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==b)}
   N_(a).stock.inf+=B.stock.inf;leaveFaction(b);B.alive=false;B.anx=a;/* 併入誰(訊息用) */B.war=[];
+  const myG=S.player&&S.player!==a&&N_(S.player)&&N_(S.player).guar.includes(b);
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==b);
-  refreshAll();log(why||`${nm(a)}吞併了${nm(b)}。`,'big')}
+  const am=why||`${nm(a)}吞併了${nm(b)}。`;refreshAll();log(am+(myG?`我國對${nm(b)}的保證隨之失效。`:''),'big');
+  /* 併入時自動暫停(「外交與世界大事」);玩家保證過它的獨立時開視窗說明 */if(S.player&&S.player!==a&&S.player!==b)guarLost(b,am,myG,`${nm(b)}接受了${nm(a)}的要求,沒有發生戰爭,所以保證沒有讓我國參戰。`)}
+function guarLost(t,msg,mine,why){if(typeof window==='undefined'||!window.autoPauseHit)return;window.autoPauseHit('world',mine?`${msg}\n\n我國曾保證${nm(t)}的獨立,這份保證已經失效。\n${why}`:msg,!!mine)}
 function cede(list,to){for(const p of list){const q=S.prov[p];const was=q.o;q.o=to;q.c=to;for(const u of S.units)if(u.p===p&&u.tag!==to){const p2=deployProv(N_(u.tag));if(p2>=0)u.p=p2}}refreshAll()}
 function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function')showGameOver(msg)}
 

@@ -31,7 +31,9 @@ function resOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='o
 function occNeed(i){return resOn()?RES_GAR*(PV[i]>=10?3:2):RES_GAR}
 function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR[(C&&C.occPol)||'std']||RES_FLOOR.std;const w=alive(core)&&atWar(core,q.c);return Math.min(1,f[w?0:1]+Math.min(.25,.5*Math.max(0,(C&&C.vpLost||0)/Math.max(1,C&&C.vpOwn||1))))}
 // 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
-/* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&(R[i]||0)>OCC_KEEP_R+.001))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
+/* 隔著海的佔領地、原主國已經不存在(例如義屬東非):守軍一直留著。原本抵抗一降下來就調回本土,之後抵抗再升高,本土的師卻派不過去(所有國家相同;CAPT=oldogs 恢復) */
+function occStay(tag,i){return !(typeof window!=='undefined'&&window.CAPT==='oldogs')&&!alive(P[i].tag)&&colonial(tag,i)}
+/* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&((R[i]||0)>OCC_KEEP_R+.001||occStay(tag,i))))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計達 occNeed 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
 function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
@@ -47,7 +49,8 @@ function occCutNotify(tag){const N=N_(tag);if(!N||!S.exp||!S.resist)return;N._oc
   for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||!occupiedForeign(i))continue;const r=S.resist[i]||0;if(r<OCC_GUARD_R)continue;const g=resGar(i);if(g>=RES_GAR)continue;
     const k=(r>=RES_CUT?'c':'w')+i;if(N._ocw[k]!=null&&S.day-N._ocw[k]<60)continue;N._ocw[k]=S.day;(r>=RES_CUT?cut:warn).push(i)}
   const ls=a=>a.slice(0,4).map(pname).join('、')+(a.length>4?` 等 ${a.length} 省`:'');
-  if(warn.length)logAgg('resw','warn','mil',A=>{A.pl=A.pl||[];for(const p of warn)if(!A.pl.includes(p))A.pl.push(p)},A=>`佔領區抵抗升高(本月累計 ${A.pl.length} 省):${ls(A.pl)}的抵抗已超過 50%。到 60% 時,沒有守軍(兵力合計 0.7 以上)的省份會被游擊隊切斷補給線。可以派部隊駐守,或在陸軍頁開啟「自動派守備到佔領區」。`);
+  if(warn.length)logAgg('resw','warn','mil',A=>{A.pl=A.pl||[];for(const p of warn)if(!A.pl.includes(p))A.pl.push(p)},A=>`佔領區抵抗升高(本月累計 ${A.pl.length} 省):${ls(A.pl)}的抵抗已超過 50%。到 60% 時,沒有守軍(兵力合計 0.7 以上)的省份會被游擊隊切斷補給線。${N.autoDef&&N.autoOcc!==false?(A.no=N._ogM&&S.day-N._ogM.d<=15&&A.pl.some(p=>N._ogM.l.includes(p)))?'「自動派守備」已開啟,但目前沒有師可以派(師都在前線或邊境布防),請自己選幾個師過去駐守。':'「自動派守備」會嘗試補上守軍。':'可以派部隊駐守,或在陸軍頁開啟「自動派守備到佔領區」。'}`);
+  if(warn.length&&N.autoDef&&N.autoOcc!==false&&N._ogM&&S.day-N._ogM.d<=15){const no=warn.filter(p=>N._ogM.l.includes(p));if(no.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('guer',`${ls(no)}的抵抗已超過 50%,沒有守軍,自動派守備也找不到可以派的師。到 60% 會被游擊隊切斷補給,請自己選幾個師過去駐守。`,false,no[0])}
   if(cut.length){let msg;const first=logAgg('cut','bad','mil',A=>{A.pl=A.pl||[];for(const p of cut)if(!A.pl.includes(p))A.pl.push(p)},A=>{/* 只列現在真的被切斷的省份:原本列本月累計,已經恢復的還掛在上面(例如開羅有 6 個師仍被列出) */const now=A.pl.filter(p=>S.prov[p].c===tag&&resCut(p)),back=A.pl.length-now.length;return msg=`游擊隊切斷補給(目前 ${now.length} 省${back?`;本月另有 ${back} 省已恢復`:''}):${ls(now)}的抵抗超過 60%,又沒有足夠守軍,補給線無法通過,省內城市也不能當補給中心。派部隊到省內(兵力合計 0.7 個師以上;集團軍的師、盟軍都算,不一定要按「駐守」)就能恢復。`});/* 每月只在第一次自動暫停 */if(first&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('guer',msg,false,cut[0])}}
 function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
