@@ -1425,31 +1425,54 @@ function nearSweep(){const by={};const cnt={};for(const u of S.units)if(!u.sea)c
 function evictStranded(){const n={};for(const u of S.units){if(u.sea||!N_(u.tag))continue;const c=S.prov[u.p].c;if(c===u.tag||allied(u.tag,c)||atWar(u.tag,c))continue;
     const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
   if(Object.keys(n).length){rebuildIndex();if(n[S.player])log(`陣營改變:${n[S.player]} 個師團停在已不是盟友的領土上,已撤回${pname(deployProv(N_(S.player)))}。`,'warn')}}
-function aiAcceptInvite(t,fk){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
+// 加入意願(0.45,所有國家相同):和平中的國家不會只因為意識形態相同就加入陣營,要真的感到威脅。滿 INV_NEED 分才答應
+const INV_NEED=65,INV_W={wt:.5,ideo:20,nb:15,ate:10,dem:30,guar:10,neu:-40};
+/* 1930 年代公開宣布中立的國家(比利時 1936 年退出法比軍事同盟);自己被捲入戰爭後不再算 */const TRAD_NEUTRAL=new Set(['BEL','NET','LUX','NOR','DEN','SWE','SWI']);
+/* 索取領土的決議 → 對象 */const DEMAND_DEC={ger_press_aus:'AUS',ger_sudeten:'CZE'};
+function demandsOn(x,t){const X=N_(x);if(!X||!X.alive)return false;if(X.just&&X.just.tgt===t||X.justDone&&X.justDone.tgt===t&&X.justDone.until>=S.day)return true;
+  return(X.decUnl||[]).some(d=>DEMAND_DEC[d]===t&&!(d==='ger_sudeten'&&S.fired.munichOK))}
+let _homeNb=null;/* 開局時哪些國家互相接壤 */function homeNb(){if(_homeNb)return _homeNb;const M={};for(let i=0;i<NL;i++)for(const q of NB[i])if(q<NL&&P[i].tag&&P[q].tag&&P[i].tag!==P[q].tag)(M[P[i].tag]=M[P[i].tag]||new Set()).add(P[q].tag);return _homeNb=M}
+/* x 併吞過 t 的鄰國:那個國家已經不存在,而且 x 擁有它的本土 */function ateNb(x,t){const H=homeNb()[t];if(!H)return null;for(let i=0;i<NL;i++){const a=P[i].tag;if(S.prov[i].o===x&&a!==x&&H.has(a)&&!alive(a))return a}return null}
+function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=[[`世界緊張度 ${Math.round(S.wt)}%`,S.wt*INV_W.wt]];
+  if(N.ideo===L.ideo)parts.push([`和${nm(f.leader)}意識形態相同`,INV_W.ideo]);
+  /* 威脅:不在這個陣營裡、意識形態不同的大國;接壤,或正在索取領土。有好幾個時取最嚴重的一個 */let best=null;
+  for(const X of Object.values(S.nations)){if(!X.alive||!X.major||X.tag===t||f.m.includes(X.tag)||X.ideo===N.ideo)continue;const nb=borders(t,X.tag),dem=demandsOn(X.tag,t);if(!nb&&!dem)continue;const p=[];
+    if(nb){p.push([`和${nm(X.tag)}接壤(意識形態不同的大國)`,INV_W.nb]);const e=ateNb(X.tag,t);if(e)p.push([`${nm(X.tag)}併吞了鄰國${NATION_DEF[e][0]}`,INV_W.ate])}
+    if(dem)p.push([`${nm(X.tag)}正在索取領土或準備宣戰`,INV_W.dem]);const v=p.reduce((a,x)=>a+x[1],0);if(!best||v>best.v)best={v,p}}
+  if(best)parts.push(...best.p);
+  const g=f.m.filter(m=>N_(m).guar.includes(t));if(g.length)parts.push([`${g.slice(0,2).map(nm).join('、')}保證它的獨立`,INV_W.guar]);
+  if(TRAD_NEUTRAL.has(t)&&!N.war.length)parts.push(['傳統中立國',INV_W.neu]);
+  const raw=parts.reduce((a,x)=>a+x[1],0);return{s:Math.floor(raw+1e-9),ok:raw>=INV_NEED-1e-9,parts}}
+const invScoreText=r=>`加入意願 ${r.s} / ${INV_NEED}(${r.parts.map(([n,v])=>`${n} ${v<0?'−':'+'}${Math.abs(Math.round(v))}`).join(';')})`;
+function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
   // 共產與法西斯互不結盟;曾和陣營成員交戰過的國家不加入(例如政變後的蘇聯被拉進軸心國)
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return false;
   if(f.m.some(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null))return false;
-  if(N.ideo===L.ideo)return true;
+  /* 電腦受邀:沒有共同敵人時看「加入意願」分數(0.45,所有國家相同)。apply=對方主動申請加入,意願不是問題,照舊只看意識形態與威脅。CAPT=oldinv 恢復 */const sc=!apply&&S.exp&&window.CAPT!=='oldinv';
+  if(!sc&&N.ideo===L.ideo)return true;
   // 共同敵人(共產國家和非共產國家只並肩作戰、不結盟,例如英美與蘇聯;流亡政府不會加入共產國際)
   if(N.war.some(e=>f.m.some(m=>atWar(m,e)))&&(N.ideo==='com')===(L.ideo==='com'))return true;
+  if(sc)return inviteScore(t,fk).ok;
   // 受威脅
   const threat=Object.values(S.nations).some(X=>X.alive&&X.major&&X.ideo!==N.ideo&&X.war.length&&!f.m.includes(X.tag)&&borders(t,X.tag));
   if(threat&&S.wt>40&&L.ideo!=='com'&&N.ideo!=='com')return true;
   return S.wt>70&&N.ideo==='dem'&&L.ideo==='dem'}
 // 申請加入陣營不會被接受的原因(空字串 = 會被接受);外交頁用來顯示灰色按鈕與說明
-// 邀請加入陣營:電腦與玩家相同,花 25 政治點數、世界緊張度 +2%
+// 邀請加入陣營(電腦與玩家相同):政治點數 25 + 對方的師數、世界緊張度 +2%;已經和我方有共同敵人的國家只要 25
 const INVITE_PP=25;
+function inviteCost(t,fk){const f=S.fac[fk];if(!S.exp||window.CAPT==='oldinv'||!f||N_(t).war.some(e=>f.m.some(m=>atWar(m,e))))return INVITE_PP;return INVITE_PP+S.units.filter(u=>u.tag===t).length}
 // 對方不接受的原因(空字串 = 會接受)
-function inviteWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;
+function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;
   const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `正在和陣營成員${ew.map(nm).join('、')}交戰`;const L=N_(f.leader);
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return '共產與法西斯互不結盟';
   const fought=f.m.filter(m=>S.warStart&&S.warStart[[m,t].sort().join('-')]!=null);if(fought.length)return `曾經和${fought.map(nm).join('、')}交戰`;
-  if(aiAcceptInvite(t,fk))return '';
+  if(aiAcceptInvite(t,fk,apply))return '';
   if(N.war.some(e=>f.m.some(m=>atWar(m,e))))return '共產國家和非共產國家只會並肩作戰,不會因為共同的敵人加入對方的陣營';
+  if(!apply&&S.exp&&window.CAPT!=='oldinv')return `還沒有感到足夠的威脅。${invScoreText(inviteScore(t,fk))}。和我方有共同的敵人時會直接答應`;
   return `意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)`}
-function payInvite(N){N.pp=(N.pp||0)-INVITE_PP;S.wt=Math.min(100,S.wt+2)}
+function payInvite(N,t){N.pp=(N.pp||0)-inviteCost(t,N.fac);S.wt=Math.min(100,S.wt+2)}
 function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;
-  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;const w=inviteWhy(t,fk);if(!w)return '';
+  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;const w=inviteWhy(t,fk,true);if(!w)return '';
   return `${nm(f.leader)}(陣營領袖)不接受:${w}。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
 // 附庸國的戰爭由宗主國決定:宗主國還在打,附庸國不單獨投降(本土全部被佔領除外)

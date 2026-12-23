@@ -1345,7 +1345,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"
       else h+=allyWarFoes(N).includes(t)?`<button data-act="justify" title="同陣營盟友正在和${esc(nm(t))}作戰,準備 7 天後可以宣戰">加入盟友對${esc(nm(t))}的戰爭(準備 7 天)</button>`:`<button data-act="justify">製造戰爭藉口</button>`;
       h+=N.guar.includes(t)?`<button data-act="unguar">取消保證</button>`:`<button data-act="guar">保證獨立</button>`;
       if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}
-      if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac)h+=`<button data-act="invite" title="花費政治點數 ${INVITE_PP}、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${INVITE_PP})</button>`;
+      if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac){const c=inviteCost(t,N.fac),iw=inviteWhy(t,N.fac);h+=`<button data-act="invite" title="花費政治點數 ${c}(25 + 對方的師數;已有共同敵人的國家只要 25)、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${c})</button><div class="small mut" style="flex-basis:100%">${iw?`不會接受邀請:${esc(iw)}`:'會接受邀請'}</div>`}
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
     h+='</div>';
@@ -1562,10 +1562,10 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'guar':N.guar.push(UI.dipSel);log(`你保證了${nm(UI.dipSel)}的獨立。`);break;
     case'unguar':ltrUnmark('guar',UI.dipSel);N.guar=N.guar.filter(x=>x!==UI.dipSel);break;
     case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}
-      if((N.pp||0)<INVITE_PP){toast(`政治點數不足(邀請需要 ${INVITE_PP})。`,'warn');break}
+      const cost=inviteCost(t,fk);if((N.pp||0)<cost){toast(`政治點數不足(邀請需要 ${cost})。`,'warn');break}
       const wars=T.war.filter(alive);
-      askYes(`邀請${nm(t)}加入${f.n}?\n・花費:政治點數 ${INVITE_PP},世界緊張度 +2%\n・${nm(t)}會接受。\n・陣營是防禦同盟:${wars.length?`${nm(t)}目前和${wars.map(nm).join('、')}交戰,加入後陣營成員不會自動加入這些戰爭;`:''}之後只要有成員遭到攻擊,其他成員都會向攻擊者宣戰。`,'邀請','取消')
-        .then(ok=>{if(!ok||N.fac!==fk||T.fac)return;payInvite(N);joinFaction(t,fk);renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true});break}
+      askYes(`邀請${nm(t)}加入${f.n}?\n・花費:政治點數 ${cost},世界緊張度 +2%\n・${nm(t)}會接受。\n・陣營是防禦同盟:${wars.length?`${nm(t)}目前和${wars.map(nm).join('、')}交戰,加入後陣營成員不會自動加入這些戰爭;`:''}之後只要有成員遭到攻擊,其他成員都會向攻擊者宣戰。`,'邀請','取消')
+        .then(ok=>{if(!ok||N.fac!==fk||T.fac)return;payInvite(N,t);joinFaction(t,fk);renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true});break}
     case'join':{const t=UI.dipSel;const T=N_(t);const why=joinWhy(S.player,T.fac);if(why){toast(`無法加入:${why}`,'warn');break}/* 先說明陣營規則:之後自動參戰的情況不能選擇 */const fk=T.fac;askYes(`加入${S.fac[fk].n}?\n・陣營成員被攻擊時,我國會自動參戰(對方是大國或和我國陸地接壤的戰爭)。\n・陣營盟友主動對新的國家開戰時,如果對方是大國或和我國陸地接壤,我國也會跟著參戰,不能選擇(例如德國進攻南斯拉夫)。\n・加入時不會加入盟友已經在打的戰爭;要參加的話,可以到外交頁另外宣戰。`,'加入','取消').then(ok=>{if(!ok)return;if(!joinWhy(S.player,fk))joinFaction(S.player,fk);renderPane(true)});break}
     case'leave':{const ex=S.units.filter(u=>u.tag===S.player&&!u.sea&&S.prov[u.p].c!==S.player&&allied(S.player,S.prov[u.p].c)).length;askYes(`確定要退出陣營嗎?原本的盟友會變成中立國${ex?`;你有 ${ex} 個師團在盟友領土上,會被撤回本國`:''}。`).then(ok=>{if(!ok)return;{const al=Object.values(S.nations).filter(X=>X.alive&&X.tag!==S.player&&!X.over&&allied(S.player,X.tag)&&X.war.length).sort((a,b)=>b.vp-a.vp);if(al[0])ltrMark('left',al[0].tag,{top:1})}leaveFaction(S.player);log('你退出了陣營。');renderPane(true);UI.dirty=true});break}
     case'mkfac':{const key='P'+S.player;S.fac[key]={n:nm(S.player)+'同盟',leader:S.player,m:[S.player],c:NCOL(S.player)};N.fac=key;log(`你成立了${S.fac[key].n}。`,'big');break}

@@ -805,7 +805,7 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
     else if(N.homeZone!=null&&f.z!==N.homeZone&&!isSubFleet(f)){/* 和平時留在原地 */}}}
 function aiDiplo(N){if(!N.fac)return;const f=S.fac[N.fac];if(!f||f.leader!==N.tag)return;
   // 邀請正在與我方敵人作戰的國家
-  for(const X of Object.values(S.nations)){if(!X.alive||X.fac||!X.ai)continue;if((N.pp||0)<INVITE_PP)break;if(X.war.some(e=>atWar(N.tag,e))&&aiAcceptInvite(X.tag,N.fac)){payInvite(N);joinFaction(X.tag,N.fac)}}
+  for(const X of Object.values(S.nations)){if(!X.alive||X.fac||!X.ai)continue;if((N.pp||0)<INVITE_PP)break;if(X.war.some(e=>atWar(N.tag,e))&&aiAcceptInvite(X.tag,N.fac)){payInvite(N,X.tag);joinFaction(X.tag,N.fac)}}
   // AI 間長期戰爭的和談(小國)
 }
 
@@ -1032,11 +1032,19 @@ function runEvents(){S.firedD=S.firedD||{};
 // ev.x = {early:[年,月,日] 最早日期, trig:(mo)=>bool 觸發門檻(mo=過了最早日期幾個月,用來逐步放寬),
 //         byFocus:true 只由國策或決議觸發(fireEvent), lapse:()=>bool 前提永久消失時放棄}
 // ev.cond() 是前提:不成立就等待(不會像舊版一樣錯過日期就永遠不發生)
+/* 電腦開新戰線前先算帳(0.45,所有國家相同):已經在和大國交戰時,進攻中立國會多出來的敵人(目標、它的陣營、保證國、附屬國)超過自己總師數的 AIWAR_MAX,就先不打,每 30 天重算。
+   目標是大國的進攻(巴巴羅薩、珍珠港)另有條件,不受這裡限制;玩家自己決定。CAPT=oldwarn 恢復 */
+const AIWAR_MAX=.3,AIWAR_EV={weiss:['GER',['POL']],winter:['SOV',['FIN']],weser:['GER',['DEN','NOR']],gelb:['GER',['NET','BEL','LUX']],grc:['ITA',['GRE']],yugo:['GER',['YUG','GRE']]};
+function newFoes(a,ts){const F=new Set();for(const b of ts){if(!alive(b)||atWar(a,b)||allied(a,b))continue;F.add(b);const fb=factionOf(b);if(fb)for(const m of fb.m)if(alive(m)&&warRelevant(m,a))F.add(m);for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))F.add(N.tag)}
+  for(const N of Object.values(S.nations))if(N.alive&&N.over&&F.has(N.over))F.add(N.tag);return[...F].filter(t=>t!==a&&!atWar(t,a)&&!allied(t,a)&&!hasNap(t,a))}
+function aiWarWorth(a,ts){const A=N_(a);if(!A||!A.ai||!S.exp||window.CAPT==='oldwarn'||!A.war.some(e=>alive(e)&&N_(e).major))return true;const k=ts.join(),C=A.wwC=A.wwC||{};if(C[k]&&S.day-C[k].d<30)return C[k].ok;
+  const n={};for(const u of S.units)n[u.tag]=(n[u.tag]||0)+1;const foe=newFoes(a,ts).reduce((s,t)=>s+(n[t]||0),0);C[k]={d:S.day,ok:foe<=(n[a]||0)*AIWAR_MAX,foe,own:n[a]||0};return C[k].ok}
 function runEventX(ev,x){if(x.early&&S.day<dayOf(...x.early)&&!(x.pre&&x.pre()))return;/* pre:條件已經成立時不必等到 early 日期 */
   if(x.lapse&&x.lapse()){S.fired[ev.id]=true;S.firedD[ev.id]=-1;return}
   if(x.byFocus&&!(S.evReq&&S.evReq[ev.id]!=null))return;
   if(!ev.cond())return;
   const mo=x.early?(S.day-dayOf(...x.early))/30:0;if(x.trig&&!x.trig(mo))return;
+  {const w=AIWAR_EV[ev.id];if(w&&!aiWarWorth(w[0],w[1]))return}
   S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;return}S.firedD[ev.id]=S.day;(x.run||ev.run).call(ev)}
 // 由國策或決議要求觸發事件:未到最早日期或前提未成立時會等待
 function fireEvent(id){S.evReq=S.evReq||{};if(S.evReq[id]==null)S.evReq[id]=S.day}
