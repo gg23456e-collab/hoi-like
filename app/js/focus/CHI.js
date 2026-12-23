@@ -95,9 +95,10 @@ function chiExped(N,n){const k=provByCity('昆明');let p=k>=0&&S.prov[k].c===N.
   if(p<0){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
 
 // ---------- 援華運輸路線:對日戰爭期間,援助要有路才運得進來,超過上限的部分不會送達(玩家和電腦相同) ----------
-// 西北公路:蘇聯的援助,最多 6。海外(美國等):滇緬公路 6;中斷後改駝峰航線 3;中印公路 +3。目前停用(0.45 再做),CAPT=newcroute 開啟(重做時要把三條公路國家精神的 lend 拿掉,否則重複計算);預設是舊規則(公路直接給工廠、沒有上限)
-const CR_NW=6,CR_BURMA=6,CR_HUMP=3,CR_LEDO=3;
-function chiRouteOn(N){return !!(S.exp&&N&&N.tag==='CHI'&&N.alive&&alive('JAP')&&atWar('CHI','JAP')&&(typeof window!=='undefined'&&window.CAPT==='newcroute')/* 運輸上限移到 0.45 和海上貿易一起做;預設用舊規則 */)}
+// 西北公路:蘇聯的援助,最多 9(1937–39 年電腦局實際就是 9,不受影響;第一次試過 6,重慶 4 局全失守)。海外(美國等):滇緬公路 6;中斷後改駝峰航線 3;中印公路 +3。
+// 公路的國家精神仍各自帶來外援(經這條路買進的物資),和其他海外援助一起受上限限制。CAPT=oldcroute 恢復沒有上限的舊規則
+const CR_NW=9,CR_BURMA=6,CR_HUMP=3,CR_LEDO=3;
+function chiRouteOn(N){return !!(S.exp&&N&&N.tag==='CHI'&&N.alive&&alive('JAP')&&atWar('CHI','JAP')&&!(typeof window!=='undefined'&&window.CAPT==='oldcroute'))}
 function chiRoute(N){if(!chiRouteOn(N))return null;const U=N_('USA'),V=N_('SOV');let nw=S.sovAid||0,sea=0;const g=N.lend>0&&U&&U.alive?(mods(U).lendGive||0):0;sea=Math.max(0,Math.round((N.lend-nw)*(1+g)));
   const m=Math.round(mods(N).lend||0),sv=hasSpirit(N,'chi_sov_aid')?3:0;nw+=sv;sea+=m-sv;
   if(S.aidQ)for(const a of S.aidQ)if(a.k==='fac'&&a.t==='CHI'&&a.on){if(a.f==='SOV')nw+=a.n;else sea+=a.n}
