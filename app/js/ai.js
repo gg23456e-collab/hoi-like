@@ -67,10 +67,11 @@ const PRE_PV=5;function portThreat(N){if(!S.exp||typeof window!=='undefined'&&wi
   return[...R].filter(h=>{const X=N_(h);return h!==tag&&N.over!==h&&X&&X.alive&&X.major&&X.ideo!==N.ideo&&!atWar(tag,h)&&!allied(tag,h)&&!hasNap(tag,h)&&S.fleets.some(f=>f.tag===h&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0)})}
 /* 守大港(0.45,所有國家相同,島國也適用):和有海軍的國家交戰時,勝利點 10 以上的港口 4 師、5~9 的 2 師、3~4 的 1 師,總數最多全軍 10%(原本 2/1/1、5%,而且排進縱深守備名單的港口只剩 1 師,漢堡就是這樣)。
    已經有守軍的港口變成前線後,守軍留下。開戰前先守的港口(portThreat)不變。島國的港口守軍算進本土守備(homeGarrison),不重複保留。CAPT=oldpg 恢復 */
-const PG_N=[4,2,1],PG_MAX=.1;function pgOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpg')}
-function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};const pg=pgOn();let budget=Math.round(nU*(pg?PG_MAX:.05));if(budget<=0)return l;
+const PG_N=[4,2,1],PG_MAX=.1,PG_RAMP=60;function pgOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpg')}
+function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};let pg=pgOn();let budget=Math.round(nU*(pg?PG_MAX:.05));if(budget<=0)return l;let w0=1e9;/* 最早和有海軍的敵國開戰的日子 */
   const th=[];for(const t of N.war){const T=N_(t);if(!T||!T.alive||!S.fleets.some(f=>f.tag===t&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0))continue;
-    for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
+    {const d=(S.warStart||{})[[tag,t].sort().join('-')];w0=Math.min(w0,d==null?-1e9:d)}for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
+  /* 布防要時間:開戰頭 PG_RAMP 天照原本的數量(史實:1937 年 7 月上海只有保安隊)。CAPT=noramp 關閉 */if(pg&&window.CAPT!=='noramp'&&S.day-w0<PG_RAMP){pg=false;budget=Math.round(nU*.05)}N._cst.full=pg;
   /* 佔領來的內陸大城市(勝利點 10 以上、和平併吞的不算):交戰國在 3000 公里內有省份時留 2 個師,和沿海城市共用全軍 5% 的上限。例如巴黎、華沙、基輔、南京。CAPT=oldocity 關閉 */
   const ic=[];if(!(typeof window!=='undefined'&&window.CAPT==='oldocity')){const en=[];for(let i=0;i<NL;i++)if(N.war.includes(S.prov[i].c))en.push(i);for(let i=0;i<NL;i++)if(PV[i]>=10&&bigOcc(tag,i)&&!hostileAdj(tag,i)&&en.some(q=>km(q,i)<3000))ic.push(i)}
   let pre=false;if(!th.length){if(pg)budget=Math.round(nU*.05);const pt=portThreat(N);if(pt.length){pre=true;for(let i=0;i<NL;i++)if(P[i].s.length&&pt.some(h=>S.prov[i].c===h||N_(S.prov[i].c)&&N_(S.prov[i].c).over===h))th.push(i)}}
@@ -134,7 +135,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   const want=[];
   if(isIsland(N)){const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
     if(cores.includes(N.capital))want.push([N.capital,Math.max(2,capGuard(N,us.length))]);
-    const cwI=pgOn()&&coastOn()?coastWant(N,us.length):[];N._pgN=Math.max(0,cwI.reduce((a,w)=>a+w[1],0)-3);if(cwI.length)want.push(...cwI);
+    let cwI=pgOn()&&coastOn()?coastWant(N,us.length):[];if(cwI.length&&!N._cst.full)cwI=[];N._pgN=Math.max(0,cwI.reduce((a,w)=>a+w[1],0)-3);if(cwI.length)want.push(...cwI);
     else for(const p of cores.filter(i=>P[i].s.length&&i!==N.capital).sort((a,b)=>PV[b]-PV[a]).slice(0,3))want.push([p,1])}
   else{let budget=Math.round(us.length*.1);
     const front=[];for(let i=0;i<NL;i++)if(friendly(tag,i)&&hostileAdj(tag,i))front.push(i);
@@ -153,7 +154,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
     let list=[...cand].sort((a,b)=>PV[b]-PV[a]);
     if(N.major&&!COAST){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
     list=list.slice(0,Math.max(0,budget));
-    if(COAST){const cw0=coastWant(N,us.length);/* 縱深防守已經選到的佔領大城市改照這條規則給 2 個師,不重複計算 */{const ov=new Set(cw0.filter(w=>bigOcc(tag,w[0])).map(w=>w[0]));if(pgOn())for(const w of cw0)ov.add(w[0]);if(ov.size)list=list.filter(i=>!ov.has(i))}const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
+    if(COAST){const cw0=coastWant(N,us.length);/* 縱深防守已經選到的佔領大城市改照這條規則給 2 個師,不重複計算 */{const ov=new Set(cw0.filter(w=>bigOcc(tag,w[0])).map(w=>w[0]));if(pgOn()&&N._cst&&N._cst.full)for(const w of cw0)ov.add(w[0]);if(ov.size)list=list.filter(i=>!ov.has(i))}const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
     if(list.length){const tv=list.reduce((a,i)=>a+PV[i],0);let left=budget-list.length;const n={};for(const i of list)n[i]=1;
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
