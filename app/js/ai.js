@@ -65,15 +65,18 @@ function bigOcc(tag,i){const q=S.prov[i];return q.c===tag&&!P[i].s.length&&q.an!
 const PRE_PV=5;function portThreat(N){if(!S.exp||typeof window!=='undefined'&&window.CAPT==='oldport')return[];const tag=N.tag,R=new Set();const head=c=>{const X=N_(c);return X&&X.over?X.over:c};
   for(let i=0;i<NL;i++){if(S.prov[i].c!==tag)continue;for(const q of NB[i]){if(q>=NL)continue;const c=S.prov[q].c;if(c!==tag)R.add(head(c))}}
   return[...R].filter(h=>{const X=N_(h);return h!==tag&&N.over!==h&&X&&X.alive&&X.major&&X.ideo!==N.ideo&&!atWar(tag,h)&&!allied(tag,h)&&!hasNap(tag,h)&&S.fleets.some(f=>f.tag===h&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0)})}
-function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};let budget=Math.round(nU*.05);if(budget<=0)return l;
+/* 守大港(0.45,所有國家相同,島國也適用):和有海軍的國家交戰時,勝利點 10 以上的港口 4 師、5~9 的 2 師、3~4 的 1 師,總數最多全軍 10%(原本 2/1/1、5%,而且排進縱深守備名單的港口只剩 1 師,漢堡就是這樣)。
+   已經有守軍的港口變成前線後,守軍留下。開戰前先守的港口(portThreat)不變。島國的港口守軍算進本土守備(homeGarrison),不重複保留。CAPT=oldpg 恢復 */
+const PG_N=[4,2,1],PG_MAX=.1;function pgOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpg')}
+function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};const pg=pgOn();let budget=Math.round(nU*(pg?PG_MAX:.05));if(budget<=0)return l;
   const th=[];for(const t of N.war){const T=N_(t);if(!T||!T.alive||!S.fleets.some(f=>f.tag===t&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0))continue;
     for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
   /* 佔領來的內陸大城市(勝利點 10 以上、和平併吞的不算):交戰國在 3000 公里內有省份時留 2 個師,和沿海城市共用全軍 5% 的上限。例如巴黎、華沙、基輔、南京。CAPT=oldocity 關閉 */
   const ic=[];if(!(typeof window!=='undefined'&&window.CAPT==='oldocity')){const en=[];for(let i=0;i<NL;i++)if(N.war.includes(S.prov[i].c))en.push(i);for(let i=0;i<NL;i++)if(PV[i]>=10&&bigOcc(tag,i)&&!hostileAdj(tag,i)&&en.some(q=>km(q,i)<3000))ic.push(i)}
-  let pre=false;if(!th.length){const pt=portThreat(N);if(pt.length){pre=true;for(let i=0;i<NL;i++)if(P[i].s.length&&pt.some(h=>S.prov[i].c===h||N_(S.prov[i].c)&&N_(S.prov[i].c).over===h))th.push(i)}}
+  let pre=false;if(!th.length){if(pg)budget=Math.round(nU*.05);const pt=portThreat(N);if(pt.length){pre=true;for(let i=0;i<NL;i++)if(P[i].s.length&&pt.some(h=>S.prov[i].c===h||N_(S.prov[i].c)&&N_(S.prov[i].c).over===h))th.push(i)}}
   if(!th.length&&!ic.length)return l;
-  const cs=ic.slice();const icS=new Set(ic);/* 佔領來的沿海城市也算(原本只守本國原有領土,法國投降後德國佔領的港口沒人守)。CAPT=oldcst2 恢復 */const occ=!(typeof window!=='undefined'&&window.CAPT==='oldcst2');for(let i=0;i<NL;i++)if((occ||P[i].tag===tag)&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=(pre?PRE_PV:3)&&i!==N.capital&&!hostileAdj(tag,i))cs.push(i);
-  for(const p of cs.sort((a,b)=>PV[b]-PV[a])){if(!icS.has(p)&&!th.some(q=>km(q,p)<3000))continue;const n=Math.min(PV[p]>=10&&!pre?2:1,budget)/* 開戰前先守的港口一律 1 師;開戰後大城市照舊 2 師 */;if(n<=0)break;l.push([p,n]);budget-=n}
+  const cs=ic.slice();const icS=new Set(ic);/* 佔領來的沿海城市也算(原本只守本國原有領土,法國投降後德國佔領的港口沒人守)。CAPT=oldcst2 恢復 */const occ=!(typeof window!=='undefined'&&window.CAPT==='oldcst2');const heldP=pg&&!pre?new Set(S.units.filter(u=>u.tag===tag&&u.hg!=null&&u.og==null).map(u=>u.hg)):null;for(let i=0;i<NL;i++)if((occ||P[i].tag===tag)&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=(pre?PRE_PV:3)&&i!==N.capital&&(!hostileAdj(tag,i)||heldP&&heldP.has(i)))cs.push(i);
+  const hm=p=>pg&&!pre&&P[p].tag===tag&&!colonial(tag,p)?1:0;/* 先守本土港口,有剩的名額再守海外與佔領的(否則開羅一處就用完英國的名額) */for(const p of cs.sort((a,b)=>hm(b)-hm(a)||PV[b]-PV[a])){if(!icS.has(p)&&!th.some(q=>km(q,p)<3000))continue;const n=Math.min(pre?1:pg&&!icS.has(p)?PG_N[PV[p]>=10?0:PV[p]>=5?1:2]:PV[p]>=10?2:1,budget)/* 開戰前先守的港口一律 1 師;開戰後大城市照舊 2 師 */;if(n<=0)break;l.push([p,n]);budget-=n}
   return l}
 // 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
@@ -131,7 +134,8 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   const want=[];
   if(isIsland(N)){const cores=[];for(let i=0;i<NL;i++)if(P[i].tag===tag&&S.prov[i].c===tag&&!hostileAdj(tag,i))cores.push(i);
     if(cores.includes(N.capital))want.push([N.capital,Math.max(2,capGuard(N,us.length))]);
-    for(const p of cores.filter(i=>P[i].s.length&&i!==N.capital).sort((a,b)=>PV[b]-PV[a]).slice(0,3))want.push([p,1])}
+    const cwI=pgOn()&&coastOn()?coastWant(N,us.length):[];N._pgN=Math.max(0,cwI.reduce((a,w)=>a+w[1],0)-3);if(cwI.length)want.push(...cwI);
+    else for(const p of cores.filter(i=>P[i].s.length&&i!==N.capital).sort((a,b)=>PV[b]-PV[a]).slice(0,3))want.push([p,1])}
   else{let budget=Math.round(us.length*.1);
     const front=[];for(let i=0;i<NL;i++)if(friendly(tag,i)&&hostileAdj(tag,i))front.push(i);
     const dF=front.length?bfsHops(tag,front,y=>friendly(tag,y)):null;
@@ -149,7 +153,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
     let list=[...cand].sort((a,b)=>PV[b]-PV[a]);
     if(N.major&&!COAST){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
     list=list.slice(0,Math.max(0,budget));
-    if(COAST){const cw0=coastWant(N,us.length);/* 縱深防守已經選到的佔領大城市改照這條規則給 2 個師,不重複計算 */{const ov=new Set(cw0.filter(w=>bigOcc(tag,w[0])).map(w=>w[0]));if(ov.size)list=list.filter(i=>!ov.has(i))}const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
+    if(COAST){const cw0=coastWant(N,us.length);/* 縱深防守已經選到的佔領大城市改照這條規則給 2 個師,不重複計算 */{const ov=new Set(cw0.filter(w=>bigOcc(tag,w[0])).map(w=>w[0]));if(pgOn())for(const w of cw0)ov.add(w[0]);if(ov.size)list=list.filter(i=>!ov.has(i))}const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}
     if(list.length){const tv=list.reduce((a,i)=>a+PV[i],0);let left=budget-list.length;const n={};for(const i of list)n[i]=1;
       for(const i of list){const k=Math.floor(left*PV[i]/tv);n[i]+=k}let used=list.reduce((a,i)=>a+n[i],0);
       for(const i of list){if(used>=budget)break;n[i]++;used++}
@@ -278,7 +282,8 @@ function capReserve(N,n,fr){if(!S.exp||window.CAPT==='oldres'||N.capital==null||
 function cresZone(N,p){return N.capital!=null&&S.prov[p].c===N.tag&&km(p,N.capital)<=CRES_KM}
 /* 遠征軍上限(自己沒有前線、只在盟國領土作戰):可用兵力的 4 成,附屬國和一般國家相同(史實英國遠征軍約占陸軍 4 成)。CAPT=oldexp 回到舊版 25%(附屬國 35%) */
 function expShare(tag){return OVERLORD[tag]?.35:.25}/* 0.44.0 試過 4 成(c45f):巴黎淪陷時間沒變,倫敦 2/24 淪陷、整體符合度下降,改回 */
-function homeGarrison(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let coast=false;const isl=isIsland(N);
+function homeGarrison(N,n){const v=homeGarrison0(N,n);return pgOn()&&isIsland(N)?Math.max(0,v-(N._pgN||0)):v}/* 島國:港口守軍已經在守本土,從本土守備扣掉 */
+function homeGarrison0(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let coast=false;const isl=isIsland(N);
   for(let i=0;i<NL;i++){if(home[i]<0)continue;if(P[i].s.length)coast=true;for(const q of NB[i])if(q<NL&&atWar(tag,S.prov[q].c)&&!(isl&&P[q].tag===tag))return Math.min(2,Math.floor(n*.06))}
   if(!coast)return Math.min(2,Math.floor(n*.06));
   const en0=navPowOf(t=>atWar(tag,t));if(en0<=0)return isl?Math.ceil(n*.08):Math.min(2,Math.floor(n*.06));
