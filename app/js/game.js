@@ -1470,7 +1470,7 @@ function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
   for(const f of S.fleets)if(f.tag===b)f.tag=a;
   for(const e of B.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==b)}
-  N_(a).stock.inf+=B.stock.inf;leaveFaction(b);B.alive=false;B.war=[];
+  N_(a).stock.inf+=B.stock.inf;leaveFaction(b);B.alive=false;B.anx=a;/* 併入誰(訊息用) */B.war=[];
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==b);
   refreshAll();log(why||`${nm(a)}吞併了${nm(b)}。`,'big')}
 function cede(list,to){for(const p of list){const q=S.prov[p];const was=q.o;q.o=to;q.c=to;for(const u of S.units)if(u.p===p&&u.tag!==to){const p2=deployProv(N_(u.tag));if(p2>=0)u.p=p2}}refreshAll()}
