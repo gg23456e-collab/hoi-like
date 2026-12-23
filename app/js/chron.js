@@ -16,9 +16,9 @@ function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];return d!=null?`在${nm(t)}
 {const o=window.declareWar;window.declareWar=function(a,b){const me=S.player;const w0=me&&N_(me)?new Set(N_(me).war):null;const r=o.apply(this,arguments);
   try{if(w0){const M=N_(me);for(const e of M.war)if(!w0.has(e))chron(a===me&&b===e?`我國向${nm(e)}宣戰。`:b===me&&a===e?`${nm(e)}向我國宣戰。`:(()=>{const ov=N_(e)&&N_(e).over;return ov&&ov!==me&&alive(ov)&&atWar(me,ov)?`${nm(e)}(${nm(ov)}的附屬國)跟著${nm(ov)}參戰,我國與它自動進入戰爭。`:`我國與${nm(e)}進入戰爭(${a===me||b===me?'對方的盟國參戰':'隨盟國參戰'})。`})(),'war')}}catch(e){}return r}}
 {const o=window.joinFaction;window.joinFaction=function(t,fk){const was=N_(t)&&N_(t).fac;const r=o.apply(this,arguments);try{if(t===S.player&&N_(t).fac===fk&&was!==fk)chron(`加入「${S.fac[fk].n}」陣營。`,'dip')}catch(e){}return r}}
-{const o=window.capitulate;window.capitulate=function(t){const me=S.player;const en=me&&atWar(me,t),al=me&&t!==me&&allied(me,t);const aidedEn=S.aidBy?Object.keys(S.aidBy).filter(x=>x!==t&&alive(x)&&atWar(x,t)):[];const r=o.apply(this,arguments);
-  try{if(t===me)chron('我國投降。','loss');else if(en)chron(`敵國${nm(t)}投降。`,'win');else if(al)chron(`盟國${nm(t)}投降。`,'loss');
-    /* 只在受援國現在還不是我國的敵人、投降的也不是我國盟友時才提(原本法國投降時會說「波蘭的敵人法國投降了,我國曾援助波蘭」,而波蘭已經是敵國) */if(!al&&t!==me)for(const x of aidedEn)if(alive(x)&&x!==me&&!atWar(me,x)){const m=`${nm(x)}的敵人${nm(t)}投降了。${chronAidLine(x)}`;chron(m,'aid');log(m,'good')}}catch(e){}return r}}
+{const o=window.capitulate;window.capitulate=function(t){const me=S.player,n0=nm(t);/* 投降前的國名(和會可能立刻把它改成傀儡政府) */const en=me&&atWar(me,t),al=me&&t!==me&&allied(me,t);const aidedEn=S.aidBy?Object.keys(S.aidBy).filter(x=>x!==t&&alive(x)&&atWar(x,t)):[];const r=o.apply(this,arguments);
+  try{if(t===me)chron('我國投降。','loss');else if(en)chron(`敵國${n0}投降。`,'win');else if(al)chron(`盟國${n0}投降。`,'loss');
+    /* 只在受援國現在還不是我國的敵人、投降的也不是我國盟友時才提(原本法國投降時會說「波蘭的敵人法國投降了,我國曾援助波蘭」,而波蘭已經是敵國) */if(!al&&t!==me)for(const x of aidedEn)if(alive(x)&&x!==me&&!atWar(me,x)){const m=`${nm(x)}的敵人${n0}投降了。${chronAidLine(x)}`;chron(m,'aid');log(m,'good')}}catch(e){}return r}}
 {const o=window.confApply;window.confApply=function(c){const me=S.player;const before=new Set();if(me)for(let i=0;i<NL;i++)if(S.prov[i].o===me)before.add(i);const t=c&&c.t;const r=o.apply(this,arguments);
   try{if(me&&t){const got=[];for(let i=0;i<NL;i++)if(S.prov[i].o===me&&!before.has(i))got.push(i);got.sort((a,b)=>PV[b]-PV[a]);
     if(got.length)chron(`${nm(t)}和會:我國取得${got.slice(0,3).map(pname).join('、')}${got.length>3?` 等 ${got.length} 個省份`:''}。`,'win');

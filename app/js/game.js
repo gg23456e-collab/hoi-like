@@ -277,7 +277,11 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
   if(N.tag===S.player)for(const c of N.cons){const lost=S.prov[c.p].c!==N.tag;if(lost&&!c.ls){c.ls=1;log(`${pname(c.p)}已經失守,正在那裡建造的${BUILD[c.b].n}(完成 ${Math.floor(c.prog/BUILD[c.b].cost*100)}%)如果在收復前完工就會作廢。可以在建造佇列取消。`,'warn','eco')}else if(!lost&&c.ls)c.ls=0}
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0))*mobMult(N);
-    if(c.prog>=BUILD[c.b].cost){const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。${pname(c.p)==='比爾馬'?'駱駝現在很安全。':''}`,'good')/* 彩蛋:紀念馬賽的要塞曾經蓋到撒哈拉 */}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player){const bn=BUILD[c.b].n;logAgg('bld','good','eco',A=>{aggAdd(A,bn);(A.pl=A.pl||[]).includes(c.p)||A.pl.push(c.p)},A=>`本月完工:${aggList(A,' 座')}(${A.pl.slice(-4).map(pname).join('、')}${A.pl.length>4?' 等地':''})。`)}}else c.done=true;if(N.tag===S.player&&q.c!==N.tag)log(`${pname(c.p)}在敵方手上,在那裡完工的${BUILD[c.b].n}作廢。`,'bad','eco');refreshAll()}}
+    if(c.prog>=BUILD[c.b].cost){
+      /* 完工時原地已經蓋滿(例如國策送的工廠先佔了最後一格):帶著完成的進度改建在下一個可建的省份,不再作廢(所有國家相同)。CAPT=oldslot 恢復 */
+      if(c.b!=='fort'&&c.b!=='aa'&&window.CAPT!=='oldslot'){const q0=S.prov[c.p];if(q0.c===N.tag&&q0.civ+q0.mil+q0.dock>=q0.sl){const me=N.tag===S.player;let p=consSpot(N,c.b,c.p,me?bfsHops(N.tag,[c.p],y=>friendly(N.tag,y)):null);if(p<0&&me)p=consSpot(N,c.b,c.p,null);
+        if(p>=0){if(me)log(`${pname(c.p)}已經沒有空的建築格,快完工的${BUILD[c.b].n}改建在${pname(p)},進度保留。`,'','eco');if(c.rep&&c.want==null)c.want=c.p;c.p=p}else if(me)log(`${pname(c.p)}和其他地區都沒有空的建築格,${BUILD[c.b].n}無法完工。`,'bad','eco')}}
+      const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。${pname(c.p)==='比爾馬'?'駱駝現在很安全。':''}`,'good')/* 彩蛋:紀念馬賽的要塞曾經蓋到撒哈拉 */}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player){const bn=BUILD[c.b].n;logAgg('bld','good','eco',A=>{aggAdd(A,bn);(A.pl=A.pl||[]).includes(c.p)||A.pl.push(c.p)},A=>`本月完工:${aggList(A,' 座')}(${A.pl.slice(-4).map(pname).join('、')}${A.pl.length>4?' 等地':''})。`)}}else c.done=true;if(N.tag===S.player&&q.c!==N.tag)log(`${pname(c.p)}在敵方手上,在那裡完工的${BUILD[c.b].n}作廢。`,'bad','eco');refreshAll()}}
   N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const me=N.tag===S.player;/* 玩家:原地蓋滿時只在相連的領土(隔著盟國也算)找下一個,不會跑到海外 */const p=consSpot(N,c.b,c.p,me?bfsHops(N.tag,[c.p],y=>friendly(N.tag,y)):null);if(p<0){if(me)log(`${BUILD[c.b].n}的重複建造已停止:${S.prov[c.p].c===N.tag?`${pname(c.p)}和相連的領土都沒有可以再建的地方`:`${pname(c.p)}已經失守,相連的領土也沒有可以建的地方`}。要建在其他地區,請點選省份後再排。`,'warn','eco');return[]}const o={b:c.b,p,prog:0,f:0,rep:true};if(me&&p!==c.p){o.want=c.p;log(`${BUILD[c.b].n}的重複建造:${pname(c.p)}${S.prov[c.p].c===N.tag?'已經蓋滿':'已經失守'},接著建在${pname(p)}。`,'','eco')}return[o]});
   // 訓練
   for(const t of N.train){
@@ -1507,7 +1511,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
   log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
-  (S.caps=S.caps||[]).push({d:S.day,t,main});
+  (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);
   // 宗主國投降:附庸國跟著停戰,恢復獨立
   for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}
   if(t==='FRA'&&alive('VIC'))log('法國政府遷往維琪,與德國簽訂停戰協定;海外殖民地由維琪法國管理。','big');
