@@ -1099,7 +1099,7 @@ function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.p
   return h}
 // 傀儡國的徵收程度(只有宗主國看得到)
 function tribHTML(N,T){if(T.over!==N.tag||!S.exp)return '';const lv=T.trib||0;
-  const raw=resProd(T,true);let h=`<div class="ctb"><h4>👑 傀儡國:${esc(nm(T.tag))}</h4><div class="sub">${esc(nm(T.tag))}跟著我國參戰、加入我國陣營;它的土地不會有抵抗運動。可以向它徵收軍工廠產能與資源,但交得越多它越不穩定,穩定度低於 ${Math.round(TRIB_INDEP*100)}% 會出現獨立運動。</div>`;
+  const raw=resProd(T,true);let h=`<div class="ctb"><h4>👑 傀儡國:${esc(nm(T.tag))}</h4><div class="sub">${esc(nm(T.tag))}跟著我國參戰、加入我國陣營${subjWait(T)>0?`(剛成立,重整中:還有 ${subjWait(T)} 天才會參戰,這段期間不能從它的領土進攻)`:''};它的土地不會有抵抗運動。可以向它徵收軍工廠產能與資源,但交得越多它越不穩定,穩定度低於 ${Math.round(TRIB_INDEP*100)}% 會出現獨立運動。</div>`;
   h+=`<div class="cf-ctl" style="border:0;padding:0"><div class="seg">${TRIB.map((x,i)=>`<button class="sm${i===lv?' on':''}" data-act="trib" data-k="${i}" title="徵收 ${Math.round(x.r*100)}%;穩定度 −${Math.round(x.st*100)}%">${x.n} ${Math.round(x.r*100)}%</button>`).join('')}</div></div>`;
   const rows=TRIB.map((x,i)=>{const f=Math.round(x.r*T.cMil);const rs=Object.entries(raw).filter(([,v])=>v*x.r>=.5).map(([k,v])=>`${RES[k]} ${(v*x.r).toFixed(1)}`);const st=tribStabTarget(T,i);
     return `<tr${i===lv?' class="me"':''}><td>${x.n}</td><td>${f} 座</td><td style="text-align:left">${rs.join('、')||'—'}</td><td style="${st<TRIB_INDEP?'color:#e8806a':''}">約 ${Math.round(st*100)}%${st<TRIB_INDEP?' ⚠':''}</td></tr>`}).join('');

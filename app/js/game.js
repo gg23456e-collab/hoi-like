@@ -575,6 +575,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
+  subjWarDay();
   runEvents();
   mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
   if(S.day%30===0)autosave();
@@ -1313,7 +1314,14 @@ const CS_CACHE=new Map();/* 不放在國家物件上,免得存檔變大 */
 function consSafety(N){const k=N.tag;const c=CS_CACHE.get(k);if(c&&c.day===S.day&&c.S===S)return c;const T=consThreats(N);const sw=[],so=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if(!T.has(c))continue;(atWar(N.tag,c)?sw:so).push(i)}
   /* 交戰中的敵人照實際距離;還沒開戰的潛在威脅多算 3 格(沒那麼急迫) */const dw=bfsHops(N.tag,sw,y=>y<NL),dn=bfsHops(N.tag,so,y=>y<NL);const d=new Int16Array(NL).fill(-1);
   for(let i=0;i<NL;i++){const a=dw[i],c=dn[i]<0?-1:dn[i]+3;d[i]=a<0?c:c<0?a:Math.min(a,c)}/* 只走陸路;海上威脅另外用沿海扣分 */const navy=S.fleets.some(f=>T.has(f.tag)&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);const r={day:S.day,S,d,navy,T};CS_CACHE.set(k,r);return r}
-function syncSubjects(){for(let k=0;k<2;k++)for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;const O=S.nations[X.over];if(!O||!O.alive){X.over=null;continue}
+/* 新傀儡(和會扶植):成立後 SUBJ_WAIT 天內重整政府,不參戰;滿了就加入宗主國正在打的所有戰爭。所有國家相同;開局就有的附屬國不受影響。
+   原本要等世界上又有人宣戰才順便補上,可能拖好幾個月(義大利 1941/8 成為英國傀儡,1942/1 才對德參戰)。CAPT=oldsubw 恢復 */
+const SUBJ_WAIT=30;function subjWaitOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsubw')}
+function subjWait(X){return subjWaitOn()&&X.over&&X.overD!=null?Math.max(0,SUBJ_WAIT-(S.day-X.overD)):0}
+function subjWarDay(){if(!subjWaitOn())return;for(const X of Object.values(S.nations)){if(!X.alive||!X.over||X.overD==null||X._sjw||subjWait(X)>0)continue;X._sjw=1;const O=N_(X.over);if(!O||!O.alive||!O.war.length)continue;
+  const w0=new Set(X.war);syncSubjects();const nw=X.war.filter(e=>!w0.has(e));if(!nw.length)continue;const pl=S.player;for(const e of nw)S.warStart[[X.tag,e].sort().join('-')]=S.day;
+  if(pl&&(X.over===pl||allied(pl,X.over)||nw.some(e=>e===pl||allied(pl,e)))){const m=`${nm(X.tag)}(${nm(X.over)}的傀儡國)重整完畢,跟著${nm(X.over)}參戰,與${nw.map(nm).join('、')}進入戰爭。`;log(m,nw.includes(pl)||X.over===pl?'big':'');if(nw.includes(pl)&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',m,true)}}}
+function syncSubjects(){for(let k=0;k<2;k++)for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;if(subjWait(X)>0)continue;const O=S.nations[X.over];if(!O||!O.alive){X.over=null;continue}
   for(const e of O.war)if(!atWar(X.tag,e)&&!allied(X.tag,e)&&alive(e)&&e!==X.tag){X.war.push(e);N_(e).war.push(X.tag)}}}
 function makePeace(a,b,neg){if(neg&&typeof confNegStart==='function'&&confNegStart(a,b))return;const A=N_(a),B=N_(b);A.war=A.war.filter(x=>x!==b);B.war=B.war.filter(x=>x!==a);
   // 佔領區歸佔領者
