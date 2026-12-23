@@ -63,3 +63,18 @@ function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.le
   if(X.hold&&X.hold.d>=180)L.push(`守得最久的是${pname(X.hold.p)}:${X.hold.a||'我軍'}在那裡擋了 ${X.hold.d>=365?(X.hold.d/365).toFixed(1)+' 年':X.hold.d+' 天'}。`);
   L.push(`還記得${dstr(C[0].d)}嗎?回憶錄的第一頁寫著:${C[0].msg}`);return L.join('\n')}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily();if(chronOn()&&S.chronW){chronHold();chronFlips()}}catch(e){}return r}}
+// ---------- 城市的歷史紀錄(0.46):每個省份何時、被誰、從誰手上拿走。所有國家都記;只記錄、只顯示 ----------
+// S.city = { s:[目前記到的「控制者/擁有者」], L:{省份:[[日期, 新控制者, 實際打下來的國家或 0, 原控制者, 原因]]} };原因:f 作戰、c 和會、p 和談、a 併入、e 其他
+const CITY_MAX=40;
+const cityKey=i=>{const q=S.prov[i];return q.c+'/'+q.o};
+function cityInit(){if(!S.city||!S.city.s){S.city={s:[],L:{}};for(let i=0;i<NL;i++)S.city.s[i]=cityKey(i)}return S.city}
+let CITY_CUR=null;/* 正在處理的攻佔:[省份, 攻下的國家];攻下首都當場投降開和會時,先把這次攻佔記成作戰 */
+function cityScan(k,only,by){if(!S||!S.prov||!S.nations)return;const C=cityInit();if(CITY_CUR&&only==null){const[p,x]=CITY_CUR;CITY_CUR=null;cityScan('f',p,x)}const f=i=>{const n=cityKey(i),o=C.s[i];if(n===o)return;C.s[i]=n;const[c0,w0]=o.split('/'),[c1,w1]=n.split('/');
+    if(c0===c1&&(w0===w1||k==='f'||k==='e'))return;const L=C.L[i]=C.L[i]||[];L.push([S.day,c1,by&&by!==c1?by:0,c0,k]);if(L.length>CITY_MAX)L.shift()};
+  if(only!=null)f(only);else for(let i=0;i<NL;i++)f(i)}
+function cityLog(p){return((S.city&&S.city.L[p])||[]).map(([d,t,by,o,k])=>({d,t,s:k==='c'?(t===o?`和會後正式歸${nm(t)}`:`和會後由${nm(t)}接管`):k==='p'?(t===o?`和談後正式歸${nm(t)}`:`和談後由${nm(t)}接管`):k==='a'?(t===o?`正式併入${nm(t)}`:`隨${nm(o)}併入${nm(t)}`):
+  k==='e'?`由${nm(o)}轉到${nm(t)}手中`:by?`${nm(by)}從${nm(o)}手中解放,交還${nm(t)}`:P[p].tag===t?`${nm(t)}從${nm(o)}手中收復`:`失守,被${nm(t)}攻下`}))}
+{const wrap=(n,k,cap)=>{const o=window[n];if(typeof o!=='function')return;window[n]=function(a,b){if(cap){try{cityInit()}catch(e){}const pr=CITY_CUR;CITY_CUR=[a,b];const r=o.apply(this,arguments);if(CITY_CUR)try{cityScan(k,a,b)}catch(e){}CITY_CUR=pr;return r}
+    try{cityScan('e')}catch(e){}/* 之前累積的變動先記,原因才不會混在一起 */const r=o.apply(this,arguments);try{cityScan(k)}catch(e){}return r}};
+  wrap('capture','f',1);wrap('confApply','c');wrap('confFallback','c');wrap('confApplyNeg','p');wrap('pnDo','p');wrap('annex','a');
+  const o=window.step;window.step=function(){try{cityInit()}catch(e){}const r=o.apply(this,arguments);try{cityScan('e')}catch(e){}return r}}

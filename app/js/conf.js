@@ -94,7 +94,7 @@ const confEff=(c,X,L,b)=>b/(1-CONF_KEEP*(c.keep[X]?.[L.id]!==false?(L.hold[X]||0
 // 一輪出價結算(bids: {國家:{拍賣品:點數}})
 function confRound(c,bids){c.round++;const res=[];
   for(const L of c.lots){if(!confInRound(L,c.round))continue;let best=null,be=-1;const min=Math.ceil(L.base*CONF_MIN);
-    for(const X of c.parts){const b=(bids[X]||{})[L.id];if(!(b>=min)||c.keep[X]?.[L.id]===false||!confCan(X,L,c))continue;const e=confEff(c,X,L,b);if(e>be||e===be&&c.pts0[X]>c.pts0[best]){be=e;best=X}}
+    for(const X of c.parts){const b=(bids[X]||{})[L.id];if(!(b>=min)||c.keep[X]?.[L.id]===false||!confCan(X,L,c))continue;const e=confEff(c,X,L,b);(L.bl=L.bl||[]).push([X,b,Math.round(e)])/* 開標後公開各國出價 */;if(e>be||e===be&&c.pts0[X]>c.pts0[best]){be=e;best=X}}
     if(best){const b=bids[best][L.id];L.win=best;L.price=b;L.rd=c.round;c.pts[best]-=b;res.push(L.id)}}
   c.hist.push({r:c.round,won:res,none:!c.lots.some(L=>!L.resv&&L.kind!=='gov'&&(c.round===4?L.kind!=='land':confLotRound(L)===c.round))});if(c.round===1)confGovSettle(c);return res}
 // ---- 政府(傀儡):佔著首都的國家在表態時先付全價;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回(可以用在後面幾輪) ----
@@ -161,9 +161,10 @@ function confLandDest(c,L){const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&a
 /* 流標的地裡,原本屬於已經滅亡的國家的省份:讓它復國(0.46,所有國家相同),不再還給戰敗國。被還在的國家(不是戰敗國)和平併入的,還給併入它的國家。
    回傳 {rv:{國家:[省份]}, to:{國家:[省份]}}。CAPT=oldorph 關閉 */
 function confOrph(c,L){const r={rv:{},to:{}};if(!S.exp||c.neg||typeof window!=='undefined'&&window.CAPT==='oldorph')return r;
-  for(const i of L.ps){const X=P[i].tag;if(!X||X===c.t||alive(X)||!NATION_DEF[X])continue;const a=N_(X)&&N_(X).anx;const k=a&&a!==c.t&&alive(a)?'to':'rv',t=k==='to'?a:X;(r[k][t]=r[k][t]||[]).push(i)}return r}
+  /* 原主國還在的,直接歸還(例如丹麥的哥本哈根);原主國自己兌現放棄了這塊,或正在和佔著它的國家交戰,就照舊規則 */const h=L.by&&alive(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&c.keep[x]?.[L.id]!==false).sort((a,b)=>b[1]-a[1])[0]||[])[0];
+  for(const i of L.ps){const X=P[i].tag;if(!X||X===c.t||!NATION_DEF[X])continue;if(alive(X)){if(c.keep[X]?.[L.id]===false||h&&h!==X&&atWar(X,h))continue;(r.to[X]=r.to[X]||[]).push(i);continue}const a=N_(X)&&N_(X).anx;const k=a&&a!==c.t&&alive(a)?'to':'rv',t=k==='to'?a:X;(r[k][t]=r[k][t]||[]).push(i)}return r}
 function confOrphText(c,L){const r=confOrph(c,L),n=Object.values(r.rv).concat(Object.values(r.to)).reduce((s,x)=>s+x.length,0);
-  return{all:n>=L.ps.length,txt:[...Object.keys(r.rv).map(x=>`${nm(x)}復國`),...Object.keys(r.to).map(x=>`交給${nm(x)}`)].join('、')}}
+  return{all:n>=L.ps.length,txt:[...Object.keys(r.rv).map(x=>`${nm(x)}復國`),...Object.keys(r.to).map(x=>`${P[r.to[x][0]].tag===x?'歸還原主':'交給'}${nm(x)}`)].join('、')}}
 function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const out=[];S.conf=null;
   const all=c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps);
   const gov=c.lots.find(L=>L.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;
@@ -182,7 +183,9 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
     const h=L.by&&alive(L.by)&&!cz(L.by)?[L.by]:Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0];
     const orp=confOrph(c,L),og=new Set();
     for(const X in orp.rv){const e=rv[X]=rv[X]||{ps:[],f:{}};e.ps.push(...orp.rv[X]);const f=h&&N_(h[0]).fac;if(f)e.f[f]=(e.f[f]||0)+orp.rv[X].length;for(const i of orp.rv[X])og.add(i)}
-    for(const X in orp.to){for(const i of orp.to[X]){const q=S.prov[i];delete q.hs;delete q.adm;q.o=X;q.c=X;og.add(i)}out.push(`${L.n}流標,${orp.to[X].length} 個省份交給${nm(X)}`)}
+    for(const X in orp.to){for(const i of orp.to[X]){const q=S.prov[i];delete q.hs;delete q.adm;q.o=X;q.c=X;og.add(i)}
+      /* 不能待在那裡的部隊撤回本土 */for(const i of orp.to[X])for(const g of new Set(S.units.filter(u=>u.p===i&&!u.sea&&!canEnter(u.tag,i)).map(u=>u.tag)))confEvict(i,g);
+      out.push(`${L.n}流標,${orp.to[X].length} 個省份${P[orp.to[X][0]].tag===X?'歸還原主':'交給'}${nm(X)}`)}
     if(og.size>=L.ps.length)continue;
     const back=gw&&(!h||h[0]===gw||allied(gw,h[0]))&&vicOK(c,L);
     /* 維琪:北部沒人佔著的地也由佔領國(標到政府的國家)暫管,不交給維琪 */const hh=h||(!vicOK(c,L)&&vicOcc(c,gw)?[vicOcc(c,gw)]:null);
