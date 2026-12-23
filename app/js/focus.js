@@ -360,7 +360,7 @@ function spanishCivilWar(){if(!alive('SPA')||N_('SPA').war.length)return;const R
   {const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c==='NSP'&&!colonial('SPA',i));for(let j=0;j<4;j++)addUnit('NSP','inf',ps[j%ps.length],1,.9)}
   NS.stock.inf=600;NS.stock.art=60;NS.stock.ftr=40;R.stock.ftr=Math.max(R.stock.ftr,40);
   for(const f of S.fleets)if(f.tag==='SPA'&&rh('scwf',f.id)<.4)f.tag='NSP';
-  refreshAll();declareWar('NSP','SPA');S.scw=true;
+  NS.homeP=S.prov.map((q,i)=>i).filter(i=>S.prov[i].o==='NSP');refreshAll();declareWar('NSP','SPA');S.scw=true;
   log('西班牙內戰爆發!佛朗哥領導的國民軍起兵反抗共和政府。各國可以派遣志願軍。','big')}
 const VOL_MAX=4;
 function volunteers(from,to,n){const N=N_(from);if(!N||!alive(to)||atWar(from,to)||N.war.length&&!S.scw)return '目前無法派遣志願軍。';
@@ -375,7 +375,7 @@ function volTick(){if(S.scwDone&&NATION_DEF.NSP)NATION_DEF.NSP[0]='西班牙';fo
 const SCW_EVENTS=[
  {id:'scw',d:[1936,7,17],cond:()=>alive('SPA')&&N_('SPA').ideo==='dem',run(){spanishCivilWar()}},
  {id:'vol_ax',d:[1936,8,20],cond:()=>S.scw&&alive('NSP')&&atWar('NSP','SPA'),run(){for(const[t,n]of[['GER',2],['ITA',3]])if(alive(t)&&N_(t).ai)volunteers(t,'NSP',n)}},
- {id:'scw_end',d:[1939,4,1],cond:()=>S.scw&&alive('SPA')&&alive('NSP')&&atWar('NSP','SPA')&&N_('SPA').ai,run(){log('共和政府的抵抗瓦解,馬德里陷落。','big');capitulate('SPA')}},
+ {id:'scw_end',d:[1939,4,1],cond:()=>S.scw&&alive('SPA')&&alive('NSP')&&atWar('NSP','SPA')&&N_('SPA').ai&&cwHold()>=.5/* 國民軍要守住起兵時一半以上的土地 */,run(){log('共和政府的抵抗瓦解,馬德里陷落。','big');capitulate('SPA')}},
  {id:'vol_co',d:[1936,10,15],cond:()=>S.scw&&alive('SPA')&&atWar('NSP','SPA'),run(){if(alive('SOV')&&N_('SOV').ai)volunteers('SOV','SPA',2)}},
 ];
 // ---------- 和平會議 ----------
@@ -395,7 +395,7 @@ function doLiberate(t,owned,main){const L=liberations(t,owned,main);const M=N_(m
   for(const[X,ps]of Object.entries(L)){reviveNation(X,ps,M.ideo==='com'?main:null,M.ideo==='com'?'com':null,M.fac);n++;log(`${nm(X)}在和平會議中重獲獨立。`,'big')}return n}
 // 西班牙內戰期間援助共和政府(內戰結束時收回)
 function scwAid(N,v){if(!alive('SPA')||!S.scw)return;const b=N_('SPA').lend;FX.lend(N,'SPA',v);S.scwLend=(S.scwLend||0)+(N_('SPA').lend-b)}
-function peaceConference(t,main,owned){if(!alive(main))return;if(t==='SPA'&&main==='NSP'||t==='NSP'&&main==='SPA'){S.scwDone=main==='NSP';S.scw=false;if(S.scwLend){const Sp=N_('SPA');if(Sp)Sp.lend-=S.scwLend;S.scwLend=0}for(const X of Object.values(S.nations))if(X.lendOut&&X.lendOut.SPA)delete X.lendOut.SPA;/* 內戰期間的援助結束 */if(main==='NSP'){NATION_DEF.NSP[0]='西班牙';log('西班牙內戰結束,佛朗哥建立了新政權。','big')}else log('共和政府贏得了西班牙內戰。','big');return}const M=N_(main);const T=N_(t);
+function peaceConference(t,main,owned){if(!alive(main))return;if(t==='SPA'&&main==='NSP'||t==='NSP'&&S.scw&&alive('SPA')){S.scwDone=t==='SPA';S.scw=false;if(S.scwLend){const Sp=N_('SPA');if(Sp)Sp.lend-=S.scwLend;S.scwLend=0}for(const X of Object.values(S.nations))if(X.lendOut&&X.lendOut.SPA)delete X.lendOut.SPA;/* 內戰期間的援助結束 */if(t==='SPA'){NATION_DEF.NSP[0]='西班牙';log('西班牙內戰結束,佛朗哥建立了新政權。','big')}else log('共和政府贏得了西班牙內戰。','big');return}const M=N_(main);const T=N_(t);
   if(t==='SPA'||t==='NSP'||(t==='FRA'&&alive('VIC')))return;
   const libs=Object.keys(liberations(t,owned,main));
   const choose=mode=>{if(mode==='puppet')doPuppet(t,main,owned);if(mode==='lib'||mode==='puppet+lib'){doLiberate(t,owned,main);if(mode==='puppet+lib')doPuppet(t,main,owned)}};

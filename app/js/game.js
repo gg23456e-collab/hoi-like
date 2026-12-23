@@ -174,11 +174,16 @@ function applyTechReq(){if(typeof useTechSet==='function'){useTechSet(!!(S&&S.ex
 function techAvail(N,id){const t=TECH[id];return !!t&&!has(N,id)&&t.r.every(r=>has(N,r))&&!N.res.some(r=>r.id===id)&&!(t.g&&docBlocked(N,id))/* 陸軍學說三選一 */}
 
 // ---------- 工業 ----------
+/* 還在打內戰的國民軍。舊存檔沒有記錄起兵時的土地,用「原屬西班牙、但擁有者不是共和政府」的省份代替 */
+function cwNation(){const N=S.scw&&S.nations.NSP;if(!N||!N.alive)return null;if(!N.homeP){N.homeP=[];S.prov.forEach((q,i)=>{if(P[i].tag==='SPA'&&q.o!=='SPA')N.homeP.push(i)})}return N.homeP.length?N:null}
+/* 國民軍守住起兵時土地的比例(按勝利點) */
+function cwHold(){const N=cwNation();if(!N)return 0;let a=0,b=0;for(const i of N.homeP){a+=PV[i];const c=S.prov[i].c;if(c==='NSP'||allied('NSP',c))b+=PV[i]}return a?b/a:0}
 function refreshAll(){
-  for(const N of Object.values(S.nations)){N.cMil=0;N.cCiv=0;N.cDock=0;N.vp=0;N.vpOwn=0;N.vpLost=0;N.hOwn=0;N.hLost=0;N.provs=0}
+  for(const N of Object.values(S.nations)){N.cMil=0;N.cCiv=0;N.cDock=0;N.vp=0;N.vpOwn=0;N.vpLost=0;N.hOwn=0;N.hLost=0;N.provs=0}const CW=cwNation();
   S.prov.forEach((q,i)=>{const C=S.nations[q.c],O=S.nations[q.o];
     if(C){const f=(q.c===q.o?1:.3)*occMult(i);C.cMil+=q.mil*f;C.cCiv+=q.civ*f;C.cDock+=q.dock*f;C.vp+=PV[i];C.provs++}
-    const K=S.nations[P[i].tag];if(K&&K.alive){K.vpOwn+=PV[i];const ls=q.c!==P[i].tag&&!allied(P[i].tag,q.c);if(ls)K.vpLost+=PV[i];/* 本土(不含殖民地):本土危急用 */if(!colonial(P[i].tag,i)){K.hOwn+=PV[i];if(ls)K.hLost+=PV[i]}}});
+    const K=S.nations[P[i].tag];if(K&&K.alive){K.vpOwn+=PV[i];const ls=q.c!==P[i].tag&&!allied(P[i].tag,q.c);if(ls)K.vpLost+=PV[i];/* 本土(不含殖民地):本土危急用 */if(!colonial(P[i].tag,i)){K.hOwn+=PV[i];if(ls)K.hLost+=PV[i]}}
+    /* 內戰分出來的政權:起兵時的土地就是它的本土(地圖上仍標成原國家,原本失去勝利點永遠算 0%) */if(CW&&CW.homeP.includes(i)){CW.hOwn+=PV[i];if(q.c!==CW.tag&&!allied(CW.tag,q.c))CW.hLost+=PV[i]}});
   for(const N of Object.values(S.nations)){N.cMil=Math.floor(N.cMil);N.cCiv=Math.floor(N.cCiv);N.cDock=Math.floor(N.cDock)}
   S.dirtyMap=true;
 }
@@ -1213,7 +1218,7 @@ function navalDay(){
     /* 只有潛艇的艦隊之間不交戰(潛艇彼此幾乎無法發現、攻擊;所有國家相同) */const subVs=(a,b)=>S.exp&&window.CAPT!=='oldss'&&isSubFleet(a)&&isSubFleet(b);
     for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag)&&!subVs(f,g));if(!en.length)continue;
       S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};/* 我國艦隊在場、而且有和我國交戰的艦隊時才算我方海戰(第三國之間的海戰只寫紀錄,不暫停) */if(fl.some(x=>x.tag===S.player)&&fl.some(x=>atWar(S.player,x.tag))){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;/* 打不贏的小海戰:自動暫停另成一類 */const sm=S.navB[z].sm=mine<30&&en2>=mine*3?1:0;
-          const msg=`${SEA(z).name}爆發海戰:我方戰力 ${Math.round(mine)}、敵方 ${Math.round(en2)}${en2>mine?`(敵方約為我方的 ${(en2/Math.max(1,mine)).toFixed(1)} 倍)`:''}。打不贏可以在海軍頁把艦隊調走,海戰會持續到一方離開或全滅`;
+          const msg=`${SEA(z).name}爆發海戰:我方戰力 ${Math.round(mine)}、敵方 ${Math.round(en2)}${en2>mine?`(敵方約為我方的 ${(en2/Math.max(1,mine)).toFixed(1)} 倍)`:''}。${en2>mine?'打不贏可以在海軍頁把艦隊調走,':''}海戰會持續到一方離開或全滅`;
           log(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(sm?'navs':'navb',msg,false,+z)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag)&&fl.some(y=>atWar(x.tag,y.tag)))nb.tags.push(x.tag);/* 只記真的在交戰的國家:同一海域停著的中立國艦隊不算 */
       const fire=navStr(f)*.07*(.7+rh('nv',S.day,f.id)*.6);const hpT=en.reduce((a,g)=>a+fleetHP(g),0)||1;
       for(const g of en){const share=fire*fleetHP(g)/hpT;applyNavDmg(g,share,f.tag)}}}
@@ -1375,8 +1380,8 @@ function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)ret
   if(!quiet){log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');if(t!==S.player)apWorld(`${nm(t)}加入了${S.fac[fk].n}。`)}
   for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk,quiet);
   evictStranded()}
-function leaveFaction(t,keep){const N=N_(t);if(!N.fac)return;const fk0=N.fac;
-  const allyMsg=S.player&&t!==S.player&&!keep&&N_(S.player).fac===fk0?allyExitNote(t,`退出了${S.fac[fk0].n}`):null;
+function leaveFaction(t,keep,noMsg/* 投降時另有通知,不重複 */){const N=N_(t);if(!N.fac)return;const fk0=N.fac;
+  const allyMsg=S.player&&t!==S.player&&!keep&&!noMsg&&N_(S.player).fac===fk0?allyExitNote(t,`退出了${S.fac[fk0].n}`):null;
   /* 宗主國退出陣營,傀儡國一起退出(之後宗主國加入哪個陣營,傀儡國也跟著) */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac===fk0)leaveFaction(X.tag,true);
   const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep)evictStranded();if(allyMsg)apAlly(allyMsg)}
 // 陣營改變後,停在「已經不是盟友、也沒有交戰」的領土上的部隊撤回本國(和約後的處理相同),所有國家一樣
@@ -1459,10 +1464,11 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   for(const u of S.units)if(u.tag===t&&colTo&&S.prov[u.p].c===colTo&&colTo!=='VIC'){u.tag=colTo;u.path=[];u.att=null}}
   // 和會:戰敗國的本土與殖民地留給和會分配;其中別國的核心領土(原主還在)直接還給原主
   let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=P[i].tag;if(X&&X!==t&&alive(X)&&!atWar(X,q.c===t?main:q.c)&&X!==main&&!allied(X,t)){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
+  if(t==='NSP'&&S.scw&&alive('SPA'))S.prov.forEach((q,i)=>{if(q.o===t&&P[i].tag==='SPA'&&!atWar('SPA',q.c===t?main:q.c)){q.o='SPA';q.c='SPA';delete q.hs}});
   S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
   S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
   for(const e of N.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==t)}N.war=[];
-  leaveFaction(t);N.alive=false;
+  leaveFaction(t,false,true);N.alive=false;
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
