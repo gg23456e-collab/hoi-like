@@ -1340,7 +1340,7 @@ function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已�
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
 // 附庸國的戰爭由宗主國決定:宗主國還在打,附庸國不單獨投降(本土全部被佔領除外)
 function subjBound(N){return!!(N.over&&alive(N.over)&&N_(N.over).war.length&&N.provs>0)}
-function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();if(subjBound(N))return;
+function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();capLoseTick(N);if(subjBound(N))return;
   if(S.exp){const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(t);return}
   const capLost=S.prov[N.capital].c!==t&&!allied(t,S.prov[N.capital].c);const ratio=N.vpLost/Math.max(1,N.vpOwn);
   const big=t==='SOV'||t==='CHI';const sb=N.stab!=null&&N.stab<.5&&t!=='CHI'?(.5-N.stab)*.3:0;
@@ -1348,18 +1348,23 @@ function checkCapitulation(t){const N=N_(t);if(!N||!N.alive)return;refreshAll();
   if(t==='CHI'){if(ratio>=.96||N.provs===0)capitulate(t);return}
   if((capLost&&ratio>=(t==='CHI'?.9:big?.72:t==='FRA'?.25:.5)-sb)||ratio>=(t==='CHI'?.96:big?.9:.8)-sb||N.provs===0)capitulate(t)}
 // ---------- 投降進度與抗戰意志(測試版,所有國家同一套規則) ----------
-// 進度 = 失去「本土」勝利點比例×90(殖民地不算,區分見 colonial;本土全丟 + 首都失守 = 110,所有國家相同;想流亡續戰要靠抗戰意志提高門檻) + 首都失守 20 + 這場戰爭被殲滅的師團比例×30 + 穩定度低於 50% 時每少 1% 加 0.5(最多 25)
+// 進度 = 失去「本土」勝利點比例×90(殖民地不算,區分見 colonial;本土全丟 + 首都失守 = 110,所有國家相同;想流亡續戰要靠抗戰意志提高門檻) + 首都失守 20(30 天內升到 30) + 這場戰爭被殲滅的師團比例×30 + 穩定度低於 50% 時每少 1% 加 0.5(最多 25)
 // 門檻 = 100 ×(1 + 抗戰意志);抗戰意志平常為 0,只來自國家精神(國策、事件給予)
 const SURR_W={vp:90,cap:20,army:30,pol:25};
+/* 首都失守越久,人民和政府越撐不住(所有國家相同,玩家也一樣):剛失守 20 分,30 天內每天平均增加,最多 30 分;收復就重新計算。
+   N.capLD=首都失守的第一天,每週檢查與省份易手時更新。CAPT=oldcapl 恢復固定 20 分 */
+const SURR_CAPX=10,SURR_CAPD=30;const capLoseDays=N=>N.capLD==null?0:Math.max(0,S.day-N.capLD);
+const surrCap=N=>SURR_W.cap+(S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcapl')?SURR_CAPX*Math.min(1,capLoseDays(N)/SURR_CAPD):0);
+function capLoseTick(N){const L=p=>p!=null&&S.prov[p]&&S.prov[p].c!==N.tag&&!allied(N.tag,S.prov[p].c);if(N.war.length&&(L(N.capital)||L(N.cap0))){if(N.capLD==null)N.capLD=S.day}else if(N.capLD!=null)N.capLD=null}
 function surrenderInfo(N){const vpA=N.vpLost/Math.max(1,N.vpOwn);/* 全國比例:只用來扣掉穩定度裡失地的部分 */const vp=N.hOwn>0?N.hLost/N.hOwn:vpA;
   const capOf=p=>p!=null&&S.prov[p]&&S.prov[p].c!==N.tag&&!allied(N.tag,S.prov[p].c);const capLost=capOf(N.capital)||capOf(N.cap0);
   const dead=Math.max(0,N.stat.lostDiv-(N._lw0||0)),cur=S.units.filter(u=>u.tag===N.tag).length,army=dead/Math.max(1,dead+cur);
   const st=Math.min(1,(N.stab!=null?N.stab:.5)+vpA*.5)/* 投降的政治項目不再算「失去勝利點」造成的穩定度下降:勝利點已經在上面的 vp 項目算過一次 */;
-  const parts={vp:vp*SURR_W.vp,cap:capLost?SURR_W.cap*(S.exp&&mods(N).capHalf?.5:1):0,/* 國策「帝國繼續作戰」等:首都項目減半 */army:army*SURR_W.army,pol:Math.min(SURR_W.pol,Math.max(0,.5-st)*50)};
+  const parts={vp:vp*SURR_W.vp,cap:capLost?surrCap(N)*(S.exp&&mods(N).capHalf?.5:1):0,/* 國策「帝國繼續作戰」等:首都項目減半 */army:army*SURR_W.army,pol:Math.min(SURR_W.pol,Math.max(0,.5-st)*50)};
   const will=mods(N).will||0;const total=parts.vp+parts.cap+parts.army+parts.pol;
   return{parts,total,thr:100*Math.max(.3,1+will),will,dead,army,vp,capLost,st}}
 // 每週檢查交戰國(兵敗、穩定度下降也可能導致投降,不只是失去省份)
-function surrenderWeekly(){let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
+function surrenderWeekly(){for(const N of Object.values(S.nations))if(N.alive)capLoseTick(N);let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length||subjBound(N))continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
 function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大利投降 = 「衣索比亞戰爭結束」事件(整個併入義屬東非);原本會走和平會議,留下一個還有軍隊的殘國 */if(S.exp&&t==='ETH'&&alive('ITA')&&atWar('ITA','ETH')&&!S.fired.eth&&typeof EVX!=='undefined'&&EVX.eth){S.fired.eth=true;S.firedD.eth=S.day;EVX.eth.run();return}const wars0=N.war.slice();/* 結算用:投降當下的盟友與敵國(投降後陣營會改變) */if(t===S.player)S.capAl={d:S.day,al:Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&X.major&&allied(t,X.tag)).map(X=>X.tag),en:wars0.slice()};const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});

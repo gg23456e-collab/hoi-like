@@ -666,7 +666,7 @@ function surrenderHTML(N,other){const si=!N.alive&&N.capSI?N.capSI:surrenderInfo
   <div style="height:8px;background:#2a2e27;border-radius:4px;overflow:hidden"><div style="height:100%;width:${r*100}%;background:${col}"></div></div>
   <p class="small mut" style="margin:6px 0">進度達到門檻就投降(所有國家同一套規則)。門檻 = 100 ×(1 + 抗戰意志)。附屬國(自治領、傀儡國)例外:宗主國還在作戰時不會單獨投降,要等宗主國投降或停戰,或本土全部被佔領。</p>`;
   h+=row('失去本土勝利點(殖民地不算)',`${Math.round(si.vp*100)}% × ${SURR_W.vp}`,spt(si.parts.vp));
-  h+=row(N.cap0!=null&&N.cap0!==N.capital?`首都失守(遷都後,原首都${esc(pname(N.cap0))}被佔也算)`:'首都失守',si.capLost?'是':'否',spt(si.parts.cap));
+  h+=row(N.cap0!=null&&N.cap0!==N.capital?`首都失守(遷都後,原首都${esc(pname(N.cap0))}被佔也算)`:'首都失守',si.capLost?`已 ${capLoseDays(N)} 天(20 分,30 天內升到 30 分,收復就歸零)`:'否',spt(si.parts.cap));
   h+=row('軍隊崩潰(這場戰爭被殲滅的師團)',`${si.dead} 師,${si.army>0&&si.army<.1?(si.army*100).toFixed(1):Math.round(si.army*100)}% × ${SURR_W.army}`,spt(si.parts.army));
   h+=row('政治崩潰(穩定度低於 50%)',`穩定度 ${Math.round((N.stab||0)*100)}%${Math.round(si.st*100)!==Math.round((N.stab||0)*100)?`,扣掉失地的影響後 ${Math.round(si.st*100)}%`:''}`,spt(si.parts.pol));
   {const d=Math.round(si.st*100)-Math.round((N.stab||0)*100);if(d>0)h+=`<p class="small mut" style="margin:2px 0 4px">穩定度 ${Math.round((N.stab||0)*100)}% 裡,有 ${d} 個百分點是失去勝利點造成的,這部分不重複算進政治崩潰;扣掉後是 ${Math.round(si.st*100)}%${si.st>=.5?',沒有低於 50%,所以政治崩潰 +0':`,低於 50% 的部分才算進政治崩潰`}。</p>`}
