@@ -1412,6 +1412,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac){const c=inviteCost(t,N.fac),iw=inviteWhy(t,N.fac);h+=`<button data-act="invite" title="花費政治點數 ${c}(25 + 對方的師數;已有共同敵人的國家只要 25)、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${c})</button><div class="small mut" style="flex-basis:100%">${iw?`不會接受邀請:${esc(iw)}`:'會接受邀請'}</div>`}
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
+    /* 歸還土地 */{const L=retList(S.player,t);if(L.length){const w=retWhy(S.player,t);h+=w?`<button disabled title="${esc(w)}">歸還土地(${L.length} 省)</button><div class="small mut" style="flex-basis:100%">現在不能歸還:${esc(w)}</div>`:`<button data-act="retland" title="把我國擁有或佔領、原本屬於對方的省份還回去;按下後先列出會失去什麼">歸還土地(${L.length} 省)</button>`}}
     h+='</div>';
     if(S.exp&&T.war.length)h+=surrenderHTML(T,true);
     h+=tribHTML(N,T)+aidHTML(N,T)+ctbHTML(T.tag)}
@@ -1499,6 +1500,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selall':UI.units=S.units.filter(u=>u.tag===S.player&&!u.sea);UI.fleet=null;renderSel();UI.dirty=true;break;
     case'gop':{const p=+k;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderPinfo();UI.dirty=true;break}
     case'mail':showMail(0);return;
+    case'retland':showRet(UI.dipSel);return;
     case'selsea':UI.units=S.units.filter(u=>u.tag===S.player&&u.sea&&!u.sea.para&&u.sea.dst===+k);UI.fleet=null;UI.prov=-1;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
     case'selfleet':{const f=S.fleets.find(x=>x.id===+k);if(f){UI.fleet=f;UI.units=[];centerOn(SEA(f.z).x,SEA(f.z).y,Math.max(UI.k,.9));renderSel()}break}
@@ -2152,6 +2154,17 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
 // ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------
 const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'📨',hold:'🛡️',mail:'✉️'};
 const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['mail','來信'],['dip','外交'],['focus','國策']];
+/* 歸還土地:勾選要還的省份,先列出會失去什麼 */
+function showRet(t){const m=$('modal'),me=S.player,L=retList(me,t);if(!L.length)return;const on=new Set(L);
+  const close=()=>{m.hidden=true;UI.evOpen=false;m.onclick=null;m.onchange=null;UI.dirty=true;renderPane(true);if(UI.evq.length)nextEvent()};
+  const sum=()=>{const A=[...on];let civ=0,mil=0,dock=0,vp=0,n=0;const rs={};for(const i of A){const q=S.prov[i];civ+=q.civ||0;mil+=q.mil||0;dock+=q.dock||0;vp+=PV[i]||0;for(const k in PR[i]||{})rs[k]=(rs[k]||0)+PR[i][k]}for(const u of S.units)if(u.tag===me&&!u.sea&&on.has(u.p))n++;
+    const own=N_(t).over===me,al=allied(me,t)||own,dw=retTension(me,t,A.length),lose=[civ&&`民用工廠 ${civ}`,mil&&`軍工廠 ${mil}`,dock&&`造船廠 ${dock}`,vp&&`勝利點 ${vp}`,...Object.keys(rs).filter(k=>rs[k]>=.1).map(k=>`${RES[k]} ${Math.round(rs[k]*10)/10}`)].filter(Boolean);
+    return `歸還 ${A.length} / ${L.length} 省\n・我國失去:${lose.join('、')||'沒有工廠或資源'}\n・世界緊張度:${dw?`−${dw}`:own?'不變(對方是我國的附屬國)':'不變'}\n・${nm(t)}加入我國陣營的意願 +${INV_W.ret}\n・${n?al?`當地我軍 ${n} 個師:對方和我國同一陣營,留在原地`:`當地我軍 ${n} 個師會撤到最近的我國省份`:'當地沒有我軍'}`};
+  m.innerHTML=`<div class="card" id="retbox" style="width:min(560px,94vw);padding:16px 20px" role="dialog" aria-modal="true"><h2 style="margin:0 0 6px">歸還土地給${esc(nm(t))}</h2><div class="btns"><button class="sm" data-rall="1">全選</button><button class="sm" data-rall="0">全部不選</button></div><div style="max-height:40vh;overflow:auto">${L.map(i=>{const q=S.prov[i],x=[q.civ&&`民用 ${q.civ}`,q.mil&&`軍工 ${q.mil}`,q.dock&&`造船 ${q.dock}`].filter(Boolean).join(' · ');return`<label class="row small" style="gap:8px;cursor:pointer"><input type="checkbox" data-rp="${i}" checked><span class="grow"><b>${esc(pname(i))}</b>${q.o!==me?' <span class="mut">(佔領中)</span>':''}</span><span class="mut">${x}${PV[i]?`${x?' · ':''}勝利點 ${PV[i]}`:''}</span></label>`}).join('')}</div><p id="retsum" style="white-space:pre-line;line-height:1.6;margin:10px 0">${esc(sum())}</p><p class="small mut">歸還之後不能反悔。</p><div class="btns" style="justify-content:flex-end"><button class="ghost" data-close="1">取消</button><button class="pri" data-rgo="1">歸還</button></div></div>`;
+  m.hidden=false;UI.evOpen=true;const upd=()=>{$('retsum').textContent=sum();m.querySelector('[data-rgo]').disabled=!on.size};
+  m.onchange=e=>{const c=e.target.closest('[data-rp]');if(!c)return;if(c.checked)on.add(+c.dataset.rp);else on.delete(+c.dataset.rp);upd()};
+  m.onclick=e=>{if(e.target.closest('[data-close]')){close();return}const a=e.target.closest('[data-rall]');if(a){on.clear();if(a.dataset.rall==='1')L.forEach(i=>on.add(i));m.querySelectorAll('[data-rp]').forEach(c=>c.checked=on.has(+c.dataset.rp));upd();return}
+    if(e.target.closest('[data-rgo]')&&on.size){const r=retLand(me,t,[...on]);close();toast(r.ok?`已把 ${r.n} 省歸還給${nm(t)}。`:`沒有歸還:${r.why}。`,r.ok?'good':'warn')}}}
 /* 信箱:收過的信集中在一起,新的在上面(只讀) */
 function showMail(back){const m=$('modal'),L=mailBox().slice().reverse();if(back!=null)UI.mailBack=back;
   let h=`<div class="card" id="mailbox" style="width:min(560px,94vw);padding:16px 20px" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">信箱 <span class="small mut" style="font:400 13px sans-serif">${L.length?`收到 ${L.length} 封`:''}</span></h2>${UI.mailBack?'<button data-mback="1">回到戰爭報告</button>':''}<button data-close="1">關閉</button></div>`;

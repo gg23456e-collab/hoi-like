@@ -1511,7 +1511,7 @@ function evictStranded(){const n={};for(const u of S.units){if(u.sea||!N_(u.tag)
     const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
   if(Object.keys(n).length){rebuildIndex();if(n[S.player])log(`陣營改變:${n[S.player]} 個師團停在已不是盟友的領土上,已撤回${pname(deployProv(N_(S.player)))}。`,'warn')}}
 // 加入意願(0.45,所有國家相同):和平中的國家不會只因為意識形態相同就加入陣營,要真的感到威脅。滿 INV_NEED 分才答應
-const INV_NEED=65,INV_W={wt:.5,ideo:20,nb:15,ate:10,dem:30,guar:10,neu:-40};
+const INV_NEED=65,INV_W={wt:.5,ideo:20,nb:15,ate:10,dem:30,guar:10,neu:-40,ret:10};
 /* 1930 年代公開宣布中立的國家(比利時 1936 年退出法比軍事同盟);自己被捲入戰爭後不再算 */const TRAD_NEUTRAL=new Set(['BEL','NET','LUX','NOR','DEN','SWE','SWI']);
 /* 索取領土的決議 → 對象 */const DEMAND_DEC={ger_press_aus:'AUS',ger_sudeten:'CZE'};
 function demandsOn(x,t){const X=N_(x);if(!X||!X.alive)return false;if(X.just&&X.just.tgt===t||X.justDone&&X.justDone.tgt===t&&X.justDone.until>=S.day)return true;
@@ -1526,6 +1526,7 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
     if(dem)p.push([`${nm(X.tag)}正在索取領土或準備宣戰`,INV_W.dem]);const v=p.reduce((a,x)=>a+x[1],0);if(!best||v>best.v)best={v,p}}
   if(best)parts.push(...best.p);
   const g=f.m.filter(m=>N_(m).guar.includes(t)&&!guarDistrust(N_(m)));if(g.length)parts.push([`${g.slice(0,2).map(nm).join('、')}保證它的獨立`,INV_W.guar]);
+  const rb=f.m.filter(m=>N_(m).retB&&N_(m).retB[t]!=null);if(rb.length)parts.push([`${rb.slice(0,2).map(nm).join('、')}歸還過它的領土`,INV_W.ret]);
   if(TRAD_NEUTRAL.has(t)&&!N.war.length)parts.push(['傳統中立國',INV_W.neu]);
   const raw=parts.reduce((a,x)=>a+x[1],0);return{s:Math.floor(raw+1e-9),ok:raw>=INV_NEED-1e-9,parts}}
 /* 保證獨立(0.45,所有國家相同):自己按的保證每天扣 GUAR_PP 政治點數(N.guarB 記下日期),國策和事件給的不扣。
@@ -1737,6 +1738,25 @@ function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   const am=why||`${nm(a)}吞併了${nm(b)}。`;refreshAll();log(am+(myG?`我國對${nm(b)}的保證隨之失效。`:''),'big');
   /* 併入時自動暫停(「外交與世界大事」);玩家保證過它的獨立時開視窗說明 */if(S.player&&S.player!==a&&S.player!==b)guarLost(b,am,myG,`${nm(b)}接受了${nm(a)}的要求,沒有發生戰爭,所以保證沒有讓我國參戰。`)}
 function guarLost(t,msg,mine,why){if(typeof window==='undefined'||!window.autoPauseHit)return;window.autoPauseHit('world',mine?`${msg}\n\n我國曾保證${nm(t)}的獨立,這份保證已經失效。\n${why}`:msg,!!mine)}
+/* 歸還土地(0.48):把我國擁有或佔領、原本屬於對方的省份還回去。還給原主;法國已不在、只剩維琪政府時還給維琪。
+   省份上的工廠和資源一起交出;世界緊張度每省 −RET_WT、一次最多 −RET_WTX(還給自己的附屬國不算);對方加入我國陣營的意願 +INV_W.ret */
+const RET_WT=.5,RET_WTX=5;
+function retTo(tag){return alive(tag)?tag:tag==='FRA'&&alive('VIC')?'VIC':null}
+function retList(me,t){const N=N_(me),L=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===me&&(q.o===me||q.o===t)&&P[i].tag!==me&&retTo(P[i].tag)===t&&i!==N.capital)L.push(i)}return L.sort((a,b)=>PV[b]-PV[a])}
+function retWhy(me,t){if(!alive(t)||t===me)return '對方已經不存在';if(atWar(me,t))return '正在和我國交戰';const a=N_(t).war.filter(x=>allied(me,x));if(a.length)return `正在和我國盟友${a.slice(0,2).map(nm).join('、')}交戰`;if(S.conf)return '和平會議還沒結束';return ''}
+const retTension=(me,t,n)=>N_(t).over===me?0:Math.min(RET_WTX,n*RET_WT);
+function retLand(me,t,list){const w=retWhy(me,t);if(w)return{ok:false,why:w};const can=new Set(retList(me,t)),L=[...new Set(list)].filter(i=>can.has(i));if(!L.length)return{ok:false,why:'沒有選擇省份'};
+  const N=N_(me),T=N_(t),set=new Set(L);for(const i of L){const q=S.prov[i];q.o=t;q.c=t}
+  N.cons=(N.cons||[]).filter(c=>!set.has(c.p));
+  /* 部隊:對方是盟友(或附屬國)就留在原地,其他撤到最近的本國省份(有補給空位的優先) */const cnt={};for(const u of S.units)if(!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;const to={},cache={};let mv=0;
+  for(const u of S.units){if(u.sea||!set.has(u.p)||u.tag===t||friendly(u.tag,u.p)||atWar(u.tag,t))continue;const k=u.tag+'|'+u.p;
+    const C=cache[k]=cache[k]||(()=>{const own=[],al=[];for(let i=0;i<NL;i++){if(hostileUnits(u.tag,i).length)continue;if(S.prov[i].c===u.tag)own.push(i);else if(friendly(u.tag,i))al.push(i)}return(own.length?own:al).map(i=>[i,km(u.p,i)]).sort((x,y)=>x[1]-y[1])})();
+    if(!C.length)continue;const d=(C.find(x=>(cnt[x[0]]||0)<provCap(x[0]))||C[0])[0];cnt[u.p]--;cnt[d]=(cnt[d]||0)+1;u.p=d;u.path=[];u.att=null;u.prog=0;if(u.tag===me){mv++;to[d]=(to[d]||0)+1}}
+  const dw=retTension(me,t,L.length);S.wt=Math.max(0,S.wt-dw);(N.retB=N.retB||{})[t]=S.day;
+  S.dirtyMap=true;rebuildIndex();refreshAll();
+  const ks=Object.keys(to).sort((a,b)=>to[b]-to[a]),m=`${nm(me)}把${L.slice(0,4).map(pname).join('、')}${L.length>4?` 等 ${L.length} 省`:''}歸還給${nm(t)}。`;
+  if(me===S.player){log(m+(mv?`${mv} 個師撤到${ks.slice(0,3).map(k=>pname(+k)).join('、')}${ks.length>3?' 等地':''}。`:''),'big');if(typeof chron==='function')chron(m,'dip')}else log(m);
+  return{ok:true,n:L.length,mv,dw}}
 function cede(list,to){for(const p of list){const q=S.prov[p];const was=q.o;q.o=to;q.c=to;for(const u of S.units)if(u.p===p&&u.tag!==to){const p2=deployProv(N_(u.tag));if(p2>=0)u.p=p2}}refreshAll()}
 function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function')showGameOver(msg)}
 
