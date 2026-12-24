@@ -154,6 +154,8 @@ function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.
   u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');return true}
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
 const HM_IDLE=.25;
+/* 每個前線空域的戰鬥機上限:敵機(轟炸機、支援機算一半)的 FT_K 倍,最少 FT_MIN 架再加上戰鬥規模 × FT_V;多的先去支援盟軍有敵機的前線,再剩的留在後方。所有國家和玩家的自動部署相同;CAPT=oldftr 恢復 */
+const FT_K=3,FT_MIN=50,FT_V=5;
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);
   const front={},home={},ind={},naval={};const why={};const indP=[];const enSeen=new Set();
@@ -168,7 +170,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
     const iz={};for(const[p,z,f]of indP){let d=fps.length?1e9:2000;for(const x of fps){const k=km(p,x);if(k<d)d=k}if(d>1500)continue;/* 離主要前線 1500 公里以上不轟炸,轟炸機改去支援前線 */ind[z]=(ind[z]||0)+f/(1+d/500);const o=iz[z]||(iz[z]={fac:0,km:1e9,tp:-1,tf:0});o.fac+=f;o.km=Math.min(o.km,d);if(f>o.tf){o.tf=f;o.tp=p}}
     for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:supPct(tag,+z),tp:iz[z].tp}}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
-  for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat)delete front[z]}
+  const alF={};/* 只有盟軍在守的前線 */for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat){if(front[z]>=1)alF[z]=front[z];delete front[z]}}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
   N.airWhy=why;
   if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
@@ -184,7 +186,15 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const frF=(()=>{const ea={};let te=0;for(const[z]of fr){let e=0;for(const t of N.war){const X=N_(t);const W2=X&&X.wing&&X.wing[z];if(W2)e+=(W2.ftr||0)+.5*((W2.cas||0)+(W2.bmb||0))}ea[z]=e;te+=e}return te>0?fr.map(([z,v])=>[z,v*(.3+2*ea[z]/te)]):fr})();
   /* 後方:有敵機的空域照舊,沒有敵機的只留四分之一,省下的送前線。原本固定 28% 留在後方(羅馬 289 架、敵機 0)。所有國家和玩家的自動部署相同;CAPT=oldhm 恢復 */
   const hmE=S.exp&&window.CAPT!=='oldhm'?hm.map(([z,v])=>{let e=0;for(const t of N.war){const X=N_(t),w=X&&X.wing&&X.wing[z];if(w)e+=(w.ftr||0)+(w.cas||0)+(w.bmb||0)}return[z,e>=1?v:v*HM_IDLE]}):hm;
-  if(N.war.length&&fr.length){const sm=L=>L.reduce((a,x)=>a+x[1],0),hs=hm.length?.28*sm(hmE)/sm(hm):0;spread(frF,'ftr',st('ftr')*(1-hs));if(hs>0)spread(hmE,'ftr',st('ftr')*hs)}else spread(hm,'ftr',st('ftr'));
+  if(S.exp&&window.CAPT!=='oldftr'&&N.war.length){const sm=L=>L.reduce((a,x)=>a+x[1],0),tot=st('ftr'),wg=(t,z)=>{const X=N_(t);return X&&X.wing&&X.wing[z]};
+    const ea=z=>N.war.reduce((s,t)=>{const w=wg(t,z);return s+(w?(w.ftr||0)+.5*((w.cas||0)+(w.bmb||0)):0)},0);
+    const hs=!hm.length?0:fr.length?.28*sm(hmE)/sm(hm):.28;let left=tot*(1-hs),back=tot*hs;
+    /* 自己的前線:照權重分,每處到上限為止 */const got={};let open=frF.map(([z,v])=>[z,v,Math.max(FT_MIN+FT_V*(front[z]||0),FT_K*ea(z))]);
+    while(left>=1&&open.length){const tw=sm(open);if(!(tw>0))break;let used=0;for(const o of open){const x=Math.min(left*o[1]/tw,o[2]-(got[o[0]]||0));got[o[0]]=(got[o[0]]||0)+x;used+=x}left-=used;const n=open.length;open=open.filter(o=>o[2]-got[o[0]]>=1);if(open.length===n&&used<1)break}
+    for(const z in got)put(z,'ftr',got[z]);
+    /* 盟軍的前線:補到盟軍戰鬥機加我國的達到上限 */if(left>=1){const nd=Object.entries(filt(alF)).map(([z])=>{let al=0;for(const X of Object.values(S.nations))if(X.alive&&X.tag!==tag&&allied(tag,X.tag)){const w=X.wing&&X.wing[z];if(w)al+=w.ftr||0}return[z,Math.max(0,FT_K*ea(z)-al)]}).filter(x=>x[1]>=1).sort((a,b)=>b[1]-a[1]).slice(0,4),tw=sm(nd);if(tw>0){const f=Math.min(1,left/tw);for(const[z,v]of nd)put(z,'ftr',v*f);left-=tw*f}}
+    back+=Math.max(0,left);if(!spread(hmE,'ftr',back)&&!spread(frF,'ftr',back))spread(hm,'ftr',back)}
+  else if(N.war.length&&fr.length){const sm=L=>L.reduce((a,x)=>a+x[1],0),hs=hm.length?.28*sm(hmE)/sm(hm):0;spread(frF,'ftr',st('ftr')*(1-hs));if(hs>0)spread(hmE,'ftr',st('ftr')*hs)}else spread(hm,'ftr',st('ftr'));
   if(!(fr.length&&spread(fr,'cas',st('cas'))))spread(hm,'cas',st('cas'));
   const it=top(ind,3);if(!(it.length&&spread(it,'bmb',st('bmb'))))if(!(fr.length&&spread(fr,'bmb',st('bmb'))))spread(hm,'bmb',st('bmb'));
   const nv=top(naval,3);if(!(nv.length&&spread(nv,'nav',st('nav'))))spread(hm,'nav',st('nav'));

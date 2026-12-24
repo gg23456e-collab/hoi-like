@@ -32,8 +32,8 @@ function aidUse(N,k,x){if(N.rcv&&N.rcv[k])N.rcv[k]=Math.max(0,N.rcv[k]-x)}
 function aidGift(N,k,v,ga){if(ga&&isGenEq(k))genAddArr(N,k,ga);else genAdd(N,k,v);N.rcv=N.rcv||{};N.rcv[k]=(N.rcv[k]||0)+v}
 const shareEnemy=(a,b)=>N_(a).war.some(e=>alive(e)&&atWar(b,e));
 const coBell=(a,b)=>allied(a,b)&&a!==b||shareEnemy(a,b);
-// 援助被侵略的一方:沒有一起作戰的國家,也願意援助遭到攻擊的國家,條件是:自己沒有在打仗、沒有中立法、和侵略國不是盟友、意識形態和侵略國不同(例如 1937~41 年蘇聯援助中國;所有國家相同)
-function victimAid(D,R){if(!S.exp||D.war.length||hasSpirit(D,'usa_neutral')||!S.warBy)return '';
+// 援助被侵略的一方:沒有一起作戰的國家,也願意援助遭到攻擊的國家,條件是:沒有中立法、和侵略國不是盟友、意識形態和侵略國不同(例如 1937~41 年蘇聯援助中國、1939~41 年英國援助中國;所有國家相同)。自己在打別的仗時也可以(0.48.2);CAPT=oldvic 恢復「自己沒有在打仗」
+function victimAid(D,R){if(!S.exp||D.war.length&&window.CAPT==='oldvic'||hasSpirit(D,'usa_neutral')||!S.warBy)return '';
   for(const e of R.war){const E=N_(e);if(!E||!E.alive)continue;if(S.warBy[[e,R.tag].sort().join('-')]!==e)continue;if(allied(D.tag,e)||E.ideo===D.ideo)continue;return e}return ''}
 const aidOK=(D,R)=>coBell(D,R)||!!victimAid(N_(D),N_(R));
 // 「沒有共同的敵人」說明雙方各自在跟誰打
@@ -52,7 +52,7 @@ function aidRoute(a,b){if(_AR.d!==S.day||_AR.s!==S)_AR={d:S.day,s:S,m:new Map()}
 function aidKm(i,j){const R=Math.PI/180,a=P[i],b=P[j];const x=Math.sin((b.lat-a.lat)*R/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin((b.lon-a.lon)*R/2)**2;return 12742*Math.asin(Math.sqrt(x))}
 // 能不能援助對方(送裝備/借工廠共用)
 function aidWhy(D,R){if(!R||!R.alive)return '對方已經不存在';if(D.tag===R.tag)return '不能援助自己';if(atWar(D.tag,R.tag))return '我們正在交戰';
-  if(hasSpirit(D,'usa_neutral'))return '中立法生效中,不能援助';if(D.war.length&&!coBell(D.tag,R.tag))return aidNoEnemy(D,R);
+  if(hasSpirit(D,'usa_neutral'))return '中立法生效中,不能援助';if(D.war.length&&!coBell(D.tag,R.tag)&&!victimAid(D,R))return aidNoEnemy(D,R)+',它也不是遭到不同意識形態國家攻擊的一方';
   const r=aidRoute(D.tag,R.tag);if(!r.days)return '路線不通:'+r.why;return ''}
 // 受援國願意收多少裝備(電腦只收用得到的;玩家另外用事件決定)
 function aidTransit(t,k){let s=0;for(const a of aidS())if(a.k==='eq'&&a.t===t&&a.e===k)s+=a.n;return s}
@@ -125,7 +125,7 @@ const aidWeak=D=>coreLost(D)>.2||typeof mpShort==='function'&&mpShort(D)||aidNee
 function aidAsk(R,D,kind,k,n,months){S.aidCd=S.aidCd||{};const key=R.tag+'>'+D.tag;const cd=S.aidCd[key];
   if(cd!=null&&S.day-cd<AID_CD)return{ok:false,why:`上次請求還不到 ${AID_CD} 天(還要 ${AID_CD-(S.day-cd)} 天)`};
   if(!coBell(D.tag,R.tag)&&hasSpirit(D,'usa_neutral'))return{ok:false,why:'中立法生效中,不能援助'};
-  if(!aidOK(D.tag,R.tag))return{ok:false,why:aidNoEnemy(D,R)+(D.war.length?'':',你也不是遭到不同意識形態國家攻擊的一方')};
+  if(!aidOK(D.tag,R.tag))return{ok:false,why:aidNoEnemy(D,R)+',你也不是遭到不同意識形態國家攻擊的一方'};
   const r=aidRoute(D.tag,R.tag);if(!r.days)return{ok:false,why:'路線不通:'+r.why};
   S.aidCd[key]=S.day;
   if(aidWeak(D))return{ok:false,why:'我們自己也撐不住'};
@@ -139,7 +139,7 @@ const AID_EXFOE=365;
 function aidExFoe(t,pl){const X=N_(t);if(!X||X.over===pl)return false;const w=S.warStart&&S.warStart[[t,pl].sort().join('-')];if(w==null)return false;return (S.caps||[]).some(c=>c.t===t&&c.d>=w&&S.day-c.d<AID_EXFOE)}
 function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))return;
   const ndD=eqNeed(D);
-  if(!aidWeak(D)){const C=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&aidOK(D.tag,R.tag)&&aidNeedy(R)&&aidRoute(D.tag,R.tag).days).sort((a,b)=>coreLost(b)-coreLost(a));
+  if(!aidWeak(D)){const C=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&aidOK(D.tag,R.tag)&&aidNeedy(R)&&aidRoute(D.tag,R.tag).days).sort((a,b)=>coBell(D.tag,b.tag)-coBell(D.tag,a.tag)/* 一起作戰的國家優先 */||coreLost(b)-coreLost(a));
     const R=C[0];if(R){
       for(const k of AID_LAND_EQ){const s=aidSurplus(D,k,ndD);if(s<=0)continue;const n=aidAccept(R,k,s);if(aidIC(k,n)>=20){aidShip(D,R,k,n);if(aidSeen(R.tag,D.tag))log(`${nm(D.tag)}送出${EQ[k].n} ${n} 援助${nm(R.tag)}。`)}}
     }
