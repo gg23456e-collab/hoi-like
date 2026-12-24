@@ -608,6 +608,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(typeof aidDay==='function'){aidDay();for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%30===7)aiAid(N)}}
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player){log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');/* 歸在預設開啟的「開戰」暫停類別(不受外交類別開關影響) */if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`對${nm(N.just.tgt)}的戰爭藉口已完成,可以到外交頁宣戰(一年內有效)。`,false)}N.just=null}}}
   napDay();
+  if(S.exp)capHintDay();
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
@@ -1350,6 +1351,13 @@ function hasNap(a,b){if(!S.nap||!S.nap.length)return false;const f=(a,b)=>S.nap.
 /* 我國的互不侵犯條約:到期前 30 天提醒,到期當天再記一次 */
 function napDay(){const me=S.player;if(!me||!S.nap)return;for(const x of S.nap){const o=x.a===me?x.b:x.b===me?x.a:null,n=x.until-S.day;if(!o||n!==30&&n!==0||!alive(o)||atWar(me,o))continue;
   const m=n?`我國與${nm(o)}的互不侵犯條約再 30 天到期(${dstr(x.until)})。到期後雙方可以互相宣戰。`:`我國與${nm(o)}的互不侵犯條約今天到期。`;log(m,'warn');if(n)apWorld(m)}}
+/* 和會扶植傀儡要在投降時親自佔著對方「現在的」首都(confBuild 的 capBy)。敵國投降進度達門檻的 90%,而首都不在我國手上時提醒一次;遷都後再提醒一次 */
+function capHintDay(){const me=S.player,M=me&&N_(me);if(!M||!M.alive||confSubj(me))return;
+  for(const t of M.war){const N=N_(t);if(!N||!N.alive||t==='SPA'||t==='NSP'||t==='ETH'&&me==='ITA'||subjBound(N)||N.capital==null||N.capHint===N.capital)continue;
+    if(t==='FRA'&&factionOf(me)===S.fac.AX)continue;/* 法國向軸心投降會成立維琪法國,沒有傀儡可扶植 */
+    if(!(S.ctb&&S.ctb[t]&&S.ctb[t][me]&&S.ctb[t][me].some(v=>v>0)))continue;/* 沒有貢獻就不在和會桌上 */
+    const c=S.prov[N.capital].c;if(c===me)continue;const si=surrenderInfo(N);if(si.total<si.thr*.9)continue;
+    N.capHint=N.capital;const m=`${nm(t)}快要投降了。它的首都現在是${pname(N.capital)},${c===t?'還不在我國手上':`目前由${nm(c)}佔領`}。投降時首都不在我國手上,我國在和會就不能扶植傀儡政府。`;log(m,'warn');apWorld(m)}}
 function addNap(a,b,days){S.nap=(S.nap||[]).filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));S.nap.push({a,b,until:S.day+days})}
 function warRelevant(t,e){const E=N_(e);if(!E)return false;if(E.major||(OVERLORD[e]&&N_(OVERLORD[e])&&N_(OVERLORD[e]).major))return true;
   const side=x=>{const h=OVERLORD[x]||x;return c=>c===h||OVERLORD[c]===h};const mine=side(t),theirs=side(e);
