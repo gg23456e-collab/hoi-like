@@ -13,5 +13,8 @@ console.log(await p.evaluate(()=>{const out=[],ok=(c,t)=>out.push((c?'過 ':'錯
  S.prov[provByCity('開羅')].c='ITA';ok(seaNb(A,'ITA').includes(B)&&!seaNb(A,'ENG').includes(B),'義大利拿下開羅:反過來');
  window.CAPT='oldcanal';ok(seaNb(A,'ENG').includes(B),'開關可以恢復舊規則');window.CAPT='';
  ng('JAP');ok(seaNb(C,'JAP').includes(D),'巴拿馬:和平可以通過');declareWar('JAP','PAN');ok(!seaNb(C,'JAP').includes(D)&&!seaNb(D,'JAP').includes(C)&&/巴拿馬城由交戰國巴拿馬控制/.test(straitTxt('JAP')),straitTxt('JAP'));
+ ng('JAP');declareWar('JAP','USA');ok(!atWar('JAP','PAN')&&!seaNb(C,'JAP').includes(D)&&!seaNb(D,'JAP').includes(C)&&/由美國管理,我國正在和美國交戰/.test(straitTxt('JAP')),straitTxt('JAP'));
+ ok(seaNb(C,'USA').includes(D)&&seaNb(C,'SWE').includes(D),'美國和中立國照常通過');window.CAPT='oldpan';ok(seaNb(C,'JAP').includes(D),'開關可以恢復');window.CAPT='';
+ {const pc=provByCity('巴拿馬城');S.prov[pc].c='JAP';ok(seaNb(C,'JAP').includes(D)&&!seaNb(C,'USA').includes(D),'日本拿下巴拿馬城:反過來');S.prov[pc].c='PAN';N_('PAN').over='GER';ok(seaNb(C,'JAP').includes(D),'巴拿馬成為別國的附屬國:美國不再管理');N_('PAN').over=null}
  ng('ENG');declareWar('ENG','GER');ok(!seaNb(X,'ENG').includes(Y)&&/丹麥海峽.*基爾.*這裡/.test(straitTxt('ENG')),'丹麥海峽照舊:'+straitTxt('ENG'));
  return out.join('\n')}));console.log('errs',JSON.stringify(er));await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,700));process.exit(1)});

@@ -372,11 +372,13 @@ function brkPick(tag,p,ex,dM){if(window.CAPT==='oldbrk'){ex.sort((a,b)=>((dM&&dM
 // 丹麥海峽:德國在海峽布雷並有空軍掩護,英國水面艦隊與運兵船進不了波羅的海。蘇伊士運河、巴拿馬運河(0.47):由控制岸邊的國家決定誰能通過(CAPT=oldcanal 恢復成只有丹麥海峽)
 const STRAITS=[{n:'丹麥海峽',a:'斯卡格拉克海峽',b:'波羅的海(西)',p:['哥本哈根','洛蘭島','基爾','馬爾默'],t:'進出波羅的海'},
   {n:'蘇伊士運河',a:'東地中海(東)',b:'紅海(北)',p:['開羅'],t:'在地中海和紅海之間通過',canal:1},
-  {n:'巴拿馬運河',a:'加勒比海(西)',b:'巴拿馬灣(東)',p:['巴拿馬城'],t:'在大西洋和太平洋之間通過',canal:1}];
+  {n:'巴拿馬運河',a:'加勒比海(西)',b:'巴拿馬灣(東)',p:['巴拿馬城'],t:'在大西洋和太平洋之間通過',canal:1,adm:{own:'PAN',by:'USA'}/* 運河區由美國管理:城還在巴拿馬手上時,美國的敵人也不能通過 */}];
 let _strait=null;function straitInfo(){if(_strait)return _strait;const zi=n=>{const i=Z.findIndex(z=>z.name===n);return i<0?-1:i+NL};
-  return _strait=STRAITS.map(T=>{const ps=[];for(let i=0;i<NL;i++)if(T.p.includes(pname(i)))ps.push(i);return {n:T.n,t:T.t,canal:T.canal,a:zi(T.a),b:zi(T.b),ps}}).filter(T=>T.a>=0&&T.b>=0)}
+  return _strait=STRAITS.map(T=>{const ps=[];for(let i=0;i<NL;i++)if(T.p.includes(pname(i)))ps.push(i);return {n:T.n,t:T.t,canal:T.canal,adm:T.adm,a:zi(T.a),b:zi(T.b),ps}}).filter(T=>T.a>=0&&T.b>=0)}
 /* 這個國家現在不能通過的海峽與運河 */
-function straitShut1(T,tag){return !(T.canal&&window.CAPT==='oldcanal')&&T.ps.some(p=>atWar(tag,S.prov[p].c))}
+function straitShut1(T,tag){return !(T.canal&&window.CAPT==='oldcanal')&&(T.ps.some(p=>atWar(tag,S.prov[p].c))||straitAdm(T,tag))}
+/* 代管的運河:管理國(美國)還在、和原主沒有交戰,原主也沒有變成別國的附屬國,而且城還由原主控制時,管理國的敵人不能通過。所有國家相同;CAPT=oldpan 關閉 */
+function straitAdm(T,tag){const A=T.adm;if(!A||window.CAPT==='oldpan'||!alive(A.by)||!atWar(tag,A.by)||atWar(A.own,A.by))return false;const O=N_(A.own);if(O&&O.over&&O.over!==A.by)return false;return T.ps.some(p=>S.prov[p].c===A.own)}
 function straitShut(tag){return tag&&S.exp?straitInfo().filter(T=>straitShut1(T,tag)):[]}
 function seaNb(z,tag){const n=SEA(z).n;if(!tag||!S.exp)return n;let r=n;for(const T of straitInfo())if((z===T.a||z===T.b)&&straitShut1(T,tag)){const o=z===T.a?T.b:T.a;r=r.filter(y=>y!==o)}return r}
 /* 原本最短的航線會經過、現在卻走不通的海峽與運河(A、B 是海域清單) */
@@ -384,6 +386,7 @@ function straitOn(tag,A,B){const L=straitShut(tag);if(!L.length)return L;const g
   const on=new Set();for(let x=e;x!==-1&&prev.get(x)!==-1&&prev.has(x);x=prev.get(x))for(const T of L)if(x===T.a&&prev.get(x)===T.b||x===T.b&&prev.get(x)===T.a)on.add(T);return [...on]}
 /* 一次列出所有擋路的省份(原本只寫第一個,拿下一個才看到下一個)。L 不寫時列出所有不能通過的海峽與運河 */
 function straitTxt(tag,L=straitShut(tag)){return L.map(T=>{const by=new Map();let k=0;for(const p of T.ps){const c=S.prov[p].c;if(!atWar(tag,c))continue;k++;if(!by.has(c))by.set(c,[]);by.get(c).push(pname(p))}
+  if(!k&&straitAdm(T,tag)){const b=nm(T.adm.by),me=tag===S.player?'我國':nm(tag);return `${T.n}由${b}管理,${me}正在和${b}交戰,不能通過。拿下${T.ps.map(pname).join('、')},或和${b}停戰後,艦隊和運兵船才能${T.t}。`}
   return `${T.n}被封鎖:${[...by].map(([c,l])=>`${l.join('、')}由交戰國${nm(c)}控制`).join(';')}。${k>1?'這些地方全部拿下':'拿下這裡'},或和控制國停戰後,艦隊和運兵船才能${T.t}。`}).join('')}
 function seaRoute(from,to,tag){const A=P[from].s,B=new Set(P[to].s);if(!A.length||!B.size)return null;
   const prev=new Map();const q=[];for(const z of A){prev.set(z,-1);q.push(z)}
