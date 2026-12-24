@@ -129,15 +129,16 @@ function hgSend(N,p,have,free){const tag=N.tag;const by=(a,b)=>axGar(a)-axGar(b)
   if(p===N.capital&&have>=2){const c=free.find(u=>u.p===p);if(c){c.hg=p;c.path=[];mvNote(c,'hg');return true}}
   return walk(free.sort(by))}
 /* 首都的閒置師分散到本土城市:新的師都在首都成軍,前線用不到時會一直堆在那裡(華盛頓 30 師、莫斯科 27 師)。首都留 CSP_KEEP 個(和首都預備隊取較大的),
-   其餘派到守軍不足的本土沿海城市與大城市;敵人離首都 CSP_HOP 步以內時不動。所有電腦國家相同;CAPT=oldcsp 關閉 */
-const CSP_KEEP=4,CSP_HOP=3,CSP_SEA=3,CSP_IN=2;
+   其餘在首都閒置滿 CSP_IDLE 天的,派到守軍不足的本土沿海城市與大城市(剛成軍、還在等命令或等船的先留給前線);敵人離首都 CSP_HOP 步以內時不動。所有電腦國家相同;CAPT=oldcsp 關閉 */
+const CSP_KEEP=4,CSP_HOP=3,CSP_SEA=3,CSP_IN=2,CSP_IDLE=60;
 function capSpread(N){if(!S.exp||window.CAPT==='oldcsp'||!N.ai||N.capital==null||(N._cspT||0)>S.day)return;N._cspT=S.day+7;const tag=N.tag,c=N.capital;if(S.prov[c].c!==tag)return;
-  const L=(S.at[c]||[]).filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&u.og==null&&!u.gar&&!u.man&&!u.path.length&&u.att==null&&!u.lent);const crs=N._crs&&N._crs.v||0;
+  /* 每 7 天點名一次:連續點到的才算一直閒置 */for(const u of S.at[c]||[])if(u.tag===tag&&!u.sea&&!u.path.length&&u.att==null){if(u._csL==null||S.day-u._csL>10||S.day<u._csL)u._csD=S.day;u._csL=S.day}
+  const L=(S.at[c]||[]).filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&u.og==null&&!u.gar&&!u.man&&!u.path.length&&u.att==null&&!u.lent);const old=L.filter(u=>S.day-(u._csD==null?S.day:u._csD)>=CSP_IDLE);const crs=N._crs&&N._crs.v||0;
   let k=L.length-Math.max(CSP_KEEP,crs);if(k<=0)return;const d=bfsHops(tag,[c],y=>S.prov[y].c===tag);
   for(let i=0;i<NL;i++)if(d[i]>=0&&d[i]<=CSP_HOP&&hostileAdj(tag,i))return;
   const have={};for(const u of S.units)if(u.tag===tag&&!u.sea){const p=u.path.length?u.path[u.path.length-1]:u.p;have[p]=(have[p]||0)+1}
   const T=[];for(let i=0;i<NL;i++){if(i===c||P[i].tag!==tag||!(d[i]>0)||hostileAdj(tag,i))continue;const sea=P[i].s.length>0;if(PV[i]<(sea?2:4))continue;const w=(sea?CSP_SEA:CSP_IN)-(have[i]||0);if(w>0)T.push([i,w,PV[i]+(sea?3:0),have[i]||0])}
-  k=Math.min(k,6);L.sort((a,b)=>axGar(a)-axGar(b)||b.org-a.org);for(const u of L){if(k<=0||!T.length)break;T.sort((a,b)=>a[3]-b[3]||b[2]-a[2]||d[a[0]]-d[b[0]]);const t=T[0],path=findPath(tag,c,t[0],u.type,true);if(!path||!path.length){T.shift();continue}
+  k=Math.min(k,6);old.sort((a,b)=>axGar(a)-axGar(b)||b.org-a.org);for(const u of old){if(k<=0||!T.length)break;T.sort((a,b)=>a[3]-b[3]||b[2]-a[2]||d[a[0]]-d[b[0]]);const t=T[0],path=findPath(tag,c,t[0],u.type,true);if(!path||!path.length){T.shift();continue}
     u.path=path;mvNote(u,'cs');k--;t[1]--;t[3]++;if(t[1]<=0)T.shift()}}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length&&coastOn()){const h=new Set(cw.map(w=>w[0]));for(const w of coastWant(N,us.length))if(!h.has(w[0]))cw.push(w)}

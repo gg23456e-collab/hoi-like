@@ -10,7 +10,7 @@ const r=await p.evaluate(async()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 '
  ok('不能援助侵略的一方',!aidOK('ENG','JAP'),aidWhy(E,N_('JAP')));
  // 首都分散
  const S0=N_('SOV');S0.ai=true;const c=S0.capital;const free=S.units.filter(u=>u.tag==='SOV'&&!u.sea).slice(0,24);for(const u of free){u.p=c;u.path=[];u.hg=null;u.og=null;u.gar=0;u.att=null}rebuildIndex();
- const n0=(S.at[c]||[]).filter(u=>u.tag==='SOV'&&!u.path.length).length;S0._cspT=0;capSpread(S0);const mv=free.filter(u=>u.path.length),n1=(S.at[c]||[]).filter(u=>u.tag==='SOV'&&!u.path.length).length;
+ const n0=(S.at[c]||[]).filter(u=>u.tag==='SOV'&&!u.path.length).length;S0._cspT=0;capSpread(S0);ok('剛到首都的師不派走',free.every(u=>!u.path.length));for(let i=0;i<9;i++){S.day+=7;S0._cspT=0;if(i<8){capSpread(S0);if(i<7&&free.some(u=>u.path.length))R.push('錯 不到 60 天就派走 '+i*7)}}for(const u of free)u.path=[];S0._cspT=0;capSpread(S0);const mv=free.filter(u=>u.path.length),n1=(S.at[c]||[]).filter(u=>u.tag==='SOV'&&!u.path.length).length;
  ok('首都閒置師往外派(一次最多 6 個)',mv.length>0&&mv.length<=6&&n1<n0,[n0,n1,mv.map(u=>pname(u.path[u.path.length-1]))]);
  for(let i=0;i<20;i++){S0._cspT=0;capSpread(S0)}const n2=(S.at[c]||[]).filter(u=>u.tag==='SOV'&&!u.path.length&&u.hg==null).length;ok('首都至少留 4 個',n2>=4,n2);
  S0.ai=false;for(const u of free)u.path=[];S0._cspT=0;capSpread(S0);ok('玩家的師不會被移動',free.every(u=>!u.path.length));S0.ai=true;
