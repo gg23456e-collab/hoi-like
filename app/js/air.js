@@ -167,12 +167,14 @@ function airBatF(N,z){const o=N.abt&&N.abt[z];if(!o)return 1;const v=Math.exp(o.
 function airCoreZ(tag){const r=new Set(),N=N_(tag);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||!(i===N.capital||PV[i]>=10&&P[i].tag===tag))continue;if(hostileAdj(tag,i)||NB[i].some(x=>x<NL&&(atWar(tag,S.prov[x].c)||hostileAdj(tag,x))))r.add(PAZ[i])}return r}
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);
-  const front={},home={},ind={},naval={};const why={};const indP=[];const enSeen=new Set();
+  const front={},home={},ind={},naval={};const why={};const indP=[];const enSeen=new Set(),tzSeen=new Set();
   // 前線空域的權重:實際交戰(按參戰師數)為主,其次是緊鄰的敵軍師數;只和盟軍相鄰、沒有自己部隊參與的空域權重很低
   for(let p=0;p<NL;p++){const q=S.prov[p];const z=PAZ[p];
     if(q.c===tag){const f=q.civ+q.mil+q.dock;if(f)home[z]=(home[z]||0)+f;if(p===N.capital)home[z]=(home[z]||0)+3}
     if(N.war.length&&friendly(tag,p)){let en=0,adj=false;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c)){adj=true;if(!enSeen.has(x)){enSeen.add(x);for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))en++}}
-      if(adj){const own=q.c===tag;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.en+=en;if(own)w.own=true;front[z]=(front[z]||0)+(own?.3:.05)+en*.4}}
+      if(adj){const own=q.c===tag;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.en+=en;if(own)w.own=true;front[z]=(front[z]||0)+(own?.3:.05)+en*.4;
+        /* 準備進攻的那一邊也算前線:敵方省份在另一個空域、飛得到、我方有部隊在旁邊時,飛機才會先去爭制空權(原本要等開打才算)。所有國家和玩家的自動部署相同;CAPT=oldtz 恢復 */
+        if(own&&S.exp&&window.CAPT!=='oldtz'&&(S.at[p]||[]).some(u=>u.tag===tag&&!u.sea))for(const x of NB[p]){if(x>=NL||tzSeen.has(x)||PAZ[x]===z||!reach.has(PAZ[x])||!atWar(tag,S.prov[x].c))continue;tzSeen.add(x);const zx=PAZ[x];let e2=0;for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))e2++;const w2=why[zx]||(why[zx]={en:0,bat:0,div:0,own:false});w2.own=true;w2.tz=1;w2.en+=e2;front[zx]=(front[zx]||0)+.3+e2*.4}}}
     if(N.war.length&&atWar(tag,q.c)&&reach.has(z)&&supAt(tag,z)>=.4){const f=q.civ+q.mil+q.dock;if(f)indP.push([p,z,f])}}
   // 戰略轟炸目標:工廠數 ÷ (1 + 離我方主要前線的距離/500 公里),超過 1500 公里不炸;優先炸主戰場附近的工業(原本只看工廠數,會挑遠方沒有防空的城市)
   {const FP=[],FA=[];for(let p=0;p<NL;p++)if(friendly(tag,p)&&NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c))){FA.push(p);if((S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea).length>=2)FP.push(p)}if(!FP.length)FP.push(...FA);/* 主要前線:我方至少 2 個師駐在的前線省份(避免殖民地零星前線把遠方目標算成「靠近前線」) */const step=Math.max(1,Math.ceil(FP.length/60));const fps=FP.filter((_,i)=>i%step===0);
