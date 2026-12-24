@@ -1,0 +1,73 @@
+// 國內來信(0.48.3):國內的人寫來的信。只有文字,不影響任何數值;只對玩家國家作用。內容是遊戲寫的,不是史料原文。
+// 規則:不排隊。寄出的那一天才看「現在」的情況挑信,信裡說的事都要在當天成立;事情變了就不會寄。
+// 一局最多 HM_MAX 封、兩封至少隔 HM_GAP 天、同一句話一局只寄一次、同一類至少隔 HM_CAT 天。CAPT=nohome 關閉
+'use strict';
+const HM_MAX=5,HM_GAP=120,HM_CAT=540,HM_FOREIGN=20;/* 和外國來信至少隔幾天 */
+const HM_LOSS=5,HM_LOSS_D=[25,70],HM_CAS=.1;/* 同一個集團軍 30 天內被殲滅 5 個師;一年傷亡達到可動員人口的 10% */
+function hmS(){return S.hm||(S.hm={n:0,last:-999,u:{},cat:{},loss:[],lost:{},back:{},mp:[],f:{},d0:S.day})}
+function hmOn(){return !!(S&&S.exp&&S.player&&N_(S.player)&&N_(S.player).alive&&!(typeof window!=='undefined'&&window.CAPT==='nohome'))}
+/* 我國的師被殲滅:記下日期、集團軍、地點 */
+function hmLoss(d){if(!hmOn()||d.tag!==S.player)return;const N=N_(d.tag),A=(N.armies||[]).find(a=>a.id===d.army);hmS().loss.push({d:S.day,a:A?A.n:null,p:d.p})}
+/* 工廠搬遷(東遷、內遷):真的搬了才記 */
+function hmMoved(N,mil,civ,p){if(hmOn()&&N.tag===S.player&&mil+civ>0)hmS().rel={d:S.day,mil,civ,p}}
+const hmHome=i=>P[i].tag===S.player&&!colonial(S.player,i);
+const hmYm=d=>{const x=dateOf(d);return `${x.y}年${x.m}月`};
+/* 每天記錄:本國城市失守與收復、國策完成日、戰爭開始與結束、每月傷亡累計 */
+function hmTrack(){const H=hmS(),me=S.player,N=N_(me);
+  for(let i=0;i<NL;i++){if(PV[i]<5||!hmHome(i))continue;const q=S.prov[i];if(atWar(me,q.c)){if(H.lost[i]==null)H.lost[i]=q.capD!=null&&S.day-q.capD<4000?q.capD:S.day;delete H.back[i]}else if(H.lost[i]!=null){if(q.c===me)H.back[i]={d:S.day,l:H.lost[i],b:(S.btLog||[]).some(r=>r.E===i&&r.d1>=H.lost[i]-3)};delete H.lost[i]}}
+  const dn=N.focus&&N.focus.done||[];for(const f of ['sov_halt'])if(dn.includes(f)&&H.f[f]==null)H.f[f]=S.day===H.d0?-9999:S.day;/* 讀舊存檔時早就完成的不算剛完成 */
+  if(N.war.length){const s=Math.min(...N.war.map(t=>S.warStart[[me,t].sort().join('-')]??S.day));if(H.ws==null||H.pe!=null){H.ws=s;H.wl=N.stat.mpLoss||0}delete H.pe}else if(H.ws!=null&&H.pe==null)H.pe=S.day;
+  if(S.day%30===0){H.mp.push([S.day,N.stat.mpLoss||0]);while(H.mp.length>14)H.mp.shift()}
+  while(H.loss.length&&S.day-H.loss[0].d>120)H.loss.shift()}
+/* 首都兩省之內有敵軍控制的本土陸地省份,而且有敵軍的師 */
+function hmCapNear(N){const c=N.capital;if(c==null||P[c].tag!==N.tag||S.prov[c].c!==N.tag)return null;let best=null;const seen=new Set([c]);let L=[c];for(let k=1;k<=2;k++){const M=[];for(const x of L)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);M.push(y);if(atWar(N.tag,S.prov[y].c)&&(S.at[y]||[]).some(u=>!u.sea&&atWar(N.tag,u.tag))){const d=km(c,y);if(d<=250&&(!best||d<best.d))best={d,k,p:y}}}L=M}return best}
+/* 今天成立的信:[優先, 類別, 內文, 寄件地, 事實說明] */
+function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=N.war.length>0,add=(p,c,x,f,w)=>{if(!H.u[x])R.push([p,c,x,f,w])};
+  const w0=war?Math.min(...N.war.map(t=>S.warStart[[me,t].sort().join('-')]??S.day)):S.day,ws=S.day-w0/* 現在還在打的戰爭裡最早的那一場 */,big=t=>N.war.includes(t);const since=t=>S.day-(S.warStart[[me,t].sort().join('-')]??S.day);
+  const lostHome=Object.keys(H.lost).map(Number).filter(i=>atWar(me,S.prov[i].c)&&pname(i)!=='南京').sort((a,b)=>PV[b]-PV[a]);
+  const mine=Object.keys(N.lines||{}).length?N.lines:[];const plane=mine.some(l=>['ftr','cas','bmb','nav'].includes(l.eq)&&l.f>0);
+  // 部隊被殲滅:同一個集團軍,最近 25~70 天內
+  if(war){const g={};for(const x of H.loss){const a=S.day-x.d;if(a>=HM_LOSS_D[0]&&a<=HM_LOSS_D[1]){const k=x.a||'';(g[k]=g[k]||[]).push(x)}}
+    const k=Object.keys(g).filter(k=>g[k].length>=HM_LOSS).sort((a,b)=>g[b].length-g[a].length)[0];if(k!=null){const z=g[k],cnt={};for(const x of z)cnt[x.p]=(cnt[x.p]||0)+1;const p=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],w=`${hmYm(z[0].d)},${k||'我軍'}有 ${z.length} 個師被殲滅,多數在${pname(p)}。`;
+      if(k)add(9,'loss',`我兒子在${k}。上個月起沒有信來了。我只想知道一件事:他現在在哪個部隊?`,null,w);
+      add(9,'loss',`寄去${pname(p)}的包裹退回來了,上面寫著「查無此單位」。裡面是襪子。請問要改寄到哪裡?`,null,w);
+      add(9,'loss','名單上有三個人和他同名。能不能請你們再看一次?',null,w)}}
+  // 傷亡很高:最近一年
+  if(war){const a=H.mp.find(x=>S.day-x[0]<=370),pop=mobPop(N),n=a?(N.stat.mpLoss||0)-a[1]:0;if(a&&S.day-a[0]>=180&&pop>0&&n>=pop*HM_CAS){const w=`最近 ${Math.round((S.day-a[0])/30)} 個月,我國傷亡約 ${Math.round(n/10)} 萬人。`;
+      add(5,'cas','郵差現在走到我們這條街,會先把帽子拿下來。大家看到帽子,就知道不是普通的信。',null,w);
+      add(5,'cas','村裡以前拍過一張合照。現在我們用它來數,還有幾個人沒回來。',null,w)}}
+  // 首都危險
+  if(war){const e=hmCapNear(N);if(e){const c=pname(N.capital),w=`敵軍離${c}約 ${Math.round(e.d)} 公里。`;
+      const bt=typeof BT!=='undefined'&&BT.get(N.capital);/* 首都正在打仗,或敵軍在 100 公里內,才聽得到砲聲 */if(e.d<=100||bt&&atWar(me,bt.at)&&S.day-(bt.seen||0)<=3)add(8,'cap','晚上不用開窗,也聽得到砲聲。奶奶說那是打雷。我們都沒有說她錯。',c,w);
+      add(8,'cap','學校今天沒有上課。老師教我們怎麼把課本埋起來,說以後還要挖出來用。',c,w)}}
+  // 收復家鄉:失守 60 天以上,收復 15~60 天,現在還在我國手上,旁邊沒有敵軍控制的省份
+  for(const k of Object.keys(H.back).sort((a,b)=>PV[b]-PV[a])){const i=+k,b=H.back[k],a=S.day-b.d;if(a>60){delete H.back[k];continue}if(a<15||b.d-b.l<60||S.prov[i].c!==me||pname(i)==='南京'||NB[i].some(y=>y<NL&&atWar(me,S.prov[y].c)))continue;const c=pname(i),w=`${c}在${hmYm(b.l)}失守,${hmYm(b.d)}收復。`;
+    if(b.b)add(7,'back',`我們回到${c}了。房子沒有了,門還在。我先生說,門還在就算回家。`,c,w);else add(7,'back',`我們回到${c}了。街上的路牌換過,我們還是照原來的路走回家。鑰匙還能用。`,c,w);break}
+  // 家鄉被佔領 90 天以上(託人帶出來的信)
+  {const i=lostHome.find(i=>S.day-H.lost[i]>=90);if(i!=null)add(4,'occ',`我們還住在原來的地方。收音機藏在櫃子後面,聲音開得很小。這封信是託人帶出來的,請不要回信。`,pname(i),`${pname(i)}從${hmYm(H.lost[i])}起被${nm(S.prov[i].c)}佔領。`)}
+  // 被轟炸
+  if(war&&(N.bombDmg||0)>=.05)add(4,'bomb','地下室的椅子,大家都有固定的位子了。空著的那一張,沒有人去坐。',null,`敵機轟炸讓我國工業減少 ${Math.round(N.bombDmg*100)}%。`);
+  // 戰爭打了三年以上
+  if(war&&ws>=1095){const w=`戰爭從${hmYm(w0)}打到現在。`;if((N.bombDmg||0)>.01)add(3,'long','孩子問我,戰爭以前的晚上是什麼樣子。我說,窗戶是亮的。',null,w);
+    add(3,'long','他出門前,在門框上刻了孩子的身高。孩子今天高過那條線了。',null,w)}
+  // 停戰:打了一年以上的戰爭結束 10~60 天,沒有新的戰爭
+  if(!war&&!N.over&&H.pe!=null&&S.day-H.pe>=10&&S.day-H.pe<=60&&H.pe-H.ws>=365&&(N.stat.mpLoss||0)-(H.wl||0)>=50){const w=`我國的戰爭在${hmYm(H.pe)}結束。`;
+    add(8,'peace','我把他的椅子搬回桌邊了。請問,他們什麼時候可以回家?',null,w);add(8,'peace','今天的晚報沒有地圖。大家都不太會看了。',null,w)}
+  // ---- 各國自己的信 ----
+  if(me==='SOV'&&H.f.sov_halt>0&&S.day-H.f.sov_halt>=30&&S.day-H.f.sov_halt<=150)add(6,'nat','昨晚樓梯有腳步聲。我們都醒了,沒有人說話。後來才知道,是樓上的人回家了。',S.prov[N.capital].c===me?pname(N.capital):null,`${hmYm(H.f.sov_halt)},我國停止了清洗。`);
+  if(H.rel&&S.day-H.rel.d>=15&&S.day-H.rel.d<=75&&S.prov[H.rel.p].c===me){const c=pname(H.rel.p),w=`${hmYm(H.rel.d)},我國把 ${H.rel.mil+H.rel.civ} 座工廠搬到後方。`;
+    if(me==='SOV')add(7,'nat',`機器先到,屋頂還沒到。我們在${m>=11||m<=3?'雪裡':'露天'}開工。手套請多寄一些,小號的。`,c,w);
+    if(me==='CHI')add(7,'nat',['重慶','成都','宜賓','萬縣','宜昌'].includes(c)?'機器拆成一塊一塊,編了號,用木船拉上來。少了一顆螺絲,全廠的人在江邊找了一天。':'機器拆成一塊一塊,編了號,用牛車拉進來。少了一顆螺絲,全廠的人沿路找了一天。',c,w)}
+  if(me==='CHI'&&big('JAP')&&lostHome.length>=8&&S.day-Math.min(...lostHome.map(i=>H.lost[i]))>=180)add(6,'nat','我們把學校搬到山裡了,黑板是門板漆的。今天教地理。地圖上的省,我們一個都沒有擦掉。',null,`我國有 ${lostHome.length} 座城市被敵軍佔領。`);
+  if(me==='GER'&&big('SOV')&&(m===12||m===1)&&since('SOV')>=60&&S.units.some(u=>u.tag===me&&!u.sea&&P[u.p].tag==='SOV'))add(6,'nat','我們把滑雪衣和毛襪都交出去了。收東西的人說,東邊已經下雪了。',null,'我軍正在蘇聯境內過冬。');
+  if(me==='ENG'&&big('GER')&&since('GER')>=10&&since('GER')<=100&&!lostHome.length)add(6,'nat','媽媽在我的外套上別了一張名牌,送我上火車。這裡的人對我很好。請問名牌什麼時候可以拿下來?',null,`我國在${hmYm(S.day-since('GER'))}和德國開戰。`);
+  if(me==='FRA'&&big('GER')&&since('GER')>=60&&since('GER')<=300&&!lostHome.length&&(N.stat.mpLoss||0)-(H.wl||0)<60)add(6,'nat','他說前線很安靜,大家在種玫瑰。我不知道該不該放心。',null,`我國和德國開戰 ${since('GER')} 天,本土沒有城市失守。`);
+  if(me==='ITA'&&war&&ws>=365)add(6,'nat','他們說很快就會結束,所以我把他的大衣收起來了。今天又拿出來曬。',null,`戰爭從${hmYm(w0)}打到現在。`);
+  if(me==='USA'&&war&&ws>=180&&plane)add(6,'nat','我以前縫裙子,現在做機翼。尺寸大很多,線還是要走直的。',null,'我國的工廠正在生產飛機。');
+  if(me==='JAP'&&war&&ws>=730&&plane&&dateOf(S.day).y>=1941)add(6,'nat','家裡的鍋子交上去了。孩子問,會變成飛機的哪一個部分。我說,翅膀。',null,'我國的工廠正在生產飛機。');
+  return R}
+function hmSend(){const H=hmS();if(H.n>=HM_MAX||S.day-H.last<HM_GAP||S.ltr&&S.day-S.ltr.last<HM_FOREIGN)return;
+  if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
+  const q=hmList().filter(x=>H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
+  const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`)}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(hmOn()){hmTrack();hmSend()}}catch(e){if(!window._hmErr){window._hmErr=1;console.error(e)}}return r}}

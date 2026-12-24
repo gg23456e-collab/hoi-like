@@ -69,7 +69,7 @@ function chiRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   src.sort((a,b)=>a[1]-b[1]);const dst=chiInlandProv(N).filter(i=>!src.some(s=>s[0]===i)).sort((a,b)=>PV[b]-PV[a]);
   if(!dst.length||!src.length){if(N.tag===S.player)log('工廠內遷:前線附近沒有需要搬遷的工廠,或大後方已不在控制之下。','warn');return}
   let left=(mods(N).relocN||0)+6,mil=0,civ=0,j=0;for(const k of ['mil','civ'])for(const[i]of src){const q=S.prov[i];while(q[k]>0&&left>0){q[k]--;const t=S.prov[dst[j++%dst.length]];if(t.civ+t.mil+t.dock>=t.sl)t.sl++;t[k]++;left--;if(k==='mil')mil++;else civ++}}
-  refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
+  if(typeof hmMoved==='function')hmMoved(N,mil,civ,dst[0]);refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
   if(N.tag===S.player)log(`工廠內遷:${mil} 座軍工廠、${civ} 座民用工廠搬到大後方${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 // 遷都重慶
 function chiMoveCapital(N){const p=provByCity('重慶');if(p>=0&&S.prov[p].c===N.tag&&N.capital!==p){N.capMvF=N.capital;N.capMvD=S.day;N.capital=p;N.capMv=(N.capMv||0)+1;S.dirtyMap=true;if(N.tag===S.player)log('國民政府遷都重慶。','big')}}
