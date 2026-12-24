@@ -364,14 +364,23 @@ function brkPick(tag,p,ex,dM){if(window.CAPT==='oldbrk'){ex.sort((a,b)=>((dM&&dM
   const d=brkDist(tag),h=x=>d[x]>=0?d[x]:999;const c=h(p)>0&&h(p)<999?ex.filter(q=>h(q)<h(p)):ex.slice();if(!c.length)return -1;
   c.sort((a,b)=>h(a)-h(b)||((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));return c[0]}
 // 海路:回傳經過的海域
-// 丹麥海峽(斯卡格拉克海峽 ↔ 波羅的海西):海峽兩岸(哥本哈根、基爾、馬爾默)有任何一省由交戰國控制時,這個國家的艦隊與運兵船不能通過(史實:德國在海峽布雷並有空軍掩護,英國水面艦隊與運兵船進不了波羅的海)。所有國家相同
-let _strait=null;function straitInfo(){if(_strait)return _strait;const zi=n=>{const i=Z.findIndex(z=>z.name===n);return i<0?-1:i+NL};const a=zi('斯卡格拉克海峽'),b=zi('波羅的海(西)');
-  const ps=[];for(let i=0;i<NL;i++){const n=pname(i);if(n==='哥本哈根'||n==='洛蘭島'||n==='基爾'||n==='馬爾默')ps.push(i)}return _strait={a,b,ps}}
-function straitShut(tag){if(!tag||!S.exp)return null;const T=straitInfo();if(T.a<0||T.b<0)return null;for(const p of T.ps){const c=S.prov[p].c;if(atWar(tag,c))return {p,c}}return null}
-function seaNb(z,tag){const n=SEA(z).n;if(!tag)return n;const T=straitInfo();if(z!==T.a&&z!==T.b)return n;if(!straitShut(tag))return n;const o=z===T.a?T.b:T.a;return n.filter(y=>y!==o)}
-/* 一次列出所有擋路的省份(原本只寫第一個,拿下一個才看到下一個) */
-function straitTxt(tag){if(!straitShut(tag))return'';const by=new Map();for(const p of straitInfo().ps){const c=S.prov[p].c;if(!atWar(tag,c))continue;if(!by.has(c))by.set(c,[]);by.get(c).push(pname(p))}
-  return `丹麥海峽被封鎖:${[...by].map(([c,l])=>`${l.join('、')}由交戰國${nm(c)}控制`).join(';')}。這些地方全部拿下,或和控制國停戰後,艦隊和運兵船才能進出波羅的海。`}
+// 海峽與運河:兩片海域之間的通道,旁邊的省份(任何一省)由交戰國控制時,這個國家的艦隊與運兵船不能通過。所有國家相同
+// 丹麥海峽:德國在海峽布雷並有空軍掩護,英國水面艦隊與運兵船進不了波羅的海。蘇伊士運河、巴拿馬運河(0.47):由控制岸邊的國家決定誰能通過(CAPT=oldcanal 恢復成只有丹麥海峽)
+const STRAITS=[{n:'丹麥海峽',a:'斯卡格拉克海峽',b:'波羅的海(西)',p:['哥本哈根','洛蘭島','基爾','馬爾默'],t:'進出波羅的海'},
+  {n:'蘇伊士運河',a:'東地中海(東)',b:'紅海(北)',p:['開羅'],t:'在地中海和紅海之間通過',canal:1},
+  {n:'巴拿馬運河',a:'加勒比海(西)',b:'巴拿馬灣(東)',p:['巴拿馬城'],t:'在大西洋和太平洋之間通過',canal:1}];
+let _strait=null;function straitInfo(){if(_strait)return _strait;const zi=n=>{const i=Z.findIndex(z=>z.name===n);return i<0?-1:i+NL};
+  return _strait=STRAITS.map(T=>{const ps=[];for(let i=0;i<NL;i++)if(T.p.includes(pname(i)))ps.push(i);return {n:T.n,t:T.t,canal:T.canal,a:zi(T.a),b:zi(T.b),ps}}).filter(T=>T.a>=0&&T.b>=0)}
+/* 這個國家現在不能通過的海峽與運河 */
+function straitShut1(T,tag){return !(T.canal&&window.CAPT==='oldcanal')&&T.ps.some(p=>atWar(tag,S.prov[p].c))}
+function straitShut(tag){return tag&&S.exp?straitInfo().filter(T=>straitShut1(T,tag)):[]}
+function seaNb(z,tag){const n=SEA(z).n;if(!tag||!S.exp)return n;let r=n;for(const T of straitInfo())if((z===T.a||z===T.b)&&straitShut1(T,tag)){const o=z===T.a?T.b:T.a;r=r.filter(y=>y!==o)}return r}
+/* 原本最短的航線會經過、現在卻走不通的海峽與運河(A、B 是海域清單) */
+function straitOn(tag,A,B){const L=straitShut(tag);if(!L.length)return L;const g=new Set(B),prev=new Map(A.map(z=>[z,-1])),q=[...A];let e=-1;for(let i=0;i<q.length&&e<0;i++){if(g.has(q[i])){e=q[i];break}for(const y of SEA(q[i]).n)if(y>=NL&&!prev.has(y)){prev.set(y,q[i]);q.push(y)}}
+  const on=new Set();for(let x=e;x!==-1&&prev.get(x)!==-1&&prev.has(x);x=prev.get(x))for(const T of L)if(x===T.a&&prev.get(x)===T.b||x===T.b&&prev.get(x)===T.a)on.add(T);return [...on]}
+/* 一次列出所有擋路的省份(原本只寫第一個,拿下一個才看到下一個)。L 不寫時列出所有不能通過的海峽與運河 */
+function straitTxt(tag,L=straitShut(tag)){return L.map(T=>{const by=new Map();let k=0;for(const p of T.ps){const c=S.prov[p].c;if(!atWar(tag,c))continue;k++;if(!by.has(c))by.set(c,[]);by.get(c).push(pname(p))}
+  return `${T.n}被封鎖:${[...by].map(([c,l])=>`${l.join('、')}由交戰國${nm(c)}控制`).join(';')}。${k>1?'這些地方全部拿下':'拿下這裡'},或和控制國停戰後,艦隊和運兵船才能${T.t}。`}).join('')}
 function seaRoute(from,to,tag){const A=P[from].s,B=new Set(P[to].s);if(!A.length||!B.size)return null;
   const prev=new Map();const q=[];for(const z of A){prev.set(z,-1);q.push(z)}
   for(let i=0;i<q.length;i++){const z=q[i];if(B.has(z)){const r=[];for(let x=z;x!==-1;x=prev.get(x))r.push(x);return r.reverse()}
@@ -474,7 +483,7 @@ function orderSea(u,dest,src,why){
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
   if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
-  const route=seaRoute(u.p,dest,u.tag);if(!route)return '找不到可行的海路。'+(seaRoute(u.p,dest)?straitTxt(u.tag):'');
+  const route=seaRoute(u.p,dest,u.tag);if(!route)return '找不到可行的海路。'+straitTxt(u.tag,straitOn(u.tag,P[u.p].s,P[dest].s));
   /* 電腦不主動超過遠洋運力(玩家可以超過,代價是恢復變慢) */if(ocOn()&&N_(u.tag).ai&&oversea(u.tag,dest)&&!oversea(u.tag,u.p)&&ocRoom(u.tag)<=0)return '遠洋運力不足。';
   const inv=atWar(u.tag,S.prov[dest].c);
   if(inv){const last=route[route.length-1];const sc=seaControl(u.tag,last);if(sc.mine<=0||sc.mine<sc.en)return `登陸需要在${SEA(last).name}握有制海權:${seaCtlTxt(u.tag,last)}。`}
@@ -1265,7 +1274,9 @@ function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)cont
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
   N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)*(has(N,'de1')?.9:1)*(S.exp?1-Math.min(.9,mods(N).raidDef||0):1)}}/* 國策「護航船團」 */
 function navalDay(){
-  const mv=[];for(const f of S.fleets){if(!f.path.length)continue;f.prog+=1;if(f.prog>=(isSubFleet(f)?1.6:1.3)){mv.push([f,f.z]);f.z=f.path.shift();f.prog=0}}
+  const mv=[];for(const f of S.fleets){if(!f.path.length)continue;
+    /* 航行途中海峽或運河被封鎖:改走別的航線,沒有就停在原地 */if(S.exp&&window.CAPT!=='oldcanal'&&f.path[0]!==f.z&&SEA(f.z).n.includes(f.path[0])&&!seaNb(f.z,f.tag).includes(f.path[0])){const to=f.path[f.path.length-1],why=straitTxt(f.tag,straitOn(f.tag,[f.z],[f.path[0]])),go=orderFleet(f,to);if(!go)f.path=[];if(f.tag===S.player)log(`${why}前往${SEA(to).name}的艦隊${go?`改走別的航線(${f.path.length} 片海域)`:`停在${SEA(f.z).name}`}。`,'warn');if(!go)continue}
+    f.prog+=1;if(f.prog>=(isSubFleet(f)?1.6:1.3)){mv.push([f,f.z]);f.z=f.path.shift();f.prog=0}}
   /* 交錯而過的敵對艦隊(同一天互換位置)視為相遇:後者退回原海域,雙方在同一海域交戰(所有國家相同;CAPT=oldcross 恢復) */
   if(S.exp&&window.CAPT!=='oldcross'&&mv.length>1)for(const[f,a]of mv)for(const[g,b]of mv){if(g===f||f.z!==b||g.z!==a||a===b||!atWar(f.tag,g.tag))continue;if(isSubFleet(f)&&isSubFleet(g))continue;g.path.unshift(g.z);g.z=b}
   const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
@@ -1314,7 +1325,7 @@ function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS)
 function fleetDanger(f,path){const own=surfStr(f);const out=[];for(const z of path){if(z<NL)continue;const c=seaControl(f.tag,z);if(c.en>0&&c.en>c.mine+own)out.push({z,r:c.en/Math.max(1,own)})}return out}
 // 避開危險海域的路線(找不到時回傳 null);目的地本身不避開
 function fleetSafePath(f,z){const bad=y=>y!==z&&fleetDanger(f,[y]).length>0;const prev=new Map([[f.z,-1]]);const q=[f.z];
-  for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of SEA(x).n)if(!prev.has(y)&&y>=NL&&!bad(y)){prev.set(y,x);q.push(y)}}
+  for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of seaNb(x,f.tag))if(!prev.has(y)&&y>=NL&&!bad(y)){prev.set(y,x);q.push(y)}}
   if(!prev.has(z))return null;const r=[];for(let x=z;x!==f.z;x=prev.get(x))r.push(x);return r.reverse()}
 function orderFleet(f,z){if(f.z===z){f.path=[];return true}const prev=new Map([[f.z,-1]]);const q=[f.z];
   for(let i=0;i<q.length;i++){const x=q[i];if(x===z)break;for(const y of seaNb(x,f.tag))if(!prev.has(y)){prev.set(y,x);q.push(y)}}

@@ -814,9 +814,9 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
         /* 潛艇破交避開敵方主力(所有國家相同):目標海域的敵方水面艦隊(相鄰海域算四成)比這支潛艇艦隊強時不去;已經在這種海域就換一個目標,沒有就回母港。史實的 U 艇去大西洋打商船,不闖進敵方艦隊的錨地 */
         const safe=z=>!navSafeOn()||seaControl(tag,z).en<=navStr(f);
         if(tz.has(f.z)&&safe(f.z))continue;const prev=new Map([[f.z,-1]]);const q=[f.z];let hit=-1;
-        for(let i=0;i<q.length&&hit<0;i++){for(const y of SEA(q[i]).n)if(!prev.has(y)){prev.set(y,q[i]);q.push(y);if(tz.has(y)&&safe(y)){hit=y;break}}}
+        for(let i=0;i<q.length&&hit<0;i++){for(const y of seaNb(q[i],tag))if(!prev.has(y)){prev.set(y,q[i]);q.push(y);if(tz.has(y)&&safe(y)){hit=y;break}}}
         if(hit>=0)orderFleet(f,hit);else if(navSafeOn()&&!safe(f.z)&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone);continue}
-      const my=navStr(f);let cand=[f.z,...SEA(f.z).n];
+      const my=navStr(f);let cand=[f.z,...seaNb(f.z,tag)];
       /* 活動範圍:離我國控制的港口(我國沿海省份旁的海域)3 個海域以內(盟國港口不算:法國投降後德國控制大西洋沿岸,義大利艦隊就能一路開到英國);範圍外的不追,已經在範圍外就回母港(史實義大利艦隊不出地中海) */
       if(S.exp){const dz=navRange(N);cand=cand.filter(z=>dz.has(z));if(!dz.has(f.z)&&N.homeZone!=null&&!(f._inv>S.day)){/* 為登陸去爭制海權的艦隊 90 天內不叫回(原本一出範圍就被叫回母港,來回空跑) */let en=0;for(const g of S.fleets)if(g.z===f.z&&atWar(tag,g.tag))en+=navStr(g);if(!en){orderFleet(f,N.homeZone);continue}}}
       /* 本土受威脅(敵軍在本土登陸、或敵方艦隊逼近本土海域):主力艦隊回防,去切斷登陸場的海上航線(所有國家相同;CAPT=oldhome 關閉) */
