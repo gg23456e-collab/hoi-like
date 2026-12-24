@@ -101,25 +101,22 @@ const SP_CD=90,SP_CD_KM=250;function spCool(N,e){const C=N._spCD;if(!C)return fa
 /* 主攻方向(所有電腦國家相同,只改兵力分配與進攻順序,不加戰力,出兵門檻不變;CAPT=oldmf 關閉):
    不必等停滯,交戰時就從離前線 MF_R 格內、勝利點 MF_PV 以上的敵方城市選一個,勝利點 ÷ 格數最高的優先。
    原本只有停滯 20 天才會集中兵力,而且挑最好打的;日本開戰第一年約一半的進攻打在長城外與西北,一直有進展就一直不算停滯 */
-const MF_PV=5,MF_R=3,MF_SW=1.3,MF_LOW=1,MF_SEA=4,MF_SEAT=10;/* 隔著海的地段:每 MF_SEAT 天最多 MF_SEA 個師走到港口,再照原本的海運規則運過去 */
+const MF_PV=5,MF_R=3,MF_SW=1.3,MF_LOW=1,MF_SEA=4,MF_SEAT=10,MF_GIVE=45,MF_CD=90;/* 隔著海的地段:每 MF_SEAT 天最多 MF_SEA 個師走到港口,再照原本的海運規則運過去 */
 function mfOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldmf')}
 /* 每個敵方省份離我方前線幾格(只經過敵方省份,前線旁邊是 1) */
 function mfHops(tag,fr){return bfsHops(tag,fr,y=>atWar(tag,S.prov[y].c))}
-function mainFocus(N,fr){if(!mfOn()||!fr.length){N._mf=null;return null}const tag=N.tag,d=mfHops(tag,fr);let b=-1,bv=0;
-  const v=i=>d[i]>0&&d[i]<=MF_R&&PV[i]>=MF_PV&&atWar(tag,S.prov[i].c)&&(provInterest(tag,i)||PV[i]>=10)?PV[i]/d[i]:0;
+/* 換方向(集中主攻第三步,所有電腦國家相同;CAPT=oldmf3 關閉):同一個主攻目標 MF_GIVE 天沒拿下,而且旁邊也沒有多打下新的省,就換目標,MF_CD 天內不再選它 */
+function mfGive(N){const m=N._mf,C=N._mfCD||(N._mfCD={});for(const k in C)if(S.day-C[k]>=MF_CD)delete C[k];if(typeof window!=='undefined'&&window.CAPT==='oldmf3')return{};if(!m)return C;
+  let n=0;for(const x of NB[m.e])if(x<NL&&friendly(N.tag,x))n++;if(m.nb==null)m.nb=n;else if(n>m.nb){m.nb=n;m.t=S.day}
+  if(S.day-(m.t??m.d)>=MF_GIVE&&atWar(N.tag,S.prov[m.e].c)){C[m.e]=S.day;N._mf=null}return C}
+function mainFocus(N,fr){if(!mfOn()||!fr.length){N._mf=null;return null}const tag=N.tag,d=mfHops(tag,fr);const cd=mfGive(N);let b=-1,bv=0;
+  const v=i=>cd[i]==null&&d[i]>0&&d[i]<=MF_R&&PV[i]>=MF_PV&&atWar(tag,S.prov[i].c)&&(provInterest(tag,i)||PV[i]>=10)?PV[i]/d[i]:0;
   for(let i=0;i<NL;i++){const x=v(i);if(x>bv){bv=x;b=i}}
   const o=N._mf,ov=o?v(o.e):0;if(b<0){N._mf=null;return null}
   /* 原本的目標還在範圍內就不換,除非有好很多(MF_SW 倍)的 */if(!(ov>0&&bv<ov*MF_SW))if(!o||o.e!==b)N._mf={e:b,d:S.day,c0:S.prov[b].c};
   /* 離目標幾格:只往目標的方向推進 */N._mfD=bfsHops(tag,[N._mf.e],y=>atWar(tag,S.prov[y].c)||friendly(tag,y));return N._mf}
-/* 包圍(集中主攻第二步;CAPT=oldmf2 關閉):已經打到目標旁邊、但戰力比還不夠時,先打目標旁邊的省,湊到 MF_DIR 個方向再打。
-   戰場寬度有限,同一個方向派再多師也擠不進去;方向越多寬度越大(例如南京:先打徐州、安慶) */
-const MF_DIR=3;function mfDirs(tag,e){let n=0;for(const x of NB[e])if(x<NL&&friendly(tag,x)&&canStrike(tag,x,e))n++;return n}
-function mfFlanks(N,fr){const m=N._mf,tag=N.tag;if(!m||typeof window!=='undefined'&&window.CAPT==='oldmf2')return[];const n=mfDirs(tag,m.e);if(!n||n>=MF_DIR||m.r>1)return[];const F=new Set(fr);
-  return NB[m.e].filter(x=>x<NL&&atWar(tag,S.prov[x].c)&&NB[x].some(q=>F.has(q)&&canStrike(tag,q,x)))}
-/* 先打守軍最弱的一省;打到一半不換,除非已經拿下 */
-function mfFlank(N,fr){const L=mfFlanks(N,fr),m=N._mf;if(m)m.fs=new Set(L);if(!L.length){if(m)m.fl=null;return null}if(m.fl!=null&&L.includes(m.fl)&&S.day-m.fd<30)return m.fl;let b=-1,bv=1e9;for(const x of L){const v=enemyFrontPow(N.tag,x)*(1+.35*(S.prov[x].fort||0));if(v<bv){bv=v;b=x}}m.fl=b;m.fd=S.day;return b}
 /* 主攻路上的省份:目標本身,或比現在的前線更靠近目標的下一格 */
-function mfAxis(N,e,fr){const D=N._mfD;if(!N._mf||!D||D[e]<0)return false;if(e===N._mf.e||N._mf.fs&&N._mf.fs.has(e))return true;let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m)m=D[p];return D[e]<m}
+function mfAxis(N,e,fr){const D=N._mfD;if(!N._mf||!D||D[e]<0)return false;if(e===N._mf.e)return true;let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m)m=D[p];return D[e]<m}
 /* 集中攻勢的玩家可見紀錄:目標是玩家或盟友控制的省份時,集結時發偵察報告,發動、解散、結果都寫進戰報(只是訊息,不影響電腦的決定) */
 function spSee(c){return!!S.player&&(c===S.player||allied(S.player,c))}
 function spTrack(N){const tag=N.tag;if(!N._spR||!N._spR.length)return;N._spR=N._spR.filter(R=>{if(friendly(tag,R.e)){if(spSee(R.c0))log(`${nm(tag)}的集中攻勢打下了${pname(R.e)}(發動後 ${S.day-R.d} 天,投入 ${R.n} 師)。`,'bad','mil');return false}
@@ -608,8 +605,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
        安全段:最近 30 天沒被進攻、現在也沒被進攻,而且相鄰敵軍的攻擊力不到我方守軍的 0.8 倍;每段最多抽一半;不抽瓶頸、口袋。CAPT=oldsp 關閉 */
     if(spOn())spTrack(N);
     const mf=mainFocus(N,fr);N._mfFrom=null;
-    if(mf){const D=N._mfD,fl=mfFlank(N,fr);let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m&&!neck.has(p)&&!pocket.has(p))m=D[p];
-      let stage=fr.filter(p=>D[p]===m&&!neck.has(p)&&!pocket.has(p));const stS=new Set(stage);/* 要包圍時,兵力改集中到旁邊那一省的出發地 */if(fl!=null){const f=fr.filter(p=>NB[fl].includes(p)&&canStrike(tag,p,fl)&&!neck.has(p)&&!pocket.has(p));if(f.length){stage=f;for(const p of f)stS.add(p)}}
+    if(mf){const D=N._mfD;let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m&&!neck.has(p)&&!pocket.has(p))m=D[p];
+      const stage=fr.filter(p=>D[p]===m&&!neck.has(p)&&!pocket.has(p)),stS=new Set(stage);
       const capF=p=>Math.max(1,Math.min(provCap(p)-(oth[p]||0),stkOn()&&!stkFree(N,p,pt)?stkMax(N,p):1e9));let room=0;for(const q of stage)room+=Math.max(0,capF(q)-desired[q]);
       if(room>=1){const hit=new Set();for(const b of S.btLog||[])if(S.day-b.d1<=30&&b.dt===tag)hit.add(b.E);for(const p of fr)for(const x of NB[p])if(x<NL)for(const d of S.at[x]||[])if(!d.sea&&d.att===p&&atWar(tag,d.tag))hit.add(p);
         const my=p=>{let v=0,n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag){v+=unitPow(u,p,false);n++}return[v,n]};const dS=bfsHops(tag,stage,y=>friendly(tag,y));
@@ -735,7 +732,6 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         u.path=[pl.e];mvNote(u,'at','空省份');used.add(u);if(DG)DG.emptyT++;continue}
       const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,dirs,pl.e))*13;const ex=pile&&onE[pl.e]||[];const spT=spOn()&&N._sp&&N._sp.e===pl.e&&window.CAPT!=='oldspd';const dK=spT?spDepth(us.concat(ex),capW,pl.e):depthEst(us.concat(ex),capW,pl.e);const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*dK;/* 縱深壓力:超出寬度的預備隊 */
       const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
-      if(mf&&mf.e===pl.e)mf.r=ap/Math.max(1,need);
       if(spT){const rr=ap/Math.max(1,need);if(!(N._sp.mx>=rr))N._sp.mx=rr}if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
       if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,need);if(rr>=SP_MIN&&(!spC||rr>spC.r)&&!spCool(N,pl.e)&&!(spCost()&&spLoss(rr)>SP_LOSS))spC={e:pl.e,r:rr}}
       if(ap>need){
