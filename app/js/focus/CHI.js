@@ -6,6 +6,8 @@ Object.assign(SPIRITS,{
   chi_unitedfront:{n:'國共合作',d:'國共兩黨暫時放下內戰,共同抗日。',m:{will:.1}},
   chi_survival:{n:'中華民族存亡之際',d:'全國上下決心抗戰到底。',m:{will:.3}},
   chi_chongqing:{n:'戰時首都重慶',d:'政府遷往四川,依託大後方長期抗戰。',m:{will:.1,stab:.05}},
+  chi_nanjing:{n:'首都還在',d:'政府沒有離開南京。',m:{will:.1,stab:.1},
+    end:N=>!chiHoldNJ(N),endTxt:'南京失守,穩定度另外 −10%',onEnd:N=>FX.stab(N,-.1)},
   chi_army_first:{n:'陸軍優先',d:'有限的資源集中在陸軍。',m:{res_inf:.1,trainSpd:.1}},
   chi_air_first:{n:'空軍優先',d:'以空軍彌補陸軍裝備的不足。',m:{res_air:.15,air:.05}},
   chi_fort_first:{n:'江防與要塞',d:'沿長江與海岸構築工事,以陣地消耗敵軍。',m:{cons:.1,fortDef:.1}},
@@ -34,6 +36,9 @@ const C_WAR_JAP=CND.atWarWith('JAP');
 const cWarDays=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 const cEnemyCtrl=(N,city)=>{const p=provByCity(city);return p>=0&&atWar(N.tag,S.prov[p].c)};
 const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天',v:N=>cWarDays(N.tag,'JAP')<0?'尚未與日本交戰':`與日本交戰 ${cWarDays(N.tag,'JAP')} 天`};
+const chiHoldNJ=N=>{const p=provByCity('南京');return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))};
+const C_NANJING={f:N=>{const p=provByCity('南京');return cWarDays(N.tag,'JAP')>=365&&p>=0&&S.prov[p].c===N.tag&&S.prov[p].capD==null},t:'與日本交戰滿 365 天,而且南京從來沒有失守',
+  v:N=>{const p=provByCity('南京'),d=cWarDays(N.tag,'JAP');return (p>=0&&S.prov[p].capD==null&&S.prov[p].c===N.tag?'南京還在我方手上':'南京曾經失守')+(d<0?',尚未與日本交戰':`,與日本交戰 ${d} 天`)}};
 const C_GER_OK={f:()=>alive('GER')&&!(N_('GER').focus&&N_('GER').focus.done.includes('ger_japan'))&&!S.fired.anticomOK,t:'德國存在,且沒有走「親日路線」'};
 const C_AID={f:N=>['chi_sov_aid','chi_us_aid','chi_lendlease'].some(id=>hasSpirit(N,id)),t:'有蘇聯或美國的援助'};
 // 抗日盟友:同陣營,或雙方都在和日本交戰(中國留在自己的陣營時,仍算並肩作戰)
@@ -148,9 +153,11 @@ FOCUS2.CHI=()=>[
   {id:'chi_survival',n:'抗戰建國綱領',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'臨時全國代表大會通過《抗戰建國綱領》:全國動員、充實兵員、發展戰時經濟(「抗戰到底」的意志由事件「廬山談話」給予)。',
     fx:[['ws',.15],['fn','人力 +2 個月的徵兵量',N=>{N.mp+=mpNow(N)*2}],['decision','chi_conscript','解鎖決議「徵召壯丁」'],['decision','chi_flood','解鎖決議「黃河決堤」(只能一次):鄭州附近敵軍組織度 −60%,當地 120 天移動緩慢;代價是穩定度 −10%、當地民用工廠被沖毀']]},
   {id:'chi_council',n:'國民參政會',branch:'pol',tier:'m',x:1.5,y:2,req:['chi_survival'],ai:21,d:'各黨派參與國政,凝聚共識。地方軍也比較願意相信中央。',fx:[['stab',.08],['fn','地方軍接受「邀請加入國民政府」的意願 +10%',()=>{}]]},
-  {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,ai:17,d:'政府遷往四川,長期抗戰。',
+  {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,excl:['chi_nanjing'],ai:17,d:'政府遷往四川,長期抗戰。',
     fx:[['fn','遷都重慶(重慶仍在我方控制時)',chiMoveCapital],['spirit','chi_chongqing']]},
-  {id:'chi_cairo',n:'開羅會議',branch:'pol',tier:'s',x:2,y:4,req:['chi_cq'],avail:{f:N=>chiPartner(N,'ENG')||chiPartner(N,'USA'),t:'與英國或美國同陣營,或一起對日作戰'},ai:29,d:'與盟國領袖共商戰後安排。',fx:[['ws',.1],['stab',.1],['pp',100]]},
+  {id:'chi_nanjing',n:'守住南京之後',branch:'pol',tier:'m',x:1,y:3,avail:C_NANJING,excl:['chi_cq'],hist:false,d:'一年過去了,城門上的旗沒有換過。政府決定不走。',
+    fx:[['ws',.1],['fn',EFX.spirit.t('chi_nanjing'),N=>{if(chiHoldNJ(N))addSpirit(N,'chi_nanjing');else if(N.tag===S.player)log('國策進行時南京失守了,沒有獲得精神「首都還在」。','warn')}]]},
+  {id:'chi_cairo',n:'開羅會議',branch:'pol',tier:'s',x:2,y:4,reqAny:['chi_cq','chi_nanjing'],avail:{f:N=>chiPartner(N,'ENG')||chiPartner(N,'USA'),t:'與英國或美國同陣營,或一起對日作戰'},ai:29,d:'與盟國領袖共商戰後安排。',fx:[['ws',.1],['stab',.1],['pp',100]]},
   // 工業
   {id:'chi_nrc',n:'資源委員會',branch:'ind',tier:'m',x:4,y:0,ai:3,d:'統籌重工業與礦產的開發。',fx:[['build','civ',2],LH('chi_heavy',-.25)]},
   {id:'chi_steel',n:'中央鋼鐵廠',branch:'ind',tier:'m',x:3,y:1,req:['chi_nrc'],ai:8,d:'建立自己的鋼鐵工業。',fx:[['tech','steel1'],LH('chi_heavy',-.25)]},

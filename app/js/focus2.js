@@ -54,14 +54,14 @@ function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCU
     const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null};
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
-    if(FOC_VS[f.id]&&!(f.excl||[]).length)o.vs=FOC_VS[f.id];
+    if(FOC_VS[f.id]&&(f.excl||[]).every(x=>FOC_VS[x])/* 互斥的另一項也針對同一個敵國時,一起收起 */)o.vs=FOC_VS[f.id];
     if(f.hist===false)o.alt=1;
     return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
   L.sig=sig;return FOCUS2C[tag]=L}
 function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])}
 /* 針對特定敵國的國策:這些國家都投降後自動收起(算完成、沒有效果,後面的國策不會卡住;進行中的讓它做完)。所有國家相同;有互斥的不收(收起會鎖掉另一條路)。CAPT=oldvs 關閉 */
 const FOC_VS={};for(const [t,ids] of [
-  [['JAP'],'chi_yangtze chi_survival chi_cq chi_guerrilla chi_league chi_sov chi_usaid chi_lend cl_guerrilla cl_burma cl_trucks cl_xy u_tigers'],
+  [['JAP'],'chi_yangtze chi_survival chi_cq chi_nanjing chi_guerrilla chi_league chi_sov chi_usaid chi_lend cl_guerrilla cl_burma cl_trucks cl_xy u_tigers'],
   [['GER'],'e_ansov el_hg el_coast el_area el_overlord el_bbc fra_saar fl_block fl_lowc fl_north is_bavaria sov_partisan sl_partisan ul_8af u_atl'],
   [['ITA'],'el_belly fl_med fra_medfleet'],[['GER','ITA'],'el_torch'],[['SOV'],'ger_blau gl_ostwall'],[['ENG'],'ger_sealion2 ger_afrika ger_wolf il_convoy il_medair il_suez il_nafort'],[['USA'],'jl_zengen']])for(const id of ids.split(' '))FOC_VS[id]=t;
 /* 已經投降、而且現在沒有和我國交戰 */
