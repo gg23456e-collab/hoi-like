@@ -102,7 +102,8 @@ function eqState(t){const N=N_(t),tot={},gap={};for(const u of S.units){if(u.tag
   const out=[],low=[];for(const k in tot){if(tot[k]<1)continue;const st=N.stock[k]||0;if(st<(gap[k]||0)||st<tot[k]*.02)out.push(k);else if(st<tot[k]*.1)low.push(k)}return{out,low}}
 function eqStateTxt(t){const s=eqState(t),L=a=>a.map(k=>EQ[k]?EQ[k].n:k).join('、');return '裝備:'+(s.out.length?`見底(${L(s.out)})`:'')+(s.out.length&&s.low.length?'、':'')+(s.low.length?`吃緊(${L(s.low)})`:'')+(s.out.length||s.low.length?'':'充足')}
 function intelOn(a,b){const N=N_(a);return !!(N&&N.intel&&N.intel[b]>S.day)}
-function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;for(const o of s.ops)o.d--;
+/* 電腦不偷盟友、宗主國和自己傀儡的科技;破壞、政變等敵對任務,對方變成盟友就取消(玩家也一樣)。CAPT=oldspy 恢復 */const spyPal=(a,b)=>allied(a,b)||(N_(a)||{}).over===b||(N_(b)||{}).over===a;
+function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;if(window.CAPT!=='oldspy')s.ops=s.ops.filter(o=>!(SPY_OPS[o.k]&&(SPY_OPS[o.k].hostile||N.ai&&o.k==='steal')&&spyPal(N.tag,o.t)));for(const o of s.ops)o.d--;
   const done=s.ops.filter(o=>o.d<=0);s.ops=s.ops.filter(o=>o.d>0);
   for(const o of done){const T=N_(o.t);if(!T||!T.alive)continue;const O=SPY_OPS[o.k];
     const ch=Math.max(.1,O.base-.12*((T.spy&&T.spy.ci)||0)+(o.k==='coup'?(.4-(T.stab||0)):0)+(o.k==='intel'&&N.ultra===o.t?.2:0));/* 超級機密:對德國的情報行動成功率 +20% */const me=N.tag===S.player,them=o.t===S.player;
@@ -124,7 +125,7 @@ function aiSpy(N){if(!N.major)return;const s=spyOf(N);const want=N.war.length?2:
   if(s.ag<want&&(N.pp||0)>SPY_COST+120)recruitSpy(N);if(s.ci<1&&N.war.length&&(N.pp||0)>CI_COST+150)upgradeCI(N);
   if(spyFree(N)<1)return;const ens=N.war.filter(alive).sort((a,b)=>N_(b).cMil-N_(a).cMil);
   if(ens.length){const t=ens[0];for(const k of['intel','steal','resist','sabot'])if(opAllowed(N,t,k)===true){startOp(N,t,k);return}}
-  else{const tg=Object.values(S.nations).filter(X=>X.alive&&X.major&&X.ideo!==N.ideo&&stealable(N,X).length).sort((a,b)=>b.cMil-a.cMil)[0];if(tg&&opAllowed(N,tg.tag,'steal')===true)startOp(N,tg.tag,'steal')}}
+  else{const tg=Object.values(S.nations).filter(X=>X.alive&&X.major&&X.ideo!==N.ideo&&(window.CAPT==='oldspy'||!spyPal(N.tag,X.tag))&&stealable(N,X).length).sort((a,b)=>b.cMil-a.cMil)[0];if(tg&&opAllowed(N,tg.tag,'steal')===true)startOp(N,tg.tag,'steal')}}
 // ---------- 戰爭統計 ----------
 const HIST_TAGS=['GER','ENG','FRA','SOV','USA','JAP','ITA','CHI'];
 function histTick(){S.hist=S.hist||[];const v={};for(const t of HIST_TAGS){const N=N_(t);if(!N||!N.alive){v[t]=null;continue}

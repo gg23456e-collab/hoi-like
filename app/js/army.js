@@ -60,6 +60,7 @@ function overseasFromFront(N,A,u){if(!A||!A.front||A.front.border||u.sea)return 
 function armyLands(N,A){const L=friendComp(N.tag),c={};for(const u of armyUnits(N,A))if(!u.sea&&L[u.p]>=0)c[L[u.p]]=(c[L[u.p]]||0)+1;const k=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];/* 只取大多數部隊所在的那一區 */return new Set(k==null?[]:[+k])}
 /* 和首都同一塊陸地上、盟友控制的省份(附庸國的不算) */function allyFrontProv(N,i,LD){const c=S.prov[i].c;return c!==N.tag&&OVERLORD[c]!==N.tag&&N.capital!=null&&LD[i]===LD[N.capital]}
 function ownFrontOnly(N,A){const f=A.front;return !!(N.tag===S.player&&f&&f.tgt&&!f.border&&!A.manFront&&A.obj==null&&!A._held&&(N.defPref||{})[f.tgt]!=='pri')}
+/* 前線還在、只是這個集團軍走不到(例如師都在非洲,前線在德國)時,寫出部隊在哪;前線真的沒了回傳 '' */function armyFar(N,A){const t=A.front&&A.front.tgt;let on=false;for(let i=0;i<NL&&!on;i++)if(friendly(N.tag,i)&&NB[i].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)&&(!t||S.prov[q].c===t)))on=true;if(!on)return '';const c={};for(const u of armyUnits(N,A))if(!u.sea)c[u.p]=(c[u.p]||0)+1;const L=Object.keys(c).sort((a,b)=>c[b]-c[a]);return L.length?L.slice(0,2).map(p=>pname(+p)).join('、')+(L.length>2?' 等地':''):''}
 function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   /* 只取集團軍走得到的陸地上的前線省份:本土的集團軍不會被分到北非、查德的邊境,殖民地的部隊也不會被算成本土前線的兵力 */
   const Ls=armyLands(N,A),L=friendComp(tag);
@@ -103,7 +104,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
       if(us.some(u=>u.att===e||u.path[0]===e))continue;const r=A._atk[k].r;delete A._atk[k];if(r==null)continue;/* 還沒開打就取消(例如目標換了):不算受挫 */
       A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);failed(e,r);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);
-  /* 前線消失(例如盟國投降、部隊被撤回本土):提醒玩家一次,不要讓集團軍無聲無息地停在原地 */if(!F.length){if(tag===S.player&&A._hadF&&A.front){A._hadF=false;log(`${A.n}的${A.front.tgt?'對'+nm(A.front.tgt):''}前線已經沒有能走到的地方(可能是盟國投降、部隊被撤回本土),${us.length} 個師在原地待命。請重新指派前線、設定登陸,或交給自動防禦。`,'warn')}return}A._hadF=true;
+  /* 前線消失(例如盟國投降、部隊被撤回本土):提醒玩家一次,不要讓集團軍無聲無息地停在原地 */if(!F.length){if(tag===S.player&&A._hadF&&A.front){A._hadF=false;const far=armyFar(N,A);log(`${A.n}${far?`在${far},走不到${A.front.tgt?'對'+nm(A.front.tgt)+'的':''}前線`:`的${A.front.tgt?'對'+nm(A.front.tgt):''}前線已經沒有能走到的地方(可能是盟國投降、部隊被撤回本土)`},${us.length} 個師在原地待命。請重新指派前線、設定登陸,或交給自動防禦。`,'warn')}return}A._hadF=true;
   const tgt=A.front&&A.front.tgt;const bd=A.front&&A.front.border;const isEn=c=>bd?c===tgt:atWar(tag,c)&&(!tgt||c===tgt);
   {const ref=A.obj!=null?A.obj:A._held?A._held.p:null;/* 剛攻下的目標:20 天內兵力照樣集中在那一段前線,不馬上攤回整條前線 */if(ref!=null){F.sort((a,b)=>km(a,ref)-km(b,ref));/* 有進攻目標:兵力集中在目標方向的一段前線(離目標比最近的前線省份多 300 公里以內,至少 3 省),其他段落交給其他集團軍;原本取最近的 1/4 師數個省份,整條長前線時會散到近千公里外 */const k0=km(F[0],ref)+(window.CAPT==='oldplan'?300:200);F=F.filter((p,i)=>i<3||km(p,ref)<=k0)}}
   const idle=u=>!u.path.length&&u.att==null;
