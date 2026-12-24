@@ -1858,7 +1858,7 @@ function movePicker(find){const fl=!find&&UI.fleet&&S.fleets.includes(UI.fleet)?
   const close=()=>{UI.evOpen=prev;bg.remove();removeEventListener('keydown',kd,true)};
   const go=()=>{const v0=inp().value.trim();const v=PALIAS[v0]||v0;if(!v){bg.querySelector('#mvmsg').textContent='請先輸入或選擇目的地。';return}
     let id=map.get(v);if(id==null){const ex=labs.filter(l=>l.split(/[ (]/)[0]===v);/* 名稱完全相同的優先(柏林不會撞到都柏林) */if(ex.length===1)id=map.get(ex[0])}if(id==null){const hit=labs.filter(l=>l.includes(v));if(hit.length===1)id=map.get(hit[0]);else{bg.querySelector('#mvmsg').textContent=hit.length?`有 ${hit.length} 個符合,請從清單選一個。`:find?'找不到這個地名。':'找不到這個地名。';return}}
-    if(!find&&!fl&&!canEnter(S.player,id)){bg.querySelector('#mvmsg').textContent=`${pname(id)}由${nm(S.prov[id].c)}控制,你和它沒有交戰,也不是同陣營,部隊不能進入。`;return}
+    if(!find&&!fl&&!canEnter(S.player,id)){bg.querySelector('#mvmsg').textContent=enterWhy(S.player,id)||`${pname(id)}由${nm(S.prov[id].c)}控制,你和它沒有交戰,也不是同陣營,部隊不能進入。`;return}
     close();if(find){UI.prov=id;centerOn(P[id].x,P[id].y,Math.max(UI.k,1.3));renderSel();renderPinfo();UI.dirty=true;return}if(fl){UI.units=[];UI.fleet=fl}else{UI.fleet=null;UI.units=us}orderRegion(id,false);renderSel();UI.dirty=true};
   const kd=e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}else if(e.key==='Enter'){e.preventDefault();e.stopPropagation();go()}else e.stopPropagation()};
   bg.onclick=e=>{const b=e.target.closest('[data-mv]');if(b){if(b.dataset.mv==='1')go();else close()}else if(e.target===bg)close()};

@@ -138,7 +138,7 @@ function paraCheck(u,dest){const N=N_(u.tag);
   if(u.sea||u.att!=null)return '部隊正在行動中。';
   if(dest>=NL)return '只能空降到陸地省份。';
   const rng=has(N_(u.tag),'para2')?1000:700;if(km(u.p,dest)>rng)return `距離超過 ${rng} 公里,運輸機航程不足。`;
-  if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
+  if(!canEnter(u.tag,dest))return enterWhy(u.tag,dest)||`需要先對${nm(S.prov[dest].c)}宣戰。`;
   const z=PAZ[dest];{const n=paraFree(N,z);if(n<PARA_TR)return paraShort(N,z,n)}
   if(supAt(u.tag,z)<.5)return `${AZ[z].name}的制空權不足 50%(目前 ${supPct(u.tag,z)}%)。`;
   if(u.org<.7)return '部隊組織度不足。';

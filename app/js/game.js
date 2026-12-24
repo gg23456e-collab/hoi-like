@@ -137,7 +137,11 @@ function friendly(tag,p){const c=S.prov[p].c;return c===tag||allied(tag,c)}
 // 新版:斷補給的部隊不能進入敵方控制的省份(不能推進、佔領或進攻);例外:目標省份緊鄰我方有補給的省份(往自己的防線突圍)。所有國家相同
 function noSupBlock(u,nx){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nosupadv'))return false;if(!atWar(u.tag,S.prov[nx].c)&&!hostileAt(u.tag,nx))return false;if(inSupply(u))return false;
   const s=S.sup&&S.sup[u.tag];if(!s)return false;for(const q of NB[nx])if(q<NL&&q!==u.p&&friendly(u.tag,q)&&s[q]>0)return false;return true}
-function canEnter(tag,p){const c=S.prov[p].c;return c===tag||allied(tag,c)||atWar(tag,c)}
+/* 交戰國的省份裡有它的盟友駐軍,而我國和這些盟友沒有交戰:駐軍合計 2 個師以上就擋住,要先對駐軍國宣戰才能進去(0.47,所有國家相同;CAPT=oldguest 恢復) */
+const GUEST_MIN=2;function guestBlock(tag,p){if(!S.exp||window.CAPT==='oldguest')return null;const l=S.at&&S.at[p];if(!l||l.length<GUEST_MIN)return null;const c=S.prov[p].c;let n=0;const by={};for(const u of l){const t=u.tag;if(u.dead||t===c||t===tag||atWar(tag,t)||allied(tag,t)||!allied(t,c))continue;n++;by[t]=(by[t]||0)+1}
+  return n>=GUEST_MIN?{n,ts:Object.keys(by).sort((a,b)=>by[b]-by[a])}:null}
+function canEnter(tag,p){const c=S.prov[p].c;return c===tag||allied(tag,c)||atWar(tag,c)&&!guestBlock(tag,p)}
+/* 不能進入的原因 */function enterWhy(tag,p){const c=S.prov[p].c,g=atWar(tag,c)&&guestBlock(tag,p);return g?`${pname(p)}有${nm(c)}的盟友${g.ts.map(nm).join('、')}駐軍(${g.n} 個師),我國和${g.ts.length>1?'它們':nm(g.ts[0])}沒有交戰,不能直接進去。要先對${g.ts.length>1?'它們':nm(g.ts[0])}宣戰,或等駐軍離開。`:''}
 function hostileAt(tag,p){const l=S.at[p];if(!l)return false;for(const u of l)if(atWar(tag,u.tag)&&!u.sea)return true;return false}
 function hostileUnits(tag,p){return (S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag))}
 function rebuildIndex(){S.at={};for(const u of S.units){if(u.sea)continue;(S.at[u.p]=S.at[u.p]||[]).push(u)}}
@@ -456,7 +460,7 @@ function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=nul
     if(path&&u.tag===S.player&&S.exp&&atWar(u.tag,S.prov[dest].c)){const why=atkBlock(u,path);if(why){fail=why;bad.push(u);continue}}
     if(path){if(warnThru&&!units._warned){units._warned=1;log(`前往${pname(dest)}沒有完全在我方控制區內的路線,部隊會穿過敵佔省份(途中會發生戰鬥)。`,'warn')}u.path=path;u.rd=null;u.att=null;u.prog=0;if(u.tag===S.player)mvNote(u,'pl');else mvNote(u,'ev');ok++;continue}
     /* 目的地在沒有交戰的國家手上:直接說原因(原本會改試海運,只回報「不在沿海省份」) */
-    if(u.tag===S.player&&!canEnter(u.tag,dest)){fail=`${pname(dest)}由${nm(S.prov[dest].c)}控制,你和它沒有交戰,也不是同陣營,部隊不能進入。要打的話先到外交頁宣戰。`;bad.push(u);continue}
+    if(u.tag===S.player&&!canEnter(u.tag,dest)){fail=enterWhy(u.tag,dest)||`${pname(dest)}由${nm(S.prov[dest].c)}控制,你和它沒有交戰,也不是同陣營,部隊不能進入。要打的話先到外交頁宣戰。`;bad.push(u);continue}
     /* 出發地在內陸:先走到最近的我方港口,到了自動上船。登陸敵方省份不自動安排(各師抵達港口的日子不同,會分批登陸),只告訴玩家先去哪個港口 */
     if(u.tag===S.player&&!P[u.p].s.length){const ck=u.p+'|'+u.type,K=units._epc=units._epc||{};if(!(ck in K))K[ck]=embarkPort(u,dest);const e=K[ck];
       if(!e){fail=`沒有陸路到${pname(dest)},附近也沒有走得到、又有海路過去的我方港口。`;bad.push(u);continue}
@@ -482,7 +486,7 @@ function mvAudit(){if(typeof window==='undefined'||!window.MVCHECK)return;const 
 function orderSea(u,dest,src,why){
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
-  if(!canEnter(u.tag,dest))return `需要先對${nm(S.prov[dest].c)}宣戰。`;
+  if(!canEnter(u.tag,dest))return enterWhy(u.tag,dest)||`需要先對${nm(S.prov[dest].c)}宣戰。`;
   const route=seaRoute(u.p,dest,u.tag);if(!route)return '找不到可行的海路。'+straitTxt(u.tag,straitOn(u.tag,P[u.p].s,P[dest].s));
   /* 電腦不主動超過遠洋運力(玩家可以超過,代價是恢復變慢) */if(ocOn()&&N_(u.tag).ai&&oversea(u.tag,dest)&&!oversea(u.tag,u.p)&&ocRoom(u.tag)<=0)return '遠洋運力不足。';
   const inv=atWar(u.tag,S.prov[dest].c);
@@ -871,7 +875,7 @@ function moveUnits(){
       const nE=(O?O.nD:(S.at[nx]||[]).filter(d=>!d.sea&&atWar(u.tag,d.tag)).length)+(O&&O.nNear||0);say(dtl(`${An}的調動在${pname(nx)}被擋住,部隊停下了:${!O&&grp.length?'那裡不能從這一省進攻':(grp.length?'':`敵軍 ${nE} 師,`)+whyWeak(grp,nx,nE)}。調動途中沒把握不會自己開打。`+(A&&A.obj!=null?`往進攻目標「${pname(A.obj)}」的進攻照常進行。`:`要打請設定進攻目標或手動下令。`),O?`沒有安全的繞路。敵軍 ${O.nD} 師${O.nNear?`,旁邊還有 ${O.nNear} 師可能增援`:''};勝算 ${r.toFixed(2)},要 1.2 以上才會順路打。敵軍減少後,集團軍下次調動時會重新估計。`:'沒有安全的繞路。'),'');continue}
     if(noSupBlock(u,nx)){u.path=[];u.rd=null;if(u.tag===S.player){S._nsL=S._nsL||{};if(!(S._nsL[u.id]>S.day)){S._nsL[u.id]=S.day+10;log(`${pname(u.p)}的部隊斷了補給,不能推進到敵方控制的${pname(nx)}(沒有彈藥、糧食與油料無法進攻)。只能往我方控制的地區移動;目標省份緊鄰我方有補給的省份時可以往那裡突圍。`,'warn','mil')}}continue}
     if(hostileAt(u.tag,nx)){if(!canStrike(u.tag,u.p,nx)){u.path=[];if(u.tag===S.player)log(`${pname(u.p)}屬於沒有參戰的${nm(S.prov[u.p].c)},不能從這裡發動進攻,移動已取消。`,'warn');continue}u.att=nx;u.prog=0;continue}
-    if(!canEnter(u.tag,nx)){u.path=[];if(u.tag===S.player)log('部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
+    if(!canEnter(u.tag,nx)){const ew=enterWhy(u.tag,nx);u.path=[];if(u.tag===S.player)log(ew?ew+'移動已取消。':'部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
     u.prog+=marchRate(u,nx);u.entr=0;
     const tm=marchTm(u,nx);
     if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.entr=fortEntr(u.tag,nx);u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
@@ -1131,6 +1135,7 @@ function breakout(d,by){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:�
   const r=best[1];const rf0=d.p;S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);d.p=r;(S.at[r]=S.at[r]||[]).push(d);d.path=[];d.att=null;d.entr=fortEntr(d.tag,r);d.org=0;d.str=Math.max(.05,d.str*.5);p2Retreated(d,rf0,'突圍');
   (N_(d.tag).stat.brk=(N_(d.tag).stat.brk||0)+1);if(d.tag===S.player||by===S.player){/* 戰報:同一天、同一條路線合併成一則,寫出中間省份有多少部隊攔截 */const X=S.brkQ=S.brkQ||{},k=[rf0,best[0],r,d.tag].join(':');const g=(S.at[best[0]]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).length;const q=X[k]=X[k]||{f:rf0,m:best[0],r,t:d.tag,n:0,g};q.n++}return true}
 function advanceInto(E,us){let cap=false;
+  if(us.some(u=>u.tag===S.player&&!u.dead)&&atWar(S.player,S.prov[E].c)){const ew=enterWhy(S.player,E);if(ew)log(`${ew}我軍打贏了,但停在城外。`,'warn')}
   for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */
     S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=fortEntr(u.tag,E);u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
     const c0=S.prov[E].c;capture(E,u.tag);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E)}}
@@ -1190,7 +1195,7 @@ function seaMoves(){embarkTick();const arr=[];const once=new Set();const lg=(k,t
       const zs=new Set(P[dst].s);let alt=-1,bd=1e9;for(let q=0;q<NL;q++){if(q===dst||!ok(q)||!P[q].s.some(z=>zs.has(z)))continue;const d=Math.hypot(P[q].x-P[dst].x,P[q].y-P[dst].y);if(d<bd){bd=d;alt=q}}
       if(alt<0&&from0!=null&&ok(from0))alt=from0;const en=hostileUnits(tag,dst).length;
       if(alt>=0){for(const u of us)u.p=alt;if(tag===S.player){const m=`${us.length} 個師前往${pname(dst)}的海運抵達時,目的地已${en?`有敵軍 ${en} 師`:'被敵方佔領'}。一般海運不會自動登陸作戰,改在${alt===from0?'出發港':''}${pname(alt)}上岸。要搶回${pname(dst)}請另外下令登陸或進攻。`;log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('ord',m,false,alt)}continue}}
-    if(!canEnter(tag,dst)){invHome(us,dst);continue}
+    if(!canEnter(tag,dst)){const ew=enterWhy(tag,dst),h=invHome(us,dst);if(ew&&tag===S.player)log(`${ew}登陸部隊已撤回。${h||''}`,'warn');continue}
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
