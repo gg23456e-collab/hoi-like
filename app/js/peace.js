@@ -74,7 +74,7 @@ function pnWeekly(){if(!pnOn())return;pnTick();if(S.conf)return;const C={};
       for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK||hum&&pnWait(x,y,pnCost(y,x,bl,k)))continue;if(!best||sy>best.sy)best={k,sy}}
       if(!best)continue;if(!hum){pnDo(x,y,best.k,null,bl);continue}
       pnRefuse(x,y,pnCost(y,x,bl,best.k))/* 回答之前不重複提 */;pnOffer(x,y,best.k)}}}
-const PN_NAME={restore:'恢復原狀:雙方互相歸還佔領的地',keep:'維持現狀:雙方各自留下佔到的地',pick:'逐塊決定'};
+const PN_NAME={restore:'恢復原狀:雙方互相歸還佔領的土地',keep:'維持現狀:雙方各自留下佔領的土地',pick:'逐塊決定'};
 function pnAfter(me,t){const r=[],left=pnLeft(me,t);if(pnLeaves(me,t))r.push(`・我國單獨談和,會退出${S.fac[N_(me).fac].n}`);
   if(left.length)r.push(`・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}`);return r}
 // 停戰後的得失(以 me 的角度):省份、工廠、資源,以及要撤回的師

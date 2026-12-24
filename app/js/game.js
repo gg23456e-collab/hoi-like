@@ -1420,7 +1420,8 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
   if(jn.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`我國向${nm(b)}宣戰後,${jn.join('、')}依承諾向我國宣戰。這是自動發生的。`,true);
   // 攻方盟友是否加入
-  if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[];if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
+  if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[],pa=new Set();if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(a===S.player)pa.add(t);if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
+    if(pa.size&&typeof window!=='undefined'&&window.autoPauseHit){const L=[...pa].sort((x,y)=>N_(y).cMil-N_(x).cMil);window.autoPauseHit('war',`${L.length} 個盟友跟著我國參戰:${L.slice(0,6).map(nm).join('、')}${L.length>6?' 等':''}。`,true)}
     if(pe.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`${pe.join('、')}和${nm(a)}同陣營,跟著對我國開戰。這是自動發生的。`,true);
     if(pj.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`同陣營的${nm(a)}宣戰,我國依陣營規則自動與${pj.join('、')}進入戰爭。這不是可以選擇的事件;只有和對方有互不侵犯條約,或對方是不與我國接壤的小國時,才不會被拉進去。`,true)}
   syncSubjects();
@@ -1456,6 +1457,7 @@ function makePeace(a,b,neg,stay){if(neg&&typeof confNegStart==='function'&&confN
   /* 只取消停戰雙方走不通的移動命令,其他部隊照走(原本任何兩國停戰,全世界部隊的移動命令都會被清空)。CAPT=oldpath 恢復 */const oldP=typeof window!=='undefined'&&window.CAPT==='oldpath';
   for(const u of S.units){const mine=u.tag===a||u.tag===b;if(mine&&!stay&&!friendly(u.tag,u.p)){const p=deployProv(N_(u.tag));if(p>=0)u.p=p;u.path=[]}if(u.att!=null&&!atWar(u.tag,S.prov[u.att].c)){u.att=null;u.path=[]}if(oldP||mine&&u.path.some(q=>!canEnter(u.tag,q)))u.path=[]}
   S.peaceT[[a,b].sort().join('-')]=S.day;
+  /* 停戰後,自動防禦不再優先守那個方向 */for(const[x,y]of[[A,b],[B,a]])if(x.tag===S.player&&x.defPref&&x.defPref[y]==='pri'){delete x.defPref[y];log(`已和${nm(y)}停戰,自動防禦取消對${nm(y)}方向的「優先」。`,'','mil')}
   // 宗主國停戰,附庸國跟著停戰
   for(const X of Object.values(S.nations))if(X.alive&&(X.over===a&&atWar(X.tag,b)||X.over===b&&atWar(X.tag,a)))makePeace(X.tag,X.over===a?b:a,false,stay);
   refreshAll();log(`${nm(a)}與${nm(b)}簽訂和約。`,(a===S.player||b===S.player)?'big':'');if(a===S.player||b===S.player)mobPeaceNote(N_(S.player))}
@@ -1502,13 +1504,17 @@ function leaveFaction(t,keep,noMsg/* 投降時另有通知,不重複 */,noEv/* �
   /* 宗主國退出陣營,傀儡國一起退出(之後宗主國加入哪個陣營,傀儡國也跟著) */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac===fk0)leaveFaction(X.tag,true);
   const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep&&!noEv)evictStranded();if(allyMsg)apAlly(allyMsg)}
 // 停戰後停在中立國領土上的部隊,移到最近、還有補給空位的本國或盟國省份(所有國家相同;原本一律送回首都,例如義大利的美軍瞬間回到華盛頓)
-function nearSweep(){const by={};const cnt={};for(const u of S.units)if(!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;for(const u of S.units){if(u.sea||!N_(u.tag)||canEnter(u.tag,u.p))continue;(by[u.tag+'|'+u.p]=by[u.tag+'|'+u.p]||[]).push(u)}
+function nearSweep(){const by={};for(const u of S.units){if(u.sea||!N_(u.tag)||canEnter(u.tag,u.p))continue;(by[u.tag+'|'+u.p]=by[u.tag+'|'+u.p]||[]).push(u)}
+  sweepTo(by,(k,L)=>`停戰後,${k} 個師離開對方領土,撤到最近的我方或盟國省份:${L}。`)}
+function sweepTo(by,txt){const cnt={};for(const u of S.units)if(!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;
   const n={};for(const k in by){const us=by[k],tag=us[0].tag,p0=us[0].p;const L=[];for(let i=0;i<NL;i++)if(friendly(tag,i)&&!hostileUnits(tag,i).length)L.push([i,km(p0,i)]);L.sort((x,y)=>x[1]-y[1]);let j=0;
     for(const u of us){while(j<L.length&&(cnt[L[j][0]]||0)>=provCap(L[j][0]))j++;const p=j<L.length?L[j][0]:L.length?L[0][0]:deployProv(N_(tag));if(p<0)continue;cnt[p]=(cnt[p]||0)+1;u.p=p;u.path=[];u.att=null;u.prog=0;if(tag===S.player)n[p]=(n[p]||0)+1}}
-  const ks=Object.keys(n).sort((a,b)=>n[b]-n[a]);if(ks.length)log(`停戰後,${ks.reduce((s,k)=>s+n[k],0)} 個師離開對方領土,撤到最近的我方或盟國省份:${ks.slice(0,4).map(k=>`${pname(+k)} ${n[k]} 師`).join('、')}${ks.length>4?' 等':''}。`,'warn','mil');rebuildIndex()}
+  const ks=Object.keys(n).sort((a,b)=>n[b]-n[a]);if(ks.length)log(txt(ks.reduce((s,k)=>s+n[k],0),ks.slice(0,4).map(k=>`${pname(+k)} ${n[k]} 師`).join('、')+(ks.length>4?' 等':'')),'warn','mil');rebuildIndex()}
 // 陣營改變後,停在「已經不是盟友、也沒有交戰」的領土上的部隊撤回本國(和約後的處理相同),所有國家一樣
-function evictStranded(){const n={};for(const u of S.units){if(u.sea||!N_(u.tag))continue;const c=S.prov[u.p].c;if(c===u.tag||allied(u.tag,c)||atWar(u.tag,c))continue;
+function evictStranded(){const n={},by={};for(const u of S.units){if(u.sea||!N_(u.tag))continue;const c=S.prov[u.p].c;if(c===u.tag||allied(u.tag,c)||atWar(u.tag,c))continue;
+    if(S.exp&&window.CAPT!=='oldevict'){(by[u.tag+'|'+u.p]=by[u.tag+'|'+u.p]||[]).push(u);continue}
     const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
+  if(Object.keys(by).length){sweepTo(by,(k,L)=>`陣營或戰爭狀態改變,${k} 個師不能再留在當地,撤到最近的我方或盟國省份:${L}。`);return}
   if(Object.keys(n).length){rebuildIndex();if(n[S.player])log(`陣營改變:${n[S.player]} 個師團停在已不是盟友的領土上,已撤回${pname(deployProv(N_(S.player)))}。`,'warn')}}
 // 加入意願(0.45,所有國家相同):和平中的國家不會只因為意識形態相同就加入陣營,要真的感到威脅。滿 INV_NEED 分才答應
 const INV_NEED=65,INV_W={wt:.5,ideo:20,nb:15,ate:10,dem:30,guar:10,neu:-40,ret:10};
@@ -1641,7 +1647,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
-  log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&S.day-c.d<365)){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
+  {const oc=[...new Set([N.capital!=null&&S.prov[N.capital]?S.prov[N.capital].c:null,main,...Object.keys(tally).sort((a,b)=>tally[b]-tally[a])])].filter(x=>x&&x!==t&&alive(x));log(`${nm(t)}投降了!領土由${oc.slice(0,3).map(nm).join('、')}${oc.length>3?'等佔領國':''}接管。`,'big')}/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&S.day-c.d<365)){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
   (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);
   // 宗主國投降:附庸國跟著停戰,恢復獨立
   for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}

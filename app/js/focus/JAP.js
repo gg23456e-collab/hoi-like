@@ -119,7 +119,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_south',n:'南進',branch:'dip',tier:'l',x:12,y:1,req:['jap_huabei'],excl:['jap_north'],ai:9.5,d:'向東南亞擴張,奪取石油與橡膠。',
     fx:[['spirit','jap_south'],['fn','解鎖決議「進駐北部印度支那」與「進駐南部印度支那」',N=>{for(const id of['jap_indo_n','jap_indo_s'])EFX.decision.run(N,id)}]]},
   {id:'jap_nap',n:'日蘇中立條約',branch:'dip',tier:'s',x:11.5,y:2,req:['jap_south'],avail:{f:N=>alive('SOV')&&!atWar(N.tag,'SOV')&&(!N.ai||S.day>=dayOf(1941,1,1)),t:'蘇聯存在,且沒有與日本交戰'},bypass:{f:()=>hasNap('JAP','SOV'),t:'已經和蘇聯有互不侵犯條約'},ai:11.5,/* 電腦照史實 1941 年以後才簽 */d:'穩住北方,專心南進。',
-    fx:[['fn','與蘇聯簽訂互不侵犯條約(5 年;電腦不會主動破壞,滿洲的駐軍可以抽調)',N=>{addNap(N.tag,'SOV',1825);log('日本與蘇聯簽訂中立條約。','big')}]]},
+    fx:[['fn','與蘇聯簽訂互不侵犯條約(5 年;電腦不會主動破壞,滿洲的駐軍可以抽調)',N=>{addNap(N.tag,'SOV',1825);if(S.player==='SOV')notify('日蘇中立條約','日本與我國簽訂中立條約,為期 5 年。\n・期間日本的電腦不會主動攻擊我國\n・我國對日本宣戰會撕毀條約\n・盟友和日本開戰時,我國不會自動參戰');else log('日本與蘇聯簽訂中立條約。','big')}]]},
   {id:'jap_usawar',n:'對美開戰準備',branch:'dip',bypass:{f:()=>atWar('JAP','USA'),t:'已經和美國交戰'},tier:'l',x:12.5,y:2,req:['jap_south'],avail:J_WARPREP,ai:19.5,d:'石油耗盡之前,奪取南方的資源。',
     fx:[['event','pearl','觸發「偷襲珍珠港」事件(完成「機動部隊」才能重創美國艦隊)']]},
 ];
