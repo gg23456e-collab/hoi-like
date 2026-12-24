@@ -1,0 +1,8 @@
+// 診斷:日本為什麼不進攻(每半月一行:前線師數、組織度、可選目標、估計勝算不夠的目標、南京守軍)。用法:H=tests/sim/h.js APP=app node jwhy.js <種子>
+const {open}=require(process.env.H);const seed=+process.argv[2];(async()=>{const {b,p}=await open(seed);
+await p.evaluate(()=>{newGame('SWE',{exp:true});for(const N of Object.values(S.nations))N.ai=true;UI.started=true;rebuildIndex();refreshAll();computeSupply();computeAir();window.showEvent=(t,ti,tx,o)=>{if(o&&o[0]&&o[0][1])o[0][1]()};window.DIAG=1;window._n={}});
+let last='';for(;;){const r=await p.evaluate(()=>{for(let i=0;i<5;i++){step()}const d=dateOf(S.day),k=d.y+'/'+d.m+(d.d>15?'下':'上');if(S.day>dayOf(1938,7,1))return{end:1};if(!atWar('JAP','CHI')){S.dg=null;return{}}
+ const g=S.dg;S.dg=null;const us=S.units.filter(u=>u.tag==='JAP'&&!u.sea&&NB[u.p].some(x=>x<NL&&atWar('JAP',S.prov[x].c)));const avg=f=>us.length?(us.reduce((a,u)=>a+f(u),0)/us.length).toFixed(2):'';const lowO=us.filter(u=>u.org<=.55).length,lowS=us.filter(u=>u.str<=.45).length,att=us.filter(u=>u.att!=null).length;
+ const nj=provByCity('南京');const ad=NB[nj].filter(x=>x<NL&&friendly('JAP',x));const o=ad.map(q=>`${pname(q)}日${(S.at[q]||[]).filter(u=>!u.sea&&!atWar('JAP',u.tag)).length}`).join(',');const rj={};if(g)for(const[e,x]of g.rej){rj[e]=Math.max(rj[e]||0,x)}
+ return{k,t:`前線${us.length} 進攻中${att} 組織≤.55:${lowO} 兵力≤.45:${lowS} 平均組織${avg(u=>u.org)} 兵力${avg(u=>u.str)} | ${g?`目標${(g.tg/g.n).toFixed(1)} 有兵可派${(g.pl/g.n).toFixed(1)} 下令${g.sent} 空省${g.emptyT}`:''} | 不打:${Object.entries(rj).sort((a,b)=>b[1]-a[1]).slice(0,7).map(([e,x])=>pname(+e)+x).join(' ')} | 南京守${(S.at[nj]||[]).filter(u=>!u.sea).length} 旁邊${o||'沒有日軍'}`}});
+if(r.end)break;if(r.k&&r.k!==last){last=r.k;console.log(r.k,r.t)}}await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,500))});
