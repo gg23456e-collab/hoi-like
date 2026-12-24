@@ -15,6 +15,10 @@ console.log(await p.evaluate(async()=>{const out=[],ok=(c,t)=>out.push((c?'過 '
  ng('JAP');const F=FOCUS2.JAP().find(f=>f.id==='jap_tri');declareWar('GER','ENG');ok(F.avail.f(N_('JAP')),'平常可以選');declareWar('JAP','GER',{force:true});ok(atWar('JAP','GER')&&!F.avail.f(N_('JAP')),F.avail.t);
  // 條約
  ng('JAP');addNap('JAP','SOV',31);S.log=[];napDay();const a0=S.log.length;S.day++;napDay();const a1=S.log.map(l=>l.msg).join();S.day+=30;S.log=[];napDay();ok(!a0&&/30 天到期/.test(a1)&&/今天到期/.test(S.log.map(l=>l.msg).join()),a1);
+ // 德國局:傀儡波蘭、日本盟友、美國援助德國的傀儡英國
+ ng('GER');const GF=FOCUS2.GER(),dz=GF.find(f=>f.id==='ger_danzig'),cn=GF.find(f=>f.id==='ger_china'),G=N_('GER');ok(!dz.bypass.f(G)&&cn.avail.f(G),'開局:兩項都照常');N_('POL').over='GER';ok(dz.bypass.f(G),'波蘭是自己的傀儡:略過');joinFaction('GER','AX');joinFaction('JAP','AX');ok(allied('GER','JAP')&&!cn.avail.f(G),'日本是盟友:不能選親華');
+ ng('USA');const U=N_('USA'),E2=N_('ENG');U.spirits=(U.spirits||[]).filter(s=>s.id!=='usa_neutral');const l0=E2.lend,dd=()=>S.fleets.filter(f=>f.tag==='USA').reduce((s,f)=>s+f.ships.dd,0),d0=dd();FX.lend(U,'ENG',1,'測試');ok(E2.lend===l0+1,'平常:照送');E2.over='GER';FX.lend(U,'ENG',4,'測試');FX.giveShips(U,'ENG',{dd:4});ok(E2.lend===l0+1&&dd()===d0,'德國的傀儡英國:不送,軍艦也不送');
+ const k=N_('CAN').lend;FX.lend(E2,'CAN',1);N_('ENG').over=null;FX.lend(U,'CAN',1);ok(N_('CAN').lend>=k+1,'自治領不受影響(宗主國不是敵人時另看)');
  // 和會
  ng('JAP');S.log=[];const X=N_('CHI');S.conf={t:'POL',d:S.day,parts:['JAP','GER'],pts:{JAP:50,GER:0},pts0:{JAP:50,GER:0},lots:[{id:0,kind:'eq',n:'裝備一批',amt:{},ga:{},hold:{},bids:{},win:null,price:0,base:5,raw:1}],decl:{JAP:{0:1},GER:{}},keep:{},round:2,stage:'bid',hist:[],offers:[]};
  const btn=document.createElement('button');btn.dataset.cf='skip';UI.confOn=true;const el=document.getElementById('conf');UI.cf={decl:{},bids:{},cash:{},gov:false,m:{}};const go=()=>{el.append(btn);btn.click()};const dlg=()=>[...document.querySelectorAll('[role=dialog]')].find(x=>/表態想要的/.test(x.textContent));

@@ -1,6 +1,8 @@
 // 國策樹、西班牙內戰與志願軍、和平會議
 'use strict';
 // ---------- 國策效果小工具 ----------
+/* 受援國成了別人的附屬國,而宗主國既不是援助方的盟友、也沒有共同的敵人:國策和事件的援助不送(所有國家相同) */
+function lendFoe(a,t){const o=N_(t)&&N_(t).over;return !!(o&&o!==a&&alive(o)&&!allied(a,o)&&!allied(a,t)&&!N_(t).war.some(e=>atWar(a,e)))}
 const FX={
   build(N,k,n){const own=[];S.prov.forEach((q,i)=>{if(q.c===N.tag&&q.o===N.tag&&!hostileAdj(N.tag,i))own.push(i)});own.sort((a,b)=>PV[b]-PV[a]);
     let left=n;for(let r=0;r<4&&left>0;r++)for(const i of own){if(left<=0)break;const q=S.prov[i];if(k==='dock'&&!P[i].s.length)continue;if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++;left--}refreshAll()},
@@ -19,7 +21,7 @@ const FX={
     let LZ={};if(z==null){LZ=launchZone(N);z=LZ.z!=null?LZ.z:N.homeZone}if(z==null)return;addFleet(N.tag,z,{dd:o.dd||0,cl:o.cl||0,bb:o.bb||0,cv:o.cv||0,ss:o.ss||0},'patrol');
     if(N.tag===S.player&&LZ.moved!=null)log(`國策獲得的艦艇:${SEA(LZ.moved).name}有較強的敵方艦隊,改在${SEA(z).name}下水。`,'warn');else if(N.tag===S.player&&LZ.danger)log(`國策獲得的艦艇在${SEA(z).name}下水,但附近沒有安全的本國海域,請盡快調離。`,'warn')},
   // 把本國艦艇交給別國:從艦艇最多的艦隊扣起,交出的數量以實際擁有的為準,在對方的下水海域成軍
-  giveShips(N,t,o){if(!alive(t))return;const got={};for(const[k,v]of Object.entries(o)){let need=v;const fs=S.fleets.filter(f=>f.tag===N.tag&&(f.ships[k]||0)>0).sort((a,b)=>b.ships[k]-a.ships[k]);
+  giveShips(N,t,o){if(!alive(t)||lendFoe(N.tag,t))return;const got={};for(const[k,v]of Object.entries(o)){let need=v;const fs=S.fleets.filter(f=>f.tag===N.tag&&(f.ships[k]||0)>0).sort((a,b)=>b.ships[k]-a.ships[k]);
       for(const f of fs){if(need<=0)break;const x=Math.min(need,f.ships[k]);f.ships[k]-=x;if(f.dmg&&!f.ships[k])f.dmg[k]=0;need-=x;got[k]=(got[k]||0)+x}}
     S.fleets=S.fleets.filter(f=>Object.values(f.ships).some(v=>v>0));const n=Object.values(got).reduce((a,b)=>a+b,0);
     if(n)FX.ships(N_(t),got);if(N.tag===S.player||t===S.player)log(n?`${nm(N.tag)}交給${nm(t)} ${Object.entries(got).map(([k,v])=>SHIPS[k].n+' '+v+' 艘').join('、')}。`:`${nm(N.tag)}沒有可以交出的艦艇。`,n?'good':'warn')},
@@ -27,7 +29,7 @@ const FX={
   fort(N,nb,lv){const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&!colonial(N.tag,i)&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))ps.push(i)});focusQueueForts(N,ps,lv,'邊境要塞')},/* 排工程,不直接變出要塞;只算本土 */
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
   guar(N,t){if(alive(t)&&!N.guar.includes(t))N.guar.push(t);if(N.guarB)delete N.guarB[t];/* 國策給的保證不扣點 */},
-  lend(N,t,v,lab){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}N_(t).lend+=v;
+  lend(N,t,v,lab){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}if(N&&lendFoe(N.tag,t)){if(N.tag===S.player)log(`${nm(t)}現在是${nm(N_(t).over)}的附屬國,取消這項援助。`,'warn');return}N_(t).lend+=v;
     /* 援助方用自己的軍工廠生產援助物資(所有國家同一規則,扣援助量的一半、最少 1 座):記在 lendOut,受援國投降後自動停止扣除 */
     const cost=aidCost(v);if(N&&N.tag!==t){N.lendOut=N.lendOut||{};N.lendOut[t]=(N.lendOut[t]||0)+cost}
     if(S.player&&(N&&N.tag===S.player||t===S.player||allied(S.player,t)))log(`${lab?lab+':':''}${nm(t)}獲得${N?nm(N.tag)+' ':''}${v} 座軍工廠的援助${N&&N.tag===S.player?`(我國軍工廠 −${cost})`:''}。`,'good')},
