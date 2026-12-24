@@ -178,13 +178,15 @@ function genXP(groups){const seen=new Set();for(const u of groups){const A=armyO
     if(g.sk<5&&g.xp>=140*g.sk){g.xp=0;g.sk++;if(g.tag===S.player)log(`${g.n}累積了實戰經驗,能力提升到 ${g.sk} 級。`,'good')}}}
 // ---------- 集團軍 ----------
 function newArmy(N,units,name){N.armies=N.armies||[];S.aid=(S.aid||0)+1;N.aid=(N.aid||0)+1;const A={id:S.aid,n:name||`第${N.aid}集團軍`,gen:null,mar:null,mode:'auto',front:null,obj:null};N.armies.push(A);for(const u of units)u.army=A.id;return A}
+/* 進攻時每省留守幾個師:玩家沒有設定過的預設 1(原本是 0,一進攻後面就空了);電腦照舊不留。A.stay = 玩家手動編成的集團軍,沒有師也保留(舊存檔記成 keep:true) */
+const KEEP_DEF=1;function armyKeep(N,A){return typeof A.keep==='number'?A.keep:N.ai?0:KEEP_DEF}
 function armyUnits(N,A){return S.units.filter(u=>u.tag===N.tag&&u.army===A.id)}
 function freeGens(N,mar){const used=new Set();for(const A of N.armies||[]){if(A.gen)used.add(A.gen);if(A.mar)used.add(A.mar)}return gensOf(N.tag).filter(g=>!used.has(g.id)&&(!S.exp||p2GenUsable(g))&&(mar===undefined||g.mar===mar))}
 // 整編:把沒有編制的師團編入附近的集團軍,為沒有將領的集團軍指派將領
 /* 不把陸路走不到的師編進同一個集團軍(例如馬賽和阿爾及爾不到 1500 公里,但中間隔著海) */
 function sameReach(tag,a,b){if(a.sea||b.sea||typeof friendComp!=='function')return true;const C=friendComp(tag);return C[a.p]<0||C[b.p]<0||C[a.p]===C[b.p]}
 function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===N.tag);
-  for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.keep||A.gpool/* 守備池的師都派出去時,番號與將領仍保留 */);
+  for(const u of mine)if(u.gar)u.army=null;const live=new Set(mine.map(u=>u.army));N.armies=N.armies.filter(A=>live.has(A.id)||A.stay||A.keep||A.gpool/* 守備池的師都派出去時,番號與將領仍保留 */);
   const ids=new Set(N.armies.map(a=>a.id));
   const loose=mine.filter(u=>!u.gar&&(u.army==null||!ids.has(u.army)));/* 駐守的師團不編入集團軍 */
   /* 守備池(玩家設定):守備類的新師(只有步兵營、4 營以下)優先編進守備池;其他師不編進守備池 */const GP=N.armies.filter(A=>A.gpool);const gpT=u=>{const t=N.tpl&&N.tpl[u.tp],b=t&&t.b;if(!b)return false;const ks=Object.keys(b);return ks.length===1&&ks[0]==='inf'&&b.inf<=4};

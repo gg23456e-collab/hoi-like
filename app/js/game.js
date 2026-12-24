@@ -1642,7 +1642,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   else{if(colTo)S.prov.forEach((q,i)=>{if(q.o===t&&q.c===t&&colonial(t,i)){q.o=colTo;q.c=colTo}});
   for(const u of S.units)if(u.tag===t&&colTo&&S.prov[u.p].c===colTo&&colTo!=='VIC'){u.tag=colTo;u.path=[];u.att=null}}
   // 和會:戰敗國的本土與殖民地留給和會分配;其中別國的核心領土(原主還在)直接還給原主
-  let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=P[i].tag;if(X&&X!==t&&alive(X)&&!atWar(X,q.c===t?main:q.c)&&X!==main&&!allied(X,t)){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
+  let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=confBackTo(t,i,main);if(X){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
   if(t==='NSP'&&S.scw&&alive('SPA'))S.prov.forEach((q,i)=>{if(q.o===t&&P[i].tag==='SPA'&&!atWar('SPA',q.c===t?main:q.c)){q.o='SPA';q.c='SPA';delete q.hs}});
   S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
   S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);

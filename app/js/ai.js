@@ -400,7 +400,7 @@ function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).lengt
         for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._stg>S.day||!pl&&cgStay(u))continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45&&(pl||!axNoFort(u,E)))res.push([u,unitPow(u,E,true),d])}}
       if(!res.length)continue;res.sort((x,y)=>y[1]-x[1]);const by={};let n=0;
       for(const u of T[tag].sort((x,y)=>x.org-y.org)){const A=pl?AM[op(u)]:null;if(pl&&(!A||A.hold||A.obj==null))continue;
-        const ok=r=>{const v=r[0],q=v.p;if(r.x||pl&&v.army!==A.id)return false;if(pl&&q!==u.p&&(A.keep||0)>=idle[q][v.army])return false;return pw[q]-r[2]>=thr[q]||thr[q]<=0};
+        const ok=r=>{const v=r[0],q=v.p;if(r.x||pl&&v.army!==A.id)return false;if(pl&&q!==u.p&&armyKeep(N,A)>=idle[q][v.army])return false;return pw[q]-r[2]>=thr[q]||thr[q]<=0};
         const r=res.find(r=>r[0].p===u.p&&ok(r))||res.find(ok);if(!r)continue;r.x=1;const v=r[0];pw[v.p]-=r[2];idle[v.p][v.army]--;
         u.att=null;u.path=[];v.path=[E];v.rd=null;v.prog=0;mvNote(v,'at',pl?A.n+'(接替)':'後備接替');n++;if(pl)by[A.id]=(by[A.id]||0)+1}
       if(n)window._RL=(window._RL||0)+n;

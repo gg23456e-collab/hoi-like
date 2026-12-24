@@ -25,7 +25,7 @@ function spoPlan(N,A,e,lend){const tag=N.tag,key=[S.day,A.id,e,lend.join('.'),S.
   const pool=S.units.filter(can);const at={},room={};for(const q of stage){let n=0;for(const u of S.at[q]||[])if(!u.sea&&friendlyU(tag,u))n++;room[q]=Math.max(0,provCap(q)-n)}
   /* 前線省份最多抽一半、至少留 1 個師(集團軍有設留守數就用較大的);後方省份只看留守數 */
   const left={},cnt={};for(const u of pool)if(!stS.has(u.p))cnt[u.p]=(cnt[u.p]||0)+1;
-  const may=p=>{if(left[p]==null){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)n++;let kp=0;for(const u of S.at[p]||[]){const B=u.tag===tag&&u.army!=null&&spoArmy(N,u.army);if(B)kp=Math.max(kp,B.keep||0)}
+  const may=p=>{if(left[p]==null){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)n++;let kp=0;for(const u of S.at[p]||[]){const B=u.tag===tag&&u.army!=null&&spoArmy(N,u.army);if(B)kp=Math.max(kp,armyKeep(N,B))}
       left[p]=hostileAdj(tag,p)?Math.min(Math.floor(n*SP_TAKE),n-Math.max(1,kp)):n-kp}return left[p]};
   const wA=Math.round((WIDTH[PT[e]]||8)*flankMult(tag,stage.length,e))*13;let w=0;const pick=[];
   const add=(u,q)=>{pick.push({u,q});w+=UT(u).w;at[q]=(at[q]||0)+1};
