@@ -1,0 +1,14 @@
+// 0.48.2:打下首都當天投降可扶植傀儡、困在歸還省份的部隊撤回、斷補給不能下令進攻、潛艇不能護航的提醒。SV=德國 1943/12/31 存檔(可省略)
+const {open}=require(process.env.H),fs=require('fs');(async()=>{const {b,p,errs}=await open(7);
+const r=await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+(x!==undefined?' '+JSON.stringify(x):''));window.showEvent=()=>{};window.ask=()=>{};
+ newGame('GER',{exp:true});UI.started=true;rebuildIndex();declareWar('GER','USA');const U=N_('USA');const c0=U.capital;
+ for(let i=0;i<NL;i++)if(S.prov[i].o==='USA'&&i!==c0&&PV[i]>=1&&P[i].tag==='USA'&&pname(i)!=='丹佛')S.prov[i].c='GER';let k=0;for(let i=0;i<NL&&k<12;i++)if(S.prov[i].o==='USA'&&P[i].tag==='USA'&&PV[i]<3&&S.prov[i].c==='GER'){S.prov[i].c='USA';k++}rebuildIndex();refreshAll();
+ S.prov[c0].c='GER';U.capFell={p:c0,d:S.day};relocateCapital('USA');ok('首都已經先遷走',U.capital!==c0,[pname(c0),pname(U.capital)]);
+ const pot=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='USA')pot.push(i);const g=()=>{const c=confBuild('USA',['GER'],pot);const L=c&&c.lots.find(L=>L.kind==='gov');return L?L.capBy:null};ok('當天投降可扶植傀儡',g()==='GER',g());S.day+=1;ok('隔天就以新首都為準',g()===null,g());
+ return R});
+const r2=await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+(x!==undefined?' '+JSON.stringify(x):''));
+ newGame('GER',{exp:true});UI.started=true;rebuildIndex();declareWar('GER','POL');computeSupply();let u=null,e=-1;for(const x of S.units)if(x.tag==='GER'&&!x.sea&&(e=NB[x.p].find(q=>q<NL&&S.prov[q].c==='POL'))>=0){u=x;break}if(e==null||e<0)for(let i=0;i<NL;i++)if(S.prov[i].c==='POL'){const q=NB[i].find(q=>q<NL&&S.prov[q].c==='GER');if(q!=null){e=i;u=S.units.find(x=>x.tag==='GER'&&!x.sea);u.p=q;break}}rebuildIndex();
+ const s1=orderUnits([u],e);ok('有補給可以下令',s1.ok===1,s1.fail);u.path=[];u.att=null;S.sup.GER=S.sup.GER.map?S.sup.GER.map(()=>0):Object.fromEntries(Object.keys(S.sup.GER).map(k=>[k,0]));const s2=orderUnits([u],e);ok('斷補給下令時擋下',s2.ok===0&&/斷了補給/.test(s2.fail)&&!u.path.length,s2.fail);
+ const z=S.fleets.find(f=>f.tag==='GER').z;S.fleets.filter(f=>f.tag==='GER').forEach(f=>{f.z=z;f.ships={bb:0,cv:0,cl:0,dd:0,ss:0}});S.fleets.find(f=>f.tag==='GER').ships.ss=119;const t=subNote('GER',z);ok('寫明潛艇不能護航',/119 艘潛艇/.test(t)&&/不能護航/.test(t),t);const n=noEscTxt('GER',[z]);ok('沒有水面艦護航的提醒',/護航/.test(n),n);return R});
+let r3=[];if(process.env.SV)r3=await p.evaluate(async t=>{const R=[];await saveImport('s7',t);await loadFrom('s7');const s=S.units.filter(u=>!u.sea&&!canEnter(u.tag,u.p)).length,sp=provByCity('斯波坎');R.push((s===0&&S.units.filter(u=>u.p===sp&&u.tag==='GER').length===0?'過':'錯')+' 舊存檔困住的師撤回 '+s+' '+JSON.stringify(S.log.slice?S.log.slice(-1).map(x=>x.m||x.t||x):''));return R},fs.readFileSync(process.env.SV,'utf8'));
+console.log([...r,...r2,...r3].join('\n').slice(0,3500));console.log('errs',JSON.stringify(errs||[]));await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,700));process.exit(1)});

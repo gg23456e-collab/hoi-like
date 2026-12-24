@@ -358,11 +358,11 @@ function orderRegion(r,keep){if(!UI.started)return;
     /* 只能從海上登陸敵方省份:出發前先問,並顯示勝算 */const lp=landPlan(us,r,null);if(lp){askYes(`登陸${pname(r)}:${lp.n} 個師經海路進攻,約 ${lp.d} 天後上岸。\n\n${lp.t}${lp.n<us.length?`\n\n另外 ${us.length-lp.n} 個師走陸路,或不能出發。`:''}`,'出發登陸','取消').then(y=>{if(y)go(null)});return}
     go(null);if(sc)toast(`${pname(r)}也可以經海路登陸,但${SEA(sc.noCtl).name}的制海權不足(${seaCtlTxt(S.player,sc.noCtl)}),這次走陸路。`,'')}}
 /* 這次下令會有哪些師經海路登陸敵方省份;沒有就回傳 null。判斷和 orderUnits、orderSea 相同 */
-function landPlan(us,r,opt){if(!P[r].s.length||!atWar(S.player,S.prov[r].c))return null;const go=[];let d=0,bad=null;
+function landPlan(us,r,opt){if(!P[r].s.length||!atWar(S.player,S.prov[r].c))return null;const go=[];let d=0,bad=null,rt0=null;
   for(const u of us){if(u.sea||u.tag!==S.player||u.p===r||!P[u.p].s.length||NB[u.p].includes(r))continue;if(!(opt&&opt.sea)&&findPath(u.tag,u.p,r,u.type))continue;const rt=seaRoute(u.p,r,u.tag);if(!rt)continue;
-    const c=seaControl(u.tag,rt[rt.length-1]);if(c.mine<=0||c.mine<c.en)continue;go.push(u);d=Math.max(d,Math.round(6+rt.length*1.4));if(!bad&&!convoyOld()&&routeThreat(u.tag,rt)>0)bad=rt}
+    const c=seaControl(u.tag,rt[rt.length-1]);if(c.mine<=0||c.mine<c.en)continue;go.push(u);d=Math.max(d,Math.round(6+rt.length*1.4));if(!bad&&!convoyOld()&&routeThreat(u.tag,rt)>0)bad=rt;if(!rt0||rt.length>rt0.length)rt0=rt}
   if(!go.length)return null;const v=invPow(S.player,go,r),x=v.ap/Math.max(1,v.dp*.8);
-  const ls=landSup(S.player,r);return{n:go.length,d,x:v.nD?x:null,sup:ls.ok,t:(v.nD?`守軍 ${v.nD} 師。登陸戰力約為需要的 ${x.toFixed(2)} 倍:${x<1?'不夠,照目前的守軍會失敗(兵力減半、組織度歸零)':x<1.3?'勉強夠,守軍增援就會失敗':'足夠'}。`:'目前沒有守軍,抵達時還是沒有就直接上岸。')+'\n'+landSupTxt(S.player,r)+(bad?`\n航線會被敵艦威脅,${routeWorstTxt(S.player,bad)}`:'')}}
+  const ls=landSup(S.player,r);return{n:go.length,d,x:v.nD?x:null,sup:ls.ok,t:(v.nD?`守軍 ${v.nD} 師。登陸戰力約為需要的 ${x.toFixed(2)} 倍:${x<1?'不夠,照目前的守軍會失敗(兵力減半、組織度歸零)':x<1.3?'勉強夠,守軍增援就會失敗':'足夠'}。`:'目前沒有守軍,抵達時還是沒有就直接上岸。')+'\n'+landSupTxt(S.player,r)+(bad?`\n航線會被敵艦威脅,${routeWorstTxt(S.player,bad)}`:(e=>e?'\n'+e:'')(noEscTxt(S.player,rt0)))}}
 window.landPlan=landPlan;/* 測試用 */
 function orderGo(r,keep,opt){const res=orderUnits(UI.units,r,opt||undefined);markManual(UI.units.filter(u=>!(res.bad||[]).includes(u)));if(!res.ok)toast(res.fail||`選取的師團無法前往${pname(r)}。`,'warn');else{orderFeedback(UI.units,r,res);if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}else if(!keep)UI.units=[]}UI.dirty=true;renderSel()}
 // 手動下令的集團軍師團:記下當時的前線與目標,集團軍不再把它拉回,直到前線或目標改變

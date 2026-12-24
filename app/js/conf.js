@@ -46,7 +46,7 @@ function confBuild(t,wars,pot){const N=N_(t);
   const lots=confLand(t,pot);const R=lots.reduce((s,L)=>s+L.raw,0)||1;
   const vic=t==='FRA'&&alive('VIC');
   // 政府:投降時首都由哪個戰勝國親自佔著(盟友不算);沒有就不能扶植傀儡,直接成為中立小國
-  const cap=N.capital,capBy=cap!=null&&S.prov[cap]&&S.prov[cap].c!==t&&parts.includes(S.prov[cap].c)&&!confSubj(S.prov[cap].c)?S.prov[cap].c:null;
+  const cf0=N.capFell,cap=cf0&&cf0.d===S.day&&S.prov[cf0.p]&&S.prov[cf0.p].c!==t?cf0.p/* 打下首都當天就投降:遷都不算,以剛打下的首都為準(所有國家相同) */:N.capital,capBy=cap!=null&&S.prov[cap]&&S.prov[cap].c!==t&&parts.includes(S.prov[cap].c)&&!confSubj(S.prov[cap].c)?S.prov[cap].c:null;
   const capLot=cap!=null?lots.findIndex(L=>L.ps.includes(cap)):-1;
   if(!vic&&capBy)lots.push({kind:'gov',n:`${nm(t)}${/政府$/.test(nm(t))?'':'政府'}`,raw:.12*R,capBy,capLot});
   {/* 交出庫存一半,繳獲的武器要另外的彈藥與零件,只有約五成能用:實際得到四分之一 */const amt={},ga={};let ic=0;for(const k in EQ){const a=Math.floor((N.stock[k]||0)/4);if(a>0){amt[k]=a;ic+=a*EQ[k].cost;if(isGenEq(k)){const s=genStock(N,k),t=s.reduce((p,q)=>p+q,0)||1;ga[k]=s.map(x=>x/t)}}}if(ic>=150)lots.push({kind:'eq',n:'裝備一批',amt,ga,raw:.03*R})/* ga:各代比例(繳獲保留代數) */}
@@ -241,6 +241,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
   refreshAll();S.dirtyMap=true;
   const seen=c.parts.includes(S.player)||allied(S.player,c.parts[0]);log(`${c.free?n0:nm(t)}的和平會議結束:${out.join(';')}。`,seen?'big':'');
   if(gw&&!c.vic&&alive(t)&&N_(t).over===gw){pupMark(t,pup0,ov0);N_(t).pup=gw;S.dirtyMap=true}/* 寫完紀錄才換名字 */
+  /* 歸還的省份裡還有別國部隊(例如斯波坎的德軍):撤到最近的我方或盟國省份 */nearSweep();
   return c}
 // ---- 和談(第 4 階段):兩國之間停戰時開小型和會 ----
 // 戰況佔優的一方(加上它參戰的附庸國)用談判點標自己陣營實際佔著的戰敗方土地;沒有政府、沒有拆工廠;沒標走的地全部還回去
