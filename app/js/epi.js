@@ -16,7 +16,7 @@ const epiCap=()=>{const N=N_(S.player);return N.cap0!=null?N.cap0:N.capital};
 
 function epiScan(){const E=epiS(),me=S.player,M=N_(me);
   /* 第一次執行(包括讀舊存檔):從開戰紀錄補上已經在打、或已經打完的大國戰爭 */
-  if(!E.i){E.i=1;const L=Object.entries(S.warStart||{}).filter(([k,d])=>{const x=k.split('-');if(!x.includes(me))return false;const o=x[0]===me?x[1]:x[0];return N_(o)&&N_(o).major}).map(([k,d])=>[k.split('-').find(x=>x!==me),d]);if(L.length&&S.day>0){E.s=Math.min(...L.map(x=>x[1]));/* 已經打完的:停戰日用最後一個大國敵人投降的日期 */const c=M.war.length?[]:(S.caps||[]).filter(c=>L.some(x=>x[0]===c.t)&&c.d>=E.s).map(c=>c.d);E.e=c.length?Math.max(...c):S.day}}
+  if(!E.i){E.i=1;/* 舊存檔:來信系統記過「保證的國家不在了」,現在又有政府的 */for(const k in(S.ltr&&S.ltr.done)||{})if(k.startsWith('guar:')&&/^(guar_dead|cze_no)$/.test(S.ltr.done[k])&&alive(k.slice(5)))E.g[k.slice(5)]=S.day;const L=Object.entries(S.warStart||{}).filter(([k,d])=>{const x=k.split('-');if(!x.includes(me))return false;const o=x[0]===me?x[1]:x[0];return N_(o)&&N_(o).major}).map(([k,d])=>[k.split('-').find(x=>x!==me),d]);if(L.length&&S.day>0){E.s=Math.min(...L.map(x=>x[1]));/* 已經打完的:停戰日用最後一個大國敵人投降的日期 */const c=M.war.length?[]:(S.caps||[]).filter(c=>L.some(x=>x[0]===c.t)&&c.d>=E.s).map(c=>c.d);E.e=c.length?Math.max(...c):S.day}}
   const mj=M.war.filter(t=>N_(t)&&N_(t).alive&&N_(t).major);
   if(mj.length){if(E.s==null){E.s=S.day;E.al=0}if(!Object.values(S.nations).some(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&N.war.some(e=>mj.includes(e))))E.al++}
   if(M.war.length&&E.s!=null)E.e=S.day;
@@ -41,7 +41,7 @@ function epiPaper(F){const me=S.player,cap=pname(F.cap),since=`自${epiYm(F.s)}�
   else if(F.capBack){h=`${cap},我們回來了`;s=`電車今天照原來的時刻表行駛。${since}`;u='cap'}
   else if(F.y>=5){h=`${epiNum(F.y)}年了,我們回家`}
   else if(F.hold&&F.hold.d>=365){h=`${pname(F.hold.p)}守住了`;s=`${F.hold.a||'我軍'}在那裡守了 ${epiDur(F.hold.d)}。${since}`;u='hold'}
-  else if(F.flip.length&&F.flip[0][1]>=3){h=`${pname(F.flip[0][0])},終於安靜了`;s=`這座城市易手 ${F.flip[0][1]} 次。${since}`;u='flip'}
+  else if(F.own.length&&F.own[0][1]>=3){/* 標題只用本國的城市(flip 本國的排前面) */h=`${pname(F.flip[0][0])},終於安靜了`;s=`這座城市易手 ${F.flip[0][1]} 次。${since}`;u='flip'}
   else if(F.al>=365){h='那段日子,只有我們';s=`我國獨自作戰 ${epiDur(F.al)}。${since}`}
   else h='停戰了';
   const N=[];
