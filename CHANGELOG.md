@@ -1,6 +1,10 @@
 # 更新內容
 
-目前版本 v0.45.0。本檔由 `node tools/changelog.js` 從 `app/js/version.js` 產生,請勿手動編輯。
+目前版本 v0.45.1。本檔由 `node tools/changelog.js` 從 `app/js/version.js` 產生,請勿手動編輯。
+
+## v0.45.1(2026-12-24)
+
+- 修正:我國或盟友正在作戰時存檔,讀檔後一推進時間就出錯停住(t.fr.set is not a function)。手動與自動存檔都會發生;已經壞掉的存檔現在也能繼續玩
 
 ## v0.45.0(2026-12-24)
 
