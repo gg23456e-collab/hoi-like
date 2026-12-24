@@ -19,9 +19,37 @@ Object.assign(SPIRITS,{
 Object.assign(SPIRIT_TXT,{mobPeace:x=>`平時動員門檻降為 ${Math.round((1+x)*100)}%(已經有的師不受罰)`});
 /* 復員開始時記下現在的動員率:已經有的師不受罰,之後只能往下降(和停戰後復員同一套規則) */
 function postHome(N){if(N._lw==null){const i=mobInfo(N);N._lwR=Math.min(i.thr,i.r)/* 原本就超編的,不會因此變輕鬆 */;N._lw=S.day;N._lwD=null}addSpirit(N,'post_home',POST_DAYS)}
+// ---------- 第二組「重建」 ----------
+/* 付出的部分維持一年,再次開戰也不提早結束(不能靠宣戰賴帳) */
+const POST_CIV=4,POST_AIDN=4,POST_AIDC=2,POST_WT=.05;
+Object.assign(SPIRITS,{
+  post_own:{n:'先修好自己的家',d:'官員忙著國內的工程,對外的事先放一邊。',m:{ppg:-.3}},
+  post_aid:{n:'一起重建',d:'一部分物資裝上船,送往別的國家。',m:{consumer:.05}},
+});
+/* 本土曾經被打下來的省份(之後收復的也算) */
+const postHurt=t=>{for(let i=0;i<NL;i++)if(P[i].tag===t&&S.prov[i].capD!=null)return true;return false};
+const postLand=t=>{for(let i=0;i<NL;i++)if(S.prov[i].c===t&&S.prov[i].o===t&&!hostileAdj(t,i))return true;return false};
+/* 受援國:本土曾被佔領、沒有和我國或我國盟友交戰;盟友(含附屬國)優先,再來是首都離我國近的 */
+function postAidList(N){const me=N.tag,ally=t=>allied(me,t)||N_(t).over===me;
+  return Object.values(S.nations).filter(X=>X.alive&&X.tag!==me&&!X.war.some(x=>x===me||allied(me,x))&&postHurt(X.tag)&&postLand(X.tag)).map(X=>({t:X.tag,a:ally(X.tag)?0:1,d:X.capital!=null&&N.capital!=null?km(N.capital,X.capital):1e9})).sort((x,y)=>x.a-y.a||x.d-y.d).slice(0,POST_AIDN).map(x=>x.t)}
+/* 蓋在本土(一省一座,勝利點高的優先);本土都不在手上時蓋在其他領土 */
+function postBuild(N,n){const ok=i=>S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&!hostileAdj(N.tag,i);const all=[];for(let i=0;i<NL;i++)if(ok(i))all.push(i);const h=all.filter(i=>P[i].tag===N.tag),L=(h.length?h:all).sort((a,b)=>PV[b]-PV[a]);if(!L.length)return 0;
+  const used=[];for(let j=0;j<n;j++){const i=L[j%L.length],q=S.prov[i];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q.civ++;used.push(i)}
+  if(N.tag===S.player)log(`民用工廠 +${n}(蓋在${[...new Set(used)].map(pname).join('、')})。`,'good');return n}
+function postOwn(N){postBuild(N,POST_CIV);refreshAll();addSpirit(N,'post_own',POST_DAYS)}
+function postAid(N){const L=postAidList(N);if(!L.length){if(N.tag===S.player)log('「一起重建」:現在沒有符合條件的受援國,物資留在國內,也不用付出代價。','warn');return}
+  N.aidB=N.aidB||{};for(const t of L){postBuild(N_(t),POST_AIDC);N.aidB[t]=S.day}refreshAll();S.wt=Math.max(0,S.wt-POST_WT);addSpirit(N,'post_aid',POST_DAYS);
+  const s=L.map(nm).join('、');if(N.tag===S.player||L.includes(S.player))log(`${nm(N.tag)}援助${s}重建:各得到民用工廠 +${POST_AIDC}。世界緊張度 −${Math.round(POST_WT*100)}。`,'good')}
+const L_POST2={f:N=>!N.war.length&&postOpen(N)||!N.war.length&&!N.ai&&window.CAPT!=='oldpost',t:'沒有戰爭'};
+/* 電腦的選擇:自己的本土沒被打過、又有國家需要幫忙,就一起重建;否則先修自己的家 */
+const L_POSTOWN={f:N=>!N.ai||postHurt(N.tag)||!postAidList(N).length,t:''};
+const L_POSTAID={f:N=>postAidList(N).length>0&&(!N.ai||!postHurt(N.tag)),get t(){const N=typeof S!=='undefined'&&S.player&&N_(S.player),L=N?postAidList(N):[];return `有國家可以受援(${L.length?'目前:'+L.map(nm).join('、'):'目前沒有'})`}};
+const L_BOTH=(a,b)=>({f:N=>a.f(N)&&b.f(N),get t(){return [a.t,b.t].filter(Boolean).join(',')}});
 const POST_TREE=()=>[
   {id:'post_home',n:'讓他們回家',branch:'pol',tier:'m',post:1,x:0,y:100,excl:['post_army'],avail:L_POST,ai:200,d:'車站的公告欄換了內容。以前貼的是名單,現在貼的是班次。',fx:[['fn',EFX.spirit.t('post_home',POST_DAYS),postHome]]},
   {id:'post_army',n:'留下常備軍',branch:'mil',tier:'m',post:1,x:1,y:100,excl:['post_home'],avail:L_POST,ai:201,d:'操場的燈還是每天五點亮。只是沒有人再問,今天會不會出發。',fx:[['spirit','post_army',POST_DAYS]]},
+  {id:'post_own',n:'先修好自己的家',branch:'ind',tier:'m',post:1,x:0,y:101,reqAny:['post_home','post_army'],excl:['post_aid'],avail:L_BOTH(L_POST2,L_POSTOWN),ai:202,d:'第一批玻璃送到了。大家決定先給學校。',fx:[['fn',`本土民用工廠 +${POST_CIV};`+EFX.spirit.t('post_own',POST_DAYS),postOwn]]},
+  {id:'post_aid',n:'一起重建',branch:'dip',tier:'m',post:1,x:1,y:101,reqAny:['post_home','post_army'],excl:['post_own'],avail:L_BOTH(L_POST2,L_POSTAID),ai:203,d:'箱子上印著我們的字。打開箱子的人,看不懂,但知道是什麼意思。',fx:[['fn',`最多 ${POST_AIDN} 個本土曾被佔領的國家,各得到民用工廠 +${POST_AIDC},加入我國陣營的意願 +10(盟友優先,再來是離我國近的;和我國或盟友交戰的除外);世界緊張度 −${Math.round(POST_WT*100)};`+EFX.spirit.t('post_aid',POST_DAYS),postAid]]},
 ];
 const POST_TAGS=['GER','ENG','FRA','SOV','ITA','USA','JAP','CHI'].filter(t=>FOCUS2[t]);
 for(const t of POST_TAGS){const base=FOCUS2[t];FOCUS2[t]=()=>base().concat(POST_TREE())}

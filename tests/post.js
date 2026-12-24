@@ -16,6 +16,6 @@ console.log(await p.evaluate(()=>{const R=[],ok=(c,t)=>R.push((c?'過 ':'錯 ')+
  N=ng('USA');N.focus.done.push('u_x');focusUnlockCheck(N);S.day=dayOf(1940,1,2);focusUnlockCheck(N);ok(N.focus.newP&&S.log.some(l=>/「戰後」分頁/.test(l.msg)),'條件達成時通知');
  for(let i=0;i<3;i++)step();return R.join('\n')}));
 await p.evaluate(()=>document.querySelectorAll('[data-tab]')[0].click());await p.waitForTimeout(200);await p.evaluate(()=>document.querySelector('[data-act="focus"]').click());await p.waitForTimeout(200);await p.click('[data-ftab="post"]');await p.waitForTimeout(300);
-console.log(await p.evaluate(()=>document.querySelectorAll('#fg [data-f]').length===2?'過 戰後分頁有 2 張':'錯 分頁 '+document.querySelectorAll('#fg [data-f]').length));if(process.argv[2])await p.waitForTimeout(12000);if(process.argv[2])await p.screenshot({path:process.argv[2]});
+console.log(await p.evaluate(()=>document.querySelectorAll('#fg [data-f]').length>=2&&document.querySelector('#f_post_home')?'過 戰後分頁':'錯 分頁 '+document.querySelectorAll('#fg [data-f]').length));if(process.argv[2])await p.waitForTimeout(12000);if(process.argv[2])await p.screenshot({path:process.argv[2]});
 await p.evaluate(()=>{window.__autoYes=true;document.querySelector('#f_post_home').click()});await p.waitForTimeout(400);console.log(await p.evaluate(()=>N_('USA').focus.cur==='post_home'?'過 點了就開始':'錯 沒開始 '+N_('USA').focus.cur));
 console.log('errs',JSON.stringify(er));await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,900));process.exit(1)});
