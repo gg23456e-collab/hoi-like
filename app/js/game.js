@@ -416,6 +416,23 @@ function medW(f){return S.exp&&MED_SEAS.has(f.z)?1+(mods(N_(f.tag)||{done:[]}).m
 function seaEnemyAt(tag,z){let en=0;for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const m=mods(N_(f.tag)||{done:[]});en+=(surfStr(f)+f.ships.ss*SHIPS.ss.pow*m.nav*p2MedNav(f)*(.5+(m.subW||0)))*w*medW(f)}return en}
 /* 航線上最危險的海域(損失依這一片計算) */function routeWorst(tag,route){let r=0,z=null;for(const x of route||[]){const v=seaThreat(tag,x);if(v>r){r=v;z=x}}return{r,z}}
 /* 這片海域和鄰近海域有我方潛艇:說明潛艇不能護航(規則不變) */function subNote(tag,z){if(z==null)return'';let n=0;for(const f of S.fleets)if(f.tag===tag&&(f.z===z||SEA(z).n.includes(f.z)))n+=f.ships.ss||0;return n>0?`;附近有我方 ${n} 艘潛艇,但潛艇不能護航,要派水面艦過去`:''}
+/* 照現在的敵我艦隊,這條航線抵達時大約損失多少兵力(和 seaMoves 結算同一條算式);沒有威脅回傳 0 */
+function routeLoss(tag,route){if(convoyOld())return 0;const r=routeThreat(tag,route);return r>0?(.25+.25*Math.min(1,r-1))*Math.max(0,1+(mods(N_(tag)).convoy||0)):0}
+/* 手上還有效的戰爭藉口,而且對象不是 t:只有一個位置,新的完成後舊的作廢。回傳舊的對象或 null */
+function justOld(N,t){const j=N.justDone;return j&&j.tgt!==t&&S.day<j.until&&alive(j.tgt)&&!atWar(N.tag,j.tgt)?j.tgt:null}
+/* 我國或盟友控制的省份,有沒有和 t 控制的省份相鄰 */
+function landTouch(tag,t){for(let i=0;i<NL;i++){if(S.prov[i].c!==t)continue;for(const q of NB[i])if(q<NL&&S.prov[q].c!==t&&friendly(tag,q))return true}return false}
+/* 國策卡片的提醒:取得戰爭藉口或保證的國家和我們沒有接壤、會蓋掉手上的戰爭藉口。只是說明,不影響能不能選 */
+function focusWarTxt(N,f){const o=focusOpt(f);let g=o.tg;if(!g)g=[...String(f[7]).matchAll(/FX\.(claim|guar)\(N,'(\w+)'/g)].map(m=>[m[1],m[2]]);const L=[];
+  for(const[k,t]of g){if(!alive(t)||t===N.tag||allied(N.tag,t)||atWar(N.tag,t))continue;
+    if(!landTouch(N.tag,t))L.push(k==='claim'?`我國和盟友都沒有和${nm(t)}接壤:開戰後要從海上登陸,或先打通陸路`:`我國和盟友都沒有和${nm(t)}接壤:它被攻擊時我國會參戰,但部隊不能直接走陸路過去`);
+    if(k==='claim'){const x=justOld(N,t);if(x)L.push(`完成後,手上對${nm(x)}的戰爭藉口會作廢`)}}
+  return L.join(';')}
+/* 有補給、但和本國或盟國首都陸路不相連的省份:說明補給從哪裡來 */
+function supFrom(tag,p){if(!(S.sup&&S.sup[tag]&&S.sup[tag][p]>0))return'';const caps=new Set();for(const N of Object.values(S.nations))if(N.alive&&N.capital!=null&&(N.tag===tag||allied(tag,N.tag)))caps.add(N.capital);
+  const seen=new Set([p]),st=[p];let sea=false;while(st.length){const x=st.pop();if(caps.has(x))return'';if(P[x].s.length)sea=true;for(const y of NB[x])if(y<NL&&!seen.has(y)&&friendly(tag,y)){seen.add(y);st.push(y)}}
+  const h=[...seen].filter(i=>PV[i]>=3&&S.sup[tag][i]>0&&hubStart(S.prov[i],i)>=0).sort((a,b)=>PV[b]-PV[a]).slice(0,2).map(pname);
+  if(sea)return`和本國陸路不相連,靠海路${h.length?`或${h.join('、')}的補給中心`:''}`;return h.length?`和本國不相連,靠${h.join('、')}的補給中心維持`:''}
 function routeWorstTxt(tag,route){const w=routeWorst(tag,route);if(w.z==null)return '目前沒有敵艦威脅';return `最危險的是${SEA(w.z).name}(${w.r===Infinity?'那裡和鄰近海域都沒有我方水面艦':`敵方約為我方的 ${w.r.toFixed(1)} 倍`}${subNote(tag,w.z)})`}
 /* 航線上現在沒有敵艦,但有海域沒有我方水面艦護航、而敵國有水面艦隊:下登陸令前先提醒 */function noEscTxt(tag,route){if(convoyOld()||!S.fleets.some(f=>atWar(tag,f.tag)&&surfStr(f)>0))return'';const L=[...new Set(route||[])].filter(z=>!(seaControl(tag,z).mine>0));if(!L.length)return'';return `航線上${L.slice(0,3).map(z=>SEA(z).name).join('、')}${L.length>3?` 等 ${L.length} 片海域`:''}沒有我方水面艦護航,敵艦途中過來就會攔截船團${subNote(tag,L[0])}。`}
 /* 玩家的船團被攻擊時寫出在哪片海域、為什麼 *//* 登陸或空降失敗後撤回:出發的省份已經不在我方手上(或有敵軍)時,改到離目標最近、沒有敵軍的我方或盟友港口(所有國家相同;CAPT=oldinvh 恢復)。回傳戰報用的一句話 */
@@ -627,7 +644,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.day%5===0)occTick();
   ctbFront();
   if(typeof aidDay==='function'){aidDay();for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%30===7)aiAid(N)}}
-  for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player){log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');/* 歸在預設開啟的「開戰」暫停類別(不受外交類別開關影響) */if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`對${nm(N.just.tgt)}的戰爭藉口已完成,可以到外交頁宣戰(一年內有效)。`,false)}N.just=null}}}
+  for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){const jo=justOld(N,N.just.tgt);N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player){log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。${jo?`原本對${nm(jo)}的戰爭藉口作廢。`:''}`,'good');/* 歸在預設開啟的「開戰」暫停類別(不受外交類別開關影響) */if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`對${nm(N.just.tgt)}的戰爭藉口已完成,可以到外交頁宣戰(一年內有效)。`,false)}N.just=null}}}
   napDay();
   if(S.exp)capHintDay();
   if(S.exp&&window.CAPT!=='oldcaph')capHomeDay();

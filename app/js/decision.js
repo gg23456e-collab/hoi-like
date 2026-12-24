@@ -70,7 +70,7 @@ function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不�
   if(D.avail&&!condOK(D.avail,N))return{ok:false,why:'條件未達成:'+condText(D.avail,N)};
   if(D.tok){const w=D.tok(N,t);if(w!==true)return{ok:false,why:w}}/* 個別目標的條件(例如這段邊境要塞已滿) */
   const cd=(N.decCd||{})[decKey(id,t)];if(cd&&S.day<cd)return{ok:false,why:`冷卻中,還要 ${cd-S.day} 天`};
-  {const c=decCost(N,D,t);if((N.pp||0)<c)return{ok:false,why:`政治點數不足(需要 ${c})`}}
+  {const c=decCost(N,D,t);if((N.pp||0)<c)return{ok:false,why:`政治點數不足(需要 ${c},目前 ${Math.floor(N.pp||0)})`}}
   return{ok:true}}
 function execDecision(N,id,t){const c=decCheck(N,id,t);if(!c.ok)return c.why;const D=DECISIONS[id];
   N.pp-=decCost(N,D,t);const k=decKey(id,t);if(D.cd){N.decCd=N.decCd||{};N.decCd[k]=S.day+decCdDays(N,D)}if(D.once){N.decDone=N.decDone||[];N.decDone.push(k);(N.decDoneD=N.decDoneD||{})[k]=S.day}

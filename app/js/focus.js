@@ -25,7 +25,7 @@ const FX={
       for(const f of fs){if(need<=0)break;const x=Math.min(need,f.ships[k]);f.ships[k]-=x;if(f.dmg&&!f.ships[k])f.dmg[k]=0;need-=x;got[k]=(got[k]||0)+x}}
     S.fleets=S.fleets.filter(f=>Object.values(f.ships).some(v=>v>0));const n=Object.values(got).reduce((a,b)=>a+b,0);
     if(n)FX.ships(N_(t),got);if(N.tag===S.player||t===S.player)log(n?`${nm(N.tag)}交給${nm(t)} ${Object.entries(got).map(([k,v])=>SHIPS[k].n+' '+v+' 艘').join('、')}。`:`${nm(N.tag)}沒有可以交出的艦艇。`,n?'good':'warn')},
-  claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。`,'good')}},
+  claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){const o=justOld(N,t);N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。${o?`原本對${nm(o)}的戰爭藉口作廢。`:''}`,'good')}},
   fort(N,nb,lv){const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&!colonial(N.tag,i)&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))ps.push(i)});focusQueueForts(N,ps,lv,'邊境要塞')},/* 排工程,不直接變出要塞;只算本土 */
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
   guar(N,t){if(alive(t)&&!N.guar.includes(t))N.guar.push(t);if(N.guarB)delete N.guarB[t];/* 國策給的保證不扣點 */},
