@@ -69,7 +69,7 @@ FOCUS2.ITA=()=>[
   {id:'ita_empire',n:'帝國宣言',branch:'pol',tier:'s',x:1,y:0,avail:I_ETH_DONE,ai:2,d:'墨索里尼宣布義大利帝國成立。',fx:[['ws',.05],['pp',50]]},
   {id:'ita_corp',n:'統合主義國家',branch:'pol',tier:'m',x:0,y:1,req:['ita_empire'],ai:6,d:'以統合主義組織經濟與社會。',fx:[['stab',.05],['build','civ',1],['spirit','ita_corpx']]},
   {id:'ita_mvsn',n:'黑衫軍',branch:'pol',tier:'m',x:1,y:1,req:['ita_empire'],ai:10,d:'擴充國家安全志願民兵。',fx:[['mp',100],['decision','ita_mvsn_mob','解鎖決議「黑衫軍動員」']]},
-  {id:'ita_aoi',n:'東非總督府',branch:'pol',tier:'m',x:2,y:1,req:['ita_empire'],ai:14,d:'整頓義屬東非的統治與建設。',
+  {id:'ita_aoi',n:'東非總督府',branch:'pol',tier:'m',x:2,y:1,req:['ita_empire'],ai:14,d:'整頓義屬東非的統治與建設。義軍打下這裡時用過毒氣,羅馬的公報沒有寫。',
     fx:[['fn','「衣索比亞抵抗運動」減輕 50%',N=>{N.itaGov=1;const s=N.spirits&&N.spirits.find(x=>x.id==='ita_guerrilla');if(s)setSpiritLv(N,'ita_guerrilla',+((s.lv||1)-.5).toFixed(2))}],
       ['fn','東非 民用工廠 +1',N=>fraBuildIn(N,itaEastAfrica(N),'civ',1)]]},
   {id:'ita_nonbel',n:'非交戰國',branch:'pol',tier:'s',x:0,y:2,req:['ita_corp'],avail:I_NONBEL,ai:15,d:'暫不參戰,利用中立地位整備。',fx:[['spirit','ita_nonbel']]},
@@ -241,7 +241,7 @@ function isFreeAustria(N){if(alive('AUS'))return;const ps=[];for(let i=0;i<NL;i+
       {id:'il_reserve',n:'本土預備軍',branch:'mil',line:'army',tier:'m',d:'在本土編成預備部隊。',fx:[['ldiv','inf','本土預備軍','羅馬']]},
       {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       SV({id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},{id:'is_unity',n:'戰時團結內閣',excl:['is_king'],d:'墨索里尼與各派組成團結內閣,全力保衛本土。',fx:[['spirit','is_unity']]}),
-      SV({id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'法西斯大議會表決罷黜墨索里尼。',
+      SV({id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,evt:1,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'1943 年 7 月,法西斯大議會表決罷黜墨索里尼。(電腦的義大利由事件觸發,不用推這項國策)',
         fx:[['fn','表決一定通過:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;因為停戰後義大利可以倒戈,電腦控制的英美會接受(被拒絕時義大利獲得精神「沒有退路」,戰爭支持 +5%,一年)。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},{id:'is_king',n:'國王罷免墨索里尼',excl:['is_unity'],hist:undefined,avail:undefined,d:'國王維托里奧·埃馬努埃萊三世罷免墨索里尼,改由軍方與舊政黨組成政府,義大利走向君主立憲。',fx:[['fn','巴多格里奧接任首相;政體改為民主;穩定度 +15%、戰爭支持度 −5%',N=>{FX.lead(N,'巴多格里奧',null);N.ideo='dem';FX.stab(N,.15);FX.ws(N,-.05);log('義大利國王罷免墨索里尼,巴多格里奧組成新政府。','big')}]]}),
     ]},
   ]}))}

@@ -47,7 +47,7 @@ function usaLLWorst(ts){let best=null,bv=-1;for(const t of ts){const X=N_(t),v=X
 // ---------- 國策 ----------
 FOCUS2.USA=()=>[
   // 政治
-  {id:'u_fdr',n:'羅斯福連任',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'1936 年大選,羅斯福以壓倒性勝利連任。',fx:[['stab',.05],['pp',50],['spirit','usa_fdr']]},
+  {id:'u_fdr',n:'羅斯福連任',branch:'pol',tier:'s',x:1,y:0,avail:{f:()=>S.day>=dayOf(1936,10,1),t:'1936 年 10 月起(11 月大選)'},ai:1,d:'1936 年大選,羅斯福以壓倒性勝利連任。',fx:[['stab',.05],['pp',50],['spirit','usa_fdr']]},
   {id:'u_neutral',n:'中立法',branch:'pol',tier:'s',x:1,y:1,req:['u_fdr'],ai:4,d:'禁止向交戰國出售武器,避免捲入戰爭。國內很支持,但之後要先走出中立,才能援助任何國家。',fx:[['spirit','usa_neutral']]},
   {id:'u_quar',n:'防疫隔離演說',branch:'pol',tier:'s',x:1,y:2,req:['u_neutral'],avail:CND.any(U_YEAR(1937),U_CHIWAR),ai:8,d:'羅斯福呼籲把侵略國「隔離」起來。說服民意是一段過程:之後可以用「爐邊談話」一點一點改變孤立主義。',fx:[['ws',.05],['decision','u_fireside','解鎖決議「爐邊談話」:政治點數 30、冷卻 90 天;每次「孤立主義」減弱 20%(5 次後消失)、戰爭支持 +2%']]},
   {id:'u_draft',n:'義務兵役法',branch:'pol',tier:'m',x:0,y:3,req:['u_quar'],avail:U_EUWAR,ai:13,d:'美國史上第一次和平時期徵兵。',fx:[['mp',300],['ws',.05],['unspirit','usa_unmob']]},

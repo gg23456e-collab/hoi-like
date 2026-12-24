@@ -110,7 +110,8 @@ Object.assign(GSP,{
 
 // ---------- 日本 ----------
 PEOPLE2.JAP={
-  leaders:[{n:'廣田弘毅',tr:'軍部大臣現役武官制'},
+  leaders:[{n:'岡田啟介',tr:'財政紀律'},
+    {n:'廣田弘毅',tr:'軍部大臣現役武官制',c:()=>p2Date(1936,3,9),msg:'二二六事件後,岡田內閣總辭,廣田弘毅出任日本首相。'},
     {n:'近衛文麿',tr:'不以國民政府為對手',c:N=>(p2Date(1937)||p2Focus(N,'jap_tosei'))&&!p2Focus(N,'jap_kodo'),msg:'近衛文麿出任日本首相。'},
     {n:'真崎甚三郎',tr:'天皇親政',c:N=>p2Focus(N,'jap_kodo'),msg:'皇道派的真崎甚三郎組閣。'},
     {n:'東條英機',tr:'軍部內閣',c:N=>p2Focus(N,'jap_tojo'),msg:'東條英機出任日本首相,組成軍部內閣。'}],
@@ -146,13 +147,14 @@ Object.assign(GSP,{
 
 // ---------- 法國 ----------
 PEOPLE2.FRA={
-  leaders:[{n:'薩羅',tr:'看守內閣'},
+  leaders:[{n:'賴伐爾',tr:'財政紀律'},
+    {n:'薩羅',tr:'看守內閣',c:()=>p2Date(1936,1,24),msg:'賴伐爾內閣總辭,薩羅出任法國總理,帶領看守內閣到大選。'},
     {n:'布魯姆',tr:'人民陣線',c:N=>p2Focus(N,'fra_front'),msg:'人民陣線組閣,布魯姆出任法國總理。'},
     {n:'達拉第',tr:'重整軍備',c:N=>p2Focus(N,'fra_daladier')||p2Date(1938),msg:'達拉第出任法國總理,推動重整軍備。'},
     {n:'雷諾',tr:'繼續作戰',c:N=>pdWar(N.tag,'GER')>=180||!!S.fired.fraFight,msg:'雷諾出任法國總理,主張繼續作戰。'}],
   adv:[
     {id:'FRA_mandel',role:'pol',n:'曼德爾',cost:150,m:{ws:.05},out:{c:()=>pdArm(),t:'「停戰」時被維琪政府逮捕'},ai:1},
-    {id:'FRA_laval',role:'pol',n:'賴伐爾',cost:150,m:{ws:-.05},fd:{branch:{dip:-.15}},out:{c:()=>pdArm(),t:'「停戰」時轉投維琪'}},
+    {id:'FRA_laval',role:'pol',n:'賴伐爾',cost:150,m:{ws:-.05},fd:{branch:{dip:-.15}},in:{c:()=>p2Date(1936,1,24),t:'1936 年 1 月 24 日卸任總理後'},out:{c:()=>pdArm(),t:'「停戰」時轉投維琪'}},
     {id:'FRA_dautry',role:'ind',n:'多特里',cost:150,m:{milOut:.1},in:{c:N=>p2Focus(N,'fra_armmin'),t:'完成「軍備部」',f:'fra_armmin'},ai:1},
     {id:'FRA_rueff',role:'ind',n:'呂夫',cost:150,m:{consumer:-.03},once:{t:'穩定度 +2.5%(抵銷「財政緊縮」一半的穩定度懲罰)',run:N=>FX.stab(N,.025)},in:{c:N=>p2Focus(N,'fra_austerity'),t:'完成「財政緊縮」',f:'fra_austerity'}},
     {id:'FRA_joliot',role:'res',n:'約里奧-居禮',cost:150,m:{res:.08},ai:1},
@@ -181,8 +183,8 @@ Object.assign(GSP,{
 PEOPLE2.ITA={
   leaders:[{n:'墨索里尼',tr:'領袖'},{n:'巴多格里奧',tr:'停戰政府',c:()=>!!S.fired.itaDepose,msg:'墨索里尼被罷黜,巴多格里奧組成停戰政府。'}],
   adv:[
-    {id:'ITA_ciano',role:'pol',n:'齊亞諾',cost:150,fd:{branch:{dip:-.15},focus:{ita_steel:.25}},x:'',out:{c:()=>pdEV('ita_council'),t:'「大議會表決」(敵軍登陸本土時的事件)時離開'},ai:1},
-    {id:'ITA_grandi',role:'pol',n:'格蘭迪',cost:150,m:{stab:.03},out:{c:()=>pdEV('ita_council'),t:'「大議會表決」(敵軍登陸本土時的事件)時離開(他提出了罷黜案)'}},
+    {id:'ITA_ciano',role:'pol',n:'齊亞諾',cost:150,fd:{branch:{dip:-.15},focus:{ita_steel:.25}},x:'',out:{c:()=>pdEV('ita_council'),t:'「大議會表決」事件(敵軍登陸本土、投降進度過半)時離開'},ai:1},
+    {id:'ITA_grandi',role:'pol',n:'格蘭迪',cost:150,m:{stab:.03},out:{c:()=>pdEV('ita_council'),t:'「大議會表決」事件(敵軍登陸本土、投降進度過半)時離開(他提出了罷黜案)'}},
     {id:'ITA_starace',role:'pol',n:'斯塔拉切',cost:100,m:{ws:.05,qual:-.02},out:{c:N=>p2Focus(N,'ita_nonbel'),t:'完成「非交戰國」,被撤換',f:'ita_nonbel'}},
     {id:'ITA_pirelli',role:'ind',n:'皮雷利',cost:150,m:{cons:.05,add_rubber:2},ai:1},
     {id:'ITA_agnelli',role:'ind',n:'阿涅利',cost:150,m:{milOut:.05},fd:{focus:{ita_fiat:-.25}}},

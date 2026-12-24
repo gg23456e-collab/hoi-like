@@ -55,7 +55,7 @@ function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCU
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(FOC_VS[f.id]&&(f.excl||[]).every(x=>FOC_VS[x])/* 互斥的另一項也針對同一個敵國時,一起收起 */)o.vs=FOC_VS[f.id];
-    if(f.hist===false)o.alt=1;
+    if(f.hist===false)o.alt=1;if(f.evt)o.hh=1;/* 電腦改由事件觸發、史實發生過的國策:不標「非歷史」 */
     o.tg=(f.fx||[]).filter(x=>x[0]==='claim'||x[0]==='guar').map(x=>[x[0],x[1]]);
     return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
   L.sig=sig;return FOCUS2C[tag]=L}
