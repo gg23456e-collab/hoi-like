@@ -486,6 +486,20 @@ function mvNote(u,s,x){if(!u)return;const t=mvDst(u);if(t==null)return;const L=u
 function mvText(e){const x=dateOf(e.d);return `${x.m}/${x.d} ${MV_SRC[e.s]||e.s}${e.x?':'+e.x:''} → ${pname(e.t)}`}
 /* 測試用:目的地和最後一筆紀錄不同、又沒有當天的紀錄,就是有地方漏記來源 */
 function mvAudit(){if(typeof window==='undefined'||!window.MVCHECK)return;const B=window.__mvBad=window.__mvBad||[];for(const u of S.units){const t=mvDst(u);if(t==null)continue;const l=u.mv&&u.mv[u.mv.length-1];if(l&&l.t===t)continue;if(u._mvA===t)continue;u._mvA=t;if(B.length<200)B.push({d:S.day,tag:u.tag,id:u.id,p:u.p,t,sea:!!u.sea,last:l||null})}}
+/* 海上的部隊現在在航線的第幾片海域(依已航行的天數估計) */
+function seaAt(s){const n=(s.route||[]).length,i0=s.i0||0,t0=s.t0||s.tot||s.days,f=Math.max(0,Math.min(1,1-s.days/Math.max(1,t0)));return Math.max(0,Math.min(n-1,i0+Math.floor(f*(n-i0))))}
+/* 海上改目的地:從目前的海域重新找航線,改去我方或盟友的港口(包含返航)。不能改成登陸敵方省份:登陸要從港口準備。走過的海域留在航線裡,抵達時照樣結算敵艦的損失。
+   天數 = 剩下的海域 × 1.4 + 2 天。成功回傳 true,否則回傳原因 */
+function seaDivert(u,dest,src){const s=u.sea;if(!s)return '部隊不在海上。';if(s.para)return '空降中的部隊不能改目的地。';if(s.dst===dest)return `本來就要前往${pname(dest)}。`;
+  if(!P[dest].s.length)return `${pname(dest)}不靠海,海上的部隊只能改去港口。`;
+  if(atWar(u.tag,S.prov[dest].c))return `海上的部隊不能改去登陸敵方省份(${pname(dest)}),登陸要從港口出發。`;
+  if(!friendly(u.tag,dest))return `海上的部隊只能改去我方或盟友控制的港口。`;const h=hostileUnits(u.tag,dest).length;if(h)return `${pname(dest)}現在有敵軍 ${h} 師,不能靠港。`;
+  const r=s.route||[];if(!r.length)return '找不到可行的海路。';const i=seaAt(s),z0=r[i],goal=new Set(P[dest].s),prev=new Map([[z0,-1]]),q=[z0];let e=-1;
+  for(let k=0;k<q.length;k++){const z=q[k];if(goal.has(z)){e=z;break}for(const y of seaNb(z,u.tag))if(!prev.has(y)){prev.set(y,z);q.push(y)}}
+  if(e<0)return '找不到可行的海路。'+straitTxt(u.tag,straitOn(u.tag,[z0],P[dest].s));
+  const nr=[];for(let x=e;x!==-1;x=prev.get(x))nr.push(x);nr.reverse();const route=r.slice(0,i).concat(nr),days=Math.round(2+nr.length*1.4);
+  /* tot 只用來畫地圖上的位置:讓船留在目前的海域 */const f0=(i+1)/(route.length+1);
+  u.sea={dst:dest,days,inv:false,danger:!convoyOld()&&routeThreat(u.tag,route)>0,from:s.from,route,d0:s.d0,i0:i,t0:days,tot:days/(1-f0)};mvNote(u,src||'sea','海上改目的地');return true}
 function orderSea(u,dest,src,why){
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';

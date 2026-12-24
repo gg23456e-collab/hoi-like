@@ -208,6 +208,10 @@ function emptyCities(){const me=S.player,o=[];if(!me||!S.at||!N_(me)||!N_(me).wa
     if(NB[i].some(q=>{if(q>=NL)return false;const d=S.prov[q].c;return d===me||allied(me,d)&&atWar(d,c)}))o.push([i,n])}return o}
 function drawEmpty(){UI.emp=null;if(UI.k<UNIT_HIDE_K)return;const L=emptyCities();UI.emp=new Map(L);if(!L.length)return;ctx.save();
   for(const[p]of L){const[x,y]=toS(P[p].x,P[p].y);if(x<-20||y<-20||x>cv.width/dpr+20||y>cv.height/dpr+20)continue;const R0=UI.k<1?10:14;ctx.fillStyle='rgba(150,235,150,.2)';ctx.beginPath();ctx.arc(x,y,R0,0,7);ctx.fill();ctx.setLineDash([]);ctx.lineWidth=4;ctx.strokeStyle='rgba(12,30,12,.75)';ctx.stroke();ctx.setLineDash([5,3]);ctx.lineWidth=2.4;ctx.strokeStyle='#b4ff9a';ctx.stroke()}ctx.restore()}
+/* 海上部隊在地圖上的位置:沿著航線(經過的海域中心)走,不直線穿過陸地;每片海域花的天數相同,和 seaAt 一致 */
+function boatPos(u){const s=u.sea,a=P[s.from],b=P[s.dst],f=Math.max(0,Math.min(1,1-s.days/Math.max(1,(s.tot||(s.tot=s.days)))));
+  const pts=[[a.x,a.y]];let rx=a.x;for(const z of s.route||[]){const q=SEA(z);const sx=wrel(q.x,rx);pts.push([sx,q.y]);rx=sx}pts.push([wrel(b.x,rx),b.y]);
+  const g=f*(pts.length-1),i=Math.min(pts.length-2,Math.floor(g)),t=g-i;return[pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t]}
 function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,CW=k<.7?10:12;
   const byP=new Map();for(const u of S.units){if(u.sea)continue;let m=byP.get(u.p);if(!m){m=new Map();byP.set(u.p,m)}if(!m.has(u.tag))m.set(u.tag,[]);m.get(u.tag).push(u)}
   const selSet=new Set(UI.units);const simp=k<SPLIT_K2&&!!S.player;
@@ -236,12 +240,8 @@ function drawUnits(){UI.counters=[];const k=UI.k;const W0=k<.7?26:32,CW=k<.7?10:
         by.forEach(([c,n],q)=>{const w=q===by.length-1?x+W_-xx:mn(n)+ex*n/tot;ctx.fillStyle=NCOL(c);ctx.fillRect(xx+.5,yy+.5,w-1,sh-.5);if(nb)txt(String(n),xx+w/2,yy+sh/2+.5,'700 10px "Noto Sans TC",sans-serif','#0f0d0a',null);xx+=w})}
       UI.counters.push({x,y,w:W_,h:H_+4+(by?sh+1:0),p,t,us})}}
   // 海運中的部隊
-  for(const u of S.units){if(!u.sea)continue;const a=P[u.sea.from],b=P[u.sea.dst];const f=1-u.sea.days/Math.max(1,(u.sea.tot||(u.sea.tot=u.sea.days)));
-    // 沿著航線(經過的海域中心)畫,不再直線穿過陸地
-    const pts=[[a.x,a.y]];let rx=a.x;for(const z of u.sea.route||[]){const s=SEA(z);const sx=wrel(s.x,rx);pts.push([sx,s.y]);rx=sx}pts.push([wrel(b.x,rx),b.y]);
-    const L=[];let tot=0;for(let i=1;i<pts.length;i++){const d=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);L.push(d);tot+=d}
-    let goal=tot*Math.max(0,Math.min(1,f)),i=0;while(i<L.length-1&&goal>L[i]){goal-=L[i];i++}const t=L[i]?goal/L[i]:0;
-    const[x,y]=toS(pts[i][0]+(pts[i+1][0]-pts[i][0])*t,pts[i][1]+(pts[i+1][1]-pts[i][1])*t);drawBoat(x,y,NCOL(u.tag),.8)}}
+  UI.boatHits=[];
+  for(const u of S.units){if(!u.sea)continue;const[bx,by]=boatPos(u);const[x,y]=toS(bx,by);drawBoat(x,y,NCOL(u.tag),.8);if(u.tag===S.player){if(UI.units.includes(u)){ctx.strokeStyle='#fff4c8';ctx.lineWidth=2;ctx.strokeRect(x-13,y-9,26,18)}const h=UI.boatHits.find(h=>h.dst===u.sea.dst&&Math.hypot(h.x-x,h.y-y)<2);if(h)h.us.push(u);else UI.boatHits.push({x,y,dst:u.sea.dst,us:[u]})}}}
 function drawBoat(x,y,col,s){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ctx.fillStyle=col;ctx.strokeStyle='#0d0c0a';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(-12,-1);ctx.lineTo(12,-1);ctx.lineTo(8,5);ctx.lineTo(-9,5);ctx.closePath();ctx.fill();ctx.stroke();ctx.fillRect(-4,-6,7,5);ctx.strokeRect(-4,-6,7,5);ctx.restore()}
 function drawFleets(){UI.fleetHits=[];const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
   const simp=UI.k<SPLIT_K&&!!S.player;const tot=f=>SHIP_KEYS.reduce((a,k)=>a+f.ships[k],0);
@@ -333,6 +333,7 @@ function leftClick(x,y,shift){
     UI.prov=c.p;renderPinfo();UI.dirty=true;return}}
   for(const h of UI.battleHits||[]){if(Math.hypot(x-h.x,y-h.y)<=12){UI.prov=h.E;renderPinfo();UI.dirty=true;return}}
   for(const h of UI.fleetHits){if(x>=h.x&&x<=h.x+h.w&&y>=h.y&&y<=h.y+h.h){if(h.f.tag===S.player&&UI.started){UI.fleet=h.f;UI.units=[];renderSel();UI.dirty=true;return}}}
+  /* 點海上的運兵船:選取船上的師,可以改目的地 */if(UI.started)for(const h of UI.boatHits||[]){if(Math.abs(x-h.x)<=13&&Math.abs(y-h.y)<=9){const L=h.us.filter(u=>u.sea);if(!L.length)continue;UI.units=shift?[...new Set([...UI.units,...L])]:L;UI.fleet=null;UI.prov=-1;renderSel();renderPinfo();UI.dirty=true;return}}
   const r=regionAt(x,y);
   if(!UI.started){if(r>=0&&r<NL){UI.pick=S.prov[r].c;renderStart();{const ch=document.querySelector('#start .chosen');if(ch)ch.scrollIntoView({block:'nearest',behavior:'smooth'})}UI.prov=r;UI.dirty=true}return}
   if(!shift){UI.units=[];UI.fleet=null}
@@ -349,6 +350,9 @@ function orderRegion(r,keep){if(!UI.started)return;
   if(UI.planArmy!=null&&r<NL){const N=N_(S.player);const A=(N.armies||[]).find(a=>a.id===UI.planArmy);if(!A){UI.planArmy=null;planHint();return}
     if(A)setArmyTarget(N,A,r);return}
   paraChk();if(UI.para&&UI.units.length&&r<NL){UI.para=false;let ok=0,err='';const go=[];for(const u of UI.units){const e=orderPara(u,r);if(e===true){ok++;go.push(u)}else err=e}if(ok){toast(`${ok} 個師團開始空降${pname(r)}。`,'good');const v=invPow(S.player,go,r);if(v.nD)toast('空降預估:'+paraTxt(v),v.ap<=v.dp*.8*1.3?'warn':'good');if(err)toast(`${UI.units.length-ok} 個師沒有出發:${err}`,'warn');if(!keep)UI.units=[]}else toast(err,'warn');UI.dirty=true;renderSel();return}
+  /* 海上的師:改目的地(今天才下令、還沒出港的,取消後照一般命令重下) */if(UI.units.length&&r<NL){for(const u of UI.units)if(u.sea&&u.sea.d0===S.day)seaCancel(u);const at=UI.units.filter(u=>u.sea);if(at.length){let ok=0,d=0,err='',bad=null;for(const u of at){const e=seaDivert(u,r,'pl');if(e===true){ok++;d=Math.max(d,u.sea.days);if(u.sea.danger)bad=u.sea.route}else err=e}
+      if(ok){const m=`${ok} 個在海上的師改往${pname(r)},約 ${d} 天後抵達。`;log(m,'','mil');toast(m+(bad?`注意:航線會被敵艦威脅,${routeWorstTxt(S.player,bad)}`:''),bad?'warn':'good')}if(err)toast(`${at.length-ok} 個在海上的師沒有改變航向:${err}`,'warn');
+      if(ok&&!keep)UI.units=UI.units.filter(u=>!u.sea);UI.dirty=true;renderSel();if(!UI.units.some(u=>!u.sea))return}}
   if(UI.units.length&&r<NL){const us=UI.units.slice(),go=opt=>{UI.units=us.filter(u=>S.units.includes(u));orderGo(r,keep,opt)};const sc=seaChoice(us,r);
     if(sc&&sc.noCtl==null){const t=sc.thru.slice(0,3).map(pname).join('、')+(sc.thru.length>3?' 等':'');askPick(`進攻${pname(r)}:要怎麼去?\n\n・走陸路:約 ${sc.ld} 天(不含戰鬥),要先打過${t}。\n・經海路登陸:約 ${sc.sd} 天,直接在${pname(r)}上岸,登陸時攻擊力打折,途中需要艦隊護航。${(x=>x?'\n\n經海路:'+x.t:'')(landPlan(us,r,{sea:true}))}`,['走陸路','經海路登陸']).then(k=>{if(k<0)return;go(k===1?{sea:true}:null)});return}
     /* 只能從海上登陸敵方省份:出發前先問,並顯示勝算 */const lp=landPlan(us,r,null);if(lp){askYes(`登陸${pname(r)}:${lp.n} 個師經海路進攻,約 ${lp.d} 天後上岸。\n\n${lp.t}${lp.n<us.length?`\n\n另外 ${us.length-lp.n} 個師走陸路,或不能出發。`:''}`,'出發登陸','取消').then(y=>{if(y)go(null)});return}
@@ -918,7 +922,8 @@ function paneArmy(){const N=N_(S.player);const us=S.units.filter(u=>u.tag===S.pl
   h+=`<h2>部隊位置</h2><div class="btns"><button class="sm" data-act="selall">選取全部</button></div>`;
   const by={};for(const u of us){const k=u.sea?'sea':u.p;(by[k]=by[k]||[]).push(u)}
   for(const[p,l]of Object.entries(by)){const str=l.reduce((a,u)=>a+u.str,0)/l.length;
-    h+=`<div class="row"><span class="grow"><b>${p==='sea'?'海上運輸中':esc(pname(+p))}</b><div class="small mut">${l.filter(u=>u.type==='inf').length} 步兵 · ${l.filter(u=>u.type==='arm').length} 裝甲${l.some(u=>u.att!=null)?' · 進攻中':''}</div></span>${bar(str)}${p==='sea'?(l.some(u=>u.sea&&u.sea.d0===S.day&&!u.sea.para)?`<button class="sm" data-act="seacx" title="今天才下令、還沒出港的海運可以取消,部隊留在原本的港口">取消今天的海運(${l.filter(u=>u.sea&&u.sea.d0===S.day&&!u.sea.para).length})</button>`:''):`<button class="sm" data-act="selp" data-k="${p}">選取</button>`}</div>`}
+    h+=`<div class="row"><span class="grow"><b>${p==='sea'?'海上運輸中':esc(pname(+p))}</b><div class="small mut">${l.filter(u=>u.type==='inf').length} 步兵 · ${l.filter(u=>u.type==='arm').length} 裝甲${l.some(u=>u.att!=null)?' · 進攻中':''}</div></span>${bar(str)}${p==='sea'?(l.some(u=>u.sea&&u.sea.d0===S.day&&!u.sea.para)?`<button class="sm" data-act="seacx" title="今天才下令、還沒出港的海運可以取消,部隊留在原本的港口">取消今天的海運(${l.filter(u=>u.sea&&u.sea.d0===S.day&&!u.sea.para).length})</button>`:''):`<button class="sm" data-act="selp" data-k="${p}">選取</button>`}</div>`;
+    /* 海上的部隊依目的地分列,選取後可以改目的地 */if(p==='sea'){const g={};for(const u of l)if(!u.sea.para)(g[u.sea.dst]=g[u.sea.dst]||[]).push(u);for(const d in g)h+=`<div class="row small"><span class="grow mut">前往${esc(pname(+d))} · ${g[d].length} 師 · 約 ${Math.max(...g[d].map(u=>u.sea.days))} 天</span><button class="sm" data-act="selsea" data-k="${d}" title="選取後,右鍵點我方或盟友的港口可以改目的地,也可以返航">選取</button></div>`}}
   return h}
 /* 還沒出港的海運(今天才下令,例如暫停中下的命令)可以取消:部隊留在原本的港口 */function seaCancel(u){const s=u.sea;if(!s||s.d0!==S.day||s.para)return false;if(S._emb){const k=s.from+'>'+s.dst;const e=S._emb[k];if(e&&--e.n<=0)delete S._emb[k]}u.sea=null;if(s.from!=null)u.p=s.from;rebuildIndex();return true}
 function paneAir(){const N=N_(S.player);
@@ -1493,6 +1498,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'tdel':N.train.splice(i,1);break;
     case'selall':UI.units=S.units.filter(u=>u.tag===S.player&&!u.sea);UI.fleet=null;renderSel();UI.dirty=true;break;
     case'gop':{const p=+k;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderPinfo();UI.dirty=true;break}
+    case'selsea':UI.units=S.units.filter(u=>u.tag===S.player&&u.sea&&!u.sea.para&&u.sea.dst===+k);UI.fleet=null;UI.prov=-1;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
     case'selfleet':{const f=S.fleets.find(x=>x.id===+k);if(f){UI.fleet=f;UI.units=[];centerOn(SEA(f.z).x,SEA(f.z).y,Math.max(UI.k,.9));renderSel()}break}
     case'p2dis':{if(p2Dismiss(N,k))toast('已解聘。同職位 30 天內不能再聘。','');break}
@@ -1549,7 +1555,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'seltpl':UI.units=UI.units.filter(u=>UT(u).n===k);UI.dirty=true;renderSel();break;
     case'manback':N.manKeep=!N.manKeep;break;
     case'unman':{let c=0;for(const u of UI.units)if(u.tag===S.player){if(u.spA!=null)spoFree(N,u,true);u.man=false;u.manK=null;u.mDst=null;u.manAtk=null;if(u.path.length||u.att!=null){u.path=[];u.att=null;c++}}UI.dirty=true;toast(`這些師團已交還集團軍指揮${c?`;其中 ${c} 個師原本的手動移動或進攻已取消,由集團軍重新安排`:''}。`,'good');}renderSel();break;
-    case'selloc':{const u=UI.units[0];if(u){const q=P[u.p];centerOn(q.x,q.y,Math.max(UI.k,1))}break}
+    case'selloc':{const u=UI.units[0];if(u){const q=u.sea?(([x,y])=>({x,y}))(boatPos(u)):P[u.p];centerOn(q.x,q.y,Math.max(UI.k,1))}break}
     case'selcat':UI.units=UI.units.filter(u=>ucat(u)===k);UI.dirty=true;renderSel();break;
     case'selkeep':{const n=+k||Math.floor(+(($('selkeepn')||{}).value)||0);if(!(n>=1)){toast('請填要留下的師數(1 以上)。','warn');break}selKeepDo(n);break}
     case'selhalf':UI.units=UI.units.slice(0,Math.ceil(UI.units.length/2));UI.dirty=true;renderSel();break;
@@ -1562,7 +1568,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'btdet':{const kk=b.dataset.k;UI.btDet=UI.btDet===kk?null:kk;renderPane(true);if(UI.prov>=0)renderPinfo();break}
     case'btopen':e.preventDefault();UI.btOpen=!UI.btOpen;renderPane(true);break;
     case'nvopen':e.preventDefault();UI.nvOpen=!UI.nvOpen;renderPane(true);break;
-    case'stop':{let cx=0,on=0;for(const u of UI.units){u.path=[];u.att=null;if(u.sea){if(seaCancel(u))cx++;else on++}}if(cx||on)toast(`${cx?`已取消 ${cx} 個師的海運(今天才下令,還沒出港)。`:''}${on?`${on} 個師已經在海上,要到港後才能再下令。`:''}`,cx?'good':'warn');UI.dirty=true;renderSel();renderPane(true);break}
+    case'stop':{let cx=0,on=0;for(const u of UI.units){u.path=[];u.att=null;if(u.sea){if(seaCancel(u))cx++;else on++}}if(cx||on)toast(`${cx?`已取消 ${cx} 個師的海運(今天才下令,還沒出港)。`:''}${on?`${on} 個師已經在海上,不能停下;可以右鍵點我方或盟友的港口改目的地,或返航。`:''}`,cx?'good':'warn');UI.dirty=true;renderSel();renderPane(true);break}
     case'seacx':{let cx=0;for(const u of S.units)if(u.tag===S.player&&u.sea&&seaCancel(u))cx++;toast(cx?`已取消 ${cx} 個師今天下的海運,部隊留在原本的港口。`:'沒有可以取消的海運(已經出港的不能取消)。',cx?'good':'warn');UI.dirty=true;renderPane(true);break}
     case'moveto':movePicker();return;
     case'reinf':if(UI.prov>=0)reinfGo(UI.prov);return;
