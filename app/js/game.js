@@ -733,13 +733,13 @@ const PORT_PV=4,PORT_N=2,PORT_MAX=.05;
 const PCG_PV=10;
 function bigCityNear(tag,i){if(PV[i]<PCG_PV||P[i].tag!==tag||S.prov[i].c!==tag||colonial(tag,i)||window.CAPT==='oldpcg')return 0;if(hostileAdj(tag,i))return 2;return NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0}
 function portGuardList(tag){const N=N_(tag);if(!S.exp||!N||N.autoPort===false||!N.war.length)return[];const fl=S.fleets.some(f=>atWar(tag,f.tag)&&navStr(f)>0);const L=[],bc={};
-  for(let i=0;i<NL;i++){const b=bigCityNear(tag,i);if(b){bc[i]=b;L.push(i)}else if(fl&&P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i)}return L.sort((a,b)=>(bc[b]||0)-(bc[a]||0)||PV[b]-PV[a])}
+  for(let i=0;i<NL;i++){/* 佔領來的大城市(勝利點 10 以上):沿海或敵軍靠近時也留守 */if(P[i].tag!==tag){if(PV[i]>=PCG_PV&&S.prov[i].c===tag){const h=hostileAdj(tag,i)?2:NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0;if(h){bc[i]=h;L.push(i)}else if(fl&&P[i].s.length)L.push(i)}continue}const b=bigCityNear(tag,i);if(b){bc[i]=b;L.push(i)}else if(fl&&P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i)}return L.sort((a,b)=>(bc[b]||0)-(bc[a]||0)||PV[b]-PV[a])}
 function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L);let n=0,all=0;
   for(const u of S.units){if(u.tag!==tag)continue;if(!u.sea)all++;if(u.og==null||u.ogk!=='port')continue;if(need.has(u.og))n++;else{u.og=null;u.ogk=null;u.gar=false}}
   if(!L.length)return;const cap=Math.ceil(all*PORT_MAX),pool=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null&&!u.path.length&&u.att==null&&u.str>=.3),used=new Set(),by={};
   const have=p=>S.units.filter(u=>!u.sea&&(u.og===p&&u.tag===tag||u.p===p&&!u.path.length&&u.att==null&&u.tag===tag/* 只算本國的師:盟軍隨時會調走 */&&u.str>=.3)).length;
   /* 前線上的大城市:只算已經指定駐守的師(前線的師隨時會移走),先把城裡現有的師留下來,不夠再從後方派 */
-  const front=new Set(L.filter(p=>bigCityNear(tag,p)===2)),own=p=>S.units.filter(u=>u.tag===tag&&!u.sea&&u.og===p).length;
+  const front=new Set(L.filter(p=>PV[p]>=PCG_PV&&hostileAdj(tag,p)&&(P[p].tag!==tag||bigCityNear(tag,p)===2))),own=p=>S.units.filter(u=>u.tag===tag&&!u.sea&&u.og===p).length;
   for(const p of front)for(const u of (S.at[p]||[]).filter(u=>{if(u.tag!==tag||u.sea||u.type!=='inf'||u.og!=null||u.hg!=null||u.man||u.gar||u.vol||u.path.length||u.att!=null||u.str<.3)return false;const A=u.army!=null&&(N.armies||[]).find(A=>A.id===u.army);return !(A&&(A.obj!=null||A.hold||A.manFront))}).sort((a,b)=>b.org*b.str-a.org*a.str)){if(n>=cap||own(p)>=PORT_N)break;used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;n++;by[p]=(by[p]||0)+1}
   for(let k=1;k<=PORT_N;k++)for(const p of L){if(n>=cap)break;if((front.has(p)?own(p):have(p))>=k)continue;
     for(const u of pool.filter(u=>!used.has(u)&&(u.p===p||!need.has(u.p)||have(u.p)>PORT_N)).sort((a,b)=>km(a.p,p)-km(b.p,p)).slice(0,5)){const path=u.p===p?[]:findPath(tag,u.p,p,u.type,true);if(!path||u.p!==p&&!path.length)continue;
@@ -1561,7 +1561,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
-  log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
+  log(`${nm(t)}投降了!領土由${nm(main)}等佔領國接管。`,'big');/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&S.day-c.d<365)){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
   (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);
   // 宗主國投降:附庸國跟著停戰,恢復獨立
   for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}

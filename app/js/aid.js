@@ -72,6 +72,10 @@ function aidResultHTML(N,T){const r=S.aidOut&&S.aidOut[N.tag]&&S.aidOut[N.tag][T
   return `<div class="small" style="margin:4px 0 8px;padding:6px 8px;border:1px solid #4a5a44;border-radius:6px"><b>援助成果</b>(從 ${d.y}/${d.m}/${d.d} 第一次援助到現在):${sent.join('、')||'還沒有送達的援助'}。<br>${_aEsc(nm(T.tag))}的師團:${r.div0} → ${dv}。和它接壤的敵軍:${r.en0} → ${en} 個師${T.war.length?'':'(目前沒有交戰)'}。<br><span class="mut">這些是同一段時間的變化,不全是援助造成的;敵軍增加代表它牽制了更多敵人。</span></div>`}
 function aidCredit(f,t,ic){aidTrack(f,t,ic,0);const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;for(const e of en)ctbAdd(e,f,CTB_AID,ic/en.length)}
 const aidNewId=()=>(S.aidId=(S.aidId||0)+1);
+/* 盟友之間的援助:每月合併成一行(依收到的國家);和我國有關的照舊逐筆寫 */
+function aidAlly(f,t,k,n){if(!S.player||aidSeen(f,t)||!allied(S.player,t))return;const w=k==='fac'?'借用軍工廠':EQ[k].n;
+  logAgg('aidAl','','dip',A=>{const o=A.it[t]=A.it[t]||{};o[w]=(o[w]||0)+n},A=>{const L=Object.entries(A.it);const s=o=>Object.values(o).reduce((a,b)=>a+b,0);L.sort((a,b)=>s(b[1])-s(a[1]));
+    return `本月盟友互相援助:${L.slice(0,4).map(([t,o])=>`${nm(t)}收到${Object.entries(o).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([w,n])=>`${w} ${n}${w==='借用軍工廠'?' 座':''}`).join('、')}${Object.keys(o).length>3?'等':''}`).join(';')}${L.length>4?`;另有 ${L.length-4} 國`:''}。`})}
 const aidSeen=(...t)=>S.player&&t.some(x=>x===S.player);
 // 送裝備(呼叫前已確定對方要收 n)
 function aidShip(D,R,k,n){const r=aidRoute(D.tag,R.tag);/* 裝備代數:送最新的一代,到貨時保留代數 */let ga=null;if(isGenEq(k)){genSync1(D,k,0);const a=genArr(D,k).slice();D.stock[k]-=n;ga=a.map(()=>0);let left=n;for(let g=a.length-1;g>=0&&left>1e-9;g--){const t=Math.min(a[g],left);ga[g]=t;left-=t}const A=genArr(D,k);for(let g=0;g<A.length;g++)A[g]-=ga[g]}else D.stock[k]-=n;aidS().push({id:aidNewId(),k:'eq',f:D.tag,t:R.tag,e:k,n,arr:S.day+r.days,ga});(S.aidN=S.aidN||{eq:0,fac:0,ic:0}).eq++;return r.days}
@@ -99,11 +103,11 @@ function aidDay(){if(!S.aidQ||!S.aidQ.length){aidClamp();return}const L=S.aidQ;
     if(a.k==='eq'){if(gone){if(F&&F.alive){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n}L.splice(i,1);continue}if(S.day<a.arr)continue;L.splice(i,1);
       const r=aidRoute(a.f,a.t);if(!r.days){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n;if(aidSeen(a.f,a.t))log(`送往${nm(a.t)}的${EQ[a.e].n} ${a.n} 因路線中斷(${r.why})退回${nm(a.f)}。`,'warn');continue}
       aidGift(T,a.e,a.n,a.ga);const ic=aidIC(a.e,a.n);aidCredit(a.f,a.t,ic);S.aidN.ic+=ic;(S.aidLog=S.aidLog||[]).push({d:S.day,f:a.f,t:a.t,e:a.e,n:a.n});if(S.aidLog.length>400)S.aidLog.splice(0,100);
-      if(aidSeen(a.f,a.t)||allied(S.player,a.t))log(`${nm(a.f)}援助的${EQ[a.e].n} ${a.n} 已送達${nm(a.t)}。`,a.t===S.player?'good':'');continue}
+      aidAlly(a.f,a.t,a.e,a.n);if(aidSeen(a.f,a.t))log(`${nm(a.f)}援助的${EQ[a.e].n} ${a.n} 已送達${nm(a.t)}。`,a.t===S.player?'good':'');continue}
     // 工廠
     if(gone){L.splice(i,1);continue}
     if(!a.on){if(S.day<a.arr)continue;const r=aidRoute(a.f,a.t);if(!r.days){L.splice(i,1);if(aidSeen(a.f,a.t))log(`${nm(a.f)}借給${nm(a.t)}的軍工廠因路線中斷(${r.why})取消。`,'warn');continue}
-      a.on=true;if(aidSeen(a.f,a.t)||allied(S.player,a.t))log(`${nm(a.f)}借給${nm(a.t)}的 ${a.n} 座軍工廠開始生產(到 ${fmtDay(a.end)})。`,a.t===S.player?'good':'');continue}
+      a.on=true;aidAlly(a.f,a.t,'fac',a.n);if(aidSeen(a.f,a.t))log(`${nm(a.f)}借給${nm(a.t)}的 ${a.n} 座軍工廠開始生產(到 ${fmtDay(a.end)})。`,a.t===S.player?'good':'');continue}
     if(S.day>=a.end){L.splice(i,1);if(aidSeen(a.f,a.t))log(`${nm(a.f)}借給${nm(a.t)}的 ${a.n} 座軍工廠到期,已收回。`);continue}
     aidCredit(a.f,a.t,a.n);S.aidN.ic+=a.n}
   aidClamp()}
@@ -137,7 +141,7 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
   const ndD=eqNeed(D);
   if(!aidWeak(D)){const C=Object.values(S.nations).filter(R=>R.alive&&R.tag!==D.tag&&R.ai&&aidOK(D.tag,R.tag)&&aidNeedy(R)&&aidRoute(D.tag,R.tag).days).sort((a,b)=>coreLost(b)-coreLost(a));
     const R=C[0];if(R){
-      for(const k of AID_LAND_EQ){const s=aidSurplus(D,k,ndD);if(s<=0)continue;const n=aidAccept(R,k,s);if(aidIC(k,n)>=20){aidShip(D,R,k,n);if(allied(S.player,R.tag)||allied(S.player,D.tag))log(`${nm(D.tag)}送出${EQ[k].n} ${n} 援助${nm(R.tag)}。`)}}
+      for(const k of AID_LAND_EQ){const s=aidSurplus(D,k,ndD);if(s<=0)continue;const n=aidAccept(R,k,s);if(aidIC(k,n)>=20){aidShip(D,R,k,n);if(aidSeen(R.tag,D.tag))log(`${nm(D.tag)}送出${EQ[k].n} ${n} 援助${nm(R.tag)}。`)}}
     }
     // 主動借工廠:給還在打共同敵人、至少 5 個師的國家(幾乎打不了仗的流亡國家不借);部隊越多越優先,本土被佔越多再加一點
     // 借出方:本土沒有跟敵國陸地接壤(兵工廠角色,例如美國、英國),而且工業比對方大、對方不是自己的附庸,才平常借;盟友本土被佔超過 20% 時任何參戰國都可以借(緊急援助)

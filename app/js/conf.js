@@ -88,7 +88,7 @@ function confBidsAI(c,X){const r=c.round+1/* 這次要開標的輪次 */;
   for(const o of cand){const min=Math.ceil(o.L.base*CONF_MIN);let b=Math.min(Math.round(budget*o.v/sv),Math.round(o.v*cap),left);if(dl.has(o.L.id))b=Math.max(b,Math.min(left,Math.round(Math.min(o.L.base*ex,o.v*cap))));if(b<min){if(left>=min)b=min;else continue}out[o.L.id]=b;left-=b}
   return out}
 // 兌現:當場拿到點數,放棄這塊
-function confCash(c,X,L){if(L.resv||!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(c.keep[X]=c.keep[X]||{})[L.id]=false;const g=Math.round(CONF_CASH*L.base*L.hold[X]);c.pts[X]+=g;return g}
+function confCash(c,X,L){if(L.resv||!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(c.keep[X]=c.keep[X]||{})[L.id]=false;const g=Math.round(CONF_CASH*L.base*L.hold[X]);c.pts[X]+=g;(c.cashed=c.cashed||{})[X]=(c.cashed[X]||0)+g;return g}
 // 有效出價:保留持有權的國家打折
 const confEff=(c,X,L,b)=>b/(1-CONF_KEEP*(c.keep[X]?.[L.id]!==false?(L.hold[X]||0):0));
 // 一輪出價結算(bids: {國家:{拍賣品:點數}})

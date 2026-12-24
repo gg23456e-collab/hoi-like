@@ -9,7 +9,8 @@ function chronOn(){return !!(S&&S.player&&N_(S.player))}
 function chron(msg,kind){if(!chronOn())return;const L=S.chron=S.chron||[];const last=L[L.length-1];if(last&&last.d===S.day&&last.msg===msg)return;L.push({d:S.day,msg,k:kind||''});if(L.length>CHRON_MAX)L.splice(0,L.length-CHRON_MAX)}
 // 援助紀錄:我國援助過誰(第一次援助的日期)
 function chronAided(t){if(!chronOn())return;const A=S.aidBy=S.aidBy||{};if(A[t]==null){A[t]=S.day;chron(`第一次援助${nm(t)}。`,'aid')}}
-function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];return d!=null?`在${nm(t)}最困難的時候,我國曾伸出援手(${dstr(d)}起)。`:''}
+/* 一國一局只說一次 */function chronAidSaid(t){return !!(S.aidSaid&&S.aidSaid[t]!=null)}
+function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];if(chronAidSaid(t))return '';if(d!=null)(S.aidSaid=S.aidSaid||{})[t]=S.day;return d!=null?`在${nm(t)}最困難的時候,我國曾伸出援手(${dstr(d)}起)。`:''}
 // ---------- 掛在既有函式上(只讀結果,不改行為) ----------
 {const o=window.aidSendEq;window.aidSendEq=function(D,R,k,n){const r=o.apply(this,arguments);try{if(r&&r.ok&&D&&D.tag===S.player&&R){chronAided(R.tag);chron(`援助${nm(R.tag)}:${EQ[k]?EQ[k].n:k} ${Math.round(r.n||n)}。`,'aid')}}catch(e){}return r}}
 {const o=window.aidLend;window.aidLend=function(D,R,n,months){const r=o.apply(this,arguments);try{if(r&&r.ok&&D&&D.tag===S.player&&R){chronAided(R.tag);chron(`借給${nm(R.tag)} ${Math.round(r.n||n)} 座軍工廠${months?`,為期 ${months} 個月`:''}。`,'aid')}}catch(e){}return r}}
@@ -18,7 +19,7 @@ function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];return d!=null?`在${nm(t)}
 {const o=window.joinFaction;window.joinFaction=function(t,fk){const was=N_(t)&&N_(t).fac;const r=o.apply(this,arguments);try{if(t===S.player&&N_(t).fac===fk&&was!==fk)chron(`加入「${S.fac[fk].n}」陣營。`,'dip')}catch(e){}return r}}
 {const o=window.capitulate;window.capitulate=function(t){const me=S.player,n0=nm(t);/* 投降前的國名(和會可能立刻把它改成傀儡政府) */const en=me&&atWar(me,t),al=me&&t!==me&&allied(me,t);const aidedEn=S.aidBy?Object.keys(S.aidBy).filter(x=>x!==t&&alive(x)&&atWar(x,t)):[];const r=o.apply(this,arguments);
   try{if(t===me)chron('我國投降。','loss');else if(en)chron(`敵國${n0}投降。`,'win');else if(al)chron(`盟國${n0}投降。`,'loss');
-    /* 只在受援國現在還不是我國的敵人、投降的也不是我國盟友時才提(原本法國投降時會說「波蘭的敵人法國投降了,我國曾援助波蘭」,而波蘭已經是敵國) */if(!al&&t!==me)for(const x of aidedEn)if(alive(x)&&x!==me&&!atWar(me,x)){const m=`${nm(x)}的敵人${n0}投降了。${chronAidLine(x)}`;chron(m,'aid');log(m,'good')}}catch(e){}return r}}
+    /* 只在受援國現在還不是我國的敵人、投降的也不是我國盟友時才提(原本法國投降時會說「波蘭的敵人法國投降了,我國曾援助波蘭」,而波蘭已經是敵國) */if(!al&&t!==me)for(const x of aidedEn)if(alive(x)&&x!==me&&!atWar(me,x)&&!chronAidSaid(x)){const m=`${nm(x)}的敵人${n0}投降了。${chronAidLine(x)}`;chron(m,'aid');log(m,'good')}}catch(e){}return r}}
 {const o=window.confApply;window.confApply=function(c){const me=S.player;const before=new Set();if(me)for(let i=0;i<NL;i++)if(S.prov[i].o===me)before.add(i);const t=c&&c.t;const r=o.apply(this,arguments);
   try{if(me&&t){const got=[];for(let i=0;i<NL;i++)if(S.prov[i].o===me&&!before.has(i))got.push(i);got.sort((a,b)=>PV[b]-PV[a]);
     if(got.length)chron(`${nm(t)}和會:我國取得${got.slice(0,3).map(pname).join('、')}${got.length>3?` 等 ${got.length} 個省份`:''}。`,'win');
@@ -28,7 +29,7 @@ function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];return d!=null?`在${nm(t)}
   if(q.mine&&n>=3)chron(`${n} 個師在${pname(q.p)}被殲滅。`,'loss');else if(!q.mine&&n>=5)chron(`在${pname(q.p)}殲滅${nm(q.tag)} ${n} 個師。`,'win')}}}catch(e){}return o.apply(this,arguments)}}
 // 國策:只記路線選擇(有互斥)、非歷史與大型國策
 {const o=window.focusDay;window.focusDay=function(N){const me=N&&N.tag===S.player&&N.focus;const n0=me?N.focus.done.length:0;const r=o.apply(this,arguments);
-  try{if(me&&N.focus.done.length>n0)for(const id of N.focus.done.slice(n0)){const f=focusById(N.tag,id);if(!f)continue;const op=focusOpt(f);if(f[6].length||op.alt||op.tier==='l')chron(`完成國策「${f[1]}」。`,'focus')}}catch(e){}return r}}
+  try{if(me&&N.focus.done.length>n0)for(const id of N.focus.done.slice(n0)){const f=focusById(N.tag,id);if(!f||N.focus.skip&&N.focus.skip[id])continue;const op=focusOpt(f);if(f[6].length||op.alt||op.tier==='l')chron(`完成國策「${f[1]}」。`,'focus')}}catch(e){}return r}}
 // 每天:本國重要城市的得失、攻佔敵國首都、受援國收復首都或重要城市
 function chronCtl(i,t){const c=S.prov[i].c;return c===t||allied(t,c)}
 /* 這次易手是不是打仗以外的原因(停戰歸還、和會、併入):看城市歷史紀錄;還沒記到的先補記 */function chronHow(i){try{cityScan('e',i)}catch(e){}const L=S.city&&S.city.L[i],l=L&&L[L.length-1];if(l&&l[0]>=S.day-1&&l[1]===S.prov[i].c)return l[4]!=='f';/* 沒有紀錄:控制者換人、又沒有交戰,就不是被打下來的 */return !atWar(S.player,S.prov[i].c)}

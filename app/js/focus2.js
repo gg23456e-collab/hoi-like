@@ -54,13 +54,24 @@ function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCU
     const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null};
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
+    if(FOC_VS[f.id]&&!(f.excl||[]).length)o.vs=FOC_VS[f.id];
     if(f.hist===false)o.alt=1;
     return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
   L.sig=sig;return FOCUS2C[tag]=L}
 function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])}
+/* 針對特定敵國的國策:這些國家都投降後自動收起(算完成、沒有效果,後面的國策不會卡住;進行中的讓它做完)。所有國家相同;有互斥的不收(收起會鎖掉另一條路)。CAPT=oldvs 關閉 */
+const FOC_VS={};for(const [t,ids] of [
+  [['JAP'],'chi_yangtze chi_survival chi_cq chi_guerrilla chi_league chi_sov chi_usaid chi_lend cl_guerrilla cl_burma cl_trucks cl_xy u_tigers'],
+  [['GER'],'e_ansov el_hg el_coast el_area el_overlord el_bbc fra_saar fl_block fl_lowc fl_north is_bavaria sov_partisan sl_partisan ul_8af u_atl'],
+  [['ITA'],'el_belly fl_med fra_medfleet'],[['GER','ITA'],'el_torch'],[['SOV'],'ger_blau gl_ostwall'],[['ENG'],'ger_sealion2 ger_afrika ger_wolf il_convoy il_medair il_suez il_nafort'],[['USA'],'jl_zengen']])for(const id of ids.split(' '))FOC_VS[id]=t;
+/* 已經投降、而且現在沒有和我國交戰 */
+function foeOut(me,t){return t!==me&&!atWar(me,t)&&(S.caps||[]).some(c=>c.t===t)}
+function focusStale(N,o){return !!(o.vs&&window.CAPT!=='oldvs'&&o.vs.every(t=>foeOut(N.tag,t)))}
 // 每 7 天檢查:條件已達成的國策直接完成(不給效果,因為目的已經達到),進行中的也一樣
-function focusBypass(N){const L=focusList(N.tag);const F=N.focus;if(!F)return;
-  for(const f of L){const o=focusOpt(f);if(!o.bypass||F.done.includes(f[0]))continue;
+function focusBypass(N){const L=focusList(N.tag);const F=N.focus;if(!F)return;const gone=[];
+  for(const f of L){const o=focusOpt(f);if(F.done.includes(f[0]))continue;const stale=focusStale(N,o)&&F.cur!==f[0];if(!stale&&!o.bypass)continue;
     if(!f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r)))continue;if(f[6].some(x=>F.done.includes(x)))continue;
+    if(stale){F.done.push(f[0]);(F.doneD=F.doneD||{})[f[0]]=S.day;(F.skip=F.skip||{})[f[0]]=1;gone.push(f);continue}
     if(!o.bypass())continue;F.done.push(f[0]);(F.doneD=F.doneD||{})[f[0]]=S.day;let wasCur=false;if(F.cur===f[0]){F.cur=null;F.prog=0;wasCur=true}
-    if(N.tag===S.player){log(`國策「${f[1]}」的目標已經達成,直接略過(${o.bt})。`,'good');if(wasCur&&typeof autoPauseHit==='function')autoPauseHit('focus',`國策「${f[1]}」的目標已達成、直接略過,請選下一個國策`)}}}
+    if(N.tag===S.player){log(`國策「${f[1]}」的目標已經達成,直接略過(${o.bt})。`,'good');if(wasCur&&typeof autoPauseHit==='function')autoPauseHit('focus',`國策「${f[1]}」的目標已達成、直接略過,請選下一個國策`)}}
+  if(gone.length&&N.tag===S.player){const ts=[...new Set(gone.flatMap(f=>focusOpt(f).vs))];log(`${ts.map(nm).join('、')}已經投降,過時的國策自動收起:${gone.map(f=>`「${f[1]}」`).join('、')}(沒有效果,不影響後面的國策)。`)}}
