@@ -157,6 +157,9 @@ const HM_IDLE=.25;
 /* 每個前線空域的戰鬥機上限:敵機(轟炸機、支援機算一半)的 FT_K 倍,最少 FT_MIN 架再加上戰鬥規模 × FT_V;多的先去支援盟軍有敵機的前線,再剩的留在後方。所有國家和玩家的自動部署相同;CAPT=oldftr 恢復 */
 /* 支援盟軍前線的戰鬥機最多占全國的 FT_AL(1940 年英國把 500 架送去法國,本土沒剩多少);其餘留在後方。CAPT=oldal 恢復 */
 const FT_K=3,FT_MIN=50,FT_V=5,FT_AL=.3;
+/* 盟國土地上的前線:我軍占我方部隊不到 FT_MAIN 時算支援盟軍(1940 年英國只有幾個師在法國,原本整個法國都算自己的前線,飛機全派過去);占到就算自己的前線。看該空域和交戰地點旁邊的我方部隊。CAPT=oldmain 恢復 */
+const FT_MAIN=1/3;
+function airMain(tag,z){const Q=new Set(AZ[z].p);for(const b of S.battles||[])if((b.at===tag||b.dt===tag)&&PAZ[b.E]===+z){Q.add(b.E);for(const x of NB[b.E])if(x<NL)Q.add(x)}let me=0,all=0;for(const p of Q)for(const u of S.at[p]||[]){if(u.sea||!allied(tag,u.tag))continue;all++;if(u.tag===tag)me++}return!all||me/all>=FT_MAIN-1e-9}
 /* 戰況紀錄(每天):每國在每個空域的平均勝算 v(取對數,正的表示我方占優)與規模 n。約看最近一週,不會每天跳動。d:我方正在防守的比例 */
 const FW_K=.2,FW_EVEN=1.3,FW_WIN=2;
 function airBatDay(){if(!S.exp||window.CAPT==='oldfw')return;const D={};for(const b of S.battles||[]){const n=(b.nAall||0)+(b.nDall||0);if(!(n>0)||!(b.r>0))continue;const l=Math.log(Math.max(.1,Math.min(10,b.r))),z=PAZ[b.E];for(const[t,v,d]of[[b.at,l,0],[b.dt,-l,1]]){if(!t)continue;const X=D[t]=D[t]||{},o=X[z]=X[z]||{n:0,v:0,d:0};o.n+=n;o.v+=v*n;o.d+=d*n}}
@@ -183,7 +186,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
     for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:supPct(tag,+z),tp:iz[z].tp}}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
   if(S.exp&&window.CAPT!=='oldfw'&&N.war.length){const cz=airCoreZ(tag);for(const z in front){const w=why[z],f=airBatF(N,z),k=cz.has(+z)?1.5:1;if(f*k===1)continue;front[z]*=f*k;if(w){w.fb=f;w.core=k>1}}}
-  const alF={};/* 只有盟軍在守的前線 */for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat){if(front[z]>=1)alF[z]=front[z];delete front[z]}}
+  const alF={};/* 只有盟軍在守的前線 */for(const z in front){const w=why[z];if(front[z]>=1&&w&&!w.own&&w.bat&&S.exp&&window.CAPT!=='oldmain'&&window.CAPT!=='oldftr'&&!airMain(tag,z)){w.sup=1;alF[z]=front[z];continue}/* 只影響戰鬥機;支援機、轟炸機照舊跟著部隊 */if(front[z]<1||w&&!w.own&&!w.bat){if(front[z]>=1)alF[z]=front[z];delete front[z]}}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
   N.airWhy=why;
   if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
@@ -196,12 +199,13 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const st=k=>{let n=N.stock[k]||0;for(const z in LK)n-=LK[z][k]||0;return Math.max(0,Math.floor(n))};
   const fr=top(front,6),hm=top(home,3);
   /* 戰鬥機:前線空域再依敵方在那裡的飛機加權;沒有敵機的空域只要少量就有制空權,不必放滿 */
-  const frF=(()=>{const ea={};let te=0;for(const[z]of fr){let e=0;for(const t of N.war){const X=N_(t);const W2=X&&X.wing&&X.wing[z];if(W2)e+=(W2.ftr||0)+.5*((W2.cas||0)+(W2.bmb||0))}ea[z]=e;te+=e}return te>0?fr.map(([z,v])=>[z,v*(.3+2*ea[z]/te)]):fr})();
+  const frS=fr.some(([z])=>why[z]&&why[z].sup)?top(Object.fromEntries(Object.entries(front).filter(([z])=>!(why[z]&&why[z].sup))),6):fr;
+  const frF=(()=>{const ea={};let te=0;for(const[z]of frS){let e=0;for(const t of N.war){const X=N_(t);const W2=X&&X.wing&&X.wing[z];if(W2)e+=(W2.ftr||0)+.5*((W2.cas||0)+(W2.bmb||0))}ea[z]=e;te+=e}return te>0?frS.map(([z,v])=>[z,v*(.3+2*ea[z]/te)]):frS})();
   /* 後方:有敵機的空域照舊,沒有敵機的只留四分之一,省下的送前線。原本固定 28% 留在後方(羅馬 289 架、敵機 0)。所有國家和玩家的自動部署相同;CAPT=oldhm 恢復 */
   const hmE=S.exp&&window.CAPT!=='oldhm'?hm.map(([z,v])=>{let e=0;for(const t of N.war){const X=N_(t),w=X&&X.wing&&X.wing[z];if(w)e+=(w.ftr||0)+(w.cas||0)+(w.bmb||0)}return[z,e>=1?v:v*HM_IDLE]}):hm;
   if(S.exp&&window.CAPT!=='oldftr'&&N.war.length){const sm=L=>L.reduce((a,x)=>a+x[1],0),tot=st('ftr'),wg=(t,z)=>{const X=N_(t);return X&&X.wing&&X.wing[z]};
     const ea=z=>N.war.reduce((s,t)=>{const w=wg(t,z);return s+(w?(w.ftr||0)+.5*((w.cas||0)+(w.bmb||0)):0)},0);
-    const hs=!hm.length?0:fr.length?.28*sm(hmE)/sm(hm):.28;let left=tot*(1-hs),back=tot*hs;
+    const hs=!hm.length?0:frF.length?.28*sm(hmE)/sm(hm):.28;let left=tot*(1-hs),back=tot*hs;
     /* 自己的前線:照權重分,每處到上限為止 */const got={};let open=frF.map(([z,v])=>[z,v,Math.max(FT_MIN+FT_V*(front[z]||0),FT_K*ea(z))]);
     while(left>=1&&open.length){const tw=sm(open);if(!(tw>0))break;let used=0;for(const o of open){const x=Math.min(left*o[1]/tw,o[2]-(got[o[0]]||0));got[o[0]]=(got[o[0]]||0)+x;used+=x}left-=used;const n=open.length;open=open.filter(o=>o[2]-got[o[0]]>=1);if(open.length===n&&used<1)break}
     for(const z in got)put(z,'ftr',got[z]);
