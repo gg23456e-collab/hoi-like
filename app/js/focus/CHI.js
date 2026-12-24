@@ -72,7 +72,7 @@ function chiRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
   if(N.tag===S.player)log(`工廠內遷:${mil} 座軍工廠、${civ} 座民用工廠搬到大後方${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 // 遷都重慶
-function chiMoveCapital(N){const p=provByCity('重慶');if(p>=0&&S.prov[p].c===N.tag&&N.capital!==p){N.capital=p;S.dirtyMap=true;if(N.tag===S.player)log('國民政府遷都重慶。','big')}}
+function chiMoveCapital(N){const p=provByCity('重慶');if(p>=0&&S.prov[p].c===N.tag&&N.capital!==p){N.capital=p;N.capMv=(N.capMv||0)+1;S.dirtyMap=true;if(N.tag===S.player)log('國民政府遷都重慶。','big')}}
 // 沿江、沿海要塞
 // 史實的長江防線:吳福線、錫澄線(上海—南京,2 級)、馬當要塞(安慶)、武漢外圍(各 1 級);排工程,建造速度 +100%
 const CHI_RIVER=[['上海',2],['南京',2],['安慶',1],['武漢',1]];

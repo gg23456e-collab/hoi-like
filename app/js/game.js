@@ -963,19 +963,20 @@ function homeLostTick(N){const L=homeLostList(N.tag);const D=S.hlD=S.hlD||{};con
   const ex=homeExile(N);if(ex&&(old-14)%90!==0)return;/* 被佔的省份和上次提醒相同時只記在戰報、不暫停 */const sig=[...L].sort((x,y)=>x-y).join(',');const same=S.hlSig===sig;S.hlSig=sig;log(m+(same?'名單沒有變化,不暫停。':''),'bad');if(!ex&&!same&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('home',m,false,L[0])}
 // 遷都:大國首都失守後遷往後方
 const CAP2={CHI:['重慶','成都','昆明'],SOV:['古比雪夫','斯維爾德洛夫斯克','新西伯利亞'],USA:['丹佛']};
-function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
-  if(own.length<6)return;
+/* 最多遷 CAP_MV 次、只在本土遷(所有會遷都的國家相同);之後首都再被打下就算失守,不再搬。遷回原首都後重新計算。CAPT=oldreloc 恢復 */const CAP_MV=2;
+function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const lim=S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldreloc');if(lim&&(N.capMv||0)>=CAP_MV){if(t===S.player||allied(S.player,t)||atWar(S.player,t))log(`${nm(t)}已經遷都 ${CAP_MV} 次,不再遷都:${pname(N.capital)}仍是首都,算首都失守。`,'','mil');return}const own=[];S.prov.forEach((q,i)=>{if(q.c===t&&P[i].tag===t)own.push(i)});
+  if(own.length<6)return;if(lim){const h=own.filter(i=>!colonial(t,i));if(!h.length)return;own.length=0;own.push(...h)}
   let c=-1;for(const n of CAP2[t]||[]){const p=provByCity(n);if(p>=0&&S.prov[p].c===t){c=p;break}}
   // 備用首都:優先選離敵軍 3 格以上的省份,再比勝利點(避免遷到緊貼前線的大城市,例如中國遷到上海)
   if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);const far=i=>d[i]<0||d[i]>=3;
     own.sort((a,b)=>(far(b)-far(a))||(PV[b]-PV[a])||((d[b]<0?99:d[b])-(d[a]<0?99:d[a])));c=own[0]}
-  if(c===N.capital)return;N.capital=c;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
+  if(c===N.capital)return;N.capital=c;N.capMv=(N.capMv||0)+1;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
 /* 遷回原首都:戰時遷都的國家,原首都由自己控制、而且連續 CAP_HOME 天沒有戰爭時,首都遷回去。所有國家相同;CAPT=oldcaph 關閉 */
 const CAP_HOME=30;
 function capHomeDay(){for(const N of Object.values(S.nations)){if(!N.alive||N.cap0==null||N.capital===N.cap0){if(N.capHD!=null)delete N.capHD;continue}
   const q=S.prov[N.cap0];if(N.war.length||!q||q.o!==N.tag||q.c!==N.tag){if(N.capHD!=null)delete N.capHD;continue}
   if(N.capHD==null){N.capHD=S.day;continue}if(S.day-N.capHD<CAP_HOME)continue;
-  const a=N.capital;delete N.capHD;N.capital=N.cap0;S.dirtyMap=true;const m=`${nm(N.tag)}把首都從${pname(a)}遷回${pname(N.capital)}。`;
+  const a=N.capital;delete N.capHD;delete N.capMv;N.capital=N.cap0;S.dirtyMap=true;const m=`${nm(N.tag)}把首都從${pname(a)}遷回${pname(N.capital)}。`;
   if(N.tag===S.player){log(m,'big');if(typeof chron==='function')chron(m,'dip')}else if(allied(S.player,N.tag)||N.major)log(m)}}
 const WIDTH={plains:10,desert:10,forest:8,hills:8,urban:8,mountain:6,marsh:6,jungle:6};
 // 每日組織度恢復量(選取部隊的「準備狀況」也用這個估算回滿天數)

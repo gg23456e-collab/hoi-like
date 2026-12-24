@@ -67,17 +67,22 @@ const PRE_PV=5;function portThreat(N){if(!S.exp||typeof window!=='undefined'&&wi
   return[...R].filter(h=>{const X=N_(h);return h!==tag&&N.over!==h&&X&&X.alive&&X.major&&X.ideo!==N.ideo&&!atWar(tag,h)&&!allied(tag,h)&&!hasNap(tag,h)&&S.fleets.some(f=>f.tag===h&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0)})}
 /* 守大港(0.45,所有國家相同,島國也適用):和有海軍的國家交戰時,勝利點 10 以上的港口 4 師、5~9 的 2 師、3~4 的 1 師,總數最多全軍 10%(原本 2/1/1、5%,而且排進縱深守備名單的港口只剩 1 師,漢堡就是這樣)。
    已經有守軍的港口變成前線後,守軍留下。開戰前先守的港口(portThreat)不變。島國的港口守軍算進本土守備(homeGarrison),不重複保留。CAPT=oldpg 恢復 */
-const PG_N=[4,2,1],PG_MAX=.1,PG_RAMP=60,PG_WT=50;function pgOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpg')}
+const PG_N=[4,2,1],PG_MAX=.1,PG_RAMP=60,PG_WT=50;
+/* 0.48.2(所有國家相同):①和有海軍的國家交戰時,勝利點 HP_PV 以上的本土港口,敵國港口再遠也至少留 1 師,仍在全軍 10% 的總數內(原本 3000 公里內沒有敵國港口就完全不守,例如美國對德開戰時西岸和墨西哥灣都是 0 師)。CAPT=oldhp 恢復。
+   ②敵軍從海上登陸、佔著我國本土時:總數上限改為全軍 HL_MAX,勝利點 HL_PV 以上的港口也留 1 師。CAPT=oldhl 恢復 */
+const HP_PV=5,HL_MAX=.2,HL_PV=2;
+function homeLanded(N){const tag=N.tag,C={};for(let i=0;i<NL;i++){if(P[i].tag!==tag||colonial(tag,i))continue;const c=S.prov[i].c;if(c===tag||!atWar(tag,c))continue;const X=N_(c);if(!X||X.capital==null)continue;const L=C[c]||(C[c]=friendComp(c));/* 和對方首都沒有陸路相連 = 從海上來的 */if(L[i]!==L[X.capital])return true}return false}
+function pgOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpg')}
 function coastWant(N,nU){const tag=N.tag;if(N._cst&&S.day-N._cst.d<10&&N._cst.n===nU)return N._cst.l;const l=[];N._cst={d:S.day,n:nU,l};let pg=pgOn();let budget=Math.round(nU*(pg?PG_MAX:.05));if(budget<=0)return l;let w0=1e9;/* 最早和有海軍的敵國開戰的日子 */
   const th=[];for(const t of N.war){const T=N_(t);if(!T||!T.alive||!S.fleets.some(f=>f.tag===t&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0))continue;
     {const d=(S.warStart||{})[[tag,t].sort().join('-')];if(d!=null)w0=Math.min(w0,d)/* 跟著宗主國參戰的國家沒有開戰日,不算 */}for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s.length)th.push(i)}
-  /* 布防要時間:世界緊張度不到 PG_WT 時,開戰頭 PG_RAMP 天照原本的數量(史實:1937 年 7 月上海只有保安隊);緊張度夠高時各國早已動員(1939 年),直接照新數量。CAPT=noramp 關閉 */if(pg&&window.CAPT!=='noramp'&&S.wt<PG_WT&&w0<1e9&&S.day-w0<PG_RAMP){pg=false;budget=Math.round(nU*.05)}N._cst.full=pg;
+  /* 布防要時間:世界緊張度不到 PG_WT 時,開戰頭 PG_RAMP 天照原本的數量(史實:1937 年 7 月上海只有保安隊);緊張度夠高時各國早已動員(1939 年),直接照新數量。CAPT=noramp 關閉 */if(pg&&window.CAPT!=='noramp'&&S.wt<PG_WT&&w0<1e9&&S.day-w0<PG_RAMP){pg=false;budget=Math.round(nU*.05)}N._cst.full=pg;const hl=pg&&window.CAPT!=='oldhl'&&homeLanded(N);if(hl)budget=Math.round(nU*HL_MAX);const hpOn=pg&&window.CAPT!=='oldhp';
   /* 佔領來的內陸大城市(勝利點 10 以上、和平併吞的不算):交戰國在 3000 公里內有省份時留 2 個師,和沿海城市共用全軍 5% 的上限。例如巴黎、華沙、基輔、南京。CAPT=oldocity 關閉 */
   const ic=[];if(!(typeof window!=='undefined'&&window.CAPT==='oldocity')){const en=[];for(let i=0;i<NL;i++)if(N.war.includes(S.prov[i].c))en.push(i);for(let i=0;i<NL;i++)if(PV[i]>=10&&bigOcc(tag,i)&&!hostileAdj(tag,i)&&en.some(q=>km(q,i)<3000))ic.push(i)}
   let pre=false;if(!th.length){if(pg)budget=Math.round(nU*.05);const pt=portThreat(N);if(pt.length){pre=true;for(let i=0;i<NL;i++)if(P[i].s.length&&pt.some(h=>S.prov[i].c===h||N_(S.prov[i].c)&&N_(S.prov[i].c).over===h))th.push(i)}}
   if(!th.length&&!ic.length)return l;
-  const cs=ic.slice();const icS=new Set(ic);/* 佔領來的沿海城市也算(原本只守本國原有領土,法國投降後德國佔領的港口沒人守)。CAPT=oldcst2 恢復 */const occ=!(typeof window!=='undefined'&&window.CAPT==='oldcst2');const heldP=pg&&!pre?new Set(S.units.filter(u=>u.tag===tag&&u.hg!=null&&u.og==null).map(u=>u.hg)):null;for(let i=0;i<NL;i++)if((occ||P[i].tag===tag)&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=(pre?PRE_PV:3)&&i!==N.capital&&(!hostileAdj(tag,i)||heldP&&heldP.has(i)))cs.push(i);
-  const hm=p=>pg&&!pre&&P[p].tag===tag&&!colonial(tag,p)?1:0;/* 先守本土港口,有剩的名額再守海外與佔領的(否則開羅一處就用完英國的名額) */for(const p of cs.sort((a,b)=>hm(b)-hm(a)||PV[b]-PV[a])){if(!icS.has(p)&&!th.some(q=>km(q,p)<3000))continue;const n=Math.min(pre?1:pg&&!icS.has(p)?PG_N[PV[p]>=10?0:PV[p]>=5?1:2]:PV[p]>=10?2:1,budget)/* 開戰前先守的港口一律 1 師;開戰後大城市照舊 2 師 */;if(n<=0)break;l.push([p,n]);budget-=n}
+  const cs=ic.slice();const icS=new Set(ic);/* 佔領來的沿海城市也算(原本只守本國原有領土,法國投降後德國佔領的港口沒人守)。CAPT=oldcst2 恢復 */const occ=!(typeof window!=='undefined'&&window.CAPT==='oldcst2');const heldP=pg&&!pre?new Set(S.units.filter(u=>u.tag===tag&&u.hg!=null&&u.og==null).map(u=>u.hg)):null;for(let i=0;i<NL;i++)if((occ||P[i].tag===tag)&&S.prov[i].c===tag&&P[i].s.length&&PV[i]>=(pre?PRE_PV:hl&&P[i].tag===tag&&!colonial(tag,i)?HL_PV:3)&&i!==N.capital&&(!hostileAdj(tag,i)||heldP&&heldP.has(i)))cs.push(i);
+  const hm=p=>pg&&!pre&&P[p].tag===tag&&!colonial(tag,p)?1:0;/* 先守本土港口,有剩的名額再守海外與佔領的(否則開羅一處就用完英國的名額) */const far=new Set();if(hpOn&&!pre)for(const p of cs)if(!icS.has(p)&&hm(p)&&PV[p]>=HP_PV&&!th.some(q=>km(q,p)<3000))far.add(p);for(const p of cs.sort((a,b)=>far.has(a)-far.has(b)||hm(b)-hm(a)||PV[b]-PV[a])){if(!icS.has(p)&&!far.has(p)&&!th.some(q=>km(q,p)<3000))continue;const n=Math.min(pre||far.has(p)?1:pg&&!icS.has(p)?PG_N[PV[p]>=10?0:PV[p]>=5?1:2]:PV[p]>=10?2:1,budget)/* 開戰前先守的港口一律 1 師;開戰後大城市照舊 2 師 */;if(n<=0)break;l.push([p,n]);budget-=n}
   return l}
 // 戰時邊防(所有國家相同):和平時期的邊防分配在開戰後也保留一部分。對沒有交戰、沒有同盟、意識形態不同的大國鄰國(含它的附屬國),
 // 在接壤的省份留下對方邊境兵力約 40% 的守軍(簽了互不侵犯條約 ×0.3),總數最多全軍 25%。附屬國(例如滿洲國)的邊境算宗主國的邊防。
@@ -342,7 +347,7 @@ function cityGuard(N){const tag=N.tag;N._cgN=null;for(const u of S.units)if(u.ta
   for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||P[i].tag!==tag||PV[i]<CG_PV&&i!==N.capital||!hostileAdj(tag,i))continue;
     let en=0;for(const x of NB[i])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,i);const me=by[i]||[];
     let v=0,n=0;for(const u of me){v+=unitPow(u,i,false);n++}if(!n)for(const u of S.units){if(u.tag!==tag||u.sea)continue;v+=unitPow(u,i,false);if(++n>=20)break}const per=n?Math.max(.01,v/n):1;
-    const cap=i===N.capital;L.push({p:i,cap,n:Math.min(Math.max(2,provCap(i)),Math.max(2,Math.ceil(en*(cap?1.5:1)/per)))})}
+    const cap=i===N.capital;L.push({p:i,cap,n:Math.min(Math.max(2,cap&&stkOn()&&scOn()?Math.min(provCap(i),stkMax(N,i)):provCap(i)),Math.max(2,Math.ceil(en*(cap?1.5:1)/per)))})}
   /* 首都還沒在前線、但附近(CGC_KM 公里內)的本土已有省份被敵軍佔領:首都也先留守軍,至少全軍 12%(2~8 師),敵軍更強時照擋得住最強一股的兵力(1.5 倍),最多全軍 CGC_R。
      原本敵軍到隔壁才有下限:大阪、名古屋先後被空降,東京 27 個師都被調去收復,首都只剩 2 師。CAPT=oldcgc 關閉 */
   {const c=N.capital;if(c!=null&&c>=0&&window.CAPT!=='oldcgc'&&S.prov[c].c===tag&&!hostileAdj(tag,c)){let en=-1;for(let i=0;i<NL;i++)if(P[i].tag===tag&&atWar(tag,S.prov[i].c)&&km(i,c)<=CGC_KM)en=Math.max(en,enemyAtkPow(tag,i,c));
@@ -511,9 +516,10 @@ function exitRisk(tag,e){const A=[],D=[],dirs=new Set();let bat=false;for(const 
 // 例外:首都、旁邊就是準備進攻的國家(N.plan)的省、集中攻勢的集結地(見 SP_*)
 const STK_MAX=15,STK_R=3,STK_N=2,STK_MV=8;
 const stkOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldstk');
-const stkFree=(N,p,pt)=>p===N.capital||!!pt&&NB[p].some(q=>q<NL&&S.prov[q].c===pt);
+/* 首都原本完全例外,例如中國把 28 師擠在南京,真正上場的只有 9 師左右。現在最多 2 個戰場寬度(城市 16、平原 20)。CAPT=oldsc 恢復 */const scOn=()=>!(typeof window!=='undefined'&&window.CAPT==='oldsc');
+const stkFree=(N,p,pt)=>!scOn()&&p===N.capital||!!pt&&NB[p].some(q=>q<NL&&S.prov[q].c===pt);const stkMax=(N,p)=>p===N.capital?(WIDTH[PT[p]]||8)*2:STK_MAX;
 function stkSpread(N,fr,desired,assigned,idle,pt){if(!stkOn())return;const tag=N.tag,stage=N._sp?new Set(NB[N._sp.e]):null;let dst=null,mv=0;
-  for(const p of fr){if(mv>=STK_MV)break;let k=Math.floor((assigned[p]||0)-Math.max(STK_MAX,Math.ceil(desired[p]||0)));if(k<=0||stkFree(N,p,pt)||stage&&stage.has(p))continue;
+  for(const p of fr){if(mv>=STK_MV)break;let k=Math.floor((assigned[p]||0)-Math.max(stkMax(N,p),Math.ceil(desired[p]||0)));if(k<=0||stkFree(N,p,pt)||stage&&stage.has(p))continue;
     if(!dst){dst={};for(const u of S.units)if(u.tag===tag&&!u.sea){const d=u.path.length?u.path[u.path.length-1]:u.p;dst[d]=(dst[d]||0)+1}}
     const here=(S.at[p]||[]).filter(u=>u.tag===tag&&u.hg==null&&idle(u)).sort((a,b)=>a.org-b.org);if(!here.length)continue;
     const d=bfsHops(tag,[p],y=>friendly(tag,y));const cand=[];for(let i=0;i<NL;i++)if(d[i]>0&&d[i]<=STK_R&&S.prov[i].c===tag&&!hostileAdj(tag,i)&&(dst[i]||0)<STK_N)cand.push(i);
@@ -548,7 +554,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
     const oth={};if(S.exp){for(const p of fr)oth[p]=0;/* 盟軍依目的地計算:正在路上的也算(和玩家的集團軍相同)。只算已到的話,各國會同時往同一省派兵而超過上限。CAPT=oldoth 恢復 */const goS=window.CAPT!=='oldoth';for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=goS&&u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}}/* 盟軍殘兵不算佔位(和玩家相同) */
-    {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,Math.min(provCap(p)-oth[p],stkOn()&&!stkFree(N,p,pt)?STK_MAX:1e9)):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
+    {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,Math.min(provCap(p)-oth[p],stkOn()&&!stkFree(N,p,pt)?stkMax(N,p):1e9)):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
       if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
     // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length;
