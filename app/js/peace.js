@@ -96,10 +96,10 @@ function pnWhy(me,t){const T=N_(t),M=N_(me);if(T.over&&alive(T.over)&&atWar(me,T
   {const w=pnBar(me,t);if(w)return `和${nm(t)}的談判已經中止,還要 ${w} 天才能再談。`}
   if(M.over&&alive(M.over)&&atWar(M.over,t))return `我國是${nm(M.over)}的附屬國,要由${nm(M.over)}談和。`;if(S.conf)return '和平會議進行中,結束後再提。';
   return ''}
-// ---------- 陶德曼調停(0.46):德國替日本傳話,中國用同一套分數回答。CAPT=oldtr 關閉 ----------
+// ---------- 陶德曼調停(0.46):德國替日本傳話,中國用同一套分數回答。目前關閉,CAPT=newtr 開啟 ----------
 // 第一步 1937/11 起:日本選原條件(恢復原狀)/ 加重條件(維持現狀)/ 中止談判。沒談成 → 第二步:南京失守,或最晚 1938/1/16,只能提加重條件或中止
 const TR={OK:15/* 原條件:中國加 15 分 */,SOFT:[-.05,-.03]/* 原條件:日本戰爭支持、穩定度 */,HARD:.03,SHUT:.05,BAR:365,YES:[-.2,-.1]/* 中國接受:戰爭支持、穩定度 */,NO:.05,WAR:60/* 開戰滿幾天才傳話 */,GAP:30/* 兩步至少隔幾天 */};
-const trOK=()=>pnOn()&&window.CAPT!=='oldtr'&&alive('JAP')&&alive('CHI')&&atWar('JAP','CHI')&&!N_('JAP').over&&!N_('CHI').over&&alive('GER')&&!atWar('GER','JAP')&&!atWar('GER','CHI')&&!S.conf;
+/* 0.46 先不開(等 0.47 調好數值):模擬 10 個種子,日本戰爭支持先 −5% 再 +5% 讓中國全部變弱(1940 年初平均勝利點 146 → 93)。CAPT=newtr 開啟 */const trOK=()=>pnOn()&&window.CAPT==='newtr'&&alive('JAP')&&alive('CHI')&&atWar('JAP','CHI')&&!N_('JAP').over&&!N_('CHI').over&&alive('GER')&&!atWar('GER','JAP')&&!atWar('GER','CHI')&&!S.conf;
 const trPct=v=>`${v<0?'−':'+'}${Math.abs(Math.round(v*100))}%`;
 const trKey=()=>['JAP','CHI'].includes(S.player);
 const trScore=k=>pnScore('CHI','JAP',pnBlocks('JAP','CHI'),k).tot+(k==='restore'?TR.OK:0);
