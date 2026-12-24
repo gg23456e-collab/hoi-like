@@ -176,7 +176,7 @@ Object.assign(EVX,{
       const kido=jFocusDone('jap_kido');
       if(kido){const pz=provByCity('珍珠港');if(pz>=0)for(const f of S.fleets)if(f.tag==='USA'&&P[pz].s.includes(f.z)){const y=p2Has('JAP','JAP_yamamoto')?.1:0;/* 山本五十六:奇襲效果加強 */f.ships.bb=Math.floor(f.ships.bb*(.3-y));f.ships.cl=Math.floor(f.ships.cl*(.7-y));f.ships.dd=Math.floor(f.ships.dd*(.8-y))}}
       if(S.fac.AL&&!N_('USA').fac)joinFaction('USA','AL');
-      if(alive('GER')&&!atWar('GER','USA')&&allied('GER','JAP'))ask('GER','對美宣戰','日本已經攻擊美國。德國要履行盟約對美國宣戰嗎?',[['宣戰',()=>declareWar('GER','USA')],['不要',()=>{}]],0);
+      if(alive('GER')&&!atWar('GER','USA')&&allied('GER','JAP'))ask('GER','對美宣戰','日本已經攻擊美國。德國要履行盟約對美國宣戰嗎?',[['宣戰',()=>{declareWar('GER','USA');axisUsaAsk()}],['不要',()=>{}]],0);
       notify('珍珠港事件',kido?'日本機動部隊偷襲珍珠港,美國太平洋艦隊損失慘重。太平洋戰爭爆發。':'日本對美國宣戰,但偷襲珍珠港的效果有限(沒有完成「機動部隊」)。太平洋戰爭爆發。')}],['不要',()=>{}]],0,'USA')}},
   nomonhan:{byFocus:true,lapse:()=>!alive('JAP')||!alive('SOV')||atWar('JAP','SOV')},
 });

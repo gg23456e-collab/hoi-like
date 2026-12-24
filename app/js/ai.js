@@ -985,7 +985,7 @@ const EVENTS=[
      // 珍珠港奇襲:美軍太平洋艦隊受創
      const pz=provByCity('珍珠港');if(pz>=0)for(const f of S.fleets)if(f.tag==='USA'&&P[pz].s.includes(f.z)){f.ships.bb=Math.floor(f.ships.bb*.3);f.ships.cl=Math.floor(f.ships.cl*.7);f.ships.dd=Math.floor(f.ships.dd*.8)}
      if(S.fac.AL&&!N_('USA').fac)joinFaction('USA','AL');
-     if(alive('GER')&&!atWar('GER','USA'))ask('GER','對美宣戰','日本已經攻擊美國。德國要履行盟約對美國宣戰嗎?',[['宣戰',()=>declareWar('GER','USA')],['不要',()=>{}]],0);
+     if(alive('GER')&&!atWar('GER','USA'))ask('GER','對美宣戰','日本已經攻擊美國。德國要履行盟約對美國宣戰嗎?',[['宣戰',()=>{declareWar('GER','USA');axisUsaAsk()}],['不要',()=>{}]],0);
      notify('珍珠港事件','日本偷襲珍珠港,美國太平洋艦隊損失慘重。美國正式對日宣戰,太平洋戰爭爆發。')}],['不要',()=>{}]],0,'USA')}},
  {id:'rhine',d:[1936,3,7],cond:()=>alive('GER'),run(){S.wt+=4;notify('萊茵蘭再軍事化','德軍開進萊茵蘭非軍事區。英法沒有作出軍事回應,歐洲的緊張局勢升高。')}},
  {id:'axis',d:[1936,11,1],cond:()=>alive('GER')&&alive('ITA')&&!N_('ITA').fac&&S.fac.AX,run(){
@@ -1044,6 +1044,9 @@ const EVENTS=[
  {id:'usa',d:[1941,12,12],cond:()=>alive('GER')&&alive('USA')&&!atWar('USA','GER')&&!allied('USA','GER')&&(!S.exp||window.CAPT==='oldusa'||atWar('USA','JAP')&&allied('JAP','GER')||!!(S.firedD&&S.firedD.usa_atl>0))/* 新規則:美日已開戰且日德同陣營(德國依盟約對美宣戰),或美國走了「大西洋護航」路線,才觸發 */,run(){
    ask('USA','對德宣戰','德國與義大利仍在歐洲作戰。美國要加入同盟國,對軸心國宣戰嗎?',[['加入同盟國',()=>{if(S.fac.AL&&!N_('USA').fac)joinFaction('USA','AL');if(!atWar('USA','GER'))declareWar('USA','GER',{call:true});if(alive('ITA')&&!atWar('USA','ITA')&&allied('ITA','GER'))declareWar('USA','ITA')}],['維持中立',()=>{}]],0)}},
 ];
+/* 德國對美國宣戰後,德國陣營裡已經和同盟國交戰的大國也要各自表態(史實:義大利同一天對美宣戰)。日本自己開戰,不問(0.47;CAPT=oldusa2 恢復) */
+function axisUsaAsk(){if(window.CAPT==='oldusa2'||!alive('USA')||!atWar('GER','USA'))return;const f=factionOf('GER');if(!f)return;for(const t of f.m.slice()){const X=N_(t);if(t==='GER'||t==='JAP'||!X||!X.alive||!X.major||X.over||atWar(t,'USA')||allied(t,'USA')||!X.war.length)continue;
+  ask(t,'對美宣戰',`德國已經對美國宣戰。${nm(t)}要跟著對美國宣戰嗎?\n\n宣戰:美國成為敵國,可能在我國的戰場登陸。\n不要:和美國維持和平,德國不會追究。`,[['宣戰',()=>declareWar(t,'USA')],['不要',()=>{}]],0,'GER')}}
 // 兩國曾經交戰過(例如波蘭投降後被扶植成傀儡,又「活」了過來):開戰類事件不再觸發
 const everWar=(a,b)=>!!(S.warStart&&S.warStart[[a,b].sort().join('-')]!=null);
 // 慕尼黑協定割讓的範圍:波希米亞北部邊境(庫特納霍拉)與北摩拉維亞(俄斯特拉發)。布拉格、布爾諾留給捷克(史實 1939/3 才被佔領)
