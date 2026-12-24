@@ -213,3 +213,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   if(fr.length)put(fr[0][0],'trp',st('trp'));else if(hm.length)put(hm[0][0],'trp',st('trp'));
   for(const z in LK)W[z]=LK[z];
   N.wing=W}
+/* 鎖定的前線空域飛機快打光:自動部署不會補,提醒玩家。條件:我國鎖定、我國有 5 個以上的師在那裡和敵軍相鄰、敵方戰鬥機 100 架以上、我國不到敵方的一成、別的空域還有 100 架以上可以調 */
+function lockLow(N){if(!N.airAuto||!N.airLock||!N.war.length)return[];const Z=Object.keys(N.airLock).filter(z=>N.airLock[z]);if(!Z.length)return[];const tot=Object.values(N.wing||{}).reduce((s,w)=>s+(w.ftr||0),0);
+  const L=[];for(const z of Z){const my=(N.wing[z]&&N.wing[z].ftr)||0;if(tot-my<100)continue;let en=0;for(const X of Object.values(S.nations))if(X.alive&&atWar(N.tag,X.tag))en+=(X.wing&&X.wing[z]&&X.wing[z].ftr)||0;if(en<100||my>=en*.1)continue;
+    let n=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea&&PAZ[u.p]===+z&&NB[u.p].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)))n++;if(n>=5)L.push({z:+z,my:Math.floor(my),en:Math.floor(en),n})}return L.sort((a,b)=>b.en-a.en)}
