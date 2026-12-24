@@ -1518,7 +1518,7 @@ function evictStranded(){const n={},by={};for(const u of S.units){if(u.sea||!N_(
   if(Object.keys(by).length){sweepTo(by,(k,L)=>`陣營或戰爭狀態改變,${k} 個師不能再留在當地,撤到最近的我方或盟國省份:${L}。`);return}
   if(Object.keys(n).length){rebuildIndex();if(n[S.player])log(`陣營改變:${n[S.player]} 個師團停在已不是盟友的領土上,已撤回${pname(deployProv(N_(S.player)))}。`,'warn')}}
 // 加入意願(0.45,所有國家相同):和平中的國家不會只因為意識形態相同就加入陣營,要真的感到威脅。滿 INV_NEED 分才答應
-const INV_NEED=65,INV_W={wt:.5,ideo:20,nb:15,ate:10,dem:30,guar:10,neu:-40,ret:10,aid:10};
+const INV_NEED=65,INV_W={wt:.5,ideo:20,nb:15,ate:10,dem:30,guar:10,neu:-40,ret:10,aid:10,trial:-15,mercy:15};
 /* 1930 年代公開宣布中立的國家(比利時 1936 年退出法比軍事同盟);自己被捲入戰爭後不再算 */const TRAD_NEUTRAL=new Set(['BEL','NET','LUX','NOR','DEN','SWE','SWI']);
 /* 索取領土的決議 → 對象 */const DEMAND_DEC={ger_press_aus:'AUS',ger_sudeten:'CZE'};
 function demandsOn(x,t){const X=N_(x);if(!X||!X.alive)return false;if(X.just&&X.just.tgt===t||X.justDone&&X.justDone.tgt===t&&X.justDone.until>=S.day)return true;
@@ -1535,6 +1535,7 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
   const g=f.m.filter(m=>N_(m).guar.includes(t)&&!guarDistrust(N_(m)));if(g.length)parts.push([`${g.slice(0,2).map(nm).join('、')}保證它的獨立`,INV_W.guar]);
   const rb=f.m.filter(m=>N_(m).retB&&N_(m).retB[t]!=null);if(rb.length)parts.push([`${rb.slice(0,2).map(nm).join('、')}歸還過它的領土`,INV_W.ret]);
   const ab=f.m.filter(m=>N_(m).aidB&&N_(m).aidB[t]!=null);if(ab.length)parts.push([`${ab.slice(0,2).map(nm).join('、')}援助過它的重建`,INV_W.aid]);
+  for(const [k,x,w] of [['trialB','公開審判過它',INV_W.trial],['mercyB','不再追究它的戰爭責任',INV_W.mercy]]){const l=f.m.filter(m=>N_(m)[k]&&N_(m)[k][t]!=null);if(l.length)parts.push([l.slice(0,2).map(nm).join('、')+x,w])}
   if(TRAD_NEUTRAL.has(t)&&!N.war.length)parts.push(['傳統中立國',INV_W.neu]);
   const raw=parts.reduce((a,x)=>a+x[1],0);return{s:Math.floor(raw+1e-9),ok:raw>=INV_NEED-1e-9,parts}}
 /* 保證獨立(0.45,所有國家相同):自己按的保證每天扣 GUAR_PP 政治點數(N.guarB 記下日期),國策和事件給的不扣。

@@ -45,11 +45,28 @@ const L_POST2={f:N=>!N.war.length&&postOpen(N)||!N.war.length&&!N.ai&&window.CAP
 const L_POSTOWN={f:N=>!N.ai||postHurt(N.tag)||!postAidList(N).length,t:''};
 const L_POSTAID={f:N=>postAidList(N).length>0&&(!N.ai||!postHurt(N.tag)),get t(){const N=typeof S!=='undefined'&&S.player&&N_(S.player),L=N?postAidList(N):[];return `有國家可以受援(${L.length?'目前:'+L.map(nm).join('、'):'目前沒有'})`}};
 const L_BOTH=(a,b)=>({f:N=>a.f(N)&&b.f(N),get t(){return [a.t,b.t].filter(Boolean).join(',')}});
+// ---------- 第三組「審判」 ----------
+const POST_TPP=50,POST_TWT=5;
+Object.assign(SPIRITS,{
+  post_trial:{n:'公開審判',d:'報紙每天刊出證詞,很多人第一次知道發生過什麼。',m:{stab:.05,ws:.05}},
+  post_mercy:{n:'把這一頁翻過去',d:'有人鬆了一口氣,也有人問:那我們失去的呢?',m:{stab:-.05,ws:-.05}},
+});
+/* 審判對象:先向我國宣戰、後來投降的國家(S.warBy 記誰先宣戰;所有國家相同) */
+function postFoes(N){const L=[];for(const k in S.warBy||{}){const p=k.split('-');if(!p.includes(N.tag))continue;const x=p[0]===N.tag?p[1]:p[0];if(S.warBy[k]!==x)continue;const d0=(S.warStart&&S.warStart[k])||0;if((S.caps||[]).some(c=>c.t===x&&c.d>=d0))L.push(x)}return L}
+function postTrial(N){const L=postFoes(N);FX.pp(N,-POST_TPP);N.trialB=N.trialB||{};for(const t of L)N.trialB[t]=S.day;addSpirit(N,'post_trial',POST_DAYS);
+  if(L.length&&(N.tag===S.player||L.includes(S.player)))log(`${nm(N.tag)}公開審判${L.map(nm).join('、')}的戰爭責任。`,N.tag===S.player?'good':'warn')}
+function postMercy(N){const L=postFoes(N);N.mercyB=N.mercyB||{};for(const t of L)N.mercyB[t]=S.day;S.wt=Math.max(0,S.wt-POST_TWT);addSpirit(N,'post_mercy',POST_DAYS);
+  if(L.length&&(N.tag===S.player||L.includes(S.player)))log(`${nm(N.tag)}決定不再追究${L.map(nm).join('、')}的戰爭責任。世界緊張度 −${POST_TWT}。`,'good')}
+const L_FOES={f:N=>postFoes(N).length>0,get t(){const N=typeof S!=='undefined'&&S.player&&N_(S.player),L=N?postFoes(N):[];return `有先向我國宣戰、後來投降的國家(${L.length?'目前:'+L.map(nm).join('、'):'目前沒有'})`}};
+/* 電腦的選擇:自己的本土被打過就公開審判,沒被打過就翻過去 */
+const L_AITRIAL={f:N=>!N.ai||postHurt(N.tag),t:''},L_AIMERCY={f:N=>!N.ai||!postHurt(N.tag),t:''};
 const POST_TREE=()=>[
   {id:'post_home',n:'讓他們回家',branch:'pol',tier:'m',post:1,x:0,y:100,excl:['post_army'],avail:L_POST,ai:200,d:'車站的公告欄換了內容。以前貼的是名單,現在貼的是班次。',fx:[['fn',EFX.spirit.t('post_home',POST_DAYS),postHome]]},
   {id:'post_army',n:'留下常備軍',branch:'mil',tier:'m',post:1,x:1,y:100,excl:['post_home'],avail:L_POST,ai:201,d:'操場的燈還是每天五點亮。只是沒有人再問,今天會不會出發。',fx:[['spirit','post_army',POST_DAYS]]},
   {id:'post_own',n:'先修好自己的家',branch:'ind',tier:'m',post:1,x:0,y:101,reqAny:['post_home','post_army'],excl:['post_aid'],avail:L_BOTH(L_POST2,L_POSTOWN),ai:202,d:'第一批玻璃送到了。大家決定先給學校。',fx:[['fn',`本土民用工廠 +${POST_CIV};`+EFX.spirit.t('post_own',POST_DAYS),postOwn]]},
   {id:'post_aid',n:'一起重建',branch:'dip',tier:'m',post:1,x:1,y:101,reqAny:['post_home','post_army'],excl:['post_own'],avail:L_BOTH(L_POST2,L_POSTAID),ai:203,d:'箱子上印著我們的字。打開箱子的人,看不懂,但知道是什麼意思。',fx:[['fn',`最多 ${POST_AIDN} 個本土曾被佔領的國家,各得到民用工廠 +${POST_AIDC},加入我國陣營的意願 +10(盟友優先,再來是離我國近的;和我國或盟友交戰的除外);世界緊張度 −${POST_WT};`+EFX.spirit.t('post_aid',POST_DAYS),postAid]]},
+  {id:'post_trial',n:'公開審判',branch:'pol',tier:'m',post:1,x:0,y:102,reqAny:['post_own','post_aid'],excl:['post_mercy'],avail:L_BOTH(L_BOTH(L_POST2,L_FOES),L_AITRIAL),ai:204,d:'旁聽席坐滿了。翻譯把每一個名字都念得很慢。',fx:[['fn',`政治點數 −${POST_TPP};審判對象加入我國陣營的意願 −15;`+EFX.spirit.t('post_trial',POST_DAYS),postTrial]]},
+  {id:'post_mercy',n:'把這一頁翻過去',branch:'dip',tier:'m',post:1,x:1,y:102,reqAny:['post_own','post_aid'],excl:['post_trial'],avail:L_BOTH(L_BOTH(L_POST2,L_FOES),L_AIMERCY),ai:205,d:'檔案裝進箱子,貼上封條。管理員問要保存幾年,沒有人回答。',fx:[['fn',`以前的敵人加入我國陣營的意願 +15;世界緊張度 −${POST_TWT};`+EFX.spirit.t('post_mercy',POST_DAYS),postMercy]]},
 ];
 const POST_TAGS=['GER','ENG','FRA','SOV','ITA','USA','JAP','CHI'].filter(t=>FOCUS2[t]);
 for(const t of POST_TAGS){const base=FOCUS2[t];FOCUS2[t]=()=>base().concat(POST_TREE())}
