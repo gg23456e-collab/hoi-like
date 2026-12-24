@@ -2033,7 +2033,7 @@ function showHelp(){const H=[
 ['跨海與艦隊','選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;登陸敵方沿海省份前,要先用艦隊取得附近海域的制海權。點船艦圖示選取艦隊,右鍵點海域移動。'],
 ['時間與提醒','空白鍵暫停/繼續,1–5 調整速度。開著國策樹、科技樹、和會等視窗時時間暫停。頂列「自動暫停」可以選擇哪些事件發生時自動暫停。地圖右上角的待辦提醒列出還沒處理的事(沒選國策、研究槽空著、工廠閒置等),點一下就會跳到對應的頁面。'],
 ['總覽','各區的標題可以點擊收合(會記住你的選擇)。這裡可以開國策樹、執行決議、用政治點數聘用顧問(按「任用/換人」才列出候選人)、招募特工、選擇佔領政策,並查看投降進度。'],
-['國策與決議','國策樹分成「前期」與「中後期」兩頁;完成中後期的入口國策後,才開放兩到三條路線。滾輪縮放、拖曳移動,再點一次進行中的國策可以取消(進度保留)。決議花政治點數,有冷卻時間;有些決議只在特定情況下出現。'],
+['國策與決議','國策樹分成「前期」「中後期」「戰後」三頁;完成中後期的入口國策後,才開放兩到三條路線;沒有任何戰爭滿 30 天後,可以選戰後國策。滾輪縮放、拖曳移動,再點一次進行中的國策可以取消(進度保留)。決議花政治點數,有冷卻時間;有些決議只在特定情況下出現。'],
 ['經濟','生產頁分配軍工廠、查看資源供需並進口;缺資源會降低產量,缺石油會削弱裝甲與空軍。建造頁用民用工廠蓋工廠、要塞與防空。研究頁開啟科技樹。'],
 ['陸軍','用師團範本訓練新部隊;師團設計器可以自訂師團由哪些營組成。集團軍可以換將領與元帥、指派前線(和平時沿邊境布防,開戰後轉為作戰前線)、設定進攻目標(按「設定進攻目標」後右鍵點地圖)。「自動防禦」依威脅把集團軍分配到各條前線,「自動收復本土」會就近調兵收復失地。'],
 ['空軍與海軍','把飛機派到空域:戰鬥機爭制空權,近接支援機協助地面戰鬥,轟炸機炸工廠,海軍轟炸機攻擊艦隊。研究傘兵後,選取步兵師按「空降」再右鍵點目標。'],
@@ -2053,15 +2053,15 @@ function focusMissing(N,f){const F=N.focus;return f[5].filter(r=>Array.isArray(r
 function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S.player);const F=N.focus=N.focus||{cur:null,prog:0,done:[]};
   // 欄位可以是半格(例如 0.5,放在兩欄中間):有半格時每欄拆成兩小格
   // 「前期/中後期」分頁:中後期國策(late)放另一頁,各自記住捲動位置與縮放;入口完成後預設打開中後期
-  const LL=L.filter(f=>focusOpt(f).late),LE=L.filter(f=>!focusOpt(f).late);
+  const LL=L.filter(f=>focusOpt(f).late),LP=L.filter(f=>focusOpt(f).post),LE=L.filter(f=>!focusOpt(f).late&&!focusOpt(f).post);
   const ent=LL.find(f=>!focusOpt(f).route),entDone=!!ent&&F.done.includes(ent[0]);
   if(!LL.length)UI.ftab=null;else if(UI.ftab==null||UI.ftabTag!==S.player||!UI.evOpen){/* 每次重新打開國策樹(不是切換分頁):停在有國策可以選的那一頁;進行中的國策在哪一頁就停哪一頁 */
-    const av=X=>X.some(f=>focusAvail(N,f));UI.ftab=F.cur?(LL.some(f=>f[0]===F.cur)?'late':'early'):(entDone&&av(LL))||!av(LE)&&(entDone||av(LL))?'late':av(LE)?'early':entDone?'late':'early';UI.ftabTag=S.player}
-  const isL=UI.ftab==='late';if(isL)delete F.newL;else delete F.newE;const Lv=!LL.length?L:isL?LL:LE,tzk=isL?'focusL':'focus';
+    const av=X=>X.some(f=>focusAvail(N,f));UI.ftab=F.cur?(LL.some(f=>f[0]===F.cur)?'late':LP.some(f=>f[0]===F.cur)?'post':'early'):!av(LE)&&!av(LL)&&av(LP)?'post':(entDone&&av(LL))||!av(LE)&&(entDone||av(LL))?'late':av(LE)?'early':entDone?'late':'early';UI.ftabTag=S.player}
+  const isL=UI.ftab==='late';const isP=UI.ftab==='post'&&LP.length>0;if(isP)delete F.newP;else if(isL)delete F.newL;else delete F.newE;const Lv=!LL.length?LE:isP?LP:isL?LL:LE,tzk=isP?'focusP':isL?'focusL':'focus';
   const x0=Math.floor(Math.min(...Lv.map(f=>f[3]))),y0=Math.min(...Lv.map(f=>f[4]));
   let tabs='';if(LL.length){const heads=[...new Set(LL.map(f=>focusOpt(f).route).filter(r=>r&&r!=='共通'))].map(r=>LL.find(f=>focusOpt(f).route===r));
     const open=heads.filter(f=>{const o=focusOpt(f);/* 只看路線本身的條件,不看第一項自己的額外條件 */return o.rcond?o.rcond.f(N_(S.player)):(F.done.includes(f[0])||!o.cond||o.cond())}).length;
-    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL?'':' pri'}" role="tab" aria-selected="${!isL}" data-ftab="early">前期${F.newE&&isL?'<b style="color:#e8c060">●有新國策</b>':''}${(n=>n?`(目前可推行 ${n} 項)`:'')(LE.filter(f=>focusAvail(N_(S.player),f)).length)}</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${F.newL&&!isL?'<b style="color:#e8c060">●有新國策</b>':''}${entDone?`(${open}/${heads.length} 條路線已開放${LL.some(f=>focusOpt(f).route==='共通')?',共通國策隨時可選':''}${(n=>n?`,目前可推行 ${n} 項`:',目前沒有可推行的國策(要等前置國策完成或條件達成)')(LL.filter(f=>focusAvail(N_(S.player),f)).length)})`:`(先完成入口國策「${ent?ent[1]:''}」)`}</button></div>`}
+    tabs=`<div class="btns" role="tablist" style="margin:0 0 6px"><button class="sm${isL||isP?'':' pri'}" role="tab" aria-selected="${!isL&&!isP}" data-ftab="early">前期${F.newE&&(isL||isP)?'<b style="color:#e8c060">●有新國策</b>':''}${(n=>n?`(目前可推行 ${n} 項)`:'')(LE.filter(f=>focusAvail(N_(S.player),f)).length)}</button><button class="sm${isL?' pri':''}" role="tab" aria-selected="${isL}" data-ftab="late">中後期${F.newL&&!isL?'<b style="color:#e8c060">●有新國策</b>':''}${entDone?`(${open}/${heads.length} 條路線已開放${LL.some(f=>focusOpt(f).route==='共通')?',共通國策隨時可選':''}${(n=>n?`,目前可推行 ${n} 項`:',目前沒有可推行的國策(要等前置國策完成或條件達成)')(LL.filter(f=>focusAvail(N_(S.player),f)).length)})`:`(先完成入口國策「${ent?ent[1]:''}」)`}</button>${LP.length?`<button class="sm${isP?' pri':''}" role="tab" aria-selected="${isP}" data-ftab="post">戰後${F.newP&&!isP?'<b style="color:#e8c060">●有新國策</b>':''}${(n=>n?`(目前可推行 ${n} 項)`:'')(LP.filter(f=>focusAvail(N_(S.player),f)).length)}</button>`:''}</div>`}
   const sc=Lv.some(f=>f[3]%1)?2:1,cols=(Math.max(...Lv.map(f=>f[3]))-x0+1)*sc,rows=Math.max(...Lv.map(f=>f[4]))-y0+1;
   let h=`<div class="card" id="tree" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${flagHTML(S.player,'big')} ${esc(nm(S.player))}的國策</h2>${tzHead(tzk)}<button data-close="1">關閉</button></div>${tabs}<div class="small mut" style="margin:-2px 0 6px">${hasFocus2(S.player)?'一次推行一項。短 35 天、標準 70 天、重大 105 天(中後期國策 50、100、150 天) · 條件已達成的國策會自動略過':'一次推行一項。外交與政治類 35 天,其他 70 天'} · 標示「互斥」的國策只能選其一 · 「非歷史」路線電腦不會走</div>`;
   h+=`<div class="tscroll"><div class="tgrid" id="fg" style="grid-template-columns:repeat(${cols},minmax(${140/sc}px,${210/sc}px));justify-content:safe center;gap:26px ${10/sc}px;margin:0 auto;min-width:${cols*140/sc+(cols-1)*10/sc}px"><svg class="tsvg" id="fsvg"></svg>`;

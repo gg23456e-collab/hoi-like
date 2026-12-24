@@ -627,6 +627,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   napDay();
   if(S.exp)capHintDay();
   if(S.exp&&window.CAPT!=='oldcaph')capHomeDay();
+  if(S.exp&&typeof postDay==='function')postDay();
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
@@ -1462,7 +1463,7 @@ function makePeace(a,b,neg,stay){if(neg&&typeof confNegStart==='function'&&confN
   for(const X of Object.values(S.nations))if(X.alive&&(X.over===a&&atWar(X.tag,b)||X.over===b&&atWar(X.tag,a)))makePeace(X.tag,X.over===a?b:a,false,stay);
   refreshAll();log(`${nm(a)}與${nm(b)}簽訂和約。`,(a===S.player||b===S.player)?'big':'');if(a===S.player||b===S.player)mobPeaceNote(N_(S.player))}
 /* 停戰後說明復員(只顯示) */
-function mobPeaceNote(N){if(!S.exp||N.war.length||!mobPeaceOn())return;const m=mobInfo(N),pc=(MOB_PT0+MOB_PTW*Math.max(0,Math.min(1,N.ws||0)))*volMul(N);if(N._lw==null||m.thr<=pc+.005)return;
+function mobPeaceNote(N){if(!S.exp||N.war.length||!mobPeaceOn())return;const m=mobInfo(N),pc=(MOB_PT0+MOB_PTW*Math.max(0,Math.min(1,N.ws||0)))*volMul(N)*(1+(mods(N).mobPeace||0));if(N._lw==null||m.thr<=pc+.005)return;
   log(`停戰後復員:平時的動員門檻是 ${Math.round(pc*100)}%。現有部隊的門檻暫時維持在 ${Math.round(m.thr*100)}%,補滿不受罰,但不能再擴軍。解散師團後,門檻會跟著降到平時的水準。`,'warn')}
 function warScore(t,other){// 正值代表 t 佔優
   const T=N_(t),O=N_(other);let tl=0,ol=0;S.prov.forEach((q,i)=>{if(q.o===t&&q.c===other)tl+=PV[i];if(q.o===other&&q.c===t)ol+=PV[i]});
@@ -1717,10 +1718,10 @@ const VOL_THR=.3,VOL_INV=.5;
 function volMul(N){if(!S.exp||typeof hasSpirit!=='function'||!hasSpirit(N,'raj_vol'))return 1;if(N._volD!==S.day){N._volD=S.day;let inv=false;for(let i=0;i<NL&&!inv;i++)if(P[i].tag===N.tag&&atWar(N.tag,S.prov[i].c))inv=true;N._volM=inv?VOL_INV:VOL_THR}return N._volM}
 function volTxt(N){const v=volMul(N);return v===1?'':`;志願募兵:門檻再 ×${v}(${v===VOL_INV?'本土有省份被敵軍佔領':`本土有省份被敵軍佔領時改為 ×${VOL_INV}`})`}
 function mobThr(N){const w=Math.max(0,Math.min(1,N.ws||0)),vm=volMul(N),war=(MOB_T0+MOB_TW*w)*vm;if(!mobPeaceOn())return war;
-  if(N.war.length){N._lw=S.day;N._lwR=null;return war}const pc=(MOB_PT0+MOB_PTW*w)*vm;if(N._lw==null)return pc;
+  if(N.war.length){N._lw=S.day;N._lwR=null;return war}const pc=(MOB_PT0+MOB_PTW*w)*vm*(1+(mods(N).mobPeace||0));/* 國策「讓他們回家」:平時門檻 ×0.7 */if(N._lw==null)return pc;
   if(N._lwD!==S.day){N._lwD=S.day;const p=mobPop(N),r=p>0?mobFull(N)/p:0;N._lwR=Math.min(war,N._lwR==null?r:Math.min(N._lwR,r+.005));if(N._lwR<=pc)N._lw=null}
   return Math.max(pc,N._lwR||0)}
-function mobThrTxt(N){return mobThrTxt0(N)+volTxt(N)}
+function mobThrTxt(N){const h=!N.war.length&&mods(N).mobPeace||0;return mobThrTxt0(N)+volTxt(N)+(h?`;國策「讓他們回家」:平時門檻再 ×${Math.round((1+h)*100)/100}`:'')}
 function mobThrTxt0(N){if(!mobPeaceOn())return '門檻 = 20% + 戰爭支持 × 20%';
   if(N.war.length)return '戰時門檻 = 20% + 戰爭支持 × 20%(平時是 15% + 戰爭支持 × 15%)';
   if(N._lw!=null)return `停戰後復員中:平時門檻是 15% + 戰爭支持 × 15%,但戰時已經練好的部隊不受罰,門檻暫時維持在 ${Math.round(mobThr(N)*100)}%;部隊減少時門檻跟著往下降,回到平時門檻為止,這段期間不能再往上擴軍`;
