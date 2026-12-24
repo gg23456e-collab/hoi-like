@@ -103,7 +103,8 @@ function ltrFlip(f,cap){const L=ltrS(),me=S.player,i=f.i,own=P[i].tag,city=pname
       if(part)ltrQ('sov_berlin','SOV','fac:SOV','莫斯科收到了柏林的照片。外交人民委員部的回覆只有一行:「……好吧。」',w,{pri:5});
       else if(f.b==='SOV')ltrQ('sov_first','SOV','fac:SOV','莫斯科寄來一張柏林的明信片。背面沒有寫字。',w,{pri:5})}
     if(f.b===me)for(const k in L.m)if(k.startsWith('fac:')&&ok(k.slice(4))&&!allied(me,k.slice(4))&&k.slice(4)!==cap){const t=k.slice(4);if(ltrQ('fac_ask',t,k,`${nm(t)}的大使送來賀電,並詢問當初的邀請是否仍然有效。`,`${ltrYm(L.m[k].d)},${nm(t)}拒絕加入我國的陣營。`,{pri:4}))break}
-    if(part){const y=Object.keys(nr).filter(t=>t!==me&&allied(me,t)&&nr[t]>=2).sort((a,b)=>nr[b]-nr[a])[0];if(y)ltrQ('both_cap',y,'both_cap','兩國的士兵都說是自己先到的。史官決定兩個都寫。',`${city}攻下了。`,{pri:3})}}
+    /* 要真的一起打下來(同一場進攻裡有我國也有它),不是只在附近;南京不寄玩笑的信 */const bt=typeof BT!=='undefined'&&BT.get(i)||(S.btLog||[]).slice().reverse().find(r=>r.E===i&&S.day-r.d1<=3),co=new Set(bt?[bt.at,...(bt.ta||[])]:[]);
+    if(part&&city!=='南京'&&co.has(me)){const y=Object.keys(nr).filter(t=>t!==me&&allied(me,t)&&nr[t]>=2&&co.has(t)).sort((a,b)=>nr[b]-nr[a])[0];if(y)ltrQ('both_cap',y,'both_cap','兩國的士兵都說是自己先到的。史官決定兩個都寫。',`${city}攻下了。`,{pri:3})}}
   // 收復的首都
   if(won&&city==='巴黎'&&(me==='ENG'||me==='USA')&&L.lost[i]!=null)ltrQ('paris','FRA','paris',`巴黎的咖啡館今天不收盟軍士兵的錢。老闆說,帳記在 ${dateOf(L.lost[i]).y} 年。`,'巴黎收復了。',{pri:4,from:'巴黎'});
   if(won&&city==='雅典'&&me==='ENG'&&L.lost[i]!=null)ltrQ('athens','GRE','athens','雅典重新升起國旗。升旗的人堅持要等英國代表到場。','雅典收復了。',{pri:4,from:'雅典'});

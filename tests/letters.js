@@ -37,7 +37,7 @@ jap_year:['USA',H=>{N_('JAP').over='USA';N_('JAP').overD=S.day;H.day(365);while(
 ger_side:['USA',H=>{N_('GER').over='USA';H.war('USA','SOV');H.war('GER','SOV');const q=NB[ltrP('列寧格勒')].find(x=>x<NL&&S.prov[x].c==='SOV');S.prov[q].c='USA';H.unit('GER','列寧格勒',1);for(const t of['GER','USA'])S.units.find(u=>u.tag===t&&!u.sea).p=q;while(S.day%5)S.day++;H.day(0)}],
 swi:['FRA',H=>{H.war('FRA','GER');H.day(740);while(S.day%5)S.day++;H.day(0)}],
 tur:['ENG',H=>{H.war('ENG','GER');H.day(1);S.day+=740;N_('GER').alive=true;for(let i=0;i<NL;i++)if(S.prov[i].o==='GER')S.prov[i].c='ENG';S.prov[ltrP('慕尼黑')].c='GER';while(S.day%5)S.day++;H.day(0)}],
-both_cap:['USA',H=>{H.fac('ENG','AL');H.fac('USA','AL');H.war('USA','GER');H.war('ENG','GER');H.day(1);H.unit('ENG','柏林',3);H.own('柏林','USA');H.day(1)}],
+both_cap:['USA',H=>{H.fac('ENG','AL');H.fac('USA','AL');H.war('USA','GER');H.war('ENG','GER');H.day(1);H.unit('ENG','柏林',3);S.btLog=(S.btLog||[]).concat([{E:provByCity('柏林'),at:'USA',dt:'GER',ta:['USA','ENG'],d0:S.day-5,d1:S.day,won:true,f:[]}]);H.own('柏林','USA');H.day(1)}],
 ally_back:['ENG',H=>{H.fac('ENG','AL');H.fac('BEL','AL');H.day(1);H.kill('BEL','GER');H.day(1);N_('BEL').alive=true;H.day(1)}],
 ita_city:['USA',H=>{N_('ITA').over='USA';H.war('USA','GER');H.day(1);H.own('慕尼黑','ITA');H.day(1)}],
 switch:['ENG',H=>{H.war('ENG','ROM');H.day(1);H.peace('ENG','ROM');H.fac('ROM',N_('ENG').fac);H.war('ENG','GER');H.day(1);H.own('慕尼黑','ROM');H.day(1)}],

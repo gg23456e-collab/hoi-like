@@ -1004,7 +1004,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     {const c=S.prov[E].c;if(c===t.dt||allied(t.dt,c)){const held=(S.at[E]||[]).some(d=>!d.sea&&(d.tag===t.dt||allied(t.dt,d.tag)));if(held)(S.defWin=S.defWin||{})[E]=S.day}}/* 守住:薛岳的反擊 */
     atkLogEnd(E,t);/* 除錯紀錄(預設關閉) */
     const pl=S.player;if(!pl)continue;const mineA=t.at===pl||allied(pl,t.at),mineD=t.dt===pl||allied(pl,t.dt);if(!mineA&&!mineD)continue;
-    const days=S.day-t.d0;if(days<2)continue;
+    const days=S.day-t.d0;if(days<2)continue;/* 雙方已經停戰:沒打完的進攻不寫戰報、不算勝敗 */if(!atWar(t.at,t.dt)&&N_(t.at)&&N_(t.at).alive&&N_(t.dt)&&N_(t.dt).alive&&S.peaceT[[t.at,t.dt].sort().join('-')]>=S.day-1)continue;
     const byId=new Map();for(const u of S.units)byId.set(u.id,u);
     // 攻方的師不在目標省份裡:陣亡代表在自己所在的省份被包圍殲滅,另外列出地點,不算成這場進攻的戰損
     const loss=(m,sep)=>{let l=0,k=0;const el={};for(const[id,s0]of m){const u=byId.get(id);if(!u){const w=S.deadAt&&S.deadAt[id];if(sep&&w&&w.p!==E){el[w.p]=(el[w.p]||0)+1;continue}l+=s0;k++}else l+=Math.max(0,s0-u.str)}return{l,k,el}};
@@ -1462,7 +1462,7 @@ function guarAdd(N,t){if(N.guar.includes(t))return;N.guar.push(t);(N.guarB=N.gua
 function guarDrop(N,t){const thr=guarThreat(t);N.guar=N.guar.filter(x=>x!==t);if(N.guarB)delete N.guarB[t];(N.guarBrkT=N.guarBrkT||{})[t]=S.day;N.guarBrk=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);if(thr)N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);return thr}
 /* 誰最可能進攻 t:只用公開的事(索取領土、製造藉口、接壤的不同意識形態大國、併吞過它的鄰國) */
 function guarFoes(N,t){const T=N_(t),l=[];for(const X of Object.values(S.nations)){if(!X.alive||X.tag===t||X.tag===N.tag||X.over||allied(X.tag,t)||atWar(X.tag,t))continue;let v=0,w=[];if(demandsOn(X.tag,t)){v+=30;w.push('正在索取領土或準備宣戰')}
-    if(X.major&&X.ideo!==T.ideo&&borders(t,X.tag)){v+=15;w.push('接壤的大國');if(ateNb(X.tag,t)){v+=10;w.push('併吞過它的鄰國')}}if(v)l.push({t:X.tag,v,w:w.join('、')})}return l.sort((a,b)=>b.v-a.v).slice(0,2)}
+    if(X.major&&X.ideo!==T.ideo&&borders(t,X.tag)){v+=15;w.push('接壤的大國');if(ateNb(X.tag,t)){v+=10;w.push('併吞過它的鄰國')}}/* 只是接壤,沒有索取領土、也沒併吞過鄰國的,不算威脅 */if(v>15)l.push({t:X.tag,v,w:w.join('、')})}return l.sort((a,b)=>b.v-a.v).slice(0,2)}
 function guarText(N,t){const T=N_(t),me=N.tag,nms=l=>l.slice(0,5).map(nm).join('、')+(l.length>5?` 等 ${l.length} 國`:''),dv=x=>S.units.reduce((a,u)=>a+(u.tag===x&&!u.sea?1:0),0);
   const fb=factionOf(t),w=new Set(fb?fb.m.filter(x=>x!==t&&alive(x)):[]);for(const X of Object.values(S.nations))if(X.alive&&X.tag!==me&&X.tag!==t&&X.guar.includes(t))w.add(X.tag);w.delete(me);
   const fa=factionOf(me),no=fa?fa.m.filter(x=>x!==me&&alive(x)&&!w.has(x)):[],fo=guarFoes(N,t),fal=fo.filter(x=>allied(x.t,me)).map(x=>x.t),nap=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&hasNap(me,X.tag)&&!allied(X.tag,t)).map(X=>X.tag),wr=T.war.filter(alive);
