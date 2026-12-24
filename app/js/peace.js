@@ -1,5 +1,5 @@
 // 新和談機制(0.46,所有國家相同):先選條件,對方照五件事打分數,滿 PN.OK 分就答應
-// 條件:restore 恢復原狀(互相歸還)/ keep 維持現狀(各自留下佔到的地)/ pick 逐塊決定
+// 條件:restore 各自歸還(舊稱恢復原狀)/ keep 照現在的戰線(舊稱維持現狀,各自留下佔到的地)/ pick 逐塊決定
 // 談的是「兩邊」:提議國與對方,加上各自的附屬國;陣營領袖談和時,同陣營的小國一起停戰(大國與玩家各自決定)
 // CAPT=oldpn 恢復舊規則(只看戰況)
 const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90,SOFT:5};
@@ -58,7 +58,7 @@ function pnDo(a,b,kind,pick,bl0){const bl=bl0||pnBlocks(a,b),A=pnSide(a),B=pnSid
   for(const x of A)for(const y of B)if(alive(x)&&alive(y)&&atWar(x,y)){makePeace(x,y,false,true);if(S.ctb){if(S.ctb[x])delete S.ctb[x][y];if(S.ctb[y])delete S.ctb[y][x]}}
   for(const x of lv)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}單獨談和,退出${f}`)}
   nearSweep();S.dirtyMap=true;refreshAll();S.pnN=(S.pnN||0)+1;
-  const msg=`${nm(a)}與${nm(b)}談和(${{restore:'恢復原狀',keep:'維持現狀',pick:'逐塊決定'}[kind]})${out.length?':'+out.join(';'):''}。`;
+  const msg=`${nm(a)}與${nm(b)}談和(${{restore:'各自歸還',keep:'照現在的戰線',pick:'逐塊決定'}[kind]})${out.length?':'+out.join(';'):''}。`;
   log(msg,[a,b].includes(S.player)||pals.length?'big':'');if(pals.length)apAlly(msg)}
 // 每週:更新僵持天數;電腦主動提議
 function pnTick(){const T={},st=pnS().st,seen={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o!==q.c){const k=q.o+'|'+q.c;T[k]=(T[k]||0)+PV[i]}}
@@ -74,7 +74,7 @@ function pnWeekly(){if(!pnOn())return;pnTick();if(S.conf)return;const C={};
       for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK||hum&&pnWait(x,y,pnCost(y,x,bl,k)))continue;if(!best||sy>best.sy)best={k,sy}}
       if(!best)continue;if(!hum){pnDo(x,y,best.k,null,bl);continue}
       pnRefuse(x,y,pnCost(y,x,bl,best.k))/* 回答之前不重複提 */;pnOffer(x,y,best.k)}}}
-const PN_NAME={restore:'恢復原狀:雙方互相歸還佔領的土地',keep:'維持現狀:雙方各自留下佔領的土地',pick:'逐塊決定'};
+const PN_NAME={restore:'各自歸還:雙方把佔領的土地還給對方',keep:'照現在的戰線:雙方各自留下佔領的土地',pick:'逐塊決定'};
 function pnAfter(me,t){const r=[],left=pnLeft(me,t);if(pnLeaves(me,t))r.push(`・我國單獨談和,會退出${S.fac[N_(me).fac].n}`);
   if(left.length)r.push(`・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}`);return r}
 // 停戰後的得失(以 me 的角度):省份、工廠、資源,以及要撤回的師
@@ -83,6 +83,10 @@ function pnGain(me,t,bl,kind,pick){const X=new Set(pnSide(me)),g={get:null,back:
     for(const i of b.ps){const q=S.prov[i];z.n++;z.mil+=q.mil||0;z.civ+=q.civ||0;z.dock+=q.dock||0;if(PR[i])for(const r in PR[i])z.rs[r]=(z.rs[r]||0)+PR[i][r]}
     if(!X.has(k?b.c:b.o)){const ps=new Set(b.ps);for(const u of S.units)if(u.tag===me&&!u.sea&&ps.has(u.p))out++}}
   return{...g,out}}
+/* 我方這一邊的得失,分開寫是我國還是哪個盟友(只有我國時不寫) */
+function pnByTag(me,bl,kind,pick){const X=new Set(pnSide(me)),g={};for(const b of bl){const k=pnKeeps(b,kind,pick),mine=X.has(b.o),key=mine?(k?'give':'back'):(k?'get':'ret'),t=mine?b.o:b.c;const z=g[key]=g[key]||{};z[t]=(z[t]||0)+b.ps.length}return g}
+const pnTagL=(me,z)=>Object.entries(z||{}).sort((a,b)=>(b[0]===me)-(a[0]===me)||b[1]-a[1]);
+const pnTagTxt=(me,z)=>{const L=pnTagL(me,z);if(!L.length||L.length===1&&L[0][0]===me)return '';return `其中${L.slice(0,4).map(([t,n])=>`${t===me?'我國':nm(t)} ${n} 省`).join('、')}${L.length>4?`、其他 ${L.length-4} 國 ${L.slice(4).reduce((s,x)=>s+x[1],0)} 省`:''}`};
 const pnGainText=z=>[`${z.n} 省`,z.mil?`軍工廠 ${z.mil}`:'',z.civ?`民用工廠 ${z.civ}`:'',z.dock?`造船廠 ${z.dock}`:'',...Object.entries(z.rs).filter(x=>x[1]>=.5).map(([k,v])=>`${RES[k]} ${Math.round(v)}`)].filter(Boolean).join('、');
 /* t 投降時,這個省份不進和會、直接還給原主(原主還在、沒有和佔領國交戰、不是 t 的盟友);main = 主要戰勝國。投降結算和談和視窗的預告用同一條規則 */
 function confBackTo(t,i,main){const q=S.prov[i],X=P[i].tag;return q.o===t&&X&&X!==t&&alive(X)&&!atWar(X,q.c===t?main:q.c)&&X!==main&&!allied(X,t)?X:null}
@@ -92,7 +96,7 @@ function pnBackTxt(me,t){const by={};for(let i=0;i<NL;i++){const X=confBackTo(t,
 function pnOffer(x,me,k){const bl=pnBlocks(x,me);
   const ev=evSay(x,me,bl,k),text=`${nm(x)}派來使者,提議停戰。\n「${ev.say}」\n\n${ev.prev}\n${PN_NAME[k]}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的。你也可以拒絕後,到外交頁提出自己的條件。`+(b=>b?`\n繼續打到${nm(x)}投降的話,這些省份不會在和會拍賣,會直接還給原主:${b}。${/我國現在佔著/.test(b)?'我國佔著的想留下,就要在談和時談。':''}`:'')(pnBackTxt(me,x));
   const opts=[['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k)}],['拒絕',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));log(`我國拒絕了${nm(x)}的和談提議。`)}]];
-  if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)}
+  if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot,1));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)}
 // 中止談判:雙方在 days 天內都不能和談(陶德曼調停的「不以國民政府為對手」)。回傳還剩幾天
 const pnBar=(a,b)=>Math.max(0,((pnS().bar||{})[pnKey(a,b)]||0)-S.day);
 const pnShut=(a,b,days)=>{const p=pnS();(p.bar=p.bar||{})[pnKey(a,b)]=S.day+days};
@@ -102,7 +106,7 @@ function pnWhy(me,t){const T=N_(t),M=N_(me);if(T.over&&alive(T.over)&&atWar(me,T
   if(M.over&&alive(M.over)&&atWar(M.over,t))return `我國是${nm(M.over)}的附屬國,要由${nm(M.over)}談和。`;if(S.conf)return '和平會議進行中,結束後再提。';
   return ''}
 // ---------- 陶德曼調停(0.46):德國替日本傳話,中國用同一套分數回答。談成才有代價,談不成就不影響戰局。CAPT=oldtr 關閉 ----------
-// 第一步 1937/11 起:日本選原條件(恢復原狀)/ 加重條件(維持現狀)/ 中止談判。沒談成 → 第二步:南京失守,或最晚 1938/1/16,只能提加重條件或中止
+// 第一步 1937/11 起:日本選原條件(各自歸還)/ 加重條件(照現在的戰線)/ 中止談判。沒談成 → 第二步:南京失守,或最晚 1938/1/16,只能提加重條件或中止
 const TR={OK:15/* 原條件:中國加 15 分 */,SOFT:[-.05,-.03]/* 原條件談成:日本戰爭支持、穩定度 */,BAR:365,YES:[-.2,-.1]/* 中國接受:戰爭支持、穩定度 */,WAR:60/* 開戰滿幾天才傳話 */,GAP:30/* 兩步至少隔幾天 */};
 /* 提條件、被拒絕、中止談判都不加減:原本日本戰爭支持先 −5% 再 +5%,中間會回升,結果倒賺,模擬 10 個種子中國全部變弱 */const trOK=()=>pnOn()&&window.CAPT!=='oldtr'&&alive('JAP')&&alive('CHI')&&atWar('JAP','CHI')&&!N_('JAP').over&&!N_('CHI').over&&alive('GER')&&!atWar('GER','JAP')&&!atWar('GER','CHI')&&!S.conf;
 const trPct=v=>`${v<0?'−':'+'}${Math.abs(Math.round(v*100))}%`;
