@@ -1287,7 +1287,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
     if(ds.length||c.decl[me])h+=`<div class="cf-decl">${ds.map(t=>`<span class="${c.decl[t][L.id]===2?'v2':'v1'}" title="${esc(nm(t))}:${c.decl[t][L.id]===2?'非常想要':'想要'}">${flagHTML(t,'s')} ${c.decl[t][L.id]===2?'非常想要':'想要'}</span>`).join('')}${c.decl[me]&&c.decl[me][L.id]?`<span class="mine ${c.decl[me][L.id]===2?'v2':'v1'}">我國 ${c.decl[me][L.id]===2?'非常想要':'想要'}</span>`:''}</div>`;
     /* 誰能出價:直接寫在卡片上(原本要從別張卡的「不能標」反推) */if(!won&&L.kind!=='gov'&&!L.resv&&c.stage!=='res'){const can=c.parts.filter(t=>confCan(t,L,c)&&!(c.keep[t]?.[L.id]===false));const oth=can.filter(t=>t!==me);
       if(can.length)h+=`<div class="cf-who mut">可出價:${can.includes(me)&&!oth.length?'<b>只有你</b>(沒有競爭,出底價就能得標)':can.map(t=>t===me?'你':`${esc(nm(t))}(剩 ${c.pts[t]} 點${confEff(c,t,L,1)>1.005?`,出價 ×${confEff(c,t,L,1).toFixed(2)}`:''})`).join('、')}</div>`;else h+=`<div class="cf-who mut">沒有國家能出價(會流標)</div>`;
-      if(L.kind==='land'&&L.by){const no=c.parts.filter(t=>t!==me&&!confMine(t,L)&&((L.hold[t]||0)>0||c.pts0[t]>=100));if(no.length)h+=`<div class="cf-who mut">${esc(no.slice(0,4).map(nm).join('、'))}${no.length>4?' 等':''}不能出價:這裡由${esc(nm(L.by))}佔著,它們不是盟友</div>`}}
+      if(L.kind==='land'&&L.by){const no=c.parts.filter(t=>t!==me&&!confMine(t,L)&&((L.hold[t]||0)>0||c.pts0[t]>=100));if(no.length)h+=`<div class="cf-who mut">${esc(no.slice(0,4).map(nm).join('、'))}${no.length>4?' 等':''}不能出價:這裡由${esc(nm(L.by))}佔著,${no.length>1?'它們':esc(nm(no[0]))}和${esc(nm(L.by))}不是盟友</div>`}}
     if(won&&L.kind==='gov')h+=`<div class="cf-won">${flagHTML(won,'s')} ${esc(nm(won))}扶植傀儡:${L.settled?`實付 <b>${L.price}</b> 點(預付 ${L.paid},退回 ${L.refund})`:`已預付 <b>${L.paid}</b> 點,土地那一輪結束後按傀儡管到的地退款`}</div>`;
     else if(won)h+=`<div class="cf-won">${flagHTML(won,'s')} ${esc(nm(won))} 以 <b>${L.price}</b> 點得標(第 ${L.rd} 輪)</div>`;
     else if(L.resv||capP)h+=`<div class="cf-won mut">首都地區:${capP?'你選了扶植傀儡,這塊會':''}保留給${esc(nm(c.t))}的傀儡政府,不拍賣${capP?'、不能兌現':''}</div>`;
@@ -1321,7 +1321,8 @@ function confSkipEmpty(c){while(c.round<CONF_ROUNDS&&!c.lots.some(L=>confInRound
 // 右欄「全部拍品」:每一項在第幾輪、誰拿到、流拍到哪裡
 function confAllHTML(c,col){const off=UI.cfAllOff;let h=`<aside class="cf-all${off?' off':''}"><h3><button class="sm ghost" data-cf="cfall" title="${off?'展開':'收起'}全部拍品">${off?'◂':'▸'}</button>${off?'':' 全部拍品'}</h3>`;if(off)return h+'</aside>';
   const G=c.lots.find(L=>L.kind==='gov');
-  if(!G&&!c.neg&&!c.vic)h+=`<div class="cf-ar mut">首都不在任何戰勝國手上:不能扶植傀儡,${esc(nm(c.t))}會成為中立小國</div>`;
+  if(c.free)h+=`<div class="cf-ar mut">本土不拍賣:會後恢復原本的國家,傀儡政府結束</div>`;
+  else if(!G&&!c.neg&&!c.vic)h+=`<div class="cf-ar mut">首都不在任何戰勝國手上:不能扶植傀儡,${esc(nm(c.t))}會成為中立小國</div>`;
   const grp=[['land','土地'],['gov','政府'],['res','資源'],['eq','裝備與工廠']];
   for(const[g,gn]of grp){const L0=c.lots.filter(L=>g==='eq'?(L.kind==='eq'||L.kind==='fac'):L.kind===g);if(!L0.length)continue;h+=`<div class="cf-ag">${gn}</div>`;
     for(const L of L0){let st;const r=confLotRound(L);
