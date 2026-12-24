@@ -628,6 +628,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.exp)capHintDay();
   if(S.exp&&window.CAPT!=='oldcaph')capHomeDay();
   if(S.exp&&typeof postDay==='function')postDay();
+  if(typeof jCalmDay==='function')jCalmDay();
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
@@ -1399,6 +1400,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   /* 對方已經在和我方陣營盟友交戰:這次宣戰算加入既有的戰爭,不拉其他盟友參戰(所有國家相同;例如義大利對英法宣戰時,日本不會被拖進去)。新開的戰爭照舊拉 */const joinEx=(()=>{const fa=factionOf(a);return !!(fa&&fa.m.some(t=>t!==a&&atWar(t,b)))})();
   /* 記下「先攻擊某國盟友或保證國」:S.aggr[攻擊國][盟友或保證國] = 日子(戰後國策「審判」用;已經和攻擊國交戰的不算) */
   if(S.exp)for(const X of Object.values(S.nations)){const x=X.tag;if(X.alive&&x!==a&&x!==b&&!atWar(x,a)&&!allied(x,a)&&(allied(x,b)||(X.guar||[]).includes(b)))((S.aggr=S.aggr||{})[a]=S.aggr[a]||{})[x]=S.day}
+  if(S.exp&&a==='JAP'&&b==='CHI'&&typeof jFocusDone==='function'&&jFocusDone('jap_chitrade')&&typeof FX!=='undefined'){FX.stab(A,-.1);log('日本撕毀日中通商協定,穩定度 −10%。',S.player==='JAP'?'warn':'')}
   pair(a,b);if(atWar(a,b))(S.warBy=S.warBy||{})[[a,b].sort().join('-')]=a;/* 記下誰先宣戰:援助「被侵略的一方」用 */S.wt=Math.min(100,S.wt+(B.major?12:5));syncSubjects();
   // 奇襲:主要國家對大國或鄰國發動戰爭時,開戰初期進攻力提升;蘇聯遭奇襲時防禦下降
   {S.blitz=S.blitz||{};if(a==='GER'&&(b==='POL'||b==='SOV'))S.blitz.GER=Math.max(S.blitz.GER||0,S.day+(b==='SOV'?150:60));

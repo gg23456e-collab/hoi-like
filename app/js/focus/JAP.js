@@ -25,6 +25,7 @@ Object.assign(SPIRITS,{
 });
 Object.assign(SPIRITS,{
   jap_seisan:{n:'生產力擴充',d:'擴充基礎工業,減少對進口原料的依賴。',m:{resPen:.1}},
+  jap_manshu2:{n:'專心經營滿洲',d:'滿洲的礦場與油頁岩廠全力生產。',m:{add_steel:4,add_oil:2}},
   jap_senji:{n:'戰時體制',d:'民生物資讓位給軍需。',m:{consumer:-.05}},
   jap_para:{n:'挺進部隊',d:'空降部隊的訓練與降落更熟練。',m:{paraOrg:1}},
   jap_yamato:{n:'大和級戰艦',d:'世界上最大的戰艦,但占用大量造船產能。',m:{nav:.1,shipOut:-.1}},
@@ -35,6 +36,9 @@ START_SPIRITS.JAP=['jap_rivalry','jap_import'];
 // ---------- 條件 ----------
 const J_ANTI_OK={f:()=>alive('GER')&&!(N_('GER').focus&&N_('GER').focus.done.includes('ger_china')),t:'德國存在,且沒有走「親華路線」'};
 const J_CHI_WAR=CND.atWarWith('CHI');
+// 盧溝橋選過「就地解決」、之後一直沒有和中國開戰:回傳上一次把衝突壓下來的日子,否則 null(舊存檔也適用)
+const jCalm=()=>{if(!S.fired||!S.fired.marco||!(S.firedD&&S.firedD.marco>=0)||S.warStart&&S.warStart['CHI-JAP']!=null||!alive('JAP')||!alive('CHI')||atWar('JAP','CHI')||allied('JAP','CHI'))return null;return S.jcD!=null?S.jcD:S.firedD.marco};
+const J_CALM={f:()=>jCalm()!=null,t:'盧溝橋事變選過「就地解決」,而且沒有和中國交戰'};
 const jWarDays=t=>{const st=S.warStart[['JAP',t].sort().join('-')];return atWar('JAP',t)&&st!=null?S.day-st:-1};
 // 日本(與盟友)佔領的中國各派省份
 const jChinaOcc=()=>{let n=0;for(let i=0;i<NL;i++)if(CHN_SET.has(S.prov[i].o)&&!CHN_SET.has(S.prov[i].c)&&(S.prov[i].c==='JAP'||allied('JAP',S.prov[i].c)))n++;return n};
@@ -74,7 +78,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_tosei',n:'統制派主導',branch:'pol',tier:'m',x:0,y:1,req:['jap_kokutai'],excl:['jap_kodo'],ai:3,d:'二二六事件後,主張總體戰體制的統制派掌握陸軍。',fx:[['stab',.05],['fn','「國家總動員法」「戰時體制」國策天數 −25%',N=>{jFdm(N,'jap_mob',.75);jFdm(N,'jap_senji',.75)}]]},
   {id:'jap_kodo',n:'皇道派',branch:'pol',tier:'m',x:1,y:1,req:['jap_kokutai'],excl:['jap_tosei'],hist:false,d:'主張以精神與天皇親政改造國家,視蘇聯為頭號敵人。',
     fx:[['ws',.1],['stab',-.05],['fn','「北進」國策天數 −25%',N=>jFdm(N,'jap_north',.75)]]},
-  {id:'jap_mob',n:'國家總動員法',branch:'pol',tier:'m',x:0,y:2,reqAny:['jap_tosei','jap_kodo'],avail:J_CHI_WAR,ai:9,d:'政府可以不經議會調度人力與物資。',fx:[['ws',.1],['spirit','jap_mob'],['decision','jap_seishin','解鎖決議「國民精神總動員運動」:「國際譴責」−1 級(有「國際譴責」時才能用)']]},
+  {id:'jap_mob',n:'國家總動員法',branch:'pol',tier:'m',x:0,y:2,reqAny:['jap_tosei','jap_kodo'],avail:CND.warMajor(),ai:9,d:'政府可以不經議會調度人力與物資。',fx:[['ws',.1],['spirit','jap_mob'],['decision','jap_seishin','解鎖決議「國民精神總動員運動」:「國際譴責」−1 級(有「國際譴責」時才能用)']]},
   {id:'jap_ighq',n:'大本營統合',branch:'pol',tier:'l',x:0,y:3,req:['jap_mob'],ai:14,d:'陸海軍在大本營之下協調作戰與資源分配。',fx:[JLH('jap_rivalry',-.5)]},
   {id:'jap_taisei',n:'大政翼贊會',branch:'pol',tier:'m',x:1,y:3,req:['jap_mob'],avail:J_TAISEI,ai:16,d:'解散政黨,建立舉國一致的新體制。',fx:[['stab',.1],['spirit','jap_taisei']]},
   {id:'jap_tojo',n:'東條內閣',branch:'pol',tier:'s',x:1,y:4,req:['jap_taisei'],avail:J_WARPREP,ai:19,d:'陸軍大臣東條英機組閣,準備對美開戰。',
@@ -91,7 +95,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_zaibatsu',n:'財閥協力',branch:'ind',tier:'m',x:5,y:1,req:['jap_seisan'],ai:6,d:'財閥配合國家的產業政策。',fx:[['build','civ',2],['spirit','jap_zaibatsu']]},
   {id:'jap_synoil',n:'人造石油',branch:'ind',tier:'m',x:3,y:2,req:['jap_manshu'],ai:10,d:'以撫順的煤炭液化生產燃料。',fx:[['tech','synth'],['spirit','jap_synoil']]},
   {id:'jap_steel',n:'鋼鐵統制',branch:'ind',tier:'m',x:4,y:2,req:['jap_zaibatsu'],ai:12,d:'統一鋼鐵的生產與分配。',fx:[['spirit','jap_steel']]},
-  {id:'jap_senji',n:'戰時體制',branch:'ind',tier:'l',x:5,y:2,req:['jap_zaibatsu'],avail:J_CHI_WAR,ai:8,d:'民用工業轉為軍需生產。',fx:[['build','mil',3],['ws',.05],['spirit','jap_senji']]},
+  {id:'jap_senji',n:'戰時體制',branch:'ind',tier:'l',x:5,y:2,req:['jap_zaibatsu'],avail:CND.warMajor(),ai:8,d:'民用工業轉為軍需生產。',fx:[['build','mil',3],['ws',.05],['spirit','jap_senji']]},
   {id:'jap_ships',n:'計畫造船',branch:'ind',tier:'m',x:6,y:2,req:['jap_zaibatsu'],ai:13,d:'依計畫擴充造船產能。',fx:[['build','dock',2],['spirit','jap_ships']]},
   {id:'jap_oilres',n:'石油儲備',branch:'ind',tier:'s',x:3,y:3,req:['jap_synoil'],avail:{f:()=>alive('USA')&&!embargoed('USA','JAP'),t:'美國存在,且還沒有對日本禁運'},ai:15,d:'在禁運之前囤積石油。',
     fx:[['fn','遭到石油禁運時,獲得一年的「石油儲備」(石油 +8)',N=>{N.oilRes=1}]]},
@@ -110,6 +114,12 @@ FOCUS2.JAP=()=>[
   // 外交與戰略
   {id:'jap_huabei',n:'華北分離工作',branch:'dip',tier:'m',x:12,y:0,ai:1.5,d:'在華北扶植親日的地方政權,擴大日本的勢力範圍。',
     fx:[['claim','CHI'],['fn','與中國接壤的日本、滿洲國省份排 1 級要塞工程(建造速度 +100%;滿洲國的由滿洲國自己蓋)',japNorthForts],['fn','之後會觸發「盧溝橋事變」(最早 1937 年 7 月 7 日)',()=>{}]]},
+  {id:'jap_nonexp',n:'不擴大方針',branch:'dip',tier:'s',x:14,y:0,avail:J_CALM,hist:false,d:'石原莞爾主張不把衝突擴大,先把國力養起來。',
+    fx:[['pp',50],['ws',-.05],['fn','之後壓下華北衝突的政治點數減半',()=>{}]]},
+  {id:'jap_chitrade',n:'日中通商',branch:'dip',tier:'m',x:14,y:1,req:['jap_nonexp'],avail:J_CALM,hist:false,d:'重訂關稅與航運協定,讓商船取代軍艦。',
+    fx:[['build','civ',2],['fn','中華民國民用工廠 +1',()=>{const C=N_('CHI');if(C&&C.alive)FX.build(C,'civ',1)}],['fn','放棄對中國的戰爭藉口;華北不再發生衝突。之後若對中國宣戰,穩定度 −10%',N=>{if(N.justDone&&N.justDone.tgt==='CHI')N.justDone=null}]]},
+  {id:'jap_manshu2',n:'專心經營滿洲',branch:'dip',tier:'m',x:14,y:2,req:['jap_chitrade'],avail:J_CALM,hist:false,d:'把預算留給礦場與鐵路。陸軍裡有人不高興。',
+    fx:[['build','civ',2],['spirit','jap_manshu2'],['stab',-.05]]},
   {id:'jap_anticom',n:'防共協定',branch:'dip',tier:'s',x:10.5,y:0,bypass:{f:()=>!!S.fired.anticomOK,t:'已與德國簽訂防共協定'},ai:6.5,d:'與德國共同對抗共產國際。',
     fx:[['event','anticom','事件:向德國提議防共協定(德國決定;接受後德國顧問團撤出中國,回覆後會跳出通知)'],['decision','jap_border','解鎖決議「張鼓峰試探」(結果影響「北進」的天數)']]},
   {id:'jap_north',n:'北進',branch:'dip',tier:'l',x:10,y:1,req:['jap_anticom'],excl:['jap_south'],hist:false,d:'向西伯利亞擴張,奪取蘇聯遠東的資源。',
@@ -144,6 +154,12 @@ Object.assign(DECISIONS,{
 });
 
 // ---------- 事件 ----------
+/* 就地解決之後:每過一年華北再出一次事,最多 3 次。和大國交戰時不發生,「日中通商」完成後不再發生 */
+const JC_PP=[50,75,100],JC_DAYS=365;
+function jCalmDay(){if(!S.exp)return;const d=jCalm();if(d==null)return;const J=N_('JAP'),n=S.jcN||0;if(n>=JC_PP.length||S.day-d<JC_DAYS||J.over||J.war.some(e=>N_(e)&&N_(e).major)||jFocusDone('jap_chitrade'))return;
+  S.jcD=S.day;S.jcN=n+1;const c=Math.round(JC_PP[n]*(jFocusDone('jap_nonexp')?.5:1)),me=S.player==='JAP'||S.player==='CHI';
+  const ok=()=>{if((J.pp||0)>=c){J.pp-=c;FX.stab(J,-.03)}else FX.stab(J,-.08);const m='華北又起衝突,日本再次壓了下來,沒有開戰。';log(m,me?'big':'');if(me&&typeof chron==='function')chron(m,'dip')};
+  ask('JAP','華北又起衝突',`關東軍的部隊又在華北和中國軍隊交火,前線要求增援。這是就地解決之後的第 ${n+1} 次(最多 ${JC_PP.length} 次)。\n\n壓下來:${(J.pp||0)>=c?`政治點數 −${c}、穩定度 −3%`:`政治點數不夠(要 ${c}),改成穩定度 −8%`}。\n開戰:對中國全面宣戰。`,[['全面侵華',()=>declareWar('JAP','CHI',{call:true})],['壓下來',ok]],0,'CHI')}
 const jFocusDone=id=>{const J=N_('JAP');return !!(J&&J.focus&&J.focus.done.includes(id))};
 // 日、蘇在滿洲與蒙古邊境的兵力
 function jBorderPow(tag,foes){let p=0;for(let i=0;i<NL;i++){if(!NB[i].some(x=>x<NL&&foes.has(S.prov[x].c)))continue;for(const u of S.at[i]||[])if(u.tag===tag)p+=unitPow(u,i,false)}return p}
