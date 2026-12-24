@@ -125,7 +125,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_north',n:'北進',branch:'dip',tier:'l',x:10,y:1,req:['jap_anticom'],excl:['jap_south'],hist:false,d:'向西伯利亞擴張,奪取蘇聯遠東的資源。',
     fx:[['claim','SOV'],['spirit','jap_north']]},
   {id:'jap_tri',n:'三國同盟',branch:'dip',tier:'m',x:11,y:1,req:['jap_anticom'],avail:{f:()=>J_GER_WEST.f()&&!atWar('JAP','GER'),t:J_GER_WEST.t+',而且沒有和日本交戰'},bypass:{f:()=>allied('JAP','GER'),t:'已經和德國同一陣營'},ai:16.5,d:'與德國、義大利結成軍事同盟。',
-    fx:[['fn','加入德國的陣營',N=>{const G=N_('GER');if(G&&G.fac&&!atWar(N.tag,'GER'))joinFaction(N.tag,G.fac)}]]},
+    fx:[['fn','請求加入德國的陣營(由陣營領袖決定)',N=>{const G=N_('GER');if(G&&G.fac&&!atWar(N.tag,'GER'))joinAsk(N.tag,G.fac)}]]},
   {id:'jap_south',n:'南進',branch:'dip',tier:'l',x:12,y:1,req:['jap_huabei'],excl:['jap_north'],ai:9.5,d:'向東南亞擴張,奪取石油與橡膠。',
     fx:[['spirit','jap_south'],['fn','解鎖決議「進駐北部印度支那」與「進駐南部印度支那」',N=>{for(const id of['jap_indo_n','jap_indo_s'])EFX.decision.run(N,id)}]]},
   {id:'jap_nap',n:'日蘇中立條約',branch:'dip',tier:'s',x:11.5,y:2,req:['jap_south'],avail:{f:N=>alive('SOV')&&!atWar(N.tag,'SOV')&&(!N.ai||S.day>=dayOf(1941,1,1)),t:'蘇聯存在,且沒有與日本交戰'},bypass:{f:()=>hasNap('JAP','SOV'),t:'已經和蘇聯有互不侵犯條約'},ai:11.5,/* 電腦照史實 1941 年以後才簽 */d:'穩住北方,專心南進。',

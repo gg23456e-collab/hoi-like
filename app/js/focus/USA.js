@@ -54,7 +54,7 @@ FOCUS2.USA=()=>[
   {id:'u_mob',n:'全國總動員',branch:'pol',tier:'l',x:0,y:4,req:['u_draft'],avail:CND.warMajor(),ai:23,d:'全國投入戰爭。',fx:[['ws',.15],['mp',300],['decision','u_bonds','解鎖決議「戰爭債券」']]},
   {id:'u_inter',n:'介入主義',branch:'pol',tier:'m',x:2,y:3,req:['u_quar'],excl:['u_gradual'],hist:false,d:'美國不能坐視歐洲與亞洲淪陷。',fx:[['ws',.15],['stab',-.05],['unspirit','usa_neutral']]},
   {id:'u_joinal',n:'加入同盟國',branch:'pol',tier:'m',x:2,y:4,req:['u_inter'],avail:U_GERENG,bypass:{f:N=>allied(N.tag,'ENG')||allied(N.tag,'FRA'),t:'已經和英法同一陣營'},hist:false,d:'與英國並肩作戰。',
-    fx:[['unspirit','usa_iso'],['stab',-.1],['fn','加入同盟國,並參加它們的戰爭',N=>{FX.joinAllies(N);FX.joinWars(N)}]]},
+    fx:[['unspirit','usa_iso'],['stab',-.1],['fn','加入同盟國,並參加它們的戰爭',N=>FX.joinAllies(N,()=>FX.joinWars(N))]]},
   // 外交
   {id:'u_goodn',n:'睦鄰政策',branch:'dip',tier:'s',x:4,y:0,ai:2,d:'不再干涉拉丁美洲的內政。',fx:[['pp',50],['fn','拉丁美洲國家穩定度 +5%',()=>{for(const n of uLatin())FX.stab(n,.05)}],['decision','u_panam','解鎖決議「泛美防衛會議」:美國和大國交戰、且已加入陣營時可執行;和平中的拉丁美洲國家加入美國所在的陣營(阿根廷、智利除外)']]},
   {id:'u_gradual',n:'漸進援助',branch:'dip',tier:'s',x:3,y:3,req:['u_quar'],excl:['u_inter'],ai:9,d:'在不參戰的前提下,一步步援助民主國家。',fx:[['pp',50],['decision','u_llalloc','解鎖決議「租借分配」:對每個和軸心國交戰的國家各一個;政治點數 25、冷卻 60 天,給該國 +1 座軍工廠的援助(這個決議合計最多 6 座;中立法生效期間不能用)']]},

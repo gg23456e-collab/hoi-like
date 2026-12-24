@@ -380,7 +380,13 @@ function straitShut1(T,tag){return !(T.canal&&window.CAPT==='oldcanal')&&(T.ps.s
 /* 代管的運河:管理國(美國)還在、和原主沒有交戰,原主也沒有變成別國的附屬國,而且城還由原主控制時,管理國的敵人不能通過。所有國家相同;CAPT=oldpan 關閉 */
 function straitAdm(T,tag){const A=T.adm;if(!A||window.CAPT==='oldpan'||!alive(A.by)||!atWar(tag,A.by)||atWar(A.own,A.by))return false;const O=N_(A.own);if(O&&O.over&&O.over!==A.by)return false;return T.ps.some(p=>S.prov[p].c===A.own)}
 function straitShut(tag){return tag&&S.exp?straitInfo().filter(T=>straitShut1(T,tag)):[]}
-function seaNb(z,tag){const n=SEA(z).n;if(!tag||!S.exp)return n;let r=n;for(const T of straitInfo())if((z===T.a||z===T.b)&&straitShut1(T,tag)){const o=z===T.a?T.b:T.a;r=r.filter(y=>y!==o)}return r}
+/* 北極海的海冰(0.48.3,所有國家相同):7~9 月以外,北極海中央的六片海域不能從外面開進去,航線要繞路。巴倫支海(摩爾曼斯克)受暖流影響全年可以走。
+   已經在裡面的艦隊和船團可以出來。CAPT=oldice 關閉 */
+const ICE_N=['喀拉海(西)','喀拉海(東)','拉普捷夫海','東西伯利亞海','楚科奇海(西)','楚科奇海(東)','波弗特海'],ICE_OPEN=[7,8,9];
+let _ice=null;function iceSet(){if(!_ice){_ice=new Set();Z.forEach((z,i)=>{if(ICE_N.includes(z.name))_ice.add(i+NL)})}return _ice}
+let _iceD=null,_iceV=false;function iceShut(){if(!S.exp||window.CAPT==='oldice')return false;if(_iceD!==S.day){_iceD=S.day;_iceV=!ICE_OPEN.includes(dateOf(S.day).m)}return _iceV}
+/* 找不到海路時的說明:起點或終點只靠結冰的海域 */function iceTxt(A,B){return iceShut()&&(A.every(z=>iceSet().has(z))||B.every(z=>iceSet().has(z)))?'那裡的海面結冰,每年只有 7~9 月能通航。':''}
+function seaNb(z,tag){const n=SEA(z).n;if(!tag||!S.exp)return n;let r=n;if(iceShut()){const I=iceSet();if(!I.has(z)&&n.some(y=>I.has(y)))r=r.filter(y=>!I.has(y))}for(const T of straitInfo())if((z===T.a||z===T.b)&&straitShut1(T,tag)){const o=z===T.a?T.b:T.a;r=r.filter(y=>y!==o)}return r}
 /* 原本最短的航線會經過、現在卻走不通的海峽與運河(A、B 是海域清單) */
 function straitOn(tag,A,B){const L=straitShut(tag);if(!L.length)return L;const g=new Set(B),prev=new Map(A.map(z=>[z,-1])),q=[...A];let e=-1;for(let i=0;i<q.length&&e<0;i++){if(g.has(q[i])){e=q[i];break}for(const y of SEA(q[i]).n)if(y>=NL&&!prev.has(y)){prev.set(y,q[i]);q.push(y)}}
   const on=new Set();for(let x=e;x!==-1&&prev.get(x)!==-1&&prev.has(x);x=prev.get(x))for(const T of L)if(x===T.a&&prev.get(x)===T.b||x===T.b&&prev.get(x)===T.a)on.add(T);return [...on]}
@@ -517,7 +523,7 @@ function seaDivert(u,dest,src){const s=u.sea;if(!s)return '部隊不在海上。
   if(!friendly(u.tag,dest))return `海上的部隊只能改去我方或盟友控制的港口。`;const h=hostileUnits(u.tag,dest).length;if(h)return `${pname(dest)}現在有敵軍 ${h} 師,不能靠港。`;
   const r=s.route||[];if(!r.length)return '找不到可行的海路。';const i=seaAt(s),z0=r[i],goal=new Set(P[dest].s),prev=new Map([[z0,-1]]),q=[z0];let e=-1;
   for(let k=0;k<q.length;k++){const z=q[k];if(goal.has(z)){e=z;break}for(const y of seaNb(z,u.tag))if(!prev.has(y)){prev.set(y,z);q.push(y)}}
-  if(e<0)return '找不到可行的海路。'+straitTxt(u.tag,straitOn(u.tag,[z0],P[dest].s));
+  if(e<0)return '找不到可行的海路。'+iceTxt([z0],P[dest].s)+straitTxt(u.tag,straitOn(u.tag,[z0],P[dest].s));
   const nr=[];for(let x=e;x!==-1;x=prev.get(x))nr.push(x);nr.reverse();const route=r.slice(0,i).concat(nr),days=Math.round(2+nr.length*1.4);
   /* tot 只用來畫地圖上的位置:讓船留在目前的海域 */const f0=(i+1)/(route.length+1);
   u.sea={dst:dest,days,inv:false,danger:!convoyOld()&&routeThreat(u.tag,route)>0,from:s.from,route,d0:s.d0,i0:i,t0:days,tot:days/(1-f0)};mvNote(u,src||'sea','海上改目的地');return true}
@@ -525,7 +531,7 @@ function orderSea(u,dest,src,why){
   if(!P[u.p].s.length)return '這支部隊不在沿海省份,無法經海路前往。';
   if(!P[dest].s.length)return '目標無法經陸路到達,也不是沿海省份。';
   if(!canEnter(u.tag,dest))return enterWhy(u.tag,dest)||`需要先對${nm(S.prov[dest].c)}宣戰。`;
-  const route=seaRoute(u.p,dest,u.tag);if(!route)return '找不到可行的海路。'+straitTxt(u.tag,straitOn(u.tag,P[u.p].s,P[dest].s));
+  const route=seaRoute(u.p,dest,u.tag);if(!route)return '找不到可行的海路。'+iceTxt(P[u.p].s,P[dest].s)+straitTxt(u.tag,straitOn(u.tag,P[u.p].s,P[dest].s));
   /* 電腦不主動超過遠洋運力(玩家可以超過,代價是恢復變慢) */if(ocOn()&&N_(u.tag).ai&&oversea(u.tag,dest)&&!oversea(u.tag,u.p)&&ocRoom(u.tag)<=0)return '遠洋運力不足。';
   const inv=atWar(u.tag,S.prov[dest].c);
   if(inv){const last=route[route.length-1];const sc=seaControl(u.tag,last);if(sc.mine<=0||sc.mine<sc.en)return `登陸需要在${SEA(last).name}握有制海權:${seaCtlTxt(u.tag,last)}。`}
@@ -1520,6 +1526,13 @@ function allyExitNote(t,why){const pl=S.player;if(!pl||t===pl||!alive(pl))return
   const aid=typeof chronAidLine==='function'?chronAidLine(t):'';return `${nm(t)}${why}。${aid}${L.length?'\n'+L.map(x=>'・'+x).join('\n'):''}`}
 function apAlly(msg){if(msg&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('ally',msg,true)}
 function apWorld(msg){if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('world',msg,false)}
+/* 靠國策加入別人的陣營(0.48.3,所有國家相同):先問陣營領袖。電腦領袖照舊答應,只有「共產與法西斯」、正在交戰或曾經交戰時拒絕;玩家當領袖時跳出視窗決定。
+   yes:加入之後要接著做的事(例如參加盟友的戰爭)。CAPT=oldjf 恢復直接加入 */
+function joinAsk(t,fk,yes){const N=N_(t),f=S.fac[fk];if(!N||!f||N.fac===fk)return;const go=()=>{if(!N.alive||!S.fac[fk]||N.fac===fk||f.m.some(m=>atWar(m,t)))return;joinFaction(t,fk);if(yes)yes()};
+  const L=N_(f.leader);if(!S.exp||window.CAPT==='oldjf'||!L||!L.alive||L.tag===t||N.over)return go();
+  if(L.ai){const bad=f.m.some(m=>atWar(m,t))||N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com'||foughtWith(t,f.leader);if(bad){log(`${nm(f.leader)}拒絕${nm(t)}加入${f.n}。`,t===S.player?'warn':'');return}return go()}
+  const w=N.war.filter(e=>alive(e)&&N_(e).major),dv=S.units.filter(u=>u.tag===t).length;
+  ask(f.leader,`${nm(t)}希望加入${f.n}`,`${nm(t)}要求加入我們的陣營。${nm(t)}有 ${dv} 個師${w.length?`,正在和${w.map(nm).join('、')}交戰`:',目前沒有和大國交戰'}。\n\n・同意:${nm(t)}成為盟友,之後任何一方遭到攻擊,其他成員都會參戰。不會自動加入它現在的戰爭。${yes?`\n・${nm(t)}加入後會立刻參加我們正在打的戰爭。`:''}\n・拒絕:${nm(t)}留在陣營外,不影響數值。之後仍可以在外交頁邀請。`,[['同意',go],['拒絕',()=>log(`我國拒絕${nm(t)}加入${f.n}。`,'')]],0)}
 function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
   if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
   /* 傀儡國的外交跟著宗主國:宗主國加入陣營,傀儡國一起加入 */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac!==fk)joinFaction(X.tag,fk,true);

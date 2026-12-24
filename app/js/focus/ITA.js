@@ -98,7 +98,7 @@ FOCUS2.ITA=()=>[
   {id:'ita_sm79',n:'SM.79 魚雷轟炸機',branch:'mil',line:'air',tier:'m',x:10.5,y:1,reqAny:I_MAINS,ai:24,d:'量產魚雷轟炸機。',fx:[['stock','nav',100],['tech','navb1'],['spirit','ita_torp']]},
   // 外交
   {id:'ita_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'m',x:12,y:0,excl:['ita_stresa'],bypass:{f:()=>allied('ITA','GER'),t:'已經和德國同一陣營'},ai:2.5,d:'與德國結盟。',
-    fx:[['fn','德國已有陣營時加入;否則德國邀請時自動同意',N=>{N.itaAxis=1;const G=N_('GER');if(G&&G.alive&&G.fac&&!atWar(N.tag,'GER'))joinFaction(N.tag,G.fac)}]]},
+    fx:[['fn','德國已有陣營時加入;否則德國邀請時自動同意',N=>{N.itaAxis=1;const G=N_('GER');if(G&&G.alive&&G.fac&&!atWar(N.tag,'GER'))joinAsk(N.tag,G.fac)}]]},
   {id:'ita_spain',n:'援助佛朗哥',branch:'dip',tier:'s',x:13,y:0,avail:SCW_ON,ai:3.5,d:'派遣志願軍與飛機支援西班牙的國民軍。',fx:[['ws',.05],['rboost','air',.5],['fn','派出志願軍團(最多 3 個師);內戰結束後活著歸國的師成為精銳「西班牙老兵」',N=>itaCTV(N)]]},
   {id:'ita_alb',n:'阿爾巴尼亞問題',branch:'dip',tier:'m',x:12,y:1,req:['ita_axis'],avail:I_AUS,bypass:CND.gone('ALB'),ai:11.5,d:'把阿爾巴尼亞納入義大利的控制。',fx:[['event','albania','事件:入侵阿爾巴尼亞']]},
   {id:'ita_steel',n:'鋼鐵條約',branch:'dip',tier:'s',x:11.5,y:2,req:['ita_alb'],ai:12.5,d:'與德國簽訂正式的軍事同盟。',fx:[['fn','事件:全面履約,或以卡瓦列羅備忘錄換取德國物資',N=>itaSteel(N)]]},
@@ -153,7 +153,7 @@ Object.assign(EVX,{
   ita_council:{trig:itaCouncilReady,lapse:()=>!alive('ITA')},
 });
 // 德國邀請義大利組成軸心:完成「羅馬—柏林軸心」的義大利自動加入
-if(EVX.axis){EVX.axis.run=function(){const I=N_('ITA');if(I&&I.itaAxis&&S.fac.AX){joinFaction('ITA','AX');return}EVENTS.find(e=>e.id==='axis').run.call(this)}}
+if(EVX.axis){EVX.axis.run=function(){const I=N_('ITA');if(I&&I.itaAxis&&S.fac.AX){joinAsk('ITA','AX');return}EVENTS.find(e=>e.id==='axis').run.call(this)}}
 EXP_EVENTS.push(
   {id:'ita_ethres',cond:()=>alive('ITA')&&itaEastAfrica(N_('ITA')).length>0,run(){const I=N_('ITA');addSpirit(I,'ita_guerrilla',0,I.itaGov?.5:1);
     if(I.tag===S.player)notifyT('ITA','東非的抵抗','衣索比亞的抵抗運動在山區持續游擊,牽制了大量部隊。')}},
@@ -197,7 +197,7 @@ const IL_EAFR=L_ENEMY_CTRL('阿斯馬拉','摩加迪休');
 function ilAfter(N){if(N._ilAsk){nearSweep();return}N._ilAsk=1;const can=Object.keys(S.fac).some(k=>S.fac[k].m.some(m=>m==='ENG'||m==='FRA')&&!S.fac[k].m.some(m=>atWar(m,N.tag)));
   ask('ITA','停戰之後','對方接受了停戰。義大利新政府要怎麼做?\n・中立:退出軸心,不再參戰。\n・加入同盟國:退出軸心,加入同盟國,並參加同盟國的戰爭'+(alive('GER')&&Object.keys(S.fac).some(k=>S.fac[k].m.includes('ENG')||S.fac[k].m.includes('FRA')?S.fac[k].m.some(m=>atWar(m,'GER')):false)?'(包括對德國)':'')+'。'+(can?'':'\n(同盟國裡還有國家和我國交戰,現在不能加入。)'),[
     ['中立',()=>{nearSweep();if(N.fac)leaveFaction(N.tag);log('義大利退出軸心,宣布中立。','big')}],
-    ...(can?[['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag,false,false,true);FX.joinAllies(N);const w0=new Set(N.war);FX.joinWars(N);const nw=N.war.filter(t=>!w0.has(t)&&N_(t).major);nearSweep();log(`義大利加入同盟國${nw.length?`,對${nw.map(nm).join('、')}宣戰`:''}。`,'big')}]]:[])],can?1:0)}
+    ...(can?[['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag,false,false,true);FX.joinAllies(N,null,true);const w0=new Set(N.war);FX.joinWars(N);const nw=N.war.filter(t=>!w0.has(t)&&N_(t).major);nearSweep();log(`義大利加入同盟國${nw.length?`,對${nw.map(nm).join('、')}宣戰`:''}。`,'big')}]]:[])],can?1:0)}
 function ilCouncil(N,to){const me=N.tag===S.player;FX.lead(N,'巴多格里奧',null);log(`大議會表決:墨索里尼被罷黜,巴多格里奧政府向${to?to.filter(t=>N_(t).major).map(nm).join('、')+'等交戰國':'英國、美國'}提出停戰。`,'big');
   lateArmistice(N,{restore:me||to?itaHome:null,to:to||['ENG','USA'],title:'義大利的停戰提議',why:`義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),${to?'對方歸還佔領的義大利本土、已經佔領的殖民地歸對方,':''}雙方停止作戰。之後義大利自己選擇中立或加入同盟國。`,inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 // 斯特雷沙路線(和英法站在一起對抗德國)的中後期:入口、三條路線的條件照舊,只把只適合軸心路線的國策換成斯特雷沙版(同一個位置)

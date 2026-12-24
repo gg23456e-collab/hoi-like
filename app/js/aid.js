@@ -70,7 +70,7 @@ const _aEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 function aidResultHTML(N,T){const r=S.aidOut&&S.aidOut[N.tag]&&S.aidOut[N.tag][T.tag];if(!r)return'';const dv=S.units.filter(u=>u.tag===T.tag&&!u.sea).length,en=aidEnFront(T.tag);const d=dateOf(r.d0);
   const sent=[];if(r.ic>=1)sent.push(`裝備約 ${Math.round(r.ic)} 工業點`);if(r.fd>=1)sent.push(`借出軍工廠共 ${Math.round(r.fd)} 座·天`);
   return `<div class="small" style="margin:4px 0 8px;padding:6px 8px;border:1px solid #4a5a44;border-radius:6px"><b>援助成果</b>(從 ${d.y}/${d.m}/${d.d} 第一次援助到現在):${sent.join('、')||'還沒有送達的援助'}。<br>${_aEsc(nm(T.tag))}的師團:${r.div0} → ${dv}。和它接壤的敵軍:${r.en0} → ${en} 個師${T.war.length?'':'(目前沒有交戰)'}。<br><span class="mut">這些是同一段時間的變化,不全是援助造成的;敵軍增加代表它牽制了更多敵人。</span></div>`}
-function aidCredit(f,t,ic){aidTrack(f,t,ic,0);const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;for(const e of en)ctbAdd(e,f,CTB_AID,ic/en.length)}
+function aidCredit(f,t,ic,k=1){aidTrack(f,t,ic,0);const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;for(const e of en)ctbAdd(e,f,CTB_AID,ic*k/en.length)}
 const aidNewId=()=>(S.aidId=(S.aidId||0)+1);
 /* 盟友之間的援助:每月合併成一行(依收到的國家);和我國有關的照舊逐筆寫 */
 function aidAlly(f,t,k,n){if(!S.player||aidSeen(f,t)||!allied(S.player,t))return;const w=k==='fac'?'借用軍工廠':EQ[k].n;
@@ -102,7 +102,7 @@ function aidDay(){if(!S.aidQ||!S.aidQ.length){aidClamp();return}const L=S.aidQ;
   for(let i=L.length-1;i>=0;i--){const a=L[i],F=N_(a.f),T=N_(a.t);const gone=!F||!F.alive||!T||!T.alive||atWar(a.f,a.t);
     if(a.k==='eq'){if(gone){if(F&&F.alive){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n}L.splice(i,1);continue}if(S.day<a.arr)continue;L.splice(i,1);
       const r=aidRoute(a.f,a.t);if(!r.days){if(a.ga)genAddArr(F,a.e,a.ga);else F.stock[a.e]+=a.n;if(aidSeen(a.f,a.t))log(`送往${nm(a.t)}的${EQ[a.e].n} ${a.n} 因路線中斷(${r.why})退回${nm(a.f)}。`,'warn');continue}
-      aidGift(T,a.e,a.n,a.ga);const ic=aidIC(a.e,a.n);aidCredit(a.f,a.t,ic);S.aidN.ic+=ic;(S.aidLog=S.aidLog||[]).push({d:S.day,f:a.f,t:a.t,e:a.e,n:a.n});if(S.aidLog.length>400)S.aidLog.splice(0,100);
+      aidGift(T,a.e,a.n,a.ga);const ic=aidIC(a.e,a.n);aidCredit(a.f,a.t,ic,!AID_LAND_EQ.includes(a.e)&&window.CAPT!=='oldaidc'?.5:1/* 送飛機的戰爭貢獻只算一半(0.48.3):清倉庫就能拿到很高的份額 */);S.aidN.ic+=ic;(S.aidLog=S.aidLog||[]).push({d:S.day,f:a.f,t:a.t,e:a.e,n:a.n});if(S.aidLog.length>400)S.aidLog.splice(0,100);
       aidAlly(a.f,a.t,a.e,a.n);if(aidSeen(a.f,a.t))log(`${nm(a.f)}援助的${EQ[a.e].n} ${a.n} 已送達${nm(a.t)}。`,a.t===S.player?'good':'');continue}
     // 工廠
     if(gone){L.splice(i,1);continue}
