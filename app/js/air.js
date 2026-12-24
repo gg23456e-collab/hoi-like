@@ -156,6 +156,15 @@ function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.
 const HM_IDLE=.25;
 /* 每個前線空域的戰鬥機上限:敵機(轟炸機、支援機算一半)的 FT_K 倍,最少 FT_MIN 架再加上戰鬥規模 × FT_V;多的先去支援盟軍有敵機的前線,再剩的留在後方。所有國家和玩家的自動部署相同;CAPT=oldftr 恢復 */
 const FT_K=3,FT_MIN=50,FT_V=5;
+/* 戰況紀錄(每天):每國在每個空域的平均勝算 v(取對數,正的表示我方占優)與規模 n。約看最近一週,不會每天跳動。d:我方正在防守的比例 */
+const FW_K=.2,FW_EVEN=1.3,FW_WIN=2;
+function airBatDay(){if(!S.exp||window.CAPT==='oldfw')return;const D={};for(const b of S.battles||[]){const n=(b.nAall||0)+(b.nDall||0);if(!(n>0)||!(b.r>0))continue;const l=Math.log(Math.max(.1,Math.min(10,b.r))),z=PAZ[b.E];for(const[t,v,d]of[[b.at,l,0],[b.dt,-l,1]]){if(!t)continue;const X=D[t]=D[t]||{},o=X[z]=X[z]||{n:0,v:0,d:0};o.n+=n;o.v+=v*n;o.d+=d*n}}
+  for(const N of Object.values(S.nations)){const X=D[N.tag];if(!X&&!N.abt)continue;if(!N.alive){delete N.abt;continue}const A=N.abt=N.abt||{};for(const z in X||{})if(!A[z])A[z]={n:0,v:X[z].v/X[z].n,d:X[z].d/X[z].n};
+    for(const z in A){const o=A[z],x=X&&X[z];o.n=o.n*(1-FW_K)+(x?x.n*FW_K:0);if(x){o.v+=(x.v/x.n-o.v)*FW_K;o.d+=(x.d/x.n-o.d)*FW_K}else if(o.n<.2)delete A[z]}if(!Object.keys(A).length)delete N.abt}}
+/* 戰況倍數:勢均力敵或快守不住 ×1.5、穩贏 ×0.7;進攻已經沒希望的不加 */
+function airBatF(N,z){const o=N.abt&&N.abt[z];if(!o)return 1;const v=Math.exp(o.v);return v>=FW_WIN?.7:v>=FW_EVEN?1:v>=1/FW_EVEN||o.d>=.5?1.5:1}
+/* 首都或本國大城市(勝利點 10 以上)離敵軍 2 格以內的空域 */
+function airCoreZ(tag){const r=new Set(),N=N_(tag);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||!(i===N.capital||PV[i]>=10&&P[i].tag===tag))continue;if(hostileAdj(tag,i)||NB[i].some(x=>x<NL&&(atWar(tag,S.prov[x].c)||hostileAdj(tag,x))))r.add(PAZ[i])}return r}
 function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const tag=N.tag;const reach=airReach(tag);
   const front={},home={},ind={},naval={};const why={};const indP=[];const enSeen=new Set();
@@ -170,6 +179,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
     const iz={};for(const[p,z,f]of indP){let d=fps.length?1e9:2000;for(const x of fps){const k=km(p,x);if(k<d)d=k}if(d>1500)continue;/* 離主要前線 1500 公里以上不轟炸,轟炸機改去支援前線 */ind[z]=(ind[z]||0)+f/(1+d/500);const o=iz[z]||(iz[z]={fac:0,km:1e9,tp:-1,tf:0});o.fac+=f;o.km=Math.min(o.km,d);if(f>o.tf){o.tf=f;o.tp=p}}
     for(const z in iz){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bmb={fac:iz[z].fac,km:Math.round(iz[z].km),sup:supPct(tag,+z),tp:iz[z].tp}}}
   for(const b of (S.battles||[]))if(b.at===tag||b.dt===tag){const z=PAZ[b.E];const d=(b.nAall||0)+(b.nDall||0);front[z]=(front[z]||0)+2+d*.6;const w=why[z]||(why[z]={en:0,bat:0,div:0,own:false});w.bat++;w.div+=d}
+  if(S.exp&&window.CAPT!=='oldfw'&&N.war.length){const cz=airCoreZ(tag);for(const z in front){const w=why[z],f=airBatF(N,z),k=cz.has(+z)?1.5:1;if(f*k===1)continue;front[z]*=f*k;if(w){w.fb=f;w.core=k>1}}}
   const alF={};/* 只有盟軍在守的前線 */for(const z in front){const w=why[z];if(front[z]<1||w&&!w.own&&!w.bat){if(front[z]>=1)alF[z]=front[z];delete front[z]}}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
   N.airWhy=why;
@@ -192,7 +202,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
     /* 自己的前線:照權重分,每處到上限為止 */const got={};let open=frF.map(([z,v])=>[z,v,Math.max(FT_MIN+FT_V*(front[z]||0),FT_K*ea(z))]);
     while(left>=1&&open.length){const tw=sm(open);if(!(tw>0))break;let used=0;for(const o of open){const x=Math.min(left*o[1]/tw,o[2]-(got[o[0]]||0));got[o[0]]=(got[o[0]]||0)+x;used+=x}left-=used;const n=open.length;open=open.filter(o=>o[2]-got[o[0]]>=1);if(open.length===n&&used<1)break}
     for(const z in got)put(z,'ftr',got[z]);
-    /* 盟軍的前線:補到盟軍戰鬥機加我國的達到上限 */if(left>=1){const nd=Object.entries(filt(alF)).map(([z])=>{let al=0;for(const X of Object.values(S.nations))if(X.alive&&X.tag!==tag&&allied(tag,X.tag)){const w=X.wing&&X.wing[z];if(w)al+=w.ftr||0}return[z,Math.max(0,FT_K*ea(z)-al)]}).filter(x=>x[1]>=1).sort((a,b)=>b[1]-a[1]).slice(0,4),tw=sm(nd);if(tw>0){const f=Math.min(1,left/tw);for(const[z,v]of nd)put(z,'ftr',v*f);left-=tw*f}}
+    /* 盟軍的前線:補到盟軍戰鬥機加我國的達到上限 */if(left>=1){const nd=Object.entries(filt(alF)).map(([z])=>{let al=0;for(const X of Object.values(S.nations))if(X.alive&&X.tag!==tag&&allied(tag,X.tag)){const w=X.wing&&X.wing[z];if(w)al+=w.ftr||0}const e=ea(z);let bd=0;if(e>=1&&window.CAPT!=='oldfw')for(const b of S.battles||[])if(PAZ[b.E]===+z&&(allied(tag,b.at)||allied(tag,b.dt)))bd+=(b.nAall||0)+(b.nDall||0);return[z,Math.max(0,Math.max(FT_K*e,bd?FT_MIN+FT_V*bd:0)-al)]}).filter(x=>x[1]>=1).sort((a,b)=>b[1]-a[1]).slice(0,4),tw=sm(nd);if(tw>0){const f=Math.min(1,left/tw);for(const[z,v]of nd)put(z,'ftr',v*f);left-=tw*f}}
     back+=Math.max(0,left);if(!spread(hmE,'ftr',back)&&!spread(frF,'ftr',back))spread(hm,'ftr',back)}
   else if(N.war.length&&fr.length){const sm=L=>L.reduce((a,x)=>a+x[1],0),hs=hm.length?.28*sm(hmE)/sm(hm):0;spread(frF,'ftr',st('ftr')*(1-hs));if(hs>0)spread(hmE,'ftr',st('ftr')*hs)}else spread(hm,'ftr',st('ftr'));
   if(!(fr.length&&spread(fr,'cas',st('cas'))))spread(hm,'cas',st('cas'));

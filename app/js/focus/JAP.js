@@ -140,7 +140,7 @@ Object.assign(DECISIONS,{
     vis:CND.alive('CHI'),avail:CND.controls('南京'),
     fx:[['fn','日本佔領區的抵抗 −20%',N=>japPacify(N,.2)],['fn','中華民國獲得精神「汪精衛政權」(抗戰意志 −10:投降門檻 −10)',()=>{const C=N_('CHI');if(C&&C.alive)addSpirit(C,'chi_wang')}]],ai:()=>true},
   jap_indo_n:{n:'進駐北部印度支那',d:'要求維琪法國允許日軍進駐,切斷滇越鐵路。',cat:'dip',cost:50,once:true,
-    vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),CND.atWarWith('CHI')),
+    vis:CND.alive('VIC'),avail:CND.alive('VIC'),
     fx:[['event','indo1','事件:維琪法國決定是否接受']],ai:()=>true},
   jap_indo_s:{n:'進駐南部印度支那',d:'取得進攻東南亞的跳板。美國將考慮實施石油禁運。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),{f:()=>!!S.fired.indoN,t:'已進駐北部印度支那'}),

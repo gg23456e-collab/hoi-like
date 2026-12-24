@@ -26,13 +26,15 @@ Object.assign(SPIRITS,{
   chi_encircle:{n:'圍剿',d:'集中兵力圍剿共軍。',m:{allAtk:.1}},
   chi_volair:{n:'志願航空隊',d:'外國志願飛行員保衛中國的城市與補給線。',m:{homeAir:.15}},
   chi_exped:{n:'遠征軍',d:'遠征軍在緬甸的山地與叢林裡作戰。',m:{mtnAtk:.1}},
-  jap_condemn:{n:'國際譴責',d:'國際聯盟的會員國譴責日本侵略中國,各國商人不願與日本交易。每級:進口占用的民用工廠 +5%(最多 2 級)。',m:{impCost:.05}},
+  jap_condemn:{n:'國際譴責',d:'國際聯盟的會員國譴責侵略中國的行為,各國商人不願與它交易。每級:進口占用的民用工廠 +5%(最多 2 級)。',m:{impCost:.05}},
 });
 
 // ---------- 條件 ----------
 const C_XIAN_U={f:()=>!!S.fired.xianUnite,t:'西安事變中選擇「停止內戰、聯合抗日」'};
 const C_XIAN_F={f:()=>!!S.fired.xianFight,t:'西安事變中選擇「繼續剿共」'};
 const C_WAR_JAP=CND.atWarWith('JAP');
+/* 主要的敵人:和日本交戰時是日本,否則是交戰中的大國(先對中國宣戰的優先) */
+const chiFoe=N=>atWar(N.tag,'JAP')?'JAP':N.war.filter(t=>N_(t)&&N_(t).alive&&N_(t).major).sort((a,b)=>{const f=t=>(S.warBy||{})[[t,N.tag].sort().join('-')]===t?1:0;return f(b)-f(a)})[0]||null;
 const cWarDays=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 const cEnemyCtrl=(N,city)=>{const p=provByCity(city);return p>=0&&atWar(N.tag,S.prov[p].c)};
 const C_CQ={f:N=>cEnemyCtrl(N,'南京')||cWarDays(N.tag,'JAP')>=180,t:'南京失守,或與日本交戰滿 180 天',v:N=>cWarDays(N.tag,'JAP')<0?'尚未與日本交戰':`與日本交戰 ${cWarDays(N.tag,'JAP')} 天`};
@@ -87,13 +89,13 @@ function chiFlood(N){let hit=0,civ=0;for(const p of chiFloodProv()){const q=S.pr
   FX.stab(N,-.1);refreshAll();S.dirtyMap=true;
   log(`黃河決堤:${nm(N.tag)}炸開鄭州附近的黃河堤防,洪水淹沒大片土地。${hit} 個敵軍師的組織度大減;120 天內這一帶的部隊移動緩慢;${civ} 座民用工廠被沖毀。`,'big')}
 // 向國際聯盟申訴:英、法、美各自表態
-function chiLeagueAI(t){const T=N_(t);if(allied(t,'JAP'))return 1;if(t==='USA')return hasSpirit(T,'usa_neutral')?1:0;return T.war.some(x=>x==='GER'||x==='ITA')?1:0}
-function chiLeague(N){for(const t of['ENG','FRA','USA']){if(!alive(t)||atWar(t,'JAP')||!alive('JAP'))continue;
-  ask(t,'國際聯盟:中國的申訴',`${nm(N.tag)}向國際聯盟控訴日本的侵略。要怎麼表態?\n・譴責日本:日本「國際譴責」+1 級(進口占用的民用工廠 +5%,365 天,最多 2 級);你的戰爭支持 +3%,但商界反對得罪重要的貿易夥伴,穩定度 −2%;中國戰爭支持 +5%。\n・保持沉默:沒有任何變化。`,[
-    ['譴責日本',()=>{const J=N_('JAP'),T=N_(t),C=N_(N.tag);if(!J||!J.alive)return;const s=J.spirits&&J.spirits.find(x=>x.id==='jap_condemn');
+function chiLeagueAI(t,foe='JAP'){const T=N_(t);if(allied(t,foe))return 1;if(t==='USA')return hasSpirit(T,'usa_neutral')?1:0;return T.war.some(x=>x==='GER'||x==='ITA')?1:0}
+function chiLeague(N){const foe=chiFoe(N);if(!foe)return;const fn=nm(foe);for(const t of['ENG','FRA','USA']){if(t===foe||!alive(t)||atWar(t,foe))continue;
+  ask(t,'國際聯盟:中國的申訴',`${nm(N.tag)}向國際聯盟控訴${fn}的侵略。要怎麼表態?\n・譴責${fn}:${fn}「國際譴責」+1 級(進口占用的民用工廠 +5%,365 天,最多 2 級);你的戰爭支持 +3%,但商界反對得罪重要的貿易夥伴,穩定度 −2%;中國戰爭支持 +5%。\n・保持沉默:沒有任何變化。`,[
+    [`譴責${fn}`,()=>{const J=N_(foe),T=N_(t),C=N_(N.tag);if(!J||!J.alive)return;const s=J.spirits&&J.spirits.find(x=>x.id==='jap_condemn');
       addSpirit(J,'jap_condemn',365,Math.min(2,(s?s.lv:0)+1));if(s)s.until=S.day+365;FX.ws(T,.03);FX.stab(T,-.02);if(C&&C.alive)FX.ws(C,.05);
-      log(`${nm(t)}在國際聯盟譴責日本的侵略。`,'big')}],
-    ['保持沉默',()=>{if(t===S.player||N.tag===S.player)log(`${nm(t)}對中國的申訴保持沉默。`,'')}]],chiLeagueAI(t),N.tag)}}
+      log(`${nm(t)}在國際聯盟譴責${fn}的侵略。`,'big')}],
+    ['保持沉默',()=>{if(t===S.player||N.tag===S.player)log(`${nm(t)}對中國的申訴保持沉默。`,'')}]],chiLeagueAI(t,foe),N.tag)}}
 // 中國遠征軍:部署在昆明,昆明不在手上就放在離昆明最近的省份
 function chiExped(N,n){const k=provByCity('昆明');let p=k>=0&&S.prov[k].c===N.tag?k:-1;
   if(p<0&&k>=0){let b=1e9;for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&P[i].tag===N.tag){const d=km(i,k);if(d<b){b=d;p=i}}}
@@ -150,7 +152,7 @@ FOCUS2.CHI=()=>[
     fx:[['spirit','chi_unitedfront'],['event','kmt_ccp','事件:中共決定是否加入統一戰線']]},
   {id:'chi_anticom',n:'攘外必先安內',branch:'pol',tier:'m',x:2,y:0,avail:C_XIAN_F,excl:['chi_kmtccp'],bypass:CND.gone('PRC'),hist:false,d:'先消滅共軍,再全力對外。',
     fx:[['claim','PRC'],['decision','chi_encircle','解鎖決議「圍剿」:對中共宣戰,90 天內攻擊 +10%']]},
-  {id:'chi_survival',n:'抗戰建國綱領',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:C_WAR_JAP,ai:8,d:'臨時全國代表大會通過《抗戰建國綱領》:全國動員、充實兵員、發展戰時經濟(「抗戰到底」的意志由事件「廬山談話」給予)。',
+  {id:'chi_survival',n:'抗戰建國綱領',branch:'pol',tier:'l',x:1.5,y:1,reqAny:['chi_kmtccp','chi_anticom'],avail:CND.warMajor(),ai:8,d:'臨時全國代表大會通過《抗戰建國綱領》:全國動員、充實兵員、發展戰時經濟(「抗戰到底」的意志由事件「廬山談話」給予)。',
     fx:[['ws',.15],['fn','人力 +2 個月的徵兵量',N=>{N.mp+=mpNow(N)*2}],['decision','chi_conscript','解鎖決議「徵召壯丁」'],['decision','chi_flood','解鎖決議「黃河決堤」(只能一次):鄭州附近敵軍組織度 −60%,當地 120 天移動緩慢;代價是穩定度 −10%、當地民用工廠被沖毀']]},
   {id:'chi_council',n:'國民參政會',branch:'pol',tier:'m',x:1.5,y:2,req:['chi_survival'],ai:21,d:'各黨派參與國政,凝聚共識。地方軍也比較願意相信中央。',fx:[['stab',.08],['fn','地方軍接受「邀請加入國民政府」的意願 +10%',()=>{}]]},
   {id:'chi_cq',n:'戰時首都重慶',branch:'pol',tier:'m',x:2,y:3,avail:C_CQ,excl:['chi_nanjing'],ai:17,d:'政府遷往四川,長期抗戰。',
@@ -167,9 +169,9 @@ FOCUS2.CHI=()=>[
   {id:'chi_inland',n:'大後方建設',branch:'ind',tier:'l',x:5,y:2,reqAny:['chi_steel','chi_arsenal'],avail:C_INLAND,ai:10,d:'在四川、雲南、貴州建設工業,遠離戰火。',
     fx:[['fn','四川、雲南、貴州一帶 民用工廠 +2、軍工廠 +1',N=>{const L=chiInlandProv(N);chiBuildIn(N,L,'civ',2);chiBuildIn(N,L,'mil',1)}],LH('chi_heavy',-.25)]},
   {id:'chi_yumen',n:'玉門油田',branch:'ind',tier:'m',x:4,y:3,req:['chi_inland'],ai:18,d:'開發西北的油田。',fx:[['spirit','chi_yumen']]},
-  {id:'chi_reloc',n:'工廠內遷',branch:'ind',tier:'m',x:5,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:14,d:'把沿海與前線的工廠拆遷到大後方。',
+  {id:'chi_reloc',n:'工廠內遷',branch:'ind',tier:'m',x:5,y:3,req:['chi_inland'],avail:CND.warMajor(),ai:14,d:'把沿海與前線的工廠拆遷到大後方。',
     fx:[['fn','距離敵軍 300 公里內的工廠(最多 6 座,軍工優先)搬到大後方;搬遷的軍工廠停工 60 天(顧問「搬遷停工時間縮短」可縮短)',chiRelocate]]},
-  {id:'chi_burma',n:'滇緬公路',branch:'ind',tier:'m',x:6,y:3,req:['chi_inland'],avail:C_WAR_JAP,ai:19,d:'修築經緬甸通往海外的運輸線。',fx:[['spirit','chi_burma']]},
+  {id:'chi_burma',n:'滇緬公路',branch:'ind',tier:'m',x:6,y:3,req:['chi_inland'],avail:CND.any(CND.warMajor(),CND.tension(40)),ai:19,d:'修築經緬甸通往海外的運輸線。',fx:[['spirit','chi_burma']]},
   {id:'chi_hump',n:'駝峰航線',branch:'ind',tier:'s',x:6,y:4,req:['chi_burma'],avail:C_HUMP,ai:28,d:'以空運越過喜馬拉雅山。',fx:[['spirit','chi_hump']]},
   // 軍事:先選主力
   {id:'chi_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['chi_air','chi_fort'],ai:4,d:'有限的資源集中在陸軍。',fx:[['spirit','chi_army_first'],['main','army']]},
@@ -178,8 +180,8 @@ FOCUS2.CHI=()=>[
   {id:'chi_gerdiv',n:'德式師整編',branch:'mil',line:'army',tier:'m',x:7,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:6,d:'按德國顧問的建議整編中央軍。',
     fx:[['fn','步兵師 +3(有德國軍事顧問團時 +5)',N=>FX.div(N,hasSpirit(N,'ger_advisors')?5:3)],LH('chi_faction',-.2)]},
   {id:'chi_reorg',n:'整軍計畫',branch:'mil',line:'army',tier:'m',x:7,y:2,req:['chi_gerdiv'],ai:9,d:'統一編制、訓練與補給。',fx:[['div',4],LH('chi_faction',-.2)]},
-  {id:'chi_guerrilla',n:'游擊戰',branch:'mil',line:'army',tier:'m',x:7,y:3,req:['chi_reorg'],avail:C_WAR_JAP,ai:20,d:'在敵後建立根據地。',
-    fx:[['fn','日本佔領區的抵抗 +30%',N=>FX.resist(N.tag,.3)],['spirit','chi_guerrilla']]},
+  {id:'chi_guerrilla',n:'游擊戰',branch:'mil',line:'army',tier:'m',x:7,y:3,req:['chi_reorg'],avail:CND.warMajor(),ai:20,d:'在敵後建立根據地。',
+    fx:[['fn','被佔領的中國領土抵抗 +30%',N=>FX.resist(N.tag,.3)],['spirit','chi_guerrilla']]},
   {id:'chi_exped',n:'中國遠征軍',branch:'mil',line:'army',tier:'m',x:8,y:3,req:['chi_reorg'],avail:C_EXPED,ai:27,d:'出兵緬甸,與盟軍並肩作戰。',fx:[['fn','步兵師 +3(部署在昆明,昆明不在手上時放在離昆明最近的省份)',N=>chiExped(N,3)],['spirit','chi_exped',365],['tech','mtn1']]},
   {id:'chi_aviation',n:'中央航校',branch:'mil',line:'air',tier:'m',x:8,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:23,d:'培養自己的飛行員。',fx:[['stock','ftr',80],['rboost','air',.5]]},
   {id:'chi_volair',n:'志願航空隊',branch:'mil',line:'air',tier:'s',x:8,y:2,req:['chi_aviation'],avail:C_AID,ai:24,d:'外國志願飛行員來華參戰,保衛中國的城市與補給線。',fx:[['stock','ftr',100],['spirit','chi_volair']]},
@@ -189,8 +191,8 @@ FOCUS2.CHI=()=>[
   {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
     fx:[['tech','art2'],['fn','德國沒有走「親日路線」、也還沒和日本簽防共協定時,獲得精神「德國軍事顧問團」(之後德日簽約會撤走)',N=>{if(C_GER_OK.f(N))addSpirit(N,'ger_advisors')}]]},
   {id:'chi_sov',n:'爭取蘇聯軍援',branch:'dip',tier:'s',x:11,y:0,avail:C_WAR_JAP,ai:9.5,d:'派員赴莫斯科,爭取蘇聯的顧問、志願航空隊與貸款武器。這和事件「中蘇互不侵犯條約」(蘇聯決定是否援助)是兩件事,效果可以疊加。',fx:[['spirit','chi_sov_aid'],['stock','ftr',100]]},
-  {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:C_WAR_JAP,ai:16,d:'向國際聯盟控訴日本的侵略。國際聯盟沒有軍隊,能做的只有譴責;但譴責的國家越多,日本買資源越難。',fx:[['pp',50],['fn','事件:英國、法國、美國各自決定「譴責日本」或「保持沉默」',chiLeague]]},
-  {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all({f:N=>cWarDays(N.tag,'JAP')>=365,t:'與日本交戰滿 365 天',v:N=>{const d=cWarDays(N.tag,'JAP');return d<0?'沒有與日本交戰':`${d} 天`}},{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
+  {id:'chi_league',n:'向國際聯盟申訴',branch:'dip',tier:'s',x:11,y:1,avail:CND.warMajor(),ai:16,d:'向國際聯盟控訴侵略(主要的敵人,和日本交戰時是日本)。國際聯盟沒有軍隊,能做的只有譴責;但譴責的國家越多,對方買資源越難。',fx:[['pp',50],['fn','事件:英國、法國、美國各自決定要不要譴責侵略國',chiLeague]]},
+  {id:'chi_usaid',n:'爭取美援',branch:'dip',tier:'m',x:12,y:0,avail:CND.all(CND.warMajor(365),{f:()=>!alive('USA')||!hasSpirit(N_('USA'),'usa_neutral'),t:'美國沒有中立法限制(美國完成「現購自運」或「介入主義」後解除)'}),ai:22,d:'爭取美國的貸款與物資。',fx:[['spirit','chi_us_aid']]},
   {id:'chi_lend',n:'租借法案',branch:'dip',tier:'s',x:12,y:1,req:['chi_usaid'],avail:{f:()=>atWar('USA','JAP'),t:'美國與日本交戰中'},ai:26,d:'美國對日參戰後擴大援助(取代「美國援助」)。',fx:[['unspirit','chi_us_aid'],['spirit','chi_lendlease'],['fn','整軍 +1 項:減輕「訓練與火力不足」(中央訓練團、租借法案、兵工廠標準化,順序不限)',N=>{N._m=null}]]},
 ];
 

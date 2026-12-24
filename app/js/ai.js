@@ -984,7 +984,7 @@ const EVENTS=[
  {id:'quietwinter',d:[1937,12,15],cond:()=>S.exp&&alive('JAP')&&alive('CHI')&&!atWar('JAP','CHI')&&!(S.warStart&&S.warStart['CHI-JAP']!=null)&&(S.player==='JAP'||S.player==='CHI'),run(){
    if(typeof chron==='function')chron('北平的冬天:華北無異狀。這一年,日本和中國沒有開戰。','dip');
    notify('北平的冬天',S.player==='JAP'?'北平下雪了。盧溝橋上照常有人趕著驢車過橋,駐屯軍的哨兵縮著脖子換崗。\n\n參謀本部送來一份例行報告:「華北無異狀。」石原莞爾看完,放回桌上:「今年最好的一份報告,就是這一份。」\n\n沒有人會為沒有發生的戰爭辦慶祝會。':'北平下雪了。盧溝橋上照常有人趕著驢車過橋,城裡的學校照常上課。\n\n前線送來一份例行報告:「平津無異狀。」\n\n沒有人知道這樣的冬天還有幾個。')}},
- {id:'indo1',d:[1940,9,22],cond:()=>alive('JAP')&&alive('VIC')&&atWar('JAP','CHI'),run(){
+ {id:'indo1',d:[1940,9,22],cond:()=>alive('JAP')&&alive('VIC')&&(S.exp||atWar('JAP','CHI')),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat>17&&P[i].lat<24)l.push(i);if(!l.length)return;
    ask('JAP','進駐北部法屬印度支那','切斷援華的滇越鐵路:要求維琪法國允許日軍進駐北部印度支那?',[['提出要求',()=>ask('VIC','日本的要求','日本要求進駐北部印度支那。維琪法國無力抵抗。',[['接受',()=>{cede(l,'JAP');log('日軍進駐北部法屬印度支那。','big')}],['拒絕',()=>declareWar('JAP','VIC')]],0)],['不要',()=>{}]],0)}},
  {id:'indo2',d:[1941,7,28],cond:()=>alive('JAP')&&alive('VIC'),run(){
