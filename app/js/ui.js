@@ -1395,7 +1395,7 @@ function subjSumHTML(t){const L=Object.values(S.nations).filter(X=>X.alive&&X.ov
   let n=0,m=0,out=0;for(const X of L){n+=by[X.tag].n;out+=by[X.tag].out;m+=X.cMil}L.sort((a,b)=>by[b.tag].n-by[a.tag].n);
   return `<div class="small" style="margin-top:4px;color:#e0c070" title="宗主國開戰時,附屬國會一起參戰">附屬國合計 ${n} 師、軍工 ${m}${out?`,已派到國外 ${out} 師${eu?`(歐洲 ${eu})`:''}`:',目前都在自己的領土'}</div><div class="small mut">${L.map(X=>`${esc(nm(X.tag))} ${by[X.tag].n} 師、軍工 ${X.cMil}`).join(' · ')}</div>`}
 window.subjSumHTML=subjSumHTML;/* 測試用 */
-function paneDip(){const N=N_(S.player);let h=`<div class="row" style="border:0"><input id="dipq" type="search" placeholder="搜尋國家…(輸入名稱,Enter 選第一個)" value="${esc(UI.dipQ||'')}" autocomplete="off" style="flex:1;padding:6px 8px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"></div><div id="dipres">${dipSearchHTML(UI.dipQ)}</div>`;
+function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="sm" data-act="mail" title="收過的來信都在這裡">✉️ 信箱(${mailBox().length})</button></div><div class="row" style="border:0"><input id="dipq" type="search" placeholder="搜尋國家…(輸入名稱,Enter 選第一個)" value="${esc(UI.dipQ||'')}" autocomplete="off" style="flex:1;padding:6px 8px;background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"></div><div id="dipres">${dipSearchHTML(UI.dipQ)}</div>`;
   /* 釘選的國家:常關心的國家放在最上面,直接看師團、投降進度、穩定度、戰爭 */{const pins=(N.pins=N.pins||[]).filter(t=>N_(t));if(pins.length){h+='<div class="small mut" style="margin:6px 0 2px">⭐ 釘選的國家</div>'+pins.map(t=>{const X=N_(t);if(!X.alive)return `<div class="row small" data-act="dipsel" data-k="${t}" style="cursor:pointer">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="mut">已滅亡</span><button class="sm ghost" data-act="dippin" data-k="${t}" title="取消釘選">✕</button></div>`;
     const dv=S.units.filter(u=>u.tag===t&&!u.sea).length;let sp='';if(X.war.length&&S.exp){const si=surrenderInfo(X);sp=` · 投降 ${siN(si)}/${Math.round(si.thr)}`}
     return `<div class="row small" data-act="dipsel" data-k="${t}" style="cursor:pointer">${flagHTML(t,'s')}<span class="grow"><b>${esc(nm(t))}</b> <span class="mut">${dv} 師 · 穩定 ${Math.round((X.stab||0)*100)}%${sp}${X.war.length?' · 交戰:'+X.war.filter(alive).slice(0,3).map(nm).join('、')+(X.war.length>3?' 等':''):' · 和平'}</span></span><button class="sm ghost" data-act="dippin" data-k="${t}" title="取消釘選">✕</button></div>`}).join('')}}
@@ -1498,6 +1498,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'tdel':N.train.splice(i,1);break;
     case'selall':UI.units=S.units.filter(u=>u.tag===S.player&&!u.sea);UI.fleet=null;renderSel();UI.dirty=true;break;
     case'gop':{const p=+k;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderPinfo();UI.dirty=true;break}
+    case'mail':showMail(0);return;
     case'selsea':UI.units=S.units.filter(u=>u.tag===S.player&&u.sea&&!u.sea.para&&u.sea.dst===+k);UI.fleet=null;UI.prov=-1;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
     case'selfleet':{const f=S.fleets.find(x=>x.id===+k);if(f){UI.fleet=f;UI.units=[];centerOn(SEA(f.z).x,SEA(f.z).y,Math.max(UI.k,.9));renderSel()}break}
@@ -1625,7 +1626,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       const cf=!S.conf&&typeof confNeg==='function'&&window.CAPT!=='oldconf'?confNeg(S.player,t):null;const off=new Set(cf?[...cf.neg.sw,...cf.neg.sl]:[t,...Object.values(S.nations).filter(X=>X.over===t).map(X=>X.tag)]);const left=N.war.filter(x=>alive(x)&&!off.has(x));
       askYes(`${nm(t)}願意和談。\n\n${cf?'・會召開和會,只談雙方實際佔著的土地;談完就停戰,沒有談到的佔領區歸還原本的國家。':'・立刻停戰,不召開和會;雙方佔著的省份歸佔領的一方。'}${left.length?`\n・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}。`:''}\n\n要現在開始嗎?`,'開始和談','先不要').then(ok=>{if(!ok||!alive(t)||!atWar(S.player,t))return;makePeace(S.player,t,true);UI.dirty=true;renderPane(true)})}else log(peaceWhy(t,S.player),'warn');/* log 的 warn 也會跳提示,同時留在戰報 */break}
     case'guar':{const t=UI.dipSel;if(N.guar.includes(t))break;askYes(guarText(N,t),'保證獨立','取消').then(ok=>{if(!ok||!alive(t)||atWar(S.player,t)||N.guar.includes(t))return;const again=!!(N.guarBrkT&&N.guarBrkT[t]);guarAdd(N,t);log(`你保證了${nm(t)}的獨立。`);
-      const x=guarReply(t,again);log(`${nm(t)}來電:${x}`,'');chron(`${nm(t)}來電:${x}`,'mail');if(window.ltrShow)window.ltrShow(t,`${nm(t)}來電`,x);UI.dirty=true;renderPane(true)});break}
+      const x=guarReply(t,again);log(`${nm(t)}來電:${x}`,'');mailAdd(t,`${nm(t)}來電`,x);chron(`${nm(t)}來電:${x}`,'mail');if(window.ltrShow)window.ltrShow(t,`${nm(t)}來電`,x);UI.dirty=true;renderPane(true)});break}
     case'unguar':{const t=UI.dipSel,thr=guarThreat(t),ot=N.guar.filter(x=>x!==t&&alive(x)&&!allied(N.tag,x));
       askYes(`確定要取消對${nm(t)}的保證嗎?\n・戰爭支持 −${Math.round(GUAR_WS*100)}%${thr?`\n・${nm(t)}正受到威脅,這時候抽手:穩定度 −${Math.round(GUAR_STAB*100)}%`:''}${ot.length?`\n・其他受我國保證的國家(${ot.slice(0,4).map(nm).join('、')}${ot.length>4?` 等 ${ot.length} 國`:''})半年內不再因為保證而增加加入意願`:''}`,'取消保證','維持').then(ok=>{if(!ok||!N.guar.includes(t))return;const r=guarDrop(N,t);ltrUnmark('guar',t);log(`我國取消了對${nm(t)}的保證:戰爭支持 −${Math.round(GUAR_WS*100)}%${r?`、穩定度 −${Math.round(GUAR_STAB*100)}%`:''}。`,'warn');UI.dirty=true;renderPane(true)});break}
     case'invite':{const t=UI.dipSel,T=N_(t),fk=N.fac,f=S.fac[fk];const w=inviteWhy(t,fk);if(w){toast(`${nm(t)}不會接受:${w}。`,'warn');break}
@@ -2133,7 +2134,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
   const caps=S.caps||[];
   h+=`<h2 style="font-size:16px;margin-top:14px">投降紀錄(${caps.length})</h2>`+(caps.length?caps.map(c=>`<div class="small">${dstr(c.d)} · ${flagHTML(c.t,'s')} ${c.t==='SPA'&&c.main==='NSP'?'西班牙共和政府向佛朗哥的國民軍投降':esc(c.n||NATION_DEF[c.t][0])+'向'+esc(c.mn||nm(c.main))+'投降'}</div>`).join(''):'<p class="small mut">目前還沒有國家投降。</p>');
   const big=S.log.filter(l=>(l.kind==='big'||l.kind==='lead')&&!/投降了!/.test(l.msg)).slice(0,25);
-  {const C=S.chron||[];const ic=CHRON_IC;h+=`<div class="row" style="border:0;margin-top:14px"><h2 class="grow" style="font-size:16px">${esc(nm(S.player))}編年史(${C.length})</h2>${C.length?'<button class="sm" data-memo="1">按年份翻閱(戰爭回憶錄)</button>':''}</div>`+(C.length?`<div style="max-height:320px;overflow:auto">${C.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${ic[l.k]||'·'} ${esc(l.msg)}</div>`).join('')}</div>`:'<p class="small mut">還沒有記錄。宣戰、城市得失、援助、和會、重要國策等會自動記在這裡。</p>')}
+  {const C=S.chron||[];const ic=CHRON_IC;h+=`<div class="row" style="border:0;margin-top:14px"><h2 class="grow" style="font-size:16px">${esc(nm(S.player))}編年史(${C.length})</h2><button class="sm" data-mail="1">✉️ 信箱(${mailBox().length})</button>${C.length?'<button class="sm" data-memo="1">按年份翻閱(戰爭回憶錄)</button>':''}</div>`+(C.length?`<div style="max-height:320px;overflow:auto">${C.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${ic[l.k]||'·'} ${esc(l.msg)}</div>`).join('')}</div>`:'<p class="small mut">還沒有記錄。宣戰、城市得失、援助、和會、重要國策等會自動記在這裡。</p>')}
   h+=`<h2 style="font-size:16px;margin-top:14px">世界大事記</h2>`+big.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${esc(l.msg)}</div>`).join('');
   h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   const hit=$('rephit');if(hit){const sv=$('repsvg'),tip=$('reptip'),xl=$('repx');
@@ -2145,12 +2146,22 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
       tip.style.display='block';const left=x/sx;tip.style.left=(left>r.width*.6?left-tip.offsetWidth-12:left+12)+'px';tip.style.top='8px'};
     hit.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
   m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(UI.evq.length)nextEvent();return}
-    if(e.target.closest('[data-memo]')){showMemoir(1);return}
+    if(e.target.closest('[data-memo]')){showMemoir(1);return}if(e.target.closest('[data-mail]')){showMail(1);return}
     if(e.target.closest('[data-epi]')){m.hidden=true;UI.evOpen=false;m.onclick=null;window.epiShow(S.epi.P[S.epi.P.length-1]);return}
     const b=e.target.closest('[data-rm]');if(b){UI.repM=+b.dataset.rm;showReport()}}}
 // ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------
 const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'📨',hold:'🛡️',mail:'✉️'};
 const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['mail','來信'],['dip','外交'],['focus','國策']];
+/* 信箱:收過的信集中在一起,新的在上面(只讀) */
+function showMail(back){const m=$('modal'),L=mailBox().slice().reverse();if(back!=null)UI.mailBack=back;
+  let h=`<div class="card" id="mailbox" style="width:min(560px,94vw);padding:16px 20px" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">信箱 <span class="small mut" style="font:400 13px sans-serif">${L.length?`收到 ${L.length} 封`:''}</span></h2>${UI.mailBack?'<button data-mback="1">回到戰爭報告</button>':''}<button data-close="1">關閉</button></div>`;
+  if(!L.length)h+='<p class="mut">還沒有收到信。各國會依我國做過的事寄信來,收到的信都會留在這裡。</p>';
+  else{let y=0;h+='<div style="max-height:65vh;overflow:auto">';for(const q of L){const d=dateOf(q.d);if(d.y!==y){y=d.y;h+=`<h3 style="font-size:14px;margin:12px 0 4px">${y} 年</h3>`}
+    h+=`<div style="border:1px solid #394033;border-radius:6px;padding:8px 10px;margin:0 0 8px"><div class="small mut">${q.t&&NATION_DEF[q.t]?flagHTML(q.t,'s')+' ':''}<b style="color:#ece4cf">${esc(q.h)}</b> · ${dstr(q.d)}</div><div style="margin-top:4px;white-space:pre-wrap">${esc(q.x)}</div>${q.w?`<div class="small mut" style="margin-top:4px">${esc(q.w)}</div>`:''}</div>`}h+='</div>'}
+  m.innerHTML=h+'</div>';m.hidden=false;UI.evOpen=true;
+  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.mailBack=0;if(UI.evq.length)nextEvent();return}
+    if(e.target.closest('[data-mback]')){UI.mailBack=0;showReport()}}}
+window.showMail=showMail;/* 測試用 */
 function showMemoir(back){const m=$('modal'),C=S.chron||[];const ys=[...new Set(C.map(l=>dateOf(l.d).y))];
   if(UI.memY==null||!ys.includes(UI.memY))UI.memY=ys.length?ys[ys.length-1]:dateOf(S.day).y;if(back!=null)UI.memBack=back;
   const L=C.filter(l=>dateOf(l.d).y===UI.memY);const cnt={};for(const l of L)cnt[l.k]=(cnt[l.k]||0)+1;

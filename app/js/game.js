@@ -626,6 +626,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player){log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');/* 歸在預設開啟的「開戰」暫停類別(不受外交類別開關影響) */if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`對${nm(N.just.tgt)}的戰爭藉口已完成,可以到外交頁宣戰(一年內有效)。`,false)}N.just=null}}}
   napDay();
   if(S.exp)capHintDay();
+  if(S.exp&&window.CAPT!=='oldcaph')capHomeDay();
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
@@ -963,6 +964,13 @@ function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const
   if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);const far=i=>d[i]<0||d[i]>=3;
     own.sort((a,b)=>(far(b)-far(a))||(PV[b]-PV[a])||((d[b]<0?99:d[b])-(d[a]<0?99:d[a])));c=own[0]}
   if(c===N.capital)return;N.capital=c;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
+/* 遷回原首都:戰時遷都的國家,原首都由自己控制、而且連續 CAP_HOME 天沒有戰爭時,首都遷回去。所有國家相同;CAPT=oldcaph 關閉 */
+const CAP_HOME=30;
+function capHomeDay(){for(const N of Object.values(S.nations)){if(!N.alive||N.cap0==null||N.capital===N.cap0){if(N.capHD!=null)delete N.capHD;continue}
+  const q=S.prov[N.cap0];if(N.war.length||!q||q.o!==N.tag||q.c!==N.tag){if(N.capHD!=null)delete N.capHD;continue}
+  if(N.capHD==null){N.capHD=S.day;continue}if(S.day-N.capHD<CAP_HOME)continue;
+  const a=N.capital;delete N.capHD;N.capital=N.cap0;S.dirtyMap=true;const m=`${nm(N.tag)}把首都從${pname(a)}遷回${pname(N.capital)}。`;
+  if(N.tag===S.player){log(m,'big');if(typeof chron==='function')chron(m,'dip')}else if(allied(S.player,N.tag)||N.major)log(m)}}
 const WIDTH={plains:10,desert:10,forest:8,hills:8,urban:8,mountain:6,marsh:6,jungle:6};
 // 每日組織度恢復量(選取部隊的「準備狀況」也用這個估算回滿天數)
 // 預估用:守軍在我方走到時(eta 天後)的組織度。守軍沒有在打仗時會原地恢復,只看「現在」會高估勝算(例如守軍剛撤退、組織度 0.4)

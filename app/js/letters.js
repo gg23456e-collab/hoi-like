@@ -7,6 +7,9 @@ const LTR_CITY=8;     // 「大城市」:勝利點 8 以上
 const _ltrC={};
 function ltrP(n){if(_ltrC[n]==null)_ltrC[n]=P.findIndex((x,i)=>i<NL&&pname(i)===n);return _ltrC[n]}
 function ltrS(){return S.ltr=S.ltr||{m:{},seen:{},done:{},q:[],last:-999,c:{},alive:{},al:{},foe:{},fw:{},lib:{},lost:{},dead:{},gh:{},grd:{}}}
+/* 信箱:收過的來信與來電都留著(只存文字)。舊存檔沒有信箱時,從編年史的來信補上 */
+function mailBox(){if(!S.mail){S.mail=[];for(const l of S.chron||[])if(l.k==='mail'){const i=l.msg.indexOf(':');S.mail.push({d:l.d,t:null,h:i>0?l.msg.slice(0,i):'來信',x:i>0?l.msg.slice(i+1):l.msg})}}return S.mail}
+function mailAdd(t,h,x,w){mailBox().push({d:S.day,t,h,x,w:w||null})}
 function ltrOn(){return !!(S&&S.player&&N_(S.player)&&N_(S.player).alive&&!(typeof window!=='undefined'&&window.CAPT==='noltr'))}
 function ltrYm(d){const x=dateOf(d);return `${x.y}年${x.m}月`}
 /* 記下一件事:fac 拒絕加入陣營、aidref 拒絕援助我國、aidno 我國拒絕援助它、annex 婉拒併入、peace 和談被拒、left 我國退出陣營、guar 我國保證它獨立 */
@@ -123,7 +126,7 @@ function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filt
   /* 寄件國現在是敵國就不寄(日本對中國的兩封本來就是敵國寄的);有政府才寄的信,政府不在了也不寄 */
   const can=q=>q.id==='nanjing'||q.id==='chq_lost'||!atWar(me,q.t)&&(q.f||q.id==='guar_dead'||q.id==='cze_no'||q.id==='no_cap'||q.id==='man_sign'||alive(q.t));
   const q=L.q.filter(can).sort((a,b)=>b.p-a.p||a.d-b.d)[0];if(!q)return;L.q.splice(L.q.indexOf(q),1);L.last=S.day;
-  const ti=`${q.f||nm(q.t)}來信`;chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');
+  const ti=`${q.f||nm(q.t)}來信`;mailAdd(q.t,ti,q.x,q.w);chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');
   const tx=`${q.x}\n\n(${q.w})`;if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(q.t,ti,tx)}
 function ltrDaily(){if(!ltrOn())return;ltrScan();const L=ltrS();
   /* 滿洲國投降、東北收復:兩件事都成立才寄 */if(S.player==='CHI'&&!alive('MAN')){const i=ltrP('奉天');if(i>=0&&S.prov[i].c==='CHI'&&L.mk)ltrQ('man_sign','MAN','man_sign','瀋陽車站換回了舊站牌。站長說,他一直收在倉庫裡。','東北收復了。',{pri:4,from:'瀋陽'})}
