@@ -101,8 +101,11 @@ Object.assign(DECISIONS,{
 });
 
 // ---------- 事件 ----------
+// 張伯倫下台:德國進攻挪威滿 30 天,或德國進攻西歐(荷比盧,或法國首都失守、已投降),看哪個先到(0.47;CAPT=oldwar1 恢復成德國進攻挪威當天)
+function engCabinet(){if(!atWar('ENG','GER'))return false;if(window.CAPT==='oldwar1')return !!(S.fired.weser||S.fired.gelb);const w=t=>(S.warStart||{})[['GER',t].sort().join('-')];
+  if(['NET','BEL','LUX'].some(t=>w(t)!=null))return true;if(!alive('FRA')||surrenderInfo(N_('FRA')).capLost)return true;const n=w('NOR');return n!=null&&S.day-n>=30}
 Object.assign(EVX,{
-  eng_churchill:{trig:()=>atWar('ENG','GER')&&(S.fired.weser||S.fired.gelb),lapse:()=>!alive('ENG')||(N_('ENG').focus&&N_('ENG').focus.done.includes('e_early'))},
+  eng_churchill:{trig:engCabinet,lapse:()=>!alive('ENG')||(N_('ENG').focus&&N_('ENG').focus.done.includes('e_early'))},
   eng_stand:{trig:()=>{const F=N_('FRA');return atWar('ENG','GER')&&(!alive('FRA')||(F&&surrenderInfo(F).capLost))},
     lapse:()=>!alive('ENG')||atWar('SOV','GER')||atWar('USA','GER')},
 });

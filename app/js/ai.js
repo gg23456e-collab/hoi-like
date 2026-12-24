@@ -1027,7 +1027,7 @@ const EVENTS=[
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
    ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰,並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
  {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&['FRA','ENG'].some(t=>alive(t)&&atWar('GER',t)&&!atWar('ITA',t))/* 已經和英法交戰(例如玩家自己宣戰)就不再問 */,run(){
-   ask('ITA','義大利參戰','德國在西線節節勝利。義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
+   ask('ITA','義大利參戰',(!alive('FRA')||surrenderInfo(N_('FRA')).capLost||surrenderInfo(N_('FRA')).total>=surrenderInfo(N_('FRA')).thr*.3?'德國在西線節節勝利。':'德國和英法的戰爭已經打了一年,還沒有分出勝負。')+'義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
  {id:'grc',d:[1940,10,28],cond:()=>alive('ITA')&&alive('GRE')&&!atWar('ITA','GRE')&&N_('ITA').war.length>0,run(){
    ask('ITA','進攻希臘','從阿爾巴尼亞進攻希臘?',[['進攻',()=>declareWar('ITA','GRE')],['不要',()=>{}]],0)}},
  {id:'tripartite',d:[1940,11,20],cond:()=>S.fac.AX&&alive('GER'),run(){

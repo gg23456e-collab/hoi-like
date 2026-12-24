@@ -49,8 +49,10 @@ const I_NEWSTR={f:()=>window.CAPT!=='oldstr',t:''};/* 測試用開關,不顯示�
 const I_NONBEL={f:N=>['ENG','FRA'].some(t=>alive(t)&&atWar('GER',t))&&!N.war.some(t=>N_(t)&&N_(t).major),t:'德國與英法交戰中,義大利還沒和任何大國交戰'};
 const I_ALB={f:N=>{for(let i=0;i<NL;i++)if(P[i].tag==='ALB'&&S.prov[i].o===N.tag)return true;return false},t:'擁有阿爾巴尼亞'};
 const I_AUS={f:()=>!alive('AUS'),t:'德國已併入奧地利'};
+// 德國處境不好(本土有省份被敵國佔領,或投降進度達門檻的 30%):義大利先觀望,等情況好轉再問(0.47;CAPT=oldwar1 恢復)
+function gerShaky(){if(window.CAPT==='oldwar1')return false;const G=N_('GER');if(!G||!G.alive)return true;for(let i=0;i<NL;i++)if(P[i].tag==='GER'&&atWar('GER',S.prov[i].c))return true;const si=surrenderInfo(G);return si.total>=si.thr*.3}
 // 參戰時機:法國首都失守、法國投降進度達門檻的 30%,或法國已退出戰爭;德國與英法開戰滿一年時也會參戰
-function itaWarReady(){const F=N_('FRA');const k=['FRA','GER'].sort().join('-');
+function itaWarReady(){if(gerShaky())return false;const F=N_('FRA');const k=['FRA','GER'].sort().join('-');
   if(F&&F.alive&&atWar('GER','FRA')){const si=surrenderInfo(F);if(si.capLost||si.total>=si.thr*.3)return true}
   if(!alive('FRA')||!atWar('GER','FRA'))return true;
   const st=Math.min(...['ENG','FRA'].filter(t=>atWar('GER',t)).map(t=>S.warStart[[t,'GER'].sort().join('-')]??1e9));return S.day-st>=365}
