@@ -98,6 +98,21 @@ function spDepth(us,capW,E){if(!depthOn())return 1;let w=0;for(const u of us)if(
 /* 代價判斷:每天損失攻方約 ∝1/r、守方約 ∝r(battles),損失比≈1/r²;r 取 rr×1.25(need 含 1.25 餘裕)。預估攻方損失超過守方 SP_LOSS 倍的目標不選。CAPT=oldspl 恢復 */
 const SP_NCD=120,SP_LOSS=1.5;function spCost(){return window.CAPT!=='oldspl'}function spLoss(rr){const r=Math.max(.01,rr*1.25);return 1/(r*r)}
 const SP_CD=90,SP_CD_KM=250;function spCool(N,e){const C=N._spCD;if(!C)return false;for(const k in C)if(S.day-C[k]<SP_CD&&km(+k,e)<=SP_CD_KM)return true;return false}
+/* 主攻方向(所有電腦國家相同,只改兵力分配與進攻順序,不加戰力,出兵門檻不變;CAPT=oldmf 關閉):
+   不必等停滯,交戰時就從離前線 MF_R 格內、勝利點 MF_PV 以上的敵方城市選一個,勝利點 ÷ 格數最高的優先。
+   原本只有停滯 20 天才會集中兵力,而且挑最好打的;日本開戰第一年約一半的進攻打在長城外與西北,一直有進展就一直不算停滯 */
+const MF_PV=5,MF_R=3,MF_SW=1.3,MF_LOW=1,MF_SEA=4,MF_SEAT=10;/* 隔著海的地段:每 MF_SEAT 天最多 MF_SEA 個師走到港口,再照原本的海運規則運過去 */
+function mfOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldmf')}
+/* 每個敵方省份離我方前線幾格(只經過敵方省份,前線旁邊是 1) */
+function mfHops(tag,fr){return bfsHops(tag,fr,y=>atWar(tag,S.prov[y].c))}
+function mainFocus(N,fr){if(!mfOn()||!fr.length){N._mf=null;return null}const tag=N.tag,d=mfHops(tag,fr);let b=-1,bv=0;
+  const v=i=>d[i]>0&&d[i]<=MF_R&&PV[i]>=MF_PV&&atWar(tag,S.prov[i].c)&&(provInterest(tag,i)||PV[i]>=10)?PV[i]/d[i]:0;
+  for(let i=0;i<NL;i++){const x=v(i);if(x>bv){bv=x;b=i}}
+  const o=N._mf,ov=o?v(o.e):0;if(b<0){N._mf=null;return null}
+  /* 原本的目標還在範圍內就不換,除非有好很多(MF_SW 倍)的 */if(!(ov>0&&bv<ov*MF_SW))if(!o||o.e!==b)N._mf={e:b,d:S.day,c0:S.prov[b].c};
+  /* 離目標幾格:只往目標的方向推進 */N._mfD=bfsHops(tag,[N._mf.e],y=>atWar(tag,S.prov[y].c)||friendly(tag,y));return N._mf}
+/* 主攻路上的省份:目標本身,或比現在的前線更靠近目標的下一格 */
+function mfAxis(N,e,fr){const D=N._mfD;if(!N._mf||!D||D[e]<0)return false;if(e===N._mf.e)return true;let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m)m=D[p];return D[e]<m}
 /* 集中攻勢的玩家可見紀錄:目標是玩家或盟友控制的省份時,集結時發偵察報告,發動、解散、結果都寫進戰報(只是訊息,不影響電腦的決定) */
 function spSee(c){return!!S.player&&(c===S.player||allied(S.player,c))}
 function spTrack(N){const tag=N.tag;if(!N._spR||!N._spR.length)return;N._spR=N._spR.filter(R=>{if(friendly(tag,R.e)){if(spSee(R.c0))log(`${nm(tag)}的集中攻勢打下了${pname(R.e)}(發動後 ${S.day-R.d} 天,投入 ${R.n} 師)。`,'bad','mil');return false}
@@ -585,6 +600,19 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     /* 集中攻勢(所有國家相同):前線停滯時,把安全段多出來的兵力集中到最接近成功的進攻點(上一輪進攻計畫戰力比最高、但還不夠的目標;見 SP_*)。
        安全段:最近 30 天沒被進攻、現在也沒被進攻,而且相鄰敵軍的攻擊力不到我方守軍的 0.8 倍;每段最多抽一半;不抽瓶頸、口袋。CAPT=oldsp 關閉 */
     if(spOn())spTrack(N);
+    const mf=mainFocus(N,fr);N._mfFrom=null;
+    if(mf){const D=N._mfD;let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m&&!neck.has(p)&&!pocket.has(p))m=D[p];
+      const stage=fr.filter(p=>D[p]===m&&!neck.has(p)&&!pocket.has(p)),stS=new Set(stage);
+      const capF=p=>Math.max(1,Math.min(provCap(p)-(oth[p]||0),stkOn()&&!stkFree(N,p,pt)?stkMax(N,p):1e9));let room=0;for(const q of stage)room+=Math.max(0,capF(q)-desired[q]);
+      if(room>=1){const hit=new Set();for(const b of S.btLog||[])if(S.day-b.d1<=30&&b.dt===tag)hit.add(b.E);for(const p of fr)for(const x of NB[p])if(x<NL)for(const d of S.at[x]||[])if(!d.sea&&d.att===p&&atWar(tag,d.tag))hit.add(p);
+        const my=p=>{let v=0,n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag){v+=unitPow(u,p,false);n++}return[v,n]};const dS=bfsHops(tag,stage,y=>friendly(tag,y));
+        /* 勝利點 MF_LOW 以下、對面也沒有更有價值省份的地段先抽,只留夠守的兵力;其他安全地段最多抽一半(和集中攻勢相同) */
+        const low=p=>PV[p]<=MF_LOW&&NB[p].every(x=>x>=NL||!atWar(tag,S.prov[x].c)||PV[x]<=MF_LOW);
+        /* 隔著海(例如滿洲和上海):我方或盟友有水面艦隊、集結地那一塊有補給的港口時,也可以抽 */let sea=false;if(navyS)for(let i=0;i<NL&&!sea;i++)if(dS[i]>=0&&dS[i]<=4&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i])sea=true;
+        const don=fr.filter(p=>(dS[p]>=0||sea)&&!stS.has(p)&&!neck.has(p)&&!pocket.has(p)&&!hit.has(p)&&ownC(S.prov[p].c)).map(p=>[p,low(p)]).sort((a,b)=>b[1]-a[1]||km(a[0],mf.e)-km(b[0],mf.e));let freed=0;
+        for(const[p,lw]of don){if(freed>=room)break;let en=0;for(const x of NB[p])if(x<NL&&atWar(tag,S.prov[x].c))en+=enemyAtkPow(tag,x,p);const[v,n]=my(p);if(en>=v*SP_SAFE)continue;
+          const keep=lw?Math.max(1,Math.ceil(1.2*en/Math.max(1,v/Math.max(1,n)))):desired[p]*(1-SP_TAKE);const cut=Math.min(desired[p]-keep,room-freed);if(cut<=0)continue;desired[p]-=cut;freed+=cut;(N._mfFrom=N._mfFrom||[]).push([p,cut,dS[p]<0])}
+        if(freed>0)for(const q of stage)desired[q]+=freed*Math.max(0,capF(q)-desired[q])/room}}
     N._spFrom=null;
     if(spOn()&&N._sp){const e=N._sp.e;if(S.day-N._sp.d>SP_DAYS||!atWar(tag,S.prov[e].c)||friendly(tag,e)){if(S.day-N._sp.d>SP_DAYS&&window.CAPT!=='oldspc')(N._spCD=N._spCD||{})[e]=S.day;if(N._sp.n&&S.day-N._sp.d>SP_DAYS&&spSee(N._sp.c0)){/* 集結期間也可能由其他進攻計畫打過這裡:照實寫 */const now=S.units.some(u=>u.tag===tag&&u.att===e),hit=(S.btLog||[]).some(r=>r.E===e&&r.at===tag&&r.d1>=N._sp.d);log(`${nm(tag)}在${pname(e)}一帶的集結已經 ${SP_DAYS} 天,${now?'進攻還在進行,不再從其他地段增調部隊':hit?'期間進攻過但沒有攻下,已經解散':`沒有發動進攻,已經解散${N._sp.mx!=null?`(最高戰力比 ${N._sp.mx.toFixed(2)},門檻 1.00)`:''}`}。這一帶 ${SP_CD} 天內不會再集結。`,now?'warn':'good','mil')};N._sp=null}else{
       const frS=new Set(fr),stage=NB[e].filter(q=>frS.has(q)&&canStrike(tag,q,e)&&!neck.has(q)&&!pocket.has(q));const capF=p=>Math.max(1,provCap(p)-(oth[p]||0));
@@ -659,6 +687,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     for(const p of fr){if(shifts>30)break;if(assigned[p]<=desired[p]*1.3+1)continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u));let k=Math.floor(assigned[p]-desired[p]);
       for(const u of here){if(k<=0||shifts>30)break;const dl=deficit();if(!dl.length)break;let best=-1,bs=-1e9;for(const q of dl.slice(0,8)){const sc=(desired[q]-assigned[q])-dist(p,q)/400;if(sc>bs){bs=sc;best=q}}
         if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;mvNote(u,'af','補強缺口');assigned[best]++;assigned[p]--;k--;shifts++}}}
+    if(mf&&N._mfFrom&&(N._mfT||0)<=S.day){let k=MF_SEA;for(const[p,,sea]of N._mfFrom){if(!sea||k<=0)continue;let n=Math.floor(assigned[p]-desired[p]);if(n<=0)continue;const dP=bfsHops(tag,[p],y=>friendly(tag,y));let g=-1,gd=1e9;for(let i=0;i<NL;i++)if(dP[i]>=0&&dP[i]<gd&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i)){gd=dP[i];g=i}if(g<0)continue;
+        for(const u of(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&u.org>.5).sort((a,b)=>b.org-a.org)){if(n<=0||k<=0)break;const path=findPath(tag,u.p,g,u.type,true);if(!path||!path.length)break;u.path=path;mvNote(u,'af','調往主攻方向');assigned[p]--;n--;k--}}if(k<MF_SEA)N._mfT=S.day+MF_SEAT}
     // 後方被突破:就近調兵收復本土(玩家勾選「自動收復本土」時用同一套規則)
     aiRecall(N,mine,idle,INT,assigned,seaVacOn()?seaVac(tag,fr,desired,assigned,neck,pocket,homeD):null);
     stkSpread(N,fr,desired,assigned,idle,pt);
@@ -685,8 +715,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         let dk=0,keep=0;const others=(S.at[q]||[]).filter(u=>u.tag===tag&&!here.includes(u));for(const u of others)dk+=unitPow(u,q,false);
         while(keep<here.length&&thr>0&&dk<thr*.7){dk+=unitPow(here[here.length-1-keep],q,false);keep++}
         for(let k=0;k<here.length-keep;k++){us.push(here[k]);ap+=unitPow(here[k],e,true)}}
-      if(!us.length)continue;plans.push({e,ds,ap,us,sx,score:(ap+.1)/(ds+.1)/(1+.35*(S.prov[e].fort||0))+PV[e]*.02+(S.prov[e].o===tag?4:0)})}
-    plans.sort((a,b)=>b.score-a.score);
+      if(!us.length)continue;plans.push({e,ds,ap,us,sx,mf:mf&&mfAxis(N,e,fr)?1:0,score:(ap+.1)/(ds+.1)/(1+.35*(S.prov[e].fort||0))+PV[e]*.02+(S.prov[e].o===tag?4:0)})}
+    /* 主攻方向的進攻先分兵(打得動才打,打不動的師照舊留給其他目標) */plans.sort((a,b)=>b.mf-a.mf||b.score-a.score);
     const DG=window.DIAG&&tag===(window.DIAGT||'JAP')?(S.dg=S.dg||{n:0,tg:0,pl:0,sent:0,rat:[],emptyT:0,rej:[]}):null;/* 測試用診斷,不影響遊戲 */if(DG){DG.n++;DG.tg+=targets.size;DG.pl+=plans.length}
     /* 已經在進攻或正在開往同一目標的師也算進寬度上限(否則每天加派,閒置的師全擠進同一場仗) */
     const pile=S.exp&&window.CAPT!=='oldpile';const onE={};if(pile)for(const u of mine){if(u.sea)continue;const t=u.att!=null?u.att:(u.path.length===1?u.path[0]:null);if(t==null||!targets.has(t))continue;(onE[t]=onE[t]||[]).push(u)}
