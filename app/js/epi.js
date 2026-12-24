@@ -29,7 +29,7 @@ function epiFacts(){const E=epiS(),me=S.player,X=typeof chronX==='function'?chro
   F.prom=Object.keys(E.g).filter(t=>ok(t)&&!N_(t).over).sort((a,b)=>N_(b).vp-N_(a).vp);
   F.flip=Object.entries(X.flip||{}).map(([p,n])=>[+p,n]).filter(([p,n])=>n>=2&&chronCtl(p,me)).sort((a,b)=>(P[b[0]].tag===me)-(P[a[0]].tag===me)||b[1]-a[1]||PV[b[0]]-PV[a[0]]);/* 本國的城市優先 */
   F.capBack=F.hasCap&&(X.flip||{})[cap]>=2;F.hold=X.hold&&X.hold.d>=180?X.hold:null;F.lost=X.lost||0;F.gens=X.gens||0;
-  F.ecap=null;{let bp=-1;for(const l of S.chron||[]){const m=l.d>=E.s&&(l.msg.match(/^我軍攻佔.+的首都(.+)。$/)||l.msg.match(/^我軍攻佔(.+)\(.+\)。$/));if(!m)continue;const p=ltrP(m[1]);if(p>=0&&P[p].tag!==me&&N_(P[p].tag)&&N_(P[p].tag).major&&N_(P[p].tag).cap0===p&&PV[p]>bp){bp=PV[p];F.ecap=m[1]}}}/* 我軍攻下的大國首都,挑最大的 */
+  F.ecap=null;{for(const l of S.chron||[]){const m=l.d>=E.s&&(l.msg.match(/^我軍攻佔.+的首都(.+)。$/)||l.msg.match(/^我軍攻佔(.+)\(.+\)。$/));if(!m)continue;const p=ltrP(m[1]);if(p>=0&&P[p].tag!==me&&N_(P[p].tag)&&N_(P[p].tag).major&&N_(P[p].tag).cap0===p)F.ecap=m[1]}}/* 我軍最後攻下的大國首都 */
   F.rev=[...new Set((S.caps||[]).filter(c=>c.d>=E.s&&c.t!==me&&ok(c.t)&&!N_(c.t).over&&allied(me,c.t)).map(c=>c.t))].sort((a,b)=>N_(b).vp-N_(a).vp);
   F.aid=Object.keys(S.aidBy||{}).filter(t=>t!==me&&ok(t)).sort((a,b)=>N_(b).vp-N_(a).vp);
   F.own=F.flip.filter(([p])=>P[p].tag===me);return F}
@@ -43,10 +43,11 @@ function epiPaper(F){const me=S.player,cap=pname(F.cap),since=`自${epiYm(F.s)}�
   else if(F.hold&&F.hold.d>=365){h=`${pname(F.hold.p)}守住了`;s=`${F.hold.a||'我軍'}在那裡守了 ${epiDur(F.hold.d)}。${since}`;u='hold'}
   else if(F.own.length&&F.own[0][1]>=3){/* 標題只用本國的城市(flip 本國的排前面) */h=`${pname(F.flip[0][0])},終於安靜了`;s=`這座城市易手 ${F.flip[0][1]} 次。${since}`;u='flip'}
   else if(F.al>=365){h='那段日子,只有我們';s=`我國獨自作戰 ${epiDur(F.al)}。${since}`}
+  else if(F.ecap){h=`最後一站,${F.ecap}`;u='ecap'}
   else h='停戰了';
   const N=[];
   const fl=F.flip.find(([p])=>!(u==='cap'&&p===F.cap)&&!(u==='flip'&&p===F.flip[0][0]));
-  if(F.ecap)N.push(`第一個走進${F.ecap}的傳令兵說,街上很安靜,只有一扇窗戶裡開著收音機。`);
+  if(F.ecap&&u!=='ecap')N.push(`第一個走進${F.ecap}的傳令兵說,街上很安靜,只有一扇窗戶裡開著收音機。`);
   if(fl)N.push(`${pname(fl[0])}在這場戰爭裡易手 ${fl[1]} 次。今天路牌換了最後一次,工人把釘子敲得特別深。`);
   if(F.hold&&u!=='hold')N.push(`${F.hold.a||'我軍'}在${pname(F.hold.p)}守了 ${epiDur(F.hold.d)}。換防的命令送到時,沒有人肯先走。`);
   if(F.rev.length&&u!=='rev')N.push(`${nm(F.rev[0])}的政府今天也升了旗。拍照的記者說,這張照片他等了很久。`);
