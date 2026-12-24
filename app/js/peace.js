@@ -90,7 +90,7 @@ function confBackTo(t,i,main){const q=S.prov[i],X=P[i].tag;return q.o===t&&X&&X!
 function pnBackTxt(me,t){const by={};for(let i=0;i<NL;i++){const X=confBackTo(t,i,me);if(X)(by[X]=by[X]||[]).push(i)}
   return Object.entries(by).sort((a,b)=>b[1].length-a[1].length).map(([X,ps])=>{const n=ps.filter(i=>S.prov[i].c===me).length;ps.sort((a,b)=>PV[b]-PV[a]);return `${nm(X)} ${ps.length} 省(${ps.slice(0,4).map(pname).join('、')}${ps.length>4?' 等':''}${n?`;我國現在佔著 ${n} 省`:''})`}).join('、')}
 function pnOffer(x,me,k){const bl=pnBlocks(x,me);
-  const text=`${nm(x)}派來使者,提議停戰。\n條件:${PN_NAME[k]}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的。你也可以拒絕後,到外交頁提出自己的條件。`+(b=>b?`\n繼續打到${nm(x)}投降的話,這些省份不會在和會拍賣,會直接還給原主:${b}。${/我國現在佔著/.test(b)?'我國佔著的想留下,就要在談和時談。':''}`:'')(pnBackTxt(me,x));
+  const ev=evSay(x,me,bl,k),text=`${nm(x)}派來使者,提議停戰。\n「${ev.say}」\n\n${ev.prev}\n${PN_NAME[k]}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的。你也可以拒絕後,到外交頁提出自己的條件。`+(b=>b?`\n繼續打到${nm(x)}投降的話,這些省份不會在和會拍賣,會直接還給原主:${b}。${/我國現在佔著/.test(b)?'我國佔著的想留下,就要在談和時談。':''}`:'')(pnBackTxt(me,x));
   const opts=[['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k)}],['拒絕',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));log(`我國拒絕了${nm(x)}的和談提議。`)}]];
   if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)}
 // 中止談判:雙方在 days 天內都不能和談(陶德曼調停的「不以國民政府為對手」)。回傳還剩幾天

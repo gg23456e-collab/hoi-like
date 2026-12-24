@@ -927,6 +927,7 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
   /* 本土小省份(勝利點 5 以下)收回時也寫日誌,和失守的通知對應(重要城市由 cityNews 通知) */if(tag===S.player&&homeLand0(tag,p)&&PV[p]<5&&atWar(tag,old)){const R=N_(tag)._rt&&N_(tag)._rt[p];log(`我軍收復本土省份${pname(p)}${R&&R.on!=null?'(自動收復)':''}。`,'good','mil')}
   if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。${defPriNote(old,p,tag)}`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(capNews(p,tag,old),'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);/* 打下首都當天就投降:和會以剛打下的這座首都為準(見 confBuild) */if(N_(old))N_(old).capFell={p,d:S.day};relocateCapital(old)}
+  if(typeof gqSay==='function')gqSay(p,tag,old);/* 將軍打下名城的一句話 */
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
 // 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上
 function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
@@ -970,7 +971,7 @@ function relocateCapital(t){const N=N_(t);if(!N||!N.alive||!CAP2[t])return;const
   // 備用首都:優先選離敵軍 3 格以上的省份,再比勝利點(避免遷到緊貼前線的大城市,例如中國遷到上海)
   if(c<0){const d=bfsHops(t,S.prov.map((q,i)=>i).filter(i=>atWar(t,S.prov[i].c)),()=>true);const far=i=>d[i]<0||d[i]>=3;
     own.sort((a,b)=>(far(b)-far(a))||(PV[b]-PV[a])||((d[b]<0?99:d[b])-(d[a]<0?99:d[a])));c=own[0]}
-  if(c===N.capital)return;N.capital=c;N.capMv=(N.capMv||0)+1;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
+  if(c===N.capital)return;N.capMvF=N.capital;N.capMvD=S.day;N.capital=c;N.capMv=(N.capMv||0)+1;if(t===S.player||allied(S.player,t))log(`${nm(t)}遷都至${pname(c)}。`,'big')}
 /* 遷回原首都:戰時遷都的國家,原首都由自己控制、而且連續 CAP_HOME 天沒有戰爭時,首都遷回去。所有國家相同;CAPT=oldcaph 關閉 */
 const CAP_HOME=30;
 function capHomeDay(){for(const N of Object.values(S.nations)){if(!N.alive||N.cap0==null||N.capital===N.cap0){if(N.capHD!=null)delete N.capHD;continue}
