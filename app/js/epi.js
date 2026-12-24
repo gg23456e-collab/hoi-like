@@ -65,7 +65,7 @@ const EPI_NAT={
   SOV:()=>['一位麵包師傅','今天買麵包不用憑證。大家還是排了隊。他們說,習慣了。'],
   FRA:F=>['一間鄉下咖啡館',`地窖裡的酒搬上來了。擋在前面的那道牆是 ${dateOf(F.s).y} 年砌的,老闆一直記得在哪裡。`],
   GER:()=>['一位小學老師','學生問我,地圖要教哪一張。我請他們先用鉛筆畫。'],
-  JAP:()=>['長野','院子裡的柿子熟了。我留了最高的那一顆,等他回來自己摘。'],
+  JAP:()=>['長野','院子裡的柿子熟了。我留了最高的那一顆,等他回來自己摘。',[10,11]/* 只在柿子熟的月份寄 */],
   ITA:()=>['那不勒斯','碼頭上今天有人唱歌。唱到一半停了,因為船靠岸了。']};
 function epiLetters(F){const cap=pname(F.cap),L=[];
   const o=F.own.sort((a,b)=>PV[b[0]]-PV[a[0]])[0];
@@ -77,12 +77,12 @@ function epiLetters(F){const cap=pname(F.cap),L=[];
   else if(F.gens)L.push(['軍官學校','今年的畢業典禮多擺了幾張椅子。沒有人坐,也沒有人問。']);
   else L.push(['一位士兵的母親','報紙說部隊回來了。報紙我看不懂,我只想看到人。']);
   const f=EPI_NAT[S.player],n=f&&f(F);L.push(n||['一位郵差','今天的信比平常輕。大部分只寫了一句:「我要回來了。」']);
-  return L.map(([w,x],i)=>({d:S.day+EPI_MAIL[i],w,x}))}
+  return L.map(([w,x,m],i)=>m?{d:S.day+EPI_MAIL[i],w,x,m}:{d:S.day+EPI_MAIL[i],w,x})}
 function epiFire(){const E=epiS(),F=epiFacts(),p=epiPaper(F);E.P.push(p);if(E.P.length>4)E.P.shift();E.q=epiLetters(F);E.s=null;E.al=0;
   chron(`號外:〈${p.h}〉${p.s}`,'dip');log(`號外:〈${p.h}〉${p.s}`,'');if(typeof window!=='undefined'&&window.epiShow)window.epiShow(p,true)}
 /* 每天最多一封;又和大國打起來時,剩下的信不寄了 */
 function epiMail(){const E=epiS();if(!E.q.length)return;if(N_(S.player).war.some(t=>N_(t)&&N_(t).major)){E.q=[];return}
-  const q=E.q[0];if(S.day<q.d)return;const L=S.ltr;if(L&&L.last===S.day)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
+  const q=E.q[0];if(S.day<q.d||q.m&&!q.m.includes(dateOf(S.day).m))return;const L=S.ltr;if(L&&L.last===S.day)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   E.q.shift();if(L)L.last=Math.max(L.last,S.day-LTR_GAP+10);/* 外國的來信至少隔 10 天 */
   const ti=`${q.w}來信`;chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(S.player,ti,q.x)}
 
@@ -94,6 +94,8 @@ function epiAway(){const me=S.player,by={},go=[],keep=[];
     us.sort((a,b)=>(b.gar?1:0)-(a.gar?1:0)||(a.type==='inf'?0:1)-(b.type==='inf'?0:1)||a.str-b.str);
     for(const u of us){if(u.gar){keep.push(u);need-=u.str}else if(need>.01){keep.push(u);need-=u.str}else go.push(u)}}
   return{go,keep}}
+/* 部隊回家之後,會沒有我國部隊的佔領省份(重要的在前) */
+function epiBare(A){const me=S.player,K=new Set(A.keep.map(u=>u.p));return[...new Set(A.go.map(u=>u.p))].filter(p=>!K.has(p)&&S.prov[p].c===me&&occupiedForeign(p)).sort((a,b)=>PV[b]-PV[a])}
 function epiHome(){const E=epiS(),me=S.player,N=N_(me);if(N.war.length)return{ok:false,why:'我國還在打仗,部隊不能回家。'};const{go,keep}=epiAway();if(!go.length)return{ok:false,why:'沒有需要回國的師。'};
   /* 大半要回國的集團軍解除前線和目標,不然會自己又走回去;只有少數師要回國的,那幾個師先離開集團軍 */
   const S1=new Set(go);for(const A of N.armies||[]){const us=armyUnits(N,A),g=us.filter(u=>S1.has(u));if(!g.length)continue;if(g.length*2>=us.length){A.front=null;A.obj=null;A.hold=false;A.manFront=false;A.reserve=true}else if(A.front||A.obj!=null||A.hold)for(const u of g)u.army=null}

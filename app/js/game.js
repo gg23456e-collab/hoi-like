@@ -594,6 +594,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   ctbFront();
   if(typeof aidDay==='function'){aidDay();for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%30===7)aiAid(N)}}
   for(const N of NS){dayProduction(N);if(N.just){N.just.days--;if(N.just.days<=0){N.justDone={tgt:N.just.tgt,until:S.day+365};if(N.tag===S.player){log(`對${nm(N.just.tgt)}的戰爭藉口已完成,可以宣戰了。`,'good');/* 歸在預設開啟的「開戰」暫停類別(不受外交類別開關影響) */if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`對${nm(N.just.tgt)}的戰爭藉口已完成,可以到外交頁宣戰(一年內有效)。`,false)}N.just=null}}}
+  napDay();
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
@@ -613,12 +614,28 @@ function supLaneTxt(tag,ps){if(!seaSupOn()||!SAZ)return'';if(ps.some(i=>{const t
   const out=[];for(const[z,v]of[...cache]){if(v!==2)continue;const a=SAZ[z-NL];if(a==null||a<0)continue;const c=new Map(cache);c.set(z,1);if(hit(seaLane(tag,R.src,c)))out.push([z,a,seaControl(tag,z)])}
   if(!out.length)return'';out.sort((x,y)=>supAt(tag,y[1])-supAt(tag,x[1]));
   return `打通${out.length>1?'下面任何一個':'這個'}海域就會恢復補給:${out.slice(0,2).map(([z,a,c])=>`${SEA(z).name}(把${AZ[a].name}的制空權拉到 ${Math.round(SEA_AIR*100)}%,現在 ${supPct(tag,a)}%;或把艦隊戰力提高到 ${Math.ceil(c.en/2)} 以上,現在 ${Math.round(c.mine)})`).join('、')}。`}
+/* 從能補給的港口(src:旁邊的海域)到這些省份的沿岸要過幾片海、路上有哪些被切斷的海域:先比片數在不在上限內,再比被切斷的少。走不到回傳 null */
+function supSeaPath(tag,src,ps){const Z=new Set();for(const i of ps)for(const z of P[i].s)Z.add(z);const cache=new Map(),cut=z=>seaZoneSt(tag,z,cache)===2;
+  let fr=new Map();for(const z of src)fr.set(z,cut(z)?[z]:[]);const seen=new Set(fr.keys());let best=null;
+  for(let d=0;d<30&&fr.size;d++){for(const[z,b]of fr)if(Z.has(z)&&(!best||d<=SEA_R&&b.length<best.cut.length))best={n:d,cut:b};if(best&&d>=SEA_R)break;
+    const nf=new Map();for(const[z,b]of fr)for(const y of seaNb(z,tag)){if(d>=SEA_R&&seen.has(y))continue;const nb=cut(y)&&!b.includes(y)?[...b,y]:b,o=nf.get(y);if(!o||nb.length<o.length)nf.set(y,nb)}for(const y of nf.keys())seen.add(y);fr=nf}
+  return best}
+const supFarTxt=n=>`離最近能補給的港口 ${n} 片海域,上限是 ${SEA_R} 片`;
+/* 登陸前先算:占領 r 之後有沒有補給(照現在的艦隊與制空權)。沒有交戰、或不靠海運時算有 */
+function landSup(tag,r){if(!S.exp)return{ok:true};const q=S.prov[r],c0=q.c;let R;try{q.c=tag;R=supRegions(tag)}finally{q.c=c0}if(!R||R[r])return{ok:true};
+  const t=P[r].tag;if(!R.src||t&&(t===tag||allied(tag,t)))return{ok:false,t:'沿海被較強的敵方艦隊控制'};const x=supSeaPath(tag,R.src,[r]);
+  if(!x||x.n>SEA_R)return{ok:false,far:x?x.n:null,t:x?supFarTxt(x.n):'沒有航線能從我方港口過去'};return{ok:false,t:`航線被敵方艦隊切斷:${x.cut.map(z=>SEA(z).name).join('、')}`}}
+const landSupTxt=(tag,r)=>{const x=landSup(tag,r);return x.ok?'登陸後的補給:有。':`登陸後的補給:無(${x.t})。`};
 /* 斷補給的原因:看斷補給的師最多的那塊陸地。沿海都被較強敵艦控制 → 海運中斷;沒有港口 → 陸路被切斷;其他情況照舊寫最近的補給 */
+/* 打通任何一片海都還不夠時:距離太遠,或好幾片同時被封 */
+function supFixTxt(tag,ps){if(!seaSupOn()||ps.some(i=>{const t=P[i].tag;return t&&(t===tag||allied(tag,t))}))return'';const R=supRegions(tag);if(!R||!R.src)return'';const x=supSeaPath(tag,R.src,ps);if(!x)return'';
+  if(x.n>SEA_R)return `這裡${supFarTxt(x.n)}:就算打贏海戰也不會恢復。要先在 ${SEA_R} 片海域以內取得港口(攻下或讓盟國加入),或打通陸路。`;
+  return x.cut.length>1?`航線上的${x.cut.map(z=>SEA(z).name).join('、')}要全部打通,補給才會恢復。`:''}
 function supCutTxt(tag,cut){const L=friendComp(tag),n={};for(const u of cut)if(L[u.p]>=0)n[L[u.p]]=(n[L[u.p]]||0)+1;const k=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];const esc0=escapeTxt(tag,(cut.find(u=>L[u.p]===+k)||cut[0]).p);if(k==null)return esc0;
   const Z=new Set();let any=false;for(let i=0;i<NL;i++)if(L[i]===+k){if(S.sup[tag]&&S.sup[tag][i]>0)any=true;for(const z of P[i].s)Z.add(z)}
   if(any){const rc=cut.some(u=>(S._rcut||[]).includes(u.p));return rc?'原因:佔領區的抵抗太高,游擊隊切斷了補給,需要增派守軍。'+esc0:esc0}
   if(!Z.size)return '原因:陸路被敵軍切斷,這一帶也沒有港口。'+esc0;
-  const kps=[];for(let i=0;i<NL;i++)if(L[i]===+k)kps.push(i);const LT=supLaneTxt(tag,kps);
+  const kps=[];for(let i=0;i<NL;i++)if(L[i]===+k)kps.push(i);const LT=supLaneTxt(tag,kps)||supFixTxt(tag,kps);
   const bad=[...Z].map(z=>({z,...seaControl(tag,z)})).filter(x=>x.en>x.mine).sort((a,b)=>(b.en-b.mine)-(a.en-a.mine));
   if(bad.length)return `原因:海運中斷。這一帶靠港口補給,但${bad.length===Z.size?'沿海都':''}被較強的敵方艦隊控制:${bad.slice(0,2).map(x=>`${SEA(x.z).name}(敵方戰力 ${Math.round(x.en)},我方 ${Math.round(x.mine)})`).join('、')}${bad.length>2?' 等':''}。${LT||'艦隊奪回其中一片海域的優勢,或打通陸路,補給就會恢復。'}`;
   return '原因:海運中斷。這一帶靠港口補給,但從我方港口過來的航線被敵方艦隊切斷,或距離太遠(最多 3 個海域)。'+LT}
@@ -1309,6 +1326,9 @@ function factionOf(t){const n=N_(t);return n&&n.fac?S.fac[n.fac]:null}
 // 互不侵犯條約也涵蓋附庸(例如日蘇中立條約期間,滿洲國不會被軸心陣營拉進對蘇戰爭)
 function napRoot(t){const o=OVERLORD[t];return o&&alive(o)&&alive(t)&&allied(t,o)?o:t}
 function hasNap(a,b){if(!S.nap||!S.nap.length)return false;const f=(a,b)=>S.nap.some(x=>(x.a===a&&x.b===b||x.a===b&&x.b===a)&&S.day<x.until);return f(a,b)||f(napRoot(a),napRoot(b))}
+/* 我國的互不侵犯條約:到期前 30 天提醒,到期當天再記一次 */
+function napDay(){const me=S.player;if(!me||!S.nap)return;for(const x of S.nap){const o=x.a===me?x.b:x.b===me?x.a:null,n=x.until-S.day;if(!o||n!==30&&n!==0||!alive(o)||atWar(me,o))continue;
+  const m=n?`我國與${nm(o)}的互不侵犯條約再 30 天到期(${dstr(x.until)})。到期後雙方可以互相宣戰。`:`我國與${nm(o)}的互不侵犯條約今天到期。`;log(m,'warn');if(n)apWorld(m)}}
 function addNap(a,b,days){S.nap=(S.nap||[]).filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));S.nap.push({a,b,until:S.day+days})}
 function warRelevant(t,e){const E=N_(e);if(!E)return false;if(E.major||(OVERLORD[e]&&N_(OVERLORD[e])&&N_(OVERLORD[e]).major))return true;
   const side=x=>{const h=OVERLORD[x]||x;return c=>c===h||OVERLORD[c]===h};const mine=side(t),theirs=side(e);

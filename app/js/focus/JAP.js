@@ -114,7 +114,7 @@ FOCUS2.JAP=()=>[
     fx:[['event','anticom','事件:向德國提議防共協定(德國決定;接受後德國顧問團撤出中國,回覆後會跳出通知)'],['decision','jap_border','解鎖決議「張鼓峰試探」(結果影響「北進」的天數)']]},
   {id:'jap_north',n:'北進',branch:'dip',tier:'l',x:10,y:1,req:['jap_anticom'],excl:['jap_south'],hist:false,d:'向西伯利亞擴張,奪取蘇聯遠東的資源。',
     fx:[['claim','SOV'],['spirit','jap_north']]},
-  {id:'jap_tri',n:'三國同盟',branch:'dip',tier:'m',x:11,y:1,req:['jap_anticom'],avail:J_GER_WEST,bypass:{f:()=>allied('JAP','GER'),t:'已經和德國同一陣營'},ai:16.5,d:'與德國、義大利結成軍事同盟。',
+  {id:'jap_tri',n:'三國同盟',branch:'dip',tier:'m',x:11,y:1,req:['jap_anticom'],avail:{f:()=>J_GER_WEST.f()&&!atWar('JAP','GER'),t:J_GER_WEST.t+',而且沒有和日本交戰'},bypass:{f:()=>allied('JAP','GER'),t:'已經和德國同一陣營'},ai:16.5,d:'與德國、義大利結成軍事同盟。',
     fx:[['fn','加入德國的陣營',N=>{const G=N_('GER');if(G&&G.fac&&!atWar(N.tag,'GER'))joinFaction(N.tag,G.fac)}]]},
   {id:'jap_south',n:'南進',branch:'dip',tier:'l',x:12,y:1,req:['jap_huabei'],excl:['jap_north'],ai:9.5,d:'向東南亞擴張,奪取石油與橡膠。',
     fx:[['spirit','jap_south'],['fn','解鎖決議「進駐北部印度支那」與「進駐南部印度支那」',N=>{for(const id of['jap_indo_n','jap_indo_s'])EFX.decision.run(N,id)}]]},

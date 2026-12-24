@@ -358,7 +358,7 @@ function landPlan(us,r,opt){if(!P[r].s.length||!atWar(S.player,S.prov[r].c))retu
   for(const u of us){if(u.sea||u.tag!==S.player||u.p===r||!P[u.p].s.length||NB[u.p].includes(r))continue;if(!(opt&&opt.sea)&&findPath(u.tag,u.p,r,u.type))continue;const rt=seaRoute(u.p,r,u.tag);if(!rt)continue;
     const c=seaControl(u.tag,rt[rt.length-1]);if(c.mine<=0||c.mine<c.en)continue;go.push(u);d=Math.max(d,Math.round(6+rt.length*1.4));if(!bad&&!convoyOld()&&routeThreat(u.tag,rt)>0)bad=rt}
   if(!go.length)return null;const v=invPow(S.player,go,r),x=v.ap/Math.max(1,v.dp*.8);
-  return{n:go.length,d,x:v.nD?x:null,t:(v.nD?`守軍 ${v.nD} 師。登陸戰力約為需要的 ${x.toFixed(2)} 倍:${x<1?'不夠,照目前的守軍會失敗(兵力減半、組織度歸零)':x<1.3?'勉強夠,守軍增援就會失敗':'足夠'}。`:'目前沒有守軍,抵達時還是沒有就直接上岸。')+(bad?`\n航線會被敵艦威脅,${routeWorstTxt(S.player,bad)}`:'')}}
+  const ls=landSup(S.player,r);return{n:go.length,d,x:v.nD?x:null,sup:ls.ok,t:(v.nD?`守軍 ${v.nD} 師。登陸戰力約為需要的 ${x.toFixed(2)} 倍:${x<1?'不夠,照目前的守軍會失敗(兵力減半、組織度歸零)':x<1.3?'勉強夠,守軍增援就會失敗':'足夠'}。`:'目前沒有守軍,抵達時還是沒有就直接上岸。')+'\n'+landSupTxt(S.player,r)+(bad?`\n航線會被敵艦威脅,${routeWorstTxt(S.player,bad)}`:'')}}
 window.landPlan=landPlan;/* 測試用 */
 function orderGo(r,keep,opt){const res=orderUnits(UI.units,r,opt||undefined);markManual(UI.units.filter(u=>!(res.bad||[]).includes(u)));if(!res.ok)toast(res.fail||`選取的師團無法前往${pname(r)}。`,'warn');else{orderFeedback(UI.units,r,res);if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}else if(!keep)UI.units=[]}UI.dirty=true;renderSel()}
 // 手動下令的集團軍師團:記下當時的前線與目標,集團軍不再把它拉回,直到前線或目標改變
@@ -370,7 +370,7 @@ function orderFeedback(us,r,res){if(!res.ok)return;
   const wr=[],rw=[];/* rw:路線提醒,排在最前面 */
   let m=`${res.ok} 個師團${enemy?'進攻':'前往'}${pname(r)}`;
   if(sea.length){const d=Math.max(...sea.map(u=>u.sea.days));m+=sea.length===res.ok?`,經海路${sea[0].sea.inv?'登陸':'運輸'},約 ${d} 天`:`(其中 ${sea.length} 個經海路,約 ${d} 天)`;if(us._wait)m+=`(${us._wait.n} 個師從 ${us._wait.ports} 個港口出發,會等齊後同一天一起登陸)`;if(sea.some(u=>u.sea.auto))m+=sea.some(u=>u.sea.auto==='thru')?'(陸路要穿過敵區或中立國,自動改走海路)':'(陸路比海路慢一倍以上,自動改走海路)';if(sea.some(u=>u.sea.danger))m+='。注意:航線會被敵艦威脅,'+routeWorstTxt(S.player,sea.find(u=>u.sea.danger).sea.route);
-    if(sea.some(u=>u.sea.inv)&&enemy){const v=invPow(S.player,sea.filter(u=>u.sea.inv),r);if(v.nD){const x=v.ap/Math.max(1,v.dp*.8);wr.push(`登陸預估:登陸戰力 ${Math.round(v.ap)}(登陸時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。登陸戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:登陸失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。航行途中被敵艦攻擊還會再損失兵力。`)}else wr.push(`登陸預估:${pname(r)}目前沒有守軍,抵達時沒有守軍就直接登陸成功。`)}}
+    if(sea.some(u=>u.sea.inv)&&enemy){const v=invPow(S.player,sea.filter(u=>u.sea.inv),r);if(v.nD){const x=v.ap/Math.max(1,v.dp*.8);wr.push(`登陸預估:登陸戰力 ${Math.round(v.ap)}(登陸時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。登陸戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:登陸失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。航行途中被敵艦攻擊還會再損失兵力。`)}else wr.push(`登陸預估:${pname(r)}目前沒有守軍,抵達時沒有守軍就直接登陸成功。`);wr.push(landSupTxt(S.player,r))}}
   else if(land){const L=us.filter(u=>!u.sea).map(u=>u.path.length);const mx=Math.max(0,...L);if(mx)m+=`,最遠的需走 ${mx} 個省份`;if(us._via&&us._via.size){m+=`(已避開敵方控制的${[...us._via.keys()].slice(0,2).map(pname).join('、')},改走我方控制的路線)`;us._via=null}}
   if(us._emk)m+=`。沒有陸路可到:${Object.entries(us._emk).map(([p,n])=>`${n} 個師先走到${pname(+p)}`).join('、')},到港口後自動上船`;
   // 多批部隊抵達時間不同:先到的會單獨開打
@@ -1348,7 +1348,9 @@ function confClick(e){const b=e.target.closest('[data-cf]');const c=S.conf;if(!b
     confRender();return}
   if(a==='go'||a==='skip'){
     if(c.stage==='decl'){/* 先兌現、再付扶植傀儡的錢;首都地區要保留給傀儡,不能兌現 */const gl=cf.gov&&c.lots.find(L=>L.kind==='gov');c.decl[me]={...cf.decl};c.keep[me]={};for(const L of c.lots)if(L.hold[me]>0){c.keep[me][L.id]=true;if(cf.cash[L.id]&&!(gl&&gl.capLot===L.id))confCash(c,me,L)}if(gl&&!confGovBuy(c,me))toast('點數不足,沒有扶植傀儡。','warn');c.stage='bid';confDealsAI(c);confRender();return}
-    if(c.stage==='bid'){const mine={};if(a==='go')for(const k in cf.bids){const x=Math.floor(+cf.bids[k]||0);if(x>0)mine[k]=x}
+    if(c.stage==='bid'){/* 不出價會放掉自己表態想要的拍品:先問一次 */if(!cf._ok&&c.pts[me]>0&&(a==='skip'||!Object.values(cf.bids).some(x=>+x>0))){const W=c.lots.filter(L=>confInRound(L,c.round+1)&&(c.decl[me]||{})[L.id]>0&&confCan(me,L,c));
+        if(W.length){askYes(`第 ${c.round+1} 輪不出價?\n這一輪有你表態想要的:${W.map(L=>L.n).join('、')}。\n不出價的話,這些可能會被別國拿走。`,'不出價','回去出價').then(ok=>{if(!ok)return;cf._ok=1;try{confClick(e)}finally{cf._ok=0}});return}}
+      const mine={};if(a==='go')for(const k in cf.bids){const x=Math.floor(+cf.bids[k]||0);if(x>0)mine[k]=x}
       const w=confCheck(c,me,mine);if(w){toast(w,'warn');return}
       const bids={[me]:mine};for(const X of c.parts)if(X!==me)bids[X]=confBidsAI(c,X);const won=confRound(c,bids);cf.bids={};
       const mineWon=won.filter(id=>c.lots[id].win===me).map(id=>c.lots[id].n);toast(`第 ${c.round} 輪開標:成交 ${won.length} 項${mineWon.length?`,你標到 ${mineWon.join('、')}`:''}。`,mineWon.length?'good':'');
@@ -1926,8 +1928,8 @@ window.showGameOver=function(msg){const N=S.player&&N_(S.player);let end='';try{
 /* 尾聲(epi.js):號外。first:剛停戰時自動跳出;之後可以從戰爭報告重看 */
 window.epiShow=function(p,first){if(!UI.started||!p)return;if(S.speed)setSpeed(0);const A=N_(S.player).war.length||epiS().home?null:epiAway();const x=dateOf(p.d);
   const html=`<div class="epi"><div class="epi-m"><span>號 外</span><span>${esc(nm(S.player))} · ${x.y}年${x.m}月${x.d}日</span></div><div class="epi-h">${esc(p.h)}</div><p class="epi-s">${esc(p.s)}</p><div class="epi-n">${p.n.map(t=>`<p>${esc(t)}</p>`).join('')}</div></div>`;
-  showEvent(null,first?'戰爭結束了':'戰後號外','',[['看結算',()=>showReport()],['翻閱回憶錄',()=>showMemoir(0)],...(A&&A.go.length?[[`讓部隊回家(${A.go.length} 個師)`,()=>epiAsk()]]:[]),[first?'繼續':'關閉',()=>{}]],{html})};
-function epiAsk(){const A=epiAway();showEvent(null,'讓部隊回家',`${A.go.length} 個在海外的師會分批回到本土,離海遠的先走到港口上船。${A.keep.length?`\n${A.keep.length} 個師會留下:你指定駐守的,以及還需要壓制抵抗的。`:''}\n大半部隊要回國的集團軍會解除前線與目標,改成預備隊。途中又開戰的話,還沒上船的會停下來。`,[['讓他們回家',()=>{const r=epiHome();toast(r.ok?`${r.n} 個師開始分批回國。`:r.why,r.ok?'good':'warn')}],['再等等',()=>{}]])}
+  showEvent(null,first?'戰爭結束了':'戰後號外','',[...(A&&A.go.length?[[`讓部隊回家(${A.go.length} 個師)`,()=>epiAsk()]]:[]),['翻閱回憶錄',()=>showMemoir(0)],['看結算',()=>showReport()],[first?'繼續':'關閉',()=>{}]],{html})};
+function epiAsk(){const A=epiAway(),B=epiBare(A);showEvent(null,'讓部隊回家',`${A.go.length} 個在海外的師會分批回到本土,離海遠的先走到港口上船。${A.keep.length?`\n${A.keep.length} 個師會留下:你指定駐守的,以及還需要壓制抵抗的。`:''}${B.length?`\n撤走後有 ${B.length} 個佔領的省份沒有守軍,抵抗會慢慢升高:${B.slice(0,8).map(pname).join('、')}${B.length>8?' 等':''}。想留守軍的話,先按「再等等」,把要留下的師設成駐守。`:''}\n大半部隊要回國的集團軍會解除前線與目標,改成預備隊。途中又開戰的話,還沒上船的會停下來。`,[['讓他們回家',()=>{const r=epiHome();toast(r.ok?`${r.n} 個師開始分批回國。`:r.why,r.ok?'good':'warn')}],['再等等',()=>{}]])}
 window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(c==='ppl'){if(kind&&kind!=='lead'&&!window._pModal)pplToast(msg,kind);return}/* 人物:自己一張卡片 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
 // 例行訊息(部署、研究、下水等)共用一張卡片,原地更新,不再一張張疊上去。詳細內容仍在戰報

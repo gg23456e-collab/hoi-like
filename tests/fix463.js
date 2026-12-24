@@ -1,0 +1,25 @@
+// 0.46.3 的修正:H=tests/sim/h.js APP=app [SV=<日本 1943 年底存檔>] node tests/fix463.js
+const {open}=require(process.env.H),fs=require('fs');(async()=>{const {b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message.slice(0,200)));
+console.log(await p.evaluate(async()=>{const out=[],ok=(c,t)=>out.push((c?'過 ':'錯 ')+t);window.ask=()=>{};const wait=()=>new Promise(r=>setTimeout(r,30));
+ const ng=t=>{newGame(t,{exp:true});UI.started=true;UI.evq=[];UI.evOpen=false;rebuildIndex();refreshAll();computeSupply();computeAir()};
+ // 結束畫面與回憶錄
+ ng('JAP');for(const N of Object.values(S.nations))N.war=[];const wh=provByCity('武漢'),nj=provByCity('南京');for(const i of[wh,nj])S.prov[i].c='JAP';for(const i of[wh,nj])addUnit('JAP','inf',i,1,1);S.units.filter(u=>u.tag==='JAP'&&u.p===nj).forEach(u=>u.gar=true);rebuildIndex();
+ const B=epiBare(epiAway()).map(pname);ok(B.includes('武漢')&&!B.includes('南京'),'會沒有守軍的省份:'+B.join('、'));
+ epiShow({d:S.day,h:'測試',s:'測試',n:['一','二','三']},true);let bs=[...document.querySelectorAll('#modal .btns button')];ok(/讓部隊回家/.test(bs[0].textContent)&&bs[0].classList.contains('pri')&&bs.length===4,bs.map(x=>x.textContent).join(' | '));
+ bs[0].click();await wait();const tx=document.getElementById('modal').textContent;ok(/沒有守軍.*武漢/.test(tx),'確認視窗列出省份');UI.evOpen=false;UI.evq=[];
+ chron('測試','mail');__ui.showMemoir(0);ok(parseInt(getComputedStyle(document.getElementById('memo')).paddingLeft)>=16,'回憶錄有留白');document.querySelector('#modal [data-close]').click();
+ // 柿子
+ const q=epiLetters({cap:N_('JAP').capital,own:[],hasCap:true,s:S.day,lost:0,gens:0,hold:null})[2];const E=epiS(),n=()=>S.chron.filter(c=>/柿子/.test(c.msg)).length;const at=(y,m,d)=>{S.day=dayOf(y,m,d);E.q=[{...q,d:0}];UI.evOpen=false;UI.evq=[];if(S.ltr)S.ltr.last=0;epiMail();return n()};
+ ok(at(1945,1,31)===0&&E.q.length===1,'一月不寄,留著');ok(at(1945,10,5)===1,'十月寄');UI.evOpen=false;UI.evq=[];document.getElementById('modal').hidden=true;
+ // 三國同盟
+ ng('JAP');const F=FOCUS2.JAP().find(f=>f.id==='jap_tri');declareWar('GER','ENG');ok(F.avail.f(N_('JAP')),'平常可以選');declareWar('JAP','GER',{force:true});ok(atWar('JAP','GER')&&!F.avail.f(N_('JAP')),F.avail.t);
+ // 條約
+ ng('JAP');addNap('JAP','SOV',31);S.log=[];napDay();const a0=S.log.length;S.day++;napDay();const a1=S.log.map(l=>l.msg).join();S.day+=30;S.log=[];napDay();ok(!a0&&/30 天到期/.test(a1)&&/今天到期/.test(S.log.map(l=>l.msg).join()),a1);
+ // 和會
+ ng('JAP');S.log=[];const X=N_('CHI');S.conf={t:'POL',d:S.day,parts:['JAP','GER'],pts:{JAP:50,GER:0},pts0:{JAP:50,GER:0},lots:[{id:0,kind:'eq',n:'裝備一批',amt:{},ga:{},hold:{},bids:{},win:null,price:0,base:5,raw:1}],decl:{JAP:{0:1},GER:{}},keep:{},round:2,stage:'bid',hist:[],offers:[]};
+ const btn=document.createElement('button');btn.dataset.cf='skip';UI.confOn=true;const el=document.getElementById('conf');UI.cf={decl:{},bids:{},cash:{},gov:false,m:{}};const go=()=>{el.append(btn);btn.click()};const dlg=()=>[...document.querySelectorAll('[role=dialog]')].find(x=>/表態想要的/.test(x.textContent));
+ go();await wait();const d=dlg();ok(!!d&&S.conf.round===2,d?d.textContent.slice(0,60):'沒有詢問');if(d){const no=[...d.querySelectorAll('button')].find(x=>/回去/.test(x.textContent));no.click();await wait();ok(S.conf.round===2,'回去出價:還在這一輪');go();await wait();[...dlg().querySelectorAll('button')].find(x=>x.textContent==='不出價').click();await wait();ok(S.conf.round>2,'確定不出價:進下一輪')}
+ return out.join('\n')}));
+if(process.env.SV)console.log(await p.evaluate(async t=>{await saveImport('s7',t);await loadFrom('s7');computeSupply();rebuildIndex();computeAir();const o=[dstr(S.day)+' '+S.player+' 交戰 '+N_(S.player).war];const c0=JSON.stringify(S.prov.map(q=>q.c));for(const n of['拿坡里','羅馬','塔蘭托','安科納','摩加迪休','羅德島','班加西','卡利亞里']){const i=provByCity(n);if(i>=0)o.push(n+' '+S.prov[i].c+' '+landSupTxt(S.player,i))}
+ o.push((c0===JSON.stringify(S.prov.map(q=>q.c))?'過':'錯')+' 沒有改到控制者');const i=provByCity('拿坡里');S.units=S.units.filter(u=>u.p!==i);S.prov[i].c=S.player;for(let k=0;k<5;k++)addUnit(S.player,'inf',i,1,1);rebuildIndex();computeSupply();const us=S.units.filter(u=>u.p===i);o.push('實際補給 '+(S.sup[S.player][i]>0?'有':'無')+' '+supCutTxt(S.player,us));return o.join('\n')},fs.readFileSync(process.env.SV,'utf8')));
+console.log('errs',JSON.stringify(er));await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,700));process.exit(1)});
