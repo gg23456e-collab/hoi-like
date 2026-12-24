@@ -220,7 +220,7 @@ function isFreeAustria(N){if(alive('AUS'))return;const ps=[];for(let i=0;i<NL;i+
       {id:'il_c202',n:'馬基 C.202',branch:'mil',line:'air',tier:'m',avail:L_YEAR(1941),d:'裝上德國引擎的新戰鬥機。',fx:[['spirit','il_c202']]},
       SV({id:'il_medair',n:'地中海航空軍',branch:'mil',line:'air',tier:'m',avail:CND.focus('ita_sm79','SM.79 魚雷轟炸機'),d:'魚雷轟炸機集中攻擊英國船團。',fx:[['spirit','il_medair']]},{d:'魚雷轟炸機集中攻擊敵方船團與港口。'}),
       SV({id:'il_balkan',n:'巴爾幹佔領行政',branch:'pol',tier:'m',avail:CND.controls('雅典'),d:'在希臘與南斯拉夫建立佔領行政。',fx:[['spirit','il_balkan']]},{id:'is_danube',n:'多瑙河同盟',avail:L_CTRL_ANY('維也納','布達佩斯'),d:'多瑙河流域的國家與義大利結成同盟。',fx:[['spirit','is_danube']]}),
-      SV({id:'il_suez',n:'封鎖蘇伊士',branch:'mil',line:'navy',tier:'l',avail:CND.controls('開羅'),d:'切斷英國經蘇伊士運河的航線。',fx:[['spirit','il_suez']]},{id:'is_bavaria',n:'巴伐利亞攻勢',avail:L_CTRL_ANY('因斯布魯克','薩爾茲堡'),d:'越過阿爾卑斯山,攻向德國南部。',fx:[['spirit','is_bavaria']]}),
+      SV({id:'il_suez',n:'封鎖蘇伊士',branch:'mil',line:'navy',tier:'l',avail:CND.controls('開羅'),d:'切斷英國經蘇伊士運河的航線。',fx:[['spirit','il_suez']]},{id:'is_bavaria',n:'巴伐利亞攻勢',avail:CND.all(CND.atWarWith('GER'),L_CTRL_ANY('因斯布魯克','薩爾茲堡')),d:'越過阿爾卑斯山,攻向德國南部。',fx:[['spirit','is_bavaria']]}),
     ]},
     {n:'地中海僵局',cond:CND.any(CND.stalemate(),IL_EAFR),items:[
       {id:'il_autarky',n:'資源統制',branch:'ind',tier:'l',avail:CND.focus('ita_autarky','自給自足'),d:'全面統制戰略物資。',fx:[['unspirit','ita_respoor']]},
