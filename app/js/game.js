@@ -951,7 +951,7 @@ function battleFactors(b,A,D){const p=b.E;const avg=(l,f)=>l.length?l.reduce((s,
 // ---------- 戰鬥追蹤:戰鬥結束時留下摘要(S.btLog) ----------
 // 追蹤資料不存檔(含部隊參照);摘要是純資料,會存檔。只記錄玩家或盟友參與、持續 2 天以上的戰鬥
 const BT=new Map();
-function btRestore(){BT.clear();for(const t of S._bt||[]){BT.set(t.E,{...t,a:new Map(t.a),d:new Map(t.d),ta:t.ta?new Set(t.ta):undefined,td:t.td?new Set(t.td):undefined})}delete S._bt}
+function btRestore(){BT.clear();for(const t of S._bt||[]){BT.set(t.E,{...t,a:new Map(t.a),d:new Map(t.d),ta:t.ta?new Set(t.ta):undefined,td:t.td?new Set(t.td):undefined,fr:Array.isArray(t.fr)?new Map(t.fr):undefined/* 0.45.0 以前的存檔這欄是空的:當成沒有紀錄,戰鬥繼續時重新記 */})}delete S._bt}
 // 夾擊寬度(所有國家相同):攻方每多一個進攻方向,戰場寬度 +35%,最多 1.75 倍(舊規則 +50%、最多 2 倍,CAPT='oldwidth' 可切回)
 function flankMult(tag,dirs,E){const old=typeof window!=='undefined'&&window.CAPT==='oldwidth';const N=N_(tag);const f=Math.min(old?2:1.75,1+(old?.5:.35)*(dirs-1)*Math.max(0,1+((N&&mods(N).flank)||0)));
   /* 要塞是整圈的工事:多方向夾擊多出來的寬度,每級要塞少 25%(單方向進攻不受影響) */const fl=E!=null&&E>=0&&E<NL&&S.prov[E]?S.prov[E].fort||0:0;if(!fl||(typeof window!=='undefined'&&window.CAPT==='oldfw'))return f;return 1+(f-1)*Math.max(0,1-.25*fl)}
@@ -1689,6 +1689,6 @@ function logLoss(msg,kind){log(msg,kind||'bad','mil');const dt=dtS(msg)!==msg?ms
 // ---------- 存檔 ----------
 function serialize(){const o={...S};delete o.at;delete o.sup;delete o.supPen;/* 讀檔時 computeSupply 會重算(原本佔存檔一半以上,全是 0) */delete o.air;delete o.zair;delete o.battles;delete o._navLog;
   /* 進行中戰鬥的追蹤(開打日、開打時戰力比、參戰的師)也存起來:讀檔後戰報不會從頭算、不會再報一次「開始進攻」 */
-  o._bt=[...BT.values()].map(t=>({...t,a:[...t.a],d:[...t.d],ta:t.ta?[...t.ta]:null,td:t.td?[...t.td]:null}));
+  o._bt=[...BT.values()].map(t=>({...t,a:[...t.a],d:[...t.d],ta:t.ta?[...t.ta]:null,td:t.td?[...t.td]:null,fr:t.fr?[...t.fr]:null}));
   o.nations={};for(const[k,N]of Object.entries(S.nations)){const n={...N};delete n._m;delete n._mv;o.nations[k]=n}return JSON.stringify(o)}
 // 存檔格、自動存檔、載入:見 save.js
