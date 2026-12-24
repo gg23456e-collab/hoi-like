@@ -1552,6 +1552,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   if(t==='NSP'&&S.scw&&alive('SPA'))S.prov.forEach((q,i)=>{if(q.o===t&&P[i].tag==='SPA'&&!atWar('SPA',q.c===t?main:q.c)){q.o='SPA';q.c='SPA';delete q.hs}});
   S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
   S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
+  /* 投降國的戰鬥當下就從清單拿掉(原本要到隔天,開和會時首都還顯示交戰中) */if(S.battles)S.battles=S.battles.filter(b=>b.at!==t&&!(b.ds&&b.ds.length&&b.ds.every(d=>d.tag===t)));
   for(const e of N.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==t)}N.war=[];
   leaveFaction(t,false,true);N.alive=false;
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
@@ -1646,7 +1647,7 @@ function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
   for(const f of S.fleets)if(f.tag===b)f.tag=a;
   for(const e of B.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==b)}
-  N_(a).stock.inf+=B.stock.inf;leaveFaction(b);B.alive=false;B.anx=a;/* 併入誰(訊息用) */B.war=[];
+  N_(a).stock.inf+=B.stock.inf;{const nt=a!==S.player&&S.player&&b!==S.player&&allied(S.player,b)?allyExitNote(b,`併入了${nm(a)}`):null;leaveFaction(b,false,true);if(nt)apAlly(nt)}/* 併入不寫成「退出陣營」 */B.alive=false;B.anx=a;/* 併入誰(訊息用) */B.war=[];
   const myG=S.player&&S.player!==a&&N_(S.player)&&N_(S.player).guar.includes(b);
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==b);
   const am=why||`${nm(a)}吞併了${nm(b)}。`;refreshAll();log(am+(myG?`我國對${nm(b)}的保證隨之失效。`:''),'big');

@@ -193,9 +193,9 @@ const IL_EAFR=L_ENEMY_CTRL('阿斯馬拉','摩加迪休');
 // 大議會表決:停戰後,義大利選中立或加入同盟國
 /* 還有同盟國成員(拒絕停戰的玩家)和義大利交戰時不能加入,只能中立 */
 function ilAfter(N){if(N._ilAsk){nearSweep();return}N._ilAsk=1;const can=Object.keys(S.fac).some(k=>S.fac[k].m.some(m=>m==='ENG'||m==='FRA')&&!S.fac[k].m.some(m=>atWar(m,N.tag)));
-  ask('ITA','停戰之後','對方接受了停戰。義大利新政府要怎麼做?\n・中立:退出軸心,不再參戰。\n・加入同盟國:退出軸心,加入同盟國,並參加同盟國的戰爭(包括對德國)。'+(can?'':'\n(同盟國裡還有國家和我國交戰,現在不能加入。)'),[
+  ask('ITA','停戰之後','對方接受了停戰。義大利新政府要怎麼做?\n・中立:退出軸心,不再參戰。\n・加入同盟國:退出軸心,加入同盟國,並參加同盟國的戰爭'+(alive('GER')&&Object.keys(S.fac).some(k=>S.fac[k].m.includes('ENG')||S.fac[k].m.includes('FRA')?S.fac[k].m.some(m=>atWar(m,'GER')):false)?'(包括對德國)':'')+'。'+(can?'':'\n(同盟國裡還有國家和我國交戰,現在不能加入。)'),[
     ['中立',()=>{nearSweep();if(N.fac)leaveFaction(N.tag);log('義大利退出軸心,宣布中立。','big')}],
-    ...(can?[['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag,false,false,true);FX.joinAllies(N);FX.joinWars(N);nearSweep();log('義大利加入同盟國,對德國宣戰。','big')}]]:[])],can?1:0)}
+    ...(can?[['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag,false,false,true);FX.joinAllies(N);const w0=new Set(N.war);FX.joinWars(N);const nw=N.war.filter(t=>!w0.has(t)&&N_(t).major);nearSweep();log(`義大利加入同盟國${nw.length?`,對${nw.map(nm).join('、')}宣戰`:''}。`,'big')}]]:[])],can?1:0)}
 function ilCouncil(N,to){const me=N.tag===S.player;FX.lead(N,'巴多格里奧',null);log(`大議會表決:墨索里尼被罷黜,巴多格里奧政府向${to?to.filter(t=>N_(t).major).map(nm).join('、')+'等交戰國':'英國、美國'}提出停戰。`,'big');
   lateArmistice(N,{restore:me||to?itaHome:null,to:to||['ENG','USA'],title:'義大利的停戰提議',why:`義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),${to?'對方歸還佔領的義大利本土、已經佔領的殖民地歸對方,':''}雙方停止作戰。之後義大利自己選擇中立或加入同盟國。`,inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 // 斯特雷沙路線(和英法站在一起對抗德國)的中後期:入口、三條路線的條件照舊,只把只適合軸心路線的國策換成斯特雷沙版(同一個位置)

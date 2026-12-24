@@ -2074,7 +2074,7 @@ function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S
 
 // ---------- 戰爭報告 ----------
 /* 我國結算(戰爭報告最上面,遊戲結束時也會打開):開局到現在的變化、戰果、盟友存活、在大國中的排名 */
-function repSumHTML(){const t=S.player,N=t&&N_(t);if(!N)return'';const z=S.pl0&&S.pl0.t===t?S.pl0:null;const div=S.units.filter(u=>u.tag===t&&!u.sea).length;
+function repSumHTML(){const t=S.player,N=t&&N_(t);if(!N)return'';const z=S.pl0&&S.pl0.t===t?S.pl0:null;const div=S.units.filter(u=>u.tag===t).length;/* 含海上的師,和上方、下面的表格相同 */
   const ch=(a,b)=>z?`${a} → <b>${b}</b>`:`<b>${b}</b>`;const st=N.stat||{};
   const CA=S.over&&S.capAl||null;/* 投降結束:用投降當下的盟友,不用投降後的陣營 */const al=CA?CA.al.filter(alive):Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&allied(t,X.tag)&&X.major).map(X=>X.tag),lost=(S.caps||[]).filter(c=>c.t!==t&&c.main&&(CA?CA.en.includes(c.main):atWar(t,c.main))).map(c=>c.t);
   const rk=k=>{const L=HIST_TAGS.map(x=>N_(x)).filter(X=>X&&X.alive);if(!L.some(X=>X.tag===t))L.push(N);L.sort((a,b)=>k(b)-k(a));return L.findIndex(X=>X.tag===t)+1+' / '+L.length};

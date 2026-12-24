@@ -202,7 +202,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t);const 
   // 政府:有標到 → 傀儡;沒有 → 中立小國(軍隊上限)
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);
   if(c.vic){for(const i of rump){S.prov[i].o='VIC';S.prov[i].c='VIC'}for(const i of all)if(S.prov[i].o===t){S.prov[i].o='VIC'}}
-  else if(rump.length){const R=reviveNation(t,rump,gw||null,gw?N_(gw).ideo:null,gw?N_(gw).fac:null);R.leader=gw?'臨時政府':R.leader;
+  else if(rump.length){const R=reviveNation(t,rump,gw||null,gw?N_(gw).ideo:null,gw?N_(gw).fac:null);R.leader='臨時政府';if(!gw)R.noLd=1;/* 投降後重建的政府不沿用戰前的領袖名單(原本東條英機投降隔天又上任;所有國家相同) */
     if(gw){R.trib=1;out.push(`${nm(t)}成為${nm(gw)}的傀儡(${gov.price} 點${gov.refund?`,退回 ${gov.refund} 點`:''}),徵收程度預設「一般」,可在外交頁調整;國名改稱「${pupName(t,gw)}」`)}else{R.armyCap={n:CONF_CAP_N,until:S.day+CONF_CAP_D};out.push(`${nm(t)}成為中立小國,5 年內軍隊不能超過 ${CONF_CAP_N} 個師`)}}
   else{// 沒有剩下的本土:暫管的地直接歸暫管國
     for(const i of all){const q=S.prov[i];if(q.o===t){q.o=q.adm?q.adm.by:q.c;delete q.adm}}out.push(`${nm(t)}的領土全部被瓜分,不再存在`)}
