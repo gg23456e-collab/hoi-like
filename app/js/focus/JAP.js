@@ -208,7 +208,7 @@ EXP_EVENTS.push(
   {id:'shanghai',cond:()=>alive('JAP')&&alive('CHI')&&atWar('JAP','CHI'),run(){
     ask('JAP','第二次上海事變','上海的日本海軍陸戰隊與中國軍隊爆發衝突。要動員後備師團登陸上海,開闢第二戰場嗎?(新動員 6 個步兵師,扣人力與裝備;另派最多 4 個不在前線的師;由海軍護航。登陸後 120 天取得「日本海軍支援」:上海 300 公里內的沿海省份,日軍攻防 +20%、組織度損失 −25%)',[
       ['登陸上海',()=>{const n=jShanghaiLand();if(n)log(`第二次上海事變:日軍 ${n} 個師的登陸艦隊出發,前往${pname(provByCity('上海'))}一帶。抵達後才會登陸,守軍夠強時登陸會被擊退。`,'big');else log('第二次上海事變:日本沒有可以派出的部隊,登陸取消。','warn')}],
-      ['就地解決',()=>{}]],0,'CHI')}},
+      ['就地解決',()=>{const m='上海的衝突就地解決,日本沒有派師團登陸。',me=S.player==='JAP'||S.player==='CHI';log(m,me?'big':'');if(me&&typeof chron==='function')chron(m,'dip')}]],0,'CHI')}},
   {id:'nomonhan',cond:()=>alive('JAP')&&alive('SOV')&&!atWar('JAP','SOV'),run(){const J=N_('JAP');
     const jp=jBorderPow('JAP',new Set(['SOV','MON']))+1,sp=jBorderPow('SOV',new Set(['JAP','MAN']))+jBorderPow('MON',new Set(['JAP','MAN']))+1;
     if(jp>sp*1.2){jFdm(J,'jap_north',.75);FX.ws(J,.05);notify('諾門罕事件',`日軍在滿蒙邊境的衝突中佔了上風(邊境兵力 ${jp.toFixed(0)} 對 ${sp.toFixed(0)})。「北進」國策天數 −25%、日本戰爭支持 +5%。`)}

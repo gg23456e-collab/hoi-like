@@ -968,9 +968,10 @@ const EVENTS=[
    /* 各方的回覆合併成一則通知,不要連跳好幾個視窗 */if(S.player==='CHI'&&ans.length)notify('西安事變',`各方回覆:${ans.join('、')}。`);
    if(S.player!=='CHI')notify('西安事變','蔣中正在西安被扣押後同意停止剿共,國共兩黨與各地軍閥組成抗日統一戰線。')}},
  {id:'marco',d:[1937,7,7],cond:()=>alive('JAP')&&alive('CHI')&&!atWar('JAP','CHI'),run(){
-   ask('JAP','盧溝橋事變','北平郊外的盧溝橋發生衝突。要藉機對中國發動全面戰爭嗎?',[['全面侵華',()=>declareWar('JAP','CHI',{call:true})],['就地解決',()=>{}]],0,'CHI')}},
+   ask('JAP','盧溝橋事變','北平郊外的盧溝橋發生衝突。要藉機對中國發動全面戰爭嗎?',[['全面侵華',()=>declareWar('JAP','CHI',{call:true})],['就地解決',()=>{const m='盧溝橋的衝突就地解決,日本和中國沒有開戰。',me=S.player==='JAP'||S.player==='CHI';log(m,me?'big':'');if(me&&typeof chron==='function')chron(m,'dip')}]],0,'CHI')}},
 /* 1937 年底日中沒有開戰:只有文字,沒有數值(玩家是日本或中國時) */
  {id:'quietwinter',d:[1937,12,15],cond:()=>S.exp&&alive('JAP')&&alive('CHI')&&!atWar('JAP','CHI')&&!(S.warStart&&S.warStart['CHI-JAP']!=null)&&(S.player==='JAP'||S.player==='CHI'),run(){
+   if(typeof chron==='function')chron('北平的冬天:華北無異狀。這一年,日本和中國沒有開戰。','dip');
    notify('北平的冬天',S.player==='JAP'?'北平下雪了。盧溝橋上照常有人趕著驢車過橋,駐屯軍的哨兵縮著脖子換崗。\n\n參謀本部送來一份例行報告:「華北無異狀。」石原莞爾看完,放回桌上:「今年最好的一份報告,就是這一份。」\n\n沒有人會為沒有發生的戰爭辦慶祝會。':'北平下雪了。盧溝橋上照常有人趕著驢車過橋,城裡的學校照常上課。\n\n前線送來一份例行報告:「平津無異狀。」\n\n沒有人知道這樣的冬天還有幾個。')}},
  {id:'indo1',d:[1940,9,22],cond:()=>alive('JAP')&&alive('VIC')&&atWar('JAP','CHI'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='VIC'&&S.prov[i].c==='VIC'&&P[i].lon>100&&P[i].lon<110&&P[i].lat>17&&P[i].lat<24)l.push(i);if(!l.length)return;

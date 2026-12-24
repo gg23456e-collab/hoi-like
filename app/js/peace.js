@@ -53,7 +53,7 @@ const pnRefuse=(a,b,cost)=>{pnS().no[a+'>'+b]=[S.day,+cost.toFixed(1)]};
 function pnDo(a,b,kind,pick,bl0){const bl=bl0||pnBlocks(a,b),A=pnSide(a),B=pnSide(b),out=[],lv=[[a,b],[b,a]].filter(([x,y])=>pnLeaves(x,y)).map(x=>x[0]);
   const pals=S.player?[a,b].filter(x=>x!==S.player&&allied(S.player,x)):[];let back=0;const got={};
   for(const L of bl){const k=pnKeeps(L,kind,pick);if(k)(got[L.c]=got[L.c]||[]).push(L.n);
-    for(const i of L.ps){const q=S.prov[i];if(q.o!==L.o||q.c!==L.c)continue;delete q.hs;delete q.adm;if(k){q.o=q.c;q.trt=S.day}else{const by=q.c;q.c=q.o;back++;confEvict(i,by)}}}
+    for(const i of L.ps){const q=S.prov[i];if(q.o!==L.o||q.c!==L.c)continue;delete q.hs;delete q.adm;if(k){q.o=q.c;q.trt=S.day}else{const by=q.c;q.c=q.o;back++;/* 部隊由下面的 nearSweep 撤到最近、還有補給空位的省份;原本一律先送回首都,不管補給上限(CAPT=oldev) */if(typeof window!=='undefined'&&window.CAPT==='oldev')confEvict(i,by)}}}
   for(const x in got)out.push(`${nm(x)}得到${got[x].join('、')}`);if(back)out.push(`${back} 個佔領的省份歸還原本的國家`);
   for(const x of A)for(const y of B)if(alive(x)&&alive(y)&&atWar(x,y)){makePeace(x,y,false,true);if(S.ctb){if(S.ctb[x])delete S.ctb[x][y];if(S.ctb[y])delete S.ctb[y][x]}}
   for(const x of lv)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}單獨談和,退出${f}`)}

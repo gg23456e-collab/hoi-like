@@ -1384,7 +1384,10 @@ function makePeace(a,b,neg,stay){if(neg&&typeof confNegStart==='function'&&confN
   S.peaceT[[a,b].sort().join('-')]=S.day;
   // 宗主國停戰,附庸國跟著停戰
   for(const X of Object.values(S.nations))if(X.alive&&(X.over===a&&atWar(X.tag,b)||X.over===b&&atWar(X.tag,a)))makePeace(X.tag,X.over===a?b:a,false,stay);
-  refreshAll();log(`${nm(a)}與${nm(b)}簽訂和約。`,(a===S.player||b===S.player)?'big':'')}
+  refreshAll();log(`${nm(a)}與${nm(b)}簽訂和約。`,(a===S.player||b===S.player)?'big':'');if(a===S.player||b===S.player)mobPeaceNote(N_(S.player))}
+/* 停戰後說明復員(只顯示) */
+function mobPeaceNote(N){if(!S.exp||N.war.length||!mobPeaceOn())return;const m=mobInfo(N),pc=(MOB_PT0+MOB_PTW*Math.max(0,Math.min(1,N.ws||0)))*volMul(N);if(N._lw==null||m.thr<=pc+.005)return;
+  log(`停戰後復員:平時的動員門檻是 ${Math.round(pc*100)}%。現有部隊的門檻暫時維持在 ${Math.round(m.thr*100)}%,補滿不受罰,但不能再擴軍。解散師團後,門檻會跟著降到平時的水準。`,'warn')}
 function warScore(t,other){// 正值代表 t 佔優
   const T=N_(t),O=N_(other);let tl=0,ol=0;S.prov.forEach((q,i)=>{if(q.o===t&&q.c===other)tl+=PV[i];if(q.o===other&&q.c===t)ol+=PV[i]});
   return ol/Math.max(1,O.vpOwn)-tl/Math.max(1,T.vpOwn)}
@@ -1619,6 +1622,8 @@ function disbandUnits(N,us){us=us.filter(u=>u.tag===N.tag&&!u.dead&&!disbandWhy(
 function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
 // 失地緩衝(所有國家相同):被敵軍佔領的本土,計算動員率時仍按一半算入可動員人口(難民西遷、當地早已徵召過的兵);每月人力增長照舊不算
 function mobLost(N){if(!S.exp||mobOld())return 0;if(N._mlD===S.day)return N._mlV;N._mlD=S.day;const{w}=mpW();let x=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(P[i].tag===N.tag&&q.o===N.tag&&q.c!==N.tag&&atWar(N.tag,q.c))x+=w[i]}return N._mlV=N.mpm*x*.5}
+/* 停戰時的編制人數:現有部隊補滿、連同海上運輸中的部隊(停戰後的門檻用,已經練好的部隊補滿不受罰)。CAPT=oldlw 用原本的當天人數 */
+function mobFull(N){if(typeof window!=='undefined'&&window.CAPT==='oldlw')return mobSoldiers(N);let s=0;for(const u of S.units)if(u.tag===N.tag)s+=UT(u).mp||0;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
 function mobPop(N){return (mpNow(N)+mobLost(N))*(1+(mods(N).mpm||0))*MOB_POP}
 // 平時門檻(所有國家相同):沒有交戰時 = 15% + 戰爭支持 × 15%;交戰中 = 20% + 戰爭支持 × 20%。各國都是開戰前後才總動員
 // 停戰後:既有部隊不受罰。門檻維持在停戰當時的動員率(最多到戰時門檻),部隊減少時跟著往下降,直到回到平時門檻;這段期間不能再往上擴軍
@@ -1630,7 +1635,7 @@ function volMul(N){if(!S.exp||typeof hasSpirit!=='function'||!hasSpirit(N,'raj_v
 function volTxt(N){const v=volMul(N);return v===1?'':`;志願募兵:門檻再 ×${v}(${v===VOL_INV?'本土有省份被敵軍佔領':`本土有省份被敵軍佔領時改為 ×${VOL_INV}`})`}
 function mobThr(N){const w=Math.max(0,Math.min(1,N.ws||0)),vm=volMul(N),war=(MOB_T0+MOB_TW*w)*vm;if(!mobPeaceOn())return war;
   if(N.war.length){N._lw=S.day;N._lwR=null;return war}const pc=(MOB_PT0+MOB_PTW*w)*vm;if(N._lw==null)return pc;
-  if(N._lwD!==S.day){N._lwD=S.day;const p=mobPop(N),r=p>0?mobSoldiers(N)/p:0;N._lwR=Math.min(war,N._lwR==null?r:Math.min(N._lwR,r+.005));if(N._lwR<=pc)N._lw=null}
+  if(N._lwD!==S.day){N._lwD=S.day;const p=mobPop(N),r=p>0?mobFull(N)/p:0;N._lwR=Math.min(war,N._lwR==null?r:Math.min(N._lwR,r+.005));if(N._lwR<=pc)N._lw=null}
   return Math.max(pc,N._lwR||0)}
 function mobThrTxt(N){return mobThrTxt0(N)+volTxt(N)}
 function mobThrTxt0(N){if(!mobPeaceOn())return '門檻 = 20% + 戰爭支持 × 20%';
