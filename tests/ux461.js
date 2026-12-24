@@ -10,7 +10,7 @@ const r=await p.evaluate(async()=>{const out=[],ok=(c,t)=>out.push((c?'過 ':'�
  S.caps=[{d:S.day,t:'JAP',main:'CHI',n:'日本',mn:'中'}];war('CHI','JAP');focusBypass(N_('CHI'));ok(!F.done.includes('chi_sov'),'還在交戰:不收');
  N_('CHI').war=[];N_('JAP').war=[];const open0=focusList('CHI').filter(f=>focusOpt(f).vs&&!F.done.includes(f[0])&&f[5].every(r=>Array.isArray(r)?r.some(x=>F.done.includes(x)):F.done.includes(r))).map(f=>f[0]);
  F.cur=open0[0];for(let i=0;i<4;i++)focusBypass(N_('CHI'));ok(F.cur===open0[0]&&!F.done.includes(open0[0]),'進行中的不收:'+open0[0]);ok(open0.slice(1).every(x=>F.done.includes(x)),'其餘收起 '+open0.length);ok(S.log.some(l=>/過時的國策自動收起/.test(l.msg)),(S.log.find(l=>/自動收起/.test(l.msg))||{}).msg);
- ok(focusList('CHI').filter(f=>f[6].length).every(f=>!F.done.includes(f[0])),'有互斥的沒被收起');
+ ok(focusList('CHI').filter(f=>f[6].length&&!f[6].every(x=>FOC_VS[x])/* 互斥的兩項都針對日本時會一起收起(0.48 守住南京之後) */).every(f=>!F.done.includes(f[0])),'有互斥的沒被收起');
  // 全部代號都存在
  {const all=new Set(['CHI','JAP','GER','ENG','FRA','SOV','USA','ITA'].flatMap(t=>FOCUS2[t]().map(f=>f.id)));all.add('is_bavaria')/* 斯特雷沙路線才有 */;const miss=Object.keys(FOC_VS).filter(x=>!all.has(x));ok(!miss.length,'國策代號都對 '+miss)}
  // 伸出援手只說一次
