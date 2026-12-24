@@ -7,7 +7,7 @@ const POST_PEACE=30,POST_YEAR=1940,POST_DAYS=365;
 function postLastWar(N){if(N.war.length)return S.day;if(N.lastWar!=null)return N.lastWar;let d=null;
   for(const k in S.warStart||{}){const p=k.split('-');if(!p.includes(N.tag))continue;const x=p[0]===N.tag?p[1]:p[0];
     let e=Math.max(S.warStart[k],(S.peaceT&&S.peaceT[k])??-1e9);for(const c of S.caps||[])if((c.t===x||c.t===N.tag)&&c.d>=S.warStart[k])e=Math.max(e,c.d);if(d==null||e>d)d=e}return d}
-function postDay(){for(const t of POST_TAGS){const N=N_(t);if(N&&N.alive&&N.war.length)N.lastWar=S.day}}
+function postDay(){if(S.aggrD==null)S.aggrD=S.day;for(const t of POST_TAGS){const N=N_(t);if(N&&N.alive&&N.war.length)N.lastWar=S.day}}
 function postOpen(N){if(!S.exp||window.CAPT==='oldpost'||N.war.length)return false;const d=postLastWar(N);if(d==null?dateOf(S.day).y<POST_YEAR:S.day-d<POST_PEACE)return false;
   if(N.ai&&Object.values(S.nations).some(X=>X.alive&&X.major&&X.war.length))return false;return true}
 const L_POST={f:postOpen,t:`沒有任何戰爭滿 ${POST_PEACE} 天;沒打過仗的國家,${POST_YEAR} 年以後`,v:N=>{if(N.war.length)return '正在交戰';const d=postLastWar(N);return d==null?'還沒打過仗':`停戰 ${S.day-d} 天`}};
@@ -51,13 +51,17 @@ Object.assign(SPIRITS,{
   post_trial:{n:'公開審判',d:'報紙每天刊出證詞,很多人第一次知道發生過什麼。',m:{stab:.05,ws:.05}},
   post_mercy:{n:'把這一頁翻過去',d:'有人鬆了一口氣,也有人問:那我們失去的呢?',m:{stab:-.05,ws:-.05}},
 });
-/* 審判對象:先向我國宣戰、後來投降的國家(S.warBy 記誰先宣戰;所有國家相同) */
-function postFoes(N){const L=[];for(const k in S.warBy||{}){const p=k.split('-');if(!p.includes(N.tag))continue;const x=p[0]===N.tag?p[1]:p[0];if(S.warBy[k]!==x)continue;const d0=(S.warStart&&S.warStart[k])||0;if((S.caps||[]).some(c=>c.t===x&&c.d>=d0))L.push(x)}return L}
+/* 審判對象(所有國家相同):和我國打過仗、後來投降,而且是它先動手的國家。先動手 = 先向我國宣戰(S.warBy),或先攻擊我國的盟友、保證國(S.aggr),我國才參戰。
+   對方為了保護它的盟友或保證國才向我國宣戰時,先動手的是我國,不算 */
+function postHit(x,t,d0){const d=S.aggr&&S.aggr[x]&&S.aggr[x][t];if(d!=null&&d<=d0)return true;const lim=S.aggrD==null?1e9:S.aggrD;
+  /* 舊存檔開始記錄以前的戰爭:用現在的盟友與保證推算 */const T=N_(t);for(const k in S.warBy||{}){if(S.warBy[k]!==x)continue;const p=k.split('-'),v=p[0]===x?p[1]:p[0];if(v!==t&&((S.warStart||{})[k]||0)<Math.min(lim,d0+1)&&(allied(t,v)||(T.guar||[]).includes(v)))return true}return false}
+function postFoes(N){const L=[],me=N.tag;for(const k in S.warStart||{}){const p=k.split('-');if(!p.includes(me))continue;const x=p[0]===me?p[1]:p[0],d0=S.warStart[k]||0;if(!(S.caps||[]).some(c=>c.t===x&&c.d>=d0))continue;
+  if((S.warBy||{})[k]===x?!postHit(me,x,d0):postHit(x,me,d0))L.push(x)}return L}
 function postTrial(N){const L=postFoes(N);FX.pp(N,-POST_TPP);N.trialB=N.trialB||{};for(const t of L)N.trialB[t]=S.day;addSpirit(N,'post_trial',POST_DAYS);
   if(L.length&&(N.tag===S.player||L.includes(S.player)))log(`${nm(N.tag)}公開審判${L.map(nm).join('、')}的戰爭責任。`,N.tag===S.player?'good':'warn')}
 function postMercy(N){const L=postFoes(N);N.mercyB=N.mercyB||{};for(const t of L)N.mercyB[t]=S.day;S.wt=Math.max(0,S.wt-POST_TWT);addSpirit(N,'post_mercy',POST_DAYS);
   if(L.length&&(N.tag===S.player||L.includes(S.player)))log(`${nm(N.tag)}決定不再追究${L.map(nm).join('、')}的戰爭責任。世界緊張度 −${POST_TWT}。`,'good')}
-const L_FOES={f:N=>postFoes(N).length>0,get t(){const N=typeof S!=='undefined'&&S.player&&N_(S.player),L=N?postFoes(N):[];return `有先向我國宣戰、後來投降的國家(${L.length?'目前:'+L.map(nm).join('、'):'目前沒有'})`}};
+const L_FOES={f:N=>postFoes(N).length>0,get t(){const N=typeof S!=='undefined'&&S.player&&N_(S.player),L=N?postFoes(N):[];return `有先攻擊我國、盟友或保證國,後來投降的國家(${L.length?'目前:'+L.map(nm).join('、'):'目前沒有'})`}};
 /* 電腦的選擇:自己的本土被打過就公開審判,沒被打過就翻過去 */
 const L_AITRIAL={f:N=>!N.ai||postHurt(N.tag),t:''},L_AIMERCY={f:N=>!N.ai||!postHurt(N.tag),t:''};
 const POST_TREE=()=>[

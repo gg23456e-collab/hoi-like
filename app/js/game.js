@@ -108,7 +108,7 @@ function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
   }
   for(const N of Object.values(S.nations))if(N.over&&!S.nations[N.over])N.over=null;
   if(S.exp&&S.nations.ITA&&S.nations.ETH)ethDeploy();
-  if(S.nations.ITA&&S.nations.ETH){S.nations.ITA.war.push('ETH');S.nations.ETH.war.push('ITA');S.warStart['ETH-ITA']=0;(S.warBy=S.warBy||{})['ETH-ITA']='ITA'}
+  if(S.nations.ITA&&S.nations.ETH){S.nations.ITA.war.push('ETH');S.nations.ETH.war.push('ITA');S.warStart['ETH-ITA']=0;(S.warBy=S.warBy||{})['ETH-ITA']='ITA'}S.aggrD=0;/* 從哪一天開始記 S.aggr */
   initGenerals();if(S.exp)initPeople2();for(const N of Object.values(S.nations)){N.pp=50;N.adv=[];N.tpl=defaultTpls();N.trade=[];N.focus={cur:null,prog:0,done:[]};initMorale(N);organize(N)}
   if(S.exp)initSpirits();
   refreshAll();resTick();
@@ -1397,6 +1397,8 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   if(hasNap(a,b)&&!opt.force){if(A.ai)return;S.nap=S.nap.filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));log(`${nm(a)}撕毀與${nm(b)}的互不侵犯條約。`,'big')}
   const pair=(x,y)=>{if(atWar(x,y)||allied(x,y)||!alive(x)||!alive(y))return;N_(x).war.push(y);N_(y).war.push(x);S.warStart[[x,y].sort().join('-')]=S.day};
   /* 對方已經在和我方陣營盟友交戰:這次宣戰算加入既有的戰爭,不拉其他盟友參戰(所有國家相同;例如義大利對英法宣戰時,日本不會被拖進去)。新開的戰爭照舊拉 */const joinEx=(()=>{const fa=factionOf(a);return !!(fa&&fa.m.some(t=>t!==a&&atWar(t,b)))})();
+  /* 記下「先攻擊某國盟友或保證國」:S.aggr[攻擊國][盟友或保證國] = 日子(戰後國策「審判」用;已經和攻擊國交戰的不算) */
+  if(S.exp)for(const X of Object.values(S.nations)){const x=X.tag;if(X.alive&&x!==a&&x!==b&&!atWar(x,a)&&!allied(x,a)&&(allied(x,b)||(X.guar||[]).includes(b)))((S.aggr=S.aggr||{})[a]=S.aggr[a]||{})[x]=S.day}
   pair(a,b);if(atWar(a,b))(S.warBy=S.warBy||{})[[a,b].sort().join('-')]=a;/* 記下誰先宣戰:援助「被侵略的一方」用 */S.wt=Math.min(100,S.wt+(B.major?12:5));syncSubjects();
   // 奇襲:主要國家對大國或鄰國發動戰爭時,開戰初期進攻力提升;蘇聯遭奇襲時防禦下降
   {S.blitz=S.blitz||{};if(a==='GER'&&(b==='POL'||b==='SOV'))S.blitz.GER=Math.max(S.blitz.GER||0,S.day+(b==='SOV'?150:60));
