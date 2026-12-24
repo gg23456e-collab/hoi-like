@@ -1,0 +1,114 @@
+// 尾聲(0.46):打完大戰之後的報紙號外、本國人寫的三封信、一鍵讓海外的部隊回家。
+// 號外和來信只有文字,不影響任何數值;所有國家用同一套條件(只對玩家國家作用)。台詞整理在 docs/尾聲台詞.md
+'use strict';
+const EPI_MIN=365;            // 和大國打過至少這麼多天才算一場大戰
+const EPI_MAIL=[30,60,90];    // 號外之後第幾天寄出三封信
+const EPI_BATCH=12;           // 部隊回家:每天最多安排幾個師
+const EPI_KEEP=.4;            // 抵抗到這個程度的佔領省份留下守軍
+function epiS(){return S.epi=S.epi||{s:null,e:null,al:0,g:{},q:[],P:[],home:null}}
+function epiOn(){return !!(S&&S.player&&N_(S.player)&&N_(S.player).alive&&!S.over&&!(typeof window!=='undefined'&&window.CAPT==='noepi'))}
+function epiMajor(t){const N=N_(t);return !!(N&&N.alive&&N.major&&!N.over)}
+/* 世界上還有大國在互相交戰 */function epiWorldWar(){const A=Object.values(S.nations).filter(N=>epiMajor(N.tag));return A.some(N=>N.war.some(epiMajor))}
+const epiNum=n=>n<=10?['','一','兩','三','四','五','六','七','八','九','十'][n]:n<20?'十'+['','一','二','三','四','五','六','七','八','九'][n-10]:String(n);
+const epiDur=d=>d>=365?`${Math.floor(d/365)} 年${Math.floor(d%365/30.44)?` ${Math.floor(d%365/30.44)} 個月`:''}`:`${d} 天`;
+const epiYm=d=>{const x=dateOf(d);return `${x.y}年${x.m}月`};
+const epiCap=()=>{const N=N_(S.player);return N.cap0!=null?N.cap0:N.capital};
+
+function epiScan(){const E=epiS(),me=S.player,M=N_(me);
+  /* 第一次執行(包括讀舊存檔):從開戰紀錄補上已經在打、或已經打完的大國戰爭 */
+  if(!E.i){E.i=1;const L=Object.entries(S.warStart||{}).filter(([k,d])=>{const x=k.split('-');if(!x.includes(me))return false;const o=x[0]===me?x[1]:x[0];return N_(o)&&N_(o).major}).map(([k,d])=>[k.split('-').find(x=>x!==me),d]);if(L.length&&S.day>0){E.s=Math.min(...L.map(x=>x[1]));/* 已經打完的:停戰日用最後一個大國敵人投降的日期 */const c=M.war.length?[]:(S.caps||[]).filter(c=>L.some(x=>x[0]===c.t)&&c.d>=E.s).map(c=>c.d);E.e=c.length?Math.max(...c):S.day}}
+  const mj=M.war.filter(t=>N_(t)&&N_(t).alive&&N_(t).major);
+  if(mj.length){if(E.s==null){E.s=S.day;E.al=0}if(!Object.values(S.nations).some(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&N.war.some(e=>mj.includes(e))))E.al++}
+  if(M.war.length&&E.s!=null)E.e=S.day;
+  /* 保證過的國家:記下它什麼時候不在了 */const G=new Set(M.guar||[]);for(const k in(S.ltr&&S.ltr.m)||{})if(k.startsWith('guar:'))G.add(k.slice(5));for(const t of G)if(N_(t)&&!N_(t).alive&&E.g[t]==null)E.g[t]=S.day;
+  if(E.s!=null&&!M.war.length&&!S.conf&&S.day>E.e&&!epiWorldWar()){if(E.e-E.s>=EPI_MIN)epiFire();else{E.s=null;E.al=0}}}
+
+/* 這局的材料 */
+function epiFacts(){const E=epiS(),me=S.player,X=typeof chronX==='function'?chronX():{flip:{}},cap=epiCap(),F={d:E.e-E.s,e:E.e,y:Math.floor((E.e-E.s)/365.25),s:E.s,cap,hasCap:S.prov[cap].c===me,al:E.al||0};
+  const ok=t=>alive(t)&&!atWar(me,t);
+  F.prom=Object.keys(E.g).filter(t=>ok(t)&&!N_(t).over).sort((a,b)=>N_(b).vp-N_(a).vp);
+  F.flip=Object.entries(X.flip||{}).map(([p,n])=>[+p,n]).filter(([p,n])=>n>=2&&chronCtl(p,me)).sort((a,b)=>(P[b[0]].tag===me)-(P[a[0]].tag===me)||b[1]-a[1]||PV[b[0]]-PV[a[0]]);/* 本國的城市優先 */
+  F.capBack=F.hasCap&&(X.flip||{})[cap]>=2;F.hold=X.hold&&X.hold.d>=180?X.hold:null;F.lost=X.lost||0;F.gens=X.gens||0;
+  F.ecap=null;{let bp=-1;for(const l of S.chron||[]){const m=l.d>=E.s&&(l.msg.match(/^我軍攻佔.+的首都(.+)。$/)||l.msg.match(/^我軍攻佔(.+)\(.+\)。$/));if(!m)continue;const p=ltrP(m[1]);if(p>=0&&P[p].tag!==me&&N_(P[p].tag)&&N_(P[p].tag).major&&N_(P[p].tag).cap0===p&&PV[p]>bp){bp=PV[p];F.ecap=m[1]}}}/* 我軍攻下的大國首都,挑最大的 */
+  F.rev=[...new Set((S.caps||[]).filter(c=>c.d>=E.s&&c.t!==me&&ok(c.t)&&!N_(c.t).over&&allied(me,c.t)).map(c=>c.t))].sort((a,b)=>N_(b).vp-N_(a).vp);
+  F.aid=Object.keys(S.aidBy||{}).filter(t=>t!==me&&ok(t)).sort((a,b)=>N_(b).vp-N_(a).vp);
+  F.own=F.flip.filter(([p])=>P[p].tag===me);return F}
+
+/* 頭版:標題由上往下挑第一個成立的;用掉的題材不再出現在小新聞 */
+function epiPaper(F){const me=S.player,cap=pname(F.cap),since=`自${epiYm(F.s)}起,${F.d.toLocaleString('en-US')} 個日夜,${S.day-F.e>7?epiYm(F.e):'今日'}停戰。`;let h,s=since,u='';
+  if(!F.hasCap){h='槍聲停了';s=`${since}${cap}還沒有回來。`}
+  else if(F.prom.length){const n=F.prom.slice(0,2).map(nm).join('與');h='答應過的事,都做到了';s=`${n}重新升起了國旗。${since}`;u='rev'}
+  else if(F.capBack){h=`${cap},我們回來了`;s=`電車今天照原來的時刻表行駛。${since}`;u='cap'}
+  else if(F.y>=5){h=`${epiNum(F.y)}年了,我們回家`}
+  else if(F.hold&&F.hold.d>=365){h=`${pname(F.hold.p)}守住了`;s=`${F.hold.a||'我軍'}在那裡守了 ${epiDur(F.hold.d)}。${since}`;u='hold'}
+  else if(F.flip.length&&F.flip[0][1]>=3){h=`${pname(F.flip[0][0])},終於安靜了`;s=`這座城市易手 ${F.flip[0][1]} 次。${since}`;u='flip'}
+  else if(F.al>=365){h='那段日子,只有我們';s=`我國獨自作戰 ${epiDur(F.al)}。${since}`}
+  else h='停戰了';
+  const N=[];
+  const fl=F.flip.find(([p])=>!(u==='cap'&&p===F.cap)&&!(u==='flip'&&p===F.flip[0][0]));
+  if(F.ecap)N.push(`第一個走進${F.ecap}的傳令兵說,街上很安靜,只有一扇窗戶裡開著收音機。`);
+  if(fl)N.push(`${pname(fl[0])}在這場戰爭裡易手 ${fl[1]} 次。今天路牌換了最後一次,工人把釘子敲得特別深。`);
+  if(F.hold&&u!=='hold')N.push(`${F.hold.a||'我軍'}在${pname(F.hold.p)}守了 ${epiDur(F.hold.d)}。換防的命令送到時,沒有人肯先走。`);
+  if(F.rev.length&&u!=='rev')N.push(`${nm(F.rev[0])}的政府今天也升了旗。拍照的記者說,這張照片他等了很久。`);
+  if(F.gens)N.push(`${F.gens} 位將領沒有回來。參謀本部的帽架上,他們的位置還空著。`);
+  if(F.lost)N.push(`${F.lost} 個師的番號不再使用。軍旗今天收進了博物館。`);
+  if(F.aid.length)N.push(`${nm(F.aid[0])}的報紙在頭版感謝我國,日期印的是第一批物資抵達的那一天。`);
+  N.push('郵局說,今天寄出的信比平常多三倍,大部分只寫了一句話。','鐵路局加開了夜車。月台上的人比座位多,沒有人抱怨。','停電的街區今晚也點了燈。沒有人問是誰付的錢。');
+  return{d:S.day,h,s,n:N.slice(0,3)}}
+
+/* 三封信:前兩封看這局的經歷,第三封是八大國各自專屬 */
+const EPI_NAT={
+  CHI:F=>{const c=ltrP('重慶');return c>=0&&S.prov[c].c==='CHI'?['重慶','防空洞改成了茶館。座位還是那幾個,只是現在不用抬頭數飛機了。']:null},
+  ENG:()=>['曼徹斯特','肉店老闆說,配給還沒有取消,但他今天多切了一片。他請我們不要寫進報告。'],
+  USA:()=>['愛荷華','兒子回來了。他把車停在路口,坐了一個小時,才開進家門。'],
+  SOV:()=>['一位麵包師傅','今天買麵包不用憑證。大家還是排了隊。他們說,習慣了。'],
+  FRA:F=>['一間鄉下咖啡館',`地窖裡的酒搬上來了。擋在前面的那道牆是 ${dateOf(F.s).y} 年砌的,老闆一直記得在哪裡。`],
+  GER:()=>['一位小學老師','學生問我,地圖要教哪一張。我請他們先用鉛筆畫。'],
+  JAP:()=>['長野','院子裡的柿子熟了。我留了最高的那一顆,等他回來自己摘。'],
+  ITA:()=>['那不勒斯','碼頭上今天有人唱歌。唱到一半停了,因為船靠岸了。']};
+function epiLetters(F){const cap=pname(F.cap),L=[];
+  const o=F.own.sort((a,b)=>PV[b[0]]-PV[a[0]])[0];
+  if(o&&pname(o[0])==='北平')L.push(['北平','城門又開了。守門的老人問我們走了多久,沒有人答得出來。']);
+  else if(o)L.push([pname(o[0]),'車站今天賣出第一張車票。買票的人沒有要去哪裡,只是想確認火車會來。']);
+  else L.push([F.hasCap?cap:'一位母親','路燈今晚全部點亮了。孩子問我,為什麼晚上不暗了。']);
+  if(F.lost)L.push(['一位連長','今天全連點名。我把沒有回來的人也唸了一遍。唸到一半,有人替他們答了「有」。']);
+  else if(F.hold)L.push([pname(F.hold.p),'陣地今天填平了。來填土的,就是當年挖它的那些人。']);
+  else if(F.gens)L.push(['軍官學校','今年的畢業典禮多擺了幾張椅子。沒有人坐,也沒有人問。']);
+  else L.push(['一位士兵的母親','報紙說部隊回來了。報紙我看不懂,我只想看到人。']);
+  const f=EPI_NAT[S.player],n=f&&f(F);L.push(n||['一位郵差','今天的信比平常輕。大部分只寫了一句:「我要回來了。」']);
+  return L.map(([w,x],i)=>({d:S.day+EPI_MAIL[i],w,x}))}
+function epiFire(){const E=epiS(),F=epiFacts(),p=epiPaper(F);E.P.push(p);if(E.P.length>4)E.P.shift();E.q=epiLetters(F);E.s=null;E.al=0;
+  chron(`號外:〈${p.h}〉${p.s}`,'dip');log(`號外:〈${p.h}〉${p.s}`,'');if(typeof window!=='undefined'&&window.epiShow)window.epiShow(p,true)}
+/* 每天最多一封;又和大國打起來時,剩下的信不寄了 */
+function epiMail(){const E=epiS();if(!E.q.length)return;if(N_(S.player).war.some(t=>N_(t)&&N_(t).major)){E.q=[];return}
+  const q=E.q[0];if(S.day<q.d)return;const L=S.ltr;if(L&&L.last===S.day)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
+  E.q.shift();if(L)L.last=Math.max(L.last,S.day-LTR_GAP+10);/* 外國的來信至少隔 10 天 */
+  const ti=`${q.w}來信`;chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(S.player,ti,q.x)}
+
+// ---------- 讓部隊回家 ----------
+/* 站在外國原有領土上的師算在海外;玩家指定駐守的、還需要壓制抵抗的留下 */
+function epiAway(){const me=S.player,by={},go=[],keep=[];
+  for(const u of S.units){if(u.tag!==me||u.sea||u.dead||P[u.p].tag===me)continue;(by[u.p]=by[u.p]||[]).push(u)}
+  for(const k in by){const p=+k,us=by[k];let need=S.prov[p].c===me&&occupiedForeign(p)&&((S.resist&&S.resist[p]||0)>=EPI_KEEP||occStay(me,p))?occNeed(p):0;
+    us.sort((a,b)=>(b.gar?1:0)-(a.gar?1:0)||(a.type==='inf'?0:1)-(b.type==='inf'?0:1)||a.str-b.str);
+    for(const u of us){if(u.gar){keep.push(u);need-=u.str}else if(need>.01){keep.push(u);need-=u.str}else go.push(u)}}
+  return{go,keep}}
+function epiHome(){const E=epiS(),me=S.player,N=N_(me);if(N.war.length)return{ok:false,why:'我國還在打仗,部隊不能回家。'};const{go,keep}=epiAway();if(!go.length)return{ok:false,why:'沒有需要回國的師。'};
+  /* 大半要回國的集團軍解除前線和目標,不然會自己又走回去;只有少數師要回國的,那幾個師先離開集團軍 */
+  const S1=new Set(go);for(const A of N.armies||[]){const us=armyUnits(N,A),g=us.filter(u=>S1.has(u));if(!g.length)continue;if(g.length*2>=us.length){A.front=null;A.obj=null;A.hold=false;A.manFront=false;A.reserve=true}else if(A.front||A.obj!=null||A.hold)for(const u of g)u.army=null}
+  for(const u of go){u.man=false;u.eh=1;u.path=[];delete u.ths}
+  E.home={d:S.day,n:go.length,k:keep.length};log(`復員:${go.length} 個海外的師開始分批回國${keep.length?`,${keep.length} 個師留下駐守`:''}。`,'','mil');epiHomeDay();return{ok:true,n:go.length,k:keep.length}}
+function epiHomeStop(why){for(const u of S.units){delete u.eh;delete u.ehT;delete u.ehD}epiS().home=null;if(why)log(why,'','mil')}
+function epiHomeDay(){const E=epiS(),H=E.home,me=S.player;if(!H)return;if(N_(me).war.length){epiHomeStop('我國又進入戰爭,還沒上船的部隊停止回國。');return}
+  const L=S.units.filter(u=>u.tag===me&&u.eh&&!u.dead);for(const u of L)if(!u.sea&&!u.path.length&&P[u.p].tag===me){delete u.eh;delete u.ehT;delete u.ehD}
+  const R=L.filter(u=>u.eh),w=R.filter(u=>!u.sea&&!u.path.length&&u.att==null&&!(u.ehD>S.day));
+  if(!R.length){log(`復員完成:${H.n} 個師都回到了本土。`,'good','mil');E.home=null;return}
+  if(S.day-H.d>365){epiHomeStop(`復員告一段落:還有 ${R.length} 個師找不到路線或運輸船,留在原地待命。`);return}
+  if(!w.length)return;
+  /* 目的地:沒有隔海的本土省份,不超過補給上限的八成,近的優先 */const on={};for(const u of S.units)if(!u.dead){const t=u.eh&&u.ehT!=null&&(u.sea||u.path.length)?u.ehT:mvDst(u)??u.p;/* 先走到港口再上船的師,算最後的目的地 */on[t]=(on[t]||0)+1}
+  const D=[];for(let i=0;i<NL;i++)if(P[i].tag===me&&S.prov[i].c===me&&!colonial(me,i))D.push(i);const room=i=>(on[i]||0)<Math.floor(provCap(i)*.8);
+  let n=0;for(const u of w){if(n>=EPI_BATCH)break;n++;const c=D.filter(room).sort((a,b)=>km(u.p,a)-km(u.p,b)),t=[...c.slice(0,2),...c.filter(i=>P[i].s.length).slice(0,3)];let ok=false;
+    for(const d of t){const r=orderUnits([u],d);if(r.ok){ok=true;u.ehT=d;on[d]=(on[d]||0)+1;mvNote(u,'pl','戰後回國');break}}if(!ok)u.ehD=S.day+7}}
+
+function epiDaily(){if(!epiOn())return;epiScan();epiMail();epiHomeDay()}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{epiDaily()}catch(e){if(!window._epiErr){window._epiErr=1;console.error(e)}}return r}}

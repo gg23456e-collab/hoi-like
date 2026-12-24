@@ -184,6 +184,10 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .log a.plk{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}.log a.plk:hover{color:#fff}
 #toasts{position:fixed;top:124px;left:calc((100% - 384px)/2);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:50;pointer-events:none;width:min(460px,60vw)}
 .toast{background:rgba(20,24,18,.96);border:1px solid var(--line);border-left:4px solid var(--warn);padding:7px 12px;border-radius:6px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5);animation:tin .25s ease-out}
+.epi{background:#ece4cf;color:#23211b;border-radius:4px;padding:18px 24px 14px;margin:8px 0 14px;font-family:"Noto Serif TC","Noto Serif CJK TC","PMingLiU","Songti TC",serif}
+.epi-m{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double #23211b;padding-bottom:6px;font-size:14px}.epi-m span:first-child{font-size:20px;font-weight:700;color:#8a2a1e}
+.epi-h{font-size:clamp(28px,5vw,46px);font-weight:900;line-height:1.25;text-align:center;margin:18px 0 8px;text-wrap:balance}.epi-s{text-align:center;font-size:16px;margin:0 0 16px}
+.epi-n{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 22px;border-top:1px solid #23211b;padding-top:10px}.epi-n p{margin:4px 0 8px;font-size:15px;line-height:1.7}
 .toast.good{border-left-color:var(--good)}.toast.bad{border-left-color:var(--red)}.toast.big{border-left-color:#e6c98a}.toast.ppl{border-left-color:#9fb8d8;line-height:1.6}
 @keyframes tin{from{opacity:0;transform:translateY(-6px)}}
 @media (prefers-reduced-motion:reduce){.toast{animation:none}}
@@ -318,6 +322,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 <script src="js/save.js"></script>
 <script src="js/chron.js"></script>
 <script src="js/letters.js"></script>
+<script src="js/epi.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

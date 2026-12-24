@@ -1911,6 +1911,11 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
   if(ev.ext&&ev.ext.init)try{ev.ext.init(m)}catch(e){console.error(e)}const b=m.querySelector('.btns button[data-i]')||m.querySelector('button');if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);let end='';try{end=typeof chronEndText==='function'?chronEndText():''}catch(e){}
   showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}${end?`\n\n戰爭結束了。\n${end}`:''}\n\n(「返回主選單」會重新整理頁面;存檔都還在。按「關閉」可以留在地圖上繼續看。)`,[...((S.chron||[]).length?[['翻閱回憶錄',()=>{showMemoir(0)}]]:[]),['看結算',()=>{showReport()}],['返回主選單',()=>{location.reload()}],['關閉',()=>{}]])};
+/* 尾聲(epi.js):號外。first:剛停戰時自動跳出;之後可以從戰爭報告重看 */
+window.epiShow=function(p,first){if(!UI.started||!p)return;if(S.speed)setSpeed(0);const A=N_(S.player).war.length||epiS().home?null:epiAway();const x=dateOf(p.d);
+  const html=`<div class="epi"><div class="epi-m"><span>號 外</span><span>${esc(nm(S.player))} · ${x.y}年${x.m}月${x.d}日</span></div><div class="epi-h">${esc(p.h)}</div><p class="epi-s">${esc(p.s)}</p><div class="epi-n">${p.n.map(t=>`<p>${esc(t)}</p>`).join('')}</div></div>`;
+  showEvent(null,first?'戰爭結束了':'戰後號外','',[['看結算',()=>showReport()],['翻閱回憶錄',()=>showMemoir(0)],...(A&&A.go.length?[[`讓部隊回家(${A.go.length} 個師)`,()=>epiAsk()]]:[]),[first?'繼續':'關閉',()=>{}]],{html})};
+function epiAsk(){const A=epiAway();showEvent(null,'讓部隊回家',`${A.go.length} 個在海外的師會分批回到本土,離海遠的先走到港口上船。${A.keep.length?`\n${A.keep.length} 個師會留下:你指定駐守的,以及還需要壓制抵抗的。`:''}\n大半部隊要回國的集團軍會解除前線與目標,改成預備隊。途中又開戰的話,還沒上船的會停下來。`,[['讓他們回家',()=>{const r=epiHome();toast(r.ok?`${r.n} 個師開始分批回國。`:r.why,r.ok?'good':'warn')}],['再等等',()=>{}]])}
 window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(c==='ppl'){if(kind&&kind!=='lead'&&!window._pModal)pplToast(msg,kind);return}/* 人物:自己一張卡片 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
 // 例行訊息(部署、研究、下水等)共用一張卡片,原地更新,不再一張張疊上去。詳細內容仍在戰報
@@ -2082,7 +2087,7 @@ function repSumHTML(){const t=S.player,N=t&&N_(t);if(!N)return'';const z=S.pl0&&
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
 const REP_M=[['軍工廠',0],['師團',1],['勝利點',2],['飛機',3]];
 function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];const mi=REP_M[UI.repM][1];
-  let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2><button data-close="1">關閉</button></div>`;
+  let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2>${S.epi&&S.epi.P&&S.epi.P.length?'<button data-epi="1">戰後號外</button>':''}<button data-close="1">關閉</button></div>`;
   h+=repSumHTML();
   h+=`<div class="btns" role="group" aria-label="指標">${REP_M.map(([n],i)=>`<button class="sm${i===UI.repM?' pri':''}" data-rm="${i}">${n}</button>`).join('')}</div>`;
   if(H.length<2)h+=`<p class="mut">每月 1 日記錄一次各大國的數據,遊戲進行一個月後就會出現圖表。</p>`;
@@ -2121,6 +2126,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
     hit.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
   m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(UI.evq.length)nextEvent();return}
     if(e.target.closest('[data-memo]')){showMemoir(1);return}
+    if(e.target.closest('[data-epi]')){m.hidden=true;UI.evOpen=false;m.onclick=null;window.epiShow(S.epi.P[S.epi.P.length-1]);return}
     const b=e.target.closest('[data-rm]');if(b){UI.repM=+b.dataset.rm;showReport()}}}
 // ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------
 const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'📨',hold:'🛡️',mail:'✉️'};
