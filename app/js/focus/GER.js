@@ -154,7 +154,8 @@ Object.assign(EVX,{
     const doIt=()=>{cede(sud,'GER');S.fired.munichOK=true;S.wt+=6;let g=0;const gl=[];for(const X of Object.values(S.nations))if(MUNICH_PARTY.has(X.tag)&&X.guar.includes('CZE')){X.guar=X.guar.filter(t=>t!=='CZE');g++;gl.push(X.tag)}
       const keep=Object.values(S.nations).filter(X=>X.alive&&X.guar.includes('CZE')).map(X=>nm(X.tag));
       log('慕尼黑協定:蘇台德地區割讓給德國。'+(g?gl.map(nm).join('、')+'對捷克斯洛伐克的保證隨之失效。':'')+(keep.length?`沒有參加會議的${keep.join('、')}仍維持保證。`:''),'big');
-      if(S.player&&S.player!=='GER'&&S.player!=='CZE')guarLost('CZE','慕尼黑協定:蘇台德地區割讓給德國。',gl.includes(S.player),'參加會議的英國、法國、義大利同意割讓,等於放棄原本的承諾。捷克斯洛伐克還在,想繼續保護它,可以到外交頁重新保證。');
+      if(S.player&&N_(S.player).alive&&N_(S.player).guar.includes('CZE')){/* 保證還在的玩家:用視窗寫清楚 */if(typeof showEvent==='function')showEvent(null,'慕尼黑協定',`蘇台德地區割讓給德國。${g?gl.map(nm).join('、')+'對捷克斯洛伐克的保證隨之失效。':''}\n\n沒有參加會議的${keep.join('、')}仍維持保證。\n\n德國如果進攻捷克斯洛伐克,我國會依照保證自動參戰。`,[['了解',()=>{}]])}
+      else if(S.player&&S.player!=='GER'&&S.player!=='CZE')guarLost('CZE','慕尼黑協定:蘇台德地區割讓給德國。',gl.includes(S.player),'參加會議的英國、法國、義大利同意割讓,等於放棄原本的承諾。捷克斯洛伐克還在,想繼續保護它,可以到外交頁重新保證。');
       if(S.player==='GER')notify('慕尼黑協定','英法同意德國的要求,捷克斯洛伐克接受割讓:蘇台德地區併入德國。\n世界緊張度 +6。'+(g?gl.map(nm).join('、')+'對捷克斯洛伐克的保證隨之失效。':'')+(keep.length?`沒有參加會議的${keep.join('、')}仍維持保證。`:'')+'\n之後可能在 1939 年春佔領捷克剩餘部分。')};
     const czeAsk=t=>{if(!N_('CZE').ai)ask('CZE','慕尼黑協定',t+'\n\n接受:失去蘇台德(邊境要塞地帶),避免戰爭,但德國之後可能佔領剩餘國土。\n拒絕並抵抗:德國立刻宣戰;'+(Object.values(S.nations).some(X=>X.alive&&X.guar.includes('CZE'))?'保證你獨立的國家會依約參戰。':'目前沒有國家保證你的獨立,可能要獨自作戰。'),[['接受',doIt],['拒絕並抵抗',()=>{declareWar('GER','CZE');if(S.player==='GER')notify('慕尼黑協定','捷克斯洛伐克拒絕割讓蘇台德,德國已向捷克斯洛伐克宣戰。')}]],0);else doIt()};
     const ap=['ENG','FRA'].find(t=>alive(t)&&!N_(t).ai);

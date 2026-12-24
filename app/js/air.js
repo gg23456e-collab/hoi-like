@@ -173,7 +173,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   N.airWhy=why;
   if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
   /* 玩家手動調整過的空域鎖定:自動部署不改動那裡的飛機,也不把那些飛機算進可分配的數量 */
-  const LK={};for(const z in (N.airLock||{}))if(N.wing&&N.wing[z])LK[z]=N.wing[z];
+  /* 設成 0 架的空域沒有飛機紀錄(clipWings 會刪掉),一樣算鎖定 */const LK={};for(const z in (N.airLock||{}))LK[z]=N.wing&&N.wing[z]||{ftr:0,cas:0,bmb:0,nav:0,trp:0};
   const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0&&!LK[k])r[k]=v;return r};
   const top=(o,n)=>Object.entries(filt(o)).sort((a,b)=>b[1]-a[1]).slice(0,n);
   const W={};const put=(z,k,v)=>{v=Math.floor(v);if(v<=0)return;W[z]=W[z]||{ftr:0,cas:0,bmb:0,nav:0,trp:0};W[z][k]+=v};
