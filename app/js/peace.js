@@ -96,26 +96,26 @@ function pnWhy(me,t){const T=N_(t),M=N_(me);if(T.over&&alive(T.over)&&atWar(me,T
   {const w=pnBar(me,t);if(w)return `和${nm(t)}的談判已經中止,還要 ${w} 天才能再談。`}
   if(M.over&&alive(M.over)&&atWar(M.over,t))return `我國是${nm(M.over)}的附屬國,要由${nm(M.over)}談和。`;if(S.conf)return '和平會議進行中,結束後再提。';
   return ''}
-// ---------- 陶德曼調停(0.46):德國替日本傳話,中國用同一套分數回答。目前關閉,CAPT=newtr 開啟 ----------
+// ---------- 陶德曼調停(0.46):德國替日本傳話,中國用同一套分數回答。談成才有代價,談不成就不影響戰局。CAPT=oldtr 關閉 ----------
 // 第一步 1937/11 起:日本選原條件(恢復原狀)/ 加重條件(維持現狀)/ 中止談判。沒談成 → 第二步:南京失守,或最晚 1938/1/16,只能提加重條件或中止
-const TR={OK:15/* 原條件:中國加 15 分 */,SOFT:[-.05,-.03]/* 原條件:日本戰爭支持、穩定度 */,HARD:.03,SHUT:.05,BAR:365,YES:[-.2,-.1]/* 中國接受:戰爭支持、穩定度 */,NO:.05,WAR:60/* 開戰滿幾天才傳話 */,GAP:30/* 兩步至少隔幾天 */};
-/* 0.46 先不開(等 0.47 調好數值):模擬 10 個種子,日本戰爭支持先 −5% 再 +5% 讓中國全部變弱(1940 年初平均勝利點 146 → 93)。CAPT=newtr 開啟 */const trOK=()=>pnOn()&&window.CAPT==='newtr'&&alive('JAP')&&alive('CHI')&&atWar('JAP','CHI')&&!N_('JAP').over&&!N_('CHI').over&&alive('GER')&&!atWar('GER','JAP')&&!atWar('GER','CHI')&&!S.conf;
+const TR={OK:15/* 原條件:中國加 15 分 */,SOFT:[-.05,-.03]/* 原條件談成:日本戰爭支持、穩定度 */,BAR:365,YES:[-.2,-.1]/* 中國接受:戰爭支持、穩定度 */,WAR:60/* 開戰滿幾天才傳話 */,GAP:30/* 兩步至少隔幾天 */};
+/* 提條件、被拒絕、中止談判都不加減:原本日本戰爭支持先 −5% 再 +5%,中間會回升,結果倒賺,模擬 10 個種子中國全部變弱 */const trOK=()=>pnOn()&&window.CAPT!=='oldtr'&&alive('JAP')&&alive('CHI')&&atWar('JAP','CHI')&&!N_('JAP').over&&!N_('CHI').over&&alive('GER')&&!atWar('GER','JAP')&&!atWar('GER','CHI')&&!S.conf;
 const trPct=v=>`${v<0?'−':'+'}${Math.abs(Math.round(v*100))}%`;
 const trKey=()=>['JAP','CHI'].includes(S.player);
 const trScore=k=>pnScore('CHI','JAP',pnBlocks('JAP','CHI'),k).tot+(k==='restore'?TR.OK:0);
-function trShut(){FX.ws(N_('JAP'),TR.SHUT);pnShut('JAP','CHI',TR.BAR);S.pn.tr='end';
+function trShut(){pnShut('JAP','CHI',TR.BAR);S.pn.tr='end';
   log(`日本發表聲明:「不以國民政府為對手」。陶德曼調停結束,日本與${nm('CHI')}一年內不能和談。`,trKey()?'big':'')}
-function trOffer(k){const J=N_('JAP'),C=N_('CHI');if(k==='restore'){FX.ws(J,TR.SOFT[0]);FX.stab(J,TR.SOFT[1])}else FX.ws(J,TR.HARD);
-  const bl=pnBlocks('JAP','CHI'),yes=()=>{if(!atWar('JAP','CHI'))return;S.pn.tr='peace';FX.ws(C,TR.YES[0]);FX.stab(C,TR.YES[1]);log(`${nm('CHI')}接受了陶德曼轉達的條件。`,trKey()?'big':'');pnDo('JAP','CHI',k)},
-    no=()=>{S.pn.tr='no';S.pn.trD=S.day;FX.ws(C,TR.NO);pnRefuse('JAP','CHI',pnCost('CHI','JAP',bl,k));log(`${nm('CHI')}拒絕了陶德曼轉達的條件,戰爭繼續。`,trKey()?'big':'')};
+function trOffer(k){const J=N_('JAP'),C=N_('CHI');
+  const bl=pnBlocks('JAP','CHI'),yes=()=>{if(!atWar('JAP','CHI'))return;S.pn.tr='peace';if(k==='restore'){FX.ws(J,TR.SOFT[0]);FX.stab(J,TR.SOFT[1])}FX.ws(C,TR.YES[0]);FX.stab(C,TR.YES[1]);log(`${nm('CHI')}接受了陶德曼轉達的條件。`,trKey()?'big':'');pnDo('JAP','CHI',k)},
+    no=()=>{S.pn.tr='no';S.pn.trD=S.day;pnRefuse('JAP','CHI',pnCost('CHI','JAP',bl,k));log(`${nm('CHI')}拒絕了陶德曼轉達的條件,戰爭繼續。`,trKey()?'big':'')};
   S.pn.tr='wait';if(C.ai){trScore(k)>=PN.OK?yes():no();return}
-  const text=`德國大使陶德曼帶來東京的條件:${k==='restore'?'日軍撤回原本的防線':'日軍留在現在的位置'},代價是我們停止抗日。他勸我們:「現在談,比以後談好。」\n\n・接受:立刻停戰。穩定度 ${trPct(TR.YES[1])}、戰爭支持 ${trPct(TR.YES[0])}\n・拒絕:繼續抗戰。戰爭支持 ${trPct(TR.NO)}`;
+  const text=`德國大使陶德曼帶來東京的條件:${k==='restore'?'日軍撤回原本的防線':'日軍留在現在的位置'},代價是我們停止抗日。他勸我們:「現在談,比以後談好。」\n\n・接受:立刻停戰。穩定度 ${trPct(TR.YES[1])}、戰爭支持 ${trPct(TR.YES[0])}\n・拒絕:繼續抗戰`;
   const opts=[['接受',yes],['拒絕',no]];if(window.pnView&&window.showEvent)showEvent('GER','陶德曼來訪',text,opts,window.pnView('CHI','JAP',bl,k,'停戰後,日本以後仍然可能再次開戰。'));else ask('CHI','陶德曼來訪',text,opts,1)}
 const trHint=ks=>`\n\n${nm('CHI')}現在的考慮(滿 ${PN.OK} 分才會答應):${ks.map(k=>`${k==='restore'?'原條件':'加重條件'} ${trScore(k)} 分`.replace('-','−')).join('、')}`;
 EXP_EVENTS.push(
  {id:'traut1',d:[1937,11,5],cond:trOK,x:{early:[1937,11,5],trig:()=>S.day-(S.warStart[pnKey('JAP','CHI')]||0)>=TR.WAR,lapse:()=>S.day>dayOf(1938,6,30)},run(){
-   if(pnBar('JAP','CHI'))return;ask('JAP','陶德曼的來電',`德國大使陶德曼願意替我們向${N_('CHI').capital===provByCity('南京')?'南京':'中國政府'}傳話。參謀本部想早點收手,陸軍省卻說勝利就在眼前。我們要開出什麼條件?\n\n・照原條件談:雙方歸還佔領的地。戰爭支持 ${trPct(TR.SOFT[0])}、穩定度 ${trPct(TR.SOFT[1])}\n・加重條件:雙方各自留下佔到的地。戰爭支持 ${trPct(TR.HARD)}\n・中止談判:戰爭支持 ${trPct(TR.SHUT)},雙方一年內不能和談`+(N_('JAP').ai?'':trHint(['restore','keep'])),
+   if(pnBar('JAP','CHI'))return;ask('JAP','陶德曼的來電',`德國大使陶德曼願意替我們向${N_('CHI').capital===provByCity('南京')?'南京':'中國政府'}傳話。參謀本部想早點收手,陸軍省卻說勝利就在眼前。我們要開出什麼條件?\n\n・照原條件談:雙方歸還佔領的地。談成的話,戰爭支持 ${trPct(TR.SOFT[0])}、穩定度 ${trPct(TR.SOFT[1])}\n・加重條件:雙方各自留下佔到的地\n・中止談判:雙方一年內不能和談`+(N_('JAP').ai?'':trHint(['restore','keep'])),
      [['照原條件談',()=>trOffer('restore')],['加重條件',()=>trOffer('keep')],['中止談判',trShut]],0)}},
  {id:'traut2',d:[1937,12,13],cond:()=>trOK()&&S.pn&&S.pn.tr==='no',x:{early:[1937,11,5],trig:()=>S.day-S.pn.trD>=TR.GAP&&(S.day>=dayOf(1938,1,16)||!chronCtl(provByCity('南京'),'CHI')),lapse:()=>!!(S.pn&&['end','peace'].includes(S.pn.tr))||S.day>dayOf(1938,12,31)},run(){
-   ask('JAP','不以國民政府為對手',`中國方面沒有接受條件。${N_('JAP').leader?`${N_('JAP').leader}準備`:'內閣準備'}發表聲明,關上談判的大門。\n\n・再談一次:只能提加重條件,雙方各自留下佔到的地。戰爭支持 ${trPct(TR.HARD)}\n・中止談判:戰爭支持 ${trPct(TR.SHUT)},雙方一年內不能和談`+(N_('JAP').ai?'':trHint(['keep'])),
+   ask('JAP','不以國民政府為對手',`中國方面沒有接受條件。${N_('JAP').leader?`${N_('JAP').leader}準備`:'內閣準備'}發表聲明,關上談判的大門。\n\n・再談一次:只能提加重條件,雙方各自留下佔到的地\n・中止談判:雙方一年內不能和談`+(N_('JAP').ai?'':trHint(['keep'])),
      [['再談一次',()=>trOffer('keep')],['中止談判',trShut]],1)}});
