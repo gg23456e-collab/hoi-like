@@ -100,7 +100,7 @@ function epiHome(){const E=epiS(),me=S.player,N=N_(me);if(N.war.length)return{ok
   E.home={d:S.day,n:go.length,k:keep.length};log(`復員:${go.length} 個海外的師開始分批回國${keep.length?`,${keep.length} 個師留下駐守`:''}。`,'','mil');epiHomeDay();return{ok:true,n:go.length,k:keep.length}}
 function epiHomeStop(why){for(const u of S.units){delete u.eh;delete u.ehT;delete u.ehD}epiS().home=null;if(why)log(why,'','mil')}
 function epiHomeDay(){const E=epiS(),H=E.home,me=S.player;if(!H)return;if(N_(me).war.length){epiHomeStop('我國又進入戰爭,還沒上船的部隊停止回國。');return}
-  const L=S.units.filter(u=>u.tag===me&&u.eh&&!u.dead);for(const u of L)if(!u.sea&&!u.path.length&&P[u.p].tag===me){delete u.eh;delete u.ehT;delete u.ehD}
+  const L=S.units.filter(u=>u.tag===me&&u.eh&&!u.dead);for(const u of L)if(u.gar||u.og!=null||u.ehT!=null&&u.mv&&u.mv.length&&u.mv[u.mv.length-1].s!=='pl'/* 途中被改派去駐守或邊境布防的不再叫回來(否則兩邊一直拉扯) */||!u.sea&&!u.path.length&&P[u.p].tag===me){delete u.eh;delete u.ehT;delete u.ehD}
   const R=L.filter(u=>u.eh),w=R.filter(u=>!u.sea&&!u.path.length&&u.att==null&&!(u.ehD>S.day));
   if(!R.length){log(`復員完成:${H.n} 個師都回到了本土。`,'good','mil');E.home=null;return}
   if(S.day-H.d>365){epiHomeStop(`復員告一段落:還有 ${R.length} 個師找不到路線或運輸船,留在原地待命。`);return}
