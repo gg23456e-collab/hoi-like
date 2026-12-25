@@ -25,7 +25,8 @@ function SEA(id){return Z[id-NL]}
 /* 1936 年的歷史歸屬修正(0.51)。原始地圖有些地方照 1920 年的邊界畫:伊茲密爾屬希臘、東土耳其屬蘇聯和法國。[省份, 歸屬, 新名稱]
    mapOwn(1) 套用,mapOwn(0) 還原:舊存檔維持開局時的歸屬(S.ownV) */
 const MAP_OWN=[[50,'TUR'],[155,'TUR'],[181,'TUR'],[302,'TUR'],[966,'TUR'],[971,'TUR'],[972,'TUR','阿德亞曼'],[973,'TUR','哈卡里'],[976,'TUR','馬拉什'],
-  [504,'GER'],[989,'ENG','安曼'],[1153,'ENG'],[1122,'YEM'],[603,'ENG'],[327,'ENG'],[1253,'AST']];
+  [504,'GER'],[989,'ENG','安曼'],[1153,'ENG'],[1122,'YEM'],[603,'ENG'],[327,'ENG'],[1253,'AST'],
+  [248,'TUR'],[591,'SOV'],[829,'CHI']];
 function mapOwn(v){for(const[i,t,n]of MAP_OWN){const p=P[i];p.tag=v?t:p.tag0;p.name=v&&n||p.name0}}
 function initMap(m){
   MAP=m;NL=m.nLand;P=m.prov;Z=m.sea;
