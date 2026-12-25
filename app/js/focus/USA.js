@@ -162,6 +162,45 @@ Object.assign(SPIRITS,{
   ul_seabee:{n:'海蜂工兵營',d:'海軍工兵營快速修建機場、港口與道路。',m:{cons:.1,hubPort:.7}},
   ul_b29:{n:'B-29 超級堡壘',d:'航程更遠、載彈更多的重轟炸機,為轟炸日本本土而設計。',m:{bombJap:.4}},
 });
+// ================= 和平時期的準備(0.51;玩家與電腦相同) =================
+Object.assign(SPIRITS,{
+  usa_navapp:{n:'海軍撥款',d:'國會通過新的造艦預算。',m:{shipOut:.1}},
+  usa_budget:{n:'平衡預算',d:'政府縮減公共支出,工程進度放慢。',m:{cons:-.1}},
+  usa_spend:{n:'擴大支出',d:'公共工程重新開工。',m:{cons:.1}},
+});
+const U_PREP={f:N=>N.tag==='USA'&&!N.war.some(e=>N_(e)&&N_(e).major),t:'美國沒有和大國交戰'};
+/* 互惠貿易協定:對象要真的有石油或橡膠可以賣;供應量從對方的產量扣(和會的資源供應同一套 S.resSup) */
+const RTA_D=180,RTA_AMT=2;
+function rtaRes(X){const p=resProd(X,true);const k=(p.rubber||0)>=1?'rubber':(p.oil||0)>=1?'oil':null;return k?{k,amt:Math.min(RTA_AMT,Math.floor(p[k]*10)/10)}:null}
+const rtaLeft=N=>N.rtaD==null?0:Math.max(0,N.rtaD+RTA_D-S.day);
+const U_ISLES=['珍珠港','關島','帕果帕果'];
+const uIsle=(N,c)=>{const p=provByCity(c);return p>=0&&S.prov[p].c===N.tag?p:-1};
+Object.assign(DECISIONS,{
+  u_navapp:{n:'海軍撥款',d:'說服國會增加造艦預算。180 天內造艦速度 +10%。',cat:'eco',cost:50,cd:180,open:true,vis:U_PREP,avail:U_PREP,
+    fx:[['spirit','usa_navapp',180]],ai:N=>(N.pp||0)>=150&&N.ships.length>0},
+  u_rta:{n:t=>`互惠貿易協定:${nm(t)}`,d:'國務卿赫爾推動互相降低關稅。180 天內由對方供應石油或橡膠(從對方的產量撥出),對方穩定度 +3%。同一時間只能有一份協定。',cat:'dip',cost:40,open:true,vis:U_PREP,
+    noT:'目前沒有產石油或橡膠、而且願意簽約的拉丁美洲國家。',targets:N=>uLatin().filter(X=>!atWar(N.tag,X.tag)&&!X.over&&rtaRes(X)).map(X=>X.tag),
+    avail:CND.all(U_PREP,{f:N=>!rtaLeft(N),t:'上一份協定已經期滿',v:N=>rtaLeft(N)?`還有 ${rtaLeft(N)} 天`:'可以簽'}),
+    note:(t,N)=>{const r=rtaRes(N_(t));return r?`${nm(t)}每天供應${RES[r.k]} ${r.amt}`:''},
+    fx:t=>[['fn','180 天內對方供應石油或橡膠,每天最多 2;對方穩定度 +3%',N=>{const X=N_(t),r=X&&X.alive&&rtaRes(X);if(!r)return;(S.resSup=(S.resSup||[]).filter(x=>x.until>S.day)).push({from:t,to:N.tag,k:r.k,amt:r.amt,until:S.day+RTA_D,rta:1});N.rtaD=S.day;FX.stab(X,.03);if(N.tag===S.player||t===S.player)log(`${nm(N.tag)}和${nm(t)}簽訂互惠貿易協定:${RTA_D} 天內${nm(t)}每天供應${RES[r.k]} ${r.amt}。`,'good')}]],
+    def:(N,ts)=>ts.find(t=>rtaRes(N_(t)).k==='rubber')||ts[0],
+    ai:(N,t)=>(N.pp||0)>=200&&t===DECISIONS.u_rta.def(N,DECISIONS.u_rta.targets(N))},
+  u_isles:{n:c=>`太平洋島嶼防務:${c}`,d:'在太平洋的基地修築工事:排 1 級要塞工程(排在建造佇列最前面,建造速度 +100%;要塞本身仍要花建造量)。每個島一次。',cat:'war',cost:40,once:true,open:true,vis:U_PREP,avail:U_PREP,
+    noT:'珍珠港、關島、帕果帕果都不在我國手上。',targets:N=>U_ISLES.filter(c=>uIsle(N,c)>=0),
+    tok:(N,c)=>decFortSpots(N,[uIsle(N,c)].filter(p=>p>=0)).length?true:'這裡的要塞已經滿級或都已排入建造',
+    fx:c=>[['fn',`${c}排 1 級要塞工程`,N=>{const p=uIsle(N,c);if(p>=0)decQueueForts(N,[p],'isles',1)}]],
+    ai:N=>S.day>=dayOf(1939,9,1)&&(N.pp||0)>=200},
+});
+EXP_EVENTS.push(
+  {id:'usa_recess',d:[1937,10,19],cond:()=>alive('USA')&&U_PREP.f(N_('USA')),run(){const U=N_('USA');
+    ask('USA','1937 年的衰退','股市在十月大跌,工廠又開始裁員,失業的人回到了救濟站。財政部主張平衡預算;另一派認為支出砍得太早了。\n\n・平衡預算:政治點數 +100;180 天內建造速度 −10%。\n・擴大支出:180 天內建造速度 +10%;穩定度 −5%。',[
+      ['平衡預算',()=>{FX.pp(U,100);addSpirit(U,'usa_budget',180);log('1937 年的衰退:美國政府決定平衡預算。','big')}],
+      ['擴大支出',()=>{FX.stab(U,-.05);addSpirit(U,'usa_spend',180);log('1937 年的衰退:美國政府決定擴大支出。','big')}]],1)}},/* 電腦照歷史:1938 年春恢復支出 */
+  {id:'usa_panay',d:[1937,12,12],cond:()=>alive('USA')&&alive('JAP')&&alive('CHI')&&atWar('CHI','JAP')&&U_PREP.f(N_('USA'))&&!allied('USA','JAP'),run(){const U=N_('USA');
+    ask('USA','班乃號事件','日本飛機在長江炸沉了美國砲艇班乃號。船上掛著美國國旗,天氣晴朗。東京說是誤認,願意道歉並賠償。\n\n・接受道歉:穩定度 +5%。\n・強硬抗議:戰爭支持 +5%;「孤立主義」減弱 20%(已經消失就沒有這一項);日本的戰爭支持 +3%。',[
+      ['接受道歉',()=>{FX.stab(U,.05);log('班乃號事件:美國接受了日本的道歉與賠償。','big')}],
+      ['強硬抗議',()=>{FX.ws(U,.05);FX.ws(N_('JAP'),.03);const s=(U.spirits||[]).find(x=>x.id==='usa_iso');if(s)setSpiritLv(U,'usa_iso',+((s.lv==null?1:s.lv)-.2).toFixed(2));log('班乃號事件:美國向日本提出強硬抗議。','big')}]],0,'JAP')}},/* 電腦照歷史:接受道歉 */
+);
 // 戰區優先:先完成的那一個為準,另一個戰區的國策天數 ×1.5
 function usaTheater(N,t){if(!N.theaterPri)N.theaterPri=t}
 const UL_GER=CND.atWarWith('GER'),UL_JAP=CND.atWarWith('JAP');
