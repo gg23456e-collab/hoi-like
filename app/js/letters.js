@@ -43,6 +43,15 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
 
   if(!first)for(const f of F)ltrFlip(f,caps[f.i]);
 
+  // ---- 別國做了決定,我國只看到結果(昨天和今天比較;讀舊存檔的第一天只記現況) ----
+  {const pk=S.fired&&S.fired.pactOK?1:0,nj=typeof hasNap==='function'&&hasNap('JAP','SOV')?1:0,by=(a,b)=>(S.warBy||{})[[a,b].sort().join('-')],o={pri:4,ttl:60},y=ltrYm(S.day);
+    if(L.pk!=null){
+      if((me==='ENG'||me==='FRA')&&!L.pk&&pk&&ok('SOV')&&!L.m['fac:SOV'])ltrQ('pact_wait',me,'pact_wait','我們還在等莫斯科的回電。報紙說,他們已經和別人簽了。',`${y},德國和蘇聯簽訂互不侵犯條約。`,{...o,from:'外交部'});
+      if(me==='GER'&&L.al.ITA&&M.fac&&M.fac===L.myf&&alive('ITA')&&!allied(me,'ITA'))ltrQ('ita_line',me,'ita_line','往羅馬的專線沒有人接。接線生說,號碼沒有錯。',`${y},義大利退出了我國的陣營。`,{...o,from:'外交部'});
+      if(me==='JAP'&&L.nj&&atWar(me,'SOV')&&!L.foe.SOV&&by('JAP','SOV')==='SOV')ltrQ('sov_same',me,'sov_same','蘇聯大使又來了一次。上一次,他帶來的是同一份條約。',`${y},蘇聯廢除中立條約,對我國宣戰。`,{...o,from:'外務省'});
+      if(me==='SOV'&&pk&&atWar(me,'GER')&&!L.foe.GER&&by('GER','SOV')==='GER')ltrQ('grain',me,'grain','開戰前一晚,我們的運糧列車還準時過了邊境。第二天早上從對面過來的,不是空車。',`${y},德國撕毀互不侵犯條約,進攻我國。`,{...o,from:'邊境車站'})}
+    L.pk=pk;L.nj=nj;L.myf=M.fac||null}
+
   // ---- 拒絕過大同盟的蘇聯 ----
   if(L.m['fac:SOV']&&me==='ENG'){const w=since('fac','SOV','蘇聯拒絕加入我國的陣營。'),g='fac:SOV',ld=ltrP('倫敦');
     if(allied(me,'SOV'))ltrQ('sov_join','SOV',g,'簽字用的是上次準備的那支筆。大使說,墨水還沒乾。',w,{pri:3});
