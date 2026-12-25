@@ -664,6 +664,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   subjWarDay();
   runEvents();
   mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
+  sovAirTick();
   if(S.day%30===0)autosave();
   if(S.day>=dayOf(1948,1,1)&&!S.over){gameOver('時間到了:1948 年 1 月 1 日。');}
 }
