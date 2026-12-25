@@ -286,6 +286,8 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   {const n0=N.ships.length;N.ships=N.ships.filter(s=>!s.done);dockIdle(N,n0)}
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
+  /* 和談或移交後不再由我國控制(控制國沒有和我國交戰):停工並移出佇列,不說「失守」(所有國家相同;原本留在佇列,完工也只會作廢) */
+  {const g=N.cons.filter(c=>{const q=S.prov[c.p],t=q.c;return t!==N.tag&&q.o!==N.tag&&!atWar(N.tag,t)});if(g.length){N.cons=N.cons.filter(c=>!g.includes(c));if(N.tag===S.player)for(const c of g)log(`${pname(c.p)}已交還${nm(S.prov[c.p].c)},正在建造的${BUILD[c.b].n}(完成 ${Math.floor(c.prog/BUILD[c.b].cost*100)}%)已停工,從建造佇列移除。`,'','eco')}}
   if(N.tag===S.player)for(const c of N.cons){const lost=S.prov[c.p].c!==N.tag;if(lost&&!c.ls){c.ls=1;log(`${pname(c.p)}已經失守,正在那裡建造的${BUILD[c.b].n}(完成 ${Math.floor(c.prog/BUILD[c.b].cost*100)}%)如果在收復前完工就會作廢。可以在建造佇列取消。`,'warn','eco')}else if(!lost&&c.ls)c.ls=0}
   for(const c of N.cons){if(civ<=0)break;const f=Math.min(10,civ);civ-=f;c.f=f;c.prog+=f*m.cons*.11*(1+(c.bst||0))*mobMult(N);
     if(c.prog>=BUILD[c.b].cost){
