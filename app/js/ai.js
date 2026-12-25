@@ -757,7 +757,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle0(u)&&u.org>.3);if(!here.length)continue;
         const ex=NB[p].filter(q=>q<NL&&atWar(tag,S.prov[q].c)&&canStrike(tag,p,q));if(!ex.length)continue;
         const q=brkPick(tag,p,ex,dM);if(q<0)continue;
-        const cap=(WIDTH[PT[q]]||8)*13;const ap=widthPow(here,q,true,cap*1.5),dp=widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap);
+        const{ap,dp}=brkOdds(tag,q,here);
         if(ap>dp*.8)for(const u of here){u.path=[q];mvNote(u,'bo')}}}
     // 進攻
     const targets=new Set();for(const p of fr)for(const q of NB[p])if(atWar(tag,S.prov[q].c)&&canStrike(tag,p,q)&&!stopped(q))targets.add(q);
@@ -807,6 +807,8 @@ function retakeOdds(tag,b,us,o={}){const inc=[];for(const q of NB[b])for(const d
   const dirs=Math.max(1,new Set(us.map(u=>NB[b].includes(u.p)?u.p:-1)).size);const N=N_(tag);
   const wA=Math.round((WIDTH[PT[b]]||8)*flankMult(N.tag,dirs,b))*13;
   const dp=D.length?withDefOrg(D,etaTo(us,b),()=>widthPow(D,b,false,cap))*zoneMod(S.prov[b].c,b,1):0;/* 守軍走到時已恢復的組織度 */const ap=us.length?widthPow(us,b,true,wA)*zoneMod(tag,b,1)*depthEst(us,wA,b):0;return{ap,dp,nD:D.length-nr.length,nNear:nr.length,wA}}
+/* 突圍前的估算(所有國家相同):和實際戰鬥同一套算法,算進夾擊方向、制空權、正在開進的敵軍。原本固定當成 1.5 倍寬度、不算制空權,估 0.8 以上、開打只有 0.5。CAPT=oldbo 恢復 */
+function brkOdds(tag,q,here){if(typeof window!=='undefined'&&window.CAPT==='oldbo'){const cap=(WIDTH[PT[q]]||8)*13;return{ap:widthPow(here,q,true,cap*1.5),dp:widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap)}}return retakeOdds(tag,q,here)}
 // 每一省的收復紀錄(玩家的自動收復與電腦相同):進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回(進攻失敗或得而復失)就暫停這一省 180 天;日誌只寫給玩家
 function rtTrack(N){const tag=N.tag,me=tag===S.player;N._rt=N._rt||{};const RT=N._rt;
   // 每一省的自動收復紀錄:進攻中(on)、失敗次數(f)、收復日(won)、暫停日(give)。連續 3 次收不回來(進攻失敗或得而復失)就暫停這一省 180 天

@@ -970,8 +970,8 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
     log(`${nm(tag)}的部隊收復了${pname(p)},交還${own===pl?'我國':nm(own)}${pt.length?`:拿回${pt.join('、')}`:''}。`,'good');return}
   if(friendlyNow&&own===pl&&nowC===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('good',`我軍收復了${pname(p)}(勝利點 ${PV[p]})`,false,p);
   if(friendlyNow){/* 戰功:用這場仗的攻方部隊(和省份卡「上次在此的戰鬥」相同),沒有戰鬥紀錄時才看省內與正在進攻的師 */const bt0=typeof BT!=='undefined'&&BT.get(p);const ids=bt0&&bt0.at===tag&&bt0.a&&bt0.a.size?bt0.a:undefined;const cr=tag===pl&&typeof p2Credit==='function'?p2Credit(pl,p,ids):'';if(tag===pl&&typeof p2RecCity==='function')p2RecCity(pl,p,ids);const ca=cr&&window.CAPT!=='oldcr'?p2CreditA(pl,p,ids):null;const nt=ca&&ca.A.obj==null?'(集團軍沒有設定進攻目標,是旗下的師另外下令或移動途中接戰打下的)':'';log(own===pl&&nowC===pl?`${cr||'我軍'}收復了${pname(p)}${nt}!`:`${tag===pl?cr||'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})${nt}。`,'good')}
-  else if(own===nowC){/* 奪回我方佔領的城市:和本土城市失守一樣寫出經過 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)';log(`${nm(own)}奪回了${pname(p)}${how}。`,'bad');/* 我方佔領的城市被打回去:勝利點 10 以上和本土城市一樣跳視窗,5~9 只暫停並可定位 */if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`我方佔領的${pname(p)}(勝利點 ${PV[p]})失守,由${nm(own)}奪回${how}。`,PV[p]>=10,p)}
-  else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)';log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。${old===pl&&P[p].tag===pl?defPriNote(pl,p,tag):''}`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
+  else if(own===nowC){/* 奪回我方佔領的城市:和本土城市失守一樣寫出經過 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':seaHow(p,tag)||(bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)');log(`${nm(own)}奪回了${pname(p)}${how}。`,'bad');/* 我方佔領的城市被打回去:勝利點 10 以上和本土城市一樣跳視窗,5~9 只暫停並可定位 */if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`我方佔領的${pname(p)}(勝利點 ${PV[p]})失守,由${nm(own)}奪回${how}。`,PV[p]>=10,p)}
+  else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':seaHow(p,tag)||(bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)');log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。${old===pl&&P[p].tag===pl?defPriNote(pl,p,tag):''}`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
 /* 本土省份失守時:玩家的自動防禦設了「優先」方向,而入侵的國家不是那個方向,提醒去檢查設定(同一個入侵國 90 天內只提醒一次;只提醒,不改設定) */
 function defPriNote(pl,p,tag){const N=N_(pl);if(!N||!N.autoDef||!N.defPref)return '';const pri=Object.keys(N.defPref).filter(t=>N.defPref[t]==='pri'&&alive(t));if(!pri.length)return '';
   if(pri.includes(tag)||pri.includes(OVERLORD[tag]))return '';N._priW=N._priW||{};if(S.day-(N._priW[tag]??-999)<90)return '';N._priW[tag]=S.day;
@@ -1127,6 +1127,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
 /* 守方師數的說明:省內守軍包含盟軍與排不進戰場寬度的預備隊,分開寫(玩家常以為「37 對 18」是全部上場) */
 function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0&&dt&&allied(pl,dt))L.push('守軍全是盟軍,沒有我國部隊');
   if(inP&&nDp!=null&&nDp<nD)L.push(`其中我國 ${nDp} 師、盟軍 ${nD-nDp} 師`);if(nDw&&nDw<nD)L.push(`戰場寬度只容得下 ${nDw} 師同時上場`);return L.length?`(${L.join(';')})`:''}
+/* 從海上或空中打下的城市:寫出登陸的師數和守軍,不是「城裡沒有守備」 */let _seaCap=null;function seaHow(p,tag){const c=_seaCap;return c&&c.p===p&&c.tag===tag&&c.d===S.day?`(${nm(tag)} ${c.n} 個師${c.para?'空降':'從海上登陸'},${c.m?`擊退了城裡的 ${c.m} 個守軍師`:'城裡沒有守軍'})`:''}
 function btHowTxt(bt,tag){return `(${nm(tag)}最多 ${bt.maxA} 師進攻,守軍最多 ${bt.maxD} 師${btDefNote(bt.maxD,bt.maxDp,bt.maxDw,bt.dt,bt.td?[...bt.td]:null,bt.E!=null&&(P[bt.E].tag===S.player||S.prov[bt.E].o===S.player))},打了 ${S.day-bt.d0+1} 天)`}
 /* 除錯紀錄(預設關閉,只在 window.ATKLOG 開著時記錄;不存檔、不顯示在介面、不影響任何判斷):每次進攻下令時的估計戰力比,與戰鬥結束時的結果。
    window.__atkPred[進攻國|省份] = 最近一次下令時的估計;window.__atkLog = 每場進攻一筆(tests/sim 的 ATKLOG=1 會一起輸出) */
@@ -1198,9 +1199,11 @@ function battles(){S.battles=[];
 // 被包圍(斷了補給)的部隊 5 天內又要撤退,視為無路可退而被殲滅(避免在相鄰的被圍省份之間來回撤退、永遠不被消滅)
 // 測試版:突圍。被包圍、沒有退路時,若兩格內有己方或盟軍的省份,可以嘗試穿過中間的敵方省份突圍。
 // 中間的敵軍兵力越多(相對於口袋裡的己方兵力)越難;成功時兵力 −50%、組織度歸零,失敗則被殲滅
+/* 這個省份也在包圍圈裡(和本土、盟國斷開或沒有補給)。所有國家相同;CAPT=oldbo 不檢查 */
+function inPocket(tag,p){if(window.CAPT==='oldbo')return false;const s=S.sup&&S.sup[tag];return pktAge(tag,p)>=0||!!s&&!(s[p]>0)}
 function breakout(d,by){if(mods(N_(d.tag)).holdFast)return false;/* 死守令:不突圍 */const own=(S.at[d.p]||[]).filter(u=>!u.sea&&u.tag===d.tag).reduce((s,u)=>s+u.str,0)||d.str;
   let best=null,bp=0;for(const q of NB[d.p]){if(q>=NL||!atWar(d.tag,S.prov[q].c))continue;
-    const r=NB[q].find(x=>x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x));if(r==null)continue;
+    const r=NB[q].find(x=>x<NL&&x!==d.p&&friendly(d.tag,x)&&!hostileAt(d.tag,x)&&!inPocket(d.tag,x)/* 目的地自己也被包圍的不算出路(原本兩個被圍的省份會互相突圍) */);if(r==null)continue;
     const en=(S.at[q]||[]).filter(u=>!u.sea&&atWar(d.tag,u.tag)).reduce((s,u)=>s+u.str,0);const pr=Math.max(0,.8-.25*en/Math.max(.5,own));
     if(pr>bp){bp=pr;best=[q,r]}}
   if(!best||rh('bo',d.id,S.day)>=bp)return false;
@@ -1275,9 +1278,9 @@ function seaMoves(){embarkTick();const arr=[];const once=new Set();const lg=(k,t
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
-      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}成功!`,'good')}
+      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}_seaCap={p:dst,tag,n:us.length,m:D.length,para:!!para,d:S.day};capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}成功!`,'good')}
       else{for(const u of us){u.str*=.5;u.org=0}const hm=invHome(us,dst);/* 守方是玩家:登陸被擊退也要通知,不然只看得到對方出發的訊息,地圖上卻沒有敵軍 */if(tag!==S.player&&S.player&&(S.prov[dst].c===S.player||D.some(d=>d.tag===S.player)))log(`${nm(tag)}軍 ${us.length} 個師在${pname(dst)}${para?'空降':'登陸'},被守軍擊退:${para?'空降':'登陸'}戰力 ${Math.round(ap)},守軍 ${D.length} 個師的防禦 ${Math.round(dp)}。對方兵力減半,撤回出發地。`,'good','mil');if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回:${us.length} 個師的${para?'空降':'登陸'}戰力 ${Math.round(ap)}(${para?'空降':'登陸'}時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};要超過守軍的 0.8 倍才能成功。部隊兵力減半、組織度歸零。${hm}`,'bad')}}
-    else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.08:.15):.3)*po2}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good');else if(tag===S.player&&!para)log(`${us.length} 個師經海路抵達${pname(dst)},已經上岸。`,'good','mil')}}
+    else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.08:.15):.3)*po2}_seaCap={p:dst,tag,n:us.length,m:D.length,para:!!para,d:S.day};capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good');else if(tag===S.player&&!para)log(`${us.length} 個師經海路抵達${pname(dst)},已經上岸。`,'good','mil')}}
   /* 內陸目的地:海運到最近的港口後,上岸接著走陸路(只走我方控制區) */
   for(const[u,t]of thenQ){if(u.sea||u.p===t||!friendly(u.tag,u.p))continue;const pt=friendly(u.tag,t)?findPath(u.tag,u.p,t,u.type,true):null;if(pt&&pt.length){u.path=pt;u.rd=null;u.att=null;u.prog=0;mvNote(u,'pl','上岸後走陸路')}else if(u.tag===S.player)lg('thn'+t,`部隊在${pname(u.p)}上岸,但現在沒有完全在我方控制區內、通往${pname(t)}的陸路,留在港口待命。`,'warn')}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)

@@ -160,8 +160,8 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
       for(const p of pocket){const here=(S.at[p]||[]).filter(u=>u.tag===tag&&u.army===A.id&&free(u)&&u.org>.3);{/* 突圍也留下城市的最低守軍 */const k=acMin(tag,p);if(k){const st=acStay(tag,p);here.sort((a,b)=>b.org*b.str-a.org*a.str);here.length=Math.max(0,Math.min(here.length,st-k))}}if(!here.length)continue;
         const ex=NB[p].filter(q=>q<NL&&atWar(tag,S.prov[q].c)&&canStrike(tag,p,q));if(!ex.length)continue;
         const q=brkPick(tag,p,ex,dM);if(q<0){say(p,`${A.n}:${pname(p)}已被包圍,四周的敵方省份都離己方防線更遠,不往敵後突圍,部隊原地固守。`);continue}
-        const cap=(WIDTH[PT[q]]||8)*13;const ap=widthPow(here,q,true,cap*1.5),dp=widthPow((S.at[q]||[]).filter(d=>!d.sea&&atWar(tag,d.tag)),q,false,cap);
-        if(ap>dp*.8){for(const u of here){u.path=[q];u.rd=null;mvNote(u,'bo',A.n)}say(p,`${A.n}:${pname(p)}已被包圍,${here.length} 個師向${pname(q)}突圍(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)})。`)}
+        const{ap,dp}=brkOdds(tag,q,here);
+        if(ap>dp*.8){for(const u of here){u.path=[q];u.rd=null;mvNote(u,'bo',A.n)}/* 每次突圍都通知,不受「同一省 10 天只說一次」限制(原本剛說過原地固守,之後改成突圍就沒有訊息) */if(dp>0)predNote(tag,q,ap/dp,'brk');if(tag===S.player)log(`${A.n}:${pname(p)}已被包圍,${here.length} 個師自動向${pname(q)}突圍${dp>0?`(估計戰力比 ${(ap/dp).toFixed(2)};突圍不看集團軍的進攻門檻)`:'(那裡目前沒有守軍)'}。`,'warn','mil')}
         else if(tag===S.player){/* 原地固守:同一省 90 天只說一次(原本每 10 天重複,例如摩加迪休的 1 個師講了兩個月) */A._holdL=A._holdL||{};if(!(S.day-(A._holdL[p]??-999)<90)){A._holdL[p]=S.day;say(p,`${A.n}:${pname(p)}已被包圍,突圍勝算不足(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)}),部隊原地固守。`)}}}}}
   /* 正在前往前線的師,目的地已被敵軍奪回:改派到現在的前線(原本會照舊路線走到旁邊直接進攻) */if(window.CAPT!=='oldrdd')for(const u of us){if(u.man||u.att!=null||u.rd!==A.id||!u.path.length||u._rdP!==u.path)continue;const d=u.path[u.path.length-1];if(friendly(tag,d))continue;u.path=[];u.rd=null;if(d in have)have[d]--}
   // 已在前線上的師:原地多出 1 師以上、目的地缺 1 師以上才調動,且調動後 10 天內不再調(不在前線上的師照常補位)

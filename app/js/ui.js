@@ -1152,6 +1152,7 @@ function armyTplTip(N,A,B){if(!N||!A||!B)return '';const us=armyUnits(N,A).filte
     if(free.length){const by={},at={};for(const u of free){const n=esc(UT(u).n||u.type);by[n]=(by[n]||0)+1;at[u.p]=(at[u.p]||0)+1}const loc=+Object.keys(at).sort((a,b)=>at[b]-at[a])[0];const nA=armyUnits(N,A).length;idle=`後方有 ${free.length} 個比本集團軍強的師待命(${Object.entries(by).map(([k,v])=>v+' 個'+k).join('、')},多數在${esc(pname(loc))}):${nA>=ARMY_MAX?`${esc(A.n)}已滿編(${nA}/${ARMY_MAX} 師),可以把它們另組一個集團軍、設同一個進攻目標,或先把${esc(A.n)}較弱的師移出再編入;也可以選取它們直接右鍵進攻。`:`可以框選後按「編入${esc(A.n)}」(還有 ${ARMY_MAX-nA} 個空位),或選取它們直接右鍵進攻。`}`}}
   return (L.length?(inUse?`編制:「${tn}」已有師團在用,不能直接修改(現有的師不會改變);可以以它另存新範本來訓練新師,新範本裡`:'編制:')+L.join(';')+'。':'')+idle}
 /* 目標沒有守軍卻不打:寫明戰力比算的是旁邊能趕來的敵軍 */const emptyTxt=n=>`目前是空城,但旁邊有 ${n||0} 師敵軍能趕來,戰力比是和它們比的;要搶空城可以自己選幾個師下令`;
+/* 和這個集團軍站在同一省、但屬於其他集團軍的我軍師數 */function otherHere(N,A){const ps=new Set(armyUnits(N,A).filter(u=>!u.sea).map(u=>u.p));let n=0;for(const p of ps)for(const u of S.at[p]||[])if(!u.sea&&u.tag===N.tag&&u.army!==A.id)n++;return n}
 function armyWhyTxt(B){const L=[`等待進攻:最有把握的是${esc(pname(B.e))},戰力比 ${B.r.toFixed(2)}(需要 ${(B.thr||1).toFixed(1)} 以上,${B.r>=(B.thr||1)*.83?'只差一點':B.r>=.5?'還差不少':'差很多'})。`];
   const mine=[`相鄰可用 ${B.n} 師`];if(B.lo)mine.push(`相鄰但組織度或兵力不足 ${B.lo} 師`);if(B.road)mine.push(`還在路上 ${B.road} 師`);if(B.kept)mine.push(`留守 ${B.kept} 師`);if(B.wide)mine.push(`超出戰場寬度 ${B.wide} 師(上不了場)`);
   L.push('我方:'+mine.join('、')+(B.dirs>1?`;從 ${B.dirs} 個方向進攻`:';只從 1 個方向進攻')+'。');
@@ -1181,7 +1182,7 @@ function armyPlanButtons(N,A){const off=armyOffshore(N,A);const wt=!off?'':armyO
   const W=A._why&&S.day-A._why.d<5?A._why:null;let ws='';
   /* 卡片只寫勝算最高的省份時,補上指定目標自己為什麼沒打 */
   const OB=W&&W.obj&&W.best&&W.best.e!==A.obj&&W.obj.e===A.obj?W.obj:null;const obT=!OB?'':OB.n?`指定目標${esc(pname(A.obj))}:戰力比 ${OB.r.toFixed(2)},不到 ${OB.thr.toFixed(1)},所以還沒打(我方相鄰可用 ${OB.n} 師;${OB.nD?`守軍 ${OB.nD} 師${OB.nr?`,另外算進旁邊可能趕來增援的 ${OB.nr} 師`:''}`:emptyTxt(OB.nr)})。`:`指定目標${esc(pname(A.obj))}:旁邊沒有可以進攻的師(要有組織度 55% 以上、兵力 40% 以上、站在能出擊的省份),所以還沒打。`;
-  if(A.obj!=null&&W&&!A.hold)say(W.best?`等待進攻:${esc(pname(W.best.e))},戰力比 ${W.best.r.toFixed(2)}(需要 ${(W.best.thr||1).toFixed(1)})${OB?`;目標${esc(pname(A.obj))}${OB.n?` ${OB.r.toFixed(2)}`:'旁邊沒有可用的師'}`:''}`:W.kept?`等待進攻:每省留守 ${W.keep} 師,沒有多的師可以進攻`:'等待進攻:部隊正在集結或恢復',WC);
+  if(A.obj!=null&&W&&!A.hold)say(W.best?`等待進攻:${esc(pname(W.best.e))},戰力比 ${W.best.r.toFixed(2)}(需要 ${(W.best.thr||1).toFixed(1)})${OB?`;目標${esc(pname(A.obj))}${OB.n?` ${OB.r.toFixed(2)}`:'旁邊沒有可用的師'}`:''}`:W.kept?`等待進攻:${A.n}在每省留守 ${W.keep} 師後,沒有多的師可以進攻${(n=>n?`(同省其他集團軍還有 ${n} 師,由它們自己指揮,不算在內)`:'')(otherHere(N,A))}`:'等待進攻:部隊正在集結或恢復',WC);
   if(A.obj!=null&&W)ws=W.best?`<p class="small" style="color:#e8c07a;margin:4px 0">${(obT?obT+'<br>':'')+armyWhyTxt(W.best)+((t=>t?'<br>'+t:'')(armyTplTip(N,A,W.best)))}${A._w0!=null&&S.day-A._w0>=30?`<br>從 ${dstr(A._w0)}起已經等待 ${S.day-A._w0} 天(和日誌「幾天沒有發動進攻」是同一個計數;換目標或前線時重新計算)。`:''}</p>`:`<p class="small" style="color:#e8c07a;margin:4px 0">${W.kept?`等待進攻:目標旁邊的省份各只有 ${W.keep} 個師以內,都設定為留守,所以沒有師可以進攻。多派部隊過去,或把下面的「進攻時每省留守」調低。`:'等待進攻:前線旁還沒有組織度足夠(55% 以上)的師,部隊正在集結或恢復。'}</p>`;
   {const mu=armyUnits(N,A).filter(u=>u.man&&u.kp==null&&(u.path.length||u.att!=null));if(mu.length){say(`手動移動中 ${mu.length} 師`,'#9fc3e0');const g={};for(const u of mu){const d=u.att!=null?u.att:u.path[u.path.length-1];g[d]=(g[d]||0)+1}
     ws+=`<p class="small" style="color:#9fc3e0;margin:4px 0">手動移動中:${Object.entries(g).sort((a,b)=>b[1]-a[1]).slice(0,3).map(([d,n])=>`${n} 個師前往${esc(pname(+d))}`).join('、')}${Object.keys(g).length>3?'等':''}。抵達前集團軍不會指揮它們;要交還,選取後按「交還集團軍」。</p>`}}
@@ -1796,7 +1797,7 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   // 參戰部隊取自戰鬥結算時的名單(結算後組織過低的攻方會停止進攻,不能再用「正在進攻」篩選)
   const A=(b.us||[]).filter(u=>!u.dead),D=(b.ds||[]).filter(d=>!d.dead&&d.p===p);const stopped=!A.some(u=>u.att===p);
   const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
-  const side=(l,t,n,nAll,def)=>`${[...new Set(l.map(u=>u.tag))].map(x=>flagHTML(x,'s')).join('')||flagHTML(t,'s')} ${n} 師上場${nAll>n?(def?`、${nAll-n} 師在後面輪替(不恢復組織度,承受四分之一壓力)`:`、${nAll-n} 師超出寬度(排隊造成縱深壓力)`):''} · 兵力 ${pct(avg(l,u=>u.str))} · 組織 ${pct(avg(l,u=>u.org))}`;
+  const side=(l,t,n,nAll,def)=>def&&!l.length?`${flagHTML(t,'s')} 守方已撤退`:`${[...new Set(l.map(u=>u.tag))].map(x=>flagHTML(x,'s')).join('')||flagHTML(t,'s')} ${n} 師上場${nAll>n?(def?`、${nAll-n} 師在後面輪替(不恢復組織度,承受四分之一壓力)`:`、${nAll-n} 師超出寬度(排隊造成縱深壓力)`):''} · 兵力 ${pct(avg(l,u=>u.str))} · 組織 ${pct(avg(l,u=>u.org))}`;
   const me=S.player&&(b.at===S.player||allied(S.player,b.at))?'a':S.player&&(b.dt===S.player||allied(S.player,b.dt))?'d':'';
   const adv=me==='d'?1/b.r:b.r;const col=!me?'':adv>1.1?'color:#8fcf6f':adv<.9?'color:#e8866a':'color:#e6c070';
   const lossD=.055*Math.min(6,b.r),lossA=.055*Math.min(6,1/b.r);
