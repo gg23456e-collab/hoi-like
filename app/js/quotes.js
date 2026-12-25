@@ -62,7 +62,7 @@ const EV={
 const EV_END=.85,EV_UP=1.5,EV_LONG=730,EV_NEW=120;
 // 這次的條件換算成省數(以我國這一邊的角度)
 function evTerm(me,x,bl,k){const M=new Set(pnSide(me));let a=0,b=0;const A={};for(const l of bl)if(M.has(l.c)){a+=l.ps.length;A[l.c]=(A[l.c]||0)+l.ps.length}else b+=l.ps.length;return{d:S.day,k,a,b,A}}
-function evTermTxt(me,t){const r=[],v=t.k==='restore'?'歸還':'留下',L=pnTagL(me,t.A);for(const[x,n]of L.slice(0,3))r.push(`${x===me?'我國':nm(x)}${v} ${n} 省`);if(L.length>3)r.push(`其他 ${L.length-3} 個盟友${v} ${L.slice(3).reduce((s,x)=>s+x[1],0)} 省`);if(t.b)r.push(`對方${v} ${t.b} 省`);
+function evTermTxt(me,t,o){const r=[],v=t.k==='restore'?'歸還':'留下',L=pnTagL(me,t.A);for(const[x,n]of L.slice(0,3))r.push(`${x===me?'我國':nm(x)}${v} ${n} 省`);if(L.length>3)r.push(`其他 ${L.length-3} 個盟友${v} ${L.slice(3).reduce((s,x)=>s+x[1],0)} 省`);if(t.b)r.push(`${o?nm(o):'對方'}${v} ${t.b} 省`);
   return `${t.k==='restore'?'各自歸還':'照現在的戰線'}${r.length?`(${r.join('、')})`:''}`}
 // 對 me 提議時的開場白與「上次的條件」。同一場戰爭說過的句子不重複,全部說完才從頭輪
 function evSay(x,me,bl,k){const X=N_(x),ws=(S.warStart||{})[pnKey(x,me)],R=S.evL=S.evL||{};let r=R[x];if(!r||r.ws!==(ws??null))r=R[x]={ws:ws??null,n:0,u:{},last:null};
@@ -76,4 +76,4 @@ function evSay(x,me,bl,k){const X=N_(x),ws=(S.warStart||{})[pnKey(x,me)],R=S.evL
   let line=null;for(const g of G){const L=EV[g].filter(s=>!r.u[s]&&!(g==='city'&&!last&&s.startsWith('上次')));if(L.length){line=L[Math.floor(rh('envoy',S.day)*L.length)%L.length];break}}
   if(!line){const L=EV[G[G.length-1]];line=L[r.n%L.length]}r.u[line]=1;r.last=now;
   const say=line.replace(/\{新都\}/g,pname(X.capital)).replace(/\{舊都\}/g,X.capMvF!=null?pname(X.capMvF):'').replace(/\{城\}/g,city>=0?pname(city):'').replace(/\{年\}/g,ws!=null?dateOf(ws).y:'');
-  const ds=d=>{const t=dateOf(d);return `${t.y}/${t.m}/${t.d}`};return{say,prev:last?`上次的條件(${ds(last.d)}):${evTermTxt(me,last)}\n這次的條件:${evTermTxt(me,now)}`:`條件:${evTermTxt(me,now)}`}}
+  const ds=d=>{const t=dateOf(d);return `${t.y}/${t.m}/${t.d}`};return{say,prev:last?`上次的條件(${ds(last.d)}):${evTermTxt(me,last,x)}\n這次的條件:${evTermTxt(me,now,x)}`:`條件:${evTermTxt(me,now,x)}`}}
