@@ -52,7 +52,7 @@ function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCU
   const NB2=FOCUS2NEED[tag]={};
   const L=src().map(f=>{if(f.late&&f.avail)for(const id of condFids(f.avail,[]))(NB2[id]=NB2[id]||[]).push(f.n);const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
     const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,post:f.post?1:0,route:f.route||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null};
-    if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
+    if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'cx',{value:f.avail,configurable:true,enumerable:false});Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(FOC_VS[f.id]&&(f.excl||[]).every(x=>FOC_VS[x])/* 互斥的另一項也針對同一個敵國時,一起收起 */)o.vs=FOC_VS[f.id];
     if(f.hist===false)o.alt=1;if(f.evt)o.hh=1;/* 電腦改由事件觸發、史實發生過的國策:不標「非歷史」 */

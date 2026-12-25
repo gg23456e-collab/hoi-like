@@ -42,6 +42,13 @@ const CND={
 };
 // 條件說明加上目前的值,例如「與大國交戰滿 180 天(目前 120 天)」;已達成的不加
 function condText(c,N){if(!c)return '';try{if(c.cs)return c.cs.map(x=>x.cs&&x.j!==c.j?`(${condText(x,N)})`:condText(x,N)).join(c.j);if(c.v&&N&&!c.f(N)){const v=c.v(N);if(v!=='')return `${c.t}(目前 ${v})`}}catch(e){}return c.t}
+/* 還沒達成的部分,寫成幾個短句(國策卡片第一行用;完整條件照樣列在下面)。「或」的條件挑最接近達成的兩種寫 */
+function condShort(c,N,k=2){const L=condMiss(c,N);return L.slice(0,k).join('、')+(L.length>k?`${k>1?' ':''}等 ${L.length} 項`:'')}
+function condMiss(c,N){if(condOK(c,N))return[];if(c.ps)return c.ps.flatMap(x=>condMiss(x,N));
+  if(c.cs&&c.j===',或'){const O=c.cs.map(x=>condMiss(x,N)).sort((a,b)=>a.length-b.length||a.join('').length-b.join('').length);const T=O.slice(0,2).map(a=>a[0]+(a.length>1?'…':''));return[T.join(' 或 ')+(O.length>2?' 或其他':'')]}
+  if(c.cs)return[...new Set(c.cs.flatMap(x=>condMiss(x,N)))];
+  let t=c.t;const m=/^(攻勢有利|陷入僵局|本土危急):/.exec(t);if(m)t=m[1];else t=t.replace(/\([^()]*\)/g,'').replace(/;.*$/,'');
+  try{if(c.v){const v=c.v(N);if(v!==''&&v!=null&&String(v).length<=12&&!/ 年$/.test(v)/* 今年幾年畫面上就有 */)t+=`(目前 ${v})`}}catch(e){}return[t]}
 function condOK(c,N){try{return !c||c.f(N)}catch(e){console.error(e);return false}}
 
 // ---------- 戰況紀錄 ----------

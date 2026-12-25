@@ -85,9 +85,15 @@ function pnWeekly(){if(!pnOn())return;pnTick();if(S.conf)return;const C={};
     for(const y of N.war.slice()){const Y=N_(y);if(!Y||!Y.alive||Y.over||!atWar(x,y)||pnBar(x,y))continue;const hum=!Y.ai;if(!hum&&!(x<y))continue;if(hum&&y!==S.player)continue;
       const bx=pnSum(pnBase(x,y,C));if(bx+PN.GAIN<PN.OK)continue;const by=pnSum(pnBase(y,x,C));if(!hum&&by+PN.GAIN<PN.OK)continue;
       const bl=pnBlocks(x,y);let best=null;
-      for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK||hum&&pnWait(x,y,pnCost(y,x,bl,k)))continue;if(!best||sy>best.sy)best={k,sy}}
+      for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK||hum&&pnWait(x,y,pnCost(y,x,bl,k))||hum&&pnOnlyOn(x,y)&&!pnCedes(x,y,bl,k))continue;if(!best||sy>best.sy)best={k,sy}}
       if(!best)continue;if(!hum){pnDo(x,y,best.k,null,bl);continue}
       pnRefuse(x,y,pnCost(y,x,bl,best.k))/* 回答之前不重複提 */;pnOffer(x,y,best.k)}}}
+/* 玩家拒絕時可以說「除非你們願意讓地,否則不必再來」:之後只有真的讓地的提議才會送來。記開戰日,停戰後再開戰就作廢 */
+const pnOnlyK=(x,me)=>S.warStart[pnKey(x,me)]||0;
+const pnOnlyOn=(x,me)=>{const o=pnS().only,k=x+'>'+me;return!!(o&&k in o&&atWar(x,me)&&o[k]===pnOnlyK(x,me))};
+function pnOnlySet(x,me,on){const p=pnS();p.only=p.only||{};if(on)p.only[x+'>'+me]=pnOnlyK(x,me);else delete p.only[x+'>'+me]}
+/* 對方讓地:我方這一邊得到對方的地,而且得到的勝利點比讓出的多 */
+function pnCedes(x,me,bl,k){bl=pnReal(x,me,bl,k);const M=new Set(pnSide(me));let get=0,give=0,n=0;for(const L of bl)if(pnKeeps(L,k)){if(M.has(L.o))give+=L.v;else{get+=L.v;n+=L.ps.length}}return n>0&&get>=give}
 const PN_NAME={restore:'各自歸還:雙方把佔領的土地還給對方',keep:'照現在的戰線:雙方各自留下佔領的土地',pick:'逐塊決定'};
 function pnAfter(me,t){const r=[],left=pnLeft(me,t);if(pnLeaves(me,t))r.push(`・我國單獨談和,會退出${S.fac[N_(me).fac].n}`);
   if(left.length)r.push(`・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}`);return r}
@@ -108,8 +114,9 @@ function confBackTo(t,i,main){const q=S.prov[i],X=P[i].tag;return q.o===t&&X&&X!
 function pnBackTxt(me,t){const by={};for(let i=0;i<NL;i++){const X=confBackTo(t,i,me);if(X)(by[X]=by[X]||[]).push(i)}
   return Object.entries(by).sort((a,b)=>b[1].length-a[1].length).map(([X,ps])=>{const n=ps.filter(i=>S.prov[i].c===me).length;ps.sort((a,b)=>PV[b]-PV[a]);return `${nm(X)} ${ps.length} 省(${ps.slice(0,4).map(pname).join('、')}${ps.length>4?' 等':''}${n?`;我國現在佔著 ${n} 省`:''})`}).join('、')}
 function pnOffer(x,me,k){const bl=pnBlocks(x,me);
-  const ev=evSay(x,me,pnReal(x,me,bl,k),k),text=`${nm(x)}派來使者,提議停戰。\n「${ev.say}」\n\n${ev.prev}\n${PN_NAME[k]}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的:${nm(x)}離投降越近、和盟友剩下的兵力越少、佔到的地越少,條件就越寬。你也可以拒絕後,到外交頁提出自己的條件。`+(b=>b?`\n繼續打到${nm(x)}投降的話,這些省份不會在和會拍賣,會直接還給原主:${b}。${/我國現在佔著/.test(b)?'我國佔著的想留下,就要在談和時談。':''}`:'')(pnBackTxt(me,x));
-  const opts=[['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k)}],['拒絕',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));log(`我國拒絕了${nm(x)}的和談提議。`)}]];
+  const ev=evSay(x,me,pnReal(x,me,bl,k),k),text=`${nm(x)}派來使者,提議停戰。\n「${ev.say}」\n\n${ev.prev}\n${PN_NAME[k]}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的:${nm(x)}離投降越近、和盟友剩下的兵力越少、佔到的地越少,條件就越寬。你也可以拒絕後,到外交頁提出自己的條件。\n選「除非你們願意讓地」的話,${nm(x)}要把我國(含一起停戰的盟友)佔到的地讓出來,而且不比我們讓出的少,才會再派使者;可以在外交頁取消。`+(b=>b?`\n繼續打到${nm(x)}投降的話,這些省份不會在和會拍賣,會直接還給原主:${b}。${/我國現在佔著/.test(b)?'我國佔著的想留下,就要在談和時談。':''}`:'')(pnBackTxt(me,x));
+  const opts=[['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k)}],['拒絕',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));log(`我國拒絕了${nm(x)}的和談提議。`)}],
+    ['除非你們願意讓地,否則不必再來',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));pnOnlySet(x,me,true);log(`我國拒絕了${nm(x)}的和談提議,並告訴使者:除非願意讓地,否則不必再來。`)}]];
   if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot,1));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)}
 // 中止談判:雙方在 days 天內都不能和談(陶德曼調停的「不以國民政府為對手」)。回傳還剩幾天
 const pnBar=(a,b)=>Math.max(0,((pnS().bar||{})[pnKey(a,b)]||0)-S.day);
