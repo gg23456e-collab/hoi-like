@@ -22,10 +22,16 @@ const pupName=(t,o)=>`${PUP_N[t]||nm0(t)}親${PUP_AB[o]||nm0(o)}政府`;
 function nm(tag){if(!NATION_DEF[tag])return tag;const N=typeof S!=='undefined'&&S&&S.nations&&S.nations[tag];return N&&N.pup&&N.pup===N.over&&(N.alive||N._capN===S.day||S.conf&&S.conf.t===tag/* 投降當天與和會期間沿用投降前的名字 */)?pupName(tag,N.pup):NATION_DEF[tag][0]}
 function SEA(id){return Z[id-NL]}
 
+/* 1936 年的歷史歸屬修正(0.51)。原始地圖有些地方照 1920 年的邊界畫:伊茲密爾屬希臘、東土耳其屬蘇聯和法國。[省份, 歸屬, 新名稱]
+   mapOwn(1) 套用,mapOwn(0) 還原:舊存檔維持開局時的歸屬(S.ownV) */
+const MAP_OWN=[[50,'TUR'],[155,'TUR'],[181,'TUR'],[302,'TUR'],[966,'TUR'],[971,'TUR'],[972,'TUR','阿德亞曼'],[973,'TUR','哈卡里'],[976,'TUR','馬拉什'],
+  [504,'GER'],[989,'ENG','安曼'],[1153,'ENG'],[1122,'YEM'],[603,'ENG'],[327,'ENG'],[1253,'AST']];
+function mapOwn(v){for(const[i,t,n]of MAP_OWN){const p=P[i];p.tag=v?t:p.tag0;p.name=v&&n||p.name0}}
 function initMap(m){
   MAP=m;NL=m.nLand;P=m.prov;Z=m.sea;
   // 1936 年的歷史邊界修正:熱河(1933 年併入滿洲國)與興安東部屬於滿洲國
   for(const p of P)if(p.tag==='CHI'&&(p.c&&p.c.length?['承德','赤峰'].includes(p.c[0][0]):false||['開魯','烏珠穆沁'].includes(p.name)))p.tag='MAN';
+  for(const p of P){p.tag0=p.tag;p.name0=p.name}mapOwn(1);
   NB=P.map(p=>new Set(p.n));
   for(const[a,b]of m.straits){NB[a].add(b);NB[b].add(a)}
   NB=NB.map(s=>[...s]);
@@ -52,8 +58,8 @@ function colonial(tag,p){const q=P[p];
   return false}
 
 // ---------- 新遊戲 ----------
-function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();
-  S={v:5,mapV:typeof MAP_V!=='undefined'?MAP_V:3,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
+function newGame(player,opt){if(typeof BT!=="undefined")BT.clear();mapOwn(1);
+  S={v:5,ownV:1,mapV:typeof MAP_V!=='undefined'?MAP_V:3,seed:(Math.random()*4294967296)>>>0,exp:!!(opt&&opt.exp),day:0,player,speed:0,nations:{},prov:[],units:[],fleets:[],fac:JSON.parse(JSON.stringify(FACTIONS0)),wt:8,nid:1,fired:{},log:[],over:false,warStart:{},peaceT:{}};applyTechReq();
   const owned={};P.forEach(p=>{(owned[p.tag]=owned[p.tag]||[]).push(p.id)});
   S.prov=P.map(p=>({o:p.tag,c:p.tag,civ:0,mil:0,dock:0,sl:TERRAIN[PT[p.id]].slots+Math.floor(PV[p.id]/4)}));
   for(const[tag,d]of Object.entries(NATION_DEF)){
