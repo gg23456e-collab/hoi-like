@@ -202,7 +202,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
       const all=us2.concat(help);const dirs=Math.max(1,new Set(all.filter(u=>NB[u.p].includes(e)).map(u=>u.p)).size);const wA=Math.round((WIDTH[PT[e]]||8)*flankMult(N.tag,dirs,e))*13;
       let w=0,fit=0;for(const u of all.slice().sort((x,y)=>unitPow(y,e,true)-unitPow(x,e,true))){const uw=UT(u).w;if(w&&w+uw>wA)continue;w+=uw;fit++}
       const Ds=D.length?D:inc;const entr=Ds.length?Ds.reduce((a2,d)=>a2+(d.entr||0),0)/Ds.length:0;const am=zoneMod(tag,e,1)/Math.max(.1,zoneMod(S.prov[e].c,e,1));
-      best={e,r,thr:aR,n:us2.length,lo,road,kept:Math.max(0,kept),wide:Math.max(0,all.length-fit),dirs,fort:S.prov[e].fort||0,entr,tdef:(TERRAIN[PT[e]]||{}).def||1,tn:(TERRAIN[PT[e]]||{}).n||'',air:am,nD:D.length}}}}
+      best={e,r,thr:aR,n:us2.length,lo,road,kept:Math.max(0,kept),wide:Math.max(0,all.length-fit),dirs,fort:S.prov[e].fort||0,entr,tdef:(TERRAIN[PT[e]]||{}).def||1,tn:(TERRAIN[PT[e]]||{}).n||'',air:am,nD:D.length,nr:nr.length+inc.length}}}}
   /* 介面用:這次沒有發動進攻的原因(勝算最高的目標、戰力比、可用師數) */A._why=launched||us.some(u=>u.att!=null)?null:{best,d:S.day,n:us.length,obj:ob,kept:kpN,keep};
   // 僵局提醒:連續 60 天都在等待、沒有發動進攻時通知一次(之後每 120 天提醒一次)
   /* 換了進攻目標或前線:等待天數重新計算(原本只有發動進攻才歸零,換目標後還顯示舊目標的等待天數) */{const wk=A.obj+'|'+(A.front?A.front.tgt:'');if(A._wk!==wk){A._wk=wk;A._w0=null;A._wN=null;A._wK=null}}

@@ -485,6 +485,8 @@ function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=nul
     if(path&&u.tag===S.player&&friendly(u.tag,dest)&&P[u.p].s.length&&P[dest].s.length&&window.CAPT!=='oldmv'){const R=seaRoute(u.p,dest,u.tag);
       if(R){const sd=Math.round(3+R.length*1.4);let ld=0,a=u.p;for(const b of path){ld+=travelDays(a,b,u.type,UT(u).spd);a=b}const thru=path.some(q=>q!==dest&&!friendly(u.tag,q));
         if((thru||ld>sd*2)&&orderSea(u,dest,'pl','自動改走海路')===true){if(!thru&&u.sea.danger){/* 只是比較快、航線卻有敵艦威脅:還是走陸路 */u.sea=null;if(S._emb)delete S._emb[u.p+'>'+dest]}else{u.sea.auto=thru?'thru':'far';ok++;continue}}}}
+    /* 出發地在內陸、陸路要穿過敵區或中立國,而走得到的港口有海路過去:改成先到港口上船(原本只有出發地靠海才會改走海路) */
+    if(path&&u.tag===S.player&&S.exp&&friendly(u.tag,dest)&&!P[u.p].s.length&&path.some(q=>q!==dest&&!friendly(u.tag,q))){const ck=u.p+'|'+u.type,K=units._epc=units._epc||{};if(!(ck in K))K[ck]=embarkPort(u,dest);if(K[ck]){path=null;warnThru=false}}
     /* 斷補給不能進攻:下令時就擋下並說明(原本接受命令,過一兩天才取消) */if(path&&u.tag===S.player&&S.exp){let nq=null;for(const q of path){if(friendly(u.tag,q)&&!hostileAt(u.tag,q)){if(S.sup&&S.sup[u.tag]&&S.sup[u.tag][q]>0)break;continue}if(noSupBlock(u,q))nq=q;break}
       if(nq!=null){fail=`${pname(u.p)}的部隊斷了補給,不能進攻敵方控制的${pname(nq)}。先恢復補給,或往緊鄰我方有補給省份的方向突圍。`;bad.push(u);continue}}
     if(path&&u.tag===S.player&&S.exp&&atWar(u.tag,S.prov[dest].c)){const why=atkBlock(u,path);if(why){fail=why;bad.push(u);continue}}
@@ -953,7 +955,7 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
     log(`我軍收復${pname(p)},交還${nm(q.c)}`+(pt.length?`:${nm(q.c)}拿回${pt.join('、')},${nm(old)}失去這些產能。`:'。'),pt.length&&(q.mil||q.civ||PV[p]>=5)?'good':'')}
   // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
   /* 本土小省份(勝利點 5 以下)收回時也寫日誌,和失守的通知對應(重要城市由 cityNews 通知) */if(tag===S.player&&homeLand0(tag,p)&&PV[p]<5&&atWar(tag,old)){const R=N_(tag)._rt&&N_(tag)._rt[p];log(`我軍收復本土省份${pname(p)}${R&&R.on!=null?'(自動收復)':''}。`,'good','mil')}
-  if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){log(`本土省份${pname(p)}被${nm(tag)}佔領。${defPriNote(old,p,tag)}`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`本土省份${pname(p)}被${nm(tag)}佔領`,false,p)}
+  if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){const hw=smallIsle(old,p)?'本國離島':'本土省份';log(`${hw}${pname(p)}被${nm(tag)}佔領。${defPriNote(old,p,tag)}`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`${hw}${pname(p)}被${nm(tag)}佔領`,false,p)}
   if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(capNews(p,tag,old),'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);/* 打下首都當天就投降:和會以剛打下的這座首都為準(見 confBuild) */if(N_(old))N_(old).capFell={p,d:S.day};relocateCapital(old)}
   if(typeof gqSay==='function')gqSay(p,tag,old);/* 將軍打下名城的一句話 */
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
@@ -976,6 +978,8 @@ function defPriNote(pl,p,tag){const N=N_(pl);if(!N||!N.autoDef||!N.defPref)retur
   return `你設了優先:${pri.map(nm).join('、')},但目前入侵本土的是:${nm(tag)}。可以到陸軍頁的自動防禦設定調整方向。`}
 /* 本土失地追蹤(玩家):失守當下只暫停一次,很容易漏看(蘇軍在柏林旁待了 7 個月)。仍未收復滿 14 天再提醒,之後每 30 天一次 */
 /* 本土:原本的領土,加上和平併入的領土(q.an,例如中央政府併入的地方軍地盤) */function homeLand0(tag,i){return P[i].tag===tag||S.prov[i].an===tag}
+/* 本國的小離島(例如科西嘉):整塊陸地不超過 3 省,而且首都不在上面 */
+function smallIsle(tag,i){const L=landId(),c=N_(tag)&&N_(tag).cap0;if(c!=null&&L[c]===L[i])return false;let n=0;for(let k=0;k<NL;k++)if(L[k]===L[i]&&++n>3)return false;return true}
 function homeLostList(tag){const out=[];for(let i=0;i<NL;i++)if(homeLand0(tag,i)&&S.prov[i].o===tag&&atWar(tag,S.prov[i].c))out.push(i);return out}
 /* 流亡:首都已搬離失守的原首都,或本土八成以上被佔。這時本土失守相關的提醒只記在戰報、不暫停(CAPT=oldhp 回到舊版) */
 function homeExile(N){if(window.CAPT==='oldhp'||!N)return false;const c0=N.cap0;if(c0!=null&&N.capital!==c0&&S.prov[c0]&&atWar(N.tag,S.prov[c0].c))return true;let h=0,l=0;for(let i=0;i<NL;i++)if(P[i].tag===N.tag){h++;if(S.prov[i].o===N.tag&&atWar(N.tag,S.prov[i].c))l++}return h>0&&l/h>=.8}

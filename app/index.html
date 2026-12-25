@@ -111,6 +111,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .cf-talk{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;margin:4px 0}.cf-dform{border:1px solid #6b5a2a;background:#25261b;border-radius:6px;padding:8px;margin:6px 0;display:flex;flex-direction:column;gap:6px;font-size:12.5px}
 .cf-hist{font-size:12px;padding:4px 0;border-top:1px dashed #343b2e;line-height:1.6}
 .cf-lots{overflow-y:auto;padding:12px 14px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;align-content:start}
+/* 還有內容的提示 */.cf-more{grid-column:1/-1;position:sticky;bottom:-12px;text-align:center;font-size:12.5px;color:#e0c27a;background:linear-gradient(transparent,#1a1e17 55%);padding:14px 0 8px;pointer-events:none}.cf-more[hidden]{display:none}
 .cf-lot{border:1px solid #3c4434;border-radius:8px;padding:9px 11px;background:#22271f;display:flex;flex-direction:column;gap:6px;cursor:pointer;transition:border-color .12s,background .12s}
 .cf-lot:hover{border-color:#c9a55a;background:#272c22}
 .cf-lot.won{opacity:.72;background:#1d211a}.cf-lot.cashed{opacity:.6}
