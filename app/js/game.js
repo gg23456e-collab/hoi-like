@@ -27,7 +27,7 @@ function SEA(id){return Z[id-NL]}
 const MAP_OWN=[[50,'TUR'],[155,'TUR'],[181,'TUR'],[302,'TUR'],[966,'TUR'],[971,'TUR'],[972,'TUR','阿德亞曼'],[973,'TUR','哈卡里'],[976,'TUR','馬拉什'],
   [504,'GER'],[989,'ENG','安曼'],[1153,'ENG'],[1122,'YEM'],[603,'ENG'],[327,'ENG'],[1253,'AST'],
   [248,'TUR'],[591,'SOV'],[829,'CHI']];
-function mapOwn(v){for(const[i,t,n]of MAP_OWN){const p=P[i];if(i===829&&typeof window!=='undefined'&&window.CAPT==='ablyb'){p.tag=p.tag0;continue}p.tag=v?t:p.tag0;p.name=v&&n||p.name0}}
+function mapOwn(v){for(const[i,t,n]of MAP_OWN){const p=P[i];if(i===829&&typeof window!=='undefined'&&window.CAPT==='ablyb'){p.tag=p.tag0;continue}p.tag=v?t:p.tag0;p.name=v&&n||p.name0}if(typeof window!=='undefined'&&window.CAPT==='ablis')for(const p of P)if(['硫磺島','特魯克','夸賈林'].includes(p.name0))p.tag='POR'}
 function initMap(m){
   MAP=m;NL=m.nLand;P=m.prov;Z=m.sea;
   // 1936 年的歷史邊界修正:熱河(1933 年併入滿洲國)與興安東部屬於滿洲國
