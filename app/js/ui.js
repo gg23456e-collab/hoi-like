@@ -2085,8 +2085,8 @@ function focusMissing(N,f){const F=N.focus;return f[5].filter(r=>Array.isArray(r
 /* 國策卡片第一行的結論:現在能不能選、還差什麼 */
 function focusGist(N,f,st,PLK,PLK0){const F=N.focus,o=focusOpt(f),nmF=x=>(focusById(N.tag,x)||[0,x])[1],G='#a7d38c',W='#e8c07a',X='#b9b09a';
   if(st==='done')return[F.skip&&F.skip[f[0]]?'已收起(敵人已投降,沒有效果)':'已完成',G];if(st==='doing')return[`進行中,剩 ${Math.max(1,Math.ceil((focusDays(f,N)-F.prog)/focusRate(N)))} 天`,W];
-  const ex=f[6].filter(x=>F.done.includes(x));if(ex.length)return[`🔒 不能選:已選了互斥的「${ex.map(nmF).join('、')}」`,X];if(PLK0.has(f[0]))return['🔒 不能選:這條路線已經放棄',X];
-  if(PLK.has(f[0]))return[`🔒 和進行中的「${nmF(F.cur)}」互斥,取消它才能選`,X];
+  const ex=f[6].filter(x=>F.done.includes(x));if(ex.length)return[`🔒 永久鎖定:已選了互斥的「${ex.map(nmF).join('、')}」`,X];if(PLK0.has(f[0]))return['🔒 永久鎖定:這條路線已經放棄',X];
+  if(PLK.has(f[0]))return[`🔒 和進行中的「${nmF(F.cur)}」互斥。取消它就可以改選`,X];
   if(focusAvail(N,f))return[F.cur?`可以選,等「${nmF(F.cur)}」完成`:'現在可以選',G];
   const a=[],m=focusMissing(N,f);if(m)a.push(`先完成「${m}」`);if(o.cond&&!o.cond()){const t=o.cx?condShort(o.cx,N,m?1:2):o.ct;if(t)a.push(t)}return['還差:'+(a.join(';')||'條件未達成'),W]}
 function showFocus(){const N=N_(S.player);const m=$('modal');const L=focusList(S.player);const F=N.focus=N.focus||{cur:null,prog:0,done:[]};
