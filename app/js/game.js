@@ -633,7 +633,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     {const h=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const a=pktAge(pl,u.p),x=a>=PKT_HALF&&a<PKT_END;if(x&&!u._pkh)h.push(u);u._pkh=x?1:0}if(h.length)log(`${[...new Set(h.map(u=>pname(u.p)))].slice(0,3).join('、')}的 ${h.length} 個師被包圍滿 ${PKT_HALF} 天,組織恢復與補充減半;滿 ${PKT_END} 天會斷補給。`,'warn','mil')}
     pocketCheck(pl);regionPocketCheck(pl);corridorCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
-    if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
+    advRest(u);if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
     // 冬季非戰鬥損耗:在本土以外作戰(敵國領土或前線)的部隊,不熟悉嚴寒、缺冬裝、補給線長;缺補給加倍
     if(!u.sea&&P[u.p]&&P[u.p].tag!==u.tag&&weather(u.p)==='winter'&&(atWar(u.tag,P[u.p].tag)||hostileAdj(u.tag,u.p)))u.str=Math.max(.1,u.str-WINTER_ATT*(inSupply(u)?1:2)*Math.max(0,1-(mods(N_(u.tag)).winter||0)));/* 「嚴冬懲罰減輕」也減少冬季損耗 */
@@ -928,7 +928,7 @@ function moveUnits(){
     if(!canEnter(u.tag,nx)){const ew=enterWhy(u.tag,nx);u.path=[];if(u.tag===S.player)log(ew?ew+'移動已取消。':'部隊無法進入非交戰國的領土,移動已取消。','warn');continue}
     u.prog+=marchRate(u,nx);u.entr=0;
     const tm=marchTm(u,nx);
-    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.entr=fortEntr(u.tag,nx);u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
+    if(u.prog>=travelDays(u.p,nx,u.type,UT(u).spd)*tm){u.p=nx;u.prog=0;u.entr=fortEntr(u.tag,nx);u.path.shift();if(!u.path.length)u.rd=null;const c0=S.prov[nx].c;if(advProv(u.tag,nx))advHit(u);capture(nx,u.tag);if(S.exp&&S.prov[nx].c!==c0)p2Captured(u,nx)}}
 }
 /* 進駐自己這一方的要塞省份(原擁有者或其盟國):要塞是預先築好的陣地,塹壕直接從 要塞等級×25% 開始(CAPT=oldfe 回到舊版) */
 function fortEntr(tag,p){if(!S.exp||window.CAPT==='oldfe'||p==null||p>=NL)return 0;const f=S.prov[p].fort||0;if(!f)return 0;const o=P[p].tag;return(o===tag||allied(tag,o))?Math.min(1,.25*f):0}
@@ -1017,7 +1017,17 @@ function etaTo(us,b){let t=0;for(const u of us){if(u.p===b)continue;const n=u.pa
 // 只在某些地方有效的組織恢復:陸軍總司令部(雲南、廣西)、沙漠戰經驗(沙漠)、英法聯合參謀部(旁邊有英軍)
 function orgArea(u,m){let v=0;if(m.orgSW&&(P[u.p].tag==='YUN'||P[u.p].tag==='GXC'))v+=m.orgSW;if(m.orgDesert&&PT[u.p]==='desert')v+=m.orgDesert;
   if(m.orgAllyEng&&u.tag!=='ENG'){const near=[u.p,...NB[u.p]];if(near.some(p=>(S.at[p]||[]).some(x=>x.tag==='ENG'&&!x.sea)))v+=m.orgAllyEng}return v}
-function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org+(S.exp?orgArea(u,m):0))*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*ocF(u)*pktF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
+/* 推進疲勞(0.49,所有國家相同;CAPT=oldadv 關閉):一個師連續打進敵國的省數(u.adv,最多 6),第 3 省起組織恢復每省 −15%,最多 −60%。
+   不進攻、也不往敵省前進,每 ADV_REST 天減 1 省。收復自己或盟友的土地不算。只影響組織恢復,不扣戰力 */
+const ADV_FREE=2,ADV_MAX=6,ADV_STEP=.15,ADV_REST=8;function advOn(){return S.exp&&window.CAPT!=='oldadv'}
+function advF(u){return advOn()&&u.adv>ADV_FREE?1-ADV_STEP*(Math.min(ADV_MAX,u.adv)-ADV_FREE):1}
+/* 進這個省算不算打進敵國:現在由敵國控制,或當天、前一天才從敵國手上打下(同一批一起走進去的師都算) */
+function advProv(tag,E){if(!advOn())return false;const q=S.prov[E],k=P[E].tag;if(!(atWar(tag,q.c)||q.capD!=null&&S.day-q.capD<=1&&q.lost&&atWar(tag,q.lost)))return false;
+  return !(q.o===tag||allied(tag,q.o)||k===tag||k&&alive(k)&&allied(tag,k)||CHN_SET.has(tag)&&CHN_SET.has(k))}
+function advHit(u){u.adv=Math.min(ADV_MAX,(u.adv||0)+1);u.advR=0}
+function advRest(u){if(!u.adv||u.att!=null||u.path.length&&!friendly(u.tag,u.path[0]))return;u.advR=(u.advR||0)+1;if(u.advR>=ADV_REST){u.adv--;u.advR=0}}
+/* 完全消除還要幾天 */const advDays=u=>u.adv?u.adv*ADV_REST-(u.advR||0):0;
+function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org+(S.exp?orgArea(u,m):0))*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*ocF(u)*pktF(u)*advF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
 // 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
 // 進攻某省最大的不利因素(戰報、僵局提醒用):地形、要塞、塹壕、制空權、天氣、嚴冬,取對攻方影響最大的一項
 function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag));
@@ -1200,7 +1210,7 @@ function capShare(E,first){const none={t:first,w:null};if(!S.exp||window.CAPT===
 function capShareTxt(w){const s=Object.values(w).reduce((a,b)=>a+b,0)||1;return Object.keys(w).filter(x=>w[x]/s>=.05).sort((a,b)=>w[b]-w[a]).slice(0,4).map(x=>`${nm(x)} ${Math.round(w[x]/s*100)}%`).join('、')}
 function advanceInto(E,us){let cap=false;
   if(us.some(u=>u.tag===S.player&&!u.dead)&&atWar(S.player,S.prov[E].c)){const ew=enterWhy(S.player,E);if(ew)log(`${ew}我軍打贏了,但停在城外。`,'warn')}
-  for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */
+  for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */if(advProv(u.tag,E))advHit(u);
     S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=fortEntr(u.tag,E);u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
     const c0=S.prov[E].c,sh=capShare(E,u.tag);capture(E,sh.t);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E);if(S.player&&sh.w&&sh.w[S.player]&&S.prov[E].c===sh.t&&Object.keys(sh.w).length>1&&(sh.t===S.player)!==(u.tag===S.player))log(`${pname(E)}由出力最多的${nm(sh.t)}接管(${capShareTxt(sh.w)};${nm(u.tag)}的部隊先進城)。`,sh.t===S.player?'good':'')}}
   return cap}
@@ -1263,9 +1273,9 @@ function seaMoves(){embarkTick();const arr=[];const once=new Set();const lg=(k,t
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
-      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}成功!`,'good')}
+      if(ap>dp*.8){for(const d of D)retreat(d,tag);{const ah=advProv(tag,dst);for(const u of us){u.p=dst;if(ah)advHit(u);if(!keep)u.org*=1-.5*po}}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}成功!`,'good')}
       else{for(const u of us){u.str*=.5;u.org=0}const hm=invHome(us,dst);/* 守方是玩家:登陸被擊退也要通知,不然只看得到對方出發的訊息,地圖上卻沒有敵軍 */if(tag!==S.player&&S.player&&(S.prov[dst].c===S.player||D.some(d=>d.tag===S.player)))log(`${nm(tag)}軍 ${us.length} 個師在${pname(dst)}${para?'空降':'登陸'},被守軍擊退:${para?'空降':'登陸'}戰力 ${Math.round(ap)},守軍 ${D.length} 個師的防禦 ${Math.round(dp)}。對方兵力減半,撤回出發地。`,'good','mil');if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回:${us.length} 個師的${para?'空降':'登陸'}戰力 ${Math.round(ap)}(${para?'空降':'登陸'}時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};要超過守軍的 0.8 倍才能成功。部隊兵力減半、組織度歸零。${hm}`,'bad')}}
-    else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.08:.15):.3)*po2}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good');else if(tag===S.player&&!para)log(`${us.length} 個師經海路抵達${pname(dst)},已經上岸。`,'good','mil')}}
+    else{const po2=para&&(mods(N_(tag)).paraOrg||0)?.5:1;const ah=advProv(tag,dst);for(const u of us){u.p=dst;if(ah)advHit(u);if(inv&&!keep)u.org*=1-(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.08:.15):.3)*po2}capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good');else if(tag===S.player&&!para)log(`${us.length} 個師經海路抵達${pname(dst)},已經上岸。`,'good','mil')}}
   /* 內陸目的地:海運到最近的港口後,上岸接著走陸路(只走我方控制區) */
   for(const[u,t]of thenQ){if(u.sea||u.p===t||!friendly(u.tag,u.p))continue;const pt=friendly(u.tag,t)?findPath(u.tag,u.p,t,u.type,true):null;if(pt&&pt.length){u.path=pt;u.rd=null;u.att=null;u.prog=0;mvNote(u,'pl','上岸後走陸路')}else if(u.tag===S.player)lg('thn'+t,`部隊在${pname(u.p)}上岸,但現在沒有完全在我方控制區內、通往${pname(t)}的陸路,留在港口待命。`,'warn')}}
 // 補給:距離補給中心 10 格內有補給。S.sup[tag][i] = 距離 + 1(0 = 斷補給)
