@@ -820,10 +820,10 @@ function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L)
   const have=p=>S.units.filter(u=>!u.sea&&(u.og===p&&u.tag===tag||u.p===p&&!u.path.length&&u.att==null&&u.tag===tag/* 只算本國的師:盟軍隨時會調走 */&&u.str>=.3)).length;
   /* 前線上的大城市:只算已經指定駐守的師(前線的師隨時會移走),先把城裡現有的師留下來,不夠再從後方派 */
   const front=new Set(L.filter(p=>PV[p]>=PCG_PV&&hostileAdj(tag,p)&&(P[p].tag!==tag||bigCityNear(tag,p)===2))),own=p=>S.units.filter(u=>u.tag===tag&&!u.sea&&u.og===p).length;
-  for(const p of front)for(const u of (S.at[p]||[]).filter(u=>{if(u.tag!==tag||u.sea||u.type!=='inf'||u.og!=null||u.hg!=null||u.man||u.gar||u.vol||u.path.length||u.att!=null||u.str<.3)return false;const A=u.army!=null&&(N.armies||[]).find(A=>A.id===u.army);return !(A&&(A.obj!=null||A.hold||A.manFront))}).sort((a,b)=>b.org*b.str-a.org*a.str)){if(n>=cap||own(p)>=PORT_N)break;used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;n++;by[p]=(by[p]||0)+1}
+  for(const p of front)for(const u of (S.at[p]||[]).filter(u=>{if(u.tag!==tag||u.sea||u.type!=='inf'||u.og!=null||u.hg!=null||u.man||u.gar||u.vol||u.path.length||u.att!=null||u.str<.3)return false;const A=u.army!=null&&(N.armies||[]).find(A=>A.id===u.army);return !(A&&(A.obj!=null||A.hold||A.manFront))}).sort((a,b)=>b.org*b.str-a.org*a.str)){if(n>=cap||own(p)>=PORT_N)break;used.add(u);u.og=p;u.ogk='port';u.gar=true;gqOld(u);u.army=null;n++;by[p]=(by[p]||0)+1}
   for(let k=1;k<=PORT_N;k++)for(const p of L){if(n>=cap)break;if((front.has(p)?own(p):have(p))>=k)continue;
     for(const u of pool.filter(u=>!used.has(u)&&(u.p===p||!need.has(u.p)||have(u.p)>PORT_N)).sort((a,b)=>km(a.p,p)-km(b.p,p)).slice(0,5)){const path=u.p===p?[]:findPath(tag,u.p,p,u.type,true);if(!path||u.p!==p&&!path.length)continue;
-      used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;u.path=path;mvNote(u,'pg');n++;by[p]=(by[p]||0)+1;break}}
+      used.add(u);u.og=p;u.ogk='port';u.gar=true;gqOld(u);u.army=null;u.path=path;mvNote(u,'pg');n++;by[p]=(by[p]||0)+1;break}}
   for(const u of S.units)if(u.tag===tag&&u.ogk==='port'&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path)u.path=path}
   const ks=Object.keys(by);if(ks.length)log(`留守重要港口與大城市:${ks.slice(0,5).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>5?' 等':''}(合計最多全軍 5%,可以在陸軍頁關閉)。`,'','mil')}
 /* 首都留守(玩家的自動防禦,平時和戰時都有):首都沒有本國的師時派 1 個步兵師。先用閒置的師,沒有才從師最多、沒有任務的集團軍抽(不抽緊鄰敵軍的師);首都緊鄰敵軍時由前線負責,不另外派 */
@@ -836,7 +836,7 @@ function playerCapGuard(N){if(!S.exp)return;const tag=N.tag,c=N.capital,ok=c!=nu
   let from=null;const pick=L=>{for(const u of L.filter(free).sort((a,b)=>km(a.p,c)-km(b.p,c)).slice(0,5)){const path=findPath(tag,u.p,c,u.type,true);if(path&&path.length)return[u,path]}return null};
   let r=pick(occGuardPool(N));
   if(!r)for(const [A,us] of (N.armies||[]).filter(A=>A.obj==null&&!A.hold&&!A.manFront).map(A=>[A,armyUnits(N,A).filter(u=>!u.sea&&u.hg==null&&!u.gar&&!u.man)]).filter(x=>x[1].length>=2).sort((a,b)=>b[1].length-a[1].length)){r=pick(us);if(r){from=A;break}}
-  if(!r)return;const u=r[0];u.og=c;u.ogk='cap';u.gar=true;u.army=null;u.path=r[1];mvNote(u,'cg');
+  if(!r)return;const u=r[0];u.og=c;u.ogk='cap';u.gar=true;gqOld(u);u.army=null;u.path=r[1];mvNote(u,'cg');
   log(`首都沒有守軍:自動防禦派 1 個步兵師到${pname(c)}駐守${from?`(從${from.n||'師最多的集團軍'}調出)`:''}。`,'','mil')}
 function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
   // 可用的部隊:不含駐守、手動下令、有進攻目標、固守或玩家手動指定前線的集團軍

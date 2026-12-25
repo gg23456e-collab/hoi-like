@@ -1,7 +1,9 @@
 // 國內來信(0.48.3):國內的人寫來的信。只有文字,不影響任何數值;只對玩家國家作用。內容是遊戲寫的,不是史料原文。
 // 規則:不排隊。寄出的那一天才看「現在」的情況挑信,信裡說的事都要在當天成立;事情變了就不會寄。
-// 每年(遊戲裡的年份)最多 HM_YR 封,收復家鄉的信不佔額度(0.49;原本一局最多 5 封,打很久的戰爭後面幾年都收不到信)、兩封至少隔 HM_GAP 天、同一句話一局只寄一次、同一類至少隔 HM_CAT 天。CAPT=nohome 關閉
+// 每年(遊戲裡的年份)最多 HM_YR 封,收復家鄉、戰爭結束的信不佔額度(0.49;原本一局最多 5 封,打很久的戰爭後面幾年都收不到信)、兩封至少隔 HM_GAP 天、同一句話一局只寄一次、同一類至少隔 HM_CAT 天。CAPT=nohome 關閉
 'use strict';
+/* 收復家鄉:每座城一局一封,不受 HM_CAT 限制;一年內只有第一封開視窗,其他的只放進信箱並在側邊提示(HM_POP)。戰爭結束的信也不佔額度,只要隔 HM_PGAP 天 */
+const HM_POP=365,HM_PGAP=30,HM_BACK=150;/* 收復後幾天內可以寄 */const hmFree=c=>c==='back'||c==='peace';
 const HM_YR=1,HM_GAP=120,HM_CAT=540,HM_FOREIGN=20;/* 和外國來信至少隔幾天 */
 const HM_LOSS=5,HM_LOSS_D=[25,70],HM_CAS=.1;/* 同一個集團軍 30 天內被殲滅 5 個師;一年傷亡達到可動員人口的 10% */
 function hmS(){return S.hm||(S.hm={n:0,last:-999,u:{},cat:{},loss:[],lost:{},back:{},mp:[],f:{},d0:S.day})}
@@ -40,8 +42,8 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   if(war){const e=hmCapNear(N);if(e){const c=pname(N.capital),w=`敵軍離${c}約 ${Math.round(e.d)} 公里。`;
       const bt=typeof BT!=='undefined'&&BT.get(N.capital);/* 首都正在打仗,或敵軍在 100 公里內,才聽得到砲聲 */if(e.d<=100||bt&&atWar(me,bt.at)&&S.day-(bt.seen||0)<=3)add(8,'cap','晚上不用開窗,也聽得到砲聲。奶奶說那是打雷。我們都沒有說她錯。',c,w);
       add(8,'cap','學校今天沒有上課。老師教我們怎麼把課本埋起來,說以後還要挖出來用。',c,w)}}
-  // 收復家鄉:失守 60 天以上,收復 15~60 天,現在還在我國手上,旁邊沒有敵軍控制的省份
-  for(const k of Object.keys(H.back).sort((a,b)=>PV[b]-PV[a])){const i=+k,b=H.back[k],a=S.day-b.d;if(a>60){delete H.back[k];continue}if(a<15||b.d-b.l<60||S.prov[i].c!==me||pname(i)==='南京'||NB[i].some(y=>y<NL&&atWar(me,S.prov[y].c)))continue;const c=pname(i),w=`${c}在${hmYm(b.l)}失守,${hmYm(b.d)}收復。`;
+  // 收復家鄉:失守 60 天以上,收復 15~150 天,現在還在我國手上,旁邊沒有敵軍控制的省份
+  for(const k of Object.keys(H.back).sort((a,b)=>PV[b]-PV[a])){const i=+k,b=H.back[k],a=S.day-b.d;if(a>HM_BACK){delete H.back[k];continue}if(a<15||b.d-b.l<60||S.prov[i].c!==me||pname(i)==='南京'||NB[i].some(y=>y<NL&&atWar(me,S.prov[y].c)))continue;const c=pname(i),w=`${c}在${hmYm(b.l)}失守,${hmYm(b.d)}收復。`;if(Object.keys(H.u).some(x=>x.startsWith(`我們回到${c}了。`)))continue;/* 這座城寄過了 */
     if(b.b)add(7,'back',`我們回到${c}了。房子沒有了,門還在。我先生說,門還在就算回家。`,c,w);else add(7,'back',`我們回到${c}了。街上的路牌換過,我們還是照原來的路走回家。鑰匙還能用。`,c,w);break}
   // 家鄉被佔領 90 天以上(託人帶出來的信)
   {const i=lostHome.find(i=>S.day-H.lost[i]>=90);if(i!=null)add(4,'occ',`我們還住在原來的地方。收音機藏在櫃子後面,聲音開得很小。這封信是託人帶出來的,請不要回信。`,pname(i),`${pname(i)}從${hmYm(H.lost[i])}起被${nm(S.prov[i].c)}佔領。`)}
@@ -68,8 +70,8 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   return R}
 /* 今年寄過幾封一般的信。舊存檔沒有這個紀錄:最後一封在今年就算 1 封 */
 function hmYr(H){const y=dateOf(S.day).y;if(!H.yr)H.yr={y,n:H.n>0&&H.last>=0&&dateOf(H.last).y===y?1:0};if(H.yr.y!==y)H.yr={y,n:0};return H.yr}
-function hmSend(){const H=hmS();if(S.day-H.last<HM_GAP||S.ltr&&S.day-S.ltr.last<HM_FOREIGN)return;
+function hmSend(){const H=hmS();if(S.day-H.last<HM_PGAP||S.ltr&&S.day-S.ltr.last<HM_FOREIGN)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
-  const Y=hmYr(H);const q=hmList().filter(x=>x[1]==='back'||Y.n<HM_YR).filter(x=>H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;if(c!=='back')Y.n++;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
-  const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`)}
+  const Y=hmYr(H);const q=hmList().filter(x=>x[1]==='peace'||S.day-H.last>=HM_GAP).filter(x=>hmFree(x[1])||Y.n<HM_YR).filter(x=>x[1]==='back'||H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;if(!hmFree(c))Y.n++;const quiet=c==='back'&&H.pop!=null&&S.day-H.pop<HM_POP;if(c==='back'&&!quiet)H.pop=S.day;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
+  const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`,quiet)}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(hmOn()){hmTrack();hmSend()}}catch(e){if(!window._hmErr){window._hmErr=1;console.error(e)}}return r}}

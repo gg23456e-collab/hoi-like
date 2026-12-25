@@ -481,7 +481,7 @@ function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap
   if(pr>=4&&UI.evOpen&&!$('modal').hidden&&UI.evq){UI.evq.unshift({tag:null,title:'自動暫停',text:msg,opts:[['了解',()=>{}]],d0:S.day});evMore();return}
   const was=S.speed;if(was)setSpeed(0);if(was||pr>=4)toastQ(`自動暫停:${msg}`,'warn')}
 window.autoPauseHit=autoPauseHit;
-/* 各國來信(letters.js):開著時暫停並開視窗,關掉後只在側邊提示 */window.ltrShow=function(t,title,text){if(!UI.started)return;if(UI.ap&&UI.ap.mail){if(S.speed)setSpeed(0);showEvent(t,title,text,[['收下',()=>{}]])}else toastQ(text.split('\n')[0],'')};
+/* 各國來信(letters.js):開著時暫停並開視窗,關掉後只在側邊提示 */window.ltrShow=function(t,title,text,quiet/* 只在側邊提示,不暫停 */){if(!UI.started)return;if(!quiet&&UI.ap&&UI.ap.mail){if(S.speed)setSpeed(0);showEvent(t,title,text,[['收下',()=>{}]])}else toastQ(text.split('\n')[0],'')};
 // 遊戲內確認視窗(取代瀏覽器原生 confirm):回傳 Promise<boolean>;開著時遊戲暫停推進
 // 多個選項的對話框:回傳選到的序號,取消回傳 -1
 function askPick(msg,opts){return new Promise(res=>{const prev=UI.evOpen;UI.evOpen=true;
@@ -1603,7 +1603,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'reinf':if(UI.prov>=0)reinfGo(UI.prov);return;
     case'ahold':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;A.hold=!A.hold;if(A.hold)for(const u of armyUnits(N,A))if(!u.man){u.path=[];u.att=null}toast(A.hold?`${A.n}改為固守:留在原地,保留將領加成,不執行前線與進攻計畫。`:`${A.n}解除固守,恢復原本的前線與進攻計畫。`,'good');renderPane(true);UI.dirty=true;break}
     case'garr':{const mine=UI.units.filter(u=>u.tag===S.player);const on=!mine.every(u=>u.gar);
-      const doIt=()=>{for(const u of mine){if(on){u.gar=true;u.army=null;u.path=[];u.att=null}else{u.gar=false;u.og=null;u.ogk=null}}if(!on)organize(N);toast(on?`${mine.length} 個師團改為駐守:已離開集團軍,留在原地。`:`${mine.length} 個師團解除駐守,已編回集團軍。`,'good');renderSel();renderPane(true);UI.dirty=true};
+      const doIt=()=>{for(const u of mine){if(on){u.gar=true;gqOld(u);u.army=null;u.path=[];u.att=null}else{u.gar=false;u.og=null;u.ogk=null}}if(!on)organize(N);toast(on?`${mine.length} 個師團改為駐守:已離開集團軍,留在原地。`:`${mine.length} 個師團解除駐守,已編回集團軍。`,'good');renderSel();renderPane(true);UI.dirty=true};
       // 駐守會讓師團離開集團軍(失去將領加成),先說清楚
       const byA={};if(on)for(const u of mine)if(u.army!=null){const A=(N.armies||[]).find(a=>a.id===u.army);if(A){const k=A.n+(A.gen!=null?`(將領 ${(S.gens[A.gen]||{}).n||''})`:'');byA[k]=(byA[k]||0)+1}}
       const ks=Object.keys(byA);if(ks.length)askYes(`駐守會讓這些師團離開集團軍,不再享有將領加成,也不會跟著集團軍移動:\n${ks.map(k=>`${k}:${byA[k]} 個師`).join('\n')}\n之後解除駐守,會重新編入集團軍(不一定是原本那個)。\n如果想保留集團軍和將領、只是讓它留在原地,請改用陸軍分頁集團軍卡片上的「固守」。\n確定要駐守嗎?`).then(ok=>{if(ok)doIt()});else doIt();break}

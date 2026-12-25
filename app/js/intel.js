@@ -36,7 +36,7 @@ function occStay(tag,i){return !(typeof window!=='undefined'&&window.CAPT==='old
 /* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&((R[i]||0)>OCC_KEEP_R+.001||occStay(tag,i))))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計達 occNeed 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
-function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
+function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null){gqOld(u);u.army=null}}else u.hg=p};
   let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null||u.ogk)continue;/* 留守港口與首都的師由 playerPortGuard、playerCapGuard 管 */if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
   /* 超過守備上限:從抵抗最低的佔領區開始,把守軍調回(只有電腦;玩家的自動防禦不收回已經派出的師) */if(!player&&typeof guardOn==='function'&&guardOn()&&n>cap)for(let k=L.length-1;k>=0&&n>cap;k--)for(const u of S.units)if(n>cap&&u.tag===tag&&u.og===L[k]&&!u.ogk){mark(u,null);n--}
   const got=[];const used=new Set();

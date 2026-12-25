@@ -28,7 +28,7 @@ const GQ={
 const GQ_ALL=[['cap','這裡是{城}。電報請發短一點,大家都在等這一句。'],['cap','他們走得很急,桌上的茶還是溫的。'],['own','城門口有人問我們,這次會待多久。我說,不走了。'],['own','路牌還沒換回來。先換路牌。'],
   ['empty','城裡沒有守軍。我們在門口多等了十分鐘,怕是陷阱。'],['loss','{城}是我們的了。今天先不要問我花了多少。'],['siege','{城}今天很安靜。這種安靜,我們等了很久。'],['winter','{城}拿下了。先找有屋頂的地方。'],
   ['base','{城}已經在我軍手上。請求下一道命令。'],['base','鐘樓上換了旗。底下的人,大多沒有抬頭。']];
-const GQ_PV=10,GQ_LOSS=.3,GQ_SIEGE=30,GQ_FAST=4;
+const GQ_PV=10,GQ_HOME=5/* 收復本國城市的門檻 */,GQ_AGAIN=180/* 同一座城隔幾天才會再說 */,GQ_LOSS=.3,GQ_SIEGE=30,GQ_FAST=4;
 // 這場仗符合哪些情況
 function gqSit(p,tag,old,bt){const s=new Set(['base']),O=N_(old),home=P[p].tag===tag&&!colonial(tag,p);
   if(O&&(O.cap0===p||O.capFell&&O.capFell.p===p))s.add('cap');if(P[p].tag===tag)s.add('own');if(!home&&P[p].tag!==tag)s.add('abroad');if(PT[p]==='desert')s.add('desert');if(PT[p]==='jungle'||PT[p]==='mountain')s.add('jungle');
@@ -36,16 +36,16 @@ function gqSit(p,tag,old,bt){const s=new Set(['base']),O=N_(old),home=P[p].tag==
   if(!bt)s.add('empty');else{const d=S.day-bt.d0;if(d>=GQ_SIEGE)s.add('siege');if(d<=GQ_FAST)s.add('fast');let a=0,b=0;const now={};for(const u of S.units)now[u.id]=u.str;for(const[id,x]of bt.a){a+=x;b+=Math.min(x,now[id]||0)}if(a>0&&(a-b)/a>=GQ_LOSS)s.add('loss')}
   return s}
 function gqLines(g){if(!g)return null;return GQ[g.tag+':'+g.n]||GQ['*:'+g.n]||null}
-function gqSay(p,tag,old){if(!S.exp||tag!==S.player||PV[p]<GQ_PV||S.prov[p].c!==tag||typeof p2CreditA!=='function')return null;
+function gqSay(p,tag,old){if(!S.exp||tag!==S.player||PV[p]<(P[p].tag===tag&&!colonial(tag,p)?GQ_HOME:GQ_PV)||S.prov[p].c!==tag||typeof p2CreditA!=='function')return null;
   if(tag==='JAP'&&p===provByCity('南京'))return null;
-  const b0=typeof BT!=='undefined'&&BT.get(p),bt=b0&&b0.at===tag&&b0.a&&b0.a.size?b0:null,cr=p2CreditA(tag,p,bt?bt.a:undefined);if(!cr)return null;
+  const b0=typeof BT!=='undefined'&&BT.get(p),bt=b0&&b0.at===tag&&b0.a&&b0.a.size?b0:null,cr0=p2CreditA(tag,p,bt?bt.a:undefined),cr=cr0&&cr0.g?cr0:p2CreditA(tag,p,bt?bt.a:undefined,true)||cr0;if(!cr)return null;const D=S.gqD=S.gqD||{};if(D[p]!=null&&S.day-D[p]<GQ_AGAIN)return null;
   const s=gqSit(p,tag,old,bt),U=S.gqU=S.gqU||{},ok=(g,l)=>{if(!l||U[l[1]]||!(l[0]==='cn'?g.tag==='CHI':s.has(l[0])))return false;return true};
   let who=null,line=null;const mar=cr.A.mar&&S.gens?S.gens[cr.A.mar]:null;
   for(const g of [cr.g,mar]){const l=(gqLines(g)||[]).find(x=>ok(g,x));if(l){who=g;line=l[1];break}}
   if(line)U[line]=1;/* 專屬句一局只說一次 */
   else{who=cr.g&&!cr.g.generic?cr.g:mar;if(!who)return null;const L=GQ_ALL.filter(x=>s.has(x[0])),best=L.length?L[0][0]:null,G=L.filter(x=>x[0]===best);if(!G.length)return null;
     /* 共用句:同一組輪流用 */const c=S.gqC=S.gqC||{};line=G[(c[best]||0)%G.length][1];c[best]=(c[best]||0)+1}
-  const t=`${who.n}:「${line.replace(/\{城\}/g,pname(p))}」`;log(t,'good');return t}
+  const t=`${who.n}:「${line.replace(/\{城\}/g,pname(p))}」`;log(t,'good');D[p]=S.day;return t}
 
 // ---------- 和談使者 ----------
 const EV={
