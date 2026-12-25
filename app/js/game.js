@@ -27,7 +27,7 @@ function SEA(id){return Z[id-NL]}
 const MAP_OWN=[[50,'TUR'],[155,'TUR'],[181,'TUR'],[302,'TUR'],[966,'TUR'],[971,'TUR'],[972,'TUR','阿德亞曼'],[973,'TUR','哈卡里'],[976,'TUR','馬拉什'],
   [504,'GER'],[989,'ENG','安曼'],[1153,'ENG'],[1122,'YEM'],[603,'ENG'],[327,'ENG'],[1253,'AST'],
   [248,'TUR'],[591,'SOV'],[829,'CHI']];
-function mapOwn(v){for(const[i,t,n]of MAP_OWN){const p=P[i];p.tag=v?t:p.tag0;p.name=v&&n||p.name0}}
+function mapOwn(v){for(const[i,t,n]of MAP_OWN){const p=P[i];if(i===829&&typeof window!=='undefined'&&window.CAPT==='ablyb'){p.tag=p.tag0;continue}p.tag=v?t:p.tag0;p.name=v&&n||p.name0}}
 function initMap(m){
   MAP=m;NL=m.nLand;P=m.prov;Z=m.sea;
   // 1936 年的歷史邊界修正:熱河(1933 年併入滿洲國)與興安東部屬於滿洲國
@@ -1821,7 +1821,7 @@ function disbandWhy(u){if(u.sea)return '在海上';if(!friendly(u.tag,u.p))retur
 function disbandGain(us){let mp=0;const eq={};for(const u of us){const T=UT(u);mp+=(T.mp||0)*u.str;for(const k in T.eq)eq[k]=(eq[k]||0)+T.eq[k]*u.str}return{mp,eq}}
 function disbandUnits(N,us){us=us.filter(u=>u.tag===N.tag&&!u.dead&&!disbandWhy(u));const G=disbandGain(us);for(const u of us){const T=UT(u);for(const k in T.eq)genAdd(N,k,T.eq[k]*u.str,isGenEq(k)&&genOn()?Math.max(0,Math.min(GEN_EQ[k].f.length-1,Math.floor(genU(u,k)+1e-6))):null)}
   N.mp+=G.mp;const X=new Set(us);for(const u of us){u.dead=true;S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u)}S.units=S.units.filter(u=>!X.has(u));N._mobD=null;return{n:us.length,...G}}
-function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag/* 海運中的師也是現役(0.51) */)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
+function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag&&(!u.sea||window.CAPT!=='ablsea'))s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
 // 失地緩衝(所有國家相同):被敵軍佔領的本土,計算動員率時仍按一半算入可動員人口(難民西遷、當地早已徵召過的兵);每月人力增長照舊不算
 function mobLost(N){if(!S.exp||mobOld())return 0;if(N._mlD===S.day)return N._mlV;N._mlD=S.day;const{w}=mpW();let x=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(P[i].tag===N.tag&&q.o===N.tag&&q.c!==N.tag&&atWar(N.tag,q.c))x+=w[i]}return N._mlV=N.mpm*x*.5}
 /* 停戰時的編制人數:現有部隊補滿、連同海上運輸中的部隊(停戰後的門檻用,已經練好的部隊補滿不受罰)。CAPT=oldlw 用原本的當天人數 */
