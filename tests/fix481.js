@@ -2,7 +2,7 @@
 const {open}=require(process.env.H);(async()=>{const {b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message.slice(0,200)));
 console.log(await p.evaluate(()=>{const R=[],ok=(c,t)=>R.push((c?'過 ':'錯 ')+t);const ask0=window.ask;window.ask=()=>{};const se=window.showEvent;window.showEvent=()=>{};
  const ng=t=>{newGame(t,{exp:true});UI.started=true;const s=document.getElementById('start');if(s)s.hidden=true;rebuildIndex();refreshAll();computeSupply();computeAir();return N_(t)};
- /* 留守 */let N=ng('GER');const A=newArmy(N,[]);ok(armyKeep(N,A)===1,'玩家沒設定過:1');A.keep=0;ok(armyKeep(N,A)===0,'設成 0 不變');A.keep=3;ok(armyKeep(N,A)===3,'設成 3 不變');A.keep=true;ok(armyKeep(N,A)===1,'舊存檔的 true:1');organize(N);ok(N.armies.includes(A),'舊存檔手動編成的集團軍保留');delete A.keep;A.stay=true;organize(N);ok(N.armies.includes(A),'新的手動集團軍保留(留守設 0 也不會消失)');A.keep=0;organize(N);ok(N.armies.includes(A),'留守 0 仍保留');ok(armyKeep(N_('FRA'),{})===0,'電腦照舊 0');
+ /* 留守 */let N=ng('GER');const A=newArmy(N,[]);ok(armyKeep(N,A)===1,'玩家沒設定過:1');A.keep=0;ok(armyKeep(N,A)===0,'設成 0 不變');A.keep=3;ok(armyKeep(N,A)===3,'設成 3 不變');A.keep=true;ok(armyKeep(N,A)===1,'舊存檔的 true:1');/* 0.49 起沒有師的集團軍一律撤銷(守備池除外),見 misc49.js */A.keep=3;organize(N);ok(!N.armies.includes(A),'沒有師就撤銷,留守 3 也一樣');ok(armyKeep(N_('FRA'),{})===0,'電腦照舊 0');
  /* 進攻:德國打波蘭,只用一個省份 */
  const run=(n,keep)=>{N=ng('GER');declareWar('GER','POL',{force:true,silent:true});let q=-1,e=-1;for(let i=0;i<NL&&q<0;i++)if(S.prov[i].c==='GER'&&P[i].lon<18.5)for(const y of NB[i])if(y<NL&&S.prov[y].c==='POL'&&PT[y]==='plains'){q=i;e=y;break}
   if(q<0)for(let i=0;i<NL&&q<0;i++)if(S.prov[i].c==='GER'&&P[i].lon<18.5)for(const y of NB[i])if(y<NL&&S.prov[y].c==='POL'){q=i;e=y;break}
