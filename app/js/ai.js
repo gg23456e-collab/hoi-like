@@ -447,7 +447,7 @@ function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).lengt
   for(const b of S.battles){const E=b.E;if(battleStalled(b))continue;const T={};for(const u of on[E]||[])if(u.att===E&&u.org<RL_OUT&&!u.man)(T[u.tag]=T[u.tag]||[]).push(u);
     for(const tag in T){const N=N_(tag);if(!N)continue;const pl=!N.ai,AM={};if(pl)for(const A of N.armies||[])AM[A.id]=A;const op=u=>u.lent&&u.lent.e===E?u.lent.a:u.army;
       const res=[],thr={},pw={},idle={};for(const q of NB[E]){if(q>=NL||!friendly(tag,q)||!canStrike(tag,q,E))continue;thr[q]=keepThr(tag,q,E)*.7;pw[q]=0;idle[q]={};
-        for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._stg>S.day||!pl&&cgStay(u))continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45&&(pl||!axNoFort(u,E)))res.push([u,unitPow(u,E,true),d])}}
+        for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._stg>S.day||u._ja!=null/* 聯合進攻集結中 */||!pl&&cgStay(u))continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45&&(pl||!axNoFort(u,E)))res.push([u,unitPow(u,E,true),d])}}
       if(!res.length)continue;res.sort((x,y)=>y[1]-x[1]);const by={};let n=0;
       for(const u of T[tag].sort((x,y)=>x.org-y.org)){const A=pl?AM[op(u)]:null;if(pl&&(!A||A.hold||A.obj==null))continue;
         const ok=r=>{const v=r[0],q=v.p;if(r.x||pl&&v.army!==A.id)return false;if(pl&&q!==u.p&&armyKeep(N,A)>=idle[q][v.army])return false;return pw[q]-r[2]>=thr[q]||thr[q]<=0};
@@ -561,7 +561,7 @@ const jaSee=j=>S.player&&S.fac[j.f]&&S.fac[j.f].m.includes(S.player);
 function jointDay(){if(!jaOn())return;const J=S.joint=S.joint||[];if(!J.length&&S.day%JA_DAYS)return;
   const end=(j,why)=>{jaFree(j);j.x=1;(S.jaCD=S.jaCD||{})[j.f+j.e]=S.day;if(why&&jaSee(j))log(`${j.ts.map(nm).join('、')}取消了對${pname(j.e)}的聯合進攻:${why}。`,'','mil')};
   for(const j of J){const F=S.fac[j.f],e=j.e;if(!F||!j.ts.every(t=>alive(t)&&F.m.includes(t)&&atWar(t,S.prov[e].c))){end(j,'局勢已經改變');continue}
-    /* 自己的前線守不住的國家先把師收回去 */for(const t of j.ts){const U=DP_SUR.get(t);if(U&&U.S===S&&S.day-U.d<=5&&U.left<0||!N_(t).ai)for(const u of S.units)if(u.tag===t&&u._ja===e){u._ja=undefined;u._jaP=undefined}}
+    /* 自己的前線守不住的國家先把師收回去 */for(const t of j.ts){const U=DP_SUR.get(t),all=!N_(t).ai;let k=all?1e9:U&&U.S===S&&S.day-U.d<=5&&U.left<0?Math.ceil(-U.left):0;if(k<=0)continue;/* 缺幾個收幾個,還沒到集結地的先收 */const L=S.units.filter(u=>u.tag===t&&u._ja===e).sort((a,b)=>(a.p===a._jaP)-(b.p===b._jaP)).slice(0,k);for(const u of L){u._ja=undefined;u._jaP=undefined}if(!all)U.left+=L.length}
     const us=S.units.filter(u=>u._ja===e&&j.ts.includes(u.tag));for(const u of us)if(u.sea||u.att!=null||u.str<.4||!friendly(u.tag,u._jaP)||!canStrike(u.tag,u._jaP,e)){u._ja=undefined;u._jaP=undefined}
     const go=us.filter(u=>u._ja===e);if(go.length<2||new Set(go.map(u=>u.tag)).size<2){end(j,'兵力不足');continue}
     for(const u of go)if(u.p!==u._jaP&&!u.path.length){const pa=findPath(u.tag,u.p,u._jaP,u.type,true);if(pa&&pa.length){u.path=pa;mvNote(u,'af','聯合進攻集結')}else{u._ja=undefined;u._jaP=undefined}}
@@ -670,7 +670,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     let dpF=null,dpJ=null,dpH=null;/* 分兵(見 DP_*):dpF = 每省不能再抽走的師數(守軍+準備進攻的師) */
     if(dpOn()){const al={};for(const p of fr)al[p]=0;for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in al)al[d]++}
       const hold=dpH={};let hs=0;for(const p of fr){let v=0,n=0;for(let i=0;i<mine.length;i+=Math.max(1,mine.length>>4)){v+=unitPow(mine[i],p,false);n++}const m=Math.max(1,provCap(p)-al[p]);hold[p]=Math.min(m,dpHold(N,p,pt,n?v/n:1));if(!ownC(S.prov[p].c))hold[p]=Math.min(hold[p],Math.max(1,Math.round(desired[p])));hs+=hold[p]}
-      const sur=(left,at)=>DP_SUR.set(tag,{S,d:S.day,left,at:at||new Set(),hold,bad:new Set([...neck,...pocket]),n:mine.length});/* 聯合進攻(JA_*)用:守住前線、自己的進攻之外多出來的師 */if(hs>usable)sur(-1);
+      const sur=(left,at)=>DP_SUR.set(tag,{S,d:S.day,left,at:at||new Set(),hold,bad:new Set([...neck,...pocket]),n:mine.length});/* 聯合進攻(JA_*)用:守住前線、自己的進攻之外多出來的師 */if(hs>usable)sur(usable-hs);
       const fill=(room,wt,x)=>{for(let it=0;it<4&&x>.5;it++){let tw=0;for(const p of fr)if(room(p)>.01)tw+=wt(p);if(tw<=0)break;let g=0;for(const p of fr){const r=room(p);if(r<=.01)continue;const a=Math.min(r,x*wt(p)/tw);desired[p]+=a;g+=a}x-=g;if(g<.01)break}return x};
       if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length)}
       else{dpJ=dpPlan(N,fr,mine,usable,hold,al,pt,ownC,window.CAPT==='oldstg'?null:new Set([...neck,...pocket]));{const at=new Set();let k=0;for(const j of dpJ){k+=j.n;for(const id in j.at)at.add(id)}sur(usable-hs-k,at)}dpF={};for(const p of fr)dpF[p]=hold[p];for(const j of dpJ)for(const[p,n]of j.q)if(p in dpF)dpF[p]+=n;for(const p of fr)dpF[p]=Math.min(dpF[p],Math.max(1,provCap(p)-al[p]));let x=usable;for(const p of fr){desired[p]=dpF[p];x-=dpF[p]}
@@ -805,7 +805,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       return sxC[x]=en>0&&my>=en*STALL_RATIO};
     const hitP=new Set();if(nearOn())for(const u of S.units)if(u.att!=null&&!u.sea)hitP.add(u.att);
     for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=defEstPow(tag,e,hitP);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
-      for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;if(XR[q]&&S.prov[e].o!==tag&&!NB[XE[q]].includes(e))continue;/* 出口快守不住:不再往外打(可以打出口旁邊的敵軍) */const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle0(u)&&!cgStay(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
+      for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;if(XR[q]&&S.prov[e].o!==tag&&!NB[XE[q]].includes(e))continue;/* 出口快守不住:不再往外打(可以打出口旁邊的敵軍) */const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle0(u)&&u._ja==null/* 聯合進攻集結中的師不單獨進攻 */&&!cgStay(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
         // 留守:足以擋住其他相鄰敵軍的兵力
         const thr=keepThr(tag,q,e);
         here.sort((a,b)=>unitPow(a,q,false)/unitPow(a,e,true)-unitPow(b,q,false)/unitPow(b,e,true));

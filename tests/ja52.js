@@ -22,7 +22,8 @@ const r=await p.evaluate(()=>{const o=[];const ok=(n,c,x)=>o.push((c?'ok   ':'FA
  {const X=setup(hit.n,{capt:'oldja'});jointDay();ok('關閉後不會發動',!(S.joint||[]).length)}
  {const X=setup(hit.n,{player:'ENG'});jointDay();ok('玩家的部隊不調動',!S.units.some(u=>u.tag==='ENG'&&u._ja!=null)&&!(S.joint||[]).length)}
  {const X=setup(hit.n,{left:0});jointDay();ok('沒有多的師就不出兵',!(S.joint||[]).length)}
- {const X=setup(hit.n);jointDay();DP_SUR.get('FRA').left=-1;S.day++;jointDay();ok('前線守不住就收回',!S.units.some(u=>u.tag==='FRA'&&u._ja!=null))}
+ {const X=setup(hit.n);jointDay();const nf=()=>S.units.filter(u=>u.tag==='FRA'&&u._ja!=null).length;const a=nf();DP_SUR.get('FRA').left=-1;S.day++;jointDay();const c=nf();S.day++;jointDay();ok('前線缺 1 個師只收回 1 個',c===a-1&&nf()===c,a+'→'+c+'→'+nf());DP_SUR.get('FRA').left=-50;S.day++;jointDay();ok('前線缺很多就全部收回',!nf())}
+ {const X=setup(hit.n);jointDay();const us=S.units.filter(u=>u._ja!=null);for(const u of us){u.p=u._jaP;u.path=[]}rebuildIndex();for(const t of['FRA','ENG'])aiArmy(N_(t));ok('集結中的師不會自己先打',us.length>0&&!us.some(u=>u._ja!=null&&(u.att!=null||u.path[0]===X.e)))}
  {const X=setup(hit.n);jointDay();for(const u of S.units)if(u._ja!=null)u.org=.3;S.day+=30;for(const t of['FRA','ENG'])DP_SUR.get(t).d=S.day;jointDay();ok('30 天湊不齊就解散',!S.units.some(u=>u._ja===X.e)&&!S.joint.some(j=>j.e===X.e))}
  window.CAPT=undefined;return o});
 console.log(r.join('\n'));console.log('errs',JSON.stringify(p._errs||[]));const f=r.filter(x=>x.startsWith('FAIL')).length;console.log(`${r.length-f} 過 ${f} 失敗`);await b.close();process.exit(f?1:0)})();
