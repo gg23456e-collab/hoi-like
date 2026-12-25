@@ -101,7 +101,7 @@ const SP_CD=90,SP_CD_KM=250;function spCool(N,e){const C=N._spCD;if(!C)return fa
 /* 主攻方向(所有電腦國家相同,只改兵力分配與進攻順序,不加戰力,出兵門檻不變;CAPT=oldmf 關閉):
    不必等停滯,交戰時就從離前線 MF_R 格內、勝利點 MF_PV 以上的敵方城市選一個,勝利點 ÷ 格數最高的優先。
    原本只有停滯 20 天才會集中兵力,而且挑最好打的;日本開戰第一年約一半的進攻打在長城外與西北,一直有進展就一直不算停滯 */
-const MF_PV=5,MF_R=3,MF_SW=1.3,MF_LOW=1,MF_SEA=4,MF_SEAT=10,MF_GIVE=45,MF_CD=90;/* 隔著海的地段:每 MF_SEAT 天最多 MF_SEA 個師走到港口,再照原本的海運規則運過去 */
+const MF_PV=5,MF_R=3,MF_SW=1.3,MF_LOW=1,MF_SEA=4,MF_SEAT=10,MF_GIVE=60,MF_CD=90;/* 隔著海的地段:每 MF_SEAT 天最多 MF_SEA 個師走到港口,再照原本的海運規則運過去 */
 function mfOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldmf')}
 /* 每個敵方省份離我方前線幾格(只經過敵方省份,前線旁邊是 1) */
 function mfHops(tag,fr){return bfsHops(tag,fr,y=>atWar(tag,S.prov[y].c))}
