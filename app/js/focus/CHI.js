@@ -45,7 +45,7 @@ const C_GER_OK={f:()=>alive('GER')&&!(N_('GER').focus&&N_('GER').focus.done.incl
 const C_AID={f:N=>['chi_sov_aid','chi_us_aid','chi_lendlease'].some(id=>hasSpirit(N,id)),t:'有蘇聯或美國的援助'};
 // 抗日盟友:同陣營,或雙方都在和日本交戰(中國留在自己的陣營時,仍算並肩作戰)
 const chiPartner=(N,t)=>alive(t)&&(allied(N.tag,t)||atWar(N.tag,'JAP')&&atWar(t,'JAP'));
-const C_HUMP={f:N=>!hasSpirit(N,'chi_burma')&&chiPartner(N,'USA'),t:'滇緬公路已中斷,且與美國同陣營或一起對日作戰'};
+const C_HUMP={f:N=>chiPartner(N,'USA'),t:'與美國同陣營或一起對日作戰'};
 const C_EXPED={f:N=>chiPartner(N,'ENG')&&atWar('JAP','ENG'),t:'日本與英國交戰中,且與英國同陣營或一起對日作戰'};
 const C_INTEG={f:N=>(N.integrated||0)>=2,t:'已整編 2 個以上的地方軍'};
 // 沿海與大後方:先選的一個不受限制;另一個要等很後面的條件
@@ -102,19 +102,21 @@ function chiExped(N,n){const k=provByCity('昆明');let p=k>=0&&S.prov[k].c===N.
   if(p<0){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
 
 // ---------- 援華運輸路線:對日戰爭期間,援助要有路才運得進來,超過上限的部分不會送達(玩家和電腦相同) ----------
-// 西北公路:蘇聯的援助,最多 9(1937–39 年電腦局實際就是 9,不受影響;第一次試過 6,重慶 4 局全失守)。海外(美國等):滇緬公路 6;中斷後改駝峰航線 3;中印公路 +3。
+// 西北公路:蘇聯的援助,最多 9(1937–39 年電腦局實際就是 9,不受影響;第一次試過 6,重慶 4 局全失守)。海外(美國等):滇緬公路 6;駝峰航線(0.49 起可以和滇緬公路同時使用)第 1 年 3、第 2 年 6、第 3 年起 9;中印公路 +3。
 // 公路的國家精神仍各自帶來外援(經這條路買進的物資),和其他海外援助一起受上限限制。CAPT=oldcroute 恢復沒有上限的舊規則
-const CR_NW=9,CR_BURMA=6,CR_HUMP=3,CR_LEDO=3;
+const CR_NW=9,CR_BURMA=6,CR_HUMP=[3,6,9],CR_LEDO=3;
+/* 駝峰航線開通第幾年(0 起算)。開通日記在 S.humpD;舊存檔已經開通的,從讀檔後第一次計算那天算起 */
+function chiHumpY(){if(S.humpD==null)S.humpD=S.day;return Math.min(CR_HUMP.length-1,Math.floor((S.day-S.humpD)/365))}
 function chiRouteOn(N){return !!(S.exp&&N&&N.tag==='CHI'&&N.alive&&alive('JAP')&&atWar('CHI','JAP')&&!(typeof window!=='undefined'&&window.CAPT==='oldcroute'))}
 function chiRoute(N){if(!chiRouteOn(N))return null;const U=N_('USA'),V=N_('SOV');let nw=S.sovAid||0,sea=0;const g=N.lend>0&&U&&U.alive?(mods(U).lendGive||0):0;sea=Math.max(0,Math.round((N.lend-nw)*(1+g)));
   const m=Math.round(mods(N).lend||0),sv=hasSpirit(N,'chi_sov_aid')?3:0;nw+=sv;sea+=m-sv;
   if(S.aidQ)for(const a of S.aidQ)if(a.k==='fac'&&a.t==='CHI'&&a.on){if(a.f==='SOV')nw+=a.n;else sea+=a.n}
-  sea=Math.max(0,sea);const burma=hasSpirit(N,'chi_burma'),hump=!burma&&(hasSpirit(N,'chi_hump')||!!(U&&U.alive&&U.focus&&U.focus.done.includes('ul_hump'))),ledo=hasSpirit(N,'cl_ledo');
-  const nc=V&&V.alive&&!atWar('CHI','SOV')?CR_NW:0,sc=(burma?CR_BURMA:0)+(hump?CR_HUMP:0)+(ledo?CR_LEDO:0),names=[burma&&'滇緬公路',hump&&'駝峰航線',ledo&&'中印公路'].filter(Boolean);
-  return{nw,nc,sea,sc,names,tot:Math.min(nw,nc)+Math.min(sea,sc),lost:Math.max(0,nw-nc)+Math.max(0,sea-sc)}}
+  sea=Math.max(0,sea);const burma=hasSpirit(N,'chi_burma'),hump=hasSpirit(N,'chi_hump')||!!(U&&U.alive&&U.focus&&U.focus.done.includes('ul_hump')),hy=hump?chiHumpY():0,ledo=hasSpirit(N,'cl_ledo');
+  const nc=V&&V.alive&&!atWar('CHI','SOV')?CR_NW:0,sc=(burma?CR_BURMA:0)+(hump?CR_HUMP[hy]:0)+(ledo?CR_LEDO:0),names=[burma&&'滇緬公路',hump&&'駝峰航線',ledo&&'中印公路'].filter(Boolean);
+  return{nw,nc,sea,sc,names,hump:hump?{y:hy+1,cap:CR_HUMP[hy],next:hy+1<CR_HUMP.length?{cap:CR_HUMP[hy+1],d:S.humpD+365*(hy+1)}:null}:null,tot:Math.min(nw,nc)+Math.min(sea,sc),lost:Math.max(0,nw-nc)+Math.max(0,sea-sc)}}
 // 某國的援助還能多運進幾座(沒有路線限制時回傳無限大)
 function chiRouteRoom(N,from){const r=chiRoute(N);return !r?Infinity:from==='SOV'?Math.max(0,r.nc-r.nw):Math.max(0,r.sc-r.sea)}
-function chiRouteText(N){const r=chiRoute(N);if(!r||!(r.nw+r.sea+r.sc>0))return'';const L=[`西北公路(蘇聯):送達 ${Math.min(r.nw,r.nc)} / 上限 ${r.nc}`,`${r.names.length?r.names.join('+'):'海外路線'}(美國等):${r.sc?`送達 ${Math.min(r.sea,r.sc)} / 上限 ${r.sc}`:r.sea?'沒有路線':'尚未開通'}`];return L.join(';')+(r.lost?`。有 ${r.lost} 座運不進來`:'')}
+function chiRouteText(N){const r=chiRoute(N);if(!r||!(r.nw+r.sea+r.sc>0))return'';const L=[`西北公路(蘇聯):送達 ${Math.min(r.nw,r.nc)} / 上限 ${r.nc}`,`${r.names.length?r.names.join('+'):'海外路線'}(美國等):${r.sc?`送達 ${Math.min(r.sea,r.sc)} / 上限 ${r.sc}`:r.sea?'沒有路線':'尚未開通'}`];const h=r.hump;return L.join(';')+(r.lost?`。有 ${r.lost} 座運不進來`:'')+(h?`。駝峰航線開通第 ${h.y} 年${h.next?'':'以上'},上限 ${h.cap}${h.next?(x=>`,${x.y}/${x.m}/${x.d} 起增加到 ${h.next.cap}`)(dateOf(h.next.d)):''}`:'')}
 // ---------- 整編地方軍(設計決定第 2 條) ----------
 // 電腦軍閥是否接受:國民政府穩定、戰況不差較願意;自己快撐不住較願意;共產黨與非共產黨之間幾乎不接受
 function warlordEval(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0))*.5;const why=[];
