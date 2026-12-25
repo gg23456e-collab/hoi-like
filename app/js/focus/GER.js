@@ -191,7 +191,7 @@ Object.assign(EVX,{
 EXP_EVENTS.push(
   // 誰發起就問另一方:德國走親日路線 → 問日本;日本國策發起 → 問德國(德國正在或已經走親華路線時,AI 德國會拒絕)
   {id:'anticom',cond:()=>alive('GER')&&alive('JAP'),run(){
-    const sign=()=>{S.fired.anticomOK=true;S.wt+=2;FX.pp(N_('JAP'),25);const C=N_('CHI');if(C)removeSpirit(C,'ger_advisors','德國改與日本合作');log('德日簽訂防共協定,德國停止對中國的軍事援助。','big')};
+    const sign=()=>{S.fired.anticomOK=true;S.wt+=2;FX.pp(N_('JAP'),25);const C=N_('CHI');if(C&&C.alive&&S.player==='CHI'&&hasSpirit(C,'ger_advisors')&&typeof ltrQ==='function'&&ltrOn())ltrQ('ger_adv','GER','geradv','德國顧問把講義留在桌上,翻到還沒教的那一頁。',`${ltrYm(S.day)},德國和日本簽訂防共協定,停止對我國的軍事援助。`,{pri:3,ttl:90});if(C)removeSpirit(C,'ger_advisors','德國改與日本合作');log('德日簽訂防共協定,德國停止對中國的軍事援助。','big')};
     const G=N_('GER'),gf=G.focus||{done:[]};
     if(gf.done.includes('ger_japan')){ask('JAP','防共協定','德國提議簽訂防共協定,共同對抗共產國際。要簽署嗎?',[['簽署',sign],['拒絕',()=>{}]],0,'GER');return}
     const pro=gf.done.includes('ger_china')||gf.cur==='ger_china';

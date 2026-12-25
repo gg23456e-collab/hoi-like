@@ -18,6 +18,9 @@ function ltrMark(k,t,x){if(!ltrOn())return;const L=ltrS();const o=L.m[k+':'+t];i
 function ltrUnmark(k,t){if(S&&S.ltr)delete S.ltr.m[k+':'+t]}
 /* 排進待寄:id 每局一次;grp 同一個起點只走到一個結局;o:{pri 優先, ttl, from 寄件地(沒有政府時用城市名)} */
 function ltrQ(id,who,grp,txt,why,o){const L=ltrS();if(L.seen[id]||L.done[grp])return false;L.seen[id]=S.day;L.done[grp]=id;o=o||{};L.q.push({id,t:who,x:txt,w:why,d:S.day,p:o.pri||1,e:S.day+(o.ttl||LTR_TTL),f:o.from||null});return true}
+/* 盟友投降:一局一封。大國,或和我國一起對同一個敵人打了 180 天以上的盟友才寄(開戰幾天就投降的小國不寄) */
+function ltrFall(t,wars){if(!ltrOn()||t===S.player)return;const me=S.player,N=N_(t),w=[...wars].filter(e=>atWar(me,e)).map(e=>Math.max(...[[t,e],[me,e]].map(k=>(S.warStart||{})[k.sort().join('-')]??S.day))),d=w.length?S.day-Math.min(...w):0;if(!w.length||!N.major&&d<180)return;
+  const x=dateOf(S.day),c=ltrCap(t);ltrQ('ally_fall',t,'ally_fall',`${nm(t)}的電台從${x.m}月${x.d}日起沒有再開機。最後一則是:「我們還在。」`,`${ltrYm(S.day)},盟友${nm(t)}投降了。`,{pri:3,ttl:90,from:c!=null&&c>=0?pname(c):nm(t)})}
 function ltrCap(t){const N=N_(t);return N?(N.cap0!=null?N.cap0:N.capital):null}
 function ltrMine(i){const c=S.prov[i].c;return c===S.player||allied(S.player,c)}
 /* 部隊在這個省份裡或旁邊的師數(各國) */
