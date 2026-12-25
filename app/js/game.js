@@ -1608,6 +1608,8 @@ const guarPaid=(N,t)=>!!(N.guarB&&N.guarB[t]!=null&&N.guar.includes(t));
 function guarUpkeep(N){if(!N.guarB)return 0;let k=0;for(const t of N.guar)if(N.guarB[t]!=null&&alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t))k++;/* 已經同陣營或互相交戰的不算 */return k*GUAR_PP}
 const guarDistrust=N=>N.guarBrk!=null&&S.day-N.guarBrk<GUAR_BRK;
 function guarThreat(t){return Object.values(S.nations).some(X=>X.alive&&X.tag!==t&&!atWar(X.tag,t)&&(demandsOn(X.tag,t)||planTarget(X)===t))}
+/* 不能主動宣戰的國家,也不能自己按「保證獨立」(0.50,所有國家相同):保證等於預先答應參戰,原本可以繞過宣戰限制。國策與事件給的保證不受影響 */
+function guarWhy(N){if(!S.exp||!mods(N).noDeclare)return'';const L=(N.spirits||[]).filter(x=>SPIRITS[x.id]&&SPIRITS[x.id].m&&SPIRITS[x.id].m.noDeclare).map(x=>SPIRITS[x.id].n);return`${L.length?`「${L.join('、')}」`:'國家精神'}期間不能主動宣戰,也不能保證別國獨立(保證等於答應參戰)`}
 function guarAdd(N,t){if(N.guar.includes(t))return;N.guar.push(t);(N.guarB=N.guarB||{})[t]=S.day}
 function guarDrop(N,t){const thr=guarThreat(t);N.guar=N.guar.filter(x=>x!==t);if(N.guarB)delete N.guarB[t];(N.guarBrkT=N.guarBrkT||{})[t]=S.day;N.guarBrk=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);if(thr)N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);return thr}
 /* 誰最可能進攻 t:只用公開的事(索取領土、製造藉口、接壤的不同意識形態大國、併吞過它的鄰國) */

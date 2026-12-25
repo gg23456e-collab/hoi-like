@@ -34,5 +34,9 @@ const {open}=require(process.env.H||'./sim/h.js');
     ok('不是空軍的原因:沒有按鈕',btn({cs:'補給不足'}).length===0);let x=btn({cs:'敵方空軍佔優(守方戰力 +12%,含近接支援)'});ok('因為空軍輸:有按鈕',x.length===1);
     ok('我軍因為空軍打贏:沒有按鈕',btn({cs:'攻方空軍佔優(制空權與近接支援)',won:true}).length===0);x=btn({cs:'敵方空軍佔優(守方戰力 +12%,含近接支援)'});x[0].click();ok('點了打開那個空域',UI_.tab==='air'&&UI_.az===PAZ[e],AZ[UI_.az].name);
     S.log=[];log(dtl(btHead({...base,cs:'敵方空軍佔優(守方戰力 +12%)'}),'x'),'','mil');UI_.logOpen=true;UI_.tab='overview';renderPane(true);ok('日誌也有按鈕',document.querySelectorAll('[data-act="airgo"]').length===1,S.log[0].msg)}
+  /* 不能主動宣戰的國家不能自己保證獨立 */
+  {const go=tag=>{newGame(tag,{exp:true});rebuildIndex();computeSupply();computeAir();UI_.started=true;UI_.tab='dip';UI_.dipSel='CHI';renderPane(true);return N_(tag)};const q=()=>document.querySelectorAll('[data-act="guar"]').length,tx=()=>document.getElementById('pane').textContent;
+    let N=go('USA');ok('美國孤立主義:按鈕不能按,寫出原因',q()===0&&/不能保證獨立:「孤立主義」/.test(tx()),guarWhy(N));FX.guar(N,'CHI');ok('國策給的保證不受影響',N.guar.includes('CHI'));N.guar=[];
+    setSpiritLv(N,'usa_iso',.2);renderPane(true);ok('孤立主義減弱但還在:仍然不能',q()===0);setSpiritLv(N,'usa_iso',0);renderPane(true);ok('孤立主義消失後可以按',q()===1&&!guarWhy(N));N=go('ENG');ok('英國照常可以按',q()===1);N=go('FRA');ok('法國照常可以按',q()===1)}
   return out});
   console.log(R.join('\n'));console.log('errs',JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})();
