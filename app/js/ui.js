@@ -1776,7 +1776,7 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   // 參戰部隊取自戰鬥結算時的名單(結算後組織過低的攻方會停止進攻,不能再用「正在進攻」篩選)
   const A=(b.us||[]).filter(u=>!u.dead),D=(b.ds||[]).filter(d=>!d.dead&&d.p===p);const stopped=!A.some(u=>u.att===p);
   const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
-  const side=(l,t,n,nAll,def)=>`${[...new Set(l.map(u=>u.tag))].map(x=>flagHTML(x,'s')).join('')||flagHTML(t,'s')} ${n} 師上場${nAll>n?(def?`、${nAll-n} 師在後面輪替(不恢復組織度,承受一半壓力)`:`、${nAll-n} 師超出寬度(排隊造成縱深壓力)`):''} · 兵力 ${pct(avg(l,u=>u.str))} · 組織 ${pct(avg(l,u=>u.org))}`;
+  const side=(l,t,n,nAll,def)=>`${[...new Set(l.map(u=>u.tag))].map(x=>flagHTML(x,'s')).join('')||flagHTML(t,'s')} ${n} 師上場${nAll>n?(def?`、${nAll-n} 師在後面輪替(不恢復組織度,承受四分之一壓力)`:`、${nAll-n} 師超出寬度(排隊造成縱深壓力)`):''} · 兵力 ${pct(avg(l,u=>u.str))} · 組織 ${pct(avg(l,u=>u.org))}`;
   const me=S.player&&(b.at===S.player||allied(S.player,b.at))?'a':S.player&&(b.dt===S.player||allied(S.player,b.dt))?'d':'';
   const adv=me==='d'?1/b.r:b.r;const col=!me?'':adv>1.1?'color:#8fcf6f':adv<.9?'color:#e8866a':'color:#e6c070';
   const lossD=.055*Math.min(6,b.r),lossA=.055*Math.min(6,1/b.r);

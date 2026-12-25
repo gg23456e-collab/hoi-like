@@ -1146,6 +1146,8 @@ var DEPTH_K=1.65;function depthOn(){return S.exp&&!(typeof window!=='undefined'&
 function depthF(resW,capW,E){if(!depthOn()||capW<=0)return 1;return 1+DEPTH_K/((TERRAIN[PT[E]]||{}).move||1)*Math.min(1,Math.max(0,resW/capW))}
 /* 估算用:一群要進攻的師,超出寬度的部分算預備隊。最多算超出寬度的 DEPTH_EST 倍:電腦一個目標最多派 1.3 倍寬度,只算真的會派出去的預備隊(所有國家、玩家的集團軍相同;CAPT=oldde 不算)。
    DEPTH_AI=true 是更早試過的版本(算滿 1 倍、派到 2 倍寬度):蘇聯 3 局有 2 局投降,太強,所以關著 */var DEPTH_AI=false,DEPTH_EST=.3;function depthEst(us,capW,E){if(!depthOn()||!DEPTH_AI&&window.CAPT==='oldde')return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(DEPTH_AI?w-capW:Math.min(w-capW,capW*DEPTH_EST),capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
+/* 排不進戰場的守軍每天承受的壓力(相對前排,所有國家相同;0.50 由 50% 改為 25%,CAPT=oldrv 恢復) */
+const RSV_K=.25;function rsvK(){return typeof window!=='undefined'&&window.CAPT==='oldrv'?.5:RSV_K}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();const tired=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<ATK_ORG||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){if(u.tag===S.player&&u.org<ATK_ORG){const k=u.p+'|'+u.att;tired.set(k,(tired.get(k)||0)+1)}u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const[k,n]of tired){const[a,b]=k.split('|').map(Number);log(`${pname(a)}的 ${n} 個師組織度低於 ${Math.round(ATK_ORG*100)}%,太累了無法進攻${pname(b)},命令已取消。先原地休息,等組織度恢復再下令。`,'warn','mil')}
@@ -1173,7 +1175,7 @@ function battles(){S.battles=[];
     const coA=casOrg(at,E,nbz),coD=casOrg(dt,E,nbz);if(coA)for(const d of D)d.org=Math.max(0,d.org-coA);if(coD)for(const a of A)a.org=Math.max(0,a.org-coD);/* 近接支援打組織度 */
     ctbBattle(E,pa,pd,s0);/* 戰爭貢獻 */
     // 預備隊也承受部分壓力(避免無限堆疊)
-    if(Dall.length>D.length){const k=dpF*.5*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
+    if(Dall.length>D.length){const k=dpF*rsvK()*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz),coA,coD,bomb});if(bomb)for(const d of Dall)d.entr=Math.max(0,d.entr-bomb);genXP(A);genXP(D);
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;
