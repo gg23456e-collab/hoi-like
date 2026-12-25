@@ -1,8 +1,8 @@
 // 國內來信(0.48.3):國內的人寫來的信。只有文字,不影響任何數值;只對玩家國家作用。內容是遊戲寫的,不是史料原文。
 // 規則:不排隊。寄出的那一天才看「現在」的情況挑信,信裡說的事都要在當天成立;事情變了就不會寄。
-// 一局最多 HM_MAX 封、兩封至少隔 HM_GAP 天、同一句話一局只寄一次、同一類至少隔 HM_CAT 天。CAPT=nohome 關閉
+// 每年(遊戲裡的年份)最多 HM_YR 封,收復家鄉的信不佔額度(0.49;原本一局最多 5 封,打很久的戰爭後面幾年都收不到信)、兩封至少隔 HM_GAP 天、同一句話一局只寄一次、同一類至少隔 HM_CAT 天。CAPT=nohome 關閉
 'use strict';
-const HM_MAX=5,HM_GAP=120,HM_CAT=540,HM_FOREIGN=20;/* 和外國來信至少隔幾天 */
+const HM_YR=1,HM_GAP=120,HM_CAT=540,HM_FOREIGN=20;/* 和外國來信至少隔幾天 */
 const HM_LOSS=5,HM_LOSS_D=[25,70],HM_CAS=.1;/* 同一個集團軍 30 天內被殲滅 5 個師;一年傷亡達到可動員人口的 10% */
 function hmS(){return S.hm||(S.hm={n:0,last:-999,u:{},cat:{},loss:[],lost:{},back:{},mp:[],f:{},d0:S.day})}
 function hmOn(){return !!(S&&S.exp&&S.player&&N_(S.player)&&N_(S.player).alive&&!(typeof window!=='undefined'&&window.CAPT==='nohome'))}
@@ -66,8 +66,10 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   if(me==='USA'&&war&&ws>=180&&plane)add(6,'nat','我以前縫裙子,現在做機翼。尺寸大很多,線還是要走直的。',null,'我國的工廠正在生產飛機。');
   if(me==='JAP'&&war&&ws>=730&&plane&&dateOf(S.day).y>=1941)add(6,'nat','家裡的鍋子交上去了。孩子問,會變成飛機的哪一個部分。我說,翅膀。',null,'我國的工廠正在生產飛機。');
   return R}
-function hmSend(){const H=hmS();if(H.n>=HM_MAX||S.day-H.last<HM_GAP||S.ltr&&S.day-S.ltr.last<HM_FOREIGN)return;
+/* 今年寄過幾封一般的信。舊存檔沒有這個紀錄:最後一封在今年就算 1 封 */
+function hmYr(H){const y=dateOf(S.day).y;if(!H.yr)H.yr={y,n:H.n>0&&H.last>=0&&dateOf(H.last).y===y?1:0};if(H.yr.y!==y)H.yr={y,n:0};return H.yr}
+function hmSend(){const H=hmS();if(S.day-H.last<HM_GAP||S.ltr&&S.day-S.ltr.last<HM_FOREIGN)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
-  const q=hmList().filter(x=>H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
+  const Y=hmYr(H);const q=hmList().filter(x=>x[1]==='back'||Y.n<HM_YR).filter(x=>H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;if(c!=='back')Y.n++;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
   const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`)}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(hmOn()){hmTrack();hmSend()}}catch(e){if(!window._hmErr){window._hmErr=1;console.error(e)}}return r}}

@@ -26,6 +26,6 @@ const r=await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯
  init('CHI');war('CHI','JAP',300);let k=0;for(let i=0;i<NL&&k<9;i++)if(PV[i]>=5&&P[i].tag==='CHI'&&!['南京','重慶'].includes(pname(i))){S.prov[i].c='JAP';S.prov[i].capD=S.day-200;k++}S.prov[pv('南京')].c='JAP';S.prov[pv('南京')].capD=S.day-250;hmTrack();T('中國學校',' 黑板'.trim(),true);ok('南京不寫信',!hmList().some(x=>x[3]==='南京'));hmMoved(N_('CHI'),3,1,pv('重慶'));S.day+=20;T('木船','木船',true);
  init('ITA');war('ITA','ENG',400);T('義大利大衣','大衣',true);
  // 寄送:間隔、上限、進信箱
- UI.evOpen=false;UI.evq=[];UI.pauseList=[];const box=()=>(S.mail||[]).filter(x=>/^國內來信/.test(x.h)).length,b0=box();hmSend();ok('寄出一封並進信箱',box()===b0+1,(S.mail||[]).slice(-1));S.day+=60;hmSend();ok('120 天內不再寄',box()===b0+1);for(let i=0;i<40;i++){S.day+=130;S.hm.cat={};S.hm.u={};hmSend()}ok('一局最多 5 封',S.hm.n===5,S.hm.n);
+ UI.evOpen=false;UI.evq=[];UI.pauseList=[];const box=()=>(S.mail||[]).filter(x=>/^國內來信/.test(x.h)).length,b0=box();hmSend();ok('寄出一封並進信箱',box()===b0+1,(S.mail||[]).slice(-1));S.day+=60;hmSend();ok('120 天內不再寄',box()===b0+1);for(let i=0;i<40;i++){S.day+=130;S.hm.cat={};S.hm.u={};hmSend()}const yc={};for(const m of S.mail)if(/^國內來信/.test(m.h)&&!/我們回到/.test(m.x)){const y=dateOf(m.d).y;yc[y]=(yc[y]||0)+1}ok('每年最多 1 封(收復的不算),後面幾年也收得到',Object.values(yc).every(x=>x===1)&&Object.keys(yc).length>5,yc);
  return R});
 console.log(r.join('\n'));console.log('errs',JSON.stringify(errs||[]));await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,700));process.exit(1)});
