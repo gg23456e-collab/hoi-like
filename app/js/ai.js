@@ -872,12 +872,15 @@ function retakeHome(N,mine,stopped,opt={}){const tag=N.tag;const LH=opt.stage?ne
         u.path=path;u._rtB=b;u._rtD=S.day;resp.add(u);mvNote(u,'rt','本土'+pname(b)+'被佔');n++;if(ld)hdB--}
       if(n){rb++;if(!stg){const R=(N._rt=N._rt||{})[b]=(N._rt||{})[b]||{f:0};if(R.on==null){R.on=S.day;R.r=null}}}}
   return resp}
+const PLAN_W=3,MARCO_PREP=40;
 function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<20)return;N._pd=S.day;
-  const w={};let tw=0;
+  const w={};let tw=0;const pl=window.CAPT==='oldplan'?null:planTarget(N);
   // 日本把滿洲國邊境當自己的邊防(關東軍),避免開戰時大陸上沒有部隊
   const own=c=>c===tag||(tag==='JAP'&&c==='MAN');
   for(let i=0;i<NL;i++){if(!own(S.prov[i].c))continue;let s=0;for(const q of NB[i]){const c=S.prov[q].c;if(own(c)||allied(tag,c))continue;const X=N_(c);if(!X)continue;s+=(X.major?3:1)*(X.ideo!==N.ideo?1.5:1)*(atWar(tag,c)||c===N.plan?.t?3:1)*(hasNap(tag,c)&&c!==N.plan?.t?.3:1)}
-    if(i===N.capital)s+=2;s=Math.min(s,5);if(s>0){w[i]=s;tw+=s}}
+    if(i===N.capital)s+=2;s=Math.min(s,5);
+    /* 準備進攻(N.plan)的目標旁邊:上限之後再加重,否則和其他邊境一樣是 5,集結不起來(所有電腦國家同一規則;CAPT=oldplan 恢復) */
+    if(pl&&NB[i].some(q=>q<NL&&S.prov[q].c===pl))s*=PLAN_W;if(s>0){w[i]=s;tw+=s}}
   if(!tw)return;const want={};for(const k in w)want[k]=mine.length*w[k]/tw;
   const have={};for(const u of mine){const d=u.path.length?u.path[u.path.length-1]:u.p;have[d]=(have[d]||0)+1}
   let moved=0;
@@ -1190,7 +1193,10 @@ function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');
 const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','shanghai','indo1','indo2','pearl','embargo','tojo']);
 function runEvents(){S.firedD=S.firedD||{};
   // 舊版:巴巴羅薩的固定日期前 120 天,電腦操控的德國開始在蘇聯邊境集結
-  if(!S.exp&&!S.fired.barbarossa){const G=N_('GER');if(G&&G.alive&&G.ai&&!G.plan&&S.day>=dayOf(1941,6,22)-120&&alive('SOV')&&!atWar('GER','SOV')&&!eventBlocked('barbarossa'))G.plan={t:'SOV',d:S.day}}for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS,S.exp?EXP_EVENTS:[])){if(S.fired[ev.id])continue;
+  if(!S.exp&&!S.fired.barbarossa){const G=N_('GER');if(G&&G.alive&&G.ai&&!G.plan&&S.day>=dayOf(1941,6,22)-120&&alive('SOV')&&!atWar('GER','SOV')&&!eventBlocked('barbarossa'))G.plan={t:'SOV',d:S.day}}
+  /* 盧溝橋事變前 MARCO_PREP 天,電腦操控的日本開始在中國邊境集結;事變不會發生或就地解決時取消 */
+  if(window.CAPT!=='oldplan'){const J=N_('JAP'),d=dayOf(1937,7,7);if(J&&J.alive&&J.ai){if(!S.fired.marco){if(S.day>=d-MARCO_PREP&&!eventBlocked('marco')&&alive('CHI')&&!atWar('JAP','CHI')){if(!J.plan)J.plan={t:'CHI',d:S.day}}else if(J.plan&&J.plan.t==='CHI')J.plan=null}else if(J.plan&&J.plan.t==='CHI'&&!atWar('JAP','CHI'))J.plan=null}}
+  for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS,S.exp?EXP_EVENTS:[])){if(S.fired[ev.id])continue;
     const X=S.exp&&(EVX[ev.id]||ev.x);if(X){runEventX(ev,X);continue}
     if(S.day<dayOf(...ev.d))continue;S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;continue}if(ev.cond()){S.firedD[ev.id]=S.day;ev.run()}else S.firedD[ev.id]=-1}
   // 租借法案
