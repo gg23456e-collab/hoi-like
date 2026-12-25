@@ -804,7 +804,7 @@ function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.le
 /* 缺守軍的佔領省份(需要守備、守軍不足、也沒有守軍正在前往) */function occGuardMissing(tag){if(!S.exp)return[];const L=occGuardList(tag);return L.filter(p=>resGar(p)<RES_GAR&&!S.units.some(u=>u.tag===tag&&u.og===p&&!u.dead))}
 function playerOccGuard(N){const tag=N.tag;
   const pool=occGuardPool(N);
-  const n=S.units.filter(u=>u.tag===tag&&!u.sea).length;const got=occGuardAssign(tag,pool,Math.floor(n*OCC_GUARD_MAX),true);
+  const n=S.units.filter(u=>u.tag===tag&&!u.sea).length;/* 和電腦相同:守備合計(含港口與首都留守)最多全軍 25% */const gm=typeof guardOn==='function'&&guardOn()&&N.war.length?Math.max(0,Math.round(n*GUARD_MAX)-S.units.filter(u=>u.tag===tag&&!u.sea&&u.og!=null&&u.ogk).length):1e9;const got=occGuardAssign(tag,pool,Math.min(gm,Math.floor(n*OCC_GUARD_MAX)),true);
   const ms=occGuardMissing(tag);N._ogM=ms.length?{d:S.day,l:ms}:null;
   if(got.length){const by={};for(const[,p]of got)by[p]=(by[p]||0)+1;log(`自動派守備到佔領區:${got.length} 個師前往${Object.keys(by).slice(0,4).map(p=>pname(+p)).join('、')}${Object.keys(by).length>4?'等地':''}駐守(抵抗超過 50%,不守的話到 60% 會被游擊隊切斷補給)。`,'','mil')}}
 /* 留守重要港口(玩家的自動防禦,預設開啟):交戰國有艦隊時,本土勝利點 4 以上的沿海城市先各留 1 個師,再補到 2 個;合計最多全軍 5%。調兵範圍和佔領區守備相同(u.og + u.ogk='port') */
