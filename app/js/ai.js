@@ -556,7 +556,8 @@ const stkFree=(N,p,pt)=>!scOn()&&p===N.capital||!!pt&&NB[p].some(q=>q<NL&&S.prov
    攻:剩下的師挑打得贏的目標(價值 ÷ 需要的師數,高的先),把夠強的師送到旁邊,戰力比到 DP_WIN 就好(好打的目標用普通的師,最強的留給難打的);每 DP_DAYS 天檢查一次,還打得贏的目標保留原班人馬(最多 DP_KEEP 天)。
    其餘:先補各省的守軍(最多守得住的 1.5 倍),再補進攻集結地(不超過補給上限),還有剩就留在後方當預備隊 */
 const DP_WIN=1.15,DP_DAYS=5,DP_HOP=25,DP_STAY=1.5,DP_KEEP=30;const DP_CAN=new Map();
-const dpOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='olddp');
+/* 只供查因用:德蘇開戰後,CAPT=xpG 德國與盟友、xpS 蘇聯 改用舊分兵 */
+const dpOn=()=>{if(!S.exp||window.CAPT==='olddp')return false;const c=window.CAPT,t=window._dpT;if((c==='xpG'||c==='xpS')&&t&&atWar('GER','SOV')&&(c==='xpS'?t==='SOV':t!=='SOV'&&allied(t,'GER')))return false;return true};
 function dpHold(N,p,pt,per){const tag=N.tag,w=(WIDTH[PT[p]]||8)*13,l=[],r2=typeof window!=='undefined'&&window.CAPT==='olddp1'?null:new Set();let k=0,et=null;for(const x of NB[p]){if(x>=NL)continue;const c=S.prov[x].c,w0=atWar(tag,c),pl=pt&&c===pt;if(!w0&&!pl)continue;if(r2)for(const y of NB[x])if(y<NL&&y!==p&&!NB[p].includes(y))r2.add(y);let any=false;for(const u of S.at[x]||[])if(!u.sea&&u.org>.3&&(w0?atWar(tag,u.tag):u.tag===pt)){l.push([u,unitPow(u,p,true)]);any=true;et=et||u.tag}if(any)k++}
   /* 後面一排的敵軍:算 NEAR_K(三分之一),最多算到全部都上來的戰力(受戰場寬度限制)。正在打別的地方的不算 */const l2=[];if(r2)for(const y of r2){const c=S.prov[y].c,w0=atWar(tag,c);if(!w0&&!(pt&&c===pt))continue;for(const u of S.at[y]||[])if(!u.sea&&u.org>.3&&u.att==null&&(w0?atWar(tag,u.tag):u.tag===pt)){l2.push([u,unitPow(u,p,true)]);et=et||u.tag}}
   if(!l.length&&!l2.length)return 1;const cw=Math.round(w*flankMult(et,Math.max(1,k),p));let ap=l.length?capPow(l.slice(),cw):0;if(l2.length)ap=Math.max(ap,Math.min(ap+l2.reduce((a,x)=>a+x[1],0)*NEAR_K,capPow(l.concat(l2),cw)));ap*=zoneMod(et,p,1);let al=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag)&&u.org>.3)al+=unitPow(u,p,false);
@@ -587,7 +588,7 @@ function stkSpread(N,fr,desired,assigned,idle,pt){if(!stkOn())return;const tag=N
     const v=i=>PV[i]+(P[i].s.length?3:0)-d[i]*2-(dst[i]||0)*3;
     for(const u of here){if(k<=0||mv>=STK_MV)break;let b=-1;for(const i of cand)if((dst[i]||0)<STK_N&&(b<0||v(i)>v(b)))b=i;if(b<0)break;const path=findPath(tag,u.p,b,u.type,true);if(!path||!path.length){cand.splice(cand.indexOf(b),1);continue}
       u.path=path;mvNote(u,'dc','不擠在一省');dst[b]=(dst[b]||0)+1;assigned[p]--;k--;mv++}}}
-function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N);
+function aiArmy(N){const tag=N.tag;window._dpT=tag;const pt=planTarget(N);if(S.exp)stallClean(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!(u._rf>S.day&&(u.p===u._rfP||u.path[u.path.length-1]===u._rfP)&&S.prov[u._rfP].c===tag));/* 就近增援中的師(見 aiReinforce)暫不調動 */if(!mine.length)return;
   const idle0=u=>!u.path.length&&u.att==null&&!u.sea&&!(u._stg>S.day&&!hostileAdj(u.tag,u.p)),idle=u=>idle0(u)&&!cgLock(u);/* 前線大城市的守軍下限以內不准調走; 集結中準備登陸的師不調去前線 */
   if(N.war.length){
