@@ -921,9 +921,17 @@ function invDef(tag,t){let s=enemyPowerAt(tag,t);for(const q of NB[t])if(q<NL)s+
 const INV_NEAR=2500;
 /* 遠征軍(大國、所有國家相同):還有打得到的石油、橡膠產地時,保留全軍 15%(最多 12 個師)集結在離目標最近的友方港口,只用來登陸;沒有目標就解散。CAPT=oldxf 關閉 */
 const XF_R=.15,XF_MAX=12,XF_KM=2500;
-function xfTarget(N){const tag=N.tag;if(!resNeed(N))return null;const pt=[];for(let i=0;i<NL;i++)if(P[i].s.length&&friendly(tag,i)&&!hostileAdj(tag,i)&&S.sup[tag]&&S.sup[tag][i])pt.push(i);let b=null;
+/* 只選去得了的目標(0.49,所有國家相同;CAPT=oldxt 恢復):條件和真正登陸時一樣——目標離集結港 6 個海域以內;目標附近的海在我方艦隊活動範圍,或已經有制海權;
+   而且至少 3 個師走得到集結港(陸路,或海路 12 個海域以內)。原本只看直線距離和盟友港口,德國會選「從台北登陸西貢」,部隊在東普魯士等了一年多 */
+const XF_SEA=6,XF_GO=12;
+function xfTarget(N){const tag=N.tag;if(!resNeed(N))return null;const chk=!(typeof window!=='undefined'&&window.CAPT==='oldxt');const pt=[];for(let i=0;i<NL;i++)if(P[i].s.length&&friendly(tag,i)&&!hostileAdj(tag,i)&&S.sup[tag]&&S.sup[tag][i])pt.push(i);let b=null;
+  const fdz=chk?navRange(N):null,rc={};const reach=sp=>{if(rc[sp]!=null)return rc[sp];const h=bfsHops(tag,[sp],y=>friendly(tag,y)),dz=seaDistTo(sp,tag),pk={};const portOK=p=>P[p].s.some(z=>dz.has(z)&&dz.get(z)<XF_GO);let n=0;
+    for(const u of S.units){if(n>=3)break;if(u.tag!==tag||u.sea||u.hg!=null||u.type!=='inf')continue;if(h[u.p]>=0&&h[u.p]<=25){n++;continue}let q=u.p;if(!P[q].s.length){if(pk[q]==null){let g=-1,gd=1e9;for(let i=0;i<NL;i++)if(P[i].s.length&&friendly(tag,i)&&!hostileAdj(tag,i)){const d=km(i,q);if(d<gd){gd=d;g=i}}pk[q]=g}q=pk[q]}if(q>=0&&portOK(q))n++}
+    return rc[sp]=n>=3};
   for(let t=0;t<NL;t++){if(!atWar(tag,S.prov[t].c)||!P[t].s.length||PV[t]<3||!xfNear(N,t)||landNear(tag,t,3))continue;
-    let sp=-1,sd=1e9;for(const i of pt){const d=km(i,t);if(d<sd){sd=d;sp=i}}if(sp<0||sd>XF_KM)continue;const v=(PV[t]+5)/(sd+500);if(!b||v>b.v)b={t,sp,v}}
+    if(chk&&!P[t].s.some(z=>{if(fdz.has(z))return true;const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5}))continue;
+    const dz=chk?seaDistTo(t,tag):null;let sp=-1,sd=1e9;for(const i of pt){const d=km(i,t);if(d>=sd||d>XF_KM)continue;if(chk&&(!P[i].s.some(z=>dz.has(z)&&dz.get(z)<XF_SEA)||!reach(i)))continue;sd=d;sp=i}
+    if(sp<0)continue;const v=(PV[t]+5)/(sd+500);if(!b||v>b.v)b={t,sp,v}}
   return b}
 /* 產地本身,或旁邊就是產地的沿海城市 */function xfNear(N,t){return provOil(N,t)||NB[t].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)&&provOil(N,q))}
 function expForce(N){if(!S.exp||window.CAPT==='oldxf'||!N.major)return;const tag=N.tag,all=S.units.filter(u=>u.tag===tag&&!u.sea),F=all.filter(u=>u._xf);const T=N.war.length&&S.fleets.some(f=>f.tag===tag&&!isSubFleet(f))?xfTarget(N):null;
