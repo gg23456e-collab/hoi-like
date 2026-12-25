@@ -297,6 +297,13 @@ function enemyAtkPow(tag,x,q){const l=[];for(const u of S.at[x]||[])if(!u.sea&&a
 const KEEP_REST=.5;
 function keepThr(tag,q,e){let mx=0,sum=0;for(const x of NB[q])if(x<NL&&x!==e&&atWar(tag,S.prov[x].c)){const v=enemyAtkPow(tag,x,q);sum+=v;if(v>mx)mx=v}
   return typeof window!=='undefined'&&window.CAPT==='newkeep'?mx+(sum-mx)*KEEP_REST:mx}
+/* 進攻前的守軍估算(0.49,所有電腦國家相同):除了目標省內的守軍,旁邊省份「沒在打仗」的敵軍也算 NEAR_K(三分之一),因為開打後幾天內就會來增援。
+   最多算到「他們全部都進來」的戰力(受戰場寬度限制)。旁邊的省份正被攻擊、正在進攻或移動去別處、組織度 30% 以下的師不算。空省份照原本的規則。CAPT=oldnr 關閉 */
+const NEAR_K=1/3;
+function nearOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldnr')}
+function defEstPow(tag,e,hit){const ds=enemyFrontPow(tag,e);if(ds<=0||!nearOn())return ds;const l=[];let r=0;for(const u of S.at[e]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,e,false)]);
+  for(const x of NB[e]){if(x>=NL||hit&&hit.has(x))continue;for(const u of S.at[x]||[]){if(u.sea||!atWar(tag,u.tag)||u.att!=null||u.org<=.3||u.path.length&&u.path[0]!==e||!friendly(u.tag,e))continue;const v=unitPow(u,e,false);l.push([u,v]);r+=v}}
+  return r>0?Math.max(ds,Math.min(ds+r*NEAR_K,capPow(l,(WIDTH[PT[e]]||8)*13))):ds}
 function enemyFrontPow(tag,p){const l=[];for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,p,false)]);return capPow(l,(WIDTH[PT[p]]||8)*13)}
 // 本土守備:島國(本土不和任何交戰國陸地相連)面對有海軍的敵人時,依敵我海軍強弱留 15%~40%;其他國家留 2 個師或 6%(取較少的)
 function navPowOf(pred){let s=0;for(const f of S.fleets)if(pred(f.tag))for(const k of SHIP_KEYS)s+=(f.ships[k]||0)*SHIPS[k].pow;return s}
@@ -707,7 +714,8 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       let my=0,en=0;const seenE=new Set();for(const p of fr){let adj=false;for(const q of NB[p])if(q<NL&&S.prov[q].c===x){adj=true;if(!seenE.has(q)){seenE.add(q);for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag))en+=unitPow(d,q,false)}}
         if(adj)for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)my+=unitPow(u,p,false)}
       return sxC[x]=en>0&&my>=en*STALL_RATIO};
-    for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=enemyFrontPow(tag,e);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
+    const hitP=new Set();if(nearOn())for(const u of S.units)if(u.att!=null&&!u.sea)hitP.add(u.att);
+    for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=defEstPow(tag,e,hitP);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
       for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;if(XR[q]&&S.prov[e].o!==tag&&!NB[XE[q]].includes(e))continue;/* 出口快守不住:不再往外打(可以打出口旁邊的敵軍) */const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle0(u)&&!cgStay(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
         // 留守:足以擋住其他相鄰敵軍的兵力
         const thr=keepThr(tag,q,e);
@@ -1073,7 +1081,7 @@ const EVENTS=[
  {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR')&&!everWar('GER','NOR'),run(){
    ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
-   ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰,並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
+   ask('GER','黃色方案',`經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰${S.exp?((N_('GER').spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)?',並獲得 120 天的「閃擊攻勢」:裝甲師進攻 +60%,步兵不受影響。':'。目前沒有「閃擊戰」精神,不會有進攻加成(完成國策「機動戰的實踐」可以取得)。'):',並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。'}`,[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;if(!S.exp)log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
  {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&['FRA','ENG'].some(t=>alive(t)&&atWar('GER',t)&&!atWar('ITA',t))/* 已經和英法交戰(例如玩家自己宣戰)就不再問 */,run(){
    ask('ITA','義大利參戰',(!alive('FRA')||surrenderInfo(N_('FRA')).capLost||surrenderInfo(N_('FRA')).total>=surrenderInfo(N_('FRA')).thr*.3?'德國在西線節節勝利。':'德國和英法的戰爭已經打了一年,還沒有分出勝負。')+'義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
  {id:'grc',d:[1940,10,28],cond:()=>alive('ITA')&&alive('GRE')&&!atWar('ITA','GRE')&&N_('ITA').war.length>0,run(){
