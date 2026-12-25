@@ -552,13 +552,14 @@ const stkOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldstk');
 /* 首都原本完全例外,例如中國把 28 師擠在南京,真正上場的只有 9 師左右。現在最多 2 個戰場寬度(城市 16、平原 20)。CAPT=oldsc 恢復 */const scOn=()=>!(typeof window!=='undefined'&&window.CAPT==='oldsc');
 const stkFree=(N,p,pt)=>!scOn()&&p===N.capital||!!pt&&NB[p].some(q=>q<NL&&S.prov[q].c===pt);const stkMax=(N,p)=>p===N.capital?(WIDTH[PT[p]]||8)*2:STK_MAX;
 /* 分兵(0.49,所有電腦國家相同;CAPT=olddp 恢復照威脅比例分、一省最多 15 師):
-   守:每省先放守得住的師數(相鄰敵軍一起進攻、受戰場寬度限制的攻擊力,除以我方每師的防禦);守都不夠時照威脅比例分,每省不超過守得住的數目。
+   守:每省先放守得住的師數(相鄰敵軍一起進攻、受戰場寬度限制的攻擊力,後面一排的敵軍算三分之一,除以我方每師的防禦);守都不夠時照威脅比例分,每省不超過守得住的數目。
    攻:剩下的師挑打得贏的目標(價值 ÷ 需要的師數,高的先),把夠強的師送到旁邊,戰力比到 DP_WIN 就好(好打的目標用普通的師,最強的留給難打的);每 DP_DAYS 天檢查一次,還打得贏的目標保留原班人馬(最多 DP_KEEP 天)。
-   其餘:先補進攻集結地(不超過補給上限),再補各省的守軍(最多守得住的 1.5 倍),還有剩就留在後方當預備隊 */
+   其餘:先補各省的守軍(最多守得住的 1.5 倍),再補進攻集結地(不超過補給上限),還有剩就留在後方當預備隊 */
 const DP_WIN=1.15,DP_DAYS=5,DP_HOP=25,DP_STAY=1.5,DP_KEEP=30;const DP_CAN=new Map();
 const dpOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='olddp');
-function dpHold(N,p,pt,per){const tag=N.tag,w=(WIDTH[PT[p]]||8)*13,l=[];let k=0,et=null;for(const x of NB[p]){if(x>=NL)continue;const c=S.prov[x].c,w0=atWar(tag,c),pl=pt&&c===pt;if(!w0&&!pl)continue;let any=false;for(const u of S.at[x]||[])if(!u.sea&&u.org>.3&&(w0?atWar(tag,u.tag):u.tag===pt)){l.push([u,unitPow(u,p,true)]);any=true;et=et||u.tag}if(any)k++}
-  if(!l.length)return 1;const ap=capPow(l,Math.round(w*flankMult(et,k,p)))*zoneMod(et,p,1);let al=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag)&&u.org>.3)al+=unitPow(u,p,false);
+function dpHold(N,p,pt,per){const tag=N.tag,w=(WIDTH[PT[p]]||8)*13,l=[],r2=typeof window!=='undefined'&&window.CAPT==='olddp1'?null:new Set();let k=0,et=null;for(const x of NB[p]){if(x>=NL)continue;const c=S.prov[x].c,w0=atWar(tag,c),pl=pt&&c===pt;if(!w0&&!pl)continue;if(r2)for(const y of NB[x])if(y<NL&&y!==p&&!NB[p].includes(y))r2.add(y);let any=false;for(const u of S.at[x]||[])if(!u.sea&&u.org>.3&&(w0?atWar(tag,u.tag):u.tag===pt)){l.push([u,unitPow(u,p,true)]);any=true;et=et||u.tag}if(any)k++}
+  /* 後面一排的敵軍:算 NEAR_K(三分之一),最多算到全部都上來的戰力(受戰場寬度限制)。正在打別的地方的不算 */const l2=[];if(r2)for(const y of r2){const c=S.prov[y].c,w0=atWar(tag,c);if(!w0&&!(pt&&c===pt))continue;for(const u of S.at[y]||[])if(!u.sea&&u.org>.3&&u.att==null&&(w0?atWar(tag,u.tag):u.tag===pt)){l2.push([u,unitPow(u,p,true)]);et=et||u.tag}}
+  if(!l.length&&!l2.length)return 1;const cw=Math.round(w*flankMult(et,Math.max(1,k),p));let ap=l.length?capPow(l.slice(),cw):0;if(l2.length)ap=Math.max(ap,Math.min(ap+l2.reduce((a,x)=>a+x[1],0)*NEAR_K,capPow(l.concat(l2),cw)));ap*=zoneMod(et,p,1);let al=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&allied(tag,u.tag)&&u.org>.3)al+=unitPow(u,p,false);
   const v=Math.max(.01,per*zoneMod(tag,p,1));return Math.max(1,Math.min(Math.ceil(Math.max(0,ap-al)/v),Math.ceil(w/13*1.3)))}
 /* 目標 e 需要的師:夠贏的前提下用較普通的師(師數最多比全用最強的多 1/4 加 1);打不贏回傳 null。keep = 只檢查這批師現在夠不夠 */
 function dpNeed(N,e,from,pool,pt,keep){const tag=N.tag,pl=pt&&S.prov[e].c===pt,k=from.length;const ds=(pl?capPow((S.at[e]||[]).filter(u=>!u.sea&&u.tag===pt).map(u=>[u,unitPow(u,e,false)]),(WIDTH[PT[e]]||8)*13):defEstPow(tag,e,null))*zoneMod(S.prov[e].c,e,1)*1.25*(keep?1:DP_WIN);
@@ -616,7 +617,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const fill=(room,wt,x)=>{for(let it=0;it<4&&x>.5;it++){let tw=0;for(const p of fr)if(room(p)>.01)tw+=wt(p);if(tw<=0)break;let g=0;for(const p of fr){const r=room(p);if(r<=.01)continue;const a=Math.min(r,x*wt(p)/tw);desired[p]+=a;g+=a}x-=g;if(g<.01)break}return x};
       if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length)}
       else{dpJ=dpPlan(N,fr,mine,usable,hold,al,pt,ownC);dpF={};for(const p of fr)dpF[p]=hold[p];for(const j of dpJ)for(const[p,n]of j.q)if(p in dpF)dpF[p]+=n;for(const p of fr)dpF[p]=Math.min(dpF[p],Math.max(1,provCap(p)-al[p]));let x=usable;for(const p of fr){desired[p]=dpF[p];x-=dpF[p]}
-        const st=new Set();for(const j of dpJ)for(const q of j.q)st.add(q[0]);x=fill(p=>st.has(p)?provCap(p)-al[p]-desired[p]:0,p=>threat[p],x*.6)+x*.4;fill(p=>Math.min(provCap(p)-al[p],dpF[p]+Math.ceil(hold[p]*.5))-desired[p],p=>threat[p],x)}}
+        const st=new Set();for(const j of dpJ)for(const q of j.q)st.add(q[0]);const fS=y=>fill(p=>st.has(p)?provCap(p)-al[p]-desired[p]:0,p=>threat[p],y*.6)+y*.4,fH=y=>fill(p=>Math.min(provCap(p)-al[p],dpF[p]+Math.ceil(hold[p]*(DP_STAY-1)))-desired[p],p=>threat[p],y);if(window.CAPT==='olddp1')fH(fS(x));else fS(fH(x))}}
     {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
     // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
