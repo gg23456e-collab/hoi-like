@@ -1265,7 +1265,7 @@ window.confOpen=confOpen;
 function confLotInfo(L,c){if(L.kind==='land'){let vp=0,mil=0,civ=0;const rs={};for(const i of L.ps){const q=S.prov[i];vp+=PV[i];mil+=q.mil||0;civ+=q.civ||0;if(PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k]}
     const r=Object.entries(rs).filter(([,v])=>v>=.5).map(([k,v])=>`${RES[k]} ${Math.round(v)}`);
     return `${L.ps.length} 個省份 · 勝利點 ${vp} · 軍工 ${mil} · 民用 ${civ}${r.length?' · '+r.join('、'):''}${(o=>!L.win&&!L.resv&&o.txt?` · 沒人標時:${o.all?'':'其中一部分'}${o.txt}`:'')(confOrphText(c,L))}`}
-  if(L.kind==='gov')return `不拍賣。只有親自佔著首都的${nm(L.capBy)}能在表態時決定要不要扶植傀儡:先付 ${L.base} 點,首都地區保留給傀儡;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回。傀儡成立後要重整 ${SUBJ_WAIT} 天,這段期間不參戰,也不能從它的領土進攻(還在打鄰國的話,先算好時間)。不扶植:${nm(c.t)}成為中立小國,5 年內軍隊不超過 10 個師;但如果土地全部被各國標走,${nm(c.t)}就不再存在。`;
+  if(L.kind==='gov')return `不拍賣。只有親自佔著首都的${nm(L.capBy)}能在表態時決定要不要扶植傀儡:先付 ${L.base} 點,首都地區保留給傀儡;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回。傀儡成立後要重整 ${SUBJ_WAIT} 天,這段期間不參戰,也不能從它的領土進攻(還在打鄰國的話,先算好時間)。不扶植:${nm(c.t)}成為中立小國,5 年內軍隊不超過 10 個師(土地全在佔領國手上、它的盟友又還在作戰時,不成立政府,由佔領國繼續佔著);但如果土地全部被各國標走,${nm(c.t)}就不再存在。`;
   if(L.kind==='eq')return '戰敗國交出一半庫存,其中約五成能用(繳獲的武器要另外的彈藥與零件)。實際得到:'+Object.entries(L.amt).map(([k,v])=>`${EQ[k].n} ${fmt(v)}`).join('、');
   if(L.kind==='fac')return `從${nm(c.t)}各地拆走 ${L.f} 座軍工廠(從工廠最多的省份拆),運回後得到一半,約 ${Math.ceil(L.f/2)} 座。`;
   if(L.kind==='res')return `每天 ${L.amt} ${RES[L.k]},由${nm(c.t)}供應 12 個月。`;return ''}
@@ -1298,6 +1298,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
   if(c.stage==='decl'||c.stage==='bid')h+=`<p class="cf-note cf-how">${c.stage==='decl'?`<b>吞併</b>:標下別國原有的領土會有抵抗,產出下降(最多 −70%),抵抗 60% 以上又沒有守軍還會切斷補給,要派兵駐守。${c.neg?'':`<b>傀儡</b>:領土留在當地政府手上,沒有抵抗,可以徵收產出;只有佔著首都的國家能扶植。`}<br>`:''}<b>估值</b>只能和這場${c.neg?'和談':'和會'}的其他項目比較${c.neg?'':':每場的估值加起來都差不多,國家越小,單塊的數字就越大'}。</p>`;
   for(const L of show){const kind=L.kind==='land'&&L.col?'col':L.kind;const won=L.win;const min=Math.ceil(L.base*CONF_MIN);const myH=L.hold[me]||0;
     const capP=c.stage==='decl'&&cf.gov&&G&&G.capLot===L.id/* 選了扶植傀儡:首都地區會保留給傀儡,不能兌現 */;
+    const noC=c.stage==='decl'&&myH>0&&confNoCash(c,L);
     const cashed=c.keep[me]?.[L.id]===false||c.stage==='decl'&&cf.cash[L.id]&&!capP;
     const H=Object.entries(L.hold).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
     h+=`<div class="cf-lot${won?' won':''}${cashed?' cashed':''}" data-lot="${L.id}"><div class="cf-lt"><span class="cf-kind k-${kind}">${CONF_KIND[kind]}</span><b>${esc(L.n)}</b>${L.kind==='gov'?`<span class="cf-base" title="先付全價,土地那一輪結束後按傀儡管到的地退款"><small>全價 </small>${L.base}<small> 點</small></span>`:`<span class="cf-base" title="底價 = 估值的 ${Math.round(CONF_MIN*100)}%,沒人競爭時出底價就能得標。估值依勝利點、工廠、資源,只能和這場${c.neg?'和談':'和會'}的其他項目比較"><small>底價 </small>${min}<small> 點</small><small class="cf-val">估值 ${L.base}</small></span>`}</div>
@@ -1315,10 +1316,10 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
     else if(L.kind==='gov'&&L.capBy!==me)h+=`<div class="cf-won mut">首都由${esc(nm(L.capBy))}佔著,只有它能扶植傀儡</div>`;
     else if(L.kind==='gov'&&confSubj(me))h+=`<div class="cf-won mut">你是${esc(nm(N_(me).over))}的附庸國,不能扶植傀儡政權</div>`;
     else if(L.kind==='gov'){if(c.stage==='decl')h+=`<div class="cf-ctl"><div class="seg"><button class="sm${cf.gov?'':' on'}" data-cf="gov" data-v="0">不扶植</button><button class="sm${cf.gov?' on':''}" data-cf="gov" data-v="1"${confGovCan(c,cf)<L.base?` disabled title="點數不足:需要 ${L.base},目前可用 ${confGovCan(c,cf)}(含選擇兌現的點數,首都地區不算)"`:''}>扶植傀儡(先付 ${L.base})</button></div></div>`;else h+=`<div class="cf-won mut">你沒有扶植傀儡</div>`}
-    else if(!confCan(me,L,c))h+=`<div class="cf-won mut">${flagHTML(L.by,'s')} ${esc(nm(L.by))}實際佔著這裡,你們不是盟友,不能標${myH>0?(cashed?`(已兌現 +${Math.round(CONF_CASH*L.base*myH)} 點)`:`;可以兌現持有權 +${Math.round(CONF_CASH*L.base*myH)} 點`):''}</div>${myH>0&&c.stage==='decl'?`<div class="cf-ctl"><div class="seg">${[['keep','不兌現'],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div></div>`:''}`;
+    else if(!confCan(me,L,c))h+=`<div class="cf-won mut">${flagHTML(L.by,'s')} ${esc(nm(L.by))}實際佔著這裡,你們不是盟友,不能標${myH>0?(cashed?`(已兌現 +${Math.round(CONF_CASH*L.base*myH)} 點)`:noC?';這裡還是前線,不能兌現':`;可以兌現持有權 +${Math.round(CONF_CASH*L.base*myH)} 點`):''}</div>${myH>0&&!noC&&c.stage==='decl'?`<div class="cf-ctl"><div class="seg">${[['keep','不兌現'],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div></div>`:''}`;
     else if(cashed)h+=c.stage==='decl'?`<div class="cf-won mut">你選擇兌現這塊(+${Math.round(CONF_CASH*L.base*myH)} 點),之後不能標。公開表態前都可以改回保留</div><div class="cf-ctl"><div class="seg"><button class="sm" data-cf="cash" data-id="${L.id}" data-v="keep">改回保留</button><button class="sm on" data-cf="cash" data-id="${L.id}" data-v="cash">兌現 +${Math.round(CONF_CASH*L.base*myH)}</button></div></div>`:`<div class="cf-won mut">你已兌現這塊(+${Math.round(CONF_CASH*L.base*myH)} 點),不能再標</div>`;
     else if(c.stage==='decl'){h+=`<div class="cf-ctl"><div class="seg">${[['0','不要'],['1','想要'],['2','非常想要']].map(([v,n])=>`<button class="sm${+cf.decl[L.id]===+v?' on':''}" data-cf="decl" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>
-        ${myH>0?`<div class="seg">${[['keep',`保留(七折 ×${Math.round(myH*100)}%)`],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>`:''}</div>`}
+        ${noC?`<small class="mut">${esc(nm(c.t))}的盟友還在和佔領國作戰,這塊不能兌現</small>`:myH>0?`<div class="seg">${[['keep',`保留(七折 ×${Math.round(myH*100)}%)`],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>`:''}</div>`}
     else if(c.stage==='bid'){const rivals=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0&&confCan(t,L,c));const D=UI.cfDeal&&UI.cfDeal.l===L.id?UI.cfDeal:null;
       if(rivals.length&&!D&&c.round===0)h+=`<div class="cf-talk"><span class="mut" title="用點數換對方保證這件不出價,或用「我不標另一件」交換。只有第 1 輪能談,後面幾輪的拍品也要現在談">私下談(用點數換對方不出價,或拿別件交換):</span>${rivals.map(t=>`<button class="sm" data-cf="talk" data-id="${L.id}" data-v="${t}"${c.tried?.[t+':'+L.id]===c.round?' disabled title="這輪已經談過了"':''}>${flagHTML(t,'s')} ${esc(nm(t))}</button>`).join('')}</div>`;
       if(D){const gives=c.lots.filter(x=>x!==L&&!x.win&&confCan(me,x,c)&&(c.decl[D.b]||{})[x.id]>0);
@@ -1326,7 +1327,7 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
           ${D.t==='buy'?`<label>給 <input type="number" min="1" step="1" data-cfdeal="p" value="${esc(String(D.p))}" style="width:70px"> 點(你有 ${c.pts[me]})</label>`:`<label>我不標 <select data-cfdeal="s"><option value="">選一塊</option>${gives.map(x=>`<option value="${x.id}"${+D.s===x.id&&D.s!==''?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`}
           <div class="cf-dbtn"><button class="sm pri" data-cf="dsend">提出</button><button class="sm" data-cf="dcancel">取消</button></div><small class="mut">每輪每個國家每塊只能談一次;答應了就自動執行,不能反悔。</small></div>`}
       h+=`<div class="cf-ctl"><label>出價 <input type="number" min="0" step="1" data-cfbid="${L.id}" value="${cf.bids[L.id]??''}" placeholder="底價 ${min}"></label>${myH>0&&c.keep[me]?.[L.id]!==false?`<small class="mut" title="有持有權的國家出價會乘上倍數,換算後最高的得標;付的是自己出的點數">你有 ${Math.round(myH*100)}% 持有權,出價 ×${confEff(c,me,L,1).toFixed(2)}:<b data-cfeff="${L.id}">${confEffTxt(c,L,cf.bids[L.id])}</b></small>`:''}</div>`}
-    else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'&&c.neg?`:歸還${esc(nm(c.t))}`:L.kind==='land'?(d=>d.or.all?`:${esc(d.or.txt)}`:(d.or.txt?`:${esc(d.or.txt)};其餘`:'')+(d.adm?`:由${esc(nm(d.adm))}暫管 3 年後歸還${esc(nm(c.t))}`:`:歸還${esc(nm(c.t))}${d.gw?'(傀儡政府)':''}`))({...confLandDest(c,L),or:confOrphText(c,L)}):''}</div>`;
+    else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'&&c.neg?`:歸還${esc(nm(c.t))}`:L.kind==='land'?(d=>d.or.all?`:${esc(d.or.txt)}`:(d.or.txt?`:${esc(d.or.txt)};其餘`:'')+(d.adm?d.held?`:由${esc(nm(d.adm))}繼續佔領(${esc(nm(c.t))}的盟友還在作戰)`:`:由${esc(nm(d.adm))}暫管 3 年後歸還${esc(nm(c.t))}`:`:歸還${esc(nm(c.t))}${d.gw?'(傀儡政府)':''}`))({...confLandDest(c,L),or:confOrphText(c,L)}):''}</div>`;
     h+='</div>'}
   h+=`</section>`+confAllHTML(c,col)+`</div>`;
   // 底部
@@ -1342,7 +1343,7 @@ function confSkipEmpty(c){while(c.round<CONF_ROUNDS&&!c.lots.some(L=>confInRound
 function confAllHTML(c,col){const off=UI.cfAllOff;let h=`<aside class="cf-all${off?' off':''}"><h3><button class="sm ghost" data-cf="cfall" title="${off?'展開':'收起'}全部拍品">${off?'◂':'▸'}</button>${off?'':' 全部拍品'}</h3>`;if(off)return h+'</aside>';
   const G=c.lots.find(L=>L.kind==='gov');
   if(c.free)h+=`<div class="cf-ar mut">本土不拍賣:會後恢復原本的國家,傀儡政府結束</div>`;
-  else if(!G&&!c.neg&&!c.vic)h+=`<div class="cf-ar mut">首都不在任何戰勝國手上:不能扶植傀儡,${esc(nm(c.t))}會成為中立小國</div>`;
+  else if(!G&&!c.neg&&!c.vic)h+=`<div class="cf-ar mut">首都不在任何戰勝國手上:不能扶植傀儡,${confHeld(c)?'沒人標走的地由佔領國繼續佔領':`${esc(nm(c.t))}會成為中立小國`}</div>`;
   const grp=[['land','土地'],['gov','政府'],['res','資源'],['eq','裝備與工廠']];
   for(const[g,gn]of grp){const L0=c.lots.filter(L=>g==='eq'?(L.kind==='eq'||L.kind==='fac'):L.kind===g);if(!L0.length)continue;h+=`<div class="cf-ag">${gn}</div>`;
     for(const L of L0){let st;const r=confLotRound(L);
@@ -1353,7 +1354,7 @@ function confAllHTML(c,col){const off=UI.cfAllOff;let h=`<aside class="cf-all${o
       else if(c.stage==='decl'||c.round<r)st=`第 ${r} 輪`;
       else if(c.stage==='bid'&&confInRound(L,c.round+1))st='<b>本輪</b>';
       else if(L.kind!=='land'&&c.round<4)st='流拍 → 第 4 輪';
-      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const d=confLandDest(c,L),or=confOrphText(c,L);st=or.all?`流拍 → ${esc(or.txt)}`:d.adm?`流拍 → ${esc(nm(d.adm))}暫管`:d.gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`}
+      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const d=confLandDest(c,L),or=confOrphText(c,L);st=or.all?`流拍 → ${esc(or.txt)}`:d.adm?`流拍 → ${esc(nm(d.adm))}${d.held?'繼續佔領':'暫管'}`:d.gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`}
       else st='流拍';
       const ds=c.parts.filter(t=>(c.decl[t]||{})[L.id]>0);
       h+=`<div class="cf-ar${L.win?' won':''}" data-lot="${L.id}"><span class="cf-an">${esc(L.n)}</span><span class="cf-as">${st}</span>${ds.length&&!L.win?`<span class="cf-ad">${ds.map(t=>flagHTML(t,'s')).join('')}</span>`:''}</div>`}}
@@ -1364,7 +1365,7 @@ function confClick(e){const b=e.target.closest('[data-cf]');const c=S.conf;if(!b
   if(a==='decl'){cf.decl[id]=+v;confRender();return}
   if(a==='gov'){const G=c.lots.find(L=>L.kind==='gov');cf.gov=v==='1'&&!!G&&confGovCan(c,cf)>=G.base;confRender();return}
   if(a==='cfall'){UI.cfAllOff=!UI.cfAllOff;confRender();return}
-  if(a==='cash'){cf.cash[id]=v==='cash';const G=c.lots.find(L=>L.kind==='gov');if(cf.gov&&G&&confGovCan(c,cf)<G.base){cf.gov=false;toast(`取消兌現後點數不夠(扶植傀儡需要 ${G.base} 點),已改回「不扶植」。`,'warn')}confRender();return}
+  if(a==='cash'){const L0=c.lots.find(L=>L.id===id);if(L0&&confNoCash(c,L0))return;cf.cash[id]=v==='cash';const G=c.lots.find(L=>L.kind==='gov');if(cf.gov&&G&&confGovCan(c,cf)<G.base){cf.gov=false;toast(`取消兌現後點數不夠(扶植傀儡需要 ${G.base} 點),已改回「不扶植」。`,'warn')}confRender();return}
   if(a==='talk'){UI.cfDeal={l:id,b:v,t:'buy',p:'',s:''};confRender();return}
   if(a==='dt'){UI.cfDeal.t=v;confRender();return}
   if(a==='dcancel'){UI.cfDeal=null;confRender();return}
@@ -2061,7 +2062,7 @@ function showHelp(){const H=[
 ['外交','先製造戰爭藉口才能宣戰,也可以結盟或保證他國獨立。對友邦可以送裝備、借工廠,也可以請求援助;可以向交戰中的國家派志願軍,或派特工(情報、破壞、竊取科技、支援抵抗、政變)。宗主國不能對自己的傀儡宣戰;宗主國加入或退出陣營時,傀儡跟著。傀儡的徵收程度可以在這裡調整。'],
 ['佔領區','佔領外國領土會產生抵抗運動,降低產出、可能起義,而且會破壞經過的補給線;抵抗超過 60% 又沒有守軍的省份(新版規則)會切斷補給。駐軍夠多時,抵抗會慢慢下降到佔領政策的底線。剛佔領的城市要一段時間後,補給中心才會修好。'],
 ['停戰與和談','有些國策和決議可以提出停戰或和談。接受的一方依自己的處境決定:通常只有本土危急(只算本土,不算殖民地)時才會接受。和談只劃走戰勝方實際佔著的土地,其餘歸還。'],
-['和平會議','國家投降後召開和會。各國依戰爭中的貢獻(擊傷、損失、投入兵力、援助、擊沉、擊落)得到點數,分四輪密封出價:土地、資源、裝備與工廠、流拍品。只有親自佔著首都的戰勝國,能在一開始表態時先付全價扶植傀儡,土地輪後依傀儡實際分到的土地比例退款;沒有人佔著首都時,戰敗國成為中立小國。盟友之間可以在土地輪之前私下協議。右側「全部拍品」清單可以查看每件拍品的去向。'],
+['和平會議','國家投降後召開和會。各國依戰爭中的貢獻(擊傷、損失、投入兵力、援助、擊沉、擊落)得到點數,分四輪密封出價:土地、資源、裝備與工廠、流拍品。只有親自佔著首都的戰勝國,能在一開始表態時先付全價扶植傀儡,土地輪後依傀儡實際分到的土地比例退款;沒有人佔著首都時,戰敗國成為中立小國;土地全被佔領、盟友又還在作戰時,不成立政府,由佔領國繼續佔著。盟友之間可以在土地輪之前私下協議。右側「全部拍品」清單可以查看每件拍品的去向。'],
 ['民心與投降','戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。'+((UI.started?S.exp:UI.exp)?'「投降進度」由失去的本土勝利點(殖民地不算)、首都失守、軍隊被殲滅的比例、穩定度過低四項加總,達到門檻(100 ×(1 + 抗戰意志))就投降;穩定度那一項不重複計算失去勝利點的影響。總覽頁可以看各項數字。':'首都失守且失去一半以上勝利點,或失去 80% 勝利點就投降。')],
 ['天氣','冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰;在本土以外過冬的部隊會有損耗。地圖可以切換「天氣」模式查看。'],
 ['存檔','頂列「存檔」:10 格手動存檔,另外每 30 天自動存一格。存檔放在這個瀏覽器裡,清除網站資料或用無痕視窗會消失;想長期保留,請用「匯出檔案」另存。']];

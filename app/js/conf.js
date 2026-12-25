@@ -87,8 +87,13 @@ function confBidsAI(c,X){const r=c.round+1/* 這次要開標的輪次 */;
   const out={};let left=P;const cap=r>=4?3:1.6;
   for(const o of cand){const min=Math.ceil(o.L.base*CONF_MIN);let b=Math.min(Math.round(budget*o.v/sv),Math.round(o.v*cap),left);if(dl.has(o.L.id))b=Math.max(b,Math.min(left,Math.round(Math.min(o.L.base*ex,o.v*cap))));if(b<min){if(left>=min)b=min;else continue}out[o.L.id]=b;left-=b}
   return out}
+/* 戰敗國的盟友還在和佔領國作戰(0.49,所有國家相同):佔著的地是前線,不能兌現放棄,也不成立中立政府。回傳還在作戰的盟友。CAPT=oldrump 關閉 */
+function confFront(c,ps){if(!S.exp||c.neg||c.free||c.vic||typeof window!=='undefined'&&window.CAPT==='oldrump')return[];const oc=new Set(ps.map(i=>S.prov[i].c).filter(x=>x!==c.t));return((N_(c.t)||{}).capFr||[]).filter(x=>alive(x)&&[...oc].some(a=>atWar(x,a)))}
+const confNoCash=(c,L)=>L.kind==='land'&&confFront(c,L.ps).length>0;
+/* 沒人標走的地全部由佔領國繼續佔領(沒有任何一塊是戰敗國自己守著的) */
+const confHeld=c=>{const ps=c.lots.filter(L=>L.kind==='land'&&!L.win).flatMap(L=>L.ps);return ps.every(i=>S.prov[i].c!==c.t)&&confFront(c,ps).length>0};
 // 兌現:當場拿到點數,放棄這塊
-function confCash(c,X,L){if(L.resv||!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(c.keep[X]=c.keep[X]||{})[L.id]=false;const g=Math.round(CONF_CASH*L.base*L.hold[X]);c.pts[X]+=g;(c.cashed=c.cashed||{})[X]=(c.cashed[X]||0)+g;return g}
+function confCash(c,X,L){if(L.resv||confNoCash(c,L)||!(L.hold[X]>0)||c.keep[X]?.[L.id]===false)return 0;(c.keep[X]=c.keep[X]||{})[L.id]=false;const g=Math.round(CONF_CASH*L.base*L.hold[X]);c.pts[X]+=g;(c.cashed=c.cashed||{})[X]=(c.cashed[X]||0)+g;return g}
 // 有效出價:保留持有權的國家打折
 const confEff=(c,X,L,b)=>b/(1-CONF_KEEP*(c.keep[X]?.[L.id]!==false?(L.hold[X]||0):0));
 // 一輪出價結算(bids: {國家:{拍賣品:點數}})
@@ -182,7 +187,7 @@ function confGar(c,L,X){let n=0,col=0,np=0;for(const i of L.ps){const q=S.prov[i
 function confGarText(c,L,X){const g=confGar(c,L,X);if(!g.n&&!g.col)return '駐守:不會有抵抗,不必為此派兵';
   return `駐守:${g.n?`抵抗升高後約需 <b>${g.n}</b> 個師`:''}${g.col?`${g.n?';':''}海外殖民地只有${nm(c.t)}沒滅亡時才有抵抗,約需 <b>${g.col}</b> 個師`:''}${g.here?`(你現在有 ${g.here} 個師在那裡)`:''}`}
 function confLandDest(c,L){const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&alive(L.by)&&!cz(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&!cz(x)).sort((a,b)=>b[1]-a[1])[0]||[])[0];
-  const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h))&&vicOK(c,L);if(!h&&!vicOK(c,L)&&vicOcc(c,gw))return{adm:vicOcc(c,gw),gw};return h&&!back?{adm:h,gw}:{adm:null,gw}}
+  const gov=c.lots.find(x=>x.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;const back=gw&&(!h||h===gw||allied(gw,h))&&vicOK(c,L);if(!h&&!vicOK(c,L)&&vicOcc(c,gw))return{adm:vicOcc(c,gw),gw};return h&&!back?{adm:h,gw,held:!gw&&confHeld(c)}:{adm:null,gw}}
 /* 流標的地裡,原本屬於已經滅亡的國家的省份:讓它復國(0.46,所有國家相同),不再還給戰敗國。被還在的國家(不是戰敗國)和平併入的,還給併入它的國家。
    回傳 {rv:{國家:[省份]}, to:{國家:[省份]}}。CAPT=oldorph 關閉 */
 function confOrph(c,L){const r={rv:{},to:{}};if(!S.exp||c.neg||typeof window!=='undefined'&&window.CAPT==='oldorph')return r;
@@ -200,7 +205,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
     for(const i of own){if(g<=0)break;const q=S.prov[i];const free=q.sl-q.civ-q.mil-q.dock;const k=Math.min(Math.max(0,free),g);q.mil+=k;g-=k}if(g>0&&own.length){S.prov[own[0]].mil+=g}
     out.push(`${nm(fl.win)}拆走 ${fl.f-n} 座軍工廠,運回後得到 ${got} 座`)}
   // 領土
-  const adm={},rv={};
+  const adm={},rv={};const held=!gw&&confHeld(c),front=confFront(c,all);let stay=false;
   for(const L of c.lots){if(L.kind!=='land')continue;
     if(L.win&&alive(L.win)){for(const i of L.ps){const q=S.prov[i];q.o=L.win;q.c=L.win;delete q.hs;delete q.adm;q.trt=S.day}out.push(`${nm(L.win)}得到${L.n}(${L.price} 點)`);continue}
     // 流標的地:實際佔著的國家暫管;傀儡政府只收回自己陣營佔著(或沒人佔)的地
@@ -219,6 +224,8 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
     for(const i of L.ps){if(og.has(i))continue;const q=S.prov[i];delete q.hs;q.o=t;if(hh&&!back){const h=hh;q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
     if(hh&&!back)(adm[hh[0]]=adm[hh[0]]||[]).push(L.n)}
   for(const X in rv){const e=rv[X],f=Object.keys(e.f).sort((a,b)=>e.f[b]-e.f[a])[0]||null;for(const i of e.ps){const q=S.prov[i];delete q.hs;delete q.adm}reviveNation(X,e.ps,null,null,f);out.push(`${nm(X)}復國(${e.ps.length} 個省份${f?`,加入${S.fac[f].n}`:''})`)}
+  /* 只剩暫管地,而戰敗國的盟友還在和暫管國作戰:不成立中立政府(原本會擋在兩軍中間,誰都進不去),地留在佔領國手上,盟友可以直接打回來(0.49,所有國家相同)。CAPT=oldrump 關閉 */
+  if(held&&Object.keys(adm).length&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){stay=true;for(const x in adm){out.push(`${nm(x)}繼續佔領${adm[x].join('、')}(${front.slice(0,3).map(nm).join('、')}還在作戰,不成立中立政府)`);delete adm[x]}}
   // 暫管會讓戰敗國一塊地都不剩時,不暫管:地直接還給它(戰敗國一定存在,除非土地全被永久拿走)
   if(Object.keys(adm).length&&!c.free&&!c.vic/* 維琪法國已經有南部的領土,不會一塊地都不剩 */&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
     for(const i of all){const q=S.prov[i];if(q.o!==t||!q.adm)continue;const by=q.adm.by;delete q.adm;q.c=t;confEvict(i,by)}
@@ -231,7 +238,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
   else if(rump.length){const R=reviveNation(t,rump,gw||null,gw?N_(gw).ideo:null,gw?N_(gw).fac:null);R.leader='臨時政府';if(!gw)R.noLd=1;/* 投降後重建的政府不沿用戰前的領袖名單(原本東條英機投降隔天又上任;所有國家相同) */
     if(gw){R.trib=1;out.push(`${nm(t)}成為${nm(gw)}的傀儡(${gov.price} 點${gov.refund?`,退回 ${gov.refund} 點`:''}),徵收程度預設「一般」,可在外交頁調整;國名改稱「${pupName(t,gw)}」`)}else{R.armyCap={n:CONF_CAP_N,until:S.day+CONF_CAP_D};out.push(`${nm(t)}成為中立小國,5 年內軍隊不能超過 ${CONF_CAP_N} 個師`)}}
   else{// 沒有剩下的本土:暫管的地直接歸暫管國
-    for(const i of all){const q=S.prov[i];if(q.o===t){q.o=q.adm?q.adm.by:q.c;delete q.adm}}out.push(`${nm(t)}的領土全部被瓜分,不再存在`)}
+    for(const i of all){const q=S.prov[i];if(q.o===t){q.o=q.adm?q.adm.by:q.c;delete q.adm}}if(!stay)out.push(`${nm(t)}的領土全部被瓜分,不再存在`)}
   // 裝備、資源
   const el=c.lots.find(L=>L.kind==='eq');if(el&&el.win&&alive(el.win)){const W=N_(el.win);for(const k in el.amt){if(el.ga&&el.ga[k]&&isGenEq(k))genAddArr(W,k,el.ga[k].map(x=>x*el.amt[k]));else W.stock[k]=(W.stock[k]||0)+el.amt[k]}out.push(`${nm(el.win)}得到${el.n}(${el.price} 點)`)}
   const rl=c.lots.find(L=>L.kind==='res');if(rl&&rl.win&&alive(rl.win)&&alive(t)){(S.resSup=S.resSup||[]).push({from:t,to:rl.win,k:rl.k,amt:rl.amt,until:S.day+CONF_RES_D});out.push(`${nm(rl.win)}得到${rl.n}(每天 ${rl.amt})`)}

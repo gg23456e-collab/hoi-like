@@ -936,8 +936,11 @@ function fortEntr(tag,p){if(!S.exp||window.CAPT==='oldfe'||p==null||p>=NL)return
 function capNews(p,tag,old){const bt=typeof BT!=='undefined'&&BT.get(p),c={};let n=0;if(bt&&(bt.at===tag||allied(bt.at,tag)))for(const u of S.units)if(bt.a.has(u.id)||u.att===p){c[u.tag]=(c[u.tag]||0)+1;n++}
   const L=Object.keys(c).filter(t=>c[t]>=n*.1&&(t===tag||allied(t,tag))).sort((a,b)=>c[b]-c[a]);if(!L.includes(tag))L.push(tag);const w=`${nm(old)}的首都${pname(p)}!`;if(L.length<2)return `${nm(tag)}攻佔了${w}`;
   return `${L.slice(0,3).map(nm).join('、')}${L.length>3?'等國':''}聯軍攻佔了${w}(參戰:${L.slice(0,4).map(t=>`${nm(t)}${c[t]?` ${c[t]} 師`:''}`).join('、')};由${nm(tag)}接管)`}
+/* 打回本國土地(0.49,所有國家相同):和會或和談時割出去的本國土地,或原本的政府已經不在的同一國族(中國各方)、和平併入我國的國家的土地,打回來就恢復擁有權,不必等下一次和會。CAPT=oldown 關閉 */
+function ownBack(p,tag){const q=S.prov[p],k=P[p].tag;if(!S.exp||window.CAPT==='oldown'||q.o===tag||S.scw&&(tag==='SPA'||tag==='NSP')||alive(q.o)&&!atWar(tag,q.o))return false;
+  return k===tag||!alive(k)&&(CHN_SET.has(k)&&CHN_SET.has(tag)||!!(N_(k)&&N_(k).anx===tag))}
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
-  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;q.occK=null;q.capD=S.day;{const W=N_(tag);if(W)(W._gain||(W._gain={}))[old]=S.day}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;delete q.adm;/* 暫管地被打下來,原本的暫管約定就作廢 */q.lost=old;ctbCapture(p,old);
+  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;if(q.c===tag&&ownBack(p,tag)){q.o=tag;if(P[p].tag!==tag)q.an=tag;delete q.hs}q.occK=null;q.capD=S.day;{const W=N_(tag);if(W)(W._gain||(W._gain={}))[old]=S.day}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;delete q.adm;/* 暫管地被打下來,原本的暫管約定就作廢 */q.lost=old;ctbCapture(p,old);
   // 國策「焦土」:本國核心省份失守時,工廠全部被破壞
   if(S.exp&&P[p].tag===old&&N_(old)&&mods(N_(old)).scorch&&(q.civ||q.mil)){q.civ=0;q.mil=0;if(old===S.player||tag===S.player)log(`${pname(p)}的工廠在撤退前被破壞(焦土命令)。`,'warn')}
   // 被佔領省份的建造工程取消
@@ -1685,6 +1688,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
   if(!main){return}
   const allyMsg=S.player&&t!==S.player&&(allied(S.player,t)||typeof coBell==='function'&&coBell(S.player,t))?allyExitNote(t,`向${nm(main)}投降,退出戰爭`):null;
+  N.capFr=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&allied(t,X.tag)).map(X=>X.tag);/* 投降當下的盟友:和會用 */
   evacAllies(t);
   // 海外殖民地:維琪法國或交給盟友
   let colTo=null,colAl=[];
