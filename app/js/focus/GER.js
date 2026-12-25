@@ -135,7 +135,7 @@ Object.assign(DECISIONS,{
 const gHist=(y,m,d)=>{const G=N_('GER');return !G||!G.ai||S.day>=dayOf(y,m,d)-30};
 // 電腦操控的德國:發動攻勢前先在目標邊境集結(N.plan),集結到全軍的一定比例或準備滿一定天數才發動
 /* 已經和目標國交戰(例如低地國先加入同盟國參戰):不用再集結。planReady 會清掉 G.plan,原本接著讀 G.plan.d 就出錯,時間停在 1940/4/1 */
-const gPlan=(t,ready,days)=>{const G=N_('GER');if(!G||!G.ai||atWar('GER',t))return true;if(!G.plan||G.plan.t!==t)G.plan={t,d:S.day};if(!planWxOK(G,t))return false;return planReady(G)>=ready||S.day-G.plan.d>=days};
+const gPlan=(t,ready,days)=>{const G=N_('GER');if(!G||!G.ai||atWar('GER',t))return true;if(!G.plan||G.plan.t!==t)G.plan={t,d:S.day};if(!planWxOK(G,t))return false;const r=planReady(G);/* 目標已經同陣營等情形會清掉計畫:不進攻 */return !!G.plan&&(r>=ready||S.day-G.plan.d>=days)};
 const dw=(a,b)=>{const st=S.warStart[[a,b].sort().join('-')];return atWar(a,b)&&st!=null?S.day-st:-1};
 Object.assign(EVX,{
   rhine:{early:[1936,3,7],byFocus:true,run(){
@@ -185,7 +185,7 @@ Object.assign(EVX,{
   yugo:{early:[1940,10,1],trig:mo=>mo>=6||(alive('GRE')&&atWar('ITA','GRE')&&mo>=3)},
   tripartite:{early:[1940,6,1],trig:mo=>!alive('FRA')||mo>=6},
   // 電腦操控的德國:避開嚴冬,並等邊境集結到全軍四成(或準備滿 150 天)才發動
-  barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV')||everWar('GER','SOV'),trig:()=>{const G=N_('GER');if(!G||!G.ai)return true;const m=dateOf(S.day).m;if(m>=11||m<=3)return false;
+  barbarossa:{early:[1941,1,1],byFocus:true,lapse:()=>!alive('SOV')||everWar('GER','SOV'),trig:()=>{const G=N_('GER');if(!G||!G.ai)return true;if(allied('GER','SOV'))return false;const m=dateOf(S.day).m;if(m>=11||m<=3)return false;
     if(!planWxOK(G,'SOV'))return false;/* 邊境還在泥濘或冬季 */return planReady(G)>=.4||!G.plan||S.day-G.plan.d>=150}},
 });
 EXP_EVENTS.push(

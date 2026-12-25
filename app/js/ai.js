@@ -347,7 +347,7 @@ function homeGarrison0(N,n){const tag=N.tag;const home=bfsHops(tag,[N.capital],y
   return Math.ceil(n*H.f)}
 const HG_KM=3000,HG_HOLD=60;
 // 進攻準備:N.plan={t:目標國,d:開始日}。電腦把與目標接壤的省份當成前線,事先集結部隊(還沒開戰,不會進攻)
-function planTarget(N){const P0=N.plan;if(!P0)return null;if(!alive(P0.t)||atWar(N.tag,P0.t)||allied(N.tag,P0.t)){N.plan=null;return null}return P0.t}
+function planTarget(N){const P0=N.plan;if(!P0)return null;if(N.over/* 傀儡國不能自行宣戰,不做進攻準備 */||!alive(P0.t)||atWar(N.tag,P0.t)||allied(N.tag,P0.t)){N.plan=null;return null}return P0.t}
 function planPowAt(t,q){let s=0;for(const u of S.at[q]||[])if(!u.sea&&u.tag===t)s+=unitPow(u,q,false);return s}
 // 邊境上的兵力占全國陸軍的比例
 // 電腦開戰前看天氣:兩國邊境(我方這一側)有一半以上的省份是泥濘或冬季時不開戰(所有國家同一規則)
@@ -1186,18 +1186,22 @@ const everWar=(a,b)=>!!(S.warStart&&S.warStart[[a,b].sort().join('-')]!=null);
 const SUDETEN=['庫特納霍拉','俄斯特拉發'];
 function sudeten(){const L=[];for(let i=0;i<NL;i++)if(P[i].tag==='CZE'&&SUDETEN.includes(pname(i))&&S.prov[i].o==='CZE'&&S.prov[i].c==='CZE')L.push(i);return L}
 const GER_EXPAND=new Set(['rhine','axis','anschluss','munich','prague','pact','weiss','weser','gelb','itawar','tripartite','yugo','barbarossa','usa','sovpol','baltic','bess']);
+/* 傀儡國的擴張事件:一開始就取消,不再跑觸發條件(原本最後才檢查,投降後的德國還在準備進攻波蘭,1941/5/1 起每天出錯) */
+function subjBlocked(id){const o=t=>{const N=N_(t);return !!(N&&N.over)};return o('GER')&&GER_EXPAND.has(id)&&id!=='usa'||o('ITA')&&ITA_HIST.has(id)||o('JAP')&&JAP_HIST.has(id)||o('SOV')&&SOV_HIST.has(id)}
 function eventBlocked(id){const G=N_('GER'),U=N_('SOV'),E=N_('ENG');
   // 傀儡國不會再觸發自己的擴張事件(例如投降後成為傀儡的德國對南斯拉夫宣戰)
-  {const I=N_('ITA'),J=N_('JAP');if(G&&G.over&&GER_EXPAND.has(id)&&id!=='usa')return true;if(I&&I.over&&ITA_HIST.has(id))return true;if(J&&J.over&&JAP_HIST.has(id))return true}
+  if(subjBlocked(id))return true;
   if(G&&G.altGov&&GER_EXPAND.has(id))return true;if(U&&(U.altCS||allied('SOV','ENG')||allied('SOV','FRA'))&&(id==='pact'||id==='sovpol'))return true;/* 蘇聯已加入英法陣營(集體安全或大同盟):不簽德蘇條約、不進攻波蘭 */if(E&&E.altEarly&&(id==='munich'||id==='prague'))return true;const I=N_('ITA'),J=N_('JAP');if(I&&I.altStresa&&ITA_HIST.has(id))return true;if(J&&J.altPeace&&JAP_HIST.has(id))return true;return false}
-const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','shanghai','indo1','indo2','pearl','embargo','tojo']);
+const ITA_HIST=new Set(['axis','itawar','grc','albania']),JAP_HIST=new Set(['marco','shanghai','indo1','indo2','pearl','embargo','tojo']),SOV_HIST=new Set(['sovpol','winter','baltic','bess']);
+const EV_ERR=new Set();
+function evErr(ev,e){if(EV_ERR.has(ev.id))return;EV_ERR.add(ev.id);if(typeof loopErr==='function')loopErr(e);else console.error(e)}
 function runEvents(){S.firedD=S.firedD||{};
   // 舊版:巴巴羅薩的固定日期前 120 天,電腦操控的德國開始在蘇聯邊境集結
   if(!S.exp&&!S.fired.barbarossa){const G=N_('GER');if(G&&G.alive&&G.ai&&!G.plan&&S.day>=dayOf(1941,6,22)-120&&alive('SOV')&&!atWar('GER','SOV')&&!eventBlocked('barbarossa'))G.plan={t:'SOV',d:S.day}}
   /* 盧溝橋事變前 MARCO_PREP 天,電腦操控的日本開始在中國邊境集結;事變不會發生或就地解決時取消 */
   if(window.CAPT!=='oldplan'){const J=N_('JAP'),d=dayOf(1937,7,7);if(J&&J.alive&&J.ai){if(!S.fired.marco){if(S.day>=d-MARCO_PREP&&!eventBlocked('marco')&&alive('CHI')&&!atWar('JAP','CHI')){if(!J.plan)J.plan={t:'CHI',d:S.day}}else if(J.plan&&J.plan.t==='CHI')J.plan=null}else if(J.plan&&J.plan.t==='CHI'&&!atWar('JAP','CHI'))J.plan=null}}
   for(const ev of EVENTS.concat(PEOPLE_EVENTS,SCW_EVENTS,S.exp?EXP_EVENTS:[])){if(S.fired[ev.id])continue;
-    const X=S.exp&&(EVX[ev.id]||ev.x);if(X){runEventX(ev,X);continue}
+    const X=S.exp&&(EVX[ev.id]||ev.x);if(X){/* 一個事件出錯:照樣暫停並告訴玩家,但當天其他事件、自動存檔和畫面更新繼續 */try{runEventX(ev,X)}catch(e){evErr(ev,e)}continue}
     if(S.day<dayOf(...ev.d))continue;S.fired[ev.id]=true;if(eventBlocked(ev.id)){S.firedD[ev.id]=-1;continue}if(ev.cond()){S.firedD[ev.id]=S.day;ev.run()}else S.firedD[ev.id]=-1}
   // 租借法案
   const d=dateOf(S.day);if(d.d===1&&!S.exp&&alive('CHI')&&atWar('CHI','JAP')&&!N_('CHI')._aid){N_('CHI')._aid=1;N_('CHI').lend+=8;if(allied(S.player,'CHI'))log('蘇聯與美國開始援助中國抗戰(軍工產能增加)。','good')}
@@ -1213,7 +1217,8 @@ function newFoes(a,ts){const F=new Set();for(const b of ts){if(!alive(b)||atWar(
   for(const N of Object.values(S.nations))if(N.alive&&N.over&&F.has(N.over))F.add(N.tag);return[...F].filter(t=>t!==a&&!atWar(t,a)&&!allied(t,a)&&!hasNap(t,a))}
 function aiWarWorth(a,ts){const A=N_(a);if(!A||!A.ai||!S.exp||window.CAPT==='oldwarn'||!A.war.some(e=>alive(e)&&N_(e).major))return true;const k=ts.join(),C=A.wwC=A.wwC||{};if(C[k]&&S.day-C[k].d<30)return C[k].ok;
   const n={};for(const u of S.units)n[u.tag]=(n[u.tag]||0)+1;const foe=newFoes(a,ts).reduce((s,t)=>s+(n[t]||0),0);C[k]={d:S.day,ok:foe<=(n[a]||0)*AIWAR_MAX,foe,own:n[a]||0};return C[k].ok}
-function runEventX(ev,x){if(x.early&&S.day<dayOf(...x.early)&&!(x.pre&&x.pre()))return;/* pre:條件已經成立時不必等到 early 日期 */
+function runEventX(ev,x){if(subjBlocked(ev.id)){S.fired[ev.id]=true;S.firedD[ev.id]=-1;return}
+  if(x.early&&S.day<dayOf(...x.early)&&!(x.pre&&x.pre()))return;/* pre:條件已經成立時不必等到 early 日期 */
   if(x.lapse&&x.lapse()){S.fired[ev.id]=true;S.firedD[ev.id]=-1;return}
   if(x.byFocus&&!(S.evReq&&S.evReq[ev.id]!=null))return;
   if(!ev.cond())return;
