@@ -206,7 +206,7 @@ function sovAugust(N){if(!alive('JAP')||atWar(N.tag,'JAP'))return;S.nap=(S.nap||
     ]},
     {n:'大反攻',cond:SL_GOOD,items:[
       {id:'sl_uranus',n:'天王星行動',branch:'mil',line:'army',tier:'l',d:'從兩翼突破,合圍敵軍。',fx:[['spirit','sl_uranus']]},
-      {id:'sl_deep',n:'縱深梯次進攻',branch:'mil',line:'army',tier:'m',avail:CND.focus('sl_tankarmy','坦克集團軍'),d:'第二梯隊接替第一梯隊,攻勢不中斷。',fx:[['spirit','sl_deep']]},
+      {id:'sl_deep',n:'縱深梯次進攻',branch:'mil',line:'army',tier:'m',avail:CND.focus('sov_mech','機械化軍團')/* 原本要「坦克集團軍」:那一項在「消耗戰」路線,戰況好或德國已投降時不開放,會走到沒得選 */,d:'第二梯隊接替第一梯隊,攻勢不中斷。',fx:[['spirit','sl_deep']]},
       {id:'sl_bagration',n:'巴格拉季昂行動',branch:'mil',line:'army',tier:'l',d:'夏季大攻勢。',fx:[['spirit','sl_bagration']]},
       {id:'sl_guards',n:'近衛坦克軍',branch:'mil',line:'army',tier:'m',d:'戰功卓著的坦克軍授予「近衛」稱號。',fx:[['ldiv','arm','近衛坦克軍']]},
       {id:'sl_winter',n:'冬季攻勢',branch:'mil',line:'army',tier:'m',d:'在冬季發動攻勢。',fx:[['spirit','sl_winter']]},
