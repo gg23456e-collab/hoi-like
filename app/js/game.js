@@ -1609,7 +1609,10 @@ function guarUpkeep(N){if(!N.guarB)return 0;let k=0;for(const t of N.guar)if(N.g
 const guarDistrust=N=>N.guarBrk!=null&&S.day-N.guarBrk<GUAR_BRK;
 function guarThreat(t){return Object.values(S.nations).some(X=>X.alive&&X.tag!==t&&!atWar(X.tag,t)&&(demandsOn(X.tag,t)||planTarget(X)===t))}
 /* 不能主動宣戰的國家,也不能自己按「保證獨立」(0.50,所有國家相同):保證等於預先答應參戰,原本可以繞過宣戰限制。國策與事件給的保證不受影響 */
-function guarWhy(N){if(!S.exp||!mods(N).noDeclare)return'';const L=(N.spirits||[]).filter(x=>SPIRITS[x.id]&&SPIRITS[x.id].m&&SPIRITS[x.id].m.noDeclare).map(x=>SPIRITS[x.id].n);return`${L.length?`「${L.join('、')}」`:'國家精神'}期間不能主動宣戰,也不能保證別國獨立(保證等於答應參戰)`}
+/* 同一條規則也管加入陣營:不能自己申請,也不能被邀請(國策與事件直接加入的不受影響) */
+const facLock=N=>!!(S.exp&&mods(N).noDeclare);
+const noDecN=N=>{const L=(N.spirits||[]).filter(x=>SPIRITS[x.id]&&SPIRITS[x.id].m&&SPIRITS[x.id].m.noDeclare).map(x=>SPIRITS[x.id].n);return L.length?`「${L.join('、')}」`:'國家精神'};
+function guarWhy(N){return facLock(N)?`${noDecN(N)}期間不能主動宣戰,也不能保證別國獨立(保證等於答應參戰)`:''}
 function guarAdd(N,t){if(N.guar.includes(t))return;N.guar.push(t);(N.guarB=N.guarB||{})[t]=S.day}
 function guarDrop(N,t){const thr=guarThreat(t);N.guar=N.guar.filter(x=>x!==t);if(N.guarB)delete N.guarB[t];(N.guarBrkT=N.guarBrkT||{})[t]=S.day;N.guarBrk=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);if(thr)N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);return thr}
 /* 誰最可能進攻 t:只用公開的事(索取領土、製造藉口、接壤的不同意識形態大國、併吞過它的鄰國) */
@@ -1627,7 +1630,7 @@ const invScoreText=r=>`加入意願 ${r.s} / ${INV_NEED}(${r.parts.map(([n,v])=>
 function foughtWith(t,m){const d=S.warStart&&S.warStart[[m,t].sort().join('-')];if(d==null)return false;if(!S.exp||window.CAPT==='oldjoin')return true;return !(N_(m).over||(S.caps||[]).some(c=>c.t===m&&c.d>=d)||defected(m))}
 /* 倒戈(0.48.4,所有國家相同):和現在陣營的領袖打過仗,後來卻加入同一陣營(例如 1943 年的義大利)。CAPT=olddef 恢復 */
 function defected(m){const f=N_(m).fac&&S.fac[N_(m).fac];return !!f&&f.leader!==m&&window.CAPT!=='olddef'&&!!S.warStart&&S.warStart[[m,f.leader].sort().join('-')]!=null}
-function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
+function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;if(facLock(N))return false;const L=N_(f.leader);
   // 共產與法西斯互不結盟;曾和陣營成員交戰過的國家不加入(例如政變後的蘇聯被拉進軸心國)
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return false;
   if(f.m.some(m=>foughtWith(t,m)))return false;
@@ -1646,7 +1649,7 @@ const INVITE_PP=25;
 function inviteCost(t,fk){const f=S.fac[fk];if(!S.exp||window.CAPT==='oldinv'||!f||N_(t).war.some(e=>f.m.some(m=>atWar(m,e))))return INVITE_PP;return INVITE_PP+S.units.filter(u=>u.tag===t).length}
 // 對方不接受的原因(空字串 = 會接受)
 function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;
-  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `正在和陣營成員${ew.map(nm).join('、')}交戰`;const L=N_(f.leader);
+  if(facLock(N))return `${noDecN(N)}期間不能主動宣戰,也不能加入陣營`;const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `正在和陣營成員${ew.map(nm).join('、')}交戰`;const L=N_(f.leader);
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return '共產與法西斯互不結盟';
   const fought=f.m.filter(m=>foughtWith(t,m));if(fought.length)return `曾經和${fought.map(nm).join('、')}交戰`;
   if(aiAcceptInvite(t,fk,apply))return '';
@@ -1655,7 +1658,7 @@ function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣�
   return `意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)`}
 function payInvite(N,t){N.pp=(N.pp||0)-inviteCost(t,N.fac);S.wt=Math.min(100,S.wt+2)}
 function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;
-  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;const w=inviteWhy(t,fk,true);if(!w)return '';
+  const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;if(facLock(N))return `${noDecN(N)}期間不能主動宣戰,也不能自己加入陣營。`;const w=inviteWhy(t,fk,true);if(!w)return '';
   return `${nm(f.leader)}(陣營領袖)不接受:${w}。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
 // 附庸國的戰爭由宗主國決定:宗主國還在打,附庸國不單獨投降(本土全部被佔領除外)

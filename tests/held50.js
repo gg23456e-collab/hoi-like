@@ -38,5 +38,11 @@ const {open}=require(process.env.H||'./sim/h.js');
   {const go=tag=>{newGame(tag,{exp:true});rebuildIndex();computeSupply();computeAir();UI_.started=true;UI_.tab='dip';UI_.dipSel='CHI';renderPane(true);return N_(tag)};const q=()=>document.querySelectorAll('[data-act="guar"]').length,tx=()=>document.getElementById('pane').textContent;
     let N=go('USA');ok('美國孤立主義:按鈕不能按,寫出原因',q()===0&&/不能保證獨立:「孤立主義」/.test(tx()),guarWhy(N));FX.guar(N,'CHI');ok('國策給的保證不受影響',N.guar.includes('CHI'));N.guar=[];
     setSpiritLv(N,'usa_iso',.2);renderPane(true);ok('孤立主義減弱但還在:仍然不能',q()===0);setSpiritLv(N,'usa_iso',0);renderPane(true);ok('孤立主義消失後可以按',q()===1&&!guarWhy(N));N=go('ENG');ok('英國照常可以按',q()===1);N=go('FRA');ok('法國照常可以按',q()===1)}
+  /* 不能主動宣戰的國家不能加入陣營;美國走出中立要世界真的打起來 */
+  {newGame('USA',{exp:true});rebuildIndex();const N=N_('USA'),AL=N_('ENG').fac;ok('孤立主義:不能自己加入陣營',/孤立主義/.test(joinWhy('USA',AL)),joinWhy('USA',AL));ok('也不會被邀請進去',/孤立主義/.test(inviteWhy('USA',AL))&&!aiAcceptInvite('USA',AL));
+    const F=focusById('USA','u_inter');N.focus.done.push('u_fdr','u_neutral','u_quar');N.decUnl=['u_fireside'];N.pp=200;ok('世界和平:介入主義與爐邊談話都不行',!focusAvail(N,F)&&!decCheck(N,'u_fireside').ok,decCheck(N,'u_fireside').why);
+    declareWar('JAP','CHI',{force:true});ok('中日交戰:兩個都可以',focusAvail(N,F)&&decCheck(N,'u_fireside').ok);
+    for(let i=0;i<5;i++){N.pp=200;N.decCd={};execDecision(N,'u_fireside')}ok('爐邊談話 5 次後可以加入同盟國',!hasSpirit(N,'usa_iso')&&joinWhy('USA',AL)==='',joinWhy('USA',AL));
+    newGame('USA',{exp:true});rebuildIndex();newGame('USA',{exp:true});joinFaction('USA',N_('ENG').fac);ok('國策與事件直接加入不受影響',N_('USA').fac===N_('ENG').fac);newGame('SWE',{exp:true});rebuildIndex();ok('其他國家照舊',joinWhy('SWE',N_('ENG').fac)==='')}
   return out});
   console.log(R.join('\n'));console.log('errs',JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})();

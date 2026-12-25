@@ -31,6 +31,7 @@ const U_EUWAR={f:()=>atWar('GER','ENG')||atWar('GER','FRA'),t:'德國與英國�
 const U_GERENG={f:()=>atWar('GER','ENG'),t:'德國與英國交戰中'};
 const U_FRAOUT={f:()=>{const F=N_('FRA');return !alive('FRA')||(F&&surrenderInfo(F).capLost)||(S.warStart&&atWar('GER','ENG')&&S.day-(S.warStart[['ENG','GER'].sort().join('-')]||S.day)>=180)},t:'法國已投降,或德國與英國交戰滿 180 天'};
 const U_CHIWAR={f:()=>alive('CHI')&&atWar('CHI','JAP'),t:'中國與日本交戰中'};
+const U_WORLDWAR=CND.any(U_CHIWAR,U_EUWAR);/* 說服民意走出中立:要世界真的打起來(0.50) */
 const U_PANAM_OUT=['ARG','CHL'];/* 歷史上保持中立到戰爭末期,泛美防衛會議不會拉進陣營 */
 const uLatin=()=>Object.values(S.nations).filter(n=>n.alive&&n.tag!=='USA'&&P[n.capital]&&P[n.capital].lon<-30&&P[n.capital].lat<30);
 function usaFortAt(N,city,lv){const p=provByCity(city);if(p<0)return;const own=S.prov[p].c;if(!(own===N.tag||OVERLORD[own]===N.tag))return;focusFortsAt(N,[p,...NB[p]].filter(i=>i<NL&&S.prov[i].c===own),lv,city+'要塞')}/* 排工程;菲律賓的省份由菲律賓自己蓋 */
@@ -52,7 +53,7 @@ FOCUS2.USA=()=>[
   {id:'u_quar',n:'防疫隔離演說',branch:'pol',tier:'s',x:1,y:2,req:['u_neutral'],avail:CND.any(U_YEAR(1937),U_CHIWAR),ai:8,d:'羅斯福呼籲把侵略國「隔離」起來。說服民意是一段過程:之後可以用「爐邊談話」一點一點改變孤立主義。',fx:[['ws',.05],['decision','u_fireside','解鎖決議「爐邊談話」:政治點數 30、冷卻 90 天;每次「孤立主義」減弱 20%(5 次後消失)、戰爭支持 +2%']]},
   {id:'u_draft',n:'義務兵役法',branch:'pol',tier:'m',x:0,y:3,req:['u_quar'],avail:U_EUWAR,ai:13,d:'美國史上第一次和平時期徵兵。',fx:[['mp',300],['ws',.05],['unspirit','usa_unmob']]},
   {id:'u_mob',n:'全國總動員',branch:'pol',tier:'l',x:0,y:4,req:['u_draft'],avail:CND.warMajor(),ai:23,d:'全國投入戰爭。',fx:[['ws',.15],['mp',300],['decision','u_bonds','解鎖決議「戰爭債券」']]},
-  {id:'u_inter',n:'介入主義',branch:'pol',tier:'m',x:2,y:3,req:['u_quar'],excl:['u_gradual'],hist:false,d:'美國不能坐視歐洲與亞洲淪陷。',fx:[['ws',.15],['stab',-.05],['unspirit','usa_neutral']]},
+  {id:'u_inter',n:'介入主義',branch:'pol',tier:'m',x:2,y:3,req:['u_quar'],excl:['u_gradual'],avail:U_WORLDWAR,hist:false,d:'美國不能坐視歐洲與亞洲淪陷。',fx:[['ws',.15],['stab',-.05],['unspirit','usa_neutral']]},
   {id:'u_joinal',n:'加入同盟國',branch:'pol',tier:'m',x:2,y:4,req:['u_inter'],avail:U_GERENG,bypass:{f:N=>allied(N.tag,'ENG')||allied(N.tag,'FRA'),t:'已經和英法同一陣營'},hist:false,d:'與英國並肩作戰。',
     fx:[['unspirit','usa_iso'],['stab',-.1],['fn','加入同盟國,並參加它們的戰爭',N=>FX.joinAllies(N,()=>FX.joinWars(N))]]},
   // 外交
@@ -96,7 +97,7 @@ FOCUS2.USA=()=>[
 Object.assign(DECISIONS,{
   u_bonds:{n:'戰爭債券',d:'向民眾發行戰爭債券。',cat:'war',cost:40,cd:180,fx:[['ws',.03],['stab',.03]],ai:N=>N.war.some(e=>N_(e)&&N_(e).major)},
   u_fireside:{n:'爐邊談話',d:'羅斯福透過廣播向全國說明國際局勢。每次「孤立主義」減弱 20%(5 次後消失),戰爭支持 +2%。',cat:'pol',cost:30,cd:90,cdN:N=>hasSpirit(N,'usa_fdr')?63:90,
-    vis:CND.spirit('usa_iso'),avail:CND.spirit('usa_iso'),
+    vis:CND.spirit('usa_iso'),avail:CND.all(CND.spirit('usa_iso'),U_WORLDWAR),
     fx:[['fn','「孤立主義」減弱 20%',N=>{const s=(N.spirits||[]).find(x=>x.id==='usa_iso');if(s){setSpiritLv(N,'usa_iso',+((s.lv==null?1:s.lv)-.2).toFixed(2));if(N.tag===S.player)log(hasSpirit(N,'usa_iso')?'爐邊談話:孤立主義的聲浪減弱了。':'爐邊談話:孤立主義已經不再左右國會。','good')}}],['ws',.02]],
     // 電腦照歷史節奏:法國淪陷或德英交戰半年後才開始說服民意
     ai:N=>condOK(U_FRAOUT,N)&&(N.pp||0)>80},
