@@ -1147,8 +1147,7 @@ function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();const tired=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<ATK_ORG||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){if(u.tag===S.player&&u.org<ATK_ORG){const k=u.p+'|'+u.att;tired.set(k,(tired.get(k)||0)+1)}u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const[k,n]of tired){const[a,b]=k.split('|').map(Number);log(`${pname(a)}的 ${n} 個師組織度低於 ${Math.round(ATK_ORG*100)}%,太累了無法進攻${pname(b)},命令已取消。先原地休息,等組織度恢復再下令。`,'warn','mil')}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
-  for(let[E,A]of groups){/* 互相交戰的兩方同時進攻同一省:不能算成同一隊。留下和這一省控制者交戰的一方(都交戰時留師數多的),另一方的命令取消 */if(A.some(a=>atWar(a.tag,A[0].tag))){const pc=S.prov[E].c,side=t=>A.filter(a=>a.tag===t||!atWar(a.tag,t)).length,T=[...new Set(A.map(a=>a.tag))].sort((x,y)=>(atWar(y,pc)?1:0)-(atWar(x,pc)?1:0)||side(y)-side(x))[0];for(const a of A)if(atWar(a.tag,T)){a.att=null;a.path=[]}A=A.filter(a=>!atWar(a.tag,T));groups.set(E,A)}
-    let D=(S.at[E]||[]).filter(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag)));
+  for(let[E,A]of groups){let D=(S.at[E]||[]).filter(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag)));
     if(!D.length){for(const a of A){a.att=null;if(a.path[0]!==E){a.path=[E];mvNote(a,'bt')}}continue}
     const at=A[0].tag,dt=D[0].tag;
     // 戰鬥寬度:地形決定每場戰鬥能投入的師團數,多方向進攻可增加寬度
