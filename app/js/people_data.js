@@ -288,7 +288,8 @@ Object.assign(GSP,{
 
 // ---------- 美國 ----------
 PEOPLE2.USA={
-  leaders:[{n:'羅斯福',tr:'爐邊談話'}],
+  leaders:[{n:'羅斯福',tr:'爐邊談話'},
+    /* 大選選出的總統(原本選了威爾基,隔天又變回羅斯福) */...['威爾基','杜魯門','杜威'].map(n=>({n,tr:null,c:N=>N.prez===n}))],
   adv:[
     {id:'USA_hull',role:'pol',n:'赫爾',cost:150,fd:{branch:{dip:-.1},focus:{u_goodn:-.25}},ai:1},
     {id:'USA_hopkins',role:'pol',n:'霍普金斯',cost:150,m:{lendGive:.15},fd:{focus:{u_lend:-.25}},in:{c:N=>p2Focus(N,'u_cash')||p2Date(1940),t:'完成「現購自運」,或 1940 年起',f:'u_cash'},ai:0},

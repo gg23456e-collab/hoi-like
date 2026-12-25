@@ -1598,8 +1598,10 @@ function guarText(N,t){const T=N_(t),me=N.tag,nms=l=>l.slice(0,5).map(nm).join('
 const GUAR_RE={CZE:'「我們把貴國的聲明唸給全國聽了。請務必記得。」',POL:'「聲明收到了。我們已經放進檔案櫃,和其他幾國的放在一起。」',AUS:'「謝謝。最近願意這樣說的國家不多。」',CHI:'「來電已經譯好,抄送各部隊。」'},GUAR_GEN=['「聲明收到。外交部今天晚一點才熄燈。」','「我們已經把貴國大使館的電話,抄在總理桌上。」','「謝謝。希望這份聲明永遠用不到。」'];
 function guarReply(t,again){if(again)return'「這是貴國的第二份聲明。第一份,我們也還留著。」';return GUAR_RE[t]||GUAR_GEN[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%GUAR_GEN.length]}
 const invScoreText=r=>`加入意願 ${r.s} / ${INV_NEED}(${r.parts.map(([n,v])=>`${n} ${v<0?'−':'+'}${Math.abs(Math.round(v))}`).join(';')})`;
-/* 以前和陣營成員打過仗就不加入。例外(0.47,所有國家相同;CAPT=oldjoin 恢復):那個成員後來投降了,或已經是別國的附屬國(例如戰敗後被扶植的德國),不算 */
-function foughtWith(t,m){const d=S.warStart&&S.warStart[[m,t].sort().join('-')];if(d==null)return false;if(!S.exp||window.CAPT==='oldjoin')return true;return !(N_(m).over||(S.caps||[]).some(c=>c.t===m&&c.d>=d))}
+/* 以前和陣營成員打過仗就不加入。例外(0.47,所有國家相同;CAPT=oldjoin 恢復):那個成員後來投降了,或已經是別國的附屬國(例如戰敗後被扶植的德國),或已經倒戈過來,不算 */
+function foughtWith(t,m){const d=S.warStart&&S.warStart[[m,t].sort().join('-')];if(d==null)return false;if(!S.exp||window.CAPT==='oldjoin')return true;return !(N_(m).over||(S.caps||[]).some(c=>c.t===m&&c.d>=d)||defected(m))}
+/* 倒戈(0.48.4,所有國家相同):和現在陣營的領袖打過仗,後來卻加入同一陣營(例如 1943 年的義大利)。CAPT=olddef 恢復 */
+function defected(m){const f=N_(m).fac&&S.fac[N_(m).fac];return !!f&&f.leader!==m&&window.CAPT!=='olddef'&&!!S.warStart&&S.warStart[[m,f.leader].sort().join('-')]!=null}
 function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;const L=N_(f.leader);
   // 共產與法西斯互不結盟;曾和陣營成員交戰過的國家不加入(例如政變後的蘇聯被拉進軸心國)
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return false;
@@ -1790,11 +1792,15 @@ function guarLost(t,msg,mine,why){if(typeof window==='undefined'||!window.autoPa
 /* 歸還土地(0.48):把我國擁有或佔領、原本屬於對方的省份還回去。還給原主;法國已不在、只剩維琪政府時還給維琪。
    省份上的工廠和資源一起交出;世界緊張度每省 −RET_WT、一次最多 −RET_WTX(還給自己的附屬國不算);對方加入我國陣營的意願 +INV_W.ret */
 const RET_WT=.5,RET_WTX=5;
-function retTo(tag){return alive(tag)?tag:tag==='FRA'&&alive('VIC')?'VIC':null}
+/* 已經滅亡的國家也可以歸還(0.48.4):要連原本的首都一起還,它就復國,加入我國的陣營(和和會流拍的復國相同) */
+function retTo(tag){return alive(tag)?tag:tag==='FRA'&&alive('VIC')?'VIC':S.exp&&NATION_DEF[tag]&&MAP.caps[tag]!=null?tag:null}
+function retDead(me){const C=N_(me).capital,L=[];for(const t in NATION_DEF){const i=MAP.caps[t];if(t===me||i==null||i===C||alive(t)||!P[i]||P[i].tag!==t)continue;const q=S.prov[i];if(q.c===me&&(q.o===me||q.o===t)&&retTo(t)===t)L.push(t)}return L}
 function retList(me,t){const N=N_(me),L=[];for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c===me&&(q.o===me||q.o===t)&&P[i].tag!==me&&retTo(P[i].tag)===t&&i!==N.capital)L.push(i)}return L.sort((a,b)=>PV[b]-PV[a])}
-function retWhy(me,t){if(!alive(t)||t===me)return '對方已經不存在';if(atWar(me,t))return '正在和我國交戰';const a=N_(t).war.filter(x=>allied(me,x));if(a.length)return `正在和我國盟友${a.slice(0,2).map(nm).join('、')}交戰`;if(S.conf)return '和平會議還沒結束';return ''}
-const retTension=(me,t,n)=>N_(t).over===me?0:Math.min(RET_WTX,n*RET_WT);
+function retWhy(me,t){if(!alive(t)&&t!==me&&S.exp&&retDead(me).includes(t))return S.conf?'和平會議還沒結束':'';if(!alive(t)||t===me)return '對方已經不存在';if(atWar(me,t))return '正在和我國交戰';const a=N_(t).war.filter(x=>allied(me,x));if(a.length)return `正在和我國盟友${a.slice(0,2).map(nm).join('、')}交戰`;if(S.conf)return '和平會議還沒結束';return ''}
+const retTension=(me,t,n)=>alive(t)&&N_(t).over===me?0:Math.min(RET_WTX,n*RET_WT);
 function retLand(me,t,list){const w=retWhy(me,t);if(w)return{ok:false,why:w};const can=new Set(retList(me,t)),L=[...new Set(list)].filter(i=>can.has(i));if(!L.length)return{ok:false,why:'沒有選擇省份'};
+  const dead=!alive(t);if(dead&&!L.includes(MAP.caps[t]))return{ok:false,why:`要連原本的首都${pname(MAP.caps[t])}一起歸還,${nm(t)}才能復國`};
+  if(dead){for(const i of L){const q=S.prov[i];delete q.hs;delete q.adm}const f=N_(me).fac;reviveNation(t,L,null,null,f);log(`${nm(t)}復國${f?`,加入${S.fac[f].n}`:''}。`,'big')}
   const N=N_(me),T=N_(t),set=new Set(L);for(const i of L){const q=S.prov[i];q.o=t;q.c=t}
   N.cons=(N.cons||[]).filter(c=>!set.has(c.p));
   /* 部隊:對方是盟友(或附屬國)就留在原地,其他撤到最近的本國省份(有補給空位的優先) */const cnt={};for(const u of S.units)if(!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;const to={},cache={};let mv=0;

@@ -127,9 +127,14 @@ Object.assign(EVX,{
 EXP_EVENTS.push(
   // 1940 年大選:羅斯福第三任期,或威爾基當選(孤立主義回升)
   {id:'usa_elec',d:[1940,11,5],cond:()=>alive('USA'),run(){const U=N_('USA');
-    ask('USA','1940 年大選','羅斯福打破慣例,競選第三任期;共和黨推出威爾基。\n・羅斯福續任:政策延續,但打破兩任慣例引起爭議(穩定度 −5%)。\n・威爾基當選:國內較團結(穩定度 +5%),但國會的孤立主義回升(「孤立主義」+20%;已消失的話重新出現,強度 20%)。',[
+    ask('USA','1940 年大選','羅斯福打破慣例,競選第三任期;共和黨推出威爾基。\n・羅斯福續任:政策延續,但打破兩任慣例引起爭議(穩定度 −5%)。\n・威爾基當選:國內較團結(穩定度 +5%),但國會的孤立主義回升(「孤立主義」+20%;已消失的話重新出現,強度 20%),羅斯福的「爐邊談話」特質不再生效。',[
       ['羅斯福續任',()=>{FX.stab(U,-.05);log('1940 年大選:羅斯福贏得第三任期。','big')}],
-      ['威爾基當選',()=>{FX.stab(U,.05);FX.lead(U,'威爾基',null);const s=(U.spirits||[]).find(x=>x.id==='usa_iso');if(s)setSpiritLv(U,'usa_iso',+Math.min(1,(s.lv==null?1:s.lv)+.2).toFixed(2));else addSpirit(U,'usa_iso',0,.2);log('1940 年大選:威爾基當選總統。','big')}]],0)}},
+      ['威爾基當選',()=>{FX.stab(U,.05);U.prez='威爾基';FX.lead(U,'威爾基',null);const s=(U.spirits||[]).find(x=>x.id==='usa_iso');if(s)setSpiritLv(U,'usa_iso',+Math.min(1,(s.lv==null?1:s.lv)+.2).toFixed(2));else addSpirit(U,'usa_iso',0,.2);log('1940 年大選:威爾基當選總統。','big')}]],0)}},
+  // 1944 年大選(只有國內的影響;電腦照史實選羅斯福)
+  {id:'usa_elec44',d:[1944,11,7],cond:()=>alive('USA')&&S.day<=dayOf(1944,12,31),run(){const U=N_('USA'),w=U.prez==='威爾基',me=w?'杜魯門':'羅斯福';
+    ask('USA','1944 年大選',`${w?'威爾基上個月病逝,民主黨推出杜魯門':'羅斯福競選第四任期。他瘦了很多,幕僚請攝影師不要拍他走路'};共和黨推出紐約州長杜威。\n・${me}當選:政策延續(戰爭支持 +3%,穩定度 −3%)。\n・杜威當選:國內想換人做做看(穩定度 +3%,戰爭支持 −3%)${w?'':',羅斯福的「爐邊談話」特質不再生效'}。`,[
+      [`${me}當選`,()=>{FX.ws(U,.03);FX.stab(U,-.03);if(w){U.prez=me;FX.lead(U,me,null)}log(w?'1944 年大選:杜魯門當選總統。':'1944 年大選:羅斯福贏得第四任期。','big')}],
+      ['杜威當選',()=>{FX.stab(U,.03);FX.ws(U,-.03);U.prez='杜威';FX.lead(U,'杜威',null);log('1944 年大選:杜威當選總統。','big')}]],0)}},
   {id:'usa_atl',cond:()=>alive('USA'),run(){const U=N_('USA');FX.ws(U,.1);const f=S.fleets.filter(f=>f.tag==='USA'&&(f.ships.dd||0)>0).sort((a,b)=>b.ships.dd-a.ships.dd)[0];if(f){f.ships.dd--;if(!f.ships.dd)f.dmg.dd=0;S.fleets=S.fleets.filter(x=>Object.values(x.ships).some(v=>v>0))}
     notifyT('USA','大西洋上的衝突',`德國潛艇擊沉了護航的美國驅逐艦,美國民意轉向參戰。\n\n效果:美國戰爭支持 +10%${f?';美國驅逐艦 −1':''};180 天後(若德國與英國仍在交戰)美國可以選擇是否對德宣戰。`)}},
   {id:'usa_ll_chi',cond:()=>alive('USA')&&!!N_('USA').llAct,run(){FX.lend(N_('USA'),'CHI',4,'租借法案')}},

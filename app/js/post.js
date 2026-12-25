@@ -29,9 +29,9 @@ Object.assign(SPIRITS,{
 /* 本土曾經被打下來的省份(之後收復的也算) */
 const postHurt=t=>{for(let i=0;i<NL;i++)if(P[i].tag===t&&S.prov[i].capD!=null)return true;return false};
 const postLand=t=>{for(let i=0;i<NL;i++)if(S.prov[i].c===t&&S.prov[i].o===t&&!hostileAdj(t,i))return true;return false};
-/* 受援國:本土曾被佔領、沒有和我國或我國盟友交戰;盟友(含附屬國)優先,再來是首都離我國近的 */
+/* 受援國:本土曾被佔領、沒有和我國或我國盟友交戰;盟友和我國的附屬國優先,別國的附屬國排最後(0.48.4),同一級看首都離我國多近 */
 function postAidList(N){const me=N.tag,ally=t=>allied(me,t)||N_(t).over===me;
-  return Object.values(S.nations).filter(X=>X.alive&&X.tag!==me&&!X.war.some(x=>x===me||allied(me,x))&&postHurt(X.tag)&&postLand(X.tag)).map(X=>({t:X.tag,a:ally(X.tag)?0:1,d:X.capital!=null&&N.capital!=null?km(N.capital,X.capital):1e9})).sort((x,y)=>x.a-y.a||x.d-y.d).slice(0,POST_AIDN).map(x=>x.t)}
+  return Object.values(S.nations).filter(X=>X.alive&&X.tag!==me&&!X.war.some(x=>x===me||allied(me,x))&&postHurt(X.tag)&&postLand(X.tag)).map(X=>({t:X.tag,a:X.over&&X.over!==me?2:ally(X.tag)?0:1,d:X.capital!=null&&N.capital!=null?km(N.capital,X.capital):1e9})).sort((x,y)=>x.a-y.a||x.d-y.d).slice(0,POST_AIDN).map(x=>x.t)}
 /* 蓋在本土(一省一座,勝利點高的優先);本土都不在手上時蓋在其他領土 */
 function postBuild(N,n){const ok=i=>S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&!hostileAdj(N.tag,i);const all=[];for(let i=0;i<NL;i++)if(ok(i))all.push(i);const h=all.filter(i=>P[i].tag===N.tag),L=(h.length?h:all).sort((a,b)=>PV[b]-PV[a]);if(!L.length)return 0;
   const used=[];for(let j=0;j<n;j++){const i=L[j%L.length],q=S.prov[i];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q.civ++;used.push(i)}
@@ -53,15 +53,18 @@ Object.assign(SPIRITS,{
 });
 /* 審判對象(所有國家相同):和我國打過仗、後來投降,而且是它先動手的國家。先動手 = 先向我國宣戰(S.warBy),或先攻擊我國的盟友、保證國(S.aggr),我國才參戰。
    對方為了保護它的盟友或保證國才向我國宣戰時,先動手的是我國,不算 */
-function postHit(x,t,d0){const d=S.aggr&&S.aggr[x]&&S.aggr[x][t];if(d!=null&&d<=d0)return true;const lim=S.aggrD==null?1e9:S.aggrD;
-  /* 舊存檔開始記錄以前的戰爭:用現在的盟友與保證推算 */const T=N_(t);for(const k in S.warBy||{}){if(S.warBy[k]!==x)continue;const p=k.split('-'),v=p[0]===x?p[1]:p[0];if(v!==t&&((S.warStart||{})[k]||0)<Math.min(lim,d0+1)&&(allied(t,v)||(T.guar||[]).includes(v)))return true}return false}
+function postHit(x,t,d0){const T=N_(t),H=S.aggr&&S.aggr[x]||{},mine=v=>v!==t&&v!==x&&alive(v)&&(allied(t,v)||(T.guar||[]).includes(v));if(H[t]!=null&&H[t]<=d0)return true;
+  /* 我國參戰以前,它就先打過我國現在的盟友或保證國(直接宣戰,或先打了他們當時的盟友),也算(0.48.4;例如美國參戰前,德國已經打了英法)。CAPT=oldtrial 恢復 */
+  const nw=window.CAPT!=='oldtrial';if(nw)for(const v in H)if(H[v]<d0&&mine(v))return true;
+  /* S.aggrD 以前的戰爭沒有記錄 S.aggr(舊存檔),用現在的盟友與保證推算 */const lim=S.aggrD==null?1e9:S.aggrD;
+  for(const k in S.warBy||{}){if(S.warBy[k]!==x)continue;const p=k.split('-'),v=p[0]===x?p[1]:p[0],d=(S.warStart||{})[k]||0;if((d<Math.min(lim,d0+1)||nw&&d<d0)&&mine(v))return true}return false}
 function postFoes(N){const L=[],me=N.tag;for(const k in S.warStart||{}){const p=k.split('-');if(!p.includes(me))continue;const x=p[0]===me?p[1]:p[0],d0=S.warStart[k]||0;if(!(S.caps||[]).some(c=>c.t===x&&c.d>=d0))continue;
   if((S.warBy||{})[k]===x?!postHit(me,x,d0):postHit(x,me,d0))L.push(x)}return L}
 function postTrial(N){const L=postFoes(N);FX.pp(N,-POST_TPP);N.trialB=N.trialB||{};for(const t of L)N.trialB[t]=S.day;addSpirit(N,'post_trial',POST_DAYS);
   if(L.length&&(N.tag===S.player||L.includes(S.player)))log(`${nm(N.tag)}公開審判${L.map(nm).join('、')}的戰爭責任。`,N.tag===S.player?'good':'warn')}
 function postMercy(N){const L=postFoes(N);N.mercyB=N.mercyB||{};for(const t of L)N.mercyB[t]=S.day;S.wt=Math.max(0,S.wt-POST_TWT);addSpirit(N,'post_mercy',POST_DAYS);
   if(L.length&&(N.tag===S.player||L.includes(S.player)))log(`${nm(N.tag)}決定不再追究${L.map(nm).join('、')}的戰爭責任。世界緊張度 −${POST_TWT}。`,'good')}
-const L_FOES={f:N=>postFoes(N).length>0,get t(){const N=typeof S!=='undefined'&&S.player&&N_(S.player),L=N?postFoes(N):[];return `有先攻擊我國、盟友或保證國,後來投降的國家(${L.length?'目前:'+L.map(nm).join('、'):'目前沒有'})`}};
+const L_FOES={f:N=>postFoes(N).length>0,get t(){const N=typeof S!=='undefined'&&S.player&&N_(S.player),L=N?postFoes(N):[];return `有先攻擊我國、盟友或保證國,後來投降的國家(我國參戰前就打了現在的盟友也算;${L.length?'目前:'+L.map(nm).join('、'):'目前沒有'})`}};
 /* 電腦的選擇:自己的本土被打過就公開審判,沒被打過就翻過去 */
 const L_AITRIAL={f:N=>!N.ai||postHurt(N.tag),t:''},L_AIMERCY={f:N=>!N.ai||!postHurt(N.tag),t:''};
 const POST_TREE=()=>[

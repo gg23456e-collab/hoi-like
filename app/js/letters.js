@@ -84,7 +84,7 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
   // ---- 旁觀的中立國 ----
   if(S.day%5===0&&M.war.length){const W=N_('SWI');if(me!=='SWI'&&W&&W.alive&&!W.fac&&!W.war.length&&!W.over&&!L.done.swi){const nb=new Set();for(let i=0;i<NL;i++)if(S.prov[i].c==='SWI')for(const q of NB[i])if(q<NL&&S.prov[q].c!=='SWI')nb.add(S.prov[q].c);
       for(const e of nb)if(atWar(me,e)&&[...nb].some(x=>x===me||allied(me,x)&&atWar(x,e))){const s=S.warStart[[me,e].sort().join('-')];if(s!=null&&S.day-s>=730){ltrQ('swi','SWI','swi','伯恩今天收到兩封抗議信,來自交戰雙方,內容幾乎一樣。',`我國與${nm(e)}的戰爭已經超過兩年。`);break}}}
-    const T=N_('TUR');if(me!=='TUR'&&T&&T.alive&&!T.fac&&!T.war.length&&!T.over&&!L.done.tur&&S.exp&&S.day-(L.ws??S.day)>=730&&typeof surrenderInfo==='function'){const e=M.war.find(x=>{const E=N_(x);if(!E||!E.alive||!E.major)return false;const si=surrenderInfo(E);return si.total>=si.thr*.7});if(e)ltrQ('tur','TUR','tur','安卡拉詢問,戰後的會議大概需要幾張椅子。',`${nm(e)}的投降進度已經超過七成。`)}}
+    const T=N_('TUR');if(me!=='TUR'&&T&&T.alive&&!T.fac&&!T.war.length&&!T.over&&!L.done.tur&&S.exp&&S.day-(L.ws??S.day)>=730&&typeof surrenderInfo==='function'){const e=ltrTurFoe();if(e)ltrQ('tur','TUR','tur','安卡拉詢問,戰後的會議大概需要幾張椅子。',`${nm(e)}的投降進度已經超過七成。`)}}
   for(const N of A)if(N.tag!==me&&N.alive){L.al[N.tag]=allied(me,N.tag)?1:0;L.foe[N.tag]=atWar(me,N.tag)?1:0}else delete L.foe[N.tag]}
 
 /* 復國(昨天不在、今天又有政府) */
@@ -121,7 +121,9 @@ function ltrFlip(f,cap){const L=ltrS(),me=S.player,i=f.i,own=P[i].tag,city=pname
     else if(L.fw[f.b]!=null&&PV[i]>=LTR_CITY)ltrQ('switch',f.b,'sub:'+f.b,`${nm(f.b)}軍攻下${city}。戰報寄了兩份,一份給我們,一份給以前不相信他們的人。`,`${nm(f.b)}曾經和我國交戰。`,{pri:2})}}
 
 /* 每天寄出最多一封:隔 LTR_GAP 天;正在處理事件或當天有重要暫停(海戰、包圍、失地)就順延 */
-function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filter(q=>S.day<=q.e);if(S.day-L.last<LTR_GAP)return;
+/* 寄出前再確認一次的信:事情已經過去就不寄,之後條件再成立可以重新排 */
+function ltrTurFoe(){return N_(S.player).war.find(x=>{const E=N_(x);if(!E||!E.alive||!E.major)return false;const si=surrenderInfo(E);return si.total>=si.thr*.7})}
+function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filter(q=>S.day<=q.e);if(L.q.some(q=>q.id==='tur')&&!ltrTurFoe()){L.q=L.q.filter(q=>q.id!=='tur');delete L.done.tur;delete L.seen.tur}if(S.day-L.last<LTR_GAP)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   /* 寄件國現在是敵國就不寄(日本對中國的兩封本來就是敵國寄的);有政府才寄的信,政府不在了也不寄 */
   const can=q=>q.id==='nanjing'||q.id==='chq_lost'||!atWar(me,q.t)&&(q.f||q.id==='guar_dead'||q.id==='cze_no'||q.id==='no_cap'||q.id==='man_sign'||alive(q.t));

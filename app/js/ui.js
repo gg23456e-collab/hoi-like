@@ -1258,7 +1258,7 @@ function confFocus(ps){if(!ps||!ps.length)return;let x=0,y=0;for(const i of ps){
 window.confOpen=confOpen;
 function confLotInfo(L,c){if(L.kind==='land'){let vp=0,mil=0,civ=0;const rs={};for(const i of L.ps){const q=S.prov[i];vp+=PV[i];mil+=q.mil||0;civ+=q.civ||0;if(PR[i])for(const k in PR[i])rs[k]=(rs[k]||0)+PR[i][k]}
     const r=Object.entries(rs).filter(([,v])=>v>=.5).map(([k,v])=>`${RES[k]} ${Math.round(v)}`);
-    return `${L.ps.length} 個省份 · 勝利點 ${vp} · 軍工 ${mil} · 民用 ${civ}${r.length?' · '+r.join('、'):''}`}
+    return `${L.ps.length} 個省份 · 勝利點 ${vp} · 軍工 ${mil} · 民用 ${civ}${r.length?' · '+r.join('、'):''}${(o=>!L.win&&!L.resv&&o.txt?` · 沒人標時:${o.all?'':'其中一部分'}${o.txt}`:'')(confOrphText(c,L))}`}
   if(L.kind==='gov')return `不拍賣。只有親自佔著首都的${nm(L.capBy)}能在表態時決定要不要扶植傀儡:先付 ${L.base} 點,首都地區保留給傀儡;土地那一輪結束後,按傀儡實際管到的地收費,其餘退回。傀儡成立後要重整 ${SUBJ_WAIT} 天,這段期間不參戰,也不能從它的領土進攻(還在打鄰國的話,先算好時間)。不扶植:${nm(c.t)}成為中立小國,5 年內軍隊不超過 10 個師;但如果土地全部被各國標走,${nm(c.t)}就不再存在。`;
   if(L.kind==='eq')return '戰敗國交出一半庫存,其中約五成能用(繳獲的武器要另外的彈藥與零件)。實際得到:'+Object.entries(L.amt).map(([k,v])=>`${EQ[k].n} ${fmt(v)}`).join('、');
   if(L.kind==='fac')return `從${nm(c.t)}各地拆走 ${L.f} 座軍工廠(從工廠最多的省份拆),運回後得到一半,約 ${Math.ceil(L.f/2)} 座。`;
@@ -1418,6 +1418,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="
   /* 釘選的國家:常關心的國家放在最上面,直接看師團、投降進度、穩定度、戰爭 */{const pins=(N.pins=N.pins||[]).filter(t=>N_(t));if(pins.length){h+='<div class="small mut" style="margin:6px 0 2px">⭐ 釘選的國家</div>'+pins.map(t=>{const X=N_(t);if(!X.alive)return `<div class="row small" data-act="dipsel" data-k="${t}" style="cursor:pointer">${flagHTML(t,'s')}<span class="grow">${esc(nm(t))}</span><span class="mut">已滅亡</span><button class="sm ghost" data-act="dippin" data-k="${t}" title="取消釘選">✕</button></div>`;
     const dv=S.units.filter(u=>u.tag===t&&!u.sea).length;let sp='';if(X.war.length&&S.exp){const si=surrenderInfo(X);sp=` · 投降 ${siN(si)}/${Math.round(si.thr)}`}
     return `<div class="row small" data-act="dipsel" data-k="${t}" style="cursor:pointer">${flagHTML(t,'s')}<span class="grow"><b>${esc(nm(t))}</b> <span class="mut">${dv} 師 · 穩定 ${Math.round((X.stab||0)*100)}%${sp}${X.war.length?' · 交戰:'+X.war.filter(alive).slice(0,3).map(nm).join('、')+(X.war.length>3?' 等':''):' · 和平'}</span></span><button class="sm ghost" data-act="dippin" data-k="${t}" title="取消釘選">✕</button></div>`}).join('')}}
+  h+=retDeadHTML();
   const t=UI.dipSel&&alive(UI.dipSel)&&UI.dipSel!==S.player?UI.dipSel:null;
   if(t){const T=N_(t);const f=T.fac?S.fac[T.fac]:null;
     h+=`<div class="row" style="border:0;gap:10px">${flagHTML(t,'big')}<div class="grow"><b style="font:900 20px 'Noto Serif TC',serif">${esc(nm(t))}</b> <button class="sm ghost" data-act="dippin" data-k="${t}" title="${(N.pins||[]).includes(t)?'取消釘選':'釘選:放在外交頁最上面,隨時查看'}">${(N.pins||[]).includes(t)?'★ 已釘選':'☆ 釘選'}</button><div class="small mut">${esc(T.leader)} · ${IDEO[T.ideo]} · ${f?esc(f.n):'無陣營'} · 軍工 ${T.cMil} · 師團 ${S.units.filter(u=>u.tag===t).length}</div>${infoDipHTML(T)}${subjSumHTML(t)}</div></div><div class="btns">`;
@@ -1519,7 +1520,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selall':UI.units=S.units.filter(u=>u.tag===S.player&&!u.sea);UI.fleet=null;renderSel();UI.dirty=true;break;
     case'gop':{const p=+k;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderPinfo();UI.dirty=true;break}
     case'mail':showMail(0);return;
-    case'retland':showRet(UI.dipSel);return;
+    case'retland':showRet(k||UI.dipSel);return;
     case'selsea':UI.units=S.units.filter(u=>u.tag===S.player&&u.sea&&!u.sea.para&&u.sea.dst===+k);UI.fleet=null;UI.prov=-1;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
     case'selfleet':{const f=S.fleets.find(x=>x.id===+k);if(f){UI.fleet=f;UI.units=[];centerOn(SEA(f.z).x,SEA(f.z).y,Math.max(UI.k,.9));renderSel()}break}
@@ -2174,11 +2175,13 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
 const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'📨',hold:'🛡️',mail:'✉️'};
 const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['mail','來信'],['dip','外交'],['focus','國策']];
 /* 歸還土地:勾選要還的省份,先列出會失去什麼 */
+/* 可以讓它復國的亡國:原本的首都在我國手上 */
+function retDeadHTML(){const L=retDead(S.player);return L.length?'<div class="small mut" style="margin:6px 0 2px">可以歸還土地、讓它復國的國家</div>'+L.map(t=>`<div class="row small">${flagHTML(t,'s')}<span class="grow"><b>${esc(nm(t))}</b> <span class="mut">已滅亡 · 我國手上有 ${retList(S.player,t).length} 省</span></span><button class="sm" data-act="retland" data-k="${t}">歸還土地</button></div>`).join(''):''}
 function showRet(t){const m=$('modal'),me=S.player,L=retList(me,t);if(!L.length)return;const on=new Set(L);
   const close=()=>{m.hidden=true;UI.evOpen=false;m.onclick=null;m.onchange=null;UI.dirty=true;renderPane(true);if(UI.evq.length)nextEvent()};
   const sum=()=>{const A=[...on];let civ=0,mil=0,dock=0,vp=0,n=0;const rs={};for(const i of A){const q=S.prov[i];civ+=q.civ||0;mil+=q.mil||0;dock+=q.dock||0;vp+=PV[i]||0;for(const k in PR[i]||{})rs[k]=(rs[k]||0)+PR[i][k]}for(const u of S.units)if(u.tag===me&&!u.sea&&on.has(u.p))n++;
-    const own=N_(t).over===me,al=allied(me,t)||own,dw=retTension(me,t,A.length),lose=[civ&&`民用工廠 ${civ}`,mil&&`軍工廠 ${mil}`,dock&&`造船廠 ${dock}`,vp&&`勝利點 ${vp}`,...Object.keys(rs).filter(k=>rs[k]>=.1).map(k=>`${RES[k]} ${Math.round(rs[k]*10)/10}`)].filter(Boolean);
-    return `歸還 ${A.length} / ${L.length} 省\n・我國失去:${lose.join('、')||'沒有工廠或資源'}\n・世界緊張度:${dw?`−${dw}`:own?'不變(對方是我國的附屬國)':'不變'}\n・${nm(t)}加入我國陣營的意願 +${INV_W.ret}\n・${n?al?`當地我軍 ${n} 個師:對方和我國同一陣營,留在原地`:`當地我軍 ${n} 個師會撤到最近的我國省份`:'當地沒有我軍'}`};
+    const dead=!alive(t),own=!dead&&N_(t).over===me,al=allied(me,t)||own||dead&&!!N_(me).fac,dw=retTension(me,t,A.length),lose=[civ&&`民用工廠 ${civ}`,mil&&`軍工廠 ${mil}`,dock&&`造船廠 ${dock}`,vp&&`勝利點 ${vp}`,...Object.keys(rs).filter(k=>rs[k]>=.1).map(k=>`${RES[k]} ${Math.round(rs[k]*10)/10}`)].filter(Boolean);
+    return `歸還 ${A.length} / ${L.length} 省\n・我國失去:${lose.join('、')||'沒有工廠或資源'}\n・世界緊張度:${dw?`−${dw}`:own?'不變(對方是我國的附屬國)':'不變'}\n・${dead?`${nm(t)}復國(要包含原本的首都${pname(MAP.caps[t])})${N_(me).fac?`,加入${S.fac[N_(me).fac].n}`:''}`:`${nm(t)}加入我國陣營的意願 +${INV_W.ret}`}\n・${n?al?`當地我軍 ${n} 個師:對方和我國同一陣營,留在原地`:`當地我軍 ${n} 個師會撤到最近的我國省份`:'當地沒有我軍'}`};
   m.innerHTML=`<div class="card" id="retbox" style="width:min(560px,94vw);padding:16px 20px" role="dialog" aria-modal="true"><h2 style="margin:0 0 6px">歸還土地給${esc(nm(t))}</h2><div class="btns"><button class="sm" data-rall="1">全選</button><button class="sm" data-rall="0">全部不選</button></div><div style="max-height:40vh;overflow:auto">${L.map(i=>{const q=S.prov[i],x=[q.civ&&`民用 ${q.civ}`,q.mil&&`軍工 ${q.mil}`,q.dock&&`造船 ${q.dock}`].filter(Boolean).join(' · ');return`<label class="row small" style="gap:8px;cursor:pointer"><input type="checkbox" data-rp="${i}" checked><span class="grow"><b>${esc(pname(i))}</b>${q.o!==me?' <span class="mut">(佔領中)</span>':''}</span><span class="mut">${x}${PV[i]?`${x?' · ':''}勝利點 ${PV[i]}`:''}</span></label>`}).join('')}</div><p id="retsum" style="white-space:pre-line;line-height:1.6;margin:10px 0">${esc(sum())}</p><p class="small mut">歸還之後不能反悔。</p><div class="btns" style="justify-content:flex-end"><button class="ghost" data-close="1">取消</button><button class="pri" data-rgo="1">歸還</button></div></div>`;
   m.hidden=false;UI.evOpen=true;const upd=()=>{$('retsum').textContent=sum();m.querySelector('[data-rgo]').disabled=!on.size};
   m.onchange=e=>{const c=e.target.closest('[data-rp]');if(!c)return;if(c.checked)on.add(+c.dataset.rp);else on.delete(+c.dataset.rp);upd()};
