@@ -928,19 +928,32 @@ function xfTarget(N){const tag=N.tag;if(!resNeed(N))return null;const chk=!(type
   const fdz=chk?navRange(N):null,rc={};const reach=sp=>{if(rc[sp]!=null)return rc[sp];const h=bfsHops(tag,[sp],y=>friendly(tag,y)),dz=seaDistTo(sp,tag),pk={};const portOK=p=>P[p].s.some(z=>dz.has(z)&&dz.get(z)<XF_GO);let n=0;
     for(const u of S.units){if(n>=3)break;if(u.tag!==tag||u.sea||u.hg!=null||u.type!=='inf')continue;if(h[u.p]>=0&&h[u.p]<=25){n++;continue}let q=u.p;if(!P[q].s.length){if(pk[q]==null){let g=-1,gd=1e9;for(let i=0;i<NL;i++)if(P[i].s.length&&friendly(tag,i)&&!hostileAdj(tag,i)){const d=km(i,q);if(d<gd){gd=d;g=i}}pk[q]=g}q=pk[q]}if(q>=0&&portOK(q))n++}
     return rc[sp]=n>=3};
-  for(let t=0;t<NL;t++){if(!atWar(tag,S.prov[t].c)||!P[t].s.length||PV[t]<3||!xfNear(N,t)||landNear(tag,t,3))continue;
+  for(let t=0;t<NL;t++){if(!atWar(tag,S.prov[t].c)||!P[t].s.length||PV[t]<3||!xfNear(N,t)||landNear(tag,t,3))continue;if(xnOn()&&N._xfNo&&N._xfNo[t]>S.day)continue;
     if(chk&&!P[t].s.some(z=>{if(fdz.has(z))return true;const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5}))continue;
     const dz=chk?seaDistTo(t,tag):null;let sp=-1,sd=1e9;for(const i of pt){const d=km(i,t);if(d>=sd||d>XF_KM)continue;if(chk&&(!P[i].s.some(z=>dz.has(z)&&dz.get(z)<XF_SEA)||!reach(i)))continue;sd=d;sp=i}
-    if(sp<0)continue;const v=(PV[t]+5)/(sd+500);if(!b||v>b.v)b={t,sp,v}}
+    if(sp<0)continue;const v=(PV[t]+5)/(sd+500);if((!b||v>b.v)&&(!xnOn()||xfNav(N,t)))b={t,sp,v}}
   return b}
 /* 產地本身,或旁邊就是產地的沿海城市 */function xfNear(N,t){return provOil(N,t)||NB[t].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)&&provOil(N,q))}
-function expForce(N){if(!S.exp||window.CAPT==='oldxf'||!N.major)return;const tag=N.tag,all=S.units.filter(u=>u.tag===tag&&!u.sea),F=all.filter(u=>u._xf);const T=N.war.length&&S.fleets.some(f=>f.tag===tag&&!isSubFleet(f))?xfTarget(N):null;
+/* 遠征軍的目標拿不拿得到制海權(0.49,所有國家相同;CAPT=oldxn 恢復):2=已經有;1=主力艦隊打得贏目標海域與沿途的敵艦(出航同一個標準:多三成,戰線僵持時多一成半);0=都不行。
+   本土受威脅時主力要留守,也算搶不到 */
+const XF_WAIT=60,XF_NO=90;const xnOn=()=>!(typeof window!=='undefined'&&(window.CAPT==='oldxn'||window.CAPT==='oldxt'));
+function xfNav(N,t){const tag=N.tag;if(P[t].s.some(z=>{const sc=seaControl(tag,z);return sc.mine>0&&sc.mine>=enemyNear(tag,z)*1.5}))return 2;if(homeThreat(N))return 0;
+  const f=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f)).sort((a,b)=>navStr(b)-navStr(a))[0];if(!f)return 0;const dz=navRange(N),z=P[t].s.find(z=>dz.has(z));if(z==null)return 0;
+  const fx=navStalled(N)?1.15:1.3,me=navStr(f);let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);return me>en*fx&&(f.z===z||!navSafeOn()||me>fleetPathEnemy(f,z)*fx)?1:0}
+/* 遠征軍正在等的目標(至少 3 個師):主力艦隊優先去那裡 */
+function xfSea(N){if(!S.exp||!xnOn()||N._xfT==null||!atWar(N.tag,S.prov[N._xfT].c))return null;let n=0;for(const u of S.units)if(u.tag===N.tag&&u._xf)n++;return n>=3?N._xfT:null}
+function expForce(N){if(!S.exp||window.CAPT==='oldxf'||!N.major)return;const tag=N.tag,all=S.units.filter(u=>u.tag===tag&&!u.sea),F=all.filter(u=>u._xf);
+  /* 等待中的目標:搶不到制海權,或已經有 3 個師在集結港一帶等了 XF_WAIT 天還沒出發,就放棄,XF_NO 天內不再選它 */
+  if(xnOn()&&N._xfT!=null&&F.length){const t=N._xfT,no=N._xfNo||(N._xfNo={});for(const k in no)if(no[k]<=S.day)delete no[k];
+    if(F.filter(u=>!u.path.length&&P[u.p].s.length).length>=3){if(!N._xfW||N._xfW.t!==t)N._xfW={t,d:S.day}}else N._xfW=null;
+    if(!xfNav(N,t)||N._xfW&&S.day-N._xfW.d>=XF_WAIT){no[t]=S.day+XF_NO;N._xfW=null}}
+  const T=N.war.length&&S.fleets.some(f=>f.tag===tag&&!isSubFleet(f))?xfTarget(N):null;
   if(!T){for(const u of F){u._xf=null;u._stg=0}N._xfT=null;return}N._xfT=T.t;const cap=Math.min(XF_MAX,Math.floor(all.length*XF_R));
   /* 已經上岸、正在和敵軍接觸的師交還陸軍 */let n=0;for(const u of F){if(hostileAdj(tag,u.p)&&!u.path.length||u.str<.4){u._xf=null;u._stg=0}else{u._stg=S.day+30;n++}}
   n+=S.units.filter(u=>u.tag===tag&&u.sea&&u._xf).length;const go=u=>{if(u.p===T.sp)return true;const pa=findPath(tag,u.p,T.sp,u.type,true);if(pa&&pa.length&&pa.length<=25){u.path=pa;mvNote(u,'iv','遠征軍集結');return true}
     if(P[u.p].s.length){const rt=seaRoute(u.p,T.sp,tag);if(rt&&rt.length<=12)return orderSea(u,T.sp,'iv','遠征軍集結')===true;return false}
     /* 內陸的師先走到最近的己方港口,下一次再上船 */let b=-1,bd=1e9;for(let i=0;i<NL;i++)if(P[i].s.length&&friendly(tag,i)&&!hostileAdj(tag,i)){const d=km(i,u.p);if(d<bd){bd=d;b=i}}if(b<0)return false;const p2=findPath(tag,u.p,b,u.type,true);if(!p2||!p2.length)return false;u.path=p2;mvNote(u,'iv','遠征軍集結');return true};
-  /* 已編入、還沒到集結港的師繼續前進;離集結港 800 公里內、已在沿海的就地待命 */for(const u of F)if(u._xf&&!u.path.length&&u.att==null&&u.p!==T.sp&&(!P[u.p].s.length||km(u.p,T.sp)>800))go(u);
+  /* 已編入、還沒到集結港的師繼續前進;離集結港 800 公里內、已在沿海的就地待命 */for(const u of F)if(u._xf&&!u.path.length&&u.att==null&&u.p!==T.sp&&(!P[u.p].s.length||km(u.p,T.sp)>800)&&!go(u)&&xnOn()){u._xf=null;u._stg=0;n--}/* 換了目標之後去不了新集結港的師歸隊 */
   if(n>=cap)return;let hD=null,spare=1e9;if(isIsland(N)){const mine=all.filter(u=>u.hg==null);hD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);spare=mine.filter(u=>hD[u.p]>=0&&!u._xf).length-homeGarrison(N,mine.length)}
   const cnt={};for(const u of all)cnt[u.p]=(cnt[u.p]||0)+1;const took={};let k=0;
   const L=all.filter(u=>!u._xf&&u.type==='inf'&&u.hg==null&&!u.path.length&&u.att==null&&!(u._stg>S.day)&&!cgLock(u)&&u.str>.7&&u.org>.6).map(u=>[u,(hostileAdj(tag,u.p)?3000:0)+km(u.p,T.sp)]).sort((a,b)=>a[1]-b[1]);
@@ -1002,7 +1015,7 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
   const pathOK=z=>!navSafeOn()||navStr(f)>fleetPathEnemy(f,z)*fx;
   if(blocked&&!convoyOld()&&f.z!==blocked.z&&(!fdz||fdz.has(blocked.z))&&navStr(f)>seaEnemyAt(tag,blocked.z)*fx&&pathOK(blocked.z)){orderFleet(f,blocked.z);f._inv=S.day+90;N._invT=S.day+12;return}
   /* 部隊正在往集結港時,艦隊留在那個目標附近守住制海權,不換去下一個目標 */const hold=nrOn&&needNear&&needNear.nr&&(N._stgT||0)>S.day&&fOK(needNear.t);
-  const tg=hold?needNear:needSea||(needNear&&fOK(needNear.t)?needNear:null);if(!tg)return;const z=fdz?(P[tg.t].s.find(z=>fdz.has(z))??P[tg.t].s[0]):P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
+  const xt=xfSea(N);const tg=xt!=null&&fOK(xt)?{t:xt}:hold?needNear:needSea||(needNear&&fOK(needNear.t)?needNear:null);if(!tg)return;const z=fdz?(P[tg.t].s.find(z=>fdz.has(z))??P[tg.t].s[0]):P[tg.t].s[0];let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);
   if(f.z!==z&&navStr(f)>en*fx&&pathOK(z)){orderFleet(f,z);f._inv=S.day+90;N._invT=S.day+12}}
 function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N._invT=S.day+45;const tag=N.tag;
   const fleets=S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));if(!fleets.length)return;
