@@ -38,6 +38,7 @@ function occStay(tag,i){return !(typeof window!=='undefined'&&window.CAPT==='old
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
 function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null)u.army=null}else u.hg=p};
   let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null||u.ogk)continue;/* 留守港口與首都的師由 playerPortGuard、playerCapGuard 管 */if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
+  /* 超過守備上限:從抵抗最低的佔領區開始,把守軍調回(只有電腦;玩家的自動防禦不收回已經派出的師) */if(!player&&typeof guardOn==='function'&&guardOn()&&n>cap)for(let k=L.length-1;k>=0&&n>cap;k--)for(const u of S.units)if(n>cap&&u.tag===tag&&u.og===L[k]&&!u.ogk){mark(u,null);n--}
   const got=[];const used=new Set();
   for(const p of L){if(n>=cap)break;let g=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null))g+=u.str;
     while(g<occNeed(p)&&n<cap){const c=pool.filter(u=>!used.has(u)&&u.og==null&&u.type==='inf'&&!u.sea&&u.att==null&&!u.path.length&&(player||!cgLock(u)||u.p===p)).sort((a,b)=>(km(a.p,p)/400+a.str*2)-(km(b.p,p)/400+b.str*2))[0];if(!c)break;used.add(c);

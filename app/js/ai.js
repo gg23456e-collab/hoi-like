@@ -160,6 +160,17 @@ function capSpread(N){if(!S.exp||window.CAPT==='oldcsp'||!N.ai||N.capital==null|
   const T=[];for(let i=0;i<NL;i++){if(i===c||P[i].tag!==tag||!(d[i]>0)||hostileAdj(tag,i))continue;const sea=P[i].s.length>0;if(PV[i]<(sea?2:4))continue;const w=(sea?CSP_SEA:CSP_IN)-(have[i]||0);if(w>0)T.push([i,w,PV[i]+(sea?3:0),have[i]||0])}
   k=Math.min(k,6);old.sort((a,b)=>axGar(a)-axGar(b)||b.org-a.org);for(const u of old){if(k<=0||!T.length)break;T.sort((a,b)=>a[3]-b[3]||b[2]-a[2]||d[a[0]]-d[b[0]]);const t=T[0],path=findPath(tag,c,t[0],u.type,true);if(!path||!path.length){T.shift();continue}
     u.path=path;mvNote(u,'cs');k--;t[1]--;t[3]++;if(t[1]<=0)T.shift()}}
+/* 守備上限(0.49,所有國家相同):交戰時,首都、本土城市、沿海、海外港口、佔領區的守備合計最多全軍 GUARD_MAX。首都優先(首都需要的守軍不受上限影響);
+   剩下的名額,佔領區有需要時留給它最多 GUARD_OCC,其餘給本土城市(每城先 1 個師,勝利點高的先補第 2 個)。只剩 3 省以下的國家不受限。CAPT=oldgm 關閉 */
+const GUARD_MAX=.25,GUARD_OCC=.4;
+function guardOn(){return !!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldgm')}
+function guardTrim(N,want,cw,nU){const tag=N.tag,T=Math.round(nU*GUARD_MAX);let own=0;for(let i=0;i<NL&&own<=3;i++)if(S.prov[i].c===tag)own++;if(own<=3)return null;
+  let cap=0;const L=[];for(const l of[want,cw])for(const w of l)if(w[0]===N.capital)cap+=w[1];else if(w[1]>0)L.push({w,l,n:0});
+  const R=Math.max(0,T-cap);const occ=typeof occGuardList==='function'?occGuardList(tag).reduce((a,p)=>a+Math.ceil(occNeed(p)-.01),0):0;
+  let left=R-Math.min(occ,Math.round(R*GUARD_OCC));const sum=L.reduce((a,x)=>a+x.w[1],0);
+  if(sum>left){L.sort((a,b)=>PV[b.w[0]]-PV[a.w[0]]||a.w[0]-b.w[0]);for(let k=1,ok=true;ok&&left>0;k++){ok=false;for(const x of L)if(left>0&&x.w[1]>=k){x.n++;left--;ok=true}}
+    const m=new Map(L.map(x=>[x.w,x.n]));for(const l of[want,cw])for(let k=l.length-1;k>=0;k--)if(m.has(l[k])){const n=m.get(l[k]);if(n)l[k][1]=n;else l.splice(k,1)}}
+  const home=L.reduce((a,x)=>a+(sum>R-Math.min(occ,Math.round(R*GUARD_OCC))?x.n:x.w[1]),0);return Math.max(0,R-home)}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length&&coastOn()){const h=new Set(cw.map(w=>w[0]));for(const w of coastWant(N,us.length))if(!h.has(w[0]))cw.push(w)}
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
@@ -194,7 +205,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   if(bwOn()){const bw=borderWant(N,us.length);const m=new Map(want.map(w=>[w[0],w]));for(const[p,n]of bw){const x=m.get(p);if(x)x[1]=Math.max(x[1],n);else want.push([p,n])}}
   // 殖民地守軍跟本土清單重複時,取較多的數量,統一用可以走海路的 guardAssign 派
   const cwm=new Map(cw.map(w=>[w[0],w[1]]));for(const x of want)if(cwm.has(x[0]))cwm.set(x[0],Math.max(cwm.get(x[0]),x[1]));
-  for(let k=want.length-1;k>=0;k--)if(cwm.has(want[k][0]))want.splice(k,1);const cw2=[...cwm];
+  for(let k=want.length-1;k>=0;k--)if(cwm.has(want[k][0]))want.splice(k,1);const cw2=[...cwm];const occCap=guardOn()?guardTrim(N,want,cw2,us.length):null;
   const wantSet=new Set([...want,...cw2].map(w=>w[0]));for(const u of us)if(u.hg!=null&&u.og==null&&!wantSet.has(u.hg))u.hg=null;/* 佔領區守軍(u.og)由 occGuardAssign 管 */
   /* 派了卻到不了、停在原地的守軍:釋放後重新派(原本名額算已補上,永遠不會動) */const HGP=!(typeof window!=='undefined'&&window.CAPT==='oldhgp');
   if(HGP)for(const u of us)if(u.hg!=null&&u.og==null&&u.p!==u.hg&&!u.path.length&&u.att==null)u.hg=null;
@@ -206,7 +217,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
   if(cw2.length)guardAssign(N,cw2);
   /* 新版:佔領區守備(游擊隊切斷補給,見 resCut)。不從前線抽到只剩 1 個師;最多全軍 35% */
   if(S.exp&&typeof occGuardAssign==='function'&&window.CAPT!=='nocut'){const cnt={};for(const u of us)if(!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;
-    const pool=us.filter(u=>u.hg==null&&!(u._stg>S.day)&&(!hostileAdj(tag,u.p)||cnt[u.p]>=3));occGuardAssign(tag,pool,Math.floor(us.length*OCC_GUARD_MAX),false)}
+    const pool=us.filter(u=>u.hg==null&&!(u._stg>S.day)&&(!hostileAdj(tag,u.p)||cnt[u.p]>=3));occGuardAssign(tag,pool,occCap!=null?Math.min(occCap,Math.floor(us.length*OCC_GUARD_MAX)):Math.floor(us.length*OCC_GUARD_MAX),false)}
   for(const u of us)if(u.hg!=null&&u.p!==u.hg&&!u.path.length&&u.att==null){const path=findPath(tag,u.p,u.hg,u.type,true);if(path){u.path=path;mvNote(u,'hg')}}}
 const AI_LINE_PRI={inf:0,ind:1,arm:2,air:3,doc:4,nav:5};const AI_LINE_PRI_X={inf:0,doc:.5,ind:1,arm:2,air:3,nav:5};/* 新版:陸軍學說排在步兵裝備之後(1930 年代各國都在備戰;學說是陸戰最直接的加成) */
 const T_ON=k=>!(typeof window!=='undefined'&&window.T_OFF&&window.T_OFF[k]);/* 測試用開關:window.T_OFF={ahead,slot,ares,afoc} 關掉單項(玩家看不到) */
@@ -1073,7 +1084,7 @@ const EVENTS=[
  {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR')&&!everWar('GER','NOR'),run(){
    ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
-   ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰,並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
+   ask('GER','黃色方案',`經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰${S.exp?((N_('GER').spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)?',並獲得 120 天的「閃擊攻勢」:裝甲師進攻 +60%,步兵不受影響。':'。目前沒有「閃擊戰」精神,不會有進攻加成(完成國策「機動戰的實踐」可以取得)。'):',並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。'}`,[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;if(!S.exp)log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
  {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&['FRA','ENG'].some(t=>alive(t)&&atWar('GER',t)&&!atWar('ITA',t))/* 已經和英法交戰(例如玩家自己宣戰)就不再問 */,run(){
    ask('ITA','義大利參戰',(!alive('FRA')||surrenderInfo(N_('FRA')).capLost||surrenderInfo(N_('FRA')).total>=surrenderInfo(N_('FRA')).thr*.3?'德國在西線節節勝利。':'德國和英法的戰爭已經打了一年,還沒有分出勝負。')+'義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
  {id:'grc',d:[1940,10,28],cond:()=>alive('ITA')&&alive('GRE')&&!atWar('ITA','GRE')&&N_('ITA').war.length>0,run(){
