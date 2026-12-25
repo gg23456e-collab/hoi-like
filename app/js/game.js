@@ -630,6 +630,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
     if(cut.length){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');const msg=`${cut.length} 個師斷了補給(可能被包圍):${w}。${supCutTxt(pl,cut)}`;
       /* 不管自動暫停有沒有打開,都寫進戰報與重大戰損(兩個師以上;一個師的補給時有時無太常見,只跳自動暫停) */if(cut.length>=2)logLoss(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0].p)}
+    {const h=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const a=pktAge(pl,u.p),x=a>=PKT_HALF&&a<PKT_END;if(x&&!u._pkh)h.push(u);u._pkh=x?1:0}if(h.length)log(`${[...new Set(h.map(u=>pname(u.p)))].slice(0,3).join('、')}的 ${h.length} 個師被包圍滿 ${PKT_HALF} 天,組織恢復與補充減半;滿 ${PKT_END} 天會斷補給。`,'warn','mil')}
     pocketCheck(pl);regionPocketCheck(pl);corridorCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
@@ -637,7 +638,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     // 冬季非戰鬥損耗:在本土以外作戰(敵國領土或前線)的部隊,不熟悉嚴寒、缺冬裝、補給線長;缺補給加倍
     if(!u.sea&&P[u.p]&&P[u.p].tag!==u.tag&&weather(u.p)==='winter'&&(atWar(u.tag,P[u.p].tag)||hostileAdj(u.tag,u.p)))u.str=Math.max(.1,u.str-WINTER_ATT*(inSupply(u)?1:2)*Math.max(0,1-(mods(N_(u.tag)).winter||0)));/* 「嚴冬懲罰減輕」也減少冬季損耗 */
     // 補充
-    if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u),rm=mods(N);const need=Math.min(.03*(1+(rm.reinf||0))*ocF(u),1-u.str),mpc=tp.mp*need*(1-(rm.reinfMp||0));/* 人海戰術、標準化零件、盤尼西林 */
+    if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u),rm=mods(N);const need=Math.min(.03*(1+(rm.reinf||0))*ocF(u)*pktF(u),1-u.str),mpc=tp.mp*need*(1-(rm.reinfMp||0));/* 人海戰術、標準化零件、盤尼西林 */
       if(N.mp>=mpc&&canPay(N,tp,need)){N.mp-=mpc;const gs=pay(N,tp,need,'re');for(const k in gs)genMix(u,k,u.str*tp.eq[k],need*tp.eq[k],gs[k]);u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+mpc/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
   if(S.day%5===0)resTick();
   if(S.exp){genSwapTick();if(S.day%10===0)for(const N of NS)genSync(N)}/* 裝備代數:換裝;庫存各代合計對齊 */
@@ -695,6 +696,7 @@ function supFixTxt(tag,ps){if(!seaSupOn()||ps.some(i=>{const t=P[i].tag;return t
 function supCutTxt(tag,cut){const L=friendComp(tag),n={};for(const u of cut)if(L[u.p]>=0)n[L[u.p]]=(n[L[u.p]]||0)+1;const k=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];const esc0=escapeTxt(tag,(cut.find(u=>L[u.p]===+k)||cut[0]).p);if(k==null)return esc0;
   const Z=new Set();let any=false;for(let i=0;i<NL;i++)if(L[i]===+k){if(S.sup[tag]&&S.sup[tag][i]>0)any=true;for(const z of P[i].s)Z.add(z)}
   if(any){const rc=cut.some(u=>(S._rcut||[]).includes(u.p));return rc?'原因:佔領區的抵抗太高,游擊隊切斷了補給,需要增派守軍。'+esc0:esc0}
+  if(pktAge(tag,(cut.find(u=>L[u.p]===+k)||cut[0]).p)>=PKT_END)return `原因:被包圍滿 ${PKT_END} 天,口袋裡的存糧用完了。`+esc0;
   if(!Z.size)return '原因:陸路被敵軍切斷,這一帶也沒有港口。'+esc0;
   const kps=[];for(let i=0;i<NL;i++)if(L[i]===+k)kps.push(i);const LT=supLaneTxt(tag,kps)||supFixTxt(tag,kps);
   const bad=[...Z].map(z=>({z,...seaControl(tag,z)})).filter(x=>x.en>x.mine).sort((a,b)=>(b.en-b.mine)-(a.en-a.mine));
@@ -739,7 +741,7 @@ function regionPocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;cons
     const lv=(cut||!ports.length)?3:(r>=1.5||(ports.length<=1&&r>=1))?2:(r>=1||ports.length<=1)?1:0;const key=Math.min(...g);live.add(key);
     const pv=W[key];if(!lv){delete W[key];continue}if(pv&&lv<pv.lv){W[key]={lv,d:S.day};continue}/* 情況好轉:記下較低等級,之後再惡化才會再警告 */if(pv&&lv===pv.lv&&(lv<2||S.day-pv.d<30))continue;/* 1 級只講一次;2 級以上 30 天後仍未解除再提醒 */W[key]={lv,d:S.day};
     const pn=ports.slice(0,3).map(pname).join('、');
-    const msg=`${['','注意','危險','緊急'][lv]}:${pname(main)}一帶的 ${n} 個${nm(tag)}師(共 ${g.length} 個省份)連不回本土或盟國的主要領土,${ports.length?`補給全靠${pn}${ports.length>3?' 等':''}的港口`:'這一帶沒有港口,無法從海上補給'}。周圍敵軍${r<.1?'不到守軍的 0.1 倍':`約為守軍的 ${r.toFixed(1)} 倍`}。`
+    const msg=`${['','注意','危險','緊急'][lv]}:${pname(main)}一帶的 ${n} 個${nm(tag)}師(共 ${g.length} 個省份)連不回本土或盟國的主要領土,${ports.length?`補給全靠${pn}${ports.length>3?' 等':''}的港口`:'這一帶沒有港口,無法從海上補給'}。周圍敵軍${r<.1?'不到守軍的 0.1 倍':`約為守軍的 ${r.toFixed(1)} 倍`}。${pktTxt(tag,main)?pktTxt(tag,main)+'。':''}`
       +(ports.length===1?`如果${pn}失守,這 ${n} 個師會全部斷補給,斷補給時再被擊退就會被殲滅。`:'')+(cut?'已經有部隊斷了補給。'+(tag===S.player?supLaneTxt(tag,g):''):'')
       +(ports.length?`要保住部隊:趁港口還在時從${pn}海運撤回,或增援、加強空軍與海軍支援。`:'只能嘗試突圍,或增援打通補給線。');
     if(lv>=2){logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,main)}else log(msg,'warn','mil')}
@@ -1015,7 +1017,7 @@ function etaTo(us,b){let t=0;for(const u of us){if(u.p===b)continue;const n=u.pa
 // 只在某些地方有效的組織恢復:陸軍總司令部(雲南、廣西)、沙漠戰經驗(沙漠)、英法聯合參謀部(旁邊有英軍)
 function orgArea(u,m){let v=0;if(m.orgSW&&(P[u.p].tag==='YUN'||P[u.p].tag==='GXC'))v+=m.orgSW;if(m.orgDesert&&PT[u.p]==='desert')v+=m.orgDesert;
   if(m.orgAllyEng&&u.tag!=='ENG'){const near=[u.p,...NB[u.p]];if(near.some(p=>(S.at[p]||[]).some(x=>x.tag==='ENG'&&!x.sea)))v+=m.orgAllyEng}return v}
-function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org+(S.exp?orgArea(u,m):0))*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*ocF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
+function orgRec(u,m){m=m||mods(N_(u.tag));return (u.path.length?.025:.05)*(m.org+(S.exp?orgArea(u,m):0))*genOrg(u)*wsOrg(N_(u.tag))*(weather(u.p)==='heat'?.8:1)*(inSupply(u)?1:.2)*stackF(u)*ocF(u)*pktF(u)*(isWinter(u.p,u.tag)?(S.exp?1-.5*(1-Math.min(1,m.winter||0)):.5):1)}
 // 戰鬥的有利/不利因素(戰鬥資訊與戰鬥摘要共用)
 // 進攻某省最大的不利因素(戰報、僵局提醒用):地形、要塞、塹壕、制空權、天氣、嚴冬,取對攻方影響最大的一項
 function atkHandicap(tag,p){const q=S.prov[p],T=TERRAIN[PT[p]],L=[];const D=(S.at[p]||[]).filter(u=>!u.sea&&atWar(tag,u.tag));
@@ -1282,6 +1284,13 @@ function hubStart(q,idx){if(!S.exp||q.capD==null)return 0;const age=S.day-q.capD
   if(age<HUB_FOR0*hf)return -1;if(age>=full)return 0;return Math.max(1,Math.ceil((full-age)/HUB_STEP))}
 // 測試版:補給距離依地形計算,進入沙漠省份算 3 格、山地 4 格(大軍在荒漠高原走不遠;所有國家一樣)
 const SUP_COST={desert:3,mountain:4};/* CAPT=oldmt:山地 2 格 */
+/* 口袋補給期限(0.48.4,所有國家相同;CAPT=oldpkt 恢復成沒有期限):和本國、盟國首都所在的地區斷開,而且沒有海上航線連過來的地區。
+   被圍前 PKT_HALF 天照常補給,之後組織恢復與補充兵力減半,滿 PKT_END 天斷補給。打通陸路或海路就重新計算。
+   原本離本土 6 省內的口袋可以一直靠自己的城市補給。S.pkt[國家][省份] = 被圍的第一天 */
+const PKT_HALF=30,PKT_END=60;function pktOn(){return S.exp&&window.CAPT!=='oldpkt'}
+function pktAge(tag,p){const t=pktOn()&&S.pkt?S.pkt[tag]:null,d=t?t[p]:null;return d==null?-1:S.day-d}
+function pktF(u){return !u.sea&&pktAge(u.tag,u.p)>=PKT_HALF?.5:1}
+function pktTxt(tag,p){const a=pktAge(tag,p);return a<0?'':`被包圍第 ${a+1} 天:${a<PKT_HALF?`再 ${PKT_HALF-a} 天恢復減半,再 ${PKT_END-a} 天斷補給`:a<PKT_END?`組織恢復與補充減半,再 ${PKT_END-a} 天斷補給`:'口袋裡的存糧用完,已斷補給'}`}
 // 測試版:海外補給要看制海權。己方與盟軍控制的陸地依陸路連通分成幾塊;含有我國或盟國首都的那塊照常補給。
 // 其他(例如義屬東非、英國的非洲殖民地、登陸後的灘頭)只有在某個沿岸海域「敵方艦隊不比我方強」時,城市才能當補給中心;
 // 被敵方艦隊封鎖時失去補給中心,部隊會斷補給。所有國家同一規則。回傳 null 代表不套用
@@ -1298,6 +1307,7 @@ function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='nob
   // (只有真正遠離本土的海外領土,例如義屬東非,才要靠制海權)
   {const dist=new Int8Array(NL).fill(-1);let q=[];for(let i=0;i<NL;i++)if(comp[i]>=0&&capC[comp[i]]){dist[i]=0;q.push(i)}
     for(let d=1;d<=6&&q.length;d++){const nq=[];for(const x of q)for(const y of NB[x]){if(y>=NL||dist[y]>=0)continue;dist[y]=d;nq.push(y);if(comp[y]>=0){home6[comp[y]]=true;if(!okC[comp[y]])okC[comp[y]]=true}}q=nq}}
+  const pk=pktOn()?pktFind(tag,comp,k,okC,capC,home6):null;if(pk)for(const c in pk)if(S.day-pk[c]>=PKT_END)okC[c]=false;
   const r=new Uint8Array(NL);
   if(seaSupOn()){/* 海上補給航線(見 seaLane):登陸場與佔領的外國領土(不含本國或盟國原有的領土與殖民地)要有從己方港口連過來的航線才有補給;航線遠、被爭奪時補給較差 */
     const core=new Uint8Array(k);for(let i=0;i<NL;i++){const c=comp[i];if(c>=0&&!core[c]){const t=P[i].tag;if(t&&(t===tag||allied(tag,t)))core[c]=1}}
@@ -1309,7 +1319,12 @@ function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='nob
         if(m<99){okC[c]=true;regLv[c]=m;addSrc(c);grew=true}}if(!grew)break;lane=seaLane(tag,src,cache)}
     r.src=src;r.lv=new Uint8Array(NL);r.sea=new Uint8Array(NL);
     for(let i=0;i<NL;i++){const c=comp[i];if(c<0||!okC[c])continue;if(dep[c])r.lv[i]=regLv[c];if(P[i].s.length){let m=99;for(const z of P[i].s){const v=lane.get(z);if(v!=null&&v<m)m=v}if(m<=10)r.sea[i]=m}}}
-  for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;return r}
+  for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;if(pk){r.pkt={};for(let i=0;i<NL;i++)if(comp[i]>=0&&pk[comp[i]]!=null)r.pkt[i]=pk[comp[i]]}return r}
+/* 哪幾塊是口袋、從哪天開始(回傳 {塊: 第一天}):離本土 6 省內、不含首都,而且沿海沒有從別塊連過來的航線。兩個口袋合併時用比較晚的那天 */
+function pktFind(tag,comp,k,okC,capC,home6){const cand=[];for(let c=0;c<k;c++)if(home6[c]&&!capC[c])cand.push(c);if(!cand.length)return{};
+  const Q=new Set(cand),Z={},src=new Set();for(let i=0;i<NL;i++){const c=comp[i];if(c<0||!P[i].s.length)continue;if(Q.has(c)){Z[c]=Z[c]||new Set();for(const z of P[i].s)Z[c].add(z)}else if(okC[c])for(const z of P[i].s)src.add(z)}
+  const cache=new Map();for(let grew=true;grew;){grew=false;const L=seaLane(tag,src,cache);for(const c of [...Q])if(Z[c]&&[...Z[c]].some(z=>L.has(z))){Q.delete(c);for(const z of Z[c])src.add(z);grew=true}}
+  const old=S.pkt&&S.pkt[tag]||{},o={};for(const c of Q)o[c]=-1;for(let i=0;i<NL;i++){const c=comp[i];if(c>=0&&o[c]!=null&&old[i]!=null&&old[i]>o[c])o[c]=old[i]}for(const c in o)if(o[c]<0)o[c]=S.day;return o}
 // 海上補給(所有國家相同;CAPT=oldseasup 恢復舊規則「世界上任何地方有一艘水面艦就有海上補給」):
 // 航線從己方或盟國的港口出發,最多 3 個海域;第 1 個海域不打折,之後每多 1 個海域補給距離 +1 格。
 // 沿途海域:敵方水面艦隊(旁邊海域算四成)不比我方強照常通過;比我方強算「爭奪中」,補給距離 +2 格;超過我方 2 倍就切斷。敵方戰力 30 以下不算。
@@ -1323,7 +1338,7 @@ function seaLane(tag,srcZ,cache){const best=new Map();let fr=[];for(const z of s
   return best}
 function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof occupiedForeign==='function'?S.resist:null;/* 游擊隊切斷補給的省份(見 resCut) */const RCUT=RS&&typeof resCut==='function'&&window.CAPT!=='nocut'?new Uint8Array(NL):null;if(RCUT)for(let i=0;i<NL;i++)if(resCut(i))RCUT[i]=1;S._rcut=RCUT?[...RCUT.keys()].filter(i=>RCUT[i]):[];for(const N of Object.values(S.nations)){if(!N.alive)continue;const tag=N.tag;
   const navy=S.exp&&S.fleets.some(f=>(f.tag===tag||f.tag===N.over||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);/* 附屬國可以靠宗主國的海軍補給沿海省份(例如菲律賓的離島) */
-  const d=new Int16Array(NL).fill(-1);const pen=new Uint8Array(NL),seen=new Uint8Array(NL);const lv=[[]];const hubOK=supRegions(tag);const CUT=RCUT;
+  const d=new Int16Array(NL).fill(-1);const pen=new Uint8Array(NL),seen=new Uint8Array(NL);const lv=[[]];const hubOK=supRegions(tag);if(hubOK&&hubOK.pkt&&Object.keys(hubOK.pkt).length)(S.pkt=S.pkt||{})[tag]=hubOK.pkt;else if(S.pkt)delete S.pkt[tag];const CUT=RCUT;
   S.prov.forEach((q,i)=>{if(!(q.c===tag||allied(tag,q.c)))return;
     if(CUT&&CUT[i])return;let h0=(PV[i]>=3||i===N_(q.c)?.capital)&&(!hubOK||hubOK[i])?hubStart(q,i):-1;if(h0>=0&&hubOK&&hubOK.lv&&hubOK.lv[i])h0=Math.max(h0,hubOK.lv[i]);/* 靠海運的登陸場:城市補給中心也受航線距離與爭奪影響 */
     if(h0>=0){(lv[h0]=lv[h0]||[]).push(i);if(RS){seen[i]=1;if(RS[i]>=.6&&occupiedForeign(i))pen[i]=1}}
