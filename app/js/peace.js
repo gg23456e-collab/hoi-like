@@ -63,7 +63,7 @@ function pnCost(x,y,bl,kind,pick){bl=pnReal(x,y,bl,kind,pick);const X=new Set(pn
 function pnWait(a,b,cost){const d=pnS().no[a+'>'+b];if(!d)return 0;const w=PN.GAP-(S.day-d[0]);return w>0&&cost>d[1]-PN.SOFT?w:0}
 const pnRefuse=(a,b,cost)=>{pnS().no[a+'>'+b]=[S.day,+cost.toFixed(1)]};
 // 執行:a 是提議的一方
-function pnDo(a,b,kind,pick,bl0){const bl1=bl0||pnBlocks(a,b),no=pnNo(a,b,bl1,kind,pick),bl=bl1.filter(L=>!no.has(L.o)&&!no.has(L.c)),A=pnSide(a).filter(x=>!no.has(x)),B=pnSide(b).filter(x=>!no.has(x)),out=[],lv=[[a,b],[b,a]].filter(([x,y])=>pnLeaves(x,y)).map(x=>x[0]);
+function pnDo(a,b,kind,pick,bl0,name){/* name:條件的名稱(重慶和談「以黃河為界」) */const bl1=bl0||pnBlocks(a,b),no=pnNo(a,b,bl1,kind,pick),bl=bl1.filter(L=>!no.has(L.o)&&!no.has(L.c)),A=pnSide(a).filter(x=>!no.has(x)),B=pnSide(b).filter(x=>!no.has(x)),out=[],lv=[[a,b],[b,a]].filter(([x,y])=>pnLeaves(x,y)).map(x=>x[0]);
   const pals=S.player?[a,b].filter(x=>x!==S.player&&allied(S.player,x)):[];let back=0;const got={};
   for(const L of bl){const k=pnKeeps(L,kind,pick);if(k)(got[L.c]=got[L.c]||[]).push(L.n);
     for(const i of L.ps){const q=S.prov[i];if(q.o!==L.o||q.c!==L.c)continue;delete q.hs;delete q.adm;if(k){q.o=q.c;q.trt=S.day}else{const by=q.c;q.c=q.o;back++;/* 部隊由下面的 nearSweep 撤到最近、還有補給空位的省份;原本一律先送回首都,不管補給上限(CAPT=oldev) */if(typeof window!=='undefined'&&window.CAPT==='oldev')confEvict(i,by)}}}
@@ -72,8 +72,8 @@ function pnDo(a,b,kind,pick,bl0){const bl1=bl0||pnBlocks(a,b),no=pnNo(a,b,bl1,ki
   for(const x of lv)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}單獨談和,退出${f}`)}
   /* 不簽字的地方勢力:退出統一戰線,自己繼續打 */for(const x of no)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}不接受,退出${f},繼續和${nm(pnSide(a).includes(x)?b:a)}作戰`)}
   nearSweep();S.dirtyMap=true;refreshAll();S.pnN=(S.pnN||0)+1;
-  const msg=`${nm(a)}與${nm(b)}談和(${{restore:'各自歸還',keep:'照現在的戰線',pick:'逐塊決定'}[kind]})${out.length?':'+out.join(';'):''}。`;
-  log(msg,[a,b].includes(S.player)||pals.length?'big':'');if(pals.length)apAlly(msg)}
+  const msg=`${nm(a)}與${nm(b)}談和(${name||{restore:'各自歸還',keep:'照現在的戰線',pick:'逐塊決定'}[kind]})${out.length?':'+out.join(';'):''}。`;
+  log(msg,name||[a,b].includes(S.player)||pals.length?'big':'');if(pals.length)apAlly(msg)}
 // 每週:更新僵持天數;電腦主動提議
 function pnTick(){const T={},st=pnS().st,seen={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o!==q.c){const k=q.o+'|'+q.c;T[k]=(T[k]||0)+PV[i]}}
   for(const N of Object.values(S.nations))if(N.alive)for(const e of N.war){if(!(N.tag<e)||!alive(e))continue;const k=pnKey(N.tag,e);seen[k]=1;

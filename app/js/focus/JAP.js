@@ -318,18 +318,27 @@ function jlChqProv(){const L=[];for(let i=0;i<NL;i++){if(P[i].tag!=='CHI'||P[i].
 const JL_CHQ_NEAR=.7;
 function jlChqNear(C){const s=surrenderInfo(C);return s.total>=s.thr*JL_CHQ_NEAR||(C.ws||0)<.4}
 function jlChqOfferOK(C){return !hasSpirit(C,'cl_refuse')&&jlChqNear(C)}
-function jlChqAiOK(C){const ally=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));return !ally&&jlChqNear(C)}
-function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))return;const L=jlChqProv();
+/* 0.49:接不接受用所有國家共用的和談分數表(peace.js),滿 PN.OK 分才接受;條件 = 黃河為界。雙方互佔的地照緯度切開:日方佔著的,北緯 35 度以北留下、以南歸還;中方打下的留在中方(和原本相同)。CAPT=oldchq 恢復 */
+const jlChqNew=()=>pnOn()&&!(typeof window!=='undefined'&&window.CAPT==='oldchq');
+function jlChqTerms(){const X=new Set(pnSide('CHI')),bl=[],pick=new Set();
+  for(const L of pnBlocks('JAP','CHI')){const jp=X.has(L.o),N=L.ps.filter(i=>P[i].lat>=JL_HUANGHE),Z=L.ps.filter(i=>P[i].lat<JL_HUANGHE);
+    for(const[ps,k]of jp?[[N,1],[Z,0]]:[[L.ps,1]])if(ps.length){const id=bl.length;bl.push({...L,id,ps,v:ps.reduce((s,i)=>s+PV[i],0)});if(k)pick.add(id)}}
+  return{bl,pick}}
+function jlChqEval(){const T=jlChqTerms();return{...T,...pnScore('CHI','JAP',T.bl,'pick',T.pick),votes:pnVotes('CHI','JAP',T.bl,'pick',T.pick)}}
+const jlChqUS=()=>['USA','ENG'].filter(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));
+function jlChqAiOK(C){if(jlChqNew())return !jlChqUS().length&&jlChqEval().tot>=PN.OK;const ally=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));return !ally&&jlChqNear(C)}
+function jlChqTalk(N){const C=N_('CHI');if(!C||!C.alive||!atWar(N.tag,'CHI'))return;const nw=jlChqNew(),E=nw?jlChqEval():null,L=nw?E.bl.filter(b=>!E.pick.has(b.id)).flatMap(b=>b.ps):jlChqProv();
   const big=L.slice().sort((a,b)=>PV[b]-PV[a]).slice(0,5).map(pname).join('、');
-  const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・日中停戰。\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5:投降門檻 +5,一年)。`;
-  const acc=()=>{for(const i of jlChqProv())S.prov[i].c='CHI';makePeace(N.tag,'CHI');refreshAll();log(`中國接受了日本的和談:黃河以南的佔領區歸還中國,日中停戰。`,'big')};
+  const why=`日本透過祕密管道提議和談:\n・黃河以南的日軍佔領區歸還中國(${L.length} 個省份${big?',包括'+big:''})。\n・滿洲與黃河以北(北緯 ${JL_HUANGHE} 度以北)的佔領區歸日本。\n・${nw?`${pnSide('CHI').filter(x=>!E.votes.some(v=>v.m===x&&!v.ok)).map(nm).join('、')}和日本停戰。${E.votes.map(v=>`\n・${nm(v.m)}要讓出 ${v.n} 省,${v.ok?'願意接受':`不接受(${v.tot} 分,要 ${PN.OK} 分):會退出統一戰線,自己繼續打`}。`).join('')}`:'日中停戰。'}\n拒絕的話,中國獲得精神「拒絕和談」(抗戰意志 +5:投降門檻 +5,一年)。`;
+  const acc=()=>{if(nw){const T=jlChqTerms();pnDo(N.tag,'CHI','pick',T.pick,T.bl,'以黃河為界');return}for(const i of jlChqProv())S.prov[i].c='CHI';makePeace(N.tag,'CHI');refreshAll();log(`中國接受了日本的和談:黃河以南的佔領區歸還中國,日中停戰。`,'big')};
   const chiAI=C.ai,me=chiAI&&N.tag===S.player;
   const no=()=>{if(C.tag===S.player)ltrMark('peace',N.tag);addSpirit(C,'cl_refuse',365);if(me){const al=['USA','ENG'].some(t=>alive(t)&&atWar(t,'JAP'));const t='重慶回覆:「'+(al?'盟友已經和我們並肩作戰,':'')+'只要還有一寸土地可守,中國不會在佔領線上簽字。」\n拒絕原因:'+jlChqWhy(C)+'。中國獲得精神「拒絕和談」(一年)。';log('中國拒絕了日本的和談提議:'+t.split('\n')[1],'big');notify('日本的和談提議:中國拒絕',t)}else log('中國拒絕了日本的和談提議,獲得精神「拒絕和談」。','big')};
   const acc0=()=>{acc();if(me)notify('日本的和談提議','中國接受了和談:黃河以南的佔領區歸還中國,日中停戰。')};
   ask('CHI','日本的和談提議',why,[['接受',acc0],['拒絕',no]],jlChqAiOK(C)?0:1,me?undefined:N.tag)}
 /* 電腦中國拒絕和談的原因(條件和 jlChqAiOK 相同) */
-function jlChqWhy(C){const s=surrenderInfo(C);const r=[];const al=['USA','ENG'].filter(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));if(al.length)r.push(al.map(nm).join('、')+'正和中國一起對日作戰');
+function jlChqWhy(C){if(jlChqNew()){const r=[],al=jlChqUS();if(al.length)r.push(al.map(nm).join('、')+'正和中國一起對日作戰');const E=jlChqEval();if(E.tot<PN.OK)r.push(`和談分數 ${E.tot},要 ${PN.OK} 分以上(${E.rows.filter(x=>x[1]).map(x=>`${x[0]} ${x[1]>0?'+':'−'}${Math.abs(x[1])}`).join('、')})`);return r.join(';')||'無'}
+  const s=surrenderInfo(C);const r=[];const al=['USA','ENG'].filter(t=>alive(t)&&atWar(t,'JAP')&&(allied(t,'CHI')||atWar('CHI','JAP')));if(al.length)r.push(al.map(nm).join('、')+'正和中國一起對日作戰');
   if(!jlChqNear(C))r.push(`中國還撐得下去(投降進度 ${Math.round(s.total/s.thr*100)}% 門檻,要 ${Math.round(JL_CHQ_NEAR*100)}% 以上;戰爭支持 ${Math.round((C.ws||0)*100)}%,要低於 40%,兩者有一項就夠)`);return r.join(';')||'無'}
 Object.assign(SPIRITS,{cl_refuse:{n:'拒絕和談',d:'拒絕日本的和談提議,全國更加團結。',m:{will:.05}}});
-DECISIONS.jl_chqtalk={n:'向重慶提出和談',d:'日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕;電腦控制的日本在中國撐不下去(投降進度到門檻的 70% 以上,或戰爭支持低於 40%)時提出,中國一年內拒絕過就不再提;電腦控制的中國在沒有英美一起對日作戰、而且自己撐不下去時才接受。',cat:'dip',cost:100,cd:180,
-  avail:CND.all(CND.atWarWith('CHI'),{f:N=>{const C=N_('CHI');return N.ai||!C||!C.ai||jlChqAiOK(C)},/* 只擋玩家:電腦日本照舊(維持原本的平衡) */t:'電腦控制的中國會接受(沒有英美一起對日作戰,而且撐不下去)',v:()=>{const C=N_('CHI');return C&&C.ai&&!jlChqAiOK(C)?'不會接受:'+jlChqWhy(C):'會接受'}}),fx:[['fn','向中國提出和談(中國決定,回覆後會跳出通知)',N=>jlChqTalk(N)]],ai:N=>{const C=N_('CHI');return !!C&&C.alive&&jlChqOfferOK(C)}};
+DECISIONS.jl_chqtalk={n:'向重慶提出和談',d:'日本保留滿洲與黃河以北(北緯 35 度以北)的佔領區,黃河以南的佔領區歸還中國,日中停戰。中國決定接受或拒絕;電腦控制的日本在中國撐不下去(投降進度到門檻的 70% 以上,或戰爭支持低於 40%)時提出,中國一年內拒絕過就不再提;電腦控制的中國在沒有英美一起對日作戰、而且和談分數滿 50 分時才接受(和其他國家談和用同一張表:離投降多近、兵力、僵持多久、要讓出多少土地)。統一戰線的地方勢力要讓出自己的地時,也會自己決定簽不簽。',cat:'dip',cost:100,cd:180,
+  avail:CND.all(CND.atWarWith('CHI'),{f:N=>{const C=N_('CHI');return N.ai||!C||!C.ai||jlChqAiOK(C)},/* 只擋玩家:電腦日本照舊(維持原本的平衡) */t:'電腦控制的中國會接受(沒有英美一起對日作戰,而且和談分數滿 50 分)',v:()=>{const C=N_('CHI');return C&&C.ai&&!jlChqAiOK(C)?'不會接受:'+jlChqWhy(C):'會接受'}}),fx:[['fn','向中國提出和談(中國決定,回覆後會跳出通知)',N=>jlChqTalk(N)]],ai:N=>{const C=N_('CHI');return !!C&&C.alive&&jlChqOfferOK(C)}};
