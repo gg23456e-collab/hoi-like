@@ -222,3 +222,18 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
 function lockLow(N){if(!N.airAuto||!N.airLock||!N.war.length)return[];const Z=Object.keys(N.airLock).filter(z=>N.airLock[z]);if(!Z.length)return[];const tot=Object.values(N.wing||{}).reduce((s,w)=>s+(w.ftr||0),0);
   const L=[];for(const z of Z){const my=(N.wing[z]&&N.wing[z].ftr)||0;if(tot-my<100)continue;let en=0;for(const X of Object.values(S.nations))if(X.alive&&atWar(N.tag,X.tag))en+=(X.wing&&X.wing[z]&&X.wing[z].ftr)||0;if(en<100||my>=en*.1)continue;
     let n=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea&&PAZ[u.p]===+z&&NB[u.p].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)))n++;if(n>=5)L.push({z:+z,my:Math.floor(my),en:Math.floor(en),n})}return L.sort((a,b)=>b.en-a.en)}
+/* 空軍頁的一句建議(所有國家相同):戰鬥機最值得放的一個空域。只列我軍正和敵軍接觸、敵方有制空優勢的空域;
+   算出要幾架才能把敵方的優勢壓到三分之一以下,再比「壓低的優勢 × 我軍師數 ÷ 架數」。沒有就回傳 null。數字用空域公式,不含地形與天氣 */
+function airEdge(own,en,cO,cE){const s=(own+1)/(own+en+2),c=(x,q)=>Math.min(.15,x*(.35+.65*q)*q/440);return(1+.3*(1-s)-.15+c(cE,1-s))/(1+.3*s-.15+c(cO,s))-1}
+const AIR_STEP=[20,30,50,80,100,150,200,300,400,500,700,1000,1500,2000];
+function airTip(N){if(!S.exp||!N.war.length||!S.zair)return null;const tag=N.tag,q=airQ(N)*fuelMult(N),dv={};
+  for(const u of S.units){if(u.tag!==tag||u.sea)continue;if(u.att!=null||NB[u.p].some(x=>x<NL&&hostileUnits(tag,x).length)){const z=PAZ[u.p];dv[z]=(dv[z]||0)+1}}
+  const have=Math.floor(N.stock.ftr||0),reach=airReach(tag);let best=null;
+  for(const zs in dv){const z=+zs,r=S.zair[z];if(!r||!reach.has(z))continue;let own=0,en=0,cO=0,cE=0;
+    for(const t in r.F){if(allied(tag,t))own+=r.F[t];else if(atWar(tag,t))en+=r.F[t]}if(en<5)continue;const s=(own+1)/(own+en+2);
+    for(const t in r.C){if(allied(tag,t))cO+=r.C[t]/(.35+.65*s);else if(atWar(tag,t))cE+=r.C[t]/(.35+.65*(1-s))}
+    const a0=airEdge(own,en,cO,cE);if(a0<.05)continue;const k=Math.max(.1,q*zoneFtr(N,z));
+    const n=AIR_STEP.find(x=>airEdge(own+x*k,en,cO,cE)<=a0/3);if(!n)continue;const a1=airEdge(own+n*k,en,cO,cE);
+    const mine=((N.wing&&N.wing[z]&&N.wing[z].ftr)||0),loss=30*Math.min((mine+n)*.012,en*.0011/Math.max(.5,airQ(N))),v=(a0-a1)*dv[z]/n;
+    if(!best||v>best.v)best={z,v,n,a0,a1,loss,en,div:dv[z],mine}}
+  if(!best)return null;const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N)*mobMult(N);best.fac=Math.max(1,Math.ceil(best.loss/(30*Math.max(.1,mult)/eqCost(N,'ftr'))));best.have=have;return best}

@@ -92,7 +92,7 @@ function epiAway(){const me=S.player,by={},go=[],keep=[];
   for(const u of S.units){if(u.tag!==me||u.sea||u.dead||P[u.p].tag===me)continue;(by[u.p]=by[u.p]||[]).push(u)}
   for(const k in by){const p=+k,us=by[k];let need=S.prov[p].c===me&&occupiedForeign(p)&&((S.resist&&S.resist[p]||0)>=EPI_KEEP||occStay(me,p))?occNeed(p):0;
     us.sort((a,b)=>(b.gar?1:0)-(a.gar?1:0)||(a.type==='inf'?0:1)-(b.type==='inf'?0:1)||a.str-b.str);
-    for(const u of us){if(u.gar){keep.push(u);need-=u.str}else if(need>.01){keep.push(u);need-=u.str}else go.push(u)}}
+    for(const u of us){if(u.gar||u.kp!=null){keep.push(u);need-=u.str}else if(need>.01){keep.push(u);need-=u.str}else go.push(u)}}
   return{go,keep}}
 /* 部隊回家之後,會沒有我國部隊的佔領省份(重要的在前) */
 function epiBare(A){const me=S.player,K=new Set(A.keep.map(u=>u.p));return[...new Set(A.go.map(u=>u.p))].filter(p=>!K.has(p)&&S.prov[p].c===me&&occupiedForeign(p)).sort((a,b)=>PV[b]-PV[a])}

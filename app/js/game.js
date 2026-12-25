@@ -506,7 +506,7 @@ function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=nul
   units._epc=null;return{ok,fail,bad}}
 /* 調動來源紀錄(只記錄,不影響任何判斷):每個師留最近 3 筆「日期、來源、理由、目的地」,顯示在師的資訊裡。
    每個設定移動路線或海運的地方都要呼叫 mvNote;測試時開 window.MVCHECK,沒帶來源的調動會記在 window.__mvBad */
-const MV_SRC={pl:'玩家下令',ad:'自動防禦',fr:'集團軍前線',at:'進攻',rt:'自動收復',og:'佔領區守備',pg:'港口留守',cg:'首都留守',cs:'首都分散到本土城市',hg:'本土守備',gd:'守備',rf:'援軍',rc:'召回',dc:'疏散',af:'電腦分兵',ax:'裝甲集中',pt:'平時布防',iv:'登陸作戰',bo:'突圍',pull:'撤兵',rd:'途中打通',bt:'續攻',pa:'空降',sw:'精銳輪換',ev:'事件',dec:'決議',sea:'海運'};
+const MV_SRC={pl:'玩家下令',ad:'自動防禦',fr:'集團軍前線',at:'進攻',rt:'自動收復',og:'佔領區守備',pg:'港口留守',cg:'首都留守',cs:'首都分散到本土城市',hg:'本土守備',gd:'守備',rf:'援軍',rc:'召回',dc:'疏散',af:'電腦分兵',ax:'裝甲集中',pt:'平時布防',iv:'登陸作戰',bo:'突圍',pull:'撤兵',rd:'途中打通',bt:'續攻',pa:'空降',sw:'精銳輪換',kp:'守城',ev:'事件',dec:'決議',sea:'海運'};
 function mvDst(u){return u.sea?u.sea.dst:u.path.length?u.path[u.path.length-1]:null}
 function mvNote(u,s,x){if(!u)return;const t=mvDst(u);if(t==null)return;const L=u.mv||(u.mv=[]);const l=L[L.length-1];if(l&&l.s===s&&l.t===t){l.d=S.day;if(x)l.x=x;return}
   const e={d:S.day,s,t};if(x)e.x=String(x).slice(0,24);L.push(e);if(L.length>3)L.shift()}

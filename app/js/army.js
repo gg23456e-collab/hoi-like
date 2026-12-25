@@ -82,7 +82,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
   else if(A.front&&A.front.tgt&&!(alive(A.front.tgt)&&atWar(tag,A.front.tgt))){if(tag===S.player)ordFail(`${A.n}的對${nm(A.front.tgt)}前線已失效(${alive(A.front.tgt)?'已不在交戰':'已不存在'}),改為全部前線。`);A.front={tgt:null}}
-  if(A.obj!=null&&friendly(tag,A.obj)){/* 同一場仗只記在一個集團軍名下(和省份卡「上次在此的戰鬥」相同):別的集團軍打下的,寫明是誰打下的 */const lb=tag===S.player&&(S.btLog||[]).slice().reverse().find(r=>r.E===A.obj&&r.at===tag&&r.won&&S.day-r.d1<=10);const by=lb&&lb.cmd&&lb.cmd!==A.n&&!lb.cmd.endsWith('的'+A.n)?lb.cmd:null;if(tag===S.player)log(by?`${A.n}的目標${pname(A.obj)}已由${by}攻下。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`:`${A.n}已攻下目標${pname(A.obj)}。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`,'good');A._held={p:A.obj,d:S.day};A.obj=null}
+  if(A.obj!=null&&friendly(tag,A.obj)){/* 同一場仗只記在一個集團軍名下(和省份卡「上次在此的戰鬥」相同):別的集團軍打下的,寫明是誰打下的 */const lb=tag===S.player&&(S.btLog||[]).slice().reverse().find(r=>r.E===A.obj&&r.at===tag&&r.won&&S.day-r.d1<=10),kpK=tag===S.player&&A.objK&&A.objK.e===A.obj?A.objK.n:0;const by=lb&&lb.cmd&&lb.cmd!==A.n&&!lb.cmd.endsWith('的'+A.n)?lb.cmd:null;if(tag===S.player)log(kpK?`${pname(A.obj)}${by?`已由${by}`:`已被${A.n}`}攻下。${A.n}留 ${kpK} 個師守住這座城,直到你解除;其他師請設下一個進攻目標,或交給自動防禦。`:by?`${A.n}的目標${pname(A.obj)}已由${by}攻下。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`:`${A.n}已攻下目標${pname(A.obj)}。接下來 20 天,這一省不會因為「有被包圍的危險」自動撤兵;請設下一個進攻目標,或改為固守。`,'good');A._held={p:A.obj,d:S.day};kpWon(N,A);A.obj=null}
   if(A._held&&(S.day-A._held.d>=20||!friendly(tag,A._held.p)))A._held=null;/* 剛攻下的目標保護 20 天(丟了就結束) */
   // 目標已不屬於交戰國(對方投降、改由第三國控制等):清除,不留下看似還在執行的舊目標
   if(A.obj!=null&&!atWar(tag,S.prov[A.obj].c)){if(tag===S.player)ordFail(`${A.n}的進攻目標${pname(A.obj)}已不屬於交戰國(現由${nm(S.prov[A.obj].c)}控制),目標已清除,部隊交還自動調度。`,A.obj);A.obj=null}
@@ -96,7 +96,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
     else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){if(tag===S.player){/* 建議的下一步:部隊隔壁的敵方省份裡,離原目標最近的(同樣近時選守軍少的) */let nx=-1,nb=1e9;for(const u of us)for(const q of NB[u.p])if(q<NL&&q!==A.obj&&hp[q]>=0&&atWar(tag,S.prov[q].c)){const v=hp[q]*1000+hostileUnits(tag,q).length;if(v<nb){nb=v;nx=q}}
       ordFail(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。${nx>=0?`要往那裡推進,可以先以相鄰的${pname(nx)}為目標。`:''}`,A.obj,'stall')}A.obj=null;A._objK=null}}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到集團軍的前線或目標改變,或按「交還集團軍」
-  const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk&&u.spA==null/* 集中攻勢的師由 spo.js 管 */){if(u.mDst!=null&&(u.path.length||u.att!=null))continue;/* 玩家命令還在執行(還沒抵達):不因集團軍的前線或目標改變而收回 */u.man=false;u.manK=null;u.manAtk=null;u.mDst=null}
+  const mk=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj;for(const u of us)if(u.man&&u.manK!==mk&&u.kp==null&&!u.put/* 守城、停在原地:玩家解除前不交還 */&&u.spA==null/* 集中攻勢的師由 spo.js 管 */){if(u.mDst!=null&&(u.path.length||u.att!=null))continue;/* 玩家命令還在執行(還沒抵達):不因集團軍的前線或目標改變而收回 */u.man=false;u.manK=null;u.manAtk=null;u.mDst=null}
   // 久攻不下:同一省連續失敗 3 次(中間沒有攻下),停止自動進攻這一省;是進攻目標本身就取消目標,部隊轉為防守。玩家重新設定目標會重置
   A._fail=A._fail||{};A._give=A._give||{};
   const failed=(e,r)=>{A._fail[e]=(A._fail[e]||0)+1;if(A._fail[e]<3||A._give[e]!=null)return;A._give[e]=S.day;
@@ -261,5 +261,5 @@ function eliteSwap(N){if(!S.exp||window.CAPT==='noswap')return;const tag=N.tag;l
 function plansTick(N){window._pullBuf={};spoTick(N);
   /* 對手已投降或不再交戰的前線(不是邊境布防):清掉,不要讓卡片一直寫「對南斯拉夫前線」;持續自動防禦開著時交給它重新分配 */
   for(const A of N.armies||[]){const t=A.front&&A.front.tgt;if(!t||A.front.border||atWar(N.tag,t))continue;const X=N_(t);const why=!X||!X.alive||X.capSI?(X&&X.anx&&!X.alive?'已併入'+nm(X.anx):'已投降'):'已不再交戰';A.front=null;A.manFront=false;if(N.tag===S.player)log(`${A.n}的對${nm(t)}前線已結束(${nm(t)}${why})。${N.autoDef?'持續自動防禦會重新分配它的前線。':'請重新指派前線,或交給自動防禦。'}`,'warn','mil');if(N.autoDef)N._adNow=true}
-  for(const A of N.armies||[])armyPlanTick(N,A);eliteSwap(N);
+  kpTick(N);for(const A of N.armies||[])armyPlanTick(N,A);eliteSwap(N);
   for(const[p,B]of Object.entries(window._pullBuf)){const d=[...B.dest].join('、');const one=(B.ar.length===1?`${B.ar[0].replace(/ \d+$/,'')}:${pname(+p)}有被包圍的危險,撤出 ${B.n} 個師到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`:`${pname(+p)}有被包圍的危險:${B.ar.length} 個集團軍共撤出 ${B.n} 個師(${B.ar.join('、')})到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`);/* 每月合併成一行:本月次數與總數,加上最近一次的細節 */logAgg('pull','warn','mil',A=>{A.dv=(A.dv||0)+B.n;A.last=one},A=>A.n>1?`本月因有被包圍的危險自動撤兵 ${A.n} 次,共撤出 ${A.dv} 個師。最近一次:${A.last}`:A.last)}window._pullBuf=null}
