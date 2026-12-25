@@ -135,6 +135,11 @@ function aidAsk(R,D,kind,k,n,months){S.aidCd=S.aidCd||{};const key=R.tag+'>'+D.t
   if(aidWeak(D))return{ok:false,why:'我們自己也撐不住'};
   if(kind==='eq'){const s=aidSurplus(D,k);if(s<=0)return{ok:false,why:`${EQ[k].n}沒有多餘`};const g=Math.min(n,s);return{ok:true,n:g,part:g<n}}
   const room=aidFacRoom(D,AID_AI_FAC_CAP);if(room<=0)return{ok:false,why:'工廠不能再借了'};const g=Math.min(n,room);return{ok:true,n:g,part:g<n}}
+// 玩家求援成功時對方回的一句話(0.49):看一年內向同一國要到幾次。只有文字,接在戰報那一行後面,不寄信、不暫停。先呼叫再寫戰報
+function aidReply(R,D,k){const A=S.aidRp=S.aidRp||{},L=A[D.tag]=(A[D.tag]||[]).filter(d=>S.day-d<365);L.push(S.day);const n=L.length,fac=k==='fac';
+  if(k==='inf'&&Object.values(R.lines||{}).some(l=>TANK_EQ[l.eq]&&l.f>0)&&!(S.aidRpT!=null&&S.day-S.aidRpT<365)){S.aidRpT=S.day;return '槍在路上。請問坦克可以借我們看一下嗎?'}
+  const on=fac?'工廠已經在安排了。':'東西在路上。';if(n<=2)return '樂意協助。';if(n<=4)return fac?'工廠已經安排好,請查收。':'東西已經寄出,請查收。';if(n<=6)return '又是您。'+on;
+  return `來電已收到,前${'零一二三四五六七八九十'[n-1]||(n-1<20?'十'+'一二三四五六七八九'[n-12]:n-1)}封也收到了。${on}`}
 // 電腦每 30 天:有多餘就援助處境困難的共同作戰國;自己困難時向玩家請求
 // 本土安全:自己控制的本土省份沒有跟交戰國控制的陸地省份接壤
 function aidHomeSafe(D){for(let i=0;i<NL;i++){if(P[i].tag!==D.tag||S.prov[i].c!==D.tag)continue;for(const q of NB[i])if(q<NL&&atWar(D.tag,S.prov[q].c))return false}return true}

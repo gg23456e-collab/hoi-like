@@ -1648,7 +1648,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
       const r=aidAsk(N,T,fac?'fac':'eq',A.rk,n);ltrNeed(T.tag);if(!r.ok){ltrMark('aidref',T.tag);const m=`${nm(T.tag)}拒絕了援助請求:${r.why}。`;log(m,'warn');break}
       const what=fac?`軍工廠 ${r.n} 座(3 個月)`:`${EQ[A.rk].n} ${r.n}`;
       const give=()=>{const g=fac?aidLend(T,N,r.n,3):(()=>{const days=aidShip(T,N,A.rk,r.n);return{ok:true,n:r.n,days}})();
-        if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。`;log(m,'good');renderPane(true)};
+        if(!g.ok){toast(g.why,'warn');return}const m=`${nm(T.tag)}同意援助:${what},約 ${g.days} 天後${fac?'開始生產':'送達'}。${nm(T.tag)}:「${aidReply(N,T,A.rk)}」`;log(m,'good');renderPane(true)};
       if(r.part)askYes(`${nm(T.tag)}只能給一部分:${what}(你要的是 ${n})。\n要接受嗎?`,'接受','不用了').then(ok=>{if(ok)give()});else give();break}
     case'peace':{const t=UI.dipSel;if(typeof pnOn==='function'&&pnOn()){pnDialog(t);break}if(aiAcceptPeace(t,S.player)||!N_(t).ai){/* 先確認再停戰:寫明會不會開和會、土地怎麼算、停戰後還在和誰打 */
       const cf=!S.conf&&typeof confNeg==='function'&&window.CAPT!=='oldconf'?confNeg(S.player,t):null;const off=new Set(cf?[...cf.neg.sw,...cf.neg.sl]:[t,...Object.values(S.nations).filter(X=>X.over===t).map(X=>X.tag)]);const left=N.war.filter(x=>alive(x)&&!off.has(x));
