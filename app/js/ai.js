@@ -556,8 +556,6 @@ const stkFree=(N,p,pt)=>!scOn()&&p===N.capital||!!pt&&NB[p].some(q=>q<NL&&S.prov
    攻:剩下的師挑打得贏的目標(價值 ÷ 需要的師數,高的先),把夠強的師送到旁邊,戰力比到 DP_WIN 就好(好打的目標用普通的師,最強的留給難打的);每 DP_DAYS 天檢查一次,還打得贏的目標保留原班人馬(最多 DP_KEEP 天)。
    其餘:先補各省的守軍(最多守得住的 1.5 倍),再補進攻集結地(不超過補給上限),還有剩就留在後方當預備隊 */
 const DP_WIN=1.15,DP_DAYS=5,DP_HOP=25,DP_STAY=1.5,DP_KEEP=30;const DP_CAN=new Map();
-/* 0.50 選師(CAPT=olddpm 恢復):只選走得開的師(離開的省份仍留守得住的師數)、近的優先(每遠一省 −3%,最多 −50%)、滿 DP_LATE 天還沒到齊就重新選 */
-const DP_LATE=10,DP_FAR=.03,DP_FARX=.5,DP_ON=.8;const dpmOn=()=>!(typeof window!=='undefined'&&window.CAPT==='olddpm');
 const dpOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='olddp');
 function dpHold(N,p,pt,per){const tag=N.tag,w=(WIDTH[PT[p]]||8)*13,l=[],r2=typeof window!=='undefined'&&window.CAPT==='olddp1'?null:new Set();let k=0,et=null;for(const x of NB[p]){if(x>=NL)continue;const c=S.prov[x].c,w0=atWar(tag,c),pl=pt&&c===pt;if(!w0&&!pl)continue;if(r2)for(const y of NB[x])if(y<NL&&y!==p&&!NB[p].includes(y))r2.add(y);let any=false;for(const u of S.at[x]||[])if(!u.sea&&u.org>.3&&(w0?atWar(tag,u.tag):u.tag===pt)){l.push([u,unitPow(u,p,true)]);any=true;et=et||u.tag}if(any)k++}
   /* 後面一排的敵軍:算 NEAR_K(三分之一),最多算到全部都上來的戰力(受戰場寬度限制)。正在打別的地方的不算 */const l2=[];if(r2)for(const y of r2){const c=S.prov[y].c,w0=atWar(tag,c);if(!w0&&!(pt&&c===pt))continue;for(const u of S.at[y]||[])if(!u.sea&&u.org>.3&&u.att==null&&(w0?atWar(tag,u.tag):u.tag===pt)){l2.push([u,unitPow(u,p,true)]);et=et||u.tag}}
@@ -565,20 +563,19 @@ function dpHold(N,p,pt,per){const tag=N.tag,w=(WIDTH[PT[p]]||8)*13,l=[],r2=typeo
   const v=Math.max(.01,per*zoneMod(tag,p,1));return Math.max(1,Math.min(Math.ceil(Math.max(0,ap-al)/v),Math.ceil(w/13*1.3)))}
 /* 目標 e 需要的師:夠贏的前提下用較普通的師(師數最多比全用最強的多 1/4 加 1);打不贏回傳 null。keep = 只檢查這批師現在夠不夠 */
 function dpNeed(N,e,from,pool,pt,keep){const tag=N.tag,pl=pt&&S.prov[e].c===pt,k=from.length;const ds=(pl?capPow((S.at[e]||[]).filter(u=>!u.sea&&u.tag===pt).map(u=>[u,unitPow(u,e,false)]),(WIDTH[PT[e]]||8)*13):defEstPow(tag,e,null))*zoneMod(S.prov[e].c,e,1)*1.25*(keep?1:DP_WIN);
-  const cw=Math.round((WIDTH[PT[e]]||8)*flankMult(tag,k,e))*13,zm=zoneMod(tag,e,1);const fs=new Set(from),L=[];for(const o of pool){const u=o.u;if(axNoFort(u,e))continue;const c=Object.create(u);c.p=from[0];c.org=Math.min(1,u.org+(o.h>2?.4:.25));/* 路上和等待時會恢復一些組織度 */const v=unitPow(c,e,true)*zm;L.push({u,c,v,k:v/Math.sqrt(UT(u).w||1)*(fs.has(u.p)?1.2:1)*(dpmOn()?1-Math.min(DP_FARX,o.h*DP_FAR):1-Math.min(.3,o.h*.01))})}
+  const cw=Math.round((WIDTH[PT[e]]||8)*flankMult(tag,k,e))*13,zm=zoneMod(tag,e,1);const fs=new Set(from),L=[];for(const o of pool){const u=o.u;if(axNoFort(u,e))continue;const c=Object.create(u);c.p=from[0];c.org=Math.min(1,u.org+(o.h>2?.4:.25));/* 路上和等待時會恢復一些組織度 */const v=unitPow(c,e,true)*zm;L.push({u,c,v,k:v/Math.sqrt(UT(u).w||1)*(fs.has(u.p)?1.2:1)*(1-Math.min(.3,o.h*.01))})}
   L.sort((a,b)=>b.k-a.k);const run=(st,mx)=>{const us=[],pw=[];let w=0;for(let i=st;i<L.length&&us.length<mx;i++){const x=L[i];if(us.length>=2&&w>cw*2)break;us.push(x.u);pw.push([x.c,x.v]);w+=UT(x.u).w;if((us.length>=2||keep)&&capPow(pw.slice(),cw)*depthEst(pw.map(y=>y[0]),cw,e)>=ds)return us}return null};
   const b=run(0,99);if(!b||keep)return b;const mx=Math.ceil(b.length*1.25)+1;for(let st=Math.floor(L.length*.75);st>0;st=Math.floor(st*.7)){const r=run(st,mx);if(r)return r}return b}
-function dpPlan(N,fr,mine,usable,hold,oth,pt,ownC,idle){const tag=N.tag,O=N._dp;if(O&&S.day-O.d<DP_DAYS&&O.J.every(j=>!friendly(tag,j.e)&&j.q.every(x=>fr.includes(x[0]))))return O.J;
+/* noStg(0.50,所有電腦國家相同;CAPT=oldstg 關閉):瓶頸與口袋的省份不准再送兵,所以也不能當進攻的集結地;原本照樣選,被選中的師永遠出發不了,整場進攻等到過期 */
+function dpPlan(N,fr,mine,usable,hold,oth,pt,ownC,noStg){const tag=N.tag,O=N._dp,bad=q=>!!noStg&&noStg.has(q);if(O&&S.day-O.d<DP_DAYS&&O.J.every(j=>!friendly(tag,j.e)&&j.q.every(x=>fr.includes(x[0])&&!bad(x[0]))))return O.J;
   const F=new Set(fr),can=DP_CAN.get(tag);let left=usable-fr.reduce((a,p)=>a+hold[p],0);const J=[],T=new Map(),used=new Set(),add={};
-  for(const p of fr)for(const x of NB[p])if(x<NL&&!T.has(x)&&(atWar(tag,S.prov[x].c)?canStrike(tag,p,x):pt&&S.prov[x].c===pt)&&!(N._stop&&N._stop[x]!=null&&S.day-N._stop[x]<20)&&!(can&&can.S===S&&!can.f(x)))T.set(x,NB[x].filter(q=>F.has(q)&&(pt&&S.prov[x].c===pt||canStrike(tag,q,x))));
+  for(const p of fr)for(const x of NB[p])if(x<NL&&!T.has(x)&&(atWar(tag,S.prov[x].c)?canStrike(tag,p,x):pt&&S.prov[x].c===pt)&&!(N._stop&&N._stop[x]!=null&&S.day-N._stop[x]<20)&&!(can&&can.S===S&&!can.f(x)))T.set(x,NB[x].filter(q=>F.has(q)&&!bad(q)&&(pt&&S.prov[x].c===pt||canStrike(tag,q,x))));
+  if(noStg)for(const[x,l]of T)if(!l.length)T.delete(x);
   if(left>=2&&T.size){const pool0=mine.filter(u=>u.str>.45),hp=new Map();const hops=from=>{const k=from.join();if(!hp.has(k))hp.set(k,bfsHops(tag,from,y=>friendly(tag,y)));return hp.get(k)};
     const val=e=>1+PV[e]*.3+(S.prov[e].o===tag?4:0)+(N._mf&&mfAxis(N,e,fr)?3:0)+(pt&&S.prov[e].c===pt?1:0);
-    /* 還打得贏的準備照舊,不換人 */if(O)for(const j of O.J){if(left<2||!T.has(j.e)||S.day-(j.d0??S.day)>DP_KEEP||!j.q.every(x=>F.has(x[0])))continue;const us=mine.filter(u=>j.at[u.id]!=null&&u.str>.45);if(dpmOn()&&S.day-(j.d0??S.day)>=DP_LATE&&us.filter(u=>NB[j.e].includes(u.p)).length<us.length*DP_ON)continue;if(us.length<2||us.length>left||!dpNeed(N,j.e,T.get(j.e),us.map(u=>({u,h:u.p===j.at[u.id]?3:0})),pt,true))continue;
+    /* 還打得贏的準備照舊,不換人 */if(O)for(const j of O.J){if(left<2||!T.has(j.e)||j.q.some(x=>bad(+x[0]))||S.day-(j.d0??S.day)>DP_KEEP||!j.q.every(x=>F.has(x[0])))continue;const us=mine.filter(u=>j.at[u.id]!=null&&u.str>.45);if(us.length<2||us.length>left||!dpNeed(N,j.e,T.get(j.e),us.map(u=>({u,h:u.p===j.at[u.id]?3:0})),pt,true))continue;
       const at={},c={};for(const u of us){at[u.id]=j.at[u.id];c[j.at[u.id]]=(c[j.at[u.id]]||0)+1;used.add(u)}const q=Object.entries(c).map(([p,n])=>[+p,n]);for(const x of q)add[x[0]]=(add[x[0]]||0)+x[1];left-=us.length;J.push({e:j.e,n:us.length,q,at,d0:j.d0});T.delete(j.e)}
-    /* 每個前線省份還走得開幾個師 = 在那裡(含正在開來)的師 − 守得住的師數 − 已經選走的 */const cnt={};if(dpmOn())for(const u of mine){let d=u.path.length?u.path[u.path.length-1]:u.p;if(!F.has(d))d=u.p;if(F.has(d))cnt[d]=(cnt[d]||0)+1}
-    const avail=(e,from,L)=>{if(!dpmOn())return L;const fs=new Set(from),by={},R=[];for(const u of L){if(fs.has(u.p)||u.path.length&&fs.has(u.path[u.path.length-1])){R.push(u);continue}if(!idle(u))continue;if(!F.has(u.p)){R.push(u);continue}(by[u.p]=by[u.p]||[]).push(u)}
-      for(const p in by){let g=0;for(const u of used)if(u.p===+p)g++;const n=Math.floor((cnt[p]||0)-Math.max(1,hold[p]||0)-g);if(n>0)R.push(...by[p].sort((a,b)=>unitPow(b,e,true)-unitPow(a,e,true)||a.id-b.id).slice(0,n))}return R};
-    const pick=e=>{const from=T.get(e),h=hops(from);return dpNeed(N,e,from,avail(e,from,pool0.filter(u=>!used.has(u)&&u.att==null&&h[u.p]>=0&&h[u.p]<=DP_HOP)).map(u=>({u,h:h[u.p]})),pt)};
+    const pick=e=>{const from=T.get(e),h=hops(from);return dpNeed(N,e,from,pool0.filter(u=>!used.has(u)&&u.att==null&&h[u.p]>=0&&h[u.p]<=DP_HOP).map(u=>({u,h:h[u.p]})),pt)};
     const C=[];for(const e of T.keys()){const us=pick(e);if(us)C.push([e,val(e)/us.length])}C.sort((a,b)=>b[1]-a[1]);
     for(const[e]of C){if(left<2)break;const us=pick(e);if(!us||us.length>left)continue;const q=T.get(e).map(p=>[p,Math.max(0,provCap(p)-(oth[p]||0)-Math.ceil(hold[p]/2)/* 準備進攻的師同時也在守 */-(add[p]||0)),0]);if(q.reduce((a,x)=>a+x[1],0)<us.length)continue;
       /* 已經在旁邊的留在原地,其他的平均分到各個方向 */const at={};for(const u of us){let x=q.find(x=>x[0]===u.p&&x[2]<x[1]);if(!x)x=q.filter(x=>x[2]<x[1]).sort((a,b)=>a[2]-b[2])[0];x[2]++;at[u.id]=x[0];used.add(u)}
@@ -616,19 +613,6 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 只協助盟友時,只派出遠征軍(約 4 成,expShare)
     if(!own.length)usable=Math.max(2,Math.floor(usable*(expShare(tag))));
     const desired={};for(const p of fr)desired[p]=Math.max(1,usable*threat[p]/tt);
-    let dpF=null,dpJ=null,dpH=null;/* 分兵(見 DP_*):dpF = 每省不能再抽走的師數(守軍+準備進攻的師) */
-    if(dpOn()){const al={};for(const p of fr)al[p]=0;for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in al)al[d]++}
-      const hold=dpH={};let hs=0;for(const p of fr){let v=0,n=0;for(let i=0;i<mine.length;i+=Math.max(1,mine.length>>4)){v+=unitPow(mine[i],p,false);n++}const m=Math.max(1,provCap(p)-al[p]);hold[p]=Math.min(m,dpHold(N,p,pt,n?v/n:1));if(!ownC(S.prov[p].c))hold[p]=Math.min(hold[p],Math.max(1,Math.round(desired[p])));hs+=hold[p]}
-      const fill=(room,wt,x)=>{for(let it=0;it<4&&x>.5;it++){let tw=0;for(const p of fr)if(room(p)>.01)tw+=wt(p);if(tw<=0)break;let g=0;for(const p of fr){const r=room(p);if(r<=.01)continue;const a=Math.min(r,x*wt(p)/tw);desired[p]+=a;g+=a}x-=g;if(g<.01)break}return x};
-      if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length)}
-      else{dpJ=dpPlan(N,fr,mine,usable,hold,al,pt,ownC,idle);dpF={};for(const p of fr)dpF[p]=hold[p];for(const j of dpJ)for(const[p,n]of j.q)if(p in dpF)dpF[p]+=n;for(const p of fr)dpF[p]=Math.min(dpF[p],Math.max(1,provCap(p)-al[p]));let x=usable;for(const p of fr){desired[p]=dpF[p];x-=dpF[p]}
-        const st=new Set();for(const j of dpJ)for(const q of j.q)st.add(q[0]);const fS=y=>fill(p=>st.has(p)?provCap(p)-al[p]-desired[p]:0,p=>threat[p],y*.6)+y*.4,fH=y=>fill(p=>Math.min(provCap(p)-al[p],dpF[p]+Math.ceil(hold[p]*(DP_STAY-1)))-desired[p],p=>threat[p],y);if(window.CAPT==='olddp1')fH(fS(x));else fS(fH(x))}}
-    {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
-    // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
-    // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
-    const oth={};if(S.exp){for(const p of fr)oth[p]=0;/* 盟軍依目的地計算:正在路上的也算(和玩家的集團軍相同)。只算已到的話,各國會同時往同一省派兵而超過上限。CAPT=oldoth 恢復 */const goS=window.CAPT!=='oldoth';for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=goS&&u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}}/* 盟軍殘兵不算佔位(和玩家相同) */
-    {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,Math.min(provCap(p)-oth[p],stkOn()&&!dpOn()&&!stkFree(N,p,pt)?stkMax(N,p):1e9)):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
-      if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
     // 瓶頸與口袋(測試版):只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度的兵力,多的撤出;完全被包圍的省份不再送兵
     const fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length;
     /* 海上灘頭(所有國家相同):有港口、有補給、我方或盟友有水面艦隊時,補給和增援都走海路,不算口袋或瓶頸。
@@ -647,6 +631,19 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       let main=N.capital!=null&&N.capital<NL&&friendly(tag,N.capital)?comp[N.capital]:-1;if(main<0){let b=-1;for(let c=0;c<nc;c++)if(sz[c]>b){b=sz[c];main=c}}
       const navy=S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);
       for(const p of fr){const c=comp[p];if(c<0||c===main||navy&&port[c])continue;pocket.add(p);neck.delete(p)}}
+    let dpF=null,dpJ=null,dpH=null;/* 分兵(見 DP_*):dpF = 每省不能再抽走的師數(守軍+準備進攻的師) */
+    if(dpOn()){const al={};for(const p of fr)al[p]=0;for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in al)al[d]++}
+      const hold=dpH={};let hs=0;for(const p of fr){let v=0,n=0;for(let i=0;i<mine.length;i+=Math.max(1,mine.length>>4)){v+=unitPow(mine[i],p,false);n++}const m=Math.max(1,provCap(p)-al[p]);hold[p]=Math.min(m,dpHold(N,p,pt,n?v/n:1));if(!ownC(S.prov[p].c))hold[p]=Math.min(hold[p],Math.max(1,Math.round(desired[p])));hs+=hold[p]}
+      const fill=(room,wt,x)=>{for(let it=0;it<4&&x>.5;it++){let tw=0;for(const p of fr)if(room(p)>.01)tw+=wt(p);if(tw<=0)break;let g=0;for(const p of fr){const r=room(p);if(r<=.01)continue;const a=Math.min(r,x*wt(p)/tw);desired[p]+=a;g+=a}x-=g;if(g<.01)break}return x};
+      if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length)}
+      else{dpJ=dpPlan(N,fr,mine,usable,hold,al,pt,ownC,window.CAPT==='oldstg'?null:new Set([...neck,...pocket]));dpF={};for(const p of fr)dpF[p]=hold[p];for(const j of dpJ)for(const[p,n]of j.q)if(p in dpF)dpF[p]+=n;for(const p of fr)dpF[p]=Math.min(dpF[p],Math.max(1,provCap(p)-al[p]));let x=usable;for(const p of fr){desired[p]=dpF[p];x-=dpF[p]}
+        const st=new Set();for(const j of dpJ)for(const q of j.q)st.add(q[0]);const fS=y=>fill(p=>st.has(p)?provCap(p)-al[p]-desired[p]:0,p=>threat[p],y*.6)+y*.4,fH=y=>fill(p=>Math.min(provCap(p)-al[p],dpF[p]+Math.ceil(hold[p]*(DP_STAY-1)))-desired[p],p=>threat[p],y);if(window.CAPT==='olddp1')fH(fS(x));else fS(fH(x))}}
+    {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
+    // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線
+    // 測試版:改用省份補給上限,扣掉盟軍已在該省的師(同一陣營合計不超過上限)
+    const oth={};if(S.exp){for(const p of fr)oth[p]=0;/* 盟軍依目的地計算:正在路上的也算(和玩家的集團軍相同)。只算已到的話,各國會同時往同一省派兵而超過上限。CAPT=oldoth 恢復 */const goS=window.CAPT!=='oldoth';for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=goS&&u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}}/* 盟軍殘兵不算佔位(和玩家相同) */
+    {const cap=p=>S.exp&&window.CAPT!=='noai'?Math.max(1,Math.min(provCap(p)-oth[p],stkOn()&&!dpOn()&&!stkFree(N,p,pt)?stkMax(N,p):1e9)):Math.max(4,Math.round((WIDTH[PT[p]]||8)*1.8));for(let it=0;it<3;it++){let ex=0,tw=0;for(const p of fr){const c=cap(p);if(desired[p]>c){ex+=desired[p]-c;desired[p]=c}else tw+=threat[p]}
+      if(ex<.5||tw<=0)break;for(const p of fr)if(desired[p]<cap(p))desired[p]+=ex*threat[p]/tw}}
     const keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     const XR={},XE={};if(S.exp&&window.CAPT!=='noexit')for(const p of neck){if(P[p].tag===tag||S.prov[p].an===tag||p===N.capital)continue;if(window.CAPT!=='exit0'&&S.prov[p].capD!=null&&S.day-S.prov[p].capD<EXIT_NEW)continue;const e=exP[p]!=null?exP[p]:NB[p].find(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));if(e==null)continue;XE[p]=e;XR[p]=exitRisk(tag,e);if(window.XLOG&&XR[p])XLOG(tag,p,e,XR[p])}
     const keepX=p=>XR[p]===2?0:XR[p]===1?Math.min(EXIT_KEEP,keepN(p)):keepN(p);
