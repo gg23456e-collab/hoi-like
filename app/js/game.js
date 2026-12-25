@@ -672,7 +672,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
-  subjWarDay();
+  subjWarDay();allyCallDay();
   runEvents();
   mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
   if(S.day%30===0)autosave();
@@ -1457,6 +1457,36 @@ function addNap(a,b,days){S.nap=(S.nap||[]).filter(x=>!(x.a===a&&x.b===b||x.a===
 function warRelevant(t,e){const E=N_(e);if(!E)return false;if(E.major||(OVERLORD[e]&&N_(OVERLORD[e])&&N_(OVERLORD[e]).major))return true;
   const side=x=>{const h=OVERLORD[x]||x;return c=>c===h||OVERLORD[c]===h};const mine=side(t),theirs=side(e);
   for(let i=0;i<NL;i++){if(!theirs(S.prov[i].c))continue;for(const q of NB[i])if(q<NL&&mine(S.prov[q].c))return true}return false}
+/* 盟友主動宣戰時要不要跟(0.52,所有國家相同)。被攻打的盟友、保證獨立、傀儡國照舊一定參戰,不走這裡。
+   戰爭支持度到 AC_T0 馬上跟;本土和敵國(含附庸)接壤的門檻是 AC_TB。不到的先觀望,每 AC_DAYS 天重新決定一次,門檻每次降 AC_STEP,最低 AC_MIN。
+   S.wjoin=[{t:觀望的國家,a:宣戰的盟友,es:[敵國],d:開始日}]。玩家自己選擇參戰或觀望。CAPT=oldcall 恢復自動全部參戰 */
+const AC_T0=.5,AC_TB=.4,AC_STEP=.05,AC_MIN=.3,AC_DAYS=30,AC_REFUSE=.05;
+const allyCallOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcall');
+const acFoes=(t,es)=>es.filter(e=>alive(e)&&warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e));
+function acBorder(t,es){const E=new Set(es);for(let i=0;i<NL;i++){if(S.prov[i].c!==t||S.prov[i].o!==t||colonial(t,i))continue;for(const q of NB[i])if(q<NL){const c=S.prov[q].c;if(E.has(c)||N_(c)&&E.has(N_(c).over))return true}}return false}
+const acThr=(t,es,n)=>Math.max(AC_MIN,(acBorder(t,es)?AC_TB:AC_T0)-AC_STEP*(n||0));
+/* 照目前的戰爭支持度估計:0=馬上參戰,正數=大約幾天後,null=暫時不會來 */
+function acDays(t,es){const w=(N_(t).ws||0)+1e-9;for(let n=0;n<=(AC_T0-AC_MIN)/AC_STEP+1e-6;n++)if(w>=acThr(t,es,n))return n*AC_DAYS;return null}
+/* 分組:傀儡國跟著宗主國走,不自己決定 */
+function acPlan(a,es){const fa=factionOf(a),r={now:[],later:[],no:[]};if(!fa)return r;for(const t of fa.m){if(t===a||!alive(t))continue;const O=N_(t).over;if(O&&alive(O)&&O!==a)continue;const f=acFoes(t,es);if(!f.length)continue;const d=O===a?0:acDays(t,f);if(d===0)r.now.push(t);else if(d)r.later.push([t,d]);else r.no.push(t)}r.later.sort((x,y)=>x[1]-y[1]);return r}
+function acPair(t,es){const f=acFoes(t,es);for(const e of f){N_(t).war.push(e);N_(e).war.push(t);S.warStart[[t,e].sort().join('-')]=S.day}if(f.length){syncSubjects();for(const x of [t,...f])if(N_(x).ai)autoLines(N_(x))}return f}
+function acTell(a,ts,es,late){if(!ts.length)return;const me=S.player,L=ts.slice().sort((x,y)=>N_(y).cMil-N_(x).cMil),E=es.filter(e=>ts.some(t=>atWar(t,e)));const nl=l=>l.slice(0,6).map(nm).join('、')+(l.length>6?`等 ${l.length} 國`:'');
+  const m=late?`觀望中的${nl(L)}決定隨${nm(a)}參戰,與${nl(E)}進入戰爭。`:`${nl(L)}隨${nm(a)}參戰,與${nl(E)}進入戰爭。`;const mine=ts.includes(me)||E.includes(me);
+  log(m,mine||me&&(allied(me,a)||E.some(e=>allied(me,e)))?'big':'');if((mine||a===me)&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',a===me&&!late?`${L.length} 個盟友跟著我國參戰:${nl(L)}。`:E.includes(me)?`${nl(L)}和${nm(a)}同陣營,跟著對我國開戰。這是自動發生的。`:m,true)}
+function allyCall(a,es){const p=acPlan(a,es),me=S.player,js=[],W=S.wjoin=S.wjoin||[];const wait=t=>{if(!W.some(x=>x.t===t&&x.a===a))W.push({t,a,es:es.slice(),d:S.day})};
+  const mine=me&&!N_(me).ai&&me!==a?[...p.now,...p.later.map(x=>x[0]),...p.no].includes(me):false;
+  for(const t of p.now)if(!(mine&&t===me)&&acPair(t,es).length)js.push(t);
+  const w=[...p.later.map(x=>x[0]),...p.no].filter(t=>!(mine&&t===me));w.forEach(wait);acTell(a,js,es);
+  if(a===me&&w.length)log(`${w.length} 個盟友先觀望:${p.later.map(([t,d])=>`${nm(t)}(約 ${d} 天後)`).concat(p.no.map(t=>`${nm(t)}(戰爭支持度太低,暫時不會來)`)).join('、')}。`,'big');
+  if(mine){const f=acFoes(me,es),th=acThr(me,f,0),hi=(N_(me).ws||0)>=th,E=f.map(nm).join('、');
+    ask(me,'盟友宣戰',`同陣營的${nm(a)}主動對${nm(es[0])}宣戰。要一起對${E}參戰嗎?\n\n・觀望之後想加入,可以在外交頁對敵國選「加入盟友的戰爭」(準備 7 天)。\n・觀望期間如果被攻打,仍然會參戰。${hi?`\n・我國戰爭支持度已達 ${Math.round(th*100)}%,民眾準備好了:選擇觀望,戰爭支持度 −${AC_REFUSE*100}%。`:''}`,[
+      ['參戰',()=>{if(allied(me,a)&&acPair(me,es.filter(e=>atWar(a,e))).length)acTell(a,[me],es)}],
+      [hi?`先觀望(戰爭支持度 −${AC_REFUSE*100}%)`:'先觀望',()=>{if(hi)N_(me).ws=Math.max(0,N_(me).ws-AC_REFUSE);log(`我國沒有跟著${nm(a)}參戰。`,'')}]],0)}}
+/* 每天檢查觀望中的盟友。戰爭已經結束、離開陣營、已經參戰:不再觀望 */
+function allyCallDay(){const W=S.wjoin;if(!W||!W.length)return;const by=new Map();S.wjoin=W.filter(x=>{if(!alive(x.t)||!alive(x.a)||!allied(x.t,x.a)||N_(x.t).over)return false;
+    const live=N_(x.a).war.filter(e=>x.es.includes(e)||x.es.some(k=>allied(k,e)));const f=acFoes(x.t,live);if(!f.length)return live.length>0&&!live.some(e=>atWar(x.t,e));
+    const k=S.day-x.d;if(k<=0||k%AC_DAYS)return true;if((N_(x.t).ws||0)+1e-9<acThr(x.t,f,k/AC_DAYS))return true;if(acPair(x.t,f).length){const g=by.get(x.a)||{t:[],e:new Set()};g.t.push(x.t);f.forEach(e=>g.e.add(e));by.set(x.a,g)}return false});
+  for(const[a,g]of by)acTell(a,g.t,[...g.e],true)}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
   if(A.over&&!opt.force){if(a===S.player)log('傀儡國不能自行宣戰。','warn');return}
@@ -1493,7 +1523,8 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&m!==S._gWith&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',S._gOwn?`${S._gOwn}${nm(a)}向${nm(b)}宣戰後,我國依照對${nm(b)}的承諾,已向${nm(a)}宣戰。${S._gWith?`${nm(S._gWith)}也一起參戰。`:''}${S._gNo||''}`:`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
   if(jn.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`我國向${nm(b)}宣戰後,${jn.join('、')}依承諾向我國宣戰。這是自動發生的。`,true);
   // 攻方盟友是否加入
-  if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[],pa=new Set();if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(a===S.player)pa.add(t);if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
+  if(opt.call&&!joinEx&&allyCallOn())allyCall(a,[b,...callers]);
+  else if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[],pa=new Set();if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(a===S.player)pa.add(t);if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
     if(pa.size&&typeof window!=='undefined'&&window.autoPauseHit){const L=[...pa].sort((x,y)=>N_(y).cMil-N_(x).cMil);window.autoPauseHit('war',`${L.length} 個盟友跟著我國參戰:${L.slice(0,6).map(nm).join('、')}${L.length>6?' 等':''}。`,true)}
     if(pe.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`${pe.join('、')}和${nm(a)}同陣營,跟著對我國開戰。這是自動發生的。`,true);
     if(pj.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`同陣營的${nm(a)}宣戰,我國依陣營規則自動與${pj.join('、')}進入戰爭。這不是可以選擇的事件;只有和對方有互不侵犯條約,或對方是不與我國接壤的小國時,才不會被拉進去。`,true)}

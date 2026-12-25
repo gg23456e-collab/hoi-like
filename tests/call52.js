@@ -1,0 +1,14 @@
+/* 0.52:盟友主動宣戰時自己決定跟不跟 */
+const {open}=require(process.env.H||'./sim/h.js');
+(async()=>{const {b,p}=await open(692);await p.waitForFunction(()=>document.getElementById('verb').textContent!=='v?',{timeout:20000}).catch(()=>{});console.log(await p.evaluate(()=>{let ev=[];window.showEvent=(t,h,x,o)=>ev.push([h,x,o]);const o=[],ok=(n,c,x)=>o.push((c?'OK   ':'FAIL ')+n+(x!=null?' | '+x:''));
+ const ng=(t,ws={})=>{newGame(t,{exp:true});rebuildIndex();computeSupply();computeAir();ev=[];S.day=dayOf(1939,6,2);for(const f of Object.values(S.fac))for(const m of f.m)N_(m).ws=.45;N_('ENG').ws=.42;N_('FRA').ws=.41;for(const k in ws)N_(k).ws=ws[k]};
+ const usa=ws=>{ng('SWI',ws);const F=N_('ENG').fac;joinFaction('USA',F);N_('CZE')&&0;declareWar('USA','ITA',{call:true,force:true})};const days=n=>{for(let i=0;i<n;i++){S.day++;allyCallDay()}};
+ usa();ok('法國接壤 41%:馬上參戰',atWar('FRA','ITA'));ok('英國 42%:先觀望',!atWar('ENG','ITA')&&S.wjoin.some(x=>x.t==='ENG'),acDays('ENG',['ITA']));ok('加拿大 45%:先觀望',!atWar('CAN','ITA'));ok('印度跟著英國觀望',N_('RAJ').over!=='ENG'||!atWar('RAJ','ITA'),N_('RAJ').over);
+ days(30);ok('30 天後英國還沒,加拿大等宗主國英國',!atWar('CAN','ITA')&&!atWar('ENG','ITA'));days(30);ok('60 天後英國和自治領、印度一起參戰',['ENG','RAJ','CAN','AST'].every(t=>atWar(t,'ITA')));ok('沒有人再觀望',!S.wjoin.length,JSON.stringify(S.wjoin));
+ usa({ENG:.2});days(200);ok('20%:一直不參戰',!atWar('ENG','ITA'));N_('ITA').war=N_('ITA').war.filter(x=>x!=='USA');N_('USA').war=[];N_('FRA').war=[];N_('ITA').war=[];for(const t of['CAN','AST','NZL','SAF'])N_(t).war=[];days(1);ok('戰爭結束就不再觀望',!S.wjoin.length,JSON.stringify(S.wjoin));
+ usa({ENG:.2});declareWar('ITA','ENG',{force:true});ok('觀望中被攻打:參戰',atWar('ENG','ITA'));days(1);ok('已參戰就不再觀望',!S.wjoin.some(x=>x.t==='ENG'));
+ ng('SWI');joinFaction('USA',N_('ENG').fac);declareWar('ITA','USA',{call:true,force:true});ok('盟友被攻打:照舊都參戰',atWar('ENG','ITA')&&atWar('CAN','ITA'));
+ const me=(ws,pick)=>{ng('ENG',{ENG:ws});joinFaction('USA',N_('ENG').fac);declareWar('USA','ITA',{call:true,force:true});const e=ev.find(x=>x[0]==='盟友宣戰');if(e)e[2][pick][1]();return e};
+ let e=me(.42,0);ok('玩家會被問,選參戰',!!e&&atWar('ENG','ITA'));e=me(.42,1);ok('不到門檻選觀望:沒有代價',!!e&&!atWar('ENG','ITA')&&Math.abs(N_('ENG').ws-.42)<1e-9);days(90);ok('玩家觀望不會自動參戰',!atWar('ENG','ITA'));e=me(.6,1);ok('到門檻選觀望:支持度 −5%',Math.abs(N_('ENG').ws-.55)<1e-9,e&&e[1]);
+ ng('USA');N_('USA').ws=.6;joinFaction('USA',N_('ENG').fac);const pl=acPlan('USA',['ITA']);ok('宣戰視窗的分組',pl.now.includes('FRA')&&pl.later.some(x=>x[0]==='ENG'&&x[1]===60),JSON.stringify(pl));S.wjoin=[{t:'ENG',a:'USA',es:['ITA'],d:S.day}];const j=JSON.parse(serialize());ok('觀望狀態會存檔',(j.S||j).wjoin.length===1);
+ window.CAPT='oldcall';usa();ok('oldcall 恢復全部參戰',atWar('ENG','ITA')&&atWar('CAN','ITA'));return o.join('\n')}).catch(e=>'FAIL '+String(e.stack||e).slice(0,700)));console.log('errs',JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()
