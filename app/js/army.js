@@ -1,7 +1,9 @@
 /* 自動防禦與集團軍調動時的城市最低守軍(0.48.2,所有國家相同):交戰中、AC_KM 公里內有敵軍佔的省份時,自己控制的城市勝利點 10 以上至少留 4 師、5~9 留 2 師。
    只限制自動調動,玩家親自下令不受限。原本突圍會帶走整省的師,重新分配前線時也沒有下限(例如華盛頓被撤空)。CAPT=oldac 恢復 */
-const AC_KM=500;let _acD=null,_acC={};
-function acMin(tag,p){if(!S.exp||window.CAPT==='oldac'||PV[p]<5||S.prov[p].c!==tag)return 0;if(_acD!==S.day){_acD=S.day;_acC={}}const k=tag+p;if(_acC[k]!=null)return _acC[k];let near=false;for(let i=0;i<NL&&!near;i++)if(atWar(tag,S.prov[i].c)&&km(i,p)<=AC_KM)near=true;return _acC[k]=near?(PV[p]>=10?4:2):0}
+const AC_KM=500;let _acD=null,_acC={},_acS=null;
+/* 旁邊就有敵軍的城市(勝利點 1 以上;0.49,所有國家相同):至少留「守得住的師數」(和電腦分兵的「守」同一個算法 dpHold),最多約一個戰場寬度(平原 8、城市 6)。完全被包圍時照原本的下限,才突圍得出去。CAPT=oldac2 恢復 */
+function acHold(tag,p){if(window.CAPT==='oldac2'||PV[p]<1||!hostileAdj(tag,p)||!NB[p].some(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)))return 0;let v=0,n=0;for(const u of S.at[p]||[])if(u.tag===tag&&!u.sea){v+=unitPow(u,p,false);n++}if(!n)return 0;return Math.min(Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8)),dpHold(N_(tag),p,null,v/n))}
+function acMin(tag,p){if(!S.exp||window.CAPT==='oldac'||S.prov[p].c!==tag)return 0;if(_acD!==S.day||_acS!==S){_acD=S.day;_acS=S;_acC={}}const k=tag+p;if(_acC[k]!=null)return _acC[k];const hd=acHold(tag,p);if(PV[p]<5)return _acC[k]=hd;let near=false;for(let i=0;i<NL&&!near;i++)if(atWar(tag,S.prov[i].c)&&km(i,p)<=AC_KM)near=true;return _acC[k]=Math.max(hd,near?(PV[p]>=10?4:2):0)}
 const acStay=(tag,p)=>(S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea&&!u.path.length&&u.att==null).length;
 const acFree=(tag,u)=>{const k=acMin(tag,u.p);return !k||acStay(tag,u.p)>k};
 // 師團設計器(營級編制)與集團軍作戰計畫
