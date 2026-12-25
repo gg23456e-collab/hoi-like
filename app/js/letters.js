@@ -18,6 +18,9 @@ function ltrMark(k,t,x){if(!ltrOn())return;const L=ltrS();const o=L.m[k+':'+t];i
 function ltrUnmark(k,t){if(S&&S.ltr)delete S.ltr.m[k+':'+t]}
 /* 排進待寄:id 每局一次;grp 同一個起點只走到一個結局;o:{pri 優先, ttl, from 寄件地(沒有政府時用城市名)} */
 function ltrQ(id,who,grp,txt,why,o){const L=ltrS();if(L.seen[id]||L.done[grp])return false;L.seen[id]=S.day;L.done[grp]=id;o=o||{};L.q.push({id,t:who,x:txt,w:why,d:S.day,p:o.pri||1,e:S.day+(o.ttl||LTR_TTL),f:o.from||null});return true}
+/* 盟友投降:一局一封。大國,或和我國一起對同一個敵人打了 180 天以上的盟友才寄(開戰幾天就投降的小國不寄) */
+function ltrFall(t,wars){if(!ltrOn()||t===S.player)return;const me=S.player,N=N_(t),w=[...wars].filter(e=>atWar(me,e)).map(e=>Math.max(...[[t,e],[me,e]].map(k=>(S.warStart||{})[k.sort().join('-')]??S.day))),d=w.length?S.day-Math.min(...w):0;if(!w.length||!N.major&&d<180)return;
+  const x=dateOf(S.day),c=ltrCap(t);ltrQ('ally_fall',t,'ally_fall',`${nm(t)}的電台從${x.m}月${x.d}日起沒有再開機。最後一則是:「我們還在。」`,`${ltrYm(S.day)},盟友${nm(t)}投降了。`,{pri:3,ttl:90,from:c!=null&&c>=0?pname(c):nm(t)})}
 function ltrCap(t){const N=N_(t);return N?(N.cap0!=null?N.cap0:N.capital):null}
 function ltrMine(i){const c=S.prov[i].c;return c===S.player||allied(S.player,c)}
 /* 部隊在這個省份裡或旁邊的師數(各國) */
@@ -39,6 +42,15 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
   for(const k in L.m)if(k.startsWith('guar:')){const t=k.slice(5),T=N_(t);if(T&&T.alive&&T.war.some(e=>atWar(me,e)))L.gh[t]=S.day}
 
   if(!first)for(const f of F)ltrFlip(f,caps[f.i]);
+
+  // ---- 別國做了決定,我國只看到結果(昨天和今天比較;讀舊存檔的第一天只記現況) ----
+  {const pk=S.fired&&S.fired.pactOK?1:0,nj=typeof hasNap==='function'&&hasNap('JAP','SOV')?1:0,by=(a,b)=>(S.warBy||{})[[a,b].sort().join('-')],o={pri:4,ttl:60},y=ltrYm(S.day);
+    if(L.pk!=null){
+      if((me==='ENG'||me==='FRA')&&!L.pk&&pk&&ok('SOV')&&!L.m['fac:SOV'])ltrQ('pact_wait',me,'pact_wait','我們還在等莫斯科的回電。報紙說,他們已經和別人簽了。',`${y},德國和蘇聯簽訂互不侵犯條約。`,{...o,from:'外交部'});
+      if(me==='GER'&&L.al.ITA&&M.fac&&M.fac===L.myf&&alive('ITA')&&!allied(me,'ITA'))ltrQ('ita_line',me,'ita_line','往羅馬的專線沒有人接。接線生說,號碼沒有錯。',`${y},義大利退出了我國的陣營。`,{...o,from:'外交部'});
+      if(me==='JAP'&&L.nj&&atWar(me,'SOV')&&!L.foe.SOV&&by('JAP','SOV')==='SOV')ltrQ('sov_same',me,'sov_same','蘇聯大使又來了一次。上一次,他帶來的是同一份條約。',`${y},蘇聯廢除中立條約,對我國宣戰。`,{...o,from:'外務省'});
+      if(me==='SOV'&&pk&&atWar(me,'GER')&&!L.foe.GER&&by('GER','SOV')==='GER')ltrQ('grain',me,'grain','開戰前一晚,我們的運糧列車還準時過了邊境。第二天早上從對面過來的,不是空車。',`${y},德國撕毀互不侵犯條約,進攻我國。`,{...o,from:'邊境車站'})}
+    L.pk=pk;L.nj=nj;L.myf=M.fac||null}
 
   // ---- 拒絕過大同盟的蘇聯 ----
   if(L.m['fac:SOV']&&me==='ENG'){const w=since('fac','SOV','蘇聯拒絕加入我國的陣營。'),g='fac:SOV',ld=ltrP('倫敦');
@@ -133,4 +145,4 @@ function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filt
 function ltrDaily(){if(!ltrOn())return;ltrScan();const L=ltrS();
   /* 滿洲國投降、東北收復:兩件事都成立才寄 */if(S.player==='CHI'&&!alive('MAN')){const i=ltrP('奉天');if(i>=0&&S.prov[i].c==='CHI'&&L.mk)ltrQ('man_sign','MAN','man_sign','瀋陽車站換回了舊站牌。站長說,他一直收在倉庫裡。','東北收復了。',{pri:4,from:'瀋陽'})}
   ltrSend()}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{ltrDaily()}catch(e){if(!window._ltrErr){window._ltrErr=1;console.error(e)}}return r}}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(typeof warlordTell==='function')warlordTell();ltrDaily()}catch(e){if(!window._ltrErr){window._ltrErr=1;console.error(e)}}return r}}

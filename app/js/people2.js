@@ -172,7 +172,9 @@ function p2FocusImpact(t,fid){const D=PEOPLE2[t];if(!D)return null;const lose=[]
   if(!lose.length&&!later.length&&!gain.length&&!back.length&&!keep.length)return null;return{lose,later,gain,back,keep}}
 // 攻下省份:佔領政策寬厚的將領(今村均)降低抵抗成長
 /* 勝仗寫出是誰打的:在這一省(或正在進攻這一省)師數最多的集團軍與它的將領,例如「勒布指揮的第 13 集團軍」;沒有集團軍時回傳空字串 */
-function p2CreditA(tag,p,ids){const c={};for(const u of S.units){if(u.tag!==tag||u.sea||u.army==null||(ids?!ids.has(u.id):u.p!==p&&u.att!==p))continue;const k=u.lent&&u.lent.e===p?u.lent.a:u.army;c[k]=(c[k]||0)+1}/* 借來進攻這一省的師算在借用的集團軍 */const id=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];if(id==null)return null;const N=N_(tag);const A=N&&N.armies&&N.armies.find(a=>String(a.id)===id);if(!A)return null;const g=A.gen&&S.gens&&S.gens[A.gen];return {A,g:g||null}}
+/* 駐守的師離開集團軍時記下原本的集團軍(只給將領台詞用) */
+function gqOld(u){if(u.army!=null)u.a0=u.army}
+function p2CreditA(tag,p,ids,past){const c={};for(const u of S.units){if(u.tag!==tag||u.sea||(u.army==null&&!(past&&u.gar&&u.a0!=null))||(ids?!ids.has(u.id):u.p!==p&&u.att!==p))continue;const k=u.lent&&u.lent.e===p?u.lent.a:u.army!=null?u.army:u.a0;c[k]=(c[k]||0)+1}/* 借來進攻這一省的師算在借用的集團軍 */const id=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];if(id==null)return null;const N=N_(tag);const A=N&&N.armies&&N.armies.find(a=>String(a.id)===id);if(!A)return null;const g=A.gen&&S.gens&&S.gens[A.gen];return {A,g:g||null}}
 function p2Credit(tag,p,ids){const r=p2CreditA(tag,p,ids);if(!r)return '';return r.g&&!r.g.generic?`${r.g.n}指揮的${r.A.n}`:r.A.n}/* 沒有名字的通用將領只寫集團軍 */
 /* 將領戰績(玩家的集團軍):進攻次數、攻下次數、殲滅師數,記在將領身上(調職後跟著走) */
 function p2Rec(tag,p,k,ids){const r=p2CreditA(tag,p,ids);if(!r||!r.g)return;const R=r.g.rec=r.g.rec||{b:0,w:0,k:0};R[k]=(R[k]||0)+1}

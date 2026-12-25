@@ -1073,7 +1073,7 @@ const EVENTS=[
  {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR')&&!everWar('GER','NOR'),run(){
    ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
-   ask('GER','黃色方案','經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰,並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。',[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
+   ask('GER','黃色方案',`經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰${S.exp?((N_('GER').spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)?',並獲得 120 天的「閃擊攻勢」:裝甲師進攻 +60%,步兵不受影響。':'。目前沒有「閃擊戰」精神,不會有進攻加成(完成國策「機動戰的實踐」可以取得)。'):',並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。'}`,[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;if(!S.exp)log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
  {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&['FRA','ENG'].some(t=>alive(t)&&atWar('GER',t)&&!atWar('ITA',t))/* 已經和英法交戰(例如玩家自己宣戰)就不再問 */,run(){
    ask('ITA','義大利參戰',(!alive('FRA')||surrenderInfo(N_('FRA')).capLost||surrenderInfo(N_('FRA')).total>=surrenderInfo(N_('FRA')).thr*.3?'德國在西線節節勝利。':'德國和英法的戰爭已經打了一年,還沒有分出勝負。')+'義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
  {id:'grc',d:[1940,10,28],cond:()=>alive('ITA')&&alive('GRE')&&!atWar('ITA','GRE')&&N_('ITA').war.length>0,run(){

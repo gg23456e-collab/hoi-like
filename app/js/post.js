@@ -16,7 +16,7 @@ Object.assign(SPIRITS,{
   post_home:{n:'讓他們回家',d:'大批士兵復員,工地和農田重新有了人手。',m:{cons:.2,consumer:-.05,mobPeace:-.3,trainSpd:-.25},...POST_END},
   post_army:{n:'留下常備軍',d:'和平時期仍維持一支隨時能出動的軍隊。',m:{orgMax:.05,consumer:.05},...POST_END},
 });
-Object.assign(SPIRIT_TXT,{mobPeace:x=>`平時動員門檻降為 ${Math.round((1+x)*100)}%(已經有的師不受罰)`});
+Object.assign(SPIRIT_TXT,{mobPeace:x=>`平時動員門檻降為 ${Math.round((1+x)*100)}%(停戰時沒超過動員門檻的話,已經有的師不受罰;原本就超過的部分照樣受罰)`});
 /* 復員開始時記下現在的動員率:已經有的師不受罰,之後只能往下降(和停戰後復員同一套規則) */
 function postHome(N){if(N._lw==null){const i=mobInfo(N);N._lwR=Math.min(i.thr,i.r)/* 原本就超編的,不會因此變輕鬆 */;N._lw=S.day;N._lwD=null}addSpirit(N,'post_home',POST_DAYS)}
 // ---------- 第二組「重建」 ----------

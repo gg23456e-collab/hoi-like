@@ -820,10 +820,10 @@ function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L)
   const have=p=>S.units.filter(u=>!u.sea&&(u.og===p&&u.tag===tag||u.p===p&&!u.path.length&&u.att==null&&u.tag===tag/* 只算本國的師:盟軍隨時會調走 */&&u.str>=.3)).length;
   /* 前線上的大城市:只算已經指定駐守的師(前線的師隨時會移走),先把城裡現有的師留下來,不夠再從後方派 */
   const front=new Set(L.filter(p=>PV[p]>=PCG_PV&&hostileAdj(tag,p)&&(P[p].tag!==tag||bigCityNear(tag,p)===2))),own=p=>S.units.filter(u=>u.tag===tag&&!u.sea&&u.og===p).length;
-  for(const p of front)for(const u of (S.at[p]||[]).filter(u=>{if(u.tag!==tag||u.sea||u.type!=='inf'||u.og!=null||u.hg!=null||u.man||u.gar||u.vol||u.path.length||u.att!=null||u.str<.3)return false;const A=u.army!=null&&(N.armies||[]).find(A=>A.id===u.army);return !(A&&(A.obj!=null||A.hold||A.manFront))}).sort((a,b)=>b.org*b.str-a.org*a.str)){if(n>=cap||own(p)>=PORT_N)break;used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;n++;by[p]=(by[p]||0)+1}
+  for(const p of front)for(const u of (S.at[p]||[]).filter(u=>{if(u.tag!==tag||u.sea||u.type!=='inf'||u.og!=null||u.hg!=null||u.man||u.gar||u.vol||u.path.length||u.att!=null||u.str<.3)return false;const A=u.army!=null&&(N.armies||[]).find(A=>A.id===u.army);return !(A&&(A.obj!=null||A.hold||A.manFront))}).sort((a,b)=>b.org*b.str-a.org*a.str)){if(n>=cap||own(p)>=PORT_N)break;used.add(u);u.og=p;u.ogk='port';u.gar=true;gqOld(u);u.army=null;n++;by[p]=(by[p]||0)+1}
   for(let k=1;k<=PORT_N;k++)for(const p of L){if(n>=cap)break;if((front.has(p)?own(p):have(p))>=k)continue;
     for(const u of pool.filter(u=>!used.has(u)&&(u.p===p||!need.has(u.p)||have(u.p)>PORT_N)).sort((a,b)=>km(a.p,p)-km(b.p,p)).slice(0,5)){const path=u.p===p?[]:findPath(tag,u.p,p,u.type,true);if(!path||u.p!==p&&!path.length)continue;
-      used.add(u);u.og=p;u.ogk='port';u.gar=true;u.army=null;u.path=path;mvNote(u,'pg');n++;by[p]=(by[p]||0)+1;break}}
+      used.add(u);u.og=p;u.ogk='port';u.gar=true;gqOld(u);u.army=null;u.path=path;mvNote(u,'pg');n++;by[p]=(by[p]||0)+1;break}}
   for(const u of S.units)if(u.tag===tag&&u.ogk==='port'&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path)u.path=path}
   const ks=Object.keys(by);if(ks.length)log(`留守重要港口與大城市:${ks.slice(0,5).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>5?' 等':''}(合計最多全軍 5%,可以在陸軍頁關閉)。`,'','mil')}
 /* 首都留守(玩家的自動防禦,平時和戰時都有):首都沒有本國的師時派 1 個步兵師。先用閒置的師,沒有才從師最多、沒有任務的集團軍抽(不抽緊鄰敵軍的師);首都緊鄰敵軍時由前線負責,不另外派 */
@@ -836,7 +836,7 @@ function playerCapGuard(N){if(!S.exp)return;const tag=N.tag,c=N.capital,ok=c!=nu
   let from=null;const pick=L=>{for(const u of L.filter(free).sort((a,b)=>km(a.p,c)-km(b.p,c)).slice(0,5)){const path=findPath(tag,u.p,c,u.type,true);if(path&&path.length)return[u,path]}return null};
   let r=pick(occGuardPool(N));
   if(!r)for(const [A,us] of (N.armies||[]).filter(A=>A.obj==null&&!A.hold&&!A.manFront).map(A=>[A,armyUnits(N,A).filter(u=>!u.sea&&u.hg==null&&!u.gar&&!u.man)]).filter(x=>x[1].length>=2).sort((a,b)=>b[1].length-a[1].length)){r=pick(us);if(r){from=A;break}}
-  if(!r)return;const u=r[0];u.og=c;u.ogk='cap';u.gar=true;u.army=null;u.path=r[1];mvNote(u,'cg');
+  if(!r)return;const u=r[0];u.og=c;u.ogk='cap';u.gar=true;gqOld(u);u.army=null;u.path=r[1];mvNote(u,'cg');
   log(`首都沒有守軍:自動防禦派 1 個步兵師到${pname(c)}駐守${from?`(從${from.n||'師最多的集團軍'}調出)`:''}。`,'','mil')}
 function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
   // 可用的部隊:不含駐守、手動下令、有進攻目標、固守或玩家手動指定前線的集團軍
@@ -1058,6 +1058,7 @@ function btTrack(b,A,D){let t=BT.get(b.E);
   if(t.sn){t.fr=t.fr||new Map();for(const u of A)t.fr.set(u.id,[u.p,S.prov[u.p].c])}/* 從哪一省進攻、當時誰控制(戰報判斷原因用) */
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){if(S.day>t.d0)t.rd=S.day/* 最近一次有新的守軍加入 */;t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
   {const w=t.w=t.w||{};for(const u of A)w[u.tag]=(w[u.tag]||0)+u.str}/* 各國出力:實際接戰的師數 × 天數 */
+  {const M=t.nm=t.nm||{};for(const u of[...A,...D])if(!M[u.tag])M[u.tag]=nm(u.tag);if(!M[t.at])M[t.at]=nm(t.at);if(!M[t.dt])M[t.dt]=nm(t.dt)}/* 戰報用交戰當時的國名(戰後變成附屬國會改名) */
   t.maxA=Math.max(t.maxA,b.nAall);t.maxW=Math.max(t.maxW||0,b.nA);t.maxD=Math.max(t.maxD,b.nDall);t.maxDw=Math.max(t.maxDw||0,D.length);if(S.player){const np=(S.at[b.E]||[]).filter(u=>!u.sea&&u.tag===S.player).length;t.maxDp=Math.max(t.maxDp||0,np)}t.r=b.r;t.seen=S.day;t.f=battleFactors(b,A,D);t.orgA=A.length?A.reduce((s,u)=>s+u.org,0)/A.length:0;t.nD=b.nDall;t.nA1=b.nAall}
 // 戰鬥主因(只用來寫戰報,不影響戰鬥):開打時把戰力比拆成各項因素,正數=對攻方不利。o 是其他(單師戰力:裝備、編制、國家加成)
 function btSnap(b,A,D){const p=b.E,av=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:1,L=x=>Math.log(Math.max(.02,x));const oA=av(A,u=>u.org),oD=av(D,u=>u.org),q=S.prov[p];
@@ -1094,7 +1095,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
     {const c=S.prov[E].c;if(c===t.dt||allied(t.dt,c)){const held=(S.at[E]||[]).some(d=>!d.sea&&(d.tag===t.dt||allied(t.dt,d.tag)));if(held)(S.defWin=S.defWin||{})[E]=S.day}}/* 守住:薛岳的反擊 */
     atkLogEnd(E,t);/* 除錯紀錄(預設關閉) */
     const pl=S.player;if(!pl)continue;const mineA=t.at===pl||allied(pl,t.at),mineD=t.dt===pl||allied(pl,t.dt);if(!mineA&&!mineD)continue;
-    const days=S.day-t.d0;if(days<2)continue;/* 雙方已經停戰:沒打完的進攻不寫戰報、不算勝敗 */if(!atWar(t.at,t.dt)&&N_(t.at)&&N_(t.at).alive&&N_(t.dt)&&N_(t.dt).alive&&S.peaceT[[t.at,t.dt].sort().join('-')]>=S.day-1)continue;
+    const days=S.day-t.d0;if(days<2)continue;/* 雙方已經停戰:沒打完的進攻不寫戰報、不算勝敗 */if(!atWar(t.at,t.dt)&&N_(t.at)&&N_(t.at).alive&&N_(t.dt)&&N_(t.dt).alive&&S.peaceT[[t.at,t.dt].sort().join('-')]>=S.day-1)continue;/* 守方投降、戰爭已經結束:最後一刻真的打下來的照樣寫成功,跟著投降才交出來的不寫戰報 */if(!atWar(t.at,t.dt)&&![...(t.td||[])].some(x=>atWar(t.at,x))){const l=S.city&&S.city.L[E]&&S.city.L[E].slice().reverse().find(x=>x[0]>=t.d0&&(x[1]===t.at||allied(t.at,x[1])));if(!l||l[4]!=='f'||l[0]<t.seen)continue}
     const byId=new Map();for(const u of S.units)byId.set(u.id,u);
     // 攻方的師不在目標省份裡:陣亡代表在自己所在的省份被包圍殲滅,另外列出地點,不算成這場進攻的戰損
     const loss=(m,sep)=>{let l=0,k=0;const el={};for(const[id,s0]of m){const u=byId.get(id);if(!u){const w=S.deadAt&&S.deadAt[id];if(sep&&w&&w.p!==E){el[w.p]=(el[w.p]||0)+1;continue}l+=s0;k++}else l+=Math.max(0,s0-u.str)}return{l,k,el}};
@@ -1112,7 +1113,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
       if(tired)P2.push(`${tired} 師組織度耗盡退出`);if(Object.keys(hit).length)P2.push(`改去進攻:${top(hit)}`);if(Object.keys(go).length)P2.push(`調往:${top(go)}`);if(stay)P2.push(`${stay} 師停在原地(戰力比不夠,不再進攻)`);
       if(P2.length)why+=`(${P2.join(';')})`}
     const pq=S.pred&&S.pred[t.at+'|'+E],pOk=pq&&pq.d>=t.d0-30&&pq.d<=t.d0+3;const left0=/^(攻方停止進攻|守方增援後)/.test(why)&&alive.filter(u=>u.org<.3).length<alive.length*.4;
-    const rec={cs:btCause(t,{won,why,src,rp:pOk?pq.r:null,pn:pOk&&pq.d<=t.d0?pq.nD:null,left:left0}),E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nDw:t.maxDw,nDp:t.maxDp,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null,cmd:t.at===pl&&typeof p2Credit==='function'?p2Credit(pl,E,t.a)||null:null};
+    const rec={nm:t.nm||null,mA:mineA?1:0,cs:btCause(t,{won,why,src,rp:pOk?pq.r:null,pn:pOk&&pq.d<=t.d0?pq.nD:null,left:left0}),E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nDw:t.maxDw,nDp:t.maxDp,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null,cmd:t.at===pl&&typeof p2Credit==='function'?p2Credit(pl,E,t.a)||null:null};
     if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
     if(mineA&&won&&t.at===pl&&days>=3)log(dtl(btHead(rec)+(c!==pl&&allied(pl,c)?`這一省由${nm(c)}控制。`:''),btLine(rec)),'good','mil');
     if(mineA&&!won&&t.at===pl&&days>=3)log(rec.cs?dtl(btHead(rec),btLine(rec)):btLine(rec),'','mil')}}
@@ -1128,10 +1129,11 @@ function atkLogEnd(E,t){if(typeof window==='undefined'||!window.ATKLOG)return;co
   const c=S.prov[E].c,left=!(S.at[E]||[]).some(d=>!d.sea&&atWar(t.at,d.tag)),taken=c===t.at||allied(t.at,c);const alv=[...t.a.keys()].some(id=>byId.has(id));
   const la=loss(t.a),ld=loss(t.d);(window.__atkLog=window.__atkLog||[]).push({d0:t.d0,d1:S.day,days:S.day-t.d0,at:t.at,dt:t.dt,E,est:est?est.r:null,src:est?est.src:null,k:est?est.k:null,r0:t.r0!=null?+t.r0.toFixed(2):null,r1:t.r!=null?+t.r.toFixed(2):null,res:taken?'攻下':left?'守方撤退':!alv?'攻方被殲滅':'停止或被擊退',nA:t.maxA,nD:t.maxD,la:la.l,ka:la.k,ld:ld.l,kd:ld.k})}
 /* 戰報標題:結果+主因一句話;詳細數字在 btLine(省份卡「上次在此的戰鬥」、陸軍頁「最近結束的戰鬥」可以展開) */
-function btHead(r){const x=dateOf(r.d1);return `${x.y}/${x.m} ${r.ta?r.ta.map(nm).join('+'):nm(r.at)}進攻${pname(r.E)}${r.won?(r.why==='守方撤退'?'成功(守軍撤退,尚未佔領)':'成功'):'失敗'}。${r.cs&&r.top?'開打時的主因':'主因'}:${r.cs||r.why}。`}
-function btLine(r){const ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
+function btHead(r){const nm=btNm(r),x=dateOf(r.d1);return `${x.y}/${x.m} ${r.ta?r.ta.map(nm).join('+'):nm(r.at)}進攻${pname(r.E)}${r.won?(r.why==='守方撤退'?'成功(守軍撤退,尚未佔領)':'成功'):'失敗'}。${r.cs&&r.top?'開打時的主因':'主因'}:${r.cs||r.why}。`}
+const btNm=r=>t=>r.nm&&r.nm[t]||nm(t);
+function btLine(r){const nm=btNm(r),ds=d=>{const x=dateOf(d);return `${x.y}/${x.m}`};
   const side=(L,t)=>L?L.map(nm).join('+'):nm(t);
-  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)}${r.cmd?`(${r.cmd})`:''} ${r.ea||(r.nA1!=null&&r.nA1!==r.nA)?'最多 ':''}${r.nA} 師${r.nA1!=null&&r.nA1!==r.nA?`(最後一天 ${r.nA1} 師)`:''}進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD1!=null&&r.nD1!==r.nD?`最多 ${r.nD} 師(最後一天 ${r.nD1} 師)`:`${r.nD} 師`}${btDefNote(r.nD,r.nDp,r.nDw,r.dt,r.td,r.E!=null&&(P[r.E].tag===S.player||S.prov[r.E].o===S.player))},${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`結束時攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
+  return `${ds(r.d0)} ${pname(r.E)}:${side(r.ta,r.at)}${r.cmd?`(${r.cmd})`:''} ${r.ea||(r.nA1!=null&&r.nA1!==r.nA)?'最多 ':''}${r.nA} 師${r.nA1!=null&&r.nA1!==r.nA?`(最後一天 ${r.nA1} 師)`:''}進攻${r.nW&&r.nW<r.nA?`(戰場寬度只容得下 ${r.nW} 師同時上場)`:''} ${side(r.td,r.dt)} ${r.nD1!=null&&r.nD1!==r.nD?`最多 ${r.nD} 師(最後一天 ${r.nD1} 師)`:`${r.nD} 師`}${btDefNote(r.nD,r.nDp,r.nDw,r.dt,r.td,!r.mA&&r.E!=null&&(P[r.E].tag===S.player||S.prov[r.E].o===S.player))},${r.won?(r.why==='守方撤退'?'擊退守軍(尚未佔領)':'攻下'):'失敗'}(${r.d1-r.d0} 天)。戰力比:${r.rp!=null?`下令時預估 ${r.rp}、`:''}${r.r0!=null?`開打時 ${r.r0}、`:''}結束時 ${r.r}。兵力損失(折合師數,不是整師被殲滅):攻方 ${r.la} 師${r.ea?`(另有 ${Object.entries(r.ea).map(([p,n])=>`${n} 師在${pname(+p)}`).join('、')}被包圍殲滅,不計在這場戰鬥)`:''}、守方 ${r.ld} 師。${r.won?'':'停頓原因:'+r.why+'。'+(r.top?`結束時攻方最大的不利因素:${r.top}。`:'')}${r.f.length?'當時因素:'+r.f.join('、')+'。':''}`}
 // 要塞實驗用(預設 0 = 不影響):FORT_ORG 每級減少守軍組織度損失的比例;FORT_W 每級減少攻方戰場寬度的比例
 var BOMB_K=.02,BOMB_MAX=.06;function bombOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldbomb')}/* 砲兵轟擊:每師 1 個砲兵營,守軍塹壕每天 −2%(和塹壕每天 +2% 的回復抵消);上限每天 −6% */
 var FORT_ORG=.1,FORT_W=0;
@@ -1145,7 +1147,8 @@ function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();const tired=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<ATK_ORG||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){if(u.tag===S.player&&u.org<ATK_ORG){const k=u.p+'|'+u.att;tired.set(k,(tired.get(k)||0)+1)}u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const[k,n]of tired){const[a,b]=k.split('|').map(Number);log(`${pname(a)}的 ${n} 個師組織度低於 ${Math.round(ATK_ORG*100)}%,太累了無法進攻${pname(b)},命令已取消。先原地休息,等組織度恢復再下令。`,'warn','mil')}
   for(const E of groups.keys())zb.set(PAZ[E],(zb.get(PAZ[E])||0)+1);
-  for(let[E,A]of groups){let D=(S.at[E]||[]).filter(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag)));
+  for(let[E,A]of groups){/* 互相交戰的兩方同時進攻同一省:不能算成同一隊。留下和這一省控制者交戰的一方(都交戰時留師數多的),另一方的命令取消 */if(A.some(a=>atWar(a.tag,A[0].tag))){const pc=S.prov[E].c,side=t=>A.filter(a=>a.tag===t||!atWar(a.tag,t)).length,T=[...new Set(A.map(a=>a.tag))].sort((x,y)=>(atWar(y,pc)?1:0)-(atWar(x,pc)?1:0)||side(y)-side(x))[0];for(const a of A)if(atWar(a.tag,T)){a.att=null;a.path=[]}A=A.filter(a=>!atWar(a.tag,T));groups.set(E,A)}
+    let D=(S.at[E]||[]).filter(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag)));
     if(!D.length){for(const a of A){a.att=null;if(a.path[0]!==E){a.path=[E];mvNote(a,'bt')}}continue}
     const at=A[0].tag,dt=D[0].tag;
     // 戰鬥寬度:地形決定每場戰鬥能投入的師團數,多方向進攻可增加寬度
@@ -1466,7 +1469,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>{if(warRelevant(t,a))callers.add(t)});
   for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
   const jn=[];/* 跟著向玩家宣戰的國家,合成一則暫停說明 */
-  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&m!==S._gWith&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',S._gOwn?`${S._gOwn}${nm(a)}向${nm(b)}宣戰後,我國依照對${nm(b)}的承諾,已向${nm(a)}宣戰。${S._gWith?`${nm(S._gWith)}也一起參戰。`:''}${S._gNo||''}`:`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
   if(jn.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`我國向${nm(b)}宣戰後,${jn.join('、')}依承諾向我國宣戰。這是自動發生的。`,true);
   // 攻方盟友是否加入
   if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[],pa=new Set();if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(a===S.player)pa.add(t);if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
@@ -1707,8 +1710,8 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
-  {const oc=[...new Set([N.capital!=null&&S.prov[N.capital]?S.prov[N.capital].c:null,main,...Object.keys(tally).sort((a,b)=>tally[b]-tally[a])])].filter(x=>x&&x!==t&&alive(x));log(`${nm(t)}投降了!領土由${oc.slice(0,3).map(nm).join('、')}${oc.length>3?'等佔領國':''}接管。`,'big')}/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&S.day-c.d<365)){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
-  (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);
+  {const oc=[...new Set([N.capital!=null&&S.prov[N.capital]?S.prov[N.capital].c:null,main,...Object.keys(tally).sort((a,b)=>tally[b]-tally[a])])].filter(x=>x&&x!==t&&alive(x));/* 投降過的小國又投降:一般的一行,不列入大事 */const again=(S.caps||[]).some(c=>c.t===t);log(`${nm(t)}${again?'再次':''}投降了!領土由${oc.slice(0,3).map(nm).join('、')}${oc.length>3?'等佔領國':''}接管。`,again&&!N.major?'':'big')}/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&(S.day-c.d<365||!N.major&&!allyMsg))){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
+  (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);if(allyMsg&&typeof ltrFall==='function')ltrFall(t,wars0);
   // 宗主國投降:附庸國跟著停戰,恢復獨立
   for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}
   if(t==='FRA'&&alive('VIC'))log('法國政府遷往維琪,與德國簽訂停戰協定;海外殖民地由維琪法國管理。','big');

@@ -127,6 +127,11 @@ function warlordEval(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0)
   const dv=t=>S.units.filter(u=>u.tag===t).length;if(dv(C.tag)>=3*Math.max(1,dv(T.tag)))s+=.1;else why.push('我方師團不到對方的 3 倍');
   return{s,ok:s>=.5,why}}
 function warlordScore(C,T){return warlordEval(C,T).s}
+/* 地方軍的意願從「不會接受」變成「會接受」時提醒玩家(同一個地方軍 WL_GAP 天內只提醒一次);還沒解鎖「邀請加入國民政府」時不提 */
+const WL_GAP=90;
+function warlordTell(){const C=N_('CHI');if(S.player!=='CHI'||!S.exp||!C||!C.alive||S.day%5||!decUnlocked(C,'chi_invite'))return;const M=S._wl=S._wl||{},L=[];
+  for(const t of['SHX','GXC','YUN','XSM','PRC']){if(!alive(t)||atWar('CHI',t)||!annexOK('CHI',t))continue;const ok=warlordEval(C,N_(t)).ok,r=M[t]||(M[t]={ok:0,d:-999});if(ok&&!r.ok&&S.day-r.d>=WL_GAP){r.d=S.day;L.push(t)}r.ok=ok?1:0}
+  if(!L.length)return;const m=`${L.map(nm).join('、')}現在會接受「邀請加入國民政府」了。可以到「決議」發出邀請;情況改變後,意願也可能再變回來。`;log(m,'good');if(typeof apWorld==='function')apWorld(m)}
 function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ev=warlordEval(C,T),ok=ev.ok;
   ask(t,'國民政府的邀請',`${nm(C.tag)}邀請你併入國民政府:領土、部隊與工廠都將歸中央指揮。要接受嗎?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・婉拒:沒有任何變化。`,
     [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player)ltrMark('annex',t);if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`+(C.tag===S.player&&ev.why.length?`主要原因:${ev.why.join('、')}。條件沒有改變前,再次邀請也會被婉拒。`:''),'warn')}]],ok?0:1,C.tag)}
@@ -243,7 +248,10 @@ EXP_EVENTS.push(
         (['CHI','SOV'].includes(S.player)?notify:(t,x)=>notifyT('CHI',t,x)/* 和玩家無關:寫進日誌,不跳全螢幕視窗 */)('中蘇互不侵犯條約',`中蘇簽訂互不侵犯條約。蘇聯以貸款提供武器:中國獲得 ${SOV_AID_F} 座軍工廠的援助(蘇聯軍工廠 −${S.sovAidC})${f?`,以及 ${f} 架戰鬥機(蘇聯志願航空隊)`:''}。`)}],
       ['拒絕',()=>{log('蘇聯拒絕援助中國。','')}]],0,'CHI')}},
   {id:'sinosov_end',cond:()=>!!S.sovAid,run(){const C=N_('CHI'),V=N_('SOV');const k=S.sovAid,kc=S.sovAidC!=null?S.sovAidC:k;S.sovAid=0;S.sovAidC=null;if(C)C.lend-=k;if(V)V.lend+=kc;
-    if(C&&C.alive)notifyT('CHI','蘇聯援助結束',`蘇聯停止援助中國(${hasNap('JAP','SOV')?'蘇日簽訂中立條約':N_('SOV')&&N_('SOV').alive&&N_('SOV').war.length?'蘇聯自己參戰':'中國已停止抗戰'}),中國失去 ${k} 座軍工廠的援助。`)}},
+    if(C&&C.alive)notifyT('CHI','蘇聯援助結束',`蘇聯停止援助中國(${hasNap('JAP','SOV')?'蘇日簽訂中立條約':N_('SOV')&&N_('SOV').alive&&N_('SOV').war.length?'蘇聯自己參戰':'中國已停止抗戰'}),中國失去 ${k} 座軍工廠的援助。`);
+    /* 來信(只有文字):簽了中立條約、或蘇聯自己參戰,兩種寫法;我國停止抗戰而結束的不寄 */if(S.player==='CHI'&&C&&C.alive&&V&&V.alive&&typeof ltrQ==='function'&&ltrOn()){const w=`${ltrYm(S.day)},蘇聯停止援助我國。`,nap=hasNap('JAP','SOV');
+      if(nap)ltrQ('sov_aid_nap','SOV','sovaid','蘇聯大使送來最後一張貨單。他說,原因會另外寄來。',w+'同一時期,蘇聯和日本簽了中立條約。',{pri:3,ttl:90});
+      else if(V.war.length)ltrQ('sov_aid_war','SOV','sovaid','莫斯科來電:「這批槍,現在我們自己也要用了。請替我們留著那些空箱子。」',w+'蘇聯自己也在打仗。',{pri:3,ttl:90})}}},
   {id:'nanjing',cond:()=>alive('CHI'),run(){const C=N_('CHI');const w=mods(C).will||0;
     if(w>=.3){FX.ws(C,.05);notifyT('CHI','南京失守','首都南京淪陷。舉國悲憤,抗戰意志反而更加堅定(戰爭支持 +5%)。')}
     else{FX.stab(C,-.1);notifyT('CHI','南京失守','首都南京淪陷,政府威信重挫(穩定度 −10%)。')}}},
