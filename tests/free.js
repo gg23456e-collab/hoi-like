@@ -6,7 +6,7 @@ console.log(await p.evaluate(()=>{const R=[],ok=(c,t)=>R.push((c?'過 ':'錯 ')+
  const hit=(t,x,v)=>{S.ctb=S.ctb||{};(S.ctb[t]=S.ctb[t]||{})[x]=[v,v,v,v,v,v]};
  const fall=(t,x)=>{for(const i of core(t)){S.prov[i].c=x;S.prov[i].hs={[x]:1}}hit(t,x,10);refreshAll();capitulate(t)};
  /* 德國扶植盧森堡 */const pup=(t,x)=>{declareWar(x,t,{force:true,silent:true});fall(t,x);const N=N_(t);if(!(N.alive&&N.pup===x))R.push('(扶植失敗 '+t+' '+JSON.stringify(last().out)+')')};
- const setup=(me)=>{ng(me);S.player=me;N_('GER').ai=true;if(me)N_(me).ai=false};
+ const setup=(me)=>{ng(me);S.player=me;N_('GER').ai=true;if(me)N_(me).ai=false;/* 0.52:盟友看戰爭支持度決定跟不跟;這裡測的是參戰以後的事,先讓法國願意跟 */N_('FRA').ws=.6};
  setup('ENG');N_('BEL').guar=[];pup('LUX','GER');ok(nm('LUX')==='盧森堡親德政府'&&N_('LUX').pupFoe.includes('GER')&&!N_('LUX').pupOv,'扶植後記下原本的交戰國 '+N_('LUX').pupFoe);
  declareWar('ENG','GER',{force:true,call:true});if(!atWar('FRA','LUX'))declareWar('FRA','LUX',{force:true,silent:true});if(!atWar('ENG','LUX'))declareWar('ENG','LUX',{force:true,silent:true});hit('LUX','ENG',5);
  N_('LUX').stock.inf=4000;const lp=core('LUX')[0];ev.length=0;const n0=S.confs.length;fall('LUX','FRA');
