@@ -229,7 +229,7 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 #tree h2,#rep h2{margin:0;font:900 24px "Noto Serif TC",serif}
 #tree h2{white-space:nowrap}
 #rep{width:min(1180px,100%);padding:16px 18px}
-#help{width:min(1080px,100%);padding:16px 20px}#help h2{margin:0;font:900 24px "Noto Serif TC",serif}#help .hcols{column-width:420px;column-gap:28px;margin-top:6px}#help section{break-inside:avoid;margin:0 0 12px}#help h3{margin:0 0 3px;font:700 16px "Noto Serif TC",serif;color:#e8c27a}#help p{margin:0;font-size:14px;line-height:1.6}
+#help{width:min(1080px,100%);padding:16px 20px}#help h2{margin:0;font:900 24px "Noto Serif TC",serif}#helpq{width:210px;margin-right:8px;padding:6px 10px;border-radius:6px;border:1px solid #ffffff2e;background:#0003;color:inherit;font:inherit;font-size:14px}body:has(#modal:not([hidden]) #help) #toasts{z-index:50}#help{display:flex;flex-direction:column;overflow:hidden}#help .hsplit{display:grid;grid-template-columns:150px 1fr;gap:20px;margin-top:8px;height:min(560px,66vh);min-height:0}#help .hnav{display:flex;flex-direction:column;gap:2px;overflow:auto}#help .hnav button{flex:none;text-align:left;background:none;border-color:transparent;padding:4px 10px;font-size:14px}#help .hnav button[aria-selected=true]{background:#e8c27a22;border-color:#e8c27a66;color:#e8c27a}#help .hnav button.off{opacity:.4}#help .hbody{overflow:auto;padding-right:8px}#help section{margin:0 0 16px}#help h3{margin:0 0 6px;font:700 18px "Noto Serif TC",serif;color:#e8c27a}#help ul{margin:0;padding-left:20px;max-width:46em}#help li{margin:0 0 8px;font-size:15px;line-height:1.65}#help mark{background:#e8c27a;color:#1b1f1a;border-radius:2px}@media(max-width:640px){#helpq{width:130px}#help .hsplit{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:10px}#help .hnav{flex-direction:row}}
 .tgrid{position:relative;isolation:isolate;display:grid;grid-template-columns:80px repeat(10,minmax(128px,1fr));gap:8px 22px;min-width:max-content}
 .tline{grid-column:1;font:700 14px "Noto Serif TC",serif;color:var(--mute);padding:8px 0 0 8px;position:sticky;left:0;z-index:3;background:#1f241c}
 .tyear{position:sticky;top:0;z-index:3;background:#1f241c;padding:4px 0;text-align:center;color:var(--mute);font-size:12px;border-bottom:1px solid var(--line)}
@@ -330,6 +330,8 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 <script src="js/home.js"></script>
 <script src="js/epi.js"></script>
 <script src="js/keep.js"></script>
+<script src="js/help.js"></script>
+<script src="js/egg.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>

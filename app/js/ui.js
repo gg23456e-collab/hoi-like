@@ -1556,7 +1556,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'autodef':{askYes('自動防禦會重新分配集團軍的前線(已設定進攻目標的集團軍不變)。要執行嗎?').then(ok=>{if(!ok)return;const r=autoDefense(N);toast(r.msg,r.ok?'good':'warn');if(r.ok)log(r.msg,'good');renderPane(true)});break}
     case'joinarmy':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const us=UI.units.filter(u=>u.tag===S.player&&!u.sea&&u.army!==A.id);let room=ARMY_MAX-armyUnits(N,A).length;let n=0;
       for(const u of us){if(room<=0)break;u.army=A.id;u.gar=false;kpDrop(u);u.man=false;u.manK=null;room--;n++}toast(n<us.length?`${n} 個師編入${A.n}(集團軍已滿 ${ARMY_MAX} 師,其餘 ${us.length-n} 個師沒有編入)。`:`${n} 個師編入${A.n}。`,'good');UI.dirty=true;renderSel&&renderSel();renderPane(true);break}
-    case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;for(const u of us)u.gar=false;/* 每個集團軍最多 ARMY_MAX 個師:選太多就分成幾個 */const made=[];for(let i=0;i<us.length;i+=ARMY_MAX){const A=newArmy(N,us.slice(i,i+ARMY_MAX));A.stay=true;made.push(A.n)}organize(N);toast(made.length>1?`選取 ${us.length} 個師,超過每個集團軍 ${ARMY_MAX} 個師的上限,已分成${made.join('、')}。`:`已組成${made[0]}。`,'good');break}
+    case'mkarmy':{const us=UI.units.filter(x=>x.tag===S.player);if(!us.length)break;for(const u of us)u.gar=false;/* 每個集團軍最多 ARMY_MAX 個師:選太多就分成幾個 */const made=[];for(let i=0;i<us.length;i+=ARMY_MAX){const A=newArmy(N,us.slice(i,i+ARMY_MAX));made.push(A.n)}organize(N);toast(made.length>1?`選取 ${us.length} 個師,超過每個集團軍 ${ARMY_MAX} 個師的上限,已分成${made.join('、')}。`:`已組成${made[0]}。`,'good');break}
     case'asel':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;UI.units=armyUnits(N,A).filter(x=>!x.sea);UI.fleet=null;renderSel();break}
     case'agen':case'amar':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;const mar=a==='amar';
       if(UI.genPick&&UI.genPick.a===A.id&&UI.genPick.mar===mar){UI.genPick=null;break}
@@ -2060,26 +2060,17 @@ function targetList(N,A){const us=armyUnits(N,A).filter(u=>!u.sea);/* 距離從�
   for(const x of L)if(!R.includes(x)&&cs.has(S.prov[x[0]].c)&&N_(S.prov[x[0]].c)&&N_(S.prov[x[0]].c).capital===x[0])R.push(x);return R}/* 預設列最近的 10 個,按「更多城市」列到 40 個 */
 function planHint(A){let el=document.getElementById('planhint');if(!el){el=document.createElement('div');el.id='planhint';el.style.cssText='position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:8;max-width:calc(100% - 20px);background:#7a2a1a;color:#fff;padding:6px 14px;border-radius:6px;font-size:13px;box-shadow:0 2px 8px #0008;pointer-events:none';($('mapwrap')||document.body).appendChild(el)}
   if(UI.planArmy==null||UI.spo&&UI.spo.pick)UI.planKeep=null;if(UI.planArmy==null){el.hidden=true;return}el.textContent=UI.spo&&UI.spo.pick?`選擇${A?A.n:'集團軍'}集中攻勢的目標:在地圖上右鍵點敵方省份,或從集團軍卡片的清單選。按 Esc 取消。`:UI.planKeep===UI.planArmy?`${A?A.n:'集團軍'}打下並守住:在地圖上右鍵點一座城,或從集團軍卡片的城市清單選。點自己的城就直接派師守住。按 Esc 取消。`:`設定${A?A.n:'集團軍'}的進攻目標:在地圖上右鍵點選敵方省份,或從集團軍卡片的城市清單選。${S.player&&N_(S.player).war.length?'':'還沒開戰:會記成開戰後目標。'}按 Esc 取消。`;el.hidden=false}
-function showHelp(){const H=[
-['地圖與部隊','左鍵拖曳移動地圖,滾輪縮放;想看某個省份時,按右下角的 🔍(或快捷鍵 F)輸入省份或城市名稱。地圖縮小時標記會簡化:小圓點是離前線遠、不到 3 個師的部隊(顏色是那個國家),「駐」字是自己在後方駐守的師,方塊角落的小數字是合併了幾個國家;滑鼠移上去會列出各國師數,放大就分開顯示。前線旁邊的部隊一律是方塊。縮得更小時不顯示部隊標記。綠色虛線圈是「空城」:緊鄰我方或盟軍的敵國城市(勝利點 3 以上),守軍只有 0~1 個師。點師團標記選取(Shift 加選,Shift+拖曳框選),右鍵點省份移動或進攻(也可以按選取列的「移動到…」輸入地名,艦隊同樣適用);下令後自動取消選取,按住 Shift 再右鍵可保留。重要城市守軍不足時,點上方的提醒選取該城,省份資訊裡有「派兵增援」。相鄰省份有敵軍時會自動發動攻擊。「不要動」有四種做法,旁邊各寫一句後果(「駐守」的師地圖標「駐」);集團軍卡片的「打下並守住」會攻下一座城,再留幾個師守著。一疊部隊太多時可以「拆開」。點交戰標記(圓形 ✕)看戰鬥資訊:兵力、組織、地形、要塞、空軍等。'],
-['跨海與艦隊','選取沿海省份的部隊後,右鍵點海外省份會自動經海路運輸;登陸敵方沿海省份前,要先用艦隊取得附近海域的制海權。點船艦圖示選取艦隊,右鍵點海域移動。'],
-['時間與提醒','空白鍵暫停/繼續,1–5 調整速度。開著國策樹、科技樹、和會等視窗時時間暫停。頂列「自動暫停」可以選擇哪些事件發生時自動暫停。地圖右上角的待辦提醒列出還沒處理的事(沒選國策、研究槽空著、工廠閒置等),點一下就會跳到對應的頁面。'],
-['總覽','各區的標題可以點擊收合(會記住你的選擇)。這裡可以開國策樹、執行決議、用政治點數聘用顧問(按「任用/換人」才列出候選人)、招募特工、選擇佔領政策,並查看投降進度。'],
-['國策與決議','國策樹分成「前期」「中後期」「戰後」三頁;完成中後期的入口國策後,才開放兩到三條路線;沒有任何戰爭滿 30 天後,可以選戰後國策。滾輪縮放、拖曳移動,再點一次進行中的國策可以取消(進度保留)。決議花政治點數,有冷卻時間;有些決議只在特定情況下出現。'],
-['經濟','生產頁分配軍工廠、查看資源供需並進口;缺資源會降低產量,缺石油會削弱裝甲與空軍。建造頁用民用工廠蓋工廠、要塞與防空。研究頁開啟科技樹。'],
-['陸軍','用師團範本訓練新部隊;師團設計器可以自訂師團由哪些營組成。集團軍可以換將領與元帥、指派前線(和平時沿邊境布防,開戰後轉為作戰前線)、設定進攻目標(按「設定進攻目標」後右鍵點地圖)。「自動防禦」依威脅把集團軍分配到各條前線,「自動收復本土」會就近調兵收復失地。'],
-['空軍與海軍','把飛機派到空域:戰鬥機爭制空權,近接支援機協助地面戰鬥,轟炸機炸工廠,海軍轟炸機攻擊艦隊。研究傘兵後,選取步兵師按「空降」再右鍵點目標。'],
-['外交','先製造戰爭藉口才能宣戰,也可以結盟或保證他國獨立。對友邦可以送裝備、借工廠,也可以請求援助;可以向交戰中的國家派志願軍,或派特工(情報、破壞、竊取科技、支援抵抗、政變)。宗主國不能對自己的傀儡宣戰;宗主國加入或退出陣營時,傀儡跟著。傀儡的徵收程度可以在這裡調整。'],
-['佔領區','佔領外國領土會產生抵抗運動,降低產出、可能起義,而且會破壞經過的補給線;抵抗超過 60% 又沒有守軍的省份(新版規則)會切斷補給。駐軍夠多時,抵抗會慢慢下降到佔領政策的底線。剛佔領的城市要一段時間後,補給中心才會修好。'],
-['停戰與和談','有些國策和決議可以提出停戰或和談。接受的一方依自己的處境決定:通常只有本土危急(只算本土,不算殖民地)時才會接受。和談只劃走戰勝方實際佔著的土地,其餘歸還。'],
-['和平會議','國家投降後召開和會。各國依戰爭中的貢獻(擊傷、損失、投入兵力、援助、擊沉、擊落)得到點數,分四輪密封出價:土地、資源、裝備與工廠、流拍品。只有親自佔著首都的戰勝國,能在一開始表態時先付全價扶植傀儡,土地輪後依傀儡實際分到的土地比例退款;沒有人佔著首都時,戰敗國成為中立小國;土地全被佔領、盟友又還在作戰時,不成立政府,由佔領國繼續佔著。盟友之間可以在土地輪之前私下協議。右側「全部拍品」清單可以查看每件拍品的去向。'],
-['民心與投降','戰爭支持度影響人力與組織,穩定度影響產能,太低可能政變。'+((UI.started?S.exp:UI.exp)?'「投降進度」由失去的本土勝利點(殖民地不算)、首都失守、軍隊被殲滅的比例、穩定度過低四項加總,達到門檻(100 ×(1 + 抗戰意志))就投降;穩定度那一項不重複計算失去勝利點的影響。總覽頁可以看各項數字。':'首都失守且失去一半以上勝利點,或失去 80% 勝利點就投降。')],
-['天氣','冬季、泥濘期(春秋的東歐與俄國)、亞洲雨季與沙漠酷暑都會影響作戰;在本土以外過冬的部隊會有損耗。地圖可以切換「天氣」模式查看。'],
-['存檔','頂列「存檔」:10 格手動存檔,另外每 30 天自動存一格。存檔放在這個瀏覽器裡,清除網站資料或用無痕視窗會消失;想長期保留,請用「匯出檔案」另存。']];
-  /* 獨立的說明視窗:關閉鈕在上方、開啟時捲在最上面;寬螢幕分兩欄,窄螢幕一欄 */
-  const m=$('modal');m.innerHTML=`<div class="card" id="help" role="dialog" aria-modal="true" aria-label="操作說明"><div class="row" style="border:0"><h2 class="grow">操作說明</h2><button data-close="1">關閉</button></div><div class="hcols">${H.map(([t,x])=>`<section><h3>${esc(t)}</h3><p>${esc(x)}</p></section>`).join('')}</div></div>`;
-  m.hidden=false;const prev=UI.evOpen;UI.evOpen=true;const c=$('help');c.scrollTop=0;
-  m.onclick=e=>{if(!e.target.closest('[data-close]'))return;m.onclick=null;m.hidden=true;UI.evOpen=prev;if(!prev&&UI.evq.length)nextEvent()}}
+/* 操作說明:左邊選主題,右邊看內容;搜尋時列出所有主題裡符合的句子(內容在 help.js) */
+function showHelp(){const H=helpTopics(UI.started?S.exp:UI.exp);let cur=Math.min(UI.helpT||0,H.length-1),q='';
+  const m=$('modal');m.innerHTML=`<div class="card" id="help" role="dialog" aria-modal="true" aria-label="操作說明"><div class="row" style="border:0"><h2 class="grow">操作說明</h2><input id="helpq" type="search" placeholder="搜尋,例如:補給" aria-label="搜尋操作說明" autocomplete="off"><button data-close="1">關閉</button></div><div class="hsplit"><div class="hnav" role="tablist" aria-label="主題"></div><div class="hbody" id="helpc" role="tabpanel" tabindex="0"></div></div></div>`;
+  const hi=x=>{if(!q)return esc(x);let r='',i=0,k;const lx=x.toLowerCase();while((k=lx.indexOf(q,i))>=0){r+=esc(x.slice(i,k))+`<mark>${esc(x.slice(k,k+q.length))}</mark>`;i=k+q.length}return r+esc(x.slice(i))};
+  const sec=(t,L)=>`<section><h3>${hi(t)}</h3><ul>${L.map(x=>`<li>${hi(x)}</li>`).join('')}</ul></section>`;
+  const draw=()=>{const R=q?H.map(([t,L],i)=>[i,t,t.toLowerCase().includes(q)?L:L.filter(x=>x.toLowerCase().includes(q))]).filter(r=>r[2].length):null;
+    m.querySelector('.hnav').innerHTML=H.map(([t],i)=>`<button role="tab" data-ht="${i}" aria-selected="${!q&&i===cur}"${R&&!R.some(r=>r[0]===i)?' class="off"':''}>${esc(t)}</button>`).join('');
+    const c=$('helpc');c.innerHTML=R?R.length?R.map(r=>sec(r[1],r[2])).join(''):`<p class="mut">沒有找到「${esc(q)}」。換個短一點的詞試試。</p>`:sec(...H[cur]);c.scrollTop=0};
+  draw();m.hidden=false;const prev=UI.evOpen;UI.evOpen=true;const inp=$('helpq');inp.oninput=()=>{q=inp.value.trim().toLowerCase();draw()};
+  m.onclick=e=>{const b=e.target.closest('[data-ht]');if(b){cur=UI.helpT=+b.dataset.ht;q=inp.value='';draw();const n=m.querySelector(`[data-ht="${cur}"]`);n&&n.focus();return}
+    if(!e.target.closest('[data-close]'))return;m.onclick=null;m.hidden=true;UI.evOpen=prev;if(!prev&&UI.evq.length)nextEvent()}}
 // 還沒完成的前置國策名稱(多選一的寫成「A 或 B」)
 function focusMissing(N,f){const F=N.focus;return f[5].filter(r=>Array.isArray(r)?!r.some(x=>F.done.includes(x)):!F.done.includes(r)).map(r=>(Array.isArray(r)?r:[r]).map(x=>(focusById(N.tag,x)||[0,x])[1]).join(' 或 ')).join('、')}
 /* 國策卡片第一行的結論:現在能不能選、還差什麼 */
