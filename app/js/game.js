@@ -672,7 +672,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
-  subjWarDay();allyCallDay();
+  subjWarDay();allyCallDay();jointDay();
   runEvents();
   mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
   if(S.day%30===0)autosave();
