@@ -29,7 +29,7 @@ const DOCK_NEED={steel:.5,chromium:.15};
 const TRADE_UNIT=4,CIV_PER=8;// 每 8 單位資源需要 1 座民用工廠
 function resProd(N,raw){const o={};for(const k of RES_KEYS)o[k]=0;
   for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag)continue;const f=q.o===N.tag||P[i].tag===N.tag?1:.5;for(const k in PR[i])o[k]+=PR[i][k]*f}
-  if(S.resSup)for(const r of S.resSup){if(r.until<=S.day)continue;if(r.to===N.tag)o[r.k]+=r.amt;if(r.from===N.tag)o[r.k]=Math.max(0,o[r.k]-r.amt)}/* 和會:資源供應 */
+  if(S.resSup)for(const r of S.resSup){if(r.until<=S.day||r.rta&&atWar(r.from,r.to))continue;if(r.to===N.tag)o[r.k]+=r.amt;if(r.from===N.tag)o[r.k]=Math.max(0,o[r.k]-r.amt)}/* 和會:資源供應 */
   if(has(N,'steel1'))o.steel*=1.2;if(has(N,'steel2'))o.steel*=1.2;if(has(N,'rare')){o.chromium*=1.2;o.tungsten*=1.2}if(has(N,'oil1'))o.oil*=1.2;
   if(has(N,'synth')){const sx=has(N,'synth2')?2:1;/* 合成燃料 II:上限加倍 */o.oil+=Math.min(12*sx,N.cCiv*.12);o.rubber+=Math.min(6*sx,N.cCiv*.06)}
   {const m=mods(N);for(const k of RES_KEYS)if(m['add_'+k])o[k]+=m['add_'+k]}/* 國家精神給的資源 */

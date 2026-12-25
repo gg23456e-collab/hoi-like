@@ -56,6 +56,7 @@ function itaWarReady(){if(gerShaky())return false;const F=N_('FRA');const k=['FR
   if(F&&F.alive&&atWar('GER','FRA')){const si=surrenderInfo(F);if(si.capLost||si.total>=si.thr*.3)return true}
   if(!alive('FRA')||!atWar('GER','FRA'))return true;
   const st=Math.min(...['ENG','FRA'].filter(t=>atWar('GER',t)).map(t=>S.warStart[[t,'GER'].sort().join('-')]??1e9));return S.day-st>=365}
+const itaSwitched=()=>{const I=N_('ITA');return !!(I&&(I.itaOut||S.fired.itaDepose||I.fac==='AL'))};
 // 大議會:與大國交戰,敵軍踏上義大利本土,投降進度達門檻的 50%
 function itaCouncilReady(){const I=N_('ITA');if(!I||!I.alive||!I.war.some(e=>N_(e)&&N_(e).major))return false;
   let land=false;for(let i=0;i<NL;i++)if(itaHome(i)&&atWar('ITA',S.prov[i].c)){land=true;break}
@@ -102,7 +103,7 @@ FOCUS2.ITA=()=>[
   {id:'ita_spain',n:'援助佛朗哥',branch:'dip',tier:'s',x:13,y:0,avail:SCW_ON,ai:3.5,d:'派遣志願軍與飛機支援西班牙的國民軍。',fx:[['ws',.05],['rboost','air',.5],['fn','派出志願軍團(最多 3 個師);內戰結束後活著歸國的師成為精銳「西班牙老兵」',N=>itaCTV(N)]]},
   {id:'ita_alb',n:'阿爾巴尼亞問題',branch:'dip',tier:'m',x:12,y:1,req:['ita_axis'],avail:I_AUS,bypass:CND.gone('ALB'),ai:11.5,d:'把阿爾巴尼亞納入義大利的控制。',fx:[['event','albania','事件:入侵阿爾巴尼亞']]},
   {id:'ita_steel',n:'鋼鐵條約',branch:'dip',tier:'s',x:11.5,y:2,req:['ita_alb'],ai:12.5,d:'與德國簽訂正式的軍事同盟。',fx:[['fn','事件:全面履約,或以卡瓦列羅備忘錄換取德國物資',N=>itaSteel(N)]]},
-  {id:'ita_greece',n:'希臘問題',branch:'dip',tier:'m',x:12.5,y:2,req:['ita_alb'],avail:I_AT_WAR_WEST,bypass:{f:()=>!alive('GRE')||atWar('ITA','GRE'),t:'希臘已不存在,或已經和希臘交戰'},ai:18.5,d:'從阿爾巴尼亞進攻希臘。',fx:[['event','grc','事件:進攻希臘']]},
+  {id:'ita_greece',n:'希臘問題',branch:'dip',tier:'m',x:12.5,y:2,req:['ita_alb'],avail:I_AT_WAR_WEST,bypass:{f:()=>!alive('GRE')||atWar('ITA','GRE')||itaSwitched(),t:'希臘已不存在、已經和希臘交戰,或義大利已經停戰換了政府、加入同盟國'},ai:18.5,d:'從阿爾巴尼亞進攻希臘。',fx:[['event','grc','事件:進攻希臘']]},
   {id:'ita_stresa',n:'斯特雷沙陣線',branch:'dip',tier:'m',x:14,y:0,excl:['ita_axis'],hist:false,d:'與英法站在一起對抗德國。',
     fx:[['fn','不加入軸心國,歷史上的軸心國事件不再發生',N=>{N.altStresa=1;if(N.fac&&N.fac==='AX')leaveFaction(N.tag)}],['stab',.05]]},
   {id:'ita_danube',n:'多瑙河保護',branch:'dip',tier:'s',x:13.5,y:1,req:['ita_stresa'],hist:false,d:'保護多瑙河流域的小國不受德國吞併(1934 年羅馬議定書:義大利、奧地利、匈牙利)。',fx:[['guar','AUS'],['guar','HUN']]},
@@ -148,7 +149,8 @@ Object.assign(EVX,{
     for(const t of['ITA','ETH'])if(t===S.player)notifyT(t,'衣索比亞戰爭結束','義大利軍攻陷首都阿迪斯阿貝巴。衣索比亞的軍隊與各地首領靠皇帝的威望維繫,皇帝流亡英國後,中央政府隨即瓦解,戰爭就此結束。\n\n各地的抵抗沒有停止,轉為山區游擊:義大利獲得國家精神「衣索比亞抵抗運動」。')}},
   albania:{byFocus:true,lapse:()=>!alive('ALB')||!alive('ITA')},
   itawar:{trig:itaWarReady,lapse:()=>!alive('ITA')||!alive('GER')},
-  grc:{byFocus:true,lapse:()=>!alive('GRE')||!alive('ITA')},
+  /* 義大利停戰換了政府,或已經加入同盟國:不再照墨索里尼的計畫進攻希臘 */
+  grc:{byFocus:true,lapse:()=>!alive('GRE')||!alive('ITA')||itaSwitched()},
   ita_ethres:{trig:()=>!alive('ETH'),lapse:()=>!alive('ITA')},
   ita_council:{trig:itaCouncilReady,lapse:()=>!alive('ITA')},
 });
@@ -198,7 +200,7 @@ function ilAfter(N){if(N._ilAsk){nearSweep();return}N._ilAsk=1;const can=Object.
   ask('ITA','停戰之後','對方接受了停戰。義大利新政府要怎麼做?\n・中立:退出軸心,不再參戰。\n・加入同盟國:退出軸心,加入同盟國,並參加同盟國的戰爭'+(alive('GER')&&Object.keys(S.fac).some(k=>S.fac[k].m.includes('ENG')||S.fac[k].m.includes('FRA')?S.fac[k].m.some(m=>atWar(m,'GER')):false)?'(包括對德國)':'')+'。'+(can?'':'\n(同盟國裡還有國家和我國交戰,現在不能加入。)'),[
     ['中立',()=>{nearSweep();if(N.fac)leaveFaction(N.tag);log('義大利退出軸心,宣布中立。','big')}],
     ...(can?[['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag,false,false,true);FX.joinAllies(N,null,true);const w0=new Set(N.war);FX.joinWars(N);const nw=N.war.filter(t=>!w0.has(t)&&N_(t).major);nearSweep();log(`義大利加入同盟國${nw.length?`,對${nw.map(nm).join('、')}宣戰`:''}。`,'big')}]]:[])],can?1:0)}
-function ilCouncil(N,to){const me=N.tag===S.player;FX.lead(N,'巴多格里奧',null);log(`大議會表決:墨索里尼被罷黜,巴多格里奧政府向${to?to.filter(t=>N_(t).major).map(nm).join('、')+'等交戰國':'英國、美國'}提出停戰。`,'big');
+function ilCouncil(N,to){N.itaOut=1;/* 墨索里尼已被罷黜 */const me=N.tag===S.player;FX.lead(N,'巴多格里奧',null);log(`大議會表決:墨索里尼被罷黜,巴多格里奧政府向${to?to.filter(t=>N_(t).major).map(nm).join('、')+'等交戰國':'英國、美國'}提出停戰。`,'big');
   lateArmistice(N,{restore:me||to?itaHome:null,to:to||['ENG','USA'],title:'義大利的停戰提議',why:`義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),${to?'對方歸還佔領的義大利本土、已經佔領的殖民地歸對方,':''}雙方停止作戰。之後義大利自己選擇中立或加入同盟國。`,inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 // 斯特雷沙路線(和英法站在一起對抗德國)的中後期:入口、三條路線的條件照舊,只把只適合軸心路線的國策換成斯特雷沙版(同一個位置)
 const IS_ON=()=>window.CAPT!=='oldstr'&&!!(N_('ITA')&&N_('ITA').altStresa);

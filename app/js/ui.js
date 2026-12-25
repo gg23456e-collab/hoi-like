@@ -20,9 +20,16 @@ let cv,ctx,dpr=1,TOPO,OBJ,RP=[],RB=[],meshBarR,meshBarM,meshProv,meshCoast,meshS
 const SPEEDS=[0,.8,1.6,3.2,6.4,12,400];/* 6 = 快轉:盡量快地推進,直到自動暫停或事件 */
 
 // ---------- 載入 ----------
+/* 線上目前的版本:直接問伺服器,不用快取;問不到(離線、太久)就不擋 */
+async function liveVersion(){const c=new AbortController(),k=setTimeout(()=>c.abort(),5000);try{const r=await fetch('index.html?t='+Date.now(),{cache:'no-store',signal:c.signal});if(!r.ok)return null;const x=/PAGE_V='([^']+)'/.exec(await r.text());return x?x[1]:null}catch(_){return null}finally{clearTimeout(k)}}
+const verStale=w=>window.PAGE_V!==VERSION||!!w&&w!==VERSION;
+function showStale(w){const e=$('loading');e.innerHTML=`遊戲已經更新${w?`到 v${esc(w)}`:''},但瀏覽器還留著一部分舊檔案。為了保護存檔,先不開始遊戲。存檔都還在。<br><button class="primary" id="stalebtn" style="margin-top:10px">重新載入新版</button><br><span class="small">如果按了還是一樣,請清除瀏覽器快取的檔案(不要清除網站資料,存檔在裡面)。</span>`;
+  $('stalebtn').onclick=async()=>{try{await Promise.all([...document.querySelectorAll('script[src]')].map(s=>fetch(s.src,{cache:'reload'})).concat(fetch(location.pathname,{cache:'reload'})))}catch(_){}location.replace(location.pathname+'?r='+Date.now())}}
 async function boot(){
   try{
-    const [m,t]=await Promise.all([fetch('data/map.json').then(r=>r.json()),fetch('data/topo.json').then(r=>r.json())]);
+    /* 檔案網址帶版本號(tools/changelog.js 會同步);網頁還是舊的、或程式檔新舊混用時不開始遊戲,自然也不會存檔 */
+    const q='?v='+encodeURIComponent(VERSION);const [m,t,w]=await Promise.all([fetch('data/map.json'+q).then(r=>r.json()),fetch('data/topo.json'+q).then(r=>r.json()),liveVersion()]);
+    if(verStale(w)){showStale(w);return}
     initMap(m);TOPO=t;OBJ=t.objects.r;buildPaths();
   }catch(e){$('loading').textContent='地圖載入失敗,請重新整理頁面。';return}
   cv=$('map');ctx=cv.getContext('2d');hitCtx=document.createElement('canvas').getContext('2d');
