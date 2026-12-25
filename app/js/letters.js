@@ -145,4 +145,4 @@ function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filt
 function ltrDaily(){if(!ltrOn())return;ltrScan();const L=ltrS();
   /* 滿洲國投降、東北收復:兩件事都成立才寄 */if(S.player==='CHI'&&!alive('MAN')){const i=ltrP('奉天');if(i>=0&&S.prov[i].c==='CHI'&&L.mk)ltrQ('man_sign','MAN','man_sign','瀋陽車站換回了舊站牌。站長說,他一直收在倉庫裡。','東北收復了。',{pri:4,from:'瀋陽'})}
   ltrSend()}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{ltrDaily()}catch(e){if(!window._ltrErr){window._ltrErr=1;console.error(e)}}return r}}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(typeof warlordTell==='function')warlordTell();ltrDaily()}catch(e){if(!window._ltrErr){window._ltrErr=1;console.error(e)}}return r}}

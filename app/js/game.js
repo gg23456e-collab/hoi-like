@@ -1707,7 +1707,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
   S.wt=Math.min(100,S.wt+(N.major?10:3));
   refreshAll();
-  {const oc=[...new Set([N.capital!=null&&S.prov[N.capital]?S.prov[N.capital].c:null,main,...Object.keys(tally).sort((a,b)=>tally[b]-tally[a])])].filter(x=>x&&x!==t&&alive(x));log(`${nm(t)}投降了!領土由${oc.slice(0,3).map(nm).join('、')}${oc.length>3?'等佔領國':''}接管。`,'big')}/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&S.day-c.d<365)){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
+  {const oc=[...new Set([N.capital!=null&&S.prov[N.capital]?S.prov[N.capital].c:null,main,...Object.keys(tally).sort((a,b)=>tally[b]-tally[a])])].filter(x=>x&&x!==t&&alive(x));/* 投降過的小國又投降:一般的一行,不列入大事 */const again=(S.caps||[]).some(c=>c.t===t);log(`${nm(t)}${again?'再次':''}投降了!領土由${oc.slice(0,3).map(nm).join('、')}${oc.length>3?'等佔領國':''}接管。`,again&&!N.major?'':'big')}/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&(S.day-c.d<365||!N.major&&!allyMsg))){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
   (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);if(allyMsg&&typeof ltrFall==='function')ltrFall(t,wars0);
   // 宗主國投降:附庸國跟著停戰,恢復獨立
   for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}

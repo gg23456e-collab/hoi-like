@@ -3,7 +3,7 @@
 // ・路線:兩國之間有友方陸地相連 14 天;否則兩國都有港口,海運 20 天起、兩國重心每 1000 公里多 5 天(最多 60 天);都不通就不能送。第一版沒有海運風險,途中路線斷了會退回
 // ・受援國只收用得到的量(補滿部隊缺額,加約 60 天戰損);多的退回,不算貢獻
 // ・收到的裝備、別人借來的工廠都不能轉送/轉借;補充部隊時先用掉收到的裝備
-const AID_LAND=14,AID_SEA=20,AID_SEA_MAX=60,AID_CD=30,AID_FAC_CAP=.25,AID_AI_FAC_CAP=.15,AID_DIV_IC=172/* 約 2 個步兵師的裝備 */,AID_FAC_MIN_DIV=5;
+const AID_LAND=14,AID_SEA=20,AID_SEA_MAX=60,AID_CD=30,AID_FAC_CAP=.25,AID_AI_FAC_CAP=.15,AID_DIV_IC=172/* 約 2 個步兵師的裝備 */,AID_FAC_MIN_DIV=5,AID_ASK_IC=86/* 向玩家開口的最低量:約 1 個步兵師的裝備 */;
 const AID_LAND_EQ=['inf','art','tank','mtank','htank','mot'];
 function aidS(){return S.aidQ||(S.aidQ=[])}
 // 本土被佔比例(以勝利點加權):本國核心省份不在本國或盟友手上的比例
@@ -156,8 +156,8 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
   if(S.aidAskPl!=null&&S.day-S.aidAskPl<90)return;
   {const top=Object.values(S.nations).filter(X=>X.alive&&X.ai&&X.tag!==Pl.tag&&!aidExFoe(X.tag,Pl.tag)&&aidNeedy(X)&&aidOK(X.tag,Pl.tag)&&!(S.aidCd[X.tag+'>'+Pl.tag]!=null&&S.day-S.aidCd[X.tag+'>'+Pl.tag]<AID_CD)&&aidRoute(Pl.tag,X.tag).days).sort((a,b)=>coreLost(b)-coreLost(a)||S.units.filter(u=>u.tag===b.tag).length-S.units.filter(u=>u.tag===a.tag).length)[0];if(top&&top.tag!==D.tag)return}
   const ndP=eqNeed(Pl);let best=null;
-  for(const k of AID_LAND_EQ){const want=Math.floor(eqKeep(D,k,ndD)-(D.stock[k]||0)-aidTransit(D.tag,k));const s=Math.max(0,Math.floor(aidFree(Pl,k)-eqKeep(Pl,k,ndP)));const n=Math.min(want,Math.floor(s/2));if(n>0&&aidIC(k,n)>=20&&(!best||aidIC(k,n)>aidIC(best.k,best.n)))best={k,n}}
-  if(!best){if(coreLost(D)>.2&&!aidS().some(a=>a.k==='fac'&&a.f===Pl.tag&&a.t===D.tag)){const n=Math.min(3,aidFacRoom(Pl),typeof chiRouteRoom==='function'?chiRouteRoom(D,Pl.tag):3/* 援華路線滿了就不來借(原本答應後才說運不進去) */);if(n>0)best={fac:1,n}}}
+  for(const k of AID_LAND_EQ){const want=Math.floor(eqKeep(D,k,ndD)-(D.stock[k]||0)-aidTransit(D.tag,k));const s=Math.max(0,Math.floor(aidFree(Pl,k)-eqKeep(Pl,k,ndP)));const n=Math.min(want,Math.floor(s/2));if(n>0&&aidIC(k,n)>=AID_ASK_IC&&(!best||aidIC(k,n)>aidIC(best.k,best.n)))best={k,n}}
+  if(!best){if(coreLost(D)>.2&&aidHomeSafe(Pl)/* 玩家的本土正和敵軍接壤時,不來借工廠(和電腦借出工廠的條件相同) */&&!aidS().some(a=>a.k==='fac'&&a.f===Pl.tag&&a.t===D.tag)){const n=Math.min(3,aidFacRoom(Pl),typeof chiRouteRoom==='function'?chiRouteRoom(D,Pl.tag):3/* 援華路線滿了就不來借(原本答應後才說運不進去) */);if(n>0)best={fac:1,n}}}
   if(!best){S.aidCd[key]=S.day/* 沒東西可要:先換別國開口 */;return}S.aidCd[key]=S.day;S.aidAskPl=S.day;
   const why0=D.over&&alive(D.over)&&D.over!==Pl.tag?`(${nm(D.tag)}現在是${nm(D.over)}的附屬國)\n`:'';const why=why0+(coreLost(D)>.2?`${nm(D.tag)}本土已被佔約 ${Math.round(coreLost(D)*100)}%`:`${nm(D.tag)}的部隊缺裝備`);const en=(()=>{/* 只列真的在打它的共同敵人:已投降的不算(例如南斯拉夫);佔著它本土的優先,有的話只列這些(原本把陣營宣戰的整串國家都列出來) */const L=D.war.filter(e=>alive(e)&&!(N_(e)&&N_(e).capSI)&&atWar(Pl.tag,e));const oc={};for(let i=0;i<NL;i++)if(P[i].tag===D.tag){const c=S.prov[i].c;if(L.includes(c))oc[c]=(oc[c]||0)+1}
     const O=L.filter(e=>oc[e]).sort((a,b)=>oc[b]-oc[a]);const R=O.length?O:L;return R.slice(0,4).map(nm).join('、')+(R.length>4?` 等 ${R.length} 國`:'')})();

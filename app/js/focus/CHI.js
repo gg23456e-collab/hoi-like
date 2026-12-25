@@ -127,6 +127,11 @@ function warlordEval(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0)
   const dv=t=>S.units.filter(u=>u.tag===t).length;if(dv(C.tag)>=3*Math.max(1,dv(T.tag)))s+=.1;else why.push('我方師團不到對方的 3 倍');
   return{s,ok:s>=.5,why}}
 function warlordScore(C,T){return warlordEval(C,T).s}
+/* 地方軍的意願從「不會接受」變成「會接受」時提醒玩家(同一個地方軍 WL_GAP 天內只提醒一次);還沒解鎖「邀請加入國民政府」時不提 */
+const WL_GAP=90;
+function warlordTell(){const C=N_('CHI');if(S.player!=='CHI'||!S.exp||!C||!C.alive||S.day%5||!decUnlocked(C,'chi_invite'))return;const M=S._wl=S._wl||{},L=[];
+  for(const t of['SHX','GXC','YUN','XSM','PRC']){if(!alive(t)||atWar('CHI',t)||!annexOK('CHI',t))continue;const ok=warlordEval(C,N_(t)).ok,r=M[t]||(M[t]={ok:0,d:-999});if(ok&&!r.ok&&S.day-r.d>=WL_GAP){r.d=S.day;L.push(t)}r.ok=ok?1:0}
+  if(!L.length)return;const m=`${L.map(nm).join('、')}現在會接受「邀請加入國民政府」了。可以到「決議」發出邀請;情況改變後,意願也可能再變回來。`;log(m,'good');if(typeof apWorld==='function')apWorld(m)}
 function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ev=warlordEval(C,T),ok=ev.ok;
   ask(t,'國民政府的邀請',`${nm(C.tag)}邀請你併入國民政府:領土、部隊與工廠都將歸中央指揮。要接受嗎?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・婉拒:沒有任何變化。`,
     [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player)ltrMark('annex',t);if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`+(C.tag===S.player&&ev.why.length?`主要原因:${ev.why.join('、')}。條件沒有改變前,再次邀請也會被婉拒。`:''),'warn')}]],ok?0:1,C.tag)}
