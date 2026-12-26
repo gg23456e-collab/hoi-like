@@ -964,12 +964,13 @@ function landedHome(N){if(!S.exp||window.CAPT==='oldhd')return new Set();const v
    隔壁前線的師有多的也一起打(先留夠擋住其他敵軍的)。沒有守軍、隔壁也沒有敵軍時直接收回。剛被登陸的省份照原本的規則。
    原本各自直接走進失地,一個一個送:中國約四分之一的進攻開打戰力比不到 0.5,成功率 3~5%。
    回傳 {省份:'busy' 等待或進攻中 | 'short' 集合了但不夠強} */
+const RT_HOLD=5;/* 電腦的陸軍 4 天左右才安排一次:保留到下一次 */
 const rtHold=u=>u._rtH>=S.day;
 const rtAct=(u,b)=>u._rtB===b&&S.day-(u._rtD||0)<40;
 const rtNeed=(N,b)=>1.2*(1+.5*((N._rt&&N._rt[b]&&N._rt[b].f)||0));
 function rtStrike(N,mine,stopped,LH,resp){const tag=N.tag,st={},G={};for(const u of mine)if(u._rtB!=null&&!LH.has(u._rtB)&&rtAct(u,u._rtB)&&!u.sea)(G[u._rtB]=G[u._rtB]||[]).push(u);
-  const hold=L=>{for(const u of L){u._rtH=S.day+1;resp.add(u)}};
-  for(const k in G){const b=+k,L=G[k];if(S.prov[b].o!==tag||!atWar(tag,S.prov[b].c)||stopped(b)){for(const u of L)if(!u.path.length)u._rtB=null;continue}
+  const hold=L=>{for(const u of L){u._rtH=S.day+RT_HOLD;resp.add(u)}};
+  for(const k in G){const b=+k,L=G[k];if(S.prov[b].o!==tag||!atWar(tag,S.prov[b].c)||stopped(b)){for(const u of L)if(!u.path.length){u._rtB=null;u._rtH=0}continue}
     if(L.some(u=>u.att===b||u.path.length&&u.path[u.path.length-1]===b)){st[b]='busy';continue}
     const held=L.filter(u=>!u.path.length&&u.att==null&&NB[b].includes(u.p)&&friendly(tag,u.p)),way=L.filter(u=>u.path.length);if(!held.length){if(way.length)st[b]='busy';continue}
     if(way.some(u=>u.path.length<=3)){hold(held);st[b]='busy';continue}
