@@ -1309,9 +1309,9 @@ const EVENTS=[
  {id:'weiss',d:[1939,9,1],cond:()=>alive('GER')&&alive('POL')&&!atWar('GER','POL')&&!everWar('GER','POL'),run(){
    ask('GER','白色方案','進攻波蘭的計畫已就緒。英法可能因此參戰。要發動進攻嗎?',[['進攻波蘭',()=>declareWar('GER','POL')],['暫緩',()=>{}]],0)}},
  {id:'sovpol',d:[1939,9,17],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('POL')&&atWar('GER','POL')&&!atWar('SOV','POL'),run(){
-   ask('SOV','進軍波蘭東部','依照秘密議定書,蘇聯可以進軍波蘭東部。要行動嗎?(選「進軍」會對波蘭宣戰。你的集團軍不會自己越境:要替集團軍設定進攻目標,才會進入波蘭)',[['進軍',()=>{declareWar('SOV','POL',{silent:true});if(S.player==='SOV')log('已對波蘭宣戰。集團軍不會自己越境:請在陸軍分頁替集團軍設定進攻目標(例如波蘭東部的城市),部隊才會進入波蘭;波蘭投降時,誰佔領的土地就歸誰。','warn')}],['不要',()=>{}]],0)}},
+   ask('SOV','進軍波蘭東部','依照秘密議定書,蘇聯可以進軍波蘭東部。要行動嗎?(選「進軍」會對波蘭宣戰。你的集團軍不會自己越境:要替集團軍設定進攻目標,才會進入波蘭)',[['進軍',()=>{declareWar('SOV','POL');if(S.player==='SOV')log('已對波蘭宣戰。集團軍不會自己越境:請在陸軍分頁替集團軍設定進攻目標(例如波蘭東部的城市),部隊才會進入波蘭;波蘭投降時,誰佔領的土地就歸誰。','warn')}],['不要',()=>{}]],0)}},
  {id:'winter',d:[1939,11,30],cond:()=>alive('SOV')&&alive('FIN')&&!atWar('SOV','FIN')&&!N_('FIN').fac,run(){
-   ask('SOV','冬季戰爭','芬蘭拒絕了領土交換的要求。要進攻芬蘭嗎?',[['進攻',()=>declareWar('SOV','FIN',{silent:true})],['不要',()=>{}]],0)}},
+   ask('SOV','冬季戰爭','芬蘭拒絕了領土交換的要求。要進攻芬蘭嗎?',[['進攻',()=>declareWar('SOV','FIN')],['不要',()=>{}]],0)}},
  {id:'winterpeace',d:[1940,3,13],cond:()=>atWar('SOV','FIN')&&alive('FIN')&&alive('SOV'),run(){
    const go=()=>makePeace('SOV','FIN',true);
    if(!N_('FIN').ai)ask('FIN','莫斯科和約','蘇聯提議停戰,依戰況開和談(佔優勢的一方用談判點換對方的地,沒換走的地歸還)。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);
@@ -1327,10 +1327,10 @@ const EVENTS=[
  {id:'tripartite',d:[1940,11,20],cond:()=>S.fac.AX&&alive('GER'),run(){
    for(const t of['HUN','ROM','BUL'])if(alive(t)&&!N_(t).fac&&!atWar(t,'GER')&&!N_(t).war.length)ask(t,'三國同盟條約','德國邀請你加入軸心國。',[['加入',()=>joinFaction(t,'AX')],['拒絕',()=>{}]],0)}},
  {id:'baltic',d:[1940,6,15],cond:()=>S.fired.pactOK&&alive('SOV'),run(){
-   for(const t of['EST','LAT','LIT'])if(alive(t)&&!N_(t).fac&&!N_(t).war.length&&!atWar('SOV',t))ask('SOV',`兼併${nm(t)}`,`依照勢力範圍劃分,要求${nm(t)}併入蘇聯?`,[['提出要求',()=>ask(t,'蘇聯的最後通牒','蘇聯要求你併入蘇聯。\n\n・接受:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和蘇聯開戰。',[['接受',()=>annex('SOV',t,`${nm(t)}併入蘇聯。`)],['抵抗',()=>declareWar('SOV',t,{silent:true})]],0)],['不要',()=>{}]],0)}},
+   for(const t of['EST','LAT','LIT'])if(alive(t)&&!N_(t).fac&&!N_(t).war.length&&!atWar('SOV',t))ask('SOV',`兼併${nm(t)}`,`依照勢力範圍劃分,要求${nm(t)}併入蘇聯?`,[['提出要求',()=>ask(t,'蘇聯的最後通牒','蘇聯要求你併入蘇聯。\n\n・接受:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和蘇聯開戰。',[['接受',()=>annex('SOV',t,`${nm(t)}併入蘇聯。`)],['抵抗',()=>declareWar('SOV',t)]],0)],['不要',()=>{}]],0)}},
  {id:'bess',d:[1940,6,28],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('ROM')&&!atWar('SOV','ROM')&&!allied('ROM','GER'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='ROM'&&((P[i].lon>27.4&&P[i].lat>45.6)||(P[i].lat>47.6&&P[i].lon>25.2)))l.push(i);/* 比薩拉比亞在多瑙河口以北:加拉茨、康斯坦察是羅馬尼亞本土 */
-   ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒','蘇聯要求割讓比薩拉比亞與北布科維納。',[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM',{silent:true})]],0)],['不要',()=>{}]],0)}},
+   ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒','蘇聯要求割讓比薩拉比亞與北布科維納。',[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM')]],0)],['不要',()=>{}]],0)}},
  {id:'yugo',d:[1941,4,6],cond:()=>alive('GER')&&alive('YUG')&&!atWar('GER','YUG')&&!everWar('GER','YUG')&&N_('GER').war.length>0&&alive('ITA')&&allied('ITA','GER')/* 巴爾幹戰役是為了救援義大利:義大利和德國同陣營才觸發 */,run(){
    ask('GER','進攻南斯拉夫','南斯拉夫發生反德政變。要進攻南斯拉夫(並支援義大利對希臘的作戰)嗎?',[['進攻',()=>{declareWar('GER','YUG',{call:true});if(alive('GRE')&&!atWar('GER','GRE'))declareWar('GER','GRE')}],['不要',()=>{}]],0)}},
  {id:'barbarossa',d:[1941,6,22],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!everWar('GER','SOV'),run(){
