@@ -180,6 +180,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .btns{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
 .tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:9px;background:#333a2d;white-space:nowrap}
 .tag.war{background:#6b2a1e}.tag.ally{background:#2c4a5e}
+.ltop{border-left:3px solid #c9a55a;background:#23281d;padding:6px 9px;margin:2px 0 8px;font-size:14px;color:#f3d9a8;line-height:1.5}
 .log{font-size:12px;padding:3px 0;border-bottom:1px solid #262b22}
 .log .d{color:var(--mute);margin-right:6px;white-space:nowrap}
 .log.big{color:#f3d9a8}.log.good{color:#b5d69d}.log.bad{color:#f09a83}.log.warn{color:#e8c27a}
@@ -286,56 +287,56 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 <div id="toasts"></div>
 <div class="modal" id="modal" hidden></div>
 <div id="conf" hidden></div>
-<script>window.PAGE_V='0.54.2'</script>
-<script src="js/topojson-client.min.js?v=0.54.2"></script>
-<script src="js/data.js?v=0.54.2"></script>
-<script src="js/flags.js?v=0.54.2"></script>
-<script src="js/game.js?v=0.54.2"></script>
-<script src="js/air.js?v=0.54.2"></script>
-<script src="js/people.js?v=0.54.2"></script>
-<script src="js/army.js?v=0.54.2"></script>
-<script src="js/spo.js?v=0.54.2"></script>
-<script src="js/gen.js?v=0.54.2"></script>
-<script src="js/techx.js?v=0.54.2"></script>
-<script src="js/econ.js?v=0.54.2"></script>
-<script src="js/spirit.js?v=0.54.2"></script>
-<script src="js/cond.js?v=0.54.2"></script>
-<script src="js/focus.js?v=0.54.2"></script>
-<script src="js/focus2.js?v=0.54.2"></script>
-<script src="js/decision.js?v=0.54.2"></script>
-<script src="js/late.js?v=0.54.2"></script>
+<script>window.PAGE_V='0.54.3'</script>
+<script src="js/topojson-client.min.js?v=0.54.3"></script>
+<script src="js/data.js?v=0.54.3"></script>
+<script src="js/flags.js?v=0.54.3"></script>
+<script src="js/game.js?v=0.54.3"></script>
+<script src="js/air.js?v=0.54.3"></script>
+<script src="js/people.js?v=0.54.3"></script>
+<script src="js/army.js?v=0.54.3"></script>
+<script src="js/spo.js?v=0.54.3"></script>
+<script src="js/gen.js?v=0.54.3"></script>
+<script src="js/techx.js?v=0.54.3"></script>
+<script src="js/econ.js?v=0.54.3"></script>
+<script src="js/spirit.js?v=0.54.3"></script>
+<script src="js/cond.js?v=0.54.3"></script>
+<script src="js/focus.js?v=0.54.3"></script>
+<script src="js/focus2.js?v=0.54.3"></script>
+<script src="js/decision.js?v=0.54.3"></script>
+<script src="js/late.js?v=0.54.3"></script>
 <!-- 新版國策:各國檔案 -->
-<script src="js/focus/GER.js?v=0.54.2"></script>
-<script src="js/focus/GER2.js?v=0.54.2"></script>
-<script src="js/focus/CHI.js?v=0.54.2"></script>
-<script src="js/focus/JAP.js?v=0.54.2"></script>
-<script src="js/focus/FRA.js?v=0.54.2"></script>
-<script src="js/focus/ITA.js?v=0.54.2"></script>
-<script src="js/focus/SOV.js?v=0.54.2"></script>
-<script src="js/focus/ENG.js?v=0.54.2"></script>
-<script src="js/focus/USA.js?v=0.54.2"></script>
-<script src="js/post.js?v=0.54.2"></script>
-<script src="js/people2.js?v=0.54.2"></script>
-<script src="js/people_data.js?v=0.54.2"></script>
-<script src="js/people_story.js?v=0.54.2"></script>
-<script src="js/intel.js?v=0.54.2"></script>
-<script src="js/ai.js?v=0.54.2"></script>
-<script src="js/aid.js?v=0.54.2"></script>
-<script src="js/ctb.js?v=0.54.2"></script>
-<script src="js/conf.js?v=0.54.2"></script>
-<script src="js/peace.js?v=0.54.2"></script>
-<script src="js/quotes.js?v=0.54.2"></script>
-<script src="js/trib.js?v=0.54.2"></script>
-<script src="js/version.js?v=0.54.2"></script>
-<script src="js/save.js?v=0.54.2"></script>
-<script src="js/chron.js?v=0.54.2"></script>
-<script src="js/letters.js?v=0.54.2"></script>
-<script src="js/home.js?v=0.54.2"></script>
-<script src="js/mailx.js?v=0.54.2"></script>
-<script src="js/epi.js?v=0.54.2"></script>
-<script src="js/keep.js?v=0.54.2"></script>
-<script src="js/help.js?v=0.54.2"></script>
-<script src="js/egg.js?v=0.54.2"></script>
-<script src="js/ui.js?v=0.54.2"></script>
+<script src="js/focus/GER.js?v=0.54.3"></script>
+<script src="js/focus/GER2.js?v=0.54.3"></script>
+<script src="js/focus/CHI.js?v=0.54.3"></script>
+<script src="js/focus/JAP.js?v=0.54.3"></script>
+<script src="js/focus/FRA.js?v=0.54.3"></script>
+<script src="js/focus/ITA.js?v=0.54.3"></script>
+<script src="js/focus/SOV.js?v=0.54.3"></script>
+<script src="js/focus/ENG.js?v=0.54.3"></script>
+<script src="js/focus/USA.js?v=0.54.3"></script>
+<script src="js/post.js?v=0.54.3"></script>
+<script src="js/people2.js?v=0.54.3"></script>
+<script src="js/people_data.js?v=0.54.3"></script>
+<script src="js/people_story.js?v=0.54.3"></script>
+<script src="js/intel.js?v=0.54.3"></script>
+<script src="js/ai.js?v=0.54.3"></script>
+<script src="js/aid.js?v=0.54.3"></script>
+<script src="js/ctb.js?v=0.54.3"></script>
+<script src="js/conf.js?v=0.54.3"></script>
+<script src="js/peace.js?v=0.54.3"></script>
+<script src="js/quotes.js?v=0.54.3"></script>
+<script src="js/trib.js?v=0.54.3"></script>
+<script src="js/version.js?v=0.54.3"></script>
+<script src="js/save.js?v=0.54.3"></script>
+<script src="js/chron.js?v=0.54.3"></script>
+<script src="js/letters.js?v=0.54.3"></script>
+<script src="js/home.js?v=0.54.3"></script>
+<script src="js/mailx.js?v=0.54.3"></script>
+<script src="js/epi.js?v=0.54.3"></script>
+<script src="js/keep.js?v=0.54.3"></script>
+<script src="js/help.js?v=0.54.3"></script>
+<script src="js/egg.js?v=0.54.3"></script>
+<script src="js/ui.js?v=0.54.3"></script>
 </body>
 </html>

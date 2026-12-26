@@ -52,9 +52,13 @@ const ADM_DAYS=5,ADM_L=['代管的旗子今天降下來了。繩子打了死結,
 window.admLtr=function(o,L){if(!wlOn())return;const p=L.find(i=>PV[i]>=5&&pname(i)!=='南京');if(p==null)return;/* 沒有我軍駐守過,就不提士兵 */S.admQ={d:S.day+ADM_DAYS,t:o,p,g:S.admG&&S.admG.includes(p)?1:0}};
 function admSend(){const q=S.admQ;if(!q||S.day<q.d)return;if(typeof UI!=='undefined'&&UI.evOpen)return;delete S.admQ;const x=ADM_L[q.g?0:1];if(!alive(q.t)||atWar(S.player,q.t)||S.prov[q.p].c!==q.t||mailBox().some(m=>m.x===x))return;
   const ti=`${pname(q.p)}來信`,w=`我國暫管期滿,${pname(q.p)}歸還${nm(q.t)}。`;ltrS().last=S.day;mailAdd(q.t,ti,x,w,pname(q.p));chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(q.t,ti,`${x}\n\n(${w})`)}
+/* 盧溝橋選過「就地解決」、滿 BJ_DAYS 天沒有和中國開戰:北平寄來一封(玩家是日本或中國)。一局一次,不佔每年的額度 */
+const BJ_DAYS=730,BJ_L='橋上的石獅子有人又數了一遍。數目和去年不一樣,大概是數的人換了。';
+function bjSend(){if(!wlOn()||S.bjL||S.player!=='JAP'&&S.player!=='CHI'||typeof jCalm!=='function'||jCalm()==null||S.day-S.firedD.marco<BJ_DAYS)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length))return;const p=ltrP('北平');if(p<0||S.prov[p].c==='JAP'||N_(S.prov[p].c)&&N_(S.prov[p].c).over==='JAP')return;
+  S.bjL=S.day;const w='盧溝橋的衝突就地解決以後,兩國一直沒有開戰。';ltrS().last=S.day;mailAdd('CHI','北平來信',BJ_L,w,'北平');chron(`北平來信:${BJ_L}`,'mail');log(`北平來信:${BJ_L}`,'');if(window.ltrShow)window.ltrShow('CHI','北平來信',`${BJ_L}\n\n(${w})`)}
 {const o=window.confMonthly;if(o)window.confMonthly=function(){/* 歸還前記下哪些暫管地有我軍駐守 */try{const s=new Set(S.units.filter(u=>u.tag===S.player&&!u.sea).map(u=>u.p));S.admG=[...s].filter(i=>S.prov[i].adm&&S.prov[i].adm.by===S.player)}catch(e){}const r=o.apply(this,arguments);delete S.admG;return r}}
 {const o=window.aidSendEq;if(o)window.aidSendEq=function(D,R){const r=o.apply(this,arguments);try{if(r&&r.ok&&D&&R&&D.tag===S.player&&wlOn()){const W=wlS();if(W.eq[R.tag]==null)W.eq[R.tag]=S.day}}catch(e){}return r}}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(wlOn()){wlTrack();admSend();wlSend()}}catch(e){if(!window._wlErr){window._wlErr=1;console.error(e)}}return r}}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(wlOn()){wlTrack();admSend();bjSend();wlSend()}}catch(e){if(!window._wlErr){window._wlErr=1;console.error(e)}}return r}}
 
 // ---------- 再次保證的回電 ----------
 /* 同一國收過一次回電以後,換一句沒用過的;都用過就挑最久以前的 */
