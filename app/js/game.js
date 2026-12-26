@@ -1162,6 +1162,10 @@ function depthF(resW,capW,E){if(!depthOn()||capW<=0)return 1;return 1+DEPTH_K/((
    DEPTH_AI=true 是更早試過的版本(算滿 1 倍、派到 2 倍寬度):蘇聯 3 局有 2 局投降,太強,所以關著 */var DEPTH_AI=false,DEPTH_EST=.3;function depthEst(us,capW,E){if(!depthOn()||!DEPTH_AI&&window.CAPT==='oldde')return 1;let w=0;for(const u of us)if(u.org>.3)w+=UT(u).w;return depthF(DEPTH_AI?w-capW:Math.min(w-capW,capW*DEPTH_EST),capW,E)}/* 要塞每級讓守軍組織度損失 −10%(碉堡保護) */
 /* 排不進戰場的守軍每天承受的壓力(相對前排,所有國家相同;0.50 由 50% 改為 25%,CAPT=oldrv 恢復) */
 const RSV_K=.25;function rsvK(){return typeof window!=='undefined'&&window.CAPT==='oldrv'?.5:RSV_K}
+/* 殘兵(0.53,所有國家相同,攻守都算):兵力低於 STR_ORG0 的師,戰鬥中組織度掉得更快;50% 是 1 倍、30% 是 2 倍、10% 以下是 3 倍。
+   原本組織度損失和兵力無關、每天最多 30%:兵力只剩 9% 的師被 100 倍的敵軍打,一樣要 4 天才退。CAPT=oldstrorg 恢復 */
+const STR_ORG0=.5,STR_ORGX=2;
+function strOrg(u){return S.exp&&window.CAPT!=='oldstrorg'&&u.str<STR_ORG0?1+STR_ORGX*Math.min(1,(STR_ORG0-u.str)/.4):1}
 function battles(){S.battles=[];
   const groups=new Map();const zb=new Map();const tired=new Map();for(const u of S.units){if(u.att==null)continue;if(u.org<ATK_ORG||!NB[u.p].includes(u.att)||!canStrike(u.tag,u.p,u.att)){if(u.tag===S.player&&u.org<ATK_ORG){const k=u.p+'|'+u.att;tired.set(k,(tired.get(k)||0)+1)}u.att=null;u.path=[];continue}if(!groups.has(u.att))groups.set(u.att,[]);groups.get(u.att).push(u)}
   for(const[k,n]of tired){const[a,b]=k.split('|').map(Number);log(`${pname(a)}的 ${n} 個師組織度低於 ${Math.round(ATK_ORG*100)}%,太累了無法進攻${pname(b)},命令已取消。先原地休息,等組織度恢復再下令。`,'warn','mil')}
@@ -1184,12 +1188,12 @@ function battles(){S.battles=[];
     btTrack({E,r,at,dt,dirs,wA,wD,bomb,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
     const s0=new Map();for(const x of pa)s0.set(x[0],x[0].str);for(const x of pd)s0.set(x[0],x[0].str);
     let dpF=1;if(depthOn()){let rw=0;for(const u of groups.get(E))if(!A.includes(u)&&u.org>.3)rw+=UT(u).w;dpF=depthF(rw,wA*13,E)}/* 縱深壓力 */
-    for(const d of D){const k=dpF*(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/(UT(d).arml||6))));d.org=Math.max(0,d.org-Math.min(.3,k)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
-    for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/(UT(a).arml||6))));a.org=Math.max(0,a.org-Math.min(.3,k)*(navSup(a,E)?.75:1)*(S.exp?Math.max(.2,1+(mods(N_(a.tag)).atkOrgLoss||0)):1)/* 縱深梯次進攻 */);a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
-    const coA=casOrg(at,E,nbz),coD=casOrg(dt,E,nbz);if(coA)for(const d of D)d.org=Math.max(0,d.org-coA);if(coD)for(const a of A)a.org=Math.max(0,a.org-coD);/* 近接支援打組織度 */
+    for(const d of D){const k=dpF*(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/(UT(d).arml||6))));d.org=Math.max(0,d.org-Math.min(.3,k)*strOrg(d)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
+    for(const a of A){const k=p2GenLoss(a)*(.8+rh('ba',S.day,E,a.id)*.4)*.055*Math.min(6,1/r)*(1-UT(a).hard*.4*(1-Math.min(1,apD/(UT(a).arml||6))));a.org=Math.max(0,a.org-Math.min(.3,k)*strOrg(a)*(navSup(a,E)?.75:1)*(S.exp?Math.max(.2,1+(mods(N_(a.tag)).atkOrgLoss||0)):1)/* 縱深梯次進攻 */);a.str=Math.max(.05,a.str-Math.min(.06,k*.12))}
+    const coA=casOrg(at,E,nbz),coD=casOrg(dt,E,nbz);if(coA)for(const d of D)d.org=Math.max(0,d.org-coA*strOrg(d));if(coD)for(const a of A)a.org=Math.max(0,a.org-coD*strOrg(a));/* 近接支援打組織度 */
     ctbBattle(E,pa,pd,s0);/* 戰爭貢獻 */
     // 預備隊也承受部分壓力(避免無限堆疊)
-    if(Dall.length>D.length){const k=dpF*rsvK()*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k))}
+    if(Dall.length>D.length){const k=dpF*rsvK()*.055*Math.min(6,r)*Math.max(.1,1-FORT_ORG*fl);for(const d of Dall)if(!D.includes(d))d.org=Math.max(0,d.org-Math.min(.15,k)*strOrg(d))}
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz),coA,coD,bomb});if(bomb)for(const d of Dall)d.entr=Math.max(0,d.entr-bomb);genXP(A);genXP(D);
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;

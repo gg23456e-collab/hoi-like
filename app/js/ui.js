@@ -1810,7 +1810,7 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   const me=S.player&&(b.at===S.player||allied(S.player,b.at))?'a':S.player&&(b.dt===S.player||allied(S.player,b.dt))?'d':'';
   const adv=me==='d'?1/b.r:b.r;const col=!me?'':adv>1.1?'color:#8fcf6f':adv<.9?'color:#e8866a':'color:#e6c070';
   const lossD=.055*Math.min(6,b.r),lossA=.055*Math.min(6,1/b.r);
-  const dDays=lossD>0?avg(D,u=>u.org)/lossD:99,aDays=lossA>0?avg(A,u=>u.org)/lossA:99;const dd=x=>x<1?'不到 1 天':`約 ${Math.ceil(x)} 天`;
+  const dDays=lossD>0?avg(D,u=>u.org/strOrg(u))/lossD:99,aDays=lossA>0?avg(A,u=>u.org/strOrg(u))/lossA:99;const dd=x=>x<1?'不到 1 天':`約 ${Math.ceil(x)} 天`;
   const f=battleFactors(b,A,D);const rfT=(()=>{const t=BT.get(p);return t&&t.at===b.at&&(t.rd!=null&&S.day-t.rd<=7||S.day-t.d0>=3&&t.d.size>t.nD0)})();/* 開打後才加入的守軍師數 */
   return `<div class="battle"><b>戰鬥進行中</b>
   <div class="kv"><span>攻方</span><span>${side(A,b.at,b.nA,b.nAall)}</span><span>守方</span><span>${side(D,b.dt,b.nD,b.nDall,1)}</span>
@@ -1818,7 +1818,8 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   <span>戰力</span><span>攻 ${Math.round(b.ap)} : 守 ${Math.round(b.dp)}</span>
   <span>優勢</span><span style="${col}">${b.r>=1?'攻方':'守方'} ${(b.r>=1?b.r:1/b.r).toFixed(2)} 倍${me?(adv>1.1?'(我方佔優)':adv<.9?'(我方劣勢)':'(勢均力敵)'):''}</span>
   <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退${rfT?'(守軍持續增援中,實際會更久)':'(沒有新的援軍的話)'}`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>
-  ${(()=>{const n=[];if(S.exp&&!stopped&&D.length&&dDays<=aDays){const oa=avg(A,u=>u.org)-lossA*dDays;if(oa<.3)n.push(`預計守軍撤退時,攻方組織度只剩約 ${pct(Math.max(0,oa))},低於 30% 的師無法立即追擊佔領(追擊需要 30% 以上,並再消耗 20%),要等休整或後續部隊跟上`)}
+  ${(()=>{const n=[];if(S.exp&&!stopped&&D.length&&dDays<=aDays){const oa=avg(A,u=>u.org-lossA*dDays*strOrg(u));if(oa<.3)n.push(`預計守軍撤退時,攻方組織度只剩約 ${pct(Math.max(0,oa))},低於 30% 的師無法立即追擊佔領(追擊需要 30% 以上,並再消耗 20%),要等休整或後續部隊跟上`)}
+    {const w=(l,t)=>{const k=l.filter(u=>strOrg(u)>1).length;if(k&&!stopped)n.push(`${t}有 ${k} 個師兵力低於 50%,組織度掉得更快(兵力 30% 時 2 倍,10% 以下 3 倍)`)};w(D,'守方');w(A,'攻方')}
     if(me==='d'&&b.dirs>1&&b.wA>b.wD)n.push(`敵軍從 ${b.dirs} 個方向進攻,攻方戰場寬度增加 ${Math.round((b.wA/b.wD-1)*100)}%,守方寬度不變:後面的守軍再多也上不了場。奪回或守住側翼的省份(減少進攻方向),比再往這一省加兵有效`);
     if(me==='a'&&!stopped&&b.r<.35)n.push('戰力比過低,繼續進攻只會耗損組織度與兵力。集團軍自己發動的進攻會自動停止;手動下令的進攻請自行撤回');
     return n.length?`<div class="small" style="margin-top:4px;color:#e0c070">${n.map(esc).join('<br>')}</div>`:''})()}

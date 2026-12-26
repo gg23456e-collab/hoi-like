@@ -39,7 +39,7 @@ const AI_RF_MAXR=1.0,AI_RF_EARLY=5,AI_RF_PROV=4,AI_RF_DAY=8,AI_RF_ORG=.6,AI_RF_L
 /* 就近增援(B 版):只在救得回來時才派。援軍移動後掘壕歸零,所以用「不含掘壕」的防禦力估算;加上援軍後戰力比能降到 1.0 以下才派,
    否則不派(讓守軍撤到下一道防線,避免更多師跟著撤退受損)。每場仗只派一批(最多 4 個師),只在開打 5 天內派。所有電腦國家同一規則。
    舊版(戰力比 1.2 以上就一直補)測試顯示撤退損失是不增援時的 4–8 倍。window.CAPT='noreinf' 關閉 */
-function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&window.CAPT==='noreinf'))return;const tag=N.tag;
+function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&window.CAPT==='noreinf'))return;const tag=N.tag,weak=weakHold(N);
   const B0=N._rfB||(N._rfB={}),now=new Set();for(const b of S.battles||[])if(b.dt===tag){const k=b.E+':'+b.at;now.add(k);if(B0[k]==null)B0[k]=S.day}
   for(const k in B0)if(!now.has(k)&&!(B0[k]<0&&S.day+B0[k]<30))delete B0[k];/* 負數:這場已派過(記下派的日子,30 天內同一省不再派) */
   const hit=new Set();for(const b of S.battles||[])if(b.dt===tag||allied(tag,b.dt))hit.add(b.E);
@@ -47,7 +47,7 @@ function aiReinforce(N){if(!S.exp||!N.war.length||(typeof window!=='undefined'&&
   const bs=(S.battles||[]).filter(b=>{const k=b.E+':'+b.at;return b.dt===tag&&S.prov[b.E].c===tag&&b.r>AI_RF_MAXR&&B0[k]>=0&&S.day-B0[k]<=AI_RF_EARLY}).sort((a,b)=>PV[b.E]-PV[a.E]||a.r-b.r);let left=AI_RF_DAY;
   for(const b of bs){if(left<=0)break;let need=Math.min(AI_RF_PROV,left,Math.max(0,provCap(b.E)-sideCount(tag,b.E)));if(need<=0)continue;
     const cand=[];for(const q of NB[b.E]){if(q>=NL||S.prov[q].c!==tag||hit.has(q))continue;const us=(S.at[q]||[]).filter(u=>!u.sea&&u.tag===tag);const keep=hostileAdj(tag,q)?2:0;
-      const free=us.filter(u=>u.hg==null&&u.att==null&&!u.path.length&&u.org>=AI_RF_ORG&&!(u._rf>S.day)&&!(u._stg>S.day)&&!cgLock(u)).sort((x,y)=>y.org*y.str-x.org*x.str);
+      const free=us.filter(u=>u.hg==null&&u.att==null&&!u.path.length&&u.org>=AI_RF_ORG&&!(u._rf>S.day)&&!(u._stg>S.day)&&!cgLock(u)&&!weak(u)).sort((x,y)=>y.org*y.str-x.org*x.str);
       for(const u of free.slice(0,Math.max(0,us.length-keep)))cand.push(u)}
     if(!cand.length)continue;cand.sort((x,y)=>powNoEntr(y,b.E)-powNoEntr(x,b.E));
     const cap=(b.wD||WIDTH[PT[b.E]]||8)*13;const cur=(S.at[b.E]||[]).filter(d=>!d.sea&&d.tag===tag).map(d=>[d,unitPow(d,b.E,false)]);const d0=capPow(cur.slice(),cap);if(d0<=0)continue;
@@ -512,7 +512,7 @@ function kinFront(tag,p){const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over
 function aiRecall(N,mine,idle,INT,assigned,SV){if(!intOn()||!INT.I.length||!INT.dI)return;const tag=N.tag;const dI=INT.dI;let n=0;const crit=N._rs==='crit';
   const allyP=p=>{const c=S.prov[p].c;return c!==tag&&!(N_(c)&&N_(c).over===tag)};
   const over={};for(const p of INT.R)over[p]=allyP(p)?(assigned[p]||0):Math.max(0,(assigned[p]||0)-(INT.need[p]||1));
-  const cand=mine.filter(u=>idle(u)&&u.org>.3&&u.hg==null&&(crit||allyP(u.p)&&!(dI[u.p]>=0))&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
+  const weak=weakHold(N);const cand=mine.filter(u=>idle(u)&&u.org>.3&&u.hg==null&&!weak(u)&&(crit||allyP(u.p)&&!(dI[u.p]>=0))&&(INT.R.has(u.p)?over[u.p]>0:!(dI[u.p]>=0)&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))));
   let ports=null;
   /* 島國:抽調不能讓本土守軍低於需要(否則本土增援又把它們運回去,部隊整天在海上來回) */
   let hD=null,spare=1e9;if(isIsland(N)&&!(typeof window!=='undefined'&&window.CAPT==='oldrecall')){hD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);spare=mine.filter(u=>!u.sea&&hD[u.p]>=0).length-homeGarrison(N,mine.length)}
@@ -589,6 +589,10 @@ function stkSpread(N,fr,desired,assigned,idle,pt){if(!stkOn())return;const tag=N
     const v=i=>PV[i]+(P[i].s.length?3:0)-d[i]*2-(dst[i]||0)*3;
     for(const u of here){if(k<=0||mv>=STK_MV)break;let b=-1;for(const i of cand)if((dst[i]||0)<STK_N&&(b<0||v(i)>v(b)))b=i;if(b<0)break;const path=findPath(tag,u.p,b,u.type,true);if(!path||!path.length){cand.splice(cand.indexOf(b),1);continue}
       u.path=path;mvNote(u,'dc','不擠在一省');dst[b]=(dst[b]||0)+1;assigned[p]--;k--;mv++}}}
+/* 殘兵先補充(0.53,電腦,所有國家相同):兵力低於 WK_STR 的師不派往前線,留在後方有補給的地方補人;
+   首都受威脅,或人力、裝備不夠補充時不限制(留在後方也補不起來)。已經在前線的師不動。CAPT=oldstrorg 恢復 */
+const WK_STR=.3;
+function weakHold(N){if(!S.exp||window.CAPT==='oldstrorg'||capThreat(N))return()=>false;const C={};return u=>{if(u.str>=WK_STR||!inSupply(u))return false;const k=u.tp||u.type;if(C[k]==null){const tp=UT(u);C[k]=N.mp>=(tp.mp||0)*.1&&canPay(N,tp,.1)}return C[k]}}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!(u._rf>S.day&&(u.p===u._rfP||u.path[u.path.length-1]===u._rfP)&&S.prov[u._rfP].c===tag));/* 就近增援中的師(見 aiReinforce)暫不調動 */if(!mine.length)return;
   const idle0=u=>!u.path.length&&u.att==null&&!u.sea&&!(u._stg>S.day&&!hostileAdj(u.tag,u.p)),idle=u=>idle0(u)&&!cgLock(u);/* 前線大城市的守軍下限以內不准調走; 集結中準備登陸的師不調去前線 */
@@ -704,7 +708,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     if(dpJ)for(const j of dpJ)for(const u of mine){const q=j.at[u.id];if(q==null||u.p===q||j.q.some(x=>x[0]===u.p)||!idle(u)||!(q in assigned)||neck.has(q)||pocket.has(q))continue;if(moved>40)break;if(u.p in assigned&&assigned[u.p]-1<Math.max(1,dpH[u.p]||0))continue;if(assigned[q]>=provCap(q)-(oth[q]||0))continue;
       const path=findPath(tag,u.p,q,u.type,true);if(!path||!path.length)continue;if(u.p in assigned)assigned[u.p]--;u.path=path;mvNote(u,'af','準備進攻');assigned[q]++;moved++}
     const dpU=u=>!!dpJ&&dpJ.some(j=>j.at[u.id]!=null&&j.q.some(x=>x[0]===u.p));
-    const back=mine.filter(u=>idle(u)&&!(u.p in assigned));
+    const weak=weakHold(N);const back=mine.filter(u=>idle(u)&&!(u.p in assigned));
     // 本土:與首都相連的己方省份
     const homeD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let homeN=mine.filter(u=>homeD[u.p]>=0).length;
     let totA=0;for(const p in assigned)totA+=assigned[p];
@@ -715,6 +719,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const outQ=x=>S.exp&&window.CAPT!=='oldquota'&&window.CAPT!=='oldexpd'&&x<NL&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c)&&!ownC(S.prov[x].c);
     const SV=seaVacOn()?seaVac(tag,fr,desired,assigned,neck,pocket,homeD):null;
     for(const u of back){if(cres&&cresK<cres&&cresZone(N,u.p)){cresK++;continue}/* 首都預備隊:留在首都附近 */if(homeD[u.p]>=0&&homeN<=garrison)continue;
+      if(weak(u))continue;/* 殘兵先補充 */
       const out=outQ(u.p);if(!own.length&&totA>=usable&&!out)continue;
       if(moved>40)break;
       const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bs=-1e9;
@@ -743,7 +748,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     // 前線過剩調整(可跨戰區)
     let shifts=0;
     const deficit=()=>fr.filter(q=>desired[q]-assigned[q]>1).sort((x,y)=>(desired[y]-assigned[y])-(desired[x]-assigned[x]));
-    for(const p of fr){if(shifts>30)break;if(assigned[p]<=desired[p]*1.3+1)continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&!dpU(u));let k=Math.floor(assigned[p]-desired[p]);
+    for(const p of fr){if(shifts>30)break;if(assigned[p]<=desired[p]*1.3+1)continue;const here=(S.at[p]||[]).filter(u=>u.tag===tag&&idle(u)&&!dpU(u)&&!weak(u));let k=Math.floor(assigned[p]-desired[p]);
       for(const u of here){if(k<=0||shifts>30)break;const dl=deficit();if(!dl.length)break;let best=-1,bs=-1e9;for(const q of dl.slice(0,8)){const sc=(desired[q]-assigned[q])-dist(p,q)/400;if(sc>bs){bs=sc;best=q}}
         if(best<0)break;const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;mvNote(u,'af','補強缺口');assigned[best]++;assigned[p]--;k--;shifts++}}}
     if(mf&&N._mfFrom&&(N._mfT||0)<=S.day){let k=MF_SEA;for(const[p,,sea]of N._mfFrom){if(!sea||k<=0)continue;let n=Math.floor(assigned[p]-desired[p]);if(n<=0)continue;const dP=bfsHops(tag,[p],y=>friendly(tag,y));let g=-1,gd=1e9;for(let i=0;i<NL;i++)if(dP[i]>=0&&dP[i]<gd&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i)){gd=dP[i];g=i}if(g<0)continue;
