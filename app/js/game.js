@@ -234,7 +234,7 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
     const nd=S.units.filter(u=>u.tag===N.tag&&!u.sea).length,ti=Math.max(2500,nd*30),ta=Math.max(400,nd*4);
     const si=S.exp?genAiStock(N,'inf'):N.stock.inf,sa=S.exp?genAiStock(N,'art'):N.stock.art;/* 新版:部隊沒換上最新一代時只算新一代庫存 */
     if(si>ti)w.inf=.08;else if(S.exp&&N.stock.inf>ti)w.inf=.2;/* 新版:總庫存夠用、只是想換新一代時,用約一半的產能慢慢換裝 */
-    if(sa>ta)w.art=.03;else if(S.exp&&N.stock.art>ta)w.art=.08;if(N.stock.tank>900)w.tank*=.4;if((si>ti||S.exp&&N.stock.inf>ti)&&w.tank)w.tank+=.1}
+    if(sa>ta)w.art=.03;else if(S.exp&&N.stock.art>ta)w.art=.08;if(S.exp&&typeof tankFull==='function'&&tkOn()?tankFull(N):N.stock.tank>900)w.tank*=.4;/* 新版:看新裝甲師要用的型號夠不夠(gen.js tankFull),不看輕坦堆了多少 */if((si>ti||S.exp&&N.stock.inf>ti)&&w.tank)w.tank+=.1}
   // 補充優先:戰時部隊平均兵力不足、步兵裝備庫存又補不滿缺額時,生產線往步兵裝備集中(兵力 85% 以下開始,50% 以下全力)
   if(N.war.length){const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(us.length){const gap=us.reduce((a,u)=>a+(1-u.str),0),avg=1-gap/us.length;
     const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
@@ -269,7 +269,8 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     const W=N.lineW,tw=Object.values(W).reduce((a,b)=>a+b,0)||1;let sum=tot;
     while(sum>avail){let best=null,bd=-1e9;for(const l of N.lines){if(l.f<=0)continue;const d=l.f-(W[lineKey(l)]||0)/tw*avail;if(d>bd){bd=d;best=l}}if(!best)break;best.f--;sum--}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N)*mobMult(N);/* 動員率太高:工人被徵走 */
-  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(l.eq==='inf')N._pInf=(N._pInf||0)+g;if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
+  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(l.eq==='inf')N._pInf=(N._pInf||0)+g;if(TANK_EQ[l.eq]){const q=N._pTk=N._pTk||{};q[l.eq]=(q[l.eq]||0)+g}if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
+  if(typeof tankUseTick==='function')tankUseTick(N);
   // 造船
   // 造船廠變少(失地、轟炸):分配超過現有造船廠時,從排在後面的項目往前縮減(每項至少 1 座),畫面與實際一致
   // 造船廠回來時,照縮減前的數量補回(和軍工廠產線相同)

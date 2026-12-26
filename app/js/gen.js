@@ -88,12 +88,38 @@ function genAiStock(N,k){const st=N.stock[k]||0;if(!genOn()||!isGenEq(k))return 
   const a=genArr(N,k);let x=0;for(let g=mx;g<a.length;g++)x+=a[g];return x}
 // 產線識別字串 → 新產線
 function lineFromKey(N,key){const[eq,g]=key.split('@');return newLine(N,eq,g!=null?+g:null)}
+/* 坦克工廠依實際缺口分配(0.56,所有國家相同;玩家自己排的產線不動,按「自動分配」時才用)。CAPT=oldtk 恢復
+   原本現役部隊還在用的舊型固定分到約一半工廠,不看倉庫:1941/12 蘇聯輕坦庫存 660、中坦 2,新裝甲師開不了訓。
+   主力 = 新裝甲師範本用最多的型號。其他型號的需求 = 現有部隊的缺額 + 最近每天實際用量 × TK_DAYS 天(和步兵裝備相同) + 還能練的裝甲師要用的(範本裡的步兵營、重坦營也會用到一些);庫存加產量夠了只留 1 座工廠,不夠才加回,每 20 天只調一半 */
+const TK_DAYS=60,TK_STEP=20;
+const tkOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldtk');
+/* 每 20 天量一次各型坦克實際用掉多少(補損失、練新師、援外);沒有開戰時多半是 0 */
+function tankUseTick(N){if(!tkOn())return;const L=N._tkL;if(L&&S.day-L.d<TK_STEP)return;const p=N._pTk||{},s={},q={};for(const k in TANK_EQ){s[k]=N.stock[k]||0;q[k]=p[k]||0}
+  if(L){const dd=Math.max(1,S.day-L.d),u=N._tkU,o={},pr={};for(const k in TANK_EQ){const made=q[k]-(L.p[k]||0),x=Math.max(0,((L.s[k]||0)+made-s[k])/dd);o[k]=u?((u.u[k]||0)+x)/2:x;pr[k]=made/dd}N._tkU={d:S.day,u:o,p:pr}}
+  N._tkL={d:S.day,s,p:q}}
+const tankTpl=N=>{const e=tplStats(N,'arm').eq||{},o={};for(const k in TANK_EQ)if(e[k])o[k]=e[k];return o};
+function tankGap(N){const g={tank:0,mtank:0,htank:0};for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq;for(const k in g)if(e[k])g[k]+=e[k]*(1-u.str)}return g}
+/* 還能再練幾個裝甲師:裝甲師兩成的上限、動員上限取較少的;至少算 1 個 */
+function tankRoom(N){let n=0,a=0;for(const x of S.units)if(x.tag===N.tag){n++;if(x.type==='arm')a++}
+  let room=Math.max(0,Math.ceil(n/5)-a);const tp=tplStats(N,'arm');if(typeof mobInfo==='function'){const m=mobInfo(N);room=Math.min(room,Math.max(0,Math.floor((m.thr*m.pop-m.sol)/Math.max(1,tp.mp||1))))}return Math.max(1,room)}
+/* 新裝甲師要用的型號夠不夠:缺額 + 60 天用量 + 還能練的裝甲師要用的 */
+function tankFull(N){const T=tankTpl(N),ks=Object.keys(T);if(!ks.length)return false;const g=tankGap(N),u=(N._tkU&&N._tkU.u)||{},room=tankRoom(N);
+  return ks.every(k=>(N.stock[k]||0)>=g[k]+(u[k]||0)*TK_DAYS+T[k]*room)}
+/* 坦克工廠 n 座怎麼分:回傳 {型號:座數};還沒量過用量、或只有一種型號時回傳 null(照原本的分法) */
+function tankSplit(N,n,ks){if(!tkOn()||!N._tkU||n<1)return null;const T=tankTpl(N),mn=ks.filter(k=>T[k]).sort((a,b)=>T[b]-T[a])[0];if(!mn)return null;const nw=[mn],old=ks.filter(k=>k!==mn);if(!old.length)return null;
+  const g=tankGap(N),room=tankRoom(N),U=N._tkU,F=N._tkF=N._tkF||{};const st=N._tkD==null||S.day-N._tkD>=TK_STEP;if(st)N._tkD=S.day;const o={};let sum=0;
+  for(const k of old){let f=0;for(const l of N.lines)if(l.eq===k)f+=l.f;const pr=U.p[k]||0,per=f>0&&pr>0?pr/f:.5/eqCost(N,k);const short=g[k]+(U.u[k]||0)*TK_DAYS+(T[k]||0)*room-(N.stock[k]||0)-pr*TK_DAYS;
+    const want=Math.max(1,f+short/TK_DAYS/per);if(st||F[k]==null)F[k]=(f+want)/2;o[k]=Math.max(1,want<f?Math.floor(F[k]):Math.round(F[k]));sum+=o[k]}
+  /* 主力型號至少分到一半(和原本相同);只有 1 座時給缺的那一種 */
+  const cap=Math.floor(n/2);if(n===1){const s=old.find(k=>(N.stock[k]||0)<g[k]);return{[s||nw[0]]:1}}
+  if(sum>cap){let left=cap;const by=old.slice().sort((a,b)=>o[b]-o[a]);by.forEach((k,i)=>{const v=i===by.length-1?left:Math.min(left,Math.round(cap*o[k]/sum));o[k]=v;left-=v})}
+  o[mn]=n-old.reduce((a,k)=>a+o[k],0);return o}
 // 自動分配(新版規則):want 是各項裝備的工廠數。坦克按部隊與訓練中範本實際用到的型號分配;各項再依需求分到各代
 function autoLinesGen(N,want){const w=Object.assign({},want);
   if(w.tank){const nd={tank:0,mtank:0,htank:0};for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq;for(const k in nd)if(e[k])nd[k]+=e[k]}
     for(const t of N.train){const e=tplStats(N,t.t).eq||{};for(const k in nd)if(e[k])nd[k]+=e[k]}
     {const t0=Object.keys(tplStats(N,'arm').eq||{}).find(k=>TANK_EQ[k]);if(t0&&!nd[t0])nd[t0]=.001}/* 新範本的坦克還沒人用時也要開線 */
-    const ks=Object.keys(nd).filter(k=>nd[k]>0&&genMax(N,k)>=0);if(ks.length){const tot=ks.reduce((a,k)=>a+nd[k],0);let left=w.tank;w.tank=0;
+    const ks=Object.keys(nd).filter(k=>nd[k]>0&&genMax(N,k)>=0);const sp=ks.length>1?tankSplit(N,w.tank,ks):null;if(sp){w.tank=0;for(const k in sp)w[k]=(w[k]||0)+sp[k]}else if(ks.length){const tot=ks.reduce((a,k)=>a+nd[k],0);let left=w.tank;w.tank=0;
       /* 現在裝甲師範本要用的坦克至少分一半(否則舊師都用舊坦克時,新型號永遠存不到開訓的量) */
       const tt=Object.keys(tplStats(N,'arm').eq||{}).find(k=>TANK_EQ[k]);const sh={};for(const k of ks)sh[k]=nd[k]/tot;
       if(tt&&ks.includes(tt)&&sh[tt]<.5&&ks.length>1){const rest=1-sh[tt];for(const k of ks)sh[k]=k===tt?.5:sh[k]*.5/rest}
