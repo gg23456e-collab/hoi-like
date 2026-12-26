@@ -161,8 +161,8 @@ EXP_EVENTS.push(
     if(I.tag===S.player)notifyT('ITA','東非的抵抗','衣索比亞的抵抗運動在山區持續游擊,牽制了大量部隊。')}},
   /* 玩家:停戰走中後期國策「大議會表決」的同一套流程(停戰 → 中立或加入同盟國),遊戲繼續。電腦的義大利走同一套:停戰後加入同盟國(史實:1943/9 停戰,10 月對德宣戰);CAPT=olditav 恢復直接投降。斯特雷沙路線的電腦照舊直接投降 */
   {id:'ita_council',cond:()=>alive('ITA'),run(){const I=N_('ITA');const si=surrenderInfo(I);const me=I.tag===S.player,foes=I.war.filter(alive).sort((a,b)=>(N_(b).major?1:0)-(N_(a).major?1:0)),big=foes.filter(t=>N_(t).major);
-    ask('ITA','大議會表決',`敵軍已經登陸義大利本土(投降進度 ${siN(si)} / ${Math.round(si.thr)})。法西斯大議會要求墨索里尼交出軍隊指揮權。要怎麼做?${me?`\n\n・停戰:墨索里尼下台,和${big.map(nm).join('、')}等所有交戰國停戰。義軍撤出佔領的外國領土;對方歸還佔領的義大利本土,已經佔領的殖民地則歸對方。之後由你選擇中立或加入同盟國,遊戲繼續。\n・繼續作戰:穩定度 −10%,戰爭支持 +10%。這個表決不會再出現。`:''}`,[
-      ['罷黜墨索里尼,請求停戰',()=>{if(me||!I.altStresa&&!(typeof window!=='undefined'&&window.CAPT==='olditav')){S.fired.itaDepose=true;I._ilAsk=0;ilCouncil(I,foes);return}S.fired.itaDepose=true;log('義大利國王罷黜墨索里尼,新政府請求停戰。','big');capitulate('ITA')}],
+    ask('ITA','大議會表決',`敵軍已經登陸義大利本土(投降進度 ${siN(si)} / ${Math.round(si.thr)})。法西斯大議會要求墨索里尼交出軍隊指揮權。要怎麼做?${me?`\n\n・停戰:墨索里尼下台,政體改為中立/威權,和${big.map(nm).join('、')}等所有交戰國停戰。義軍撤出佔領的外國領土;對方歸還佔領的義大利本土,已經佔領的殖民地則歸對方。之後由你選擇中立或加入同盟國,遊戲繼續。\n・繼續作戰:穩定度 −10%,戰爭支持 +10%。這個表決不會再出現。`:''}`,[
+      ['罷黜墨索里尼,請求停戰',()=>{if(me||!I.altStresa&&!(typeof window!=='undefined'&&window.CAPT==='olditav')){S.fired.itaDepose=true;I._ilAsk=0;ilCouncil(I,foes);return}S.fired.itaDepose=true;ilNeu(I);log('義大利國王罷黜墨索里尼,新政府請求停戰。','big');capitulate('ITA')}],
       ['繼續作戰',()=>{FX.stab(I,-.1);FX.ws(I,.1);log('墨索里尼壓下大議會的反對,義大利繼續作戰。','big')}]],0)}},
 );
 
@@ -200,7 +200,9 @@ function ilAfter(N){if(N._ilAsk){nearSweep();return}N._ilAsk=1;const can=Object.
   ask('ITA','停戰之後','對方接受了停戰。義大利新政府要怎麼做?\n・中立:退出軸心,不再參戰。\n・加入同盟國:退出軸心,加入同盟國,並參加同盟國的戰爭'+(alive('GER')&&Object.keys(S.fac).some(k=>S.fac[k].m.includes('ENG')||S.fac[k].m.includes('FRA')?S.fac[k].m.some(m=>atWar(m,'GER')):false)?'(包括對德國)':'')+'。'+(can?'':'\n(同盟國裡還有國家和我國交戰,現在不能加入。)'),[
     ['中立',()=>{nearSweep();if(N.fac)leaveFaction(N.tag);log('義大利退出軸心,宣布中立。','big')}],
     ...(can?[['加入同盟國',()=>{if(N.fac)leaveFaction(N.tag,false,false,true);FX.joinAllies(N,null,true);const w0=new Set(N.war);FX.joinWars(N);const nw=N.war.filter(t=>!w0.has(t)&&N_(t).major);nearSweep();log(`義大利加入同盟國${nw.length?`,對${nw.map(nm).join('、')}宣戰`:''}。`,'big')}]]:[])],can?1:0)}
-function ilCouncil(N,to){N.itaOut=1;/* 墨索里尼已被罷黜 */const me=N.tag===S.player;FX.lead(N,'巴多格里奧',null);log(`大議會表決:墨索里尼被罷黜,巴多格里奧政府向${to?to.filter(t=>N_(t).major).map(nm).join('、')+'等交戰國':'英國、美國'}提出停戰。`,'big');
+/* 墨索里尼下台後是軍人與國王的政府,不再是法西斯(0.55)。CAPT=oldneu 關閉 */
+function ilNeu(N){if(window.CAPT!=='oldneu'&&N.ideo==='fas')N.ideo='neu'}
+function ilCouncil(N,to){N.itaOut=1;/* 墨索里尼已被罷黜 */const me=N.tag===S.player;FX.lead(N,'巴多格里奧',null);ilNeu(N);log(`大議會表決:墨索里尼被罷黜,巴多格里奧政府向${to?to.filter(t=>N_(t).major).map(nm).join('、')+'等交戰國':'英國、美國'}提出停戰。`,'big');
   lateArmistice(N,{restore:me||to?itaHome:null,to:to||['ENG','USA'],title:'義大利的停戰提議',why:`義大利新政府提議停戰:義軍撤出佔領的外國領土(原主國還在就歸還,否則復國),${to?'對方歸還佔領的義大利本土、已經佔領的殖民地歸對方,':''}雙方停止作戰。之後義大利自己選擇中立或加入同盟國。`,inReg:i=>P[i].tag!==N.tag,defect:true,after:N=>ilAfter(N)})}
 // 斯特雷沙路線(和英法站在一起對抗德國)的中後期:入口、三條路線的條件照舊,只把只適合軸心路線的國策換成斯特雷沙版(同一個位置)
 const IS_ON=()=>window.CAPT!=='oldstr'&&!!(N_('ITA')&&N_('ITA').altStresa);
@@ -244,7 +246,7 @@ function isFreeAustria(N){if(alive('AUS'))return;const ps=[];for(let i=0;i<NL;i+
       {id:'il_arm',n:'全民武裝',branch:'pol',tier:'s',d:'動員民眾保衛本土。',fx:[['decision','il_arm','解鎖決議「全民武裝」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力;每次使用軍工產出 −5%']]},
       SV({id:'il_rsi',n:'社會共和國',branch:'pol',tier:'l',excl:['il_council'],d:'墨索里尼在北部繼續作戰。',fx:[['spirit','il_rsi']]},{id:'is_unity',n:'戰時團結內閣',excl:['is_king'],d:'墨索里尼與各派組成團結內閣,全力保衛本土。',fx:[['spirit','is_unity']]}),
       SV({id:'il_council',n:'大議會表決',branch:'pol',tier:'l',excl:['il_rsi'],hist:false,evt:1,avail:{f:N=>(N.stab||0)<.4,t:'穩定度低於 40%'},d:'1943 年 7 月,法西斯大議會表決罷黜墨索里尼。(電腦的義大利由事件觸發,不用推這項國策)',
-        fx:[['fn','表決一定通過:墨索里尼下台,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;因為停戰後義大利可以倒戈,電腦控制的英美會接受(被拒絕時義大利獲得精神「沒有退路」,戰爭支持 +5%,一年)。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},{id:'is_king',n:'國王罷免墨索里尼',excl:['is_unity'],hist:undefined,avail:undefined,d:'國王維托里奧·埃馬努埃萊三世罷免墨索里尼,改由軍方與舊政黨組成政府,義大利走向君主立憲。',fx:[['fn','巴多格里奧接任首相;政體改為民主;穩定度 +15%、戰爭支持度 −5%',N=>{FX.lead(N,'巴多格里奧',null);N.ideo='dem';FX.stab(N,.15);FX.ws(N,-.05);log('義大利國王罷免墨索里尼,巴多格里奧組成新政府。','big')}]]}),
+        fx:[['fn','表決一定通過:墨索里尼下台,政體改為中立/威權,新政府向英國、美國提出停戰,條件是義大利撤出佔領的外國領土(原主國還在就歸還,否則復國)。英美可以拒絕;因為停戰後義大利可以倒戈,電腦控制的英美會接受(被拒絕時義大利獲得精神「沒有退路」,戰爭支持 +5%,一年)。對方接受後,義大利選擇中立或加入同盟國(會跳出選項)',N=>ilCouncil(N)]]},{id:'is_king',n:'國王罷免墨索里尼',excl:['is_unity'],hist:undefined,avail:undefined,d:'國王維托里奧·埃馬努埃萊三世罷免墨索里尼,改由軍方與舊政黨組成政府,義大利走向君主立憲。',fx:[['fn','巴多格里奧接任首相;政體改為民主;穩定度 +15%、戰爭支持度 −5%',N=>{FX.lead(N,'巴多格里奧',null);N.ideo='dem';FX.stab(N,.15);FX.ws(N,-.05);log('義大利國王罷免墨索里尼,巴多格里奧組成新政府。','big')}]]}),
     ]},
   ]}))}
 DECISIONS.il_arm={n:'全民武裝',d:'在本土組建 2 個步兵師(照常扣步兵師的裝備與人力)。每次使用,軍工產出 −5%(疊加)。',cat:'war',cost:25,cd:90,

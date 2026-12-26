@@ -77,3 +77,16 @@ const POST_TREE=()=>[
 ];
 const POST_TAGS=['GER','ENG','FRA','SOV','ITA','USA','JAP','CHI'].filter(t=>FOCUS2[t]);
 for(const t of POST_TAGS){const base=FOCUS2[t];FOCUS2[t]=()=>base().concat(POST_TREE())}
+
+/* 舊敵人的使者(0.55,玩家與電腦相同):停戰滿 ENV_DAYS 天,以前的敵國派人來談互不侵犯條約。每一對國家只來一次;玩家收到的兩次之間至少隔 ENV_GAP 天。CAPT=noenvoy 關閉 */
+const ENV_DAYS=730,ENV_GAP=60,ENV_NAP=1825;
+function envOk(a,b){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||A.over||B.over||OVERLORD[a]||OVERLORD[b]||atWar(a,b)||allied(a,b)||hasNap(a,b))return false;
+  if(A.just&&A.just.tgt===b||B.just&&B.just.tgt===a)return false;/* 有一方的盟友正在和另一方打:不談 */
+  return!Object.values(S.nations).some(M=>M.alive&&M.war.length&&(M.tag!==a&&allied(M.tag,a)&&atWar(M.tag,b)||M.tag!==b&&allied(M.tag,b)&&atWar(M.tag,a)))}
+function envWeek(){if(!S.exp||window.CAPT==='noenvoy'||S.day%7||S.conf)return;const E=S.env=S.env||{};let me=0;
+  for(const k in S.peaceT||{}){if(E[k]!=null||S.day-S.peaceT[k]<ENV_DAYS)continue;const[a,b]=k.split('-');if(!envOk(a,b))continue;
+    if(a!==S.player&&b!==S.player){E[k]=S.day;addNap(a,b,ENV_NAP);continue}
+    if(me||S.envD!=null&&S.day-S.envD<ENV_GAP)continue;me=1;E[k]=S.day;S.envD=S.day;const t=a===S.player?b:a,P0=S.player,y=Math.floor((S.day-S.peaceT[k])/365);
+    ask(P0,'舊敵人的使者',`${nm(t)}的使者到了。停戰已經 ${y} 年,他帶來一份互不侵犯條約。\n\n他說,這次不是來談停戰的。\n\n・期限五年,期間${nm(t)}不會主動攻擊我國\n・我國對${nm(t)}宣戰會撕毀條約\n・盟友和${nm(t)}開戰時,我國不會自動參戰\n・這位使者只會來一次`,[
+      ['簽下條約',()=>{if(!envOk(P0,t))return;addNap(P0,t,ENV_NAP);log(`我國與${nm(t)}簽訂互不侵犯條約,為期五年。`,'good','dip');if(typeof chron==='function')chron(`和以前的敵人${nm(t)}簽訂互不侵犯條約。`,'dip')}],
+      ['請他把條約帶回去',()=>{log(`我國沒有簽${nm(t)}的互不侵犯條約。使者把它收回公事包,當天就離開了。`,'','dip')}]],0)}}

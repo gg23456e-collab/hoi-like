@@ -669,6 +669,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.exp&&window.CAPT!=='oldcaph')capHomeDay();
   if(S.exp&&typeof postDay==='function')postDay();
   if(typeof rbDay==='function')rbDay();
+  if(typeof envWeek==='function')envWeek();
   if(typeof jCalmDay==='function')jCalmDay();
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
@@ -1587,12 +1588,15 @@ function warScore(t,other){// 正值代表 t 佔優
 /* 互相打不到的戰爭(0.44,所有國家相同):只能經過雙方自己的土地,以及正在和其中一方交戰的國家的土地;中間隔著沒參戰的國家,而且至少一方走不到海邊,就算打不到。
    交戰滿一年還打不到,電腦願意停戰(兩個電腦國家每週檢查、自動停戰)。例如日中停戰後,日本和內陸的雲南。CAPT=oldfar 關閉 */
 const FAR_DAYS=365;
-function warReach(a,b){const ok=c=>c===a||c===b||!!N_(c)&&(atWar(c,a)||atWar(c,b));
+function warReach(a,b,land){/* land:只看陸地上碰不碰得到 */const ok=c=>c===a||c===b||!!N_(c)&&(atWar(c,a)||atWar(c,b));
   const walk=t=>{const seen=new Set(),fr=[];let sea=false;for(let i=0;i<NL;i++)if(S.prov[i].c===t){seen.add(i);fr.push(i)}
     while(fr.length){const x=fr.pop();if(P[x].s.length)sea=true;for(const y of NB[x])if(y<NL&&!seen.has(y)&&ok(S.prov[y].c)){if(S.prov[y].c===(t===a?b:a))return{hit:true};seen.add(y);fr.push(y)}}return{sea}};
-  const A=walk(a);if(A.hit)return true;return!!A.sea&&!!walk(b).sea}
-function farPeace(a,b){if(!S.exp||typeof window!=='undefined'&&window.CAPT==='oldfar')return false;const st=S.warStart[[a,b].sort().join('-')];return st!=null&&S.day-st>=FAR_DAYS&&!warReach(a,b)}
-function farPeaceWeekly(){for(const N of Object.values(S.nations)){if(!N.alive||!N.ai||N.over)continue;for(const e of N.war.slice()){const X=N_(e);if(!(e>N.tag)||!X||!X.alive||!X.ai||X.over||!atWar(N.tag,e)||!farPeace(N.tag,e))continue;log(`${nm(N.tag)}和${nm(e)}中間隔著沒有參戰的國家,互相打不到,雙方停戰。`);S.farN=(S.farN||0)+1;makePeace(N.tag,e,true)}}}
+  const A=walk(a);if(A.hit)return true;if(land)return false;return!!A.sea&&!!walk(b).sea}
+/* 隔著海、一年沒有碰到對方的戰爭(0.55,所有國家相同):陸地上碰不到、戰線一年沒動、兩邊都沒有大國盟友在打同一場仗,就和「互相打不到」一樣願意停戰。CAPT=oldfs 關閉 */
+function farBig(a,b){return Object.values(S.nations).some(M=>M.alive&&M.major&&M.tag!==a&&M.tag!==b&&(allied(M.tag,a)&&atWar(M.tag,b)||allied(M.tag,b)&&atWar(M.tag,a)))}
+function farSea(a,b){return window.CAPT!=='oldfs'&&typeof pnStall==='function'&&!farBig(a,b)&&pnStall(a,b)>=FAR_DAYS&&!warReach(a,b,true)}
+function farPeace(a,b){if(!S.exp||typeof window!=='undefined'&&window.CAPT==='oldfar')return false;const st=S.warStart[[a,b].sort().join('-')];return st!=null&&S.day-st>=FAR_DAYS&&(!warReach(a,b)||farSea(a,b))}
+function farPeaceWeekly(){for(const N of Object.values(S.nations)){if(!N.alive||!N.ai||N.over)continue;for(const e of N.war.slice()){const X=N_(e);if(!(e>N.tag)||!X||!X.alive||!X.ai||X.over||!atWar(N.tag,e)||!farPeace(N.tag,e))continue;log(warReach(N.tag,e)?`${nm(N.tag)}和${nm(e)}隔著海,一年沒有碰到對方,雙方停戰。`:`${nm(N.tag)}和${nm(e)}中間隔著沒有參戰的國家,互相打不到,雙方停戰。`);S.farN=(S.farN||0)+1;makePeace(N.tag,e,true)}}}
 /* 抗戰意志讓投降門檻加多少,和談門檻就加多少(0.44,所有國家相同;只算正的)。CAPT=oldpw 關閉 */
 function peaceWill(t){return !S.exp||typeof window!=='undefined'&&window.CAPT==='oldpw'?0:Math.max(0,mods(N_(t)).will||0)}
 function aiAcceptPeace(ai,other){if(farPeace(ai,other))return true;const s=warScore(ai,other);const k=[ai,other].sort().join('-');const len=S.day-(S.warStart[k]||0);

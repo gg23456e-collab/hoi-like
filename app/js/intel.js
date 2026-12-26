@@ -94,9 +94,17 @@ function spyOf(N){N.spy=N.spy||{ag:0,ops:[],ci:0};return N.spy}
 function spyFree(N){const s=spyOf(N);return s.ag-s.ops.length}
 function recruitSpy(N){const s=spyOf(N);if(s.ag>=SPY_MAX)return `最多只能有 ${SPY_MAX} 名特工。`;if((N.pp||0)<SPY_COST)return `需要 ${SPY_COST} 政治點數。`;N.pp-=SPY_COST;s.ag++;return true}
 function upgradeCI(N){const s=spyOf(N);if(s.ci>=3)return '反情報已達最高等級。';if((N.pp||0)<CI_COST)return `需要 ${CI_COST} 政治點數。`;N.pp-=CI_COST;s.ci++;return true}
+/* 科技被偷後可以抗議(0.55):SPY_PROT 天內,對方不再偷我國的科技。交戰中沒有外交管道,不能抗議。CAPT=oldprot 關閉 */
+const SPY_PROT=365;const spyProt=(a,t)=>!!S.prot&&S.day<(S.prot[a+'>'+t]||0)&&!atWar(a,t);
+function spyProtest(a,t){(S.prot=S.prot||{})[a+'>'+t]=S.day+SPY_PROT;const s=N_(a).spy;if(s)s.ops=s.ops.filter(o=>!(o.k==='steal'&&o.t===t))}
+function spyAsk(a,tech){const me=S.player;if(window.CAPT==='oldprot'||atWar(a,me)||(S.protA=S.protA||{})[a]!=null&&S.day-S.protA[a]<SPY_PROT)return;S.protA[a]=S.day;
+  ask(me,'科技被偷',`${nm(a)}竊取了我們的「${TECH[tech].n}」技術。我們沒有損失,研究也不受影響。\n\n・提出抗議:一年內,${nm(a)}不再偷我國的科技\n・裝作不知道:什麼都不做,這一年也不再為${nm(a)}偷科技跳出這個視窗`,[
+    ['提出抗議',()=>{spyProtest(a,me);log(`我國向${nm(a)}提出抗議。大使說他毫不知情,並保證不會再發生。`,'','dip')}],
+    ['裝作不知道',()=>{log(`我國沒有向${nm(a)}提起這件事。`,'','intel')}]],0)}
 function opAllowed(N,t,k){const O=SPY_OPS[k];if(!O||!alive(t)||t===N.tag)return '目標無效。';if(O.hostile&&allied(N.tag,t))return '不能對盟國進行破壞行動。';
   if(k==='coup'&&(N_(t).stab||0)>=.4)return `${nm(t)}的穩定度太高(需低於 40%)。`;if(k==='coup'&&N_(t).major&&!atWar(N.tag,t))return '只能對交戰中的大國策動政變。';
   if(k==='resist'&&!S.prov.some((q,i)=>i<NL&&q.c===t&&occupiedForeign(i)))return `${nm(t)}沒有佔領區。`;
+  if(k==='steal'&&spyProt(N.tag,t))return `${nm(t)}抗議過,一年內不能再偷它的科技。`;
   if(k==='steal'&&!stealable(N,N_(t)).length)return `${nm(t)}沒有你用得上的科技(前置科技要先完成;沒有造船廠也沒有艦隊時不偷海軍科技)。`;
   if(spyOf(N).ops.some(o=>o.t===t&&o.k===k))return '已經有特工在執行這項任務。';if(spyFree(N)<1)return '沒有空閒的特工,先招募一名。';return true}
 function startOp(N,t,k){const r=opAllowed(N,t,k);if(r!==true)return r;spyOf(N).ops.push({t,k,d:SPY_OPS[k].days});return true}
@@ -116,7 +124,7 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;if(window.CAPT!=='o
       for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();
       if(me)logI(`破壞行動成功:${nm(o.t)}損失 1 座工廠。`,'good');if(them)logI(`${nm(N.tag)}的特工炸毀了我們 1 座工廠!`,'bad')}
     else if(o.k==='resist'){const R=resArr();S.prov.forEach((q,i)=>{if(i<NL&&q.c===o.t&&occupiedForeign(i))R[i]=Math.min(1,R[i]+.25)});if(me)logI(`${nm(o.t)}佔領區的抵抗運動獲得了我們的武器與資金。`,'good');if(them){const w=nm(N.tag);logAgg('inc','bad','intel',A=>aggAdd(A,w),A=>`本月敵方特工在我們的佔領區煽動抵抗 ${A.n} 次(${aggList(A)})。`)}}
-    else if(o.k==='steal'){const c=stealable(N,T).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)logI(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them){const sp=spyOf(T);sp.stolen=(sp.stolen||0)+1;logI(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。我們沒有損失:科技還在,研究也不受影響;只是對方省下了研究時間,裝備可能更快追上我們。反情報等級 ${sp.ci}/3,提高等級(總覽的情報機構)可以降低敵方間諜的成功率。`,'bad')}}}
+    else if(o.k==='steal'){const c=stealable(N,T).sort((a,b)=>TECH[a].y-TECH[b].y);if(c.length){N.done.push(c[0]);N.res=N.res.filter(r=>r.id!==c[0]);N._m=null;if(me)logI(`特工從${nm(o.t)}竊取了「${TECH[c[0]].n}」的技術。`,'good');if(them){const sp=spyOf(T);sp.stolen=(sp.stolen||0)+1;logI(`${nm(N.tag)}竊取了我們的「${TECH[c[0]].n}」技術。我們沒有損失:科技還在,研究也不受影響;只是對方省下了研究時間,裝備可能更快追上我們。反情報等級 ${sp.ci}/3,提高等級(總覽的情報機構)可以降低敵方間諜的成功率。`,'bad');spyAsk(N.tag,c[0])}}}
     else if(o.k==='coup'){if((T.stab||0)>=.5)continue;if(T.war.includes(N.tag))makePeace(N.tag,o.t,true);leaveFaction(o.t);T.ideo=N.ideo;T.leader='臨時政府';T.ltr=null;T.stab=.45;T.over=null;
       /* 大國:新政府求和、退出所有戰爭,成為中立(不加入任何陣營);小國:加入策動國的陣營(所有國家同一規則) */
       if(T.major){for(const e of T.war.slice())makePeace(o.t,e,true);refreshAll();logI(`${nm(o.t)}發生政變!新政府退出戰爭、離開原陣營,成為中立國。`,'big')}
@@ -128,7 +136,7 @@ function aiSpy(N){if(!N.major)return;const s=spyOf(N);const want=N.war.length?2:
   if(s.ag<want&&(N.pp||0)>SPY_COST+120)recruitSpy(N);if(s.ci<1&&N.war.length&&(N.pp||0)>CI_COST+150)upgradeCI(N);
   if(spyFree(N)<1)return;const ens=N.war.filter(alive).sort((a,b)=>N_(b).cMil-N_(a).cMil);
   if(ens.length){const t=ens[0];for(const k of['intel','steal','resist','sabot'])if(opAllowed(N,t,k)===true){startOp(N,t,k);return}}
-  else{const tg=Object.values(S.nations).filter(X=>X.alive&&X.major&&X.ideo!==N.ideo&&(window.CAPT==='oldspy'||!spyPal(N.tag,X.tag))&&stealable(N,X).length).sort((a,b)=>b.cMil-a.cMil)[0];if(tg&&opAllowed(N,tg.tag,'steal')===true)startOp(N,tg.tag,'steal')}}
+  else{const tg=Object.values(S.nations).filter(X=>X.alive&&X.major&&X.ideo!==N.ideo&&(window.CAPT==='oldspy'||!spyPal(N.tag,X.tag))&&!spyProt(N.tag,X.tag)&&stealable(N,X).length).sort((a,b)=>b.cMil-a.cMil)[0];if(tg&&opAllowed(N,tg.tag,'steal')===true)startOp(N,tg.tag,'steal')}}
 // ---------- 戰爭統計 ----------
 const HIST_TAGS=['GER','ENG','FRA','SOV','USA','JAP','ITA','CHI'];
 function histTick(){S.hist=S.hist||[];const v={};for(const t of HIST_TAGS){const N=N_(t);if(!N||!N.alive){v[t]=null;continue}
