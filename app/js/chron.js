@@ -76,7 +76,14 @@ function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.le
   if(X.gens)L.push(`${X.gens} 位將領離開後沒有再回來。`);
   if(X.hold&&X.hold.d>=180)L.push(`守得最久的是${pname(X.hold.p)}:${X.hold.a||'我軍'}在那裡擋了 ${X.hold.d>=365?(X.hold.d/365).toFixed(1)+' 年':X.hold.d+' 天'}。`);
   L.push(`還記得${dstr(C[0].d)}嗎?回憶錄的第一頁寫著:${C[0].msg}`);return L.join('\n')}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily();if(chronOn()&&S.chronW){chronHold();chronFlips()}}catch(e){}return r}}
+/* 每月 1 日從上個月的紀錄挑一件最重要的事,放在戰報最上面(只顯示,不跳視窗)。先看和我國有關的,沒有才看世界大事 */
+function chronTopW(l){const m=l.msg,pv=()=>{const i=P.findIndex((x,i)=>i<NL&&PV[i]>=CHRON_CITY_PV&&m.includes(pname(i)));return i<0?0:Math.min(9,PV[i]/3)};
+  if(l.k==='mail')return 0;if(m==='我國投降。')return 100;if(l.k==='war')return /宣戰。$/.test(m)?95:70;if(/停戰。$/.test(m))return 92;if(/^敵國.*投降。$/.test(m))return 90;if(/的首都/.test(m))return 88;
+  if(/失守/.test(m))return 75+pv();if(/^盟國.*投降。$/.test(m))return 74;if(/^收復/.test(m))return 65+pv();if(/攻佔/.test(m))return 60+pv();if(/被殲滅。$/.test(m))return 62;if(/殲滅/.test(m))return 58;return{dip:50,loss:48,win:46,hold:35,gen:30,ask:28,aid:20,focus:15}[l.k]||10}
+function chronTop(){const x=dateOf(S.day),y=x.m===1?x.y-1:x.y,m=x.m===1?12:x.m-1,a=dayOf(y,m,1),b=S.day-x.d+1,inM=l=>l.d>=a&&l.d<b;let best=null,w=0;for(const l of S.chron||[])if(inM(l)){const v=chronTopW(l);if(v>w){w=v;best=l}}
+  if(w<30){const g=S.log.filter(l=>l.kind==='big'&&inM(l)).pop();if(g)best=g}
+  S.mTop={y,m,msg:best?best.msg.length>90?best.msg.slice(0,best.msg.indexOf('。')>0&&best.msg.indexOf('。')<90?best.msg.indexOf('。')+1:88)+(best.msg.indexOf('。')>0&&best.msg.indexOf('。')<90?'':'…'):best.msg:'沒有大事。'}}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily();if(chronOn()&&dateOf(S.day).d===1)chronTop();if(chronOn()&&S.chronW){chronHold();chronFlips()}}catch(e){}return r}}
 // ---------- 城市的歷史紀錄(0.46):每個省份何時、被誰、從誰手上拿走。所有國家都記;只記錄、只顯示 ----------
 // S.city = { s:[目前記到的「控制者/擁有者」], L:{省份:[[日期, 新控制者, 實際打下來的國家或 0, 原控制者, 原因]]} };原因:f 作戰、c 和會、p 和談、a 併入、e 其他
 const CITY_MAX=40;

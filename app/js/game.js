@@ -365,7 +365,7 @@ function findPath(tag,from,to,type,safe,avoid){if(from===to)return[];if(!(to>=0&
   const heap=[[0,from]];const push=(x)=>{heap.push(x);let i=heap.length-1;while(i>0){const p=(i-1)>>1;if(heap[p][0]<=heap[i][0])break;[heap[p],heap[i]]=[heap[i],heap[p]];i=p}};
   const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b<heap.length&&heap[b][0]<heap[m][0])m=b;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return t};
   while(heap.length){const[d,x]=pop();if(d>D[x])continue;if(x===to)break;
-    for(const y of NB[x]){if(!canEnter(tag,y))continue;if(safe&&y!==to&&!friendly(tag,y))continue;if(avoid&&hostileAt(tag,y))continue;/* 繞路:避開有敵軍的省份 */const nd=d+travelDays(x,y,type)+(atWar(tag,S.prov[y].c)&&y!==to?3:0);if(nd<D[y]){D[y]=nd;prev[y]=x;push([nd,y])}}}
+    for(const y of NB[x]){if(!canEnter(tag,y))continue;if(safe&&y!==to&&!friendly(tag,y))continue;if(avoid&&(typeof avoid==='function'?avoid(y):hostileAt(tag,y)))continue;/* 繞路:避開有敵軍的省份 */const nd=d+travelDays(x,y,type)+(atWar(tag,S.prov[y].c)&&y!==to?3:0);if(nd<D[y]){D[y]=nd;prev[y]=x;push([nd,y])}}}
   if(prev[to]<0)return null;const path=[];for(let x=to;x!==from;x=prev[x])path.push(x);return path.reverse()}
 function bfsHops(tag,srcs,passFn){const d=new Int16Array(NL).fill(-1);const q=[];for(const s of srcs){d[s]=0;q.push(s)}
   for(let i=0;i<q.length;i++){const x=q[i];for(const y of NB[x]){if(d[y]>=0||!passFn(y))continue;d[y]=d[x]+1;q.push(y)}}return d}
@@ -478,6 +478,11 @@ const ATK_ORG=.08;function atkBlock(u,path){let a=u.p;for(const b of path){if(ho
     if(!canStrike(u.tag,a,b))return `${pname(a)}屬於${nm(S.prov[a].c)},它和${nm(S.prov[b].c)}沒有交戰,不能從那裡進攻${pname(b)}。請改從自己的領土,或和${nm(S.prov[b].c)}交戰的盟國領土進攻。`;
     if(a===u.p&&u.org<ATK_ORG)return `部隊組織度低於 ${Math.round(ATK_ORG*100)}%,太累了無法進攻${pname(b)}。先原地休息,等組織度恢復再下令。`;return''}
   a=b}return''}
+/* 正在被敵軍攻擊的省份 */
+const btSet=tag=>{const s=new Set();for(const u of S.units)if(u.att!=null&&!u.sea&&atWar(tag,u.tag))s.add(u.att);return s};
+/* 玩家的移動:路上(不含目的地)有正在挨打的我方省份時,改走不經過戰鬥的路;比原路慢 1.5 倍(+2 天)以上就照原路。回傳新路線或 null。CAPT=oldbz 恢復 */
+function btDetour(u,path,B){if(u.tag!==S.player||!S.exp||typeof window!=='undefined'&&window.CAPT==='oldbz')return null;const dst=path[path.length-1];if(!friendly(u.tag,dst)||!path.some(q=>q!==dst&&B.has(q)))return null;
+  const alt=findPath(u.tag,u.p,dst,u.type,true,y=>y!==dst&&(B.has(y)||hostileAt(u.tag,y)));if(!alt||!alt.length)return null;const cost=pa=>{let c=0,x=u.p;for(const y of pa){c+=travelDays(x,y,u.type,UT(u).spd);x=y}return c};return cost(alt)<=cost(path)*1.5+2?alt:null}
 /* opt.sea:玩家選了「經海路登陸」,在沿海、又不和目標相鄰的師一律走海路 */
 function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=null;
   for(const u of units){if(u.sea)continue;delete u.ths;
@@ -490,6 +495,7 @@ function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=nul
       if(path&&!friendly(u.tag,dest)&&window.CAPT!=='oldroute'){const mid=path.find(q=>q!==dest&&!friendly(u.tag,q));if(mid!=null){const alt=findPath(u.tag,u.p,dest,u.type,true);const cost=pa=>{let c=0,x=u.p;for(const y of pa){c+=travelDays(x,y,u.type,UT(u).spd);x=y}return c};
         if(alt&&alt.length&&cost(alt)<=cost(path)*1.5+2){path=alt;const V=units._via=units._via||new Map();V.set(mid,(V.get(mid)||0)+1)}}}
       /* 會穿過敵區的提醒:確定走陸路才寫(原本先寫了,接著又自動改走海路,兩則矛盾) */if(path&&friendly(u.tag,dest)&&path.some(q=>q!==dest&&!friendly(u.tag,q))&&u.tag===S.player)warnThru=true}
+    if(path&&u.tag===S.player){const alt=btDetour(u,path,units._bt=units._bt||btSet(u.tag));if(alt){path=alt;units._btN=(units._btN||0)+1}}
     /* 玩家的移動:目的地是我方省份、兩邊都靠海,而陸路要穿過不是我方的地方(敵區、中立國),或比海路慢一倍以上時,自動改走海運(例如塔蘭托到阿爾巴尼亞) */
     if(path&&u.tag===S.player&&friendly(u.tag,dest)&&P[u.p].s.length&&P[dest].s.length&&window.CAPT!=='oldmv'){const R=seaRoute(u.p,dest,u.tag);
       if(R){const sd=Math.round(3+R.length*1.4);let ld=0,a=u.p;for(const b of path){ld+=travelDays(a,b,u.type,UT(u).spd);a=b}const thru=path.some(q=>q!==dest&&!friendly(u.tag,q));
@@ -918,6 +924,8 @@ function moveUnits(){
       const alt=dst!==nx&&!hostileAt(u.tag,dst)?findPath(u.tag,u.p,dst,u.type,true,true):null;const en=(S.at[nx]||[]).filter(d=>!d.sea&&atWar(u.tag,d.tag)).length;const L=S._mvL=S._mvL||{};const k=nx+':'+dst+':'+S.day;const say=t=>{if(L[k])return;for(const x in L)if(!x.endsWith(':'+S.day))delete L[x];L[k]=1;log(t,'warn','mil')};
       if(alt&&alt.length&&alt[0]!==nx&&cost(u.p,alt)<=cost(u.p,u.path)*1.5+2){u.path=alt;u.mDst=dst;say(`前往${pname(dst)}的部隊改道:原路線上的${pname(nx)}已被敵軍佔領${en?`(敵軍 ${en} 師)`:''},改走安全的路線。`);continue}
       u.path=[];say(dst===nx?`前往${pname(dst)}的部隊已停下:目的地在下令後被敵軍佔領${en?`(敵軍 ${en} 師)`:''}。手動移動不會自動進攻,要打請另外下進攻命令。`:`前往${pname(dst)}的部隊已停下:路線上的${pname(nx)}已被敵軍佔領${en?`(敵軍 ${en} 師)`:''},沒有安全的繞路。手動移動不會自動進攻,要打請另外下令。`);continue}
+    /* 手動移動途中,下一省正在挨打(不是目的地):找得到不太遠的路就繞開,每一省只試一次 */
+    if(u.man&&u.manAtk==null&&u.tag===S.player&&u.path.length>1&&u._bz!==nx){Object.defineProperty(u,'_bz',{value:nx,writable:true,configurable:true,enumerable:false});if(!hostileAt(u.tag,nx)){const B=btSet(u.tag);if(B.has(nx)){const alt=btDetour(u,u.path,B);if(alt&&alt[0]!==nx){u.path=alt;log(`前往${pname(alt[alt.length-1])}的部隊改道:${pname(nx)}正在交戰,改走不經過戰鬥的路。`,'','mil');continue}}}}
     /* 自動撤兵(有被包圍的危險時撤往後方)途中,目的地或路線被敵軍佔走:和手動移動相同,先繞路,找不到就停下回報,不會直接攻進去。CAPT=oldev 恢復 */
     if(u.evD!=null&&(u.man||u.path[u.path.length-1]!==u.evD))delete u.evD;
     if(S.exp&&u.evD!=null&&u.tag===S.player&&hostileAt(u.tag,nx)&&(typeof window==='undefined'||window.CAPT!=='oldev')){const dst=u.evD;const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
