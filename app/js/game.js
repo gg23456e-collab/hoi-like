@@ -1501,8 +1501,8 @@ const acThr=(t,es,n)=>Math.max(AC_MIN,(acBorder(t,es)?AC_TB:AC_T0)-AC_STEP*(n||0
 /* 照目前的戰爭支持度估計:0=馬上參戰,正數=大約幾天後,null=暫時不會來 */
 function acDays(t,es){const w=(N_(t).ws||0)+1e-9;for(let n=0;n<=(AC_T0-AC_MIN)/AC_STEP+1e-6;n++)if(w>=acThr(t,es,n))return n*AC_DAYS;return null}
 /* 分組:傀儡國跟著宗主國走,不自己決定 */
-function acPlan(a,es){const fa=factionOf(a),r={now:[],later:[],no:[]};if(!fa)return r;for(const t of fa.m){if(t===a||!alive(t))continue;const O=N_(t).over;if(O&&alive(O)&&O!==a)continue;const f=acFoes(t,es);if(!f.length)continue;const d=O===a?0:acDays(t,f);if(d===0)r.now.push(t);else if(d)r.later.push([t,d]);else r.no.push(t)}r.later.sort((x,y)=>x[1]-y[1]);return r}
-function acPair(t,es){const f=acFoes(t,es);for(const e of f){N_(t).war.push(e);N_(e).war.push(t);S.warStart[[t,e].sort().join('-')]=S.day}if(f.length){syncSubjects();for(const x of [t,...f])if(N_(x).ai)autoLines(N_(x))}return f}
+function acPlan(a,es){const fa=factionOf(a),r={now:[],later:[],no:[]};if(!fa)return r;for(const t of fa.m){if(t===a||!alive(t))continue;const O=N_(t).over;if(O&&alive(O)&&O!==a)continue;/* 電腦保證過它:不跟著打 */if(gaOn()&&N_(t).ai&&O!==a&&es.length&&(N_(t).guar.includes(es[0])||N_(t).guarAly&&N_(t).guarAly[es[0]]!=null))continue;const f=acFoes(t,es);if(!f.length)continue;const d=O===a?0:acDays(t,f);if(d===0)r.now.push(t);else if(d)r.later.push([t,d]);else r.no.push(t)}r.later.sort((x,y)=>x[1]-y[1]);return r}
+function acPair(t,es){const f=acFoes(t,es);guarBetray(t,f);for(const e of f){N_(t).war.push(e);N_(e).war.push(t);S.warStart[[t,e].sort().join('-')]=S.day}if(f.length){syncSubjects();for(const x of [t,...f])if(N_(x).ai)autoLines(N_(x))}return f}
 function acTell(a,ts,es,late){if(!ts.length)return;const me=S.player,L=ts.slice().sort((x,y)=>N_(y).cMil-N_(x).cMil),E=es.filter(e=>ts.some(t=>atWar(t,e)));const nl=l=>l.slice(0,6).map(nm).join('、')+(l.length>6?`等 ${l.length} 國`:'');
   const m=late?`觀望中的${nl(L)}決定隨${nm(a)}參戰,與${nl(E)}進入戰爭。`:`${nl(L)}隨${nm(a)}參戰,與${nl(E)}進入戰爭。`;const mine=ts.includes(me)||E.includes(me);
   log(m,mine||me&&(allied(me,a)||E.some(e=>allied(me,e)))?'big':'');if((mine||a===me)&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',a===me&&!late?`${L.length} 個盟友跟著我國參戰:${nl(L)}。`:E.includes(me)?`${nl(L)}和${nm(a)}同陣營,跟著對我國開戰。這是自動發生的。`:m,true)}
@@ -1511,15 +1511,37 @@ function allyCall(a,es){const p=acPlan(a,es),me=S.player,js=[],W=S.wjoin=S.wjoin
   for(const t of p.now)if(!(mine&&t===me)&&acPair(t,es).length)js.push(t);
   const w=[...p.later.map(x=>x[0]),...p.no].filter(t=>!(mine&&t===me));w.forEach(wait);acTell(a,js,es);
   if(a===me&&w.length)log(`${w.length} 個盟友先觀望:${p.later.map(([t,d])=>`${nm(t)}(約 ${d} 天後)`).concat(p.no.map(t=>`${nm(t)}(戰爭支持度太低,暫時不會來)`)).join('、')}。`,'big');
-  if(mine){const f=acFoes(me,es),th=acThr(me,f,0),hi=(N_(me).ws||0)>=th,E=f.map(nm).join('、');
-    ask(me,'盟友宣戰',`同陣營的${nm(a)}主動對${nm(es[0])}宣戰。要一起對${E}參戰嗎?\n\n・觀望之後想加入,可以在外交頁對敵國選「加入盟友的戰爭」(準備 7 天)。\n・觀望期間如果被攻打,仍然會參戰。${hi?`\n・我國戰爭支持度已達 ${Math.round(th*100)}%,民眾準備好了:選擇觀望,戰爭支持度 −${AC_REFUSE*100}%。`:''}`,[
-      ['參戰',()=>{if(allied(me,a)&&acPair(me,es.filter(e=>atWar(a,e))).length)acTell(a,[me],es)}],
-      [hi?`先觀望(戰爭支持度 −${AC_REFUSE*100}%)`:'先觀望',()=>{if(hi)N_(me).ws=Math.max(0,N_(me).ws-AC_REFUSE);log(`我國沒有跟著${nm(a)}參戰。`,'')}]],0)}}
+  if(mine){const f=acFoes(me,es),gB=!!(gaOn()&&N_(me).guarAly&&N_(me).guarAly[es[0]]!=null),th=acThr(me,f,0),hi=!gB&&(N_(me).ws||0)>=th,E=f.map(nm).join('、');
+    ask(me,'盟友宣戰',`同陣營的${nm(a)}主動對${nm(es[0])}宣戰。要一起對${E}參戰嗎?\n\n・觀望之後想加入,可以在外交頁對敵國選「加入盟友的戰爭」(準備 7 天)。\n・觀望期間如果被攻打,仍然會參戰。${gB?`\n・我國保證過${nm(es[0])}的獨立。進攻它的是盟友,所以保證自動結束,沒有懲罰;不參戰也不扣戰爭支持度。\n・參戰打它,算毀約:戰爭支持度 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%。\n・想幫它:先退出陣營,再對${nm(a)}宣戰。`:''}${hi?`\n・我國戰爭支持度已達 ${Math.round(th*100)}%,民眾準備好了:選擇觀望,戰爭支持度 −${AC_REFUSE*100}%。`:''}`,[
+      [gB?`參戰(戰爭支持度 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%)`:'參戰',()=>{if(allied(me,a)&&acPair(me,es.filter(e=>atWar(a,e))).length)acTell(a,[me],es)}],
+      [hi?`先觀望(戰爭支持度 −${AC_REFUSE*100}%)`:gB?'不參戰':'先觀望',()=>{if(hi)N_(me).ws=Math.max(0,N_(me).ws-AC_REFUSE);log(`我國沒有跟著${nm(a)}參戰。`,'')}]],0)}return !!mine}
 /* 每天檢查觀望中的盟友。戰爭已經結束、離開陣營、已經參戰:不再觀望 */
 function allyCallDay(){const W=S.wjoin;if(!W||!W.length)return;const by=new Map();S.wjoin=W.filter(x=>{if(!alive(x.t)||!alive(x.a)||!allied(x.t,x.a)||N_(x.t).over)return false;
     const live=N_(x.a).war.filter(e=>x.es.includes(e)||x.es.some(k=>allied(k,e)));const f=acFoes(x.t,live);if(!f.length)return live.length>0&&!live.some(e=>atWar(x.t,e));
     const k=S.day-x.d;if(k<=0||k%AC_DAYS)return true;if((N_(x.t).ws||0)+1e-9<acThr(x.t,f,k/AC_DAYS))return true;if(acPair(x.t,f).length){const g=by.get(x.a)||{t:[],e:new Set()};g.t.push(x.t);f.forEach(e=>g.e.add(e));by.set(x.a,g)}return false});
   for(const[a,g]of by)acTell(a,g.t,[...g.e],true)}
+/* 盟友和保證的參戰規則(0.56,所有國家相同;CAPT=oldga 恢復):
+   盟友或保證國第一次被進攻,一定參戰。已經在和它一起打仗(有共同的敵人)時,又有別國加入進攻:要不要多打一國自己決定,不打不算毀約、沒有代價。
+   玩家跳出視窗;電腦的盟友看戰爭支持度(和盟友主動宣戰同一套門檻);電腦只有保證、沒有結盟的,不自動多打一國。
+   回傳 {now 一定參戰, opt 可以選擇的盟友, gu 可以選擇、只有保證的國家, es 其餘(已經在打、有互不侵犯條約等)} */
+const gaOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldga');
+function callPlan(a,b){const r={now:[],opt:[],gu:[],es:[]},B=N_(b),fb=factionOf(b),al=new Set(fb?fb.m.filter(t=>warRelevant(t,a)):[]),all=new Set(al);for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))all.add(N.tag);
+  const foes=B.war.filter(e=>e!==a&&alive(e));for(const t of all){if(t===a||t===b)continue;if(!alive(t)||allied(t,a)||hasNap(t,a)||atWar(t,a)){r.es.push(t);continue}const O=N_(t).over;
+    /* 宗主國護著自己的附屬國、附屬國跟著宗主國:照舊一定參戰 */if(!gaOn()||B.over===t||O===b||!foes.some(e=>atWar(t,e)))r.now.push(t);else if(O&&alive(O))continue;/* 附屬國跟著宗主國決定 */else(al.has(t)?r.opt:r.gu).push(t)}
+  return r}
+/* 盟友進攻我國保證的國家(0.56,所有國家相同):保證自動結束,沒有懲罰(N.guarAly 記下)。之後跟著盟友打它,才算毀約:戰爭支持 −GUAR_WS、穩定度 −GUAR_STAB */
+function guarAlly(a,b){const L=[];if(!gaOn())return L;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===a||X.tag===b||!X.guar.includes(b)||!allied(X.tag,a))continue;X.guar=X.guar.filter(x=>x!==b);if(X.guarB)delete X.guarB[b];(X.guarAly=X.guarAly||{})[b]=S.day;L.push(X.tag);
+    if(X.tag===S.player){log(`同陣營的${nm(a)}進攻我國保證過的${nm(b)}:我國不會和盟友開戰,這份保證自動結束,沒有懲罰。`,'warn')}}return L}
+function guarBetray(t,foes){const N=N_(t),G=N&&N.guarAly;if(!G)return 0;let k=0;const f=factionOf(t);for(const e of foes)if(G[e]!=null){delete G[e];if(!f||!f.m.some(m=>m!==t&&atWar(m,e)))continue;/* 那場戰爭已經結束:不算 */k++;N.guarBrk=S.day;(N.guarBrkT=N.guarBrkT||{})[e]=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);
+    if(t===S.player)log(`我國跟著盟友進攻自己保證過的${nm(e)}:戰爭支持 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%。`,'warn')}return k}
+/* 已經一起打仗的盟友,又遭到新的國家進攻 */
+function moreFoe(a,b,p){const me=S.player,js=[],W=S.wjoin=S.wjoin||[],own=t=>t===me&&!N_(me).ai;
+  for(const t of p.opt){if(own(t))continue;if((N_(t).ws||0)+1e-9>=acThr(t,[a],0)){if(acPair(t,[a]).length)js.push(t)}else if(!W.some(x=>x.t===t&&x.a===b&&x.es.includes(a)))W.push({t,a:b,es:[a],d:S.day})}
+  acTell(b,js,[a]);const no=p.gu.filter(t=>!own(t));if(no.length&&me&&(a===me||b===me||no.some(t=>allied(me,t))))log(`${no.slice(0,4).map(nm).join('、')}已經在為${nm(b)}作戰,這次沒有對${nm(a)}宣戰。`,'');
+  if(me&&own(me)&&(p.opt.includes(me)||p.gu.includes(me))){const al=p.opt.includes(me),dv=x=>S.units.reduce((n,u)=>n+(u.tag===x&&!u.sea?1:0),0),E=N_(b).war.filter(e=>e!==a&&alive(e)&&atWar(me,e));
+    ask(me,al?'盟友又遭到進攻':'受保證的國家又遭到進攻',`${nm(a)}也向${nm(b)}宣戰了。我國已經在和${E.slice(0,3).map(nm).join('、')}作戰,要不要再多打一個國家,由我國決定。\n\n・${nm(a)}有 ${dv(a)} 個師,我國有 ${dv(me)} 個師。\n・不參戰:不算毀約,沒有代價。之後想加入,可以到外交頁對${nm(a)}宣戰。\n・參戰:立刻和${nm(a)}進入戰爭。`,[
+      ['不參戰',()=>log(`我國沒有對${nm(a)}宣戰,繼續原本的戰爭。`,'')],
+      [`對${nm(a)}宣戰`,()=>{if(alive(a)&&alive(b)&&atWar(a,b)&&!atWar(me,a)&&!allied(me,a)&&acPair(me,[a]).length)acTell(b,[me],[a])}]],0)}}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
   if(A.over&&!opt.force){if(a===S.player)log('傀儡國不能自行宣戰。','warn');return}
@@ -1532,6 +1554,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   /* 記下「先攻擊某國盟友或保證國」:S.aggr[攻擊國][盟友或保證國] = 日子(戰後國策「審判」用;已經和攻擊國交戰的不算) */
   if(S.exp)for(const X of Object.values(S.nations)){const x=X.tag;if(X.alive&&x!==a&&x!==b&&!atWar(x,a)&&!allied(x,a)&&(allied(x,b)||(X.guar||[]).includes(b)))((S.aggr=S.aggr||{})[a]=S.aggr[a]||{})[x]=S.day}
   if(S.exp&&a==='JAP'&&b==='CHI'&&typeof jFocusDone==='function'&&jFocusDone('jap_chitrade')&&typeof FX!=='undefined'){FX.stab(A,-.1);log('日本撕毀日中通商協定,穩定度 −10%。',S.player==='JAP'?'warn':'')}
+  const cp=callPlan(a,b);guarBetray(a,[b]);const gEnd=guarAlly(a,b);
   pair(a,b);if(atWar(a,b))(S.warBy=S.warBy||{})[[a,b].sort().join('-')]=a;/* 記下誰先宣戰:援助「被侵略的一方」用 */S.wt=Math.min(100,S.wt+(B.major?12:5));syncSubjects();
   // 奇襲:主要國家對大國或鄰國發動戰爭時,開戰初期進攻力提升;蘇聯遭奇襲時防禦下降
   {S.blitz=S.blitz||{};if(a==='GER'&&(b==='POL'||b==='SOV'))S.blitz.GER=Math.max(S.blitz.GER||0,S.day+(b==='SOV'?150:60));
@@ -1550,14 +1573,15 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 防守方陣營與保證國
   // 陣營的參戰義務只限有關係的戰爭:敵人是大國,或和自己(含附庸)陸地接壤;遠方的小國不自動參戰(所有國家相同,玩家想打可以自己宣戰)
   // 保證獨立是對特定國家的承諾,照舊一定參戰
-  const callers=new Set();const fb=factionOf(b);if(fb)fb.m.forEach(t=>{if(warRelevant(t,a))callers.add(t)});
-  for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))callers.add(N.tag);
+  const fb=factionOf(b),callers=new Set(cp.now.concat(cp.es));
   const jn=[];/* 跟著向玩家宣戰的國家,合成一則暫停說明 */
   for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&m!==S._gWith&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',S._gOwn?`${S._gOwn}${nm(a)}向${nm(b)}宣戰後,我國依照對${nm(b)}的承諾,已向${nm(a)}宣戰。${S._gWith?`${nm(S._gWith)}也一起參戰。`:''}${S._gNo||''}`:`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
   if(jn.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`我國向${nm(b)}宣戰後,${jn.join('、')}依承諾向我國宣戰。這是自動發生的。`,true);
+  if(cp.opt.length||cp.gu.length)moreFoe(a,b,cp);
   // 攻方盟友是否加入
-  if(opt.call&&!joinEx&&allyCallOn())allyCall(a,[b,...callers]);
-  else if(opt.call&&!joinEx){const fa=factionOf(a);const pj=[],pe=[],pa=new Set();if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(a===S.player)pa.add(t);if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
+  let asked=false;if(opt.call&&!joinEx&&allyCallOn())asked=allyCall(a,[b,...callers]);
+  if(gEnd.includes(S.player)&&!asked)guarLost(b,`${nm(a)}進攻我國保證過的${nm(b)}。`,true,`${nm(a)}是我國的盟友,我國不會和盟友開戰。沒有懲罰;如果之後跟著盟友打${nm(b)},戰爭支持 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%。想幫${nm(b)},要先退出陣營,再對${nm(a)}宣戰。`);
+  if(opt.call&&!joinEx&&!allyCallOn()){const fa=factionOf(a);const pj=[],pe=[],pa=new Set();if(fa)for(const t of fa.m)if(t!==a)for(const e of[b,...callers])if(warRelevant(t,e)&&!atWar(t,e)&&!allied(t,e)&&!hasNap(t,e)&&alive(t)&&alive(e)){pair(t,e);log(`${nm(t)}隨${nm(a)}參戰,與${nm(e)}進入戰爭。`,(t===S.player||e===S.player||allied(S.player,t)||allied(S.player,e))?'big':'');if(a===S.player)pa.add(t);if(t===S.player)pj.push(nm(e));else if(e===S.player)pe.push(nm(t))}
     if(pa.size&&typeof window!=='undefined'&&window.autoPauseHit){const L=[...pa].sort((x,y)=>N_(y).cMil-N_(x).cMil);window.autoPauseHit('war',`${L.length} 個盟友跟著我國參戰:${L.slice(0,6).map(nm).join('、')}${L.length>6?' 等':''}。`,true)}
     if(pe.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`${pe.join('、')}和${nm(a)}同陣營,跟著對我國開戰。這是自動發生的。`,true);
     if(pj.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`同陣營的${nm(a)}宣戰,我國依陣營規則自動與${pj.join('、')}進入戰爭。這不是可以選擇的事件;只有和對方有互不侵犯條約,或對方是不與我國接壤的小國時,才不會被拉進去。`,true)}
@@ -1638,18 +1662,18 @@ function joinAsk(t,fk,yes){const N=N_(t),f=S.fac[fk];if(!N||!f||N.fac===fk)retur
   const L=N_(f.leader);if(!S.exp||window.CAPT==='oldjf'||!L||!L.alive||L.tag===t||N.over)return go();
   if(L.ai){const bad=f.m.some(m=>atWar(m,t))||N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com'||foughtWith(t,f.leader);if(bad){log(`${nm(f.leader)}拒絕${nm(t)}加入${f.n}。`,t===S.player?'warn':'');return}return go()}
   const w=N.war.filter(e=>alive(e)&&N_(e).major),dv=S.units.filter(u=>u.tag===t).length;
-  ask(f.leader,`${nm(t)}希望加入${f.n}`,`${nm(t)}要求加入我們的陣營。${nm(t)}有 ${dv} 個師${w.length?`,正在和${w.map(nm).join('、')}交戰`:',目前沒有和大國交戰'}。\n\n・同意:${nm(t)}成為盟友,之後任何一方遭到攻擊,其他成員都會參戰。不會自動加入它現在的戰爭。${yes?`\n・${nm(t)}加入後會立刻參加我們正在打的戰爭。`:''}\n・拒絕:${nm(t)}留在陣營外,不影響數值。之後仍可以在外交頁邀請。`,[['同意',go],['拒絕',()=>log(`我國拒絕${nm(t)}加入${f.n}。`,'')]],0)}
+  ask(f.leader,`${nm(t)}希望加入${f.n}`,`${nm(t)}要求加入我們的陣營。${nm(t)}有 ${dv} 個師${w.length?`,正在和${w.map(nm).join('、')}交戰`:',目前沒有和大國交戰'}。\n\n・同意:${nm(t)}成為盟友,之後任何一方遭到攻擊,其他成員都會參戰;已經在為它打仗時,要不要再多打一國由各國自己決定。不會自動加入它現在的戰爭。${yes?`\n・${nm(t)}加入後會立刻參加我們正在打的戰爭。`:''}\n・拒絕:${nm(t)}留在陣營外,不影響數值。之後仍可以在外交頁邀請。`,[['同意',go],['拒絕',()=>log(`我國拒絕${nm(t)}加入${f.n}。`,'')]],0)}
 function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
-  if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
+  const old=N.fac?S.fac[N.fac].m.slice():null;if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
   /* 傀儡國的外交跟著宗主國:宗主國加入陣營,傀儡國一起加入 */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac!==fk)joinFaction(X.tag,fk,true);
   // 防禦性同盟:加入陣營不會自動加入盟友進行中的戰爭(之後遭到攻擊時盟友才會參戰);要不要參戰由國策或事件決定
   if(!quiet){log(`${nm(t)}加入了${S.fac[fk].n}。`,(t===S.player||allied(S.player,t))?'big':'');if(t!==S.player)apWorld(`${nm(t)}加入了${S.fac[fk].n}。`)}
   for(const X of Object.values(S.nations))if(X.over===t&&X.alive&&X.fac!==fk)joinFaction(X.tag,fk,quiet);
-  evictStranded()}
-function leaveFaction(t,keep,noMsg/* 投降時另有通知,不重複 */,noEv/* 馬上要加入別的陣營:先不撤部隊,由 joinFaction 處理 */){const N=N_(t);if(!N.fac)return;const fk0=N.fac;
+  if(old)exitEvac(t,old);evictStranded()}
+function leaveFaction(t,keep,noMsg/* 投降時另有通知,不重複 */,noEv/* 馬上要加入別的陣營:先不撤部隊,由 joinFaction 處理 */){const N=N_(t);if(!N.fac)return;const fk0=N.fac,old=S.fac[fk0].m.slice();
   const allyMsg=S.player&&t!==S.player&&!keep&&!noMsg&&N_(S.player).fac===fk0?allyExitNote(t,`退出了${S.fac[fk0].n}`):null;
   /* 宗主國退出陣營,傀儡國一起退出(之後宗主國加入哪個陣營,傀儡國也跟著) */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac===fk0)leaveFaction(X.tag,true);
-  const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep&&!noEv)evictStranded();if(allyMsg)apAlly(allyMsg)}
+  const f=S.fac[N.fac];f.m=f.m.filter(x=>x!==t);if(f.leader===t&&f.m.length)f.leader=f.m.sort((a,b)=>N_(b).cMil-N_(a).cMil)[0];if(!f.m.length)delete S.fac[N.fac];N.fac=null;if(!keep&&!noEv){if(!noMsg)exitEvac(t,old);evictStranded()}if(allyMsg)apAlly(allyMsg)}
 // 停戰後停在中立國領土上的部隊,移到最近、還有補給空位的本國或盟國省份(所有國家相同;原本一律送回首都,例如義大利的美軍瞬間回到華盛頓)
 function nearSweep(){const by={};for(const u of S.units){if(u.sea||!N_(u.tag)||canEnter(u.tag,u.p))continue;(by[u.tag+'|'+u.p]=by[u.tag+'|'+u.p]||[]).push(u)}
   sweepTo(by,(k,L)=>`停戰後,${k} 個師離開對方領土,撤到最近的我方或盟國省份:${L}。`)}
@@ -1658,6 +1682,22 @@ function sweepTo(by,txt){const cnt={};for(const u of S.units)if(!u.sea)cnt[u.p]=
     for(const u of us){while(j<L.length&&(cnt[L[j][0]]||0)>=provCap(L[j][0]))j++;const p=j<L.length?L[j][0]:L.length?L[0][0]:deployProv(N_(tag));if(p<0)continue;cnt[p]=(cnt[p]||0)+1;u.p=p;u.path=[];u.att=null;u.prog=0;if(tag===S.player)n[p]=(n[p]||0)+1}}
   const ks=Object.keys(n).sort((a,b)=>n[b]-n[a]);if(ks.length)log(txt(ks.reduce((s,k)=>s+n[k],0),ks.slice(0,4).map(k=>`${pname(+k)} ${n[k]} 師`).join('、')+(ks.length>4?' 等':'')),'warn','mil');rebuildIndex()}
 // 陣營改變後,停在「已經不是盟友、也沒有交戰」的領土上的部隊撤回本國(和約後的處理相同),所有國家一樣
+/* 退出陣營時,留在前盟友領土上的部隊(0.56,所有國家相同,和盟友投降時的規則一樣;CAPT=oldexit 恢復成直接回國):
+   沿著沒有敵軍的路走得回自己或盟友的省份就撤回(組織度歸零);不行、但在海邊或離海一步,附近海域不是敵方優勢,而且有航線回國:從海上撤回(兵力剩一半);都沒有就被俘。
+   t 退出(附屬國一起)、old 原本的成員:t 的部隊在前盟友境內、前盟友的部隊在 t 境內都算 */
+const exFam=t=>new Set(Object.values(S.nations).filter(X=>X.alive&&(X.tag===t||X.over===t)).map(X=>X.tag));
+function exitWay(u,isEx,cnt){const ok=q=>S.prov[q].c===u.tag||allied(u.tag,S.prov[q].c)&&!isEx(u.tag,S.prov[q].c);const seen=new Set([u.p]);let fr=[u.p],near=null;
+  while(fr.length){const nf=[];for(const x of fr)for(const q of NB[x]){if(q>=NL||seen.has(q))continue;seen.add(q);if(hostileAt(u.tag,q))continue;if(ok(q)){if(near==null)near=q;if((S.at[q]||[]).filter(v=>!v.sea).length+(cnt[q]||0)<provCap(q))return{k:'land',p:q};nf.push(q)}else if(isEx(u.tag,S.prov[q].c))nf.push(q)}fr=nf;if(near!=null&&seen.size>400)break}
+  if(near!=null)return{k:'land',p:near};const home=deployProv(N_(u.tag));if(home<0||!ok(home))return null;
+  return [u.p,...NB[u.p]].some(q=>q<NL&&(q===u.p||isEx(u.tag,S.prov[q].c))&&P[q].s.length&&P[q].s.some(z=>{const c=seaControl(u.tag,z);return c.en<=c.mine})&&seaEvacRoute(u.tag,q,home))?{k:'sea',p:home}:null}
+function exitPlan(t,old){const fam=exFam(t),O=new Set(old),isEx=(x,c)=>O.has(x)&&O.has(c)&&fam.has(x)!==fam.has(c),cnt={},L=[];for(const u of S.units){if(u.sea||!N_(u.tag)||!N_(u.tag).alive)continue;const c=S.prov[u.p].c;if(!isEx(u.tag,c)||atWar(u.tag,c))continue;const w=exitWay(u,isEx,cnt);if(w&&w.k==='land')cnt[w.p]=(cnt[w.p]||0)+1;L.push([u,w])}return L}
+/* 按「退出陣營」之前給玩家看的:{n,land,sea,lost,ps 會被俘的省份} */
+function exitPreview(t){const f=factionOf(t),r={n:0,land:0,sea:0,lost:0,ps:[]};if(!f)return r;for(const[u,w]of exitPlan(t,f.m)){if(u.tag!==t)continue;r.n++;if(!w){r.lost++;if(!r.ps.includes(u.p))r.ps.push(u.p)}else r[w.k]++}return r}
+function exitEvac(t,old){if(!S.exp||typeof window!=='undefined'&&window.CAPT==='oldexit')return;const L=exitPlan(t,old);if(!L.length)return;const out={},dead=new Set();for(const[u,w]of L){const r=out[u.tag]=out[u.tag]||{land:0,sea:0,lost:0};if(u.cv)cvCancel(N_(u.tag),u);u.path=[];u.att=null;u.prog=0;
+    if(w){r[w.k]++;u.p=w.p;u.org=0;if(w.k==='sea')u.str*=.5}else{r.lost++;dead.add(u);const N=N_(u.tag);N.stat.capt=(N.stat.capt||0)+1}}
+  if(dead.size)S.units=S.units.filter(u=>!dead.has(u));
+  for(const k in out){const r=out[k];if(k!==S.player&&t!==S.player&&!allied(S.player,k))continue;log(`${nm(t)}退出陣營:${nm(k)}留在前盟友領土上的部隊${[r.land?`撤回己方 ${r.land} 師`:'',r.sea?`從海上撤回本國 ${r.sea} 師(兵力剩一半)`:'',r.lost?`被俘 ${r.lost} 師`:''].filter(Boolean).join('、')}。`,k===S.player?'big':'','mil')}
+  rebuildIndex()}
 function evictStranded(){const n={},by={};for(const u of S.units){if(u.sea||!N_(u.tag))continue;const c=S.prov[u.p].c;if(c===u.tag||allied(u.tag,c)||atWar(u.tag,c))continue;
     if(S.exp&&window.CAPT!=='oldevict'){(by[u.tag+'|'+u.p]=by[u.tag+'|'+u.p]||[]).push(u);continue}
     const p=deployProv(N_(u.tag));if(p<0)continue;u.p=p;u.path=[];u.att=null;u.prog=0;n[u.tag]=(n[u.tag]||0)+1}
@@ -1704,7 +1744,7 @@ function guarFoes(N,t){const T=N_(t),l=[];for(const X of Object.values(S.nations
 function guarText(N,t){const T=N_(t),me=N.tag,nms=l=>l.slice(0,5).map(nm).join('、')+(l.length>5?` 等 ${l.length} 國`:''),dv=x=>S.units.reduce((a,u)=>a+(u.tag===x&&!u.sea?1:0),0);
   const fb=factionOf(t),w=new Set(fb?fb.m.filter(x=>x!==t&&alive(x)):[]);for(const X of Object.values(S.nations))if(X.alive&&X.tag!==me&&X.tag!==t&&X.guar.includes(t))w.add(X.tag);w.delete(me);
   const fa=factionOf(me),no=fa?fa.m.filter(x=>x!==me&&alive(x)&&!w.has(x)):[],fo=guarFoes(N,t),fal=fo.filter(x=>allied(x.t,me)).map(x=>x.t),nap=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&hasNap(me,X.tag)&&!allied(X.tag,t)).map(X=>X.tag),wr=T.war.filter(alive);
-  return `要保證${nm(t)}的獨立嗎?\n\n・${nm(t)}被攻擊時,我國會自動參戰,到時候不會再問一次。${wr.length?`\n・它正在和${nms(wr)}交戰:保證只管以後的新戰爭,現在不會參戰。`:''}${nap.length?`\n・我國和${nms(nap)}有互不侵犯條約:它們進攻時,我國不會參戰。`:''}${fal.length?`\n・${nms(fal)}是我國的盟友:盟友進攻它時,我國不會參戰,這份保證擋不住。`:''}\n・會一起保護它的國家:${w.size?nms([...w]):'沒有'}${no.length?`\n・不會跟著參戰的盟友:${nms(no)}(陣營只保護被攻擊的成員)`:''}\n・目前最可能進攻它的國家:${fo.length?fo.map(x=>`${nm(x.t)}(${x.w},${dv(x.t)} 師)`).join('、')+`。我國 ${dv(me)} 師,${nm(t)} ${dv(t)} 師`:'看不出來'}\n・它如果被併入或割讓領土,保證可能直接失效。\n\n代價:維持期間每天 −${GUAR_PP} 政治點數。取消時戰爭支持 −${Math.round(GUAR_WS*100)}%;在它受到威脅時取消,穩定度再 −${Math.round(GUAR_STAB*100)}%。${fa?`\n好處:它加入我國陣營的意願 +${INV_W.guar}。`:''}`}
+  return `要保證${nm(t)}的獨立嗎?\n\n・${nm(t)}第一次被攻擊時,我國一定參戰,到時候不會再問一次。\n・我國已經在為它打仗時,又有別的國家加入進攻:要不要多打一國,到時候由我國決定。不打不算毀約,沒有代價。${wr.length?`\n・它正在和${nms(wr)}交戰:保證只管以後的新戰爭,現在不會參戰。`:''}${nap.length?`\n・我國和${nms(nap)}有互不侵犯條約:它們進攻時,我國不會參戰。`:''}${fal.length?`\n・其中${nms(fal)}是我國的盟友,這份保證擋不住。`:''}${fa&&gaOn()?`\n・同陣營的盟友進攻它時:我國不會和盟友開戰,保證自動結束,沒有懲罰。跟著盟友打它才算毀約(戰爭支持 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%)。想幫它,要先退出陣營。`:''}\n・會一起保護它的國家:${w.size?nms([...w]):'沒有'}${no.length?`\n・不會跟著參戰的盟友:${nms(no)}(陣營只保護被攻擊的成員)`:''}\n・目前最可能進攻它的國家:${fo.length?fo.map(x=>`${nm(x.t)}(${x.w},${dv(x.t)} 師)`).join('、')+`。我國 ${dv(me)} 師,${nm(t)} ${dv(t)} 師`:'看不出來'}\n・它如果被併入或割讓領土,保證可能直接失效。\n\n代價:維持期間每天 −${GUAR_PP} 政治點數。取消時戰爭支持 −${Math.round(GUAR_WS*100)}%;在它受到威脅時取消,穩定度再 −${Math.round(GUAR_STAB*100)}%。${fa?`\n好處:它加入我國陣營的意願 +${INV_W.guar}。`:''}`}
 /* 保證成立當天的回電(遊戲寫的,不是史料原文) */
 const GUAR_RE={CZE:'「我們把貴國的聲明唸給全國聽了。請務必記得。」',POL:'「聲明收到了。我們已經放進檔案櫃,和其他幾國的放在一起。」',AUS:'「謝謝。最近願意這樣說的國家不多。」',CHI:'「來電已經譯好,抄送各部隊。」'},GUAR_GEN=['「聲明收到。外交部今天晚一點才熄燈。」','「我們已經把貴國大使館的電話,抄在總理桌上。」','「謝謝。希望這份聲明永遠用不到。」'];
 function guarReply(t,again){if(again)return'「這是貴國的第二份聲明。第一份,我們也還留著。」';return GUAR_RE[t]||GUAR_GEN[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%GUAR_GEN.length]}
