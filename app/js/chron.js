@@ -33,7 +33,17 @@ function chronAidLine(t){const d=S.aidBy&&S.aidBy[t];if(chronAidSaid(t))return '
 // 每天:本國重要城市的得失、攻佔敵國首都、受援國收復首都或重要城市
 function chronCtl(i,t){const c=S.prov[i].c;return c===t||allied(t,c)}
 /* 這次易手是不是打仗以外的原因(停戰歸還、和會、併入):看城市歷史紀錄;還沒記到的先補記 */function chronHow(i){try{cityScan('e',i)}catch(e){}const L=S.city&&S.city.L[i],l=L&&L[L.length-1];if(l&&l[0]>=S.day-1&&l[1]===S.prov[i].c)return l[4]!=='f';/* 沒有紀錄:控制者換人、又沒有交戰,就不是被打下來的 */return !atWar(S.player,S.prov[i].c)}
-function chronDaily(){if(!chronOn())return;const me=S.player,M=N_(me);const W=S.chronW=S.chronW||{c:{},a:{}};
+/* 停戰(0.52.2):我國和哪些國家停戰;同一天的寫成一筆。附屬國跟著宗主國,不另外記;投降由投降那一筆記 */
+function chronPeace(a,b){if(!chronOn()||a!==S.player&&b!==S.player)return;const t=a===S.player?b:a,X=N_(t);if(!X||X.over&&X.over!==S.player&&alive(X.over)||(S.caps||[]).some(c=>c.d===S.day&&(c.t===t||c.t===S.player)))return;
+  const L=S.chron||[],l=L.find(x=>x.d===S.day&&x.pk);if(l){if(!l.pk.includes(t)){l.pk.push(t);l.msg=`我國與${l.pk.map(nm).join('、')}停戰。`}return}
+  chron(`我國與${nm(t)}停戰。`,'dip');const n=(S.chron||[])[S.chron.length-1];if(n&&n.d===S.day&&/停戰。$/.test(n.msg))n.pk=[t]}
+{const o=window.makePeace;window.makePeace=function(a,b){const w=atWar(a,b),r=o.apply(this,arguments);try{if(w&&!atWar(a,b))chronPeace(a,b)}catch(e){}return r}}
+/* 曾經和我國交戰的國家換邊,加入我國的陣營 */
+{const o=window.joinFaction;window.joinFaction=function(t){const was=N_(t)&&N_(t).fac,r=o.apply(this,arguments);try{const me=S.player,f=me&&N_(me)&&N_(me).fac;if(f&&t!==me&&N_(t).fac===f&&was!==f&&!N_(t).over&&(S.warStart||{})[[t,me].sort().join('-')]!=null&&!atWar(t,me))chron(`曾和我國交戰的${nm(t)}換邊,加入「${S.fac[f].n}」陣營。`,'dip')}catch(e){}return r}}
+/* 0.52.2 以前的存檔沒有記停戰:從停戰日期補上(投降當天的不算) */
+function chronPeaceFill(){if(S.chPk)return;S.chPk=1;const me=S.player,by={};for(const k in S.peaceT||{}){const x=k.split('-');if(!x.includes(me))continue;const t=x[0]===me?x[1]:x[0],d=S.peaceT[k];if(d<=0||d>=S.day||!N_(t)||N_(t).over||!((S.warStart||{})[k]<d)||(S.caps||[]).some(c=>c.d===d))continue;(by[d]=by[d]||[]).push(t)}
+  const C=S.chron=S.chron||[];for(const d in by)if(!C.some(x=>x.d===+d&&/停戰。$/.test(x.msg)))C.push({d:+d,msg:`我國與${by[d].map(nm).join('、')}停戰。`,k:'dip'});C.sort((a,b)=>a.d-b.d)}
+function chronDaily(){if(!chronOn())return;chronPeaceFill();const me=S.player,M=N_(me);const W=S.chronW=S.chronW||{c:{},a:{}};
   if(M.alive)for(let i=0;i<NL;i++){if(P[i].tag!==me||PV[i]<CHRON_CITY_PV)continue;const ok=chronCtl(i,me);const was=W.c[i];if(was==null){W.c[i]=ok?1:0;continue}
     if(was&&!ok){W.c[i]=0;chron(chronHow(i)?`${pname(i)}轉由${nm(S.prov[i].c)}控制。`:`${pname(i)}失守(被${nm(S.prov[i].c)}佔領)。`,'loss')}else if(!was&&ok){W.c[i]=1;chron(`收復${pname(i)}。`,'win')}}
   /* 外國的重要城市(勝利點 5 以上,首都另外記):攻下、被奪回。第一次看到只記現況 */const F=W.f=W.f||{};if(M.alive)for(let i=0;i<NL;i++){if(P[i].tag===me||PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,mine=c===me;const was=F[i];if(was==null){F[i]=mine?1:0;continue}
