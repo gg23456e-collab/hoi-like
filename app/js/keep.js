@@ -19,7 +19,7 @@ function kpTick(N){if(N.tag!==S.player||!S.exp)return;const tag=N.tag,Ar={};for(
   for(const A of N.armies||[])for(const o of A.posts||[]){const L=kpUnits(N,A,o.p);
     const far=u=>u.p===o.p&&!u.sea?0:km(u.sea?u.sea.dst:u.p,o.p)+1;
     if(L.length>o.n){L.sort((a,b)=>far(b)-far(a)||a.str-b.str);for(const u of L.splice(0,L.length-o.n))kpFree(u)}
-    else if(L.length<o.n){const F=armyUnits(N,A).filter(u=>!u.sea&&u.kp==null&&!u.man&&!u.gar&&!u.eh&&u.hg==null&&u.og==null&&u.att==null&&u.str>.3).sort((a,b)=>far(a)-far(b)||b.str*b.org-a.str*a.org);
+    else if(L.length<o.n){const F=armyUnits(N,A).filter(u=>!u.sea&&u.kp==null&&(!u.man||u.p===o.p&&!u.path.length/* 玩家親自帶進城、已經站在城裡的也算(原本顯示 0/8) */)&&!u.gar&&!u.eh&&u.hg==null&&u.og==null&&u.att==null&&u.str>.3).sort((a,b)=>far(a)-far(b)||b.str*b.org-a.str*a.org);
       for(const u of F){if(L.length>=o.n)break;let r=[];if(u.p!==o.p){r=findPath(tag,u.p,o.p,u.type,true);if(!r||!r.length)continue}
         u.kp=o.p;u.man=true;u.manK='kp';u.manAtk=null;u.mDst=null;u.rd=null;u.path=r;if(r.length)mvNote(u,'kp',A.n);L.push(u)}}
     /* 被擊退或走開的,城還在就走回去 */for(const u of L)if(!u.sea&&u.p!==o.p&&!u.path.length&&u.att==null){const r=findPath(tag,u.p,o.p,u.type,true);if(r&&r.length){u.path=r;mvNote(u,'kp',A.n)}}}}

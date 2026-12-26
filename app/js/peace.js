@@ -162,7 +162,7 @@ function trOffer(k){const J=N_('JAP'),C=N_('CHI');
     no=()=>{S.pn.tr='no';S.pn.trD=S.day;pnRefuse('JAP','CHI',pnCost('CHI','JAP',bl,k));log(`${nm('CHI')}拒絕了陶德曼轉達的條件,戰爭繼續。`,trKey()?'big':'')};
   S.pn.tr='wait';if(C.ai){trScore(k)>=PN.OK?yes():no();return}
   const text=`德國大使陶德曼帶來東京的條件:${k==='restore'?'日軍撤回原本的防線':'日軍留在現在的位置'},代價是我們停止抗日。他勸我們:「現在談,比以後談好。」\n\n・接受:立刻停戰。穩定度 ${trPct(TR.YES[1])}、戰爭支持 ${trPct(TR.YES[0])}\n・拒絕:繼續抗戰`;
-  const opts=[['接受',yes],['拒絕',no]];if(window.pnView&&window.showEvent)showEvent('GER','陶德曼來訪',text,opts,window.pnView('CHI','JAP',bl,k,'停戰後,日本以後仍然可能再次開戰。'));else ask('CHI','陶德曼來訪',text,opts,1)}
+  const opts=[['接受',yes],['拒絕',no]];if(window.pnView&&window.showEvent)showEvent('GER','陶德曼來訪',text,opts,window.pnView('CHI','JAP',bl,k,'停戰後,日本以後仍然可能再次開戰。',null,`穩定度 ${trPct(TR.YES[1])}、戰爭支持 ${trPct(TR.YES[0])}`));else ask('CHI','陶德曼來訪',text,opts,1)}
 const trHint=ks=>`\n\n${nm('CHI')}現在的考慮(滿 ${PN.OK} 分才會答應):${ks.map(k=>`${k==='restore'?'原條件':'加重條件'} ${trScore(k)} 分`.replace('-','−')).join('、')}`;
 EXP_EVENTS.push(
  {id:'traut1',d:[1937,11,5],cond:trOK,x:{early:[1937,11,5],trig:()=>S.day-(S.warStart[pnKey('JAP','CHI')]||0)>=TR.WAR,lapse:()=>S.day>dayOf(1938,6,30)},run(){

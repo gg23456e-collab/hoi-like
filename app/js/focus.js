@@ -325,7 +325,7 @@ function focusAvail(N,f){const F=N.focus||{done:[]};if(F.done.includes(f[0])||F.
 const FOK=new WeakMap();/* 不存進存檔 */
 function focusUnlockCheck(N){if(!N||!N.focus)return;const ok=new Set();
   for(const f of focusList(N.tag)){const o=focusOpt(f);if(!o.cond||!focusAvail(N,f))continue;ok.add(f[0])}
-  const prev=FOK.get(N);FOK.set(N,ok);if(!prev)return;/* 同一項國策只通知一次(條件來回閃動時不重複通知) */const told=N.focus.told=N.focus.told||[];const nw=[...ok].filter(id=>!prev.has(id)&&!told.includes(id));if(!nw.length)return;told.push(...nw);
+  const prev=FOK.get(N)||(N.focus.okL?new Set(N.focus.okL):null)/* 讀檔後接著比(原本讀檔第一天只記錄,當天開戰多出來的國策不會通知) */;FOK.set(N,ok);N.focus.okL=[...ok];if(!prev)return;/* 同一項國策只通知一次(條件來回閃動時不重複通知) */const told=N.focus.told=N.focus.told||[];const nw=[...ok].filter(id=>!prev.has(id)&&!told.includes(id));if(!nw.length)return;told.push(...nw);
   /* 互斥:清單裡有彼此互斥的國策時註明只能選其一 */const exc=nw.some(id=>{const f=focusById(N.tag,id);return f&&f[6].some(x=>nw.includes(x))});
   const isLate=id=>{const f=focusById(N.tag,id);return !!(f&&focusOpt(f).late)};const nmOf=id=>(focusById(N.tag,id)||[0,id])[1];const isPost=id=>{const f=focusById(N.tag,id);return !!(f&&focusOpt(f).post)};const nE=nw.filter(id=>!isLate(id)&&!isPost(id)).map(nmOf),nL=nw.filter(isLate).map(nmOf),nP=nw.filter(isPost).map(nmOf);if(nP.length)N.focus.newP=1;if(nL.length)N.focus.newL=1;if(nE.length)N.focus.newE=1;
   const names=[...nE,...nL,...nP].join('、');log(`新的國策條件達成,可以開始:${[nE.length?nE.join('、')+(focusList(N.tag).some(f=>focusOpt(f).late)?'(在國策樹的「前期」分頁)':''):'',nL.length?nL.join('、')+'(在國策樹的「中後期」分頁)':'',nP.length?nP.join('、')+'(在國策樹的「戰後」分頁)':''].filter(Boolean).join(';')}。${exc?'其中有些彼此互斥,只能選其中一項。':''}`,'good');
