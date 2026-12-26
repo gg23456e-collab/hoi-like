@@ -141,8 +141,10 @@ function thMove(N){const tag=N.tag,T=thOn()?N._th:null,t=T&&T.m!=null?T.L[T.m]:n
 /* 主要戰區需要幾個師:戰力比不到 TH_GO 時,照現在的師數按比例補到 TH_GO;已經到了就維持現在的師數,不再多拿 */
 function thNeed(T,assigned){if(!T||T.m==null||window.CAPT==='oldmkeep')return 0;const t=T.L[T.m];let n=0;const r=t.rt!=null?t.rt:t.r;/* 看目標城市本身,不看附近最好打的省 */for(const p of t.ps)n+=assigned[p]||0;return r>=TH_GO?n:Math.ceil(Math.max(1,n)*TH_GO/Math.max(.25,r||0))}
 const thOf=(N,p)=>{const T=N._th;return T&&T.z[p]!=null?T.L[T.z[p]]:null};
+/* 先包圍再打:主要目標已經相鄰、但打不贏(目標城市的戰力比不到 TH_GO)時,目標旁邊還在敵人手上的省份也算進攻路上。CAPT=oldring 關閉 */
+function thRing(N,e){const T=N._th,t=T&&T.m!=null?T.L[T.m]:null;return!!t&&t.e!=null&&t.rt!=null&&t.rt<TH_GO&&e!==t.e&&NB[t.e].includes(e)&&atWar(N.tag,S.prov[e].c)&&window.CAPT!=='oldring'}
 /* 目標 e 在哪個戰區的進攻路上:主要戰區 3 分,其他不是防守的戰區 1.5 分 */
-function thVal(N,e){const T=N._th;if(!T)return 0;let b=0;T.L.forEach((t,k)=>{if(t.e==null||t.st==='def'&&k!==T.m)return;const w=k===T.m?3:1.5;if(w<=b)return;const D=thDist(N.tag,t.e);if(D[e]<0)return;if(e===t.e){b=w;return}let m=1e9;for(const p of t.ps)if(D[p]>=0&&D[p]<m)m=D[p];if(D[e]<m)b=w});return b}
+function thVal(N,e){const T=N._th;if(!T)return 0;if(thRing(N,e))return 3;let b=0;T.L.forEach((t,k)=>{if(t.e==null||t.st==='def'&&k!==T.m)return;const w=k===T.m?3:1.5;if(w<=b)return;const D=thDist(N.tag,t.e);if(D[e]<0)return;if(e===t.e){b=w;return}let m=1e9;for(const p of t.ps)if(D[p]>=0&&D[p]<m)m=D[p];if(D[e]<m)b=w});return b}
 /* 防守中的戰區不為進攻集結(收復自己的領土除外);原本就打得贏的零星進攻照舊 */
 const thHold=(N,e,from)=>!!N._th&&S.prov[e].o!==N.tag&&from.length>0&&from.every(p=>{const t=thOf(N,p);return!!t&&t.st==='def'});
 /* 後備:沒有空位的後方部隊(離前線超過 TH_BACK 格)走到前線後面 1~TH_BACK 格,每省最多 TH_STK 個師,主要戰區優先。首都至少留 2 個師 */
@@ -179,7 +181,7 @@ function mainFocus(N,fr){if(!mfOn()||!fr.length){N._mf=null;return null}const ta
   /* 原本的目標還在範圍內就不換,除非有好很多(MF_SW 倍)的 */if(!(ov>0&&bv<ov*MF_SW))if(!o||o.e!==b)N._mf={e:b,d:S.day,c0:S.prov[b].c};
   /* 離目標幾格:只往目標的方向推進 */N._mfD=bfsHops(tag,[N._mf.e],y=>atWar(tag,S.prov[y].c)||friendly(tag,y));return N._mf}
 /* 主攻路上的省份:目標本身,或比現在的前線更靠近目標的下一格 */
-function mfAxis(N,e,fr){const D=N._mfD;if(!N._mf||!D||D[e]<0)return false;if(e===N._mf.e)return true;let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m)m=D[p];return D[e]<m}
+function mfAxis(N,e,fr){const D=N._mfD;if(!N._mf||!D||D[e]<0)return false;if(e===N._mf.e||thOn()&&thRing(N,e))return true;let m=1e9;for(const p of fr)if(D[p]>=0&&D[p]<m)m=D[p];return D[e]<m}
 /* 集中攻勢的玩家可見紀錄:目標是玩家或盟友控制的省份時,集結時發偵察報告,發動、解散、結果都寫進戰報(只是訊息,不影響電腦的決定) */
 function spSee(c){return!!S.player&&(c===S.player||allied(S.player,c))}
 function spTrack(N){const tag=N.tag;if(!N._spR||!N._spR.length)return;N._spR=N._spR.filter(R=>{if(friendly(tag,R.e)){if(spSee(R.c0))log(`${nm(tag)}的集中攻勢打下了${pname(R.e)}(發動後 ${S.day-R.d} 天,投入 ${R.n} 師)。`,'bad','mil');return false}
