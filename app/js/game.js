@@ -399,6 +399,10 @@ function seaNb(z,tag){const n=SEA(z).n;if(!tag||!S.exp)return n;let r=n;if(iceSh
 /* 原本最短的航線會經過、現在卻走不通的海峽與運河(A、B 是海域清單) */
 function straitOn(tag,A,B){const L=straitShut(tag);if(!L.length)return L;const g=new Set(B),prev=new Map(A.map(z=>[z,-1])),q=[...A];let e=-1;for(let i=0;i<q.length&&e<0;i++){if(g.has(q[i])){e=q[i];break}for(const y of SEA(q[i]).n)if(y>=NL&&!prev.has(y)){prev.set(y,q[i]);q.push(y)}}
   const on=new Set();for(let x=e;x!==-1&&prev.get(x)!==-1&&prev.has(x);x=prev.get(x))for(const T of L)if(x===T.a&&prev.get(x)===T.b||x===T.b&&prev.get(x)===T.a)on.add(T);return [...on]}
+/* 航線會經過、現在還開著的海峽與運河:旁邊的國家和我國開戰就會關上。同一個海峽 180 天提醒一次 */
+function straitRisk(tag,route){if(!S.exp||!route)return'';const N=N_(tag),W=N._stW=N._stW||{},out=[];for(const T of straitInfo()){if(straitShut1(T,tag)||!route.some((z,i)=>i&&(z===T.a&&route[i-1]===T.b||z===T.b&&route[i-1]===T.a)))continue;if(W[T.n]!=null&&S.day-W[T.n]<180)continue;
+    const by=new Map();for(const p of T.ps){const c=S.prov[p].c;if(c!==tag&&!allied(tag,c)&&alive(c))by.set(c,[...(by.get(c)||[]),pname(p)])}if(T.adm&&T.adm.by!==tag&&!allied(tag,T.adm.by)&&alive(T.adm.by)&&!by.has(T.adm.by))by.set(T.adm.by,['管理權']);if(!by.size)continue;W[T.n]=S.day;
+    out.push(`航線要經過${T.n}(${[...by].map(([c,l])=>`${l.join('、')}:${nm(c)}`).join(';')})。${by.size>1?'其中任何一國':'對方'}和我國開戰,這裡就會關閉,艦隊和運兵船不能再${T.t}。`)}return out.join('')}
 /* 一次列出所有擋路的省份(原本只寫第一個,拿下一個才看到下一個)。L 不寫時列出所有不能通過的海峽與運河 */
 function straitTxt(tag,L=straitShut(tag)){return L.map(T=>{const by=new Map();let k=0;for(const p of T.ps){const c=S.prov[p].c;if(!atWar(tag,c))continue;k++;if(!by.has(c))by.set(c,[]);by.get(c).push(pname(p))}
   if(!k&&straitAdm(T,tag)){const b=nm(T.adm.by),me=tag===S.player?'我國':nm(tag);return `${T.n}由${b}管理,${me}正在和${b}交戰,不能通過。拿下${T.ps.map(pname).join('、')},或和${b}停戰後,艦隊和運兵船才能${T.t}。`}
@@ -741,7 +745,7 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     /* 和上次警告比:倍數沒有明顯上升(不到 1.25 倍)、通道沒有變少,只記紀錄不暫停 */const pv=PS[p];const calm=!!pv&&r<pv.r*1.25&&esc.length>=pv.e;PS[p]={r:calm?pv.r:r,e:calm?pv.e:esc.length};
     /* 最近 30 天在這一省守住過(攻方失敗):寫進警告,只記紀錄不暫停 */
     const held=(S.btLog||[]).filter(b=>b.E===p&&!b.won&&(b.dt===tag||allied(tag,b.dt))&&S.day-b.d1<=30).pop();
-    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const mTxt=`${pname(p)}的 ${n} 個${nm(tag)}師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,${esc.length?`退路只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上沒有退路,只靠港口海運':'已經沒有退路'}。建議趁補給線還在時撤出,或增援。`+(()=>{if(tag!==S.player)return'';const m=D.filter(u=>u.tag===tag&&u.man).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})();const mDt=`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;倍數是連盟軍一起算)`:''}。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');const msg=dtl(mTxt,mDt);
+    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const mTxt=`${pname(p)}的 ${n} 個${nm(tag)}師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,${esc.length?`退路只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上沒有退路,只靠港口海運':'已經沒有退路'}。建議趁補給線還在時撤出,或增援。`+(tag===S.player&&P[p].s.length&&esc.length<2?seaEvacNo(tag,[p]):'')+(()=>{if(tag!==S.player)return'';const m=D.filter(u=>u.tag===tag&&u.man&&u.ck==null).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})();const mDt=`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;倍數是連盟軍一起算)`:''}。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');const msg=dtl(mTxt,mDt);
     if(held||calm)log(msg+(calm&&!held?'和上次警告相比局勢沒有明顯變化,不暫停。':''),'warn');else logLoss(msg,'bad');if(!held&&!calm&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
 // 大口袋警告(登陸場、被切斷的整塊地區):把相連的我方與盟軍省份當成一塊,連不回自己或盟國首都的就算口袋;裡面我方 4 師以上、周圍有敵軍時警告
 // 等級:1 注意(補給只靠一個港口,或周圍敵軍不比守軍弱)、2 危險(敵軍 1.5 倍以上,或只靠一個港口且敵軍不比守軍弱)、3 緊急(已經有部隊斷補給,或沒有港口)
@@ -760,7 +764,7 @@ function regionPocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;cons
     const pv=W[key];if(!lv){delete W[key];continue}if(pv&&lv<pv.lv){W[key]={lv,d:S.day};continue}/* 情況好轉:記下較低等級,之後再惡化才會再警告 */if(pv&&lv===pv.lv&&(lv<2||S.day-pv.d<30))continue;/* 1 級只講一次;2 級以上 30 天後仍未解除再提醒 */W[key]={lv,d:S.day};
     const pn=ports.slice(0,3).map(pname).join('、');
     const msg=`${['','注意','危險','緊急'][lv]}:${pname(main)}一帶的 ${n} 個${nm(tag)}師(共 ${g.length} 個省份)連不回本土或盟國的主要領土,${ports.length?`補給全靠${pn}${ports.length>3?' 等':''}的港口`:'這一帶沒有港口,無法從海上補給'}。周圍敵軍${r<.1?'不到守軍的 0.1 倍':`約為守軍的 ${r.toFixed(1)} 倍`}。${pktTxt(tag,main)?pktTxt(tag,main)+'。':''}`
-      +(ports.length===1?`如果${pn}失守,這 ${n} 個師會全部斷補給,斷補給時再被擊退就會被殲滅。`:'')+(cut?'已經有部隊斷了補給。'+(tag===S.player?supLaneTxt(tag,g):''):'')
+      +(ports.length===1?`如果${pn}失守,這 ${n} 個師會全部斷補給,斷補給時再被擊退就會被殲滅。`:'')+(tag===S.player?seaEvacNo(tag,ports):'')+(cut?'已經有部隊斷了補給。'+(tag===S.player?supLaneTxt(tag,g):''):'')
       +(ports.length?`要保住部隊:趁港口還在時從${pn}海運撤回,或增援、加強空軍與海軍支援。`:'只能嘗試突圍,或增援打通補給線。');
     if(lv>=2){logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,main)}else log(msg,'warn','mil')}
   for(const k in W)if(!live.has(+k))delete W[k]}
@@ -1146,7 +1150,7 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
       if(P2.length)why+=`(${P2.join(';')})`}
     const pq=S.pred&&S.pred[t.at+'|'+E],pOk=pq&&pq.d>=t.d0-30&&pq.d<=t.d0+3;const left0=/^(攻方停止進攻|守方增援後)/.test(why)&&alive.filter(u=>u.org<.3).length<alive.length*.4;
     const rec={nm:t.nm||null,mA:mineA?1:0,cs:btCause(t,{won,why,src,rp:pOk?pq.r:null,pn:pOk&&pq.d<=t.d0?pq.nD:null,left:left0}),E,at:t.at,dt:t.dt,d0:t.d0,d1:S.day,nA:t.maxA,nW:t.maxW,nD:t.maxD,nDw:t.maxDw,nDp:t.maxDp,nA1:t.nA1,nD1:t.nD,r:+t.r.toFixed(2),r0:+t.r0.toFixed(2),rp:(()=>{const q=S.pred&&S.pred[t.at+'|'+E];return q&&q.d>=t.d0-30&&q.d<=t.d0+3?q.r:null})(),la:+la.l.toFixed(1),ka:la.k,ld:+ld.l.toFixed(1),kd:ld.k,ea:Object.keys(la.el).length?la.el:null,won,why,f:(t.f||[]).slice(0,4),top:won?null:(atkHandicap(t.at,E)||[null])[0],ta:t.ta&&t.ta.size>1?[t.at,...[...t.ta].filter(x=>x!==t.at)]:null,td:t.td&&t.td.size>1?[t.dt,...[...t.td].filter(x=>x!==t.dt)]:null,cmd:t.at===pl&&typeof p2Credit==='function'?p2Credit(pl,E,t.a)||null:null};
-    if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();
+    if(t.at===pl&&typeof p2Rec==='function'){p2Rec(pl,E,'b',t.a);if(won)p2Rec(pl,E,'w',t.a)}S.btLog=S.btLog||[];S.btLog.push(rec);if(S.btLog.length>80)S.btLog.shift();if(typeof chronStand==='function')chronStand(rec);
     if(mineA&&won&&t.at===pl&&days>=3)log(dtl(btHead(rec)+(c!==pl&&allied(pl,c)?`這一省由${nm(c)}控制。`:''),btLine(rec)),'good','mil');
     if(mineA&&!won&&t.at===pl&&days>=3)log(rec.cs?dtl(btHead(rec),btLine(rec)):btLine(rec),'','mil')}}
 /* 守方師數的說明:省內守軍包含盟軍與排不進戰場寬度的預備隊,分開寫(玩家常以為「37 對 18」是全部上場) */
@@ -1307,7 +1311,7 @@ function seaMoves(){embarkTick();const arr=[];const once=new Set();const lg=(k,t
     const D=hostileUnits(tag,dst);
     if(D.length){const{ap,dp}=invPow(tag,us,dst,D);
       const po=para&&(mods(N_(tag)).paraOrg||0)?.5:1;/* 國策:空降時組織度損失減半 */
-      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}_seaCap={p:dst,tag,n:us.length,m:D.length,para:!!para,d:S.day};capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}成功!`,'good')}
+      if(ap>dp*.8){for(const d of D)retreat(d,tag);for(const u of us){u.p=dst;if(!keep)u.org*=1-.5*po}_seaCap={p:dst,tag,n:us.length,m:D.length,para:!!para,d:S.day};capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(tag===S.player){log(`${para?'空降':'登陸'}${pname(dst)}成功!`,'good');if(typeof chronLand==='function')chronLand(dst,us.length,para)}}
       else{for(const u of us){u.str*=.5;u.org=0}const hm=invHome(us,dst);/* 守方是玩家:登陸被擊退也要通知,不然只看得到對方出發的訊息,地圖上卻沒有敵軍 */if(tag!==S.player&&S.player&&(S.prov[dst].c===S.player||D.some(d=>d.tag===S.player)))log(`${nm(tag)}軍 ${us.length} 個師在${pname(dst)}${para?'空降':'登陸'},被守軍擊退:${para?'空降':'登陸'}戰力 ${Math.round(ap)},守軍 ${D.length} 個師的防禦 ${Math.round(dp)}。對方兵力減半,撤回出發地。`,'good','mil');if(tag===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('navb',`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回`,false,dst);if(tag===S.player)log(`${para?'空降':'登陸'}${pname(dst)}失敗,部隊撤回:${us.length} 個師的${para?'空降':'登陸'}戰力 ${Math.round(ap)}(${para?'空降':'登陸'}時攻擊力只算${has(N_(tag),'lnd1')?' 75%':'一半'}),守軍 ${D.length} 個師的防禦 ${Math.round(dp)};要超過守軍的 0.8 倍才能成功。部隊兵力減半、組織度歸零。${hm}`,'bad')}}
     else{const lo=landOrg(tag,para);for(const u of us){u.p=dst;if(inv&&!keep)u.org*=1-lo}_seaCap={p:dst,tag,n:us.length,m:D.length,para:!!para,d:S.day};capture(dst,tag);if(inv&&!para)bhMark(tag,dst);if(inv&&tag===S.player)log(`部隊${para?'空降':'登陸'}${pname(dst)}${S.prov[dst].c===tag?',佔領了這個省份':''}。`,'good');else if(tag===S.player&&!para)log(`${us.length} 個師經海路抵達${pname(dst)},已經上岸。`,'good','mil')}}
   /* 內陸目的地:海運到最近的港口後,上岸接著走陸路(只走我方控制區) */
@@ -1801,6 +1805,9 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
 // 測試版:海上撤退(所有國家相同)。沒有陸路可退、也突圍失敗時,如果在海邊,而且附近海域有我方或盟軍艦隊、敵方艦隊不比我方強,
 // 就從海上撤回本國(同盟軍撤離的規則:重裝備丟失,兵力剩一半、組織度歸零)。歷史例子:敦克爾克、希臘、克里特、敖德薩
 function seaEvacRoute(tag,from,to){const goal=new Set(P[to].s);if(!goal.size)return false;const q=P[from].s.slice(),seen=new Set(q);for(let i=0;i<q.length;i++){const z=q[i];if(goal.has(z))return true;for(const y of seaNb(z,tag))if(!seen.has(y)){seen.add(y);q.push(y)}}return false}
+/* 警告用:這些港口都沒有航線回本國,被擊退時艦隊救不出來。回傳說明,救得出來時是空字串 */
+function seaEvacNo(tag,ports){if(!S.exp||!ports.length||window.CAPT==='oldsea'||window.CAPT==='oldevac')return'';const p=deployProv(N_(tag));if(p<0||ports.some(x=>x===p||seaEvacRoute(tag,x,p)))return'';const L=P[p].s.length?straitOn(tag,P[ports[0]].s,P[p].s):[];
+  return `目前沒有航線把部隊送回${pname(p)}${L.length?`(${L.map(T=>T.n).join('、')}被封鎖)`:''},被擊退時艦隊救不出來,會直接被殲滅。`}
 function seaEvac(d){if(!S.exp||window.CAPT==='oldsea'||d.sea||!P[d.p].s.length)return false;
   if(!P[d.p].s.some(z=>{const c=seaControl(d.tag,z);return c.mine>0&&c.en<=c.mine}))return false;
   const N=N_(d.tag);const p=deployProv(N);if(p<0||p===d.p||hostileAt(d.tag,p))return false;

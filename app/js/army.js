@@ -262,5 +262,5 @@ function eliteSwap(N){if(!S.exp||window.CAPT==='noswap')return;const tag=N.tag;l
 function plansTick(N){window._pullBuf={};spoTick(N);
   /* 對手已投降或不再交戰的前線(不是邊境布防):清掉,不要讓卡片一直寫「對南斯拉夫前線」;持續自動防禦開著時交給它重新分配 */
   for(const A of N.armies||[]){const t=A.front&&A.front.tgt;if(!t||A.front.border||atWar(N.tag,t))continue;const X=N_(t);const why=!X||!X.alive||X.capSI?(X&&X.anx&&!X.alive?'已併入'+nm(X.anx):'已投降'):'已不再交戰';A.front=null;A.manFront=false;if(N.tag===S.player)log(`${A.n}的對${nm(t)}前線已結束(${nm(t)}${why})。${N.autoDef?'持續自動防禦會重新分配它的前線。':'請重新指派前線,或交給自動防禦。'}`,'warn','mil');if(N.autoDef)N._adNow=true}
-  kpTick(N);for(const A of N.armies||[])armyPlanTick(N,A);eliteSwap(N);
+  kpTick(N);cityKeep(N);for(const A of N.armies||[])armyPlanTick(N,A);eliteSwap(N);
   for(const[p,B]of Object.entries(window._pullBuf)){const d=[...B.dest].join('、');const one=(B.ar.length===1?`${B.ar[0].replace(/ \d+$/,'')}:${pname(+p)}有被包圍的危險,撤出 ${B.n} 個師到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`:`${pname(+p)}有被包圍的危險:${B.ar.length} 個集團軍共撤出 ${B.n} 個師(${B.ar.join('、')})到${d},留 ${B.left} 個師守住${B.one?'通道':'這一省'}。`);/* 每月合併成一行:本月次數與總數,加上最近一次的細節 */logAgg('pull','warn','mil',A=>{A.dv=(A.dv||0)+B.n;A.last=one},A=>A.n>1?`本月因有被包圍的危險自動撤兵 ${A.n} 次,共撤出 ${A.dv} 個師。最近一次:${A.last}`:A.last)}window._pullBuf=null}
