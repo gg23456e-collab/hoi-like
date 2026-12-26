@@ -267,7 +267,7 @@ function aiDemob(N){if(!S.exp||mobOld()||window.CAPT==='olddmb'||!N.war.length||
   const L=us.filter(u=>!u.sea&&u.type==='inf'&&u.hg==null&&u.og==null&&!u.vol&&!u.elite&&!u._xf&&!(u._stg>S.day)&&!(u._rf>S.day)&&!cgLock(u)&&!disbandWhy(u)).sort((a,b)=>a.str-b.str||a.id-b.id);
   const out=[];let x=0;for(const u of L){if(out.length>=max||pen(x)<=AI_MOB_CRISIS)break;out.push(u);x+=(UT(u).mp||0)*u.str}
   if(out.length){disbandUnits(N,out);N._dmbN=(N._dmbN||0)+out.length}}
-function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(typeof confCapped==='function'&&confCapped(N))return;/* 和會:中立小國軍隊上限 */
+function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;
   /* 新版規則:電腦的擴軍判斷看動員率(和玩家同一條規則):平時不超過門檻,戰時練完後工業懲罰不超過 10% 才繼續練;不再有固定的同時訓練數與師數上限
      舊規則(CAPT='oldtrain' 對照用):同時訓練數平時 3、戰時 6、本土危急 15,師數上限 = 人力÷45 + 軍工廠×1.25(民主國家平時七折,戰時再加五成) */
@@ -277,7 +277,7 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
   while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
     const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
-    if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
+    if(confCapped(N))break;if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war&&!mobOld()&&(homeDanger(N)||capThreat(N))?AI_MOB_CRISIS:war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}
 // 新版規則:電腦的山地師。有「山地與寒地裝備」且在打仗時,看前線對面的敵方省份有多少比例是山地或丘陵,新訓練的步兵師按這個比例(最多 30%)改練山地師(和玩家同一個範本)。CAPT='nomtnai' 關閉

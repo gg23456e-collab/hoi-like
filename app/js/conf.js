@@ -219,8 +219,9 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
     if(og.size>=L.ps.length)continue;
     const back=gw&&(!h||h[0]===gw||allied(gw,h[0]))&&vicOK(c,L);
     /* 維琪:北部沒人佔著的地也由佔領國(標到政府的國家)暫管,不交給維琪 */const hh=h||(!vicOK(c,L)&&vicOcc(c,gw)?[vicOcc(c,gw)]:null);
-    if(cs.length)out.push(`${L.n}(${cs.map(nm).join('、')}已兌現):${hh&&!back?`由${nm(hh[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
-    else if(!hh||back)out.push(`${L.n}流標,歸還${nm(t)}${gw?'(傀儡政府)':''}`);
+    const rest=og.size?`其餘 ${L.ps.length-og.size} 個省份`:'';/* 一部分已經復國或歸還原主 */
+    if(cs.length)out.push(`${L.n}(${cs.map(nm).join('、')}已兌現):${rest}${hh&&!back?`由${nm(hh[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
+    else if(!hh||back)out.push(`${L.n}流標,${rest}歸還${nm(t)}${gw?'(傀儡政府)':''}`);
     for(const i of L.ps){if(og.has(i))continue;const q=S.prov[i];delete q.hs;q.o=t;if(hh&&!back){const h=hh;q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
     if(hh&&!back)(adm[hh[0]]=adm[hh[0]]||[]).push(L.n)}
   for(const X in rv){const e=rv[X],f=Object.keys(e.f).sort((a,b)=>e.f[b]-e.f[a])[0]||null;for(const i of e.ps){const q=S.prov[i];delete q.hs;delete q.adm}reviveNation(X,e.ps,null,null,f);out.push(`${nm(X)}復國(${e.ps.length} 個省份${f?`,加入${S.fac[f].n}`:''})`)}
@@ -297,4 +298,5 @@ function confMonthly(){for(let i=0;i<NL;i++){const q=S.prov[i];if(!q.adm||S.day<
   for(const N of Object.values(S.nations))if(N.armyCap&&S.day>=N.armyCap.until)delete N.armyCap;
   if(S.resSup)S.resSup=S.resSup.filter(r=>r.until>S.day&&alive(r.from)&&alive(r.to));
   S.dirtyMap=true}
-const confCapped=N=>!!(N.armyCap&&S.day<N.armyCap.until&&S.units.filter(u=>u.tag===N.tag).length>=N.armyCap.n);
+/* 訓練中的師也算(原本只算已經成軍的,快滿時同時練好幾個師就會超過) */
+const confCapped=N=>!!(N.armyCap&&S.day<N.armyCap.until&&S.units.filter(u=>u.tag===N.tag).length+(N.train||[]).length>=N.armyCap.n);

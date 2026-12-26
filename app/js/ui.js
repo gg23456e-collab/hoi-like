@@ -524,10 +524,10 @@ function pnMap(cvs,bl,after,hi){const x=cvs.getContext('2d'),W=cvs.width,H=cvs.h
 /* 誰跟著停戰、誰不簽字 */
 function pnSideHTML(me,t,bl,kind,pick){const why=v=>v.rows.map(([n,k])=>`${n} ${k>0?'+':k<0?'−':''}${Math.abs(k)}`).join('、');
   return[[me,t],[t,me]].map(([a,b])=>{const V=pnVotes(a,b,bl,kind,pick),no=new Set(V.filter(v=>!v.ok).map(v=>v.m)),W=pnSide(a).filter(x=>x!==a&&!no.has(x)&&atWar(x,b));
-  return (W.length?`<div class="row small" style="align-items:flex-start"><span class="mut" style="min-width:4.5em">一起停戰</span><span class="grow">${esc(W.slice(0,8).map(nm).join('、')+(W.length>8?` 等 ${W.length} 國`:''))}<span class="mut">(${a===me?'跟著我國':'跟著'+esc(nm(a))})</span></span></div>`:'')+
+  return (W.length?`<div class="row small" style="align-items:flex-start"><span class="mut" style="min-width:4.5em">一起停戰</span><span class="grow">${esc(W.map(nm).join('、'))}<span class="mut">(${a===me?'跟著我國':'跟著'+esc(nm(a))})</span></span></div>`:'')+
     V.map(v=>`<div class="row small" data-pnvote="${v.m}" style="align-items:flex-start"><span class="mut" style="min-width:4.5em">${esc(nm(v.m))}</span><span class="grow" style="color:${v.ok?'#9fc77e':'#e0907a'}">${v.ok?`接受:條約包含${esc(nm(v.m))} ${v.n} 省。`:`反對:條約包含${esc(nm(v.m))} ${v.n} 省。${a===me?'我國':esc(nm(a))}簽字後,${esc(nm(v.m))}會退出統一戰線自己繼續打,這 ${v.n} 省不割讓。`}<span class="mut"><br>${esc(why(v))}(合計 ${v.tot} / ${PN.OK})</span></span></div>`).join('')}).join('')}
 function pnGainHTML(me,t,bl,kind,pick){const g=pnGain(me,t,bl,kind,pick);const by=pnByTag(me,bl,kind,pick,t);const r=[['得到',g.get,'#9fc77e',by.get],['收回',g.back,'#9fc77e',by.back],['讓出',g.give,'#e0907a',by.give],['歸還',g.ret,'#e0907a',by.ret]].filter(x=>x[1]).map(([n,z,c,w])=>{const y=pnTagTxt(me,w);return[n,pnGainText(z)+(y?`(${y})`:''),c]});
-  if(!r.length)r.push(['領土','不變','inherit']);if(g.out)r.push(['軍隊',`${g.out} 個師要撤回來`,'#e8c07a']);const left=pnLeft(me,t);r.push(['我國還在交戰',left.length?left.slice(0,8).map(nm).join('、')+(left.length>8?` 等 ${left.length} 國`:''):'無','inherit']);if(!pnLeaves(me,t))r.push(['其他代價','沒有(穩定度、戰爭支持度不變)','inherit']);
+  if(!r.length)r.push(['領土','不變','inherit']);if(g.out)r.push(['軍隊',`${g.out} 個師要撤回來`,'#e8c07a']);const left=pnLeft(me,t);r.push(['我國還在交戰',left.length?left.slice(0,8).map(nm).join('、')+(left.length>8?` 等 ${left.length} 國`:''):'無','inherit']);{const st=pnStay(me,t,new Set(pnVotes(me,t,bl,kind,pick).filter(v=>!v.ok).map(v=>v.m)));if(st.length)r.push(['繼續作戰的盟友',pnStayT(st),'#e8c07a'])}if(!pnLeaves(me,t))r.push(['其他代價','沒有(穩定度、戰爭支持度不變)','inherit']);
   if(pnLeaves(me,t))r.push(['陣營',`單獨談和,退出${S.fac[N_(me).fac].n}`,'#e8c07a']);
   return `<h3 style="margin:8px 0 4px">停戰後</h3>${r.map(([n,v,c])=>`<div class="row small" style="align-items:flex-start"><span class="mut" style="min-width:4.5em">${n}</span><span class="grow" style="color:${c}">${esc(v)}</span></div>`).join('')}${pnSideHTML(me,t,bl,kind,pick)}`}
 const pnMapBox=()=>`<div class="btns" style="margin:0 0 6px;justify-content:flex-start"><button data-pnv="0">現在</button><button data-pnv="1">停戰後</button></div><canvas class="pncv" width="840" height="520" style="width:100%;border:1px solid #3c4434;border-radius:6px;display:block"></canvas><p class="small mut" style="margin:4px 0 0">金框:停戰後會換人控制的省份;沒有金框就是照現在的戰線停下來。</p>`;
@@ -1226,7 +1226,7 @@ const TPL_PRESETS=[
 ];
 function paneNavy(){const N=N_(S.player);const fl=S.fleets.filter(f=>f.tag===S.player);
   let h=`<h2>海軍</h2>${N.cDock>0?(()=>{const used=N.ships.reduce((a,x)=>a+Math.min(10,x.d||5),0),idle=Math.max(0,N.cDock-used);return `<div class="row"><span class="grow small mut">造船廠 ${N.cDock} 座,建造中 ${N.ships.length} 艘${idle?`,<span style="color:#e8c07a">閒置 ${idle} 座</span>`:''}</span><button class="sm" data-act="gotoyard">造船廠排程</button></div>`})():''}<h2>艦隊</h2><p class="small mut">點選地圖上的艦隊,再右鍵點海域移動。有制海權時,沿海部隊可以右鍵點敵方沿海省份進行登陸。潛艇停在敵方沿岸海域可以破壞其生產。</p>`;
-  {const L=(S.navLog||[]).filter(r=>r.fr.includes(N.tag)||r.fr.some(t=>allied(N.tag,t))).slice(-30).reverse();if(L.length)h+=`<details class="small"${UI.nvOpen?' open':''}><summary data-act="nvopen">海戰紀錄(${L.length})</summary>${L.map(r=>`<div class="row"><span title="我方 對 敵方" style="white-space:nowrap">${r.fr.map(x=>flagHTML(x,'s')+esc(nm(x))).join('、')} <span class="mut">對</span> ${r.en.map(x=>flagHTML(x,'s')+esc(nm(x))).join('、')||'敵方'}</span><span class="grow"${r.k==='good'?' style="color:#a7d38c"':r.k==='bad'?' style="color:#e8a07a"':''}>${(d=>`${d.y}/${d.m}/${d.d}`)(dateOf(r.d))} ${esc(r.msg)}</span></div>`).join('')}</details>`}
+  {const L=(S.navLog||[]).filter(r=>r.fr.includes(N.tag)||r.fr.some(t=>allied(N.tag,t))).slice(-30).reverse();if(L.length)h+=`<details class="small"${UI.nvOpen?' open':''}><summary data-act="nvopen">海戰紀錄(${L.length})</summary>${L.map(r=>`<div class="row"><span title="${esc(r.fr.map(nm).join('、')+' 對 '+(r.en.map(nm).join('、')||'敵方'))}" style="flex:0 0 auto;max-width:38%">${nvSide(r.fr)} <span class="mut">對</span> ${nvSide(r.en)||'敵方'}</span><span class="grow" style="min-width:0"><span${r.k==='good'?' style="color:#a7d38c"':r.k==='bad'?' style="color:#e8a07a"':''}>${(d=>`${d.y}/${d.m}/${d.d}`)(dateOf(r.d))} ${esc(r.msg)}</span></span></div>`).join('')}</details>`}
   {const Ls=[...launchZones(N)];if(Ls.length){const cur=N.rally!=null&&Ls.includes(N.rally)?N.rally:null;const LZ=launchZone(N);
     h+=`<div class="row"><span class="grow"><b>新艦下水海域</b><div class="small mut">${LZ.z!=null?`目前:${esc(SEA(LZ.z).name)}${LZ.moved!=null?`(${esc(SEA(LZ.moved).name)}危險,已改道)`:LZ.danger?'(危險,附近沒有安全海域)':''}`:''}</div>${xo('launch','說明','新造的船在這裡下水、加入艦隊。預定海域的敵方艦隊比我方強時,會自動改到最近的安全本國海域。')}${LZ.z!=null&&iceShut()&&iceSet().has(LZ.z)?`<div class="small" style="color:#e8c07a">${esc(SEA(LZ.z).name)}現在結冰,新艦下水後要等 7~9 月才出得來。可以改選別的海域。</div>`:''}</span>
     <select data-rally="1" style="background:#1f2320;color:#efe6cf;border:1px solid #555;border-radius:4px"><option value=""${cur==null?' selected':''}>母港${N.homeZone!=null?'('+esc(SEA(N.homeZone).name)+')':''}</option>${Ls.map(z=>{const c=seaControl(N.tag,z);return `<option value="${z}"${cur===z?' selected':''}>${esc(SEA(z).name)}${c.en>c.mine?'(危險)':''}</option>`}).join('')}</select></div>`+`<div class="row"><label class="grow small"><input type="checkbox" data-joinmain="1"${N.joinMain?' checked':''}> 新造的水面艦下水後,自動開往主力艦隊(戰力最大的那支)合併。航線上有較強的敵方艦隊時會先留在下水海域。潛艇不受影響。</label></div>`}}
@@ -1268,6 +1268,7 @@ if(typeof window!=='undefined')window.pct100=pct100;
 function hsHTML(q){if(!q.hs||q.c===q.o)return '';const E=Object.entries(q.hs).filter(([t,v])=>v>0&&alive(t)).sort((a,b)=>b[1]-a[1]);if(!E.length)return '';
   const tw=E.reduce((s,x)=>s+x[1],0),pc=pct100(E.map(x=>x[1]));const pal=E.map((x,i)=>x[0]===q.c?'#e0a63a':CTB_PAL[(i+1)%CTB_PAL.length]);
   return `<span title="打下這個省份時各國的份額:佔領者先拿 20%,其餘按在這裡造成的傷害分。和會時用來分配這個省份。">持有權</span><span class="hsbar"><span class="stk">${E.map(([t,v],i)=>`<i style="width:${(v/tw*100).toFixed(1)}%;background:${pal[i]}" title="${esc(nm(t))} ${pc[i]}%"></i>`).join('')}</span><span class="small">${E.map(([t,v],i)=>`<i class="d" style="background:${pal[i]}"></i> ${esc(nm(t))} ${pc[i]}%`).join(' · ')}</span></span>`}
+/* 海戰紀錄的參戰國:超過 2 國只寫前 2 國,完整名單在提示裡 */function nvSide(l){return l.slice(0,2).map(x=>flagHTML(x,'s')+esc(nm(x))).join('、')+(l.length>2?` 等 ${l.length} 國`:'')}
 // ---------- 和平會議畫面 ----------
 const CONF_KIND={land:'領土',col:'殖民地',gov:'政府',eq:'物資',fac:'工廠',res:'資源'};
 const CONF_STAGE=[['decl','表態'],['r1','土地'],['r2','資源'],['r3','裝備'],['r4','流拍品'],['res','結果']];
@@ -1375,7 +1376,7 @@ function confAllHTML(c,col){const off=UI.cfAllOff;let h=`<aside class="cf-all${o
       else if(c.stage==='decl'||c.round<r)st=`第 ${r} 輪`;
       else if(c.stage==='bid'&&confInRound(L,c.round+1))st='<b>本輪</b>';
       else if(L.kind!=='land'&&c.round<4)st='流拍 → 第 4 輪';
-      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const d=confLandDest(c,L),or=confOrphText(c,L);st=or.all?`流拍 → ${esc(or.txt)}`:d.adm?`流拍 → ${esc(nm(d.adm))}${d.held?'繼續佔領':'暫管'}`:d.gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`}
+      else if(L.kind==='land'&&c.neg)st=`流拍 → 歸還${esc(nm(c.t))}`;else if(L.kind==='land'){const d=confLandDest(c,L),or=confOrphText(c,L);st=or.all?`流拍 → ${esc(or.txt)}`:d.adm?`流拍 → ${esc(nm(d.adm))}${d.held?'繼續佔領':'暫管'}`:d.gw?'流拍 → 傀儡':`流拍 → ${esc(nm(c.t))}`;if(!or.all&&or.txt)st+=`(其中${esc(or.txt)})`}
       else st='流拍';
       const ds=c.parts.filter(t=>(c.decl[t]||{})[L.id]>0);
       h+=`<div class="cf-ar${L.win?' won':''}" data-lot="${L.id}"><span class="cf-an">${esc(L.n)}</span><span class="cf-as">${st}</span>${ds.length&&!L.win?`<span class="cf-ad">${ds.map(t=>flagHTML(t,'s')).join('')}</span>`:''}</div>`}}
@@ -2004,7 +2005,8 @@ window.showGameOver=function(msg){const N=S.player&&N_(S.player);let end='';try{
 /* 尾聲(epi.js):號外。first:剛停戰時自動跳出;之後可以從戰爭報告重看 */
 window.epiShow=function(p,first){if(!UI.started||!p)return;if(S.speed)setSpeed(0);const A=N_(S.player).war.length||epiS().home?null:epiAway();const x=dateOf(p.d);
   const html=`<div class="epi"><div class="epi-m"><span>號 外</span><span>${esc(nm(S.player))} · ${x.y}年${x.m}月${x.d}日</span></div><div class="epi-h">${esc(p.h)}</div><p class="epi-s">${esc(p.s)}</p><div class="epi-n">${p.n.map(t=>`<p>${esc(t)}</p>`).join('')}</div></div>`;
-  showEvent(null,first?'戰爭結束了':'戰後號外','',[...(A&&A.go.length?[[`讓部隊回家(${A.go.length} 個師)`,()=>epiAsk()]]:[]),['翻閱回憶錄',()=>showMemoir(0)],['看結算',()=>showReport()],[first?'繼續':'關閉',()=>{}]],{html})};
+  showEvent(null,first?'戰爭結束了':'戰後號外','',[...(A&&A.go.length?[[`讓部隊回家(${A.go.length} 個師)`,()=>epiAsk()]]:[]),['翻閱回憶錄',()=>{UI.epiBack=[p,first];showMemoir(0)}],['看結算',()=>{UI.epiBack=[p,first];showReport()}],[first?'繼續':'關閉',()=>{}]],{html})};
+/* 從號外打開的回憶錄或結算,關掉後回到號外 */function epiReturn(){const b=UI.epiBack;if(!b)return false;UI.epiBack=null;window.epiShow(b[0],b[1]);return true}
 function epiAsk(){const A=epiAway(),B=epiBare(A);showEvent(null,'讓部隊回家',`${A.go.length} 個在海外的師會分批回到本土,離海遠的先走到港口上船。${A.keep.length?`\n${A.keep.length} 個師會留下:你指定駐守的,以及還需要壓制抵抗的。`:''}${B.length?`\n撤走後有 ${B.length} 個佔領的省份沒有守軍,抵抗會慢慢升高:${B.slice(0,8).map(pname).join('、')}${B.length>8?' 等':''}。想留守軍的話,先按「再等等」,把要留下的師設成駐守。`:''}\n大半部隊要回國的集團軍會解除前線與目標,改成預備隊。途中又開戰的話,還沒上船的會停下來。`,[['讓他們回家',()=>{const r=epiHome();toast(r.ok?`${r.n} 個師開始分批回國。`:r.why,r.ok?'good':'warn')}],['再等等',()=>{}]])}
 window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(c==='ppl'){if(kind&&kind!=='lead'&&!window._pModal)pplToast(msg,kind);return}/* 人物:自己一張卡片 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
@@ -2218,9 +2220,9 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
       tip.innerHTML=`<b>${dstr(best.d)}</b>`+rows.map(([t,ci,v])=>`<div><span style="display:inline-block;width:10px;height:3px;background:${REP_COL[ci]};vertical-align:middle"></span> ${esc(nm(t))} <b style="float:right;margin-left:12px">${v==null?'已投降':v}</b></div>`).join('');
       tip.style.display='block';const left=x/sx;tip.style.left=(left>r.width*.6?left-tip.offsetWidth-12:left+12)+'px';tip.style.top='8px'};
     hit.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
-  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(UI.evq.length)nextEvent();return}
+  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(epiReturn())return;if(UI.evq.length)nextEvent();return}
     if(e.target.closest('[data-memo]')){showMemoir(1);return}if(e.target.closest('[data-mail]')){showMail(1);return}
-    if(e.target.closest('[data-epi]')){m.hidden=true;UI.evOpen=false;m.onclick=null;window.epiShow(S.epi.P[S.epi.P.length-1]);return}
+    if(e.target.closest('[data-epi]')){UI.epiBack=null;m.hidden=true;UI.evOpen=false;m.onclick=null;window.epiShow(S.epi.P[S.epi.P.length-1]);return}
     const b=e.target.closest('[data-rm]');if(b){UI.repM=+b.dataset.rm;showReport()}}}
 // ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------
 const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',focus:'📜',gen:'🎖️',ask:'📨',hold:'🛡️',mail:'✉️'};
@@ -2245,9 +2247,9 @@ function showMail(back){const m=$('modal'),L=mailBox().slice().reverse();if(back
   else{let y=0;h+='<div style="max-height:65vh;overflow:auto">';for(const q of L){const d=dateOf(q.d);if(d.y!==y){y=d.y;h+=`<h3 style="font-size:14px;margin:12px 0 4px">${y} 年</h3>`}
     h+=`<div style="border:1px solid #394033;border-radius:6px;padding:8px 10px;margin:0 0 8px"><div class="small mut">${q.t&&NATION_DEF[q.t]?flagHTML(q.t,'s')+' ':''}<b style="color:#ece4cf">${esc(q.h)}</b> · ${dstr(q.d)}</div><div style="margin-top:4px;white-space:pre-wrap">${esc(q.x)}</div>${q.w?`<div class="small mut" style="margin-top:4px">${esc(q.w)}</div>`:''}</div>`}h+='</div>'}
   m.innerHTML=h+'</div>';m.hidden=false;UI.evOpen=true;
-  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.mailBack=0;if(UI.evq.length)nextEvent();return}
+  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.mailBack=0;if(epiReturn())return;if(UI.evq.length)nextEvent();return}
     if(e.target.closest('[data-mback]')){UI.mailBack=0;showReport()}}}
-window.showMail=showMail;/* 測試用 */
+window.showMail=showMail;window.pnGainHTML=pnGainHTML;window.nvSide=nvSide;/* 測試用 */
 function showMemoir(back){const m=$('modal'),C=S.chron||[];const ys=[...new Set(C.map(l=>dateOf(l.d).y))];
   if(UI.memY==null||!ys.includes(UI.memY))UI.memY=ys.length?ys[ys.length-1]:dateOf(S.day).y;if(back!=null)UI.memBack=back;
   const L=C.filter(l=>dateOf(l.d).y===UI.memY);const cnt={};for(const l of L)cnt[l.k]=(cnt[l.k]||0)+1;
@@ -2258,7 +2260,7 @@ function showMemoir(back){const m=$('modal'),C=S.chron||[];const ys=[...new Set(
     let mo=0;h+='<div style="max-height:60vh;overflow:auto">';for(const l of L){const t=dateOf(l.d);if(t.m!==mo){mo=t.m;h+=`<h3 style="font-size:14px;margin:10px 0 2px">${t.m} 月</h3>`}h+=`<div class="small"><span class="mut">${t.m}月${t.d}日</span> ${CHRON_IC[l.k]||'·'} ${esc(l.msg)}</div>`}h+='</div>';
     const i=ys.indexOf(UI.memY);h+=`<div class="btns">${i>0?`<button class="sm" data-my="${ys[i-1]}">← ${ys[i-1]} 年</button>`:''}${i<ys.length-1?`<button class="sm" data-my="${ys[i+1]}">${ys[i+1]} 年 →</button>`:''}</div>`}
   h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
-  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.memBack=0;renderPane(true);if(UI.evq.length)nextEvent();return}
+  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.memBack=0;renderPane(true);if(epiReturn())return;if(UI.evq.length)nextEvent();return}
     if(e.target.closest('[data-mback]')){UI.memBack=0;showReport();return}
     const b=e.target.closest('[data-my]');if(b){UI.memY=+b.dataset.my;showMemoir()}}}
 // ---------- 新手教學 ----------
