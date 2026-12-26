@@ -13,6 +13,9 @@ const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+
  {const N=mk();for(const u of S.units)if(u.tag==='ENG'&&u.type==='arm'){u.type='inf';u.tp='inf'}full(.05);window.homeDanger=()=>true;aiConvert(N);ok('本土危急:不拿步兵換',inf()===0);window.homeDanger=hd}
  {const N=mk();full(.05);const L=S.units.filter(u=>u.tag==='ENG'&&!u.sea&&!disbandWhy(u));for(const u of L.slice(0,8)){u.type='arm';u.tp='o'}N.tpl.o={n:'舊',b:{arm:4,inf:1,art:1}};for(const u of L.slice(8))if(u.type==='arm'){u.type='inf';u.tp='inf'}window.homeDanger=()=>true;aiConvert(N);ok('後方輕坦師換中坦',arm()>=1,arm());window.homeDanger=hd;
   const u=cv()[0],old=JSON.stringify(N.tpl.arm.b);N.done.push('mech1','arm3');N._m=null;aiTplGen(N,N.tpl.arm);ok('改編中範本又更新:照當初那一版完成',u.cv.t!=='arm'&&JSON.stringify(N.tpl[u.cv.t].b)===old,u.cv.t);const t=u.cv.t;u.cv.d=0;cvTick();ok('完成',u.tp===t&&!u.cv)}
+ {const N=mk();N.tpl.o={n:'舊',b:{arm:4,inf:1,art:1}};const L=S.units.filter(u=>u.tag==='ENG'&&!u.sea&&!disbandWhy(u));for(const u of S.units)if(u.tag==='ENG'){u.type='inf';u.tp='inf'}for(const u of L.slice(0,1)){u.type='arm';u.tp='o'}
+  full(0);aiConvert(N);ok('還練得出新裝甲師:舊的先不換',arm()===0,arm());N._cvd=null;N.war=[];full(.05);aiConvert(N);ok('和平時期裝甲師還不夠:也不換',arm()===0,arm());
+  N.war=['GER'];for(const u of L.slice(1,8)){u.type='arm';u.tp='o'}N._cvd=null;full(0);aiConvert(N);ok('裝甲師夠了:才換舊的',arm()>=1,arm())}
  {const N=mk();full(.05);for(const u of S.units)if(u.tag==='ENG'&&u.type==='arm'){u.type='inf';u.tp='inf'}for(const k of['tank','mtank','htank'])N.stock[k]=10;genSync(N);aiConvert(N);ok('坦克不夠一個師:不改',cv().length===0)}
  window.mobInfo=mi;return R});
 for(const x of R)console.log(x);const bad=R.filter(x=>x.startsWith('錯')).length;if(bad||er.length)console.log('錯誤',JSON.stringify(er),'失敗',bad);await b.close();process.exit(bad||er.length?1:0)})().catch(e=>{console.log('ERR',e.message);process.exit(1)})
