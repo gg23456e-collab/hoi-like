@@ -1839,7 +1839,7 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   ${(()=>{const n=[];if(S.exp&&!stopped&&D.length&&dDays<=aDays){const oa=avg(A,u=>u.org-lossA*dDays*strOrg(u));if(oa<.3)n.push(`預計守軍撤退時,攻方組織度只剩約 ${pct(Math.max(0,oa))},低於 30% 的師無法立即追擊佔領(追擊需要 30% 以上,並再消耗 20%),要等休整或後續部隊跟上`)}
     {const w=(l,t)=>{const k=l.filter(u=>strOrg(u)>1).length;if(k&&!stopped)n.push(`${t}有 ${k} 個師兵力低於 50%,組織度掉得更快(兵力 30% 時 2 倍,10% 以下 3 倍)`)};w(D,'守方');w(A,'攻方')}
     if(!stopped){const r=btInSum(p),w=(k,t)=>k?`${t}補進 ${k} 個師`:'',x=[w(r.d,'守方'),w(r.a,'攻方')].filter(Boolean);if(x.length&&r.n>0)n.push(`過去 ${r.n} 天${x.join('、')}${r.d&&dDays<=aDays?'。預估天數沒有把之後的援軍算進去':''}`)}
-    /* 守軍換班:攻方有裝甲師時較難換(ai.js drFree) */if(S.exp&&!stopped&&D.length&&typeof drFree==='function'){const k=drFree(p);if(k<1)n.push(`攻方裝甲部隊壓著,守軍${k<=0?'來不及換班':`較難換班(同時接班的師約為平常的 ${Math.round(k*100)}%)`}`)}
+    /* 守軍換班:攻方有裝甲師、守軍被壓著打時較難換(ai.js drFree) */if(S.exp&&!stopped&&D.length&&typeof drFree==='function'){const k=drFree(p);if(k<.995){const w=[drArm(p)<.995?'攻方裝甲部隊壓著':'',drPress(p)<.995?'守軍被壓著打':''].filter(Boolean).join('、');n.push(`${w},${k<=.005?'來不及換班':`較難換班(同時接班的師約為平常的 ${Math.round(k*100)}%)`}`)}}
     if(me==='d'&&b.dirs>1&&b.wA>b.wD)n.push(`敵軍從 ${b.dirs} 個方向進攻,攻方戰場寬度增加 ${Math.round((b.wA/b.wD-1)*100)}%,守方寬度不變:後面的守軍再多也上不了場。奪回或守住側翼的省份(減少進攻方向),比再往這一省加兵有效`);
     if(me==='a'&&!stopped&&b.r<.35)n.push('戰力比過低,繼續進攻只會耗損組織度與兵力。集團軍自己發動的進攻會自動停止;手動下令的進攻請自行撤回');
     return n.length?`<div class="small" style="margin-top:4px;color:#e0c070">${n.map(esc).join('<br>')}</div>`:''})()}

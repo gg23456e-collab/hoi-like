@@ -7,6 +7,7 @@ const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+
  const v=s.r.filter(u=>u._dr===E);for(const u of v){u.p=E;u.path=[]}rebuildIndex();relieveGuard();ok('到了才換,一換一',s.d.filter(u=>u.path.length&&u.path[0]===Q).length===v.length,v.length);
  s=set(0);for(const u of s.d){u._ob.o=.51}relieveGuard();ok('組織度幾乎沒掉就不叫人',go()===0,go());
  s=set(2);PT[E]!=='mountain'&&0;const fm=drFree(E);ok('山地裝甲只算一半',Math.abs(fm-(1-2/13*1.5))<1e-6,fm);const t0=PT[E];PT[E]='plains';const f2=drFree(E);s=set(5);PT[E]='plains';ok('平原 2 個約一半、5 個不能換',f2>.5&&f2<.58&&drFree(E)===0,[f2,drFree(E)]);relieveGuard();ok('裝甲壓著就不換',go()===0);PT[E]=t0;
+ s=set(0);const pr=r=>{S.battles=[{E,r,at:'JAP',dt:'CHI'}];return drPress(E)};ok('戰力比 1 以下照常、1.5 一半、2 以上不能換',pr(.8)===1&&pr(1)===1&&Math.abs(pr(1.5)-.5)<1e-9&&pr(2)===0&&pr(3)===0);ok('同省幾場看最吃緊的',(S.battles=[{E,r:.5},{E,r:1.5},{E:E+1,r:9}],Math.abs(drPress(E)-.5)<1e-9));s=set(0);S.battles=[{E,r:2.2,at:'JAP',dt:'CHI'}];relieveGuard();ok('被壓著打就不換',go()===0,go());
  s=set(0,'CHI');s.r.forEach(u=>u.man=true);relieveGuard();ok('玩家手動的師不動',go()===0);s=set(0,'CHI');s.r.forEach(u=>u.gar=true);relieveGuard();ok('駐守的師不動',go()===0);s=set(0,'CHI');relieveGuard();ok('玩家的集團軍適用、寫戰報',go()>0&&S.log.some(l=>JSON.stringify(l).includes('過去接班')),go());
  return R});
 for(const x of R)console.log(x);const bad=R.filter(x=>x.startsWith('錯')).length;if(bad||er.length)console.log('錯誤',JSON.stringify(er),'失敗',bad);await b.close();process.exit(bad||er.length?1:0)})().catch(e=>{console.log('ERR',e.message);process.exit(1)})

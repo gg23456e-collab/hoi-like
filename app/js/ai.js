@@ -541,9 +541,12 @@ function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).lengt
 // 原本只有進攻方會換班:守軍同一批人打到組織度耗盡,隔壁的師只在旁邊看。
 // 接班的師先走過去,到了之後打累的才退到隔壁休整(不會先走空)。隔壁自己在挨打、或借出後擋不住那邊的敵軍(和進攻換班相同的留守標準)就不借。
 // 手動下令、駐守的師不動;玩家只用同一個集團軍的師,並遵守留守設定。CAPT=nodrl 關閉
-// 攻方有裝甲師時守軍較難換班(1940 年法國有預備隊,但裝甲部隊推進太快,來不及調上去):同時在路上的接班人數 × drFree。
-// drFree = 1 − 攻方裝甲師比例 × DR_ARM,最低 0;山地的裝甲只算一半。例:13 個師裡 2 個裝甲約一半、3 個約三成、5 個以上不能換
-const DR_ARM=3;function drFree(E){let n=0,a=0;for(const u of S.units)if(u.att===E&&!u.sea){n++;if(u.type==='arm')a++}return n?Math.max(0,1-a/n*DR_ARM*(PT[E]==='mountain'?.5:1)):1}
+// 守軍換班的難易(0.55,所有國家相同):可以同時在路上的接班人數 = 打累的師數 × drFree,兩個比例相乘。
+// 裝甲(drArm):1940 年法國有預備隊,但裝甲部隊推進太快,來不及調上去。1 − 攻方裝甲師比例 × DR_ARM,最低 0;山地的裝甲只算一半。例:13 個師裡 2 個裝甲約一半、5 個以上不能換
+// 戰力比(drPress):被壓著打時抽不出人。當天戰鬥的攻守比(戰鬥視窗的「優勢」)1 以下全部、1.5 約一半、2 以上不能換,中間逐步減少;同一省有幾場時看最吃緊的一場。CAPT=nodrp 關閉
+const DR_ARM=3;function drArm(E){let n=0,a=0;for(const u of S.units)if(u.att===E&&!u.sea){n++;if(u.type==='arm')a++}return n?Math.max(0,1-a/n*DR_ARM*(PT[E]==='mountain'?.5:1)):1}
+function drPress(E){if(typeof window!=='undefined'&&window.CAPT==='nodrp')return 1;let r=0;for(const b of S.battles||[])if(b.E===E&&b.r>r)r=b.r;return Math.max(0,Math.min(1,2-r))}
+const drFree=E=>drArm(E)*drPress(E);
 function relieveGuard(){if(!S.exp||window.CAPT==='nodrl')return;const bt=new Set();for(const u of S.units)if(u.att!=null&&!u.sea)bt.add(u.att);if(!bt.size&&!(S._dr&&S._dr>0))return;
   const come={};let nd=0;for(const u of S.units){if(u._dr==null)continue;const E=u._dr;
     /* 到了:換一個最累的退到接班的師原本的省份(或隔壁沒有在挨打的省份) */
