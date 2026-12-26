@@ -20,4 +20,4 @@ const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+
  run('南京',()=>{nw('JAP');const N=N_('JAP');ltrDaily();S.day=100;guarAdd(N,'CHI');ltrDaily();S.day=464;ltrDaily();ok('不到一年不寄',!Q('chi_year'));S.day=465;ltrDaily();ok('滿一年寄',Q('chi_year'),(S.mail||[]).slice(-1));
   nw('JAP');ltrDaily();S.day=100;guarAdd(N_('JAP'),'CHI');ltrDaily();declareWar('GER','CHI',{force:true});S.day=465;ltrDaily();ok('中國在打仗不寄',!Q('chi_year'))});
  return R});
-for(const x of R)console.log(x);const bad=R.filter(x=>x.startsWith('錯')).length;console.log('錯誤',JSON.stringify(er),'失敗',bad);await b.close();process.exit(bad||er.length?1:0)})();
+for(const x of R)console.log(x);const bad=R.filter(x=>x.startsWith('錯')).length;if(bad||er.length)console.log('錯誤',JSON.stringify(er),'失敗',bad);await b.close();process.exit(bad||er.length?1:0)})();

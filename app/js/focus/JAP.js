@@ -40,7 +40,7 @@ const J_CHI_WAR=CND.atWarWith('CHI');
 const jCalm=()=>{if(!S.fired||!S.fired.marco||!(S.firedD&&S.firedD.marco>=0)||S.warStart&&S.warStart['CHI-JAP']!=null||!alive('JAP')||!alive('CHI')||atWar('JAP','CHI')||allied('JAP','CHI'))return null;return S.jcD!=null?S.jcD:S.firedD.marco};
 /* 另一條路(0.54.4):過了 1937/12/15(「北平的冬天」),從沒和中國開戰、也沒做「華北分離工作」。華北沒起過衝突,所以 jCalmDay 和北平的信都不適用 */
 const jQuiet=()=>S.day>=dayOf(1937,12,15)&&!(S.warStart&&S.warStart['CHI-JAP']!=null)&&alive('JAP')&&alive('CHI')&&!atWar('JAP','CHI')&&!allied('JAP','CHI')&&!jFocusDone('jap_huabei');
-const J_CALM={f:()=>jCalm()!=null||jQuiet(),t:'沒有和中國開過戰,而且盧溝橋事變選過「就地解決」,或 1937 年 12 月 15 日以後仍沒做「華北分離工作」'};
+const J_CALM={f:()=>jCalm()!=null||jQuiet(),t:'沒和中國開戰,盧溝橋「就地解決」或 1937/12/15 後沒做「華北分離工作」'};
 const jWarDays=t=>{const st=S.warStart[['JAP',t].sort().join('-')];return atWar('JAP',t)&&st!=null?S.day-st:-1};
 // 日本(與盟友)佔領的中國各派省份
 const jChinaOcc=()=>{let n=0;for(let i=0;i<NL;i++)if(CHN_SET.has(S.prov[i].o)&&!CHN_SET.has(S.prov[i].c)&&(S.prov[i].c==='JAP'||allied('JAP',S.prov[i].c)))n++;return n};
