@@ -811,9 +811,9 @@ function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.le
     log(`我方停在${SEA(f.z).name}的艦隊(${here.length>1?`${here.length} 支,`:''}合計戰力 ${Math.round(tot)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍),可能會被攻擊。${safe!=null?safeZoneTxt(tag,safe,here.reduce((a,g)=>a+navStr(g),0)):'附近沒有安全的海域。'}`,'warn','mil')}}
 // 玩家勾選「持續自動防禦」+「自動派守備到佔領區」:和電腦同一套規則(occGuardAssign)。只用預備隊、不屬於集團軍的師、沒有指派前線的集團軍;不動駐守、手動下令的師
 /* 玩家自動派守備可以調的師(預備隊、未編組的師、沒有前線或目標的集團軍、前線補給上限已滿而在後方待命的師;不動駐守、手動下令的師) */function occGuardPool(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
-  const pool=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !A||A.reserve||!A.front&&A.obj==null&&!A.hold});
+  const pool=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !A||!mzLock(N,A)&&(A.reserve||!A.front&&A.obj==null&&!A.hold)});
   /* 和自動收復本土相同:有前線的集團軍裡,因為前線補給上限已滿而在後方待命的師(不在前線上、沒有任務),最多它的待命數;本來就閒著,調走不影響前線。CAPT=oldogp 不用 */
-  if(!(typeof window!=='undefined'&&window.CAPT==='oldogp')){const set=new Set(pool);for(const A of N.armies||[]){if(!A.front||A.reserve||A.obj!=null||A.hold||A.manFront||!(A._rear>0))continue;const xs=armyUnits(N,A).filter(u=>!set.has(u)&&!u.sea&&u.hg==null&&!u.gar&&!u.man&&!u.path.length&&u.att==null&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))).slice(0,A._rear);for(const u of xs){pool.push(u);set.add(u)}}}
+  if(!(typeof window!=='undefined'&&window.CAPT==='oldogp')){const set=new Set(pool);for(const A of N.armies||[]){if(!A.front||A.reserve||A.obj!=null||A.hold||A.manFront||!(A._rear>0)||mzLock(N,A))continue;const xs=armyUnits(N,A).filter(u=>!set.has(u)&&!u.sea&&u.hg==null&&!u.gar&&!u.man&&!u.path.length&&u.att==null&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))).slice(0,A._rear);for(const u of xs){pool.push(u);set.add(u)}}}
   return pool}
 /* 缺守軍的佔領省份(需要守備、守軍不足、也沒有守軍正在前往) */function occGuardMissing(tag){if(!S.exp)return[];const L=occGuardList(tag);return L.filter(p=>resGar(p)<RES_GAR&&!S.units.some(u=>u.tag===tag&&u.og===p&&!u.dead))}
 function playerOccGuard(N){const tag=N.tag;
@@ -856,9 +856,9 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
   // 可用的部隊:不含駐守、手動下令、有進攻目標、固守或玩家手動指定前線的集團軍
   const avail=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !(A&&(A.obj!=null||A.hold||A.manFront))});/* 玩家手動指定前線的集團軍(例如比利時邊境布防)也不動用 */if(!avail.length)return;
   // 從後方調兵只用:預備隊、不屬於集團軍的師、沒有指派前線的集團軍(有前線的集團軍由它自己的計畫調度)
-  const mine=avail.filter(u=>{const A=u.army!=null&&Ar[u.army];return !A||A.reserve||!A.front});
+  const mine=avail.filter(u=>{const A=u.army!=null&&Ar[u.army];return !A||!mzLock(N,A)&&(A.reserve||!A.front)});
   /* 另外:有前線的集團軍裡,因為前線補給上限已滿而在後方待命的師(不在前線上、沒有任務),最多它的待命數;本來就閒著,調走不影響前線 */
-  {const set=new Set(avail);for(const A of N.armies||[]){if(!A.front||A.reserve||!(A._rear>0))continue;const xs=armyUnits(N,A).filter(u=>set.has(u)&&!u.path.length&&u.att==null&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))).slice(0,A._rear);for(const u of xs)if(!mine.includes(u))mine.push(u)}}
+  {const set=new Set(avail);for(const A of N.armies||[]){if(!A.front||A.reserve||!(A._rear>0)||mzLock(N,A))continue;const xs=armyUnits(N,A).filter(u=>set.has(u)&&!u.path.length&&u.att==null&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))).slice(0,A._rear);for(const u of xs)if(!mine.includes(u))mine.push(u)}}
   const RT=rtTrack(N);
   const stopped=e=>(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)||(RT[e]&&((RT[e].give!=null)||(RT[e].lastF!=null&&S.day-RT[e].lastF<20)));
   const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped,{stage:true,max:1});

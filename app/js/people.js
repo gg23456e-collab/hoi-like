@@ -204,7 +204,7 @@ function organize(N){N.armies=N.armies||[];const mine=S.units.filter(u=>u.tag===
   // 元帥:每 MAR_MAX 個集團軍一位(只有集團軍數 ≥ 2 時)
   // 測試版:每位元帥可統領的集團軍數可以不同(例如艾森豪 7 個)
   if(N.armies.length>=2){const mars=gensOf(N.tag).filter(g=>g.mar&&!N.armies.some(A=>A.gen===g.id)&&(!S.exp||p2GenUsable(g))).sort((a,b)=>b.sk-a.sk);
-    let i=0;for(const M of mars){const cap=S.exp&&p2G(M)&&p2G(M).marMax||MAR_MAX;for(let k=0;k<cap&&i<arms.length;k++)arms[i++].mar=M.id}for(;i<arms.length;i++)arms[i].mar=null}
+    if(!N.ai&&typeof mzKeep==='function')mzKeep(N,mars,arms);else{let i=0;for(const M of mars){const cap=S.exp&&p2G(M)&&p2G(M).marMax||MAR_MAX;for(let k=0;k<cap&&i<arms.length;k++)arms[i++].mar=M.id}for(;i<arms.length;i++)arms[i].mar=null}}
   else for(const A of N.armies)if(A.mar&&S.exp&&!p2GenUsable(S.gens[A.mar]))A.mar=null}
 // ---------- AI 顧問 ----------
 function aiPeople(N){if(p2On(N))return p2AI(N);if((N.pp||0)<ADV_COST)return;const have=new Set(advHired(N).map(a=>a.role));
