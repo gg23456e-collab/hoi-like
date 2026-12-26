@@ -42,4 +42,22 @@ function cvTick(){let R=null;for(const u of S.units){const c=u.cv;if(!c)continue
   if(R)for(const t in R){const q=R[t],P0=[...q.p];log(`改編完成:${q.n} 個師改成${tplStats(N_(S.player),t).n}(${P0.slice(0,3).map(pname).join('、')}${P0.length>3?' 等地':''})。組織度會慢慢恢復。`,'good','mil')}}
 const cvLeft=u=>Math.ceil(u.cv.d/(1+(mods(N_(u.tag)).trainSpd||0)));
 function cvTxt(u){return u.cv?`改編成${(N_(u.tag).tpl[u.cv.t]||{}).n||'新編制'}中,${cvPaused(u)?'暫停(正在挨打或斷補給),':''}剩 ${cvLeft(u)} 天`:''}
-if(typeof window!=='undefined')Object.assign(window,{cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});
+/* ---------- 電腦使用改編(所有國家相同,規則和玩家一樣) ----------
+   一、動員率到門檻、不能再練新師時,用後方最弱的步兵師改成裝甲師(原本坦克堆在倉庫:1941/12 英國動員率 42.4%、中坦 119 輛開不了訓)。裝甲師最多約兩成。
+   二、後方的舊型裝甲師換成現在的裝甲師範本(輕坦換中坦);還能練新裝甲師時,先留一個新師要用的。
+   只動後方:兩省以內沒有敵方省份或敵軍;守軍、待命登陸、志願軍、精銳、增援中的師不動。倉庫先留現有的師要補的。每 10 天最多全軍 3%。
+   首都受威脅時全部停下;本土丟掉 5% 以上時不拿步兵換裝甲。CAPT='nocv' 關閉 */
+const CV_STEP=10,CV_R=.03;
+function cvRear(u){if(cvWhy(u,'arm')||u.hg!=null||u.og!=null||u.gar||u.vol||u.elite||u._xf||u._stg>S.day||u._rf>S.day||cgLock(u))return false;
+  for(const q of NB[u.p])if(q<NL)for(const r of NB[q])if(r<NL&&(atWar(u.tag,S.prov[r].c)||hostileUnits(u.tag,r).length))return false;return true}
+function aiConvert(N){if(!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.day-N._cvd<CV_STEP)return;N._cvd=S.day;const T=N.tpl&&N.tpl.arm;if(!T||!has(N,'arm1')||!tplCanUse(N,T))return;
+  const us=S.units.filter(u=>u.tag===N.tag&&(UT(u),true));if(capThreat(N)){for(const u of us)if(u.cv)cvCancel(N,u);return}
+  if(aiUnderstrength(N)||confCapped(N))return;
+  const tp=tplStats(N,'arm'),mn=Object.keys(TANK_EQ).filter(k=>tp.eq[k]).sort((a,b)=>tp.eq[b]-tp.eq[a])[0];if(!mn||!((N.stock[mn]||0)>0))return;
+  /* 現有的師還缺多少:先留給補充 */const gap={};for(const u of us)if(!u.sea&&u.str<1){const e=UT(u).eq;for(const k in e)gap[k]=(gap[k]||0)+e[k]*(1-u.str)}
+  const arm=us.filter(u=>u.type==='arm'||u.cv&&u.cv.t==='arm').length,room=Math.floor(us.length/5)-arm-N.train.filter(t=>t.t==='arm').length,full=mobInfo(N,tp.mp).pen>(N.war.length?AI_MOB_WAR:0);
+  let left=Math.max(1,Math.round(us.length*CV_R));const go=(L,keep)=>{let n=0;for(const u of L){if(left<=0)break;const d=cvDiff(N,u,'arm',1);if(d.mp>0&&N.mp<d.mp+5)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)<d.need[k]+(gap[k]||0)+(keep&&tp.eq[k]||0)))continue;const m=cvStart(N,[u],'arm');n+=m;left-=m}return n};
+  const W=N._cvN=N._cvN||{i:0,t:0};const main=u=>{const e=UT(u).eq;return Object.keys(TANK_EQ).filter(k=>e[k]).sort((a,b)=>e[b]-e[a])[0]};
+  if(full&&room>0&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id).slice(0,room);W.i+=go(L,false)}
+  if(left>0)W.t+=go(us.filter(u=>u.type==='arm'&&u.tp!=='arm'&&main(u)!==mn&&cvRear(u)).sort((a,b)=>b.str-a.str||a.id-b.id),!full&&room>0)}
+if(typeof window!=='undefined')Object.assign(window,{aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});

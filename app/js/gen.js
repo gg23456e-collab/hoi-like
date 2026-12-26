@@ -100,7 +100,7 @@ function tankUseTick(N){if(!tkOn())return;const L=N._tkL;if(L&&S.day-L.d<TK_STEP
 const tankTpl=N=>{const e=tplStats(N,'arm').eq||{},o={};for(const k in TANK_EQ)if(e[k])o[k]=e[k];return o};
 function tankGap(N){const g={tank:0,mtank:0,htank:0};for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq;for(const k in g)if(e[k])g[k]+=e[k]*(1-u.str)}return g}
 /* 還能再練幾個裝甲師:裝甲師兩成的上限、動員上限取較少的;至少算 1 個 */
-function tankRoom(N){let n=0,a=0;for(const x of S.units)if(x.tag===N.tag){n++;if(x.type==='arm')a++}
+function tankRoom(N){let n=0,a=0;for(const x of S.units)if(x.tag===N.tag){n++;if(x.type==='arm'||x.cv&&x.cv.t==='arm')a++}
   let room=Math.max(0,Math.ceil(n/5)-a);const tp=tplStats(N,'arm');if(typeof mobInfo==='function'){const m=mobInfo(N);room=Math.min(room,Math.max(0,Math.floor((m.thr*m.pop-m.sol)/Math.max(1,tp.mp||1))))}return Math.max(1,room)}
 /* 新裝甲師要用的型號夠不夠:缺額 + 60 天用量 + 還能練的裝甲師要用的 */
 function tankFull(N){const T=tankTpl(N),ks=Object.keys(T);if(!ks.length)return false;const g=tankGap(N),u=(N._tkU&&N._tkU.u)||{},room=tankRoom(N);
@@ -135,8 +135,9 @@ function aiTplGen(N,T){const mk=has(N,'arm2'),hv=has(N,'arm3');const inf=has(N,'
   const b=Object.assign(mk?(hv?{marm:3,harm:1}:{marm:4}):{arm:4},inf,{art:1});if(JSON.stringify(b)===JSON.stringify(T.b))return;
   /* 已成軍的師保留舊範本(繼續用舊坦克、兵力不變),新訓練的師才用新範本 */
   const us=S.units.filter(u=>u.tag===N.tag&&!u.sea&&(UT(u),u.tp==='arm'));
-  if(us.length){const tk=Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank';const id='arm_'+tk+'_'+S.day;
-    N.tpl[id]={n:T.n+'('+EQ[tk].n.replace('型坦克','坦')+')',b:Object.assign({},T.b)};for(const u of us)u.tp=id}
+  const cv=S.units.filter(u=>u.tag===N.tag&&u.cv&&u.cv.t==='arm');/* 正在改編成這個範本的師:照當初付的裝備完成舊的那一版 */
+  if(us.length||cv.length){const tk=Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank';const id='arm_'+tk+'_'+S.day;
+    N.tpl[id]={n:T.n+'('+EQ[tk].n.replace('型坦克','坦')+')',b:Object.assign({},T.b)};for(const u of us)u.tp=id;for(const u of cv)u.cv.t=id}
   T.b=b}
 // 選取部隊的裝備代數(介面):各項裝備的平均代數
 function genSelHTML(us){const o=[];for(const k of GEN_KEYS){let s=0,n=0;for(const u of us){const e=UT(u).eq[k];if(e){const w=e*u.str;s+=genU(u,k)*w;n+=w}}if(!n)continue;const g=s/n;

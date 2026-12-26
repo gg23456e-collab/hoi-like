@@ -6,7 +6,7 @@ function isAI(t){return alive(t)&&N_(t).ai}
 function aiTpl(N){const T=N.tpl&&N.tpl.arm;if(!T||N.tag===S.player)return;if(S.exp)return aiTplGen(N,T);if(has(N,'mech1')&&!T.b.mech){T.b={arm:4,mech:2,art:1}}else if(has(N,'mot1')&&!T.b.mot&&!T.b.mech){T.b={arm:4,mot:1,art:1}}}
 function aiTick(N){aiTpl(N);
   if(S.day-(N._ll||-99)>30||lineFactories(N)!==availMil(N)){autoLines(N);N._ll=S.day}
-  aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);aiDemob(N);
+  aiResearch(N);aiPeople(N);aiBuild(N);aiShips(N);aiTrain(N);if(typeof aiConvert==='function')aiConvert(N);aiDemob(N);
   aiHomeGuard(N);cityGuard(N);beachHead(N);aiArmor(N);aiReinforce(N);aiArmy(N);aiDecongest(N);capSpread(N);aiNavy(N);expForce(N);aiInvade(N);aiDiplo(N);
 }
 // 本土守備:交戰中的電腦國家保留守軍(守軍不參與前線分配)。首都一定至少留 1 個師(即使首都已是前線);只剩 3 省以下的國家每省至少 1 個師
@@ -345,7 +345,7 @@ function capThreat(N){const c=N.capital;if(c==null||c<0)return false;return [c,.
 const DMB_DAYS=10,DMB_R=.03;
 function aiDemob(N){if(!S.exp||mobOld()||window.CAPT==='olddmb'||!N.war.length||S.day-(N._dmb||-99)<DMB_DAYS)return;const pen=x=>mobInfo(N,-x).pen;if(pen(0)<=AI_MOB_CRISIS)return;N._dmb=S.day;
   const us=S.units.filter(u=>u.tag===N.tag),max=Math.max(1,Math.round(us.length*DMB_R));if(us.length<=5)return;
-  const L=us.filter(u=>!u.sea&&u.type==='inf'&&u.hg==null&&u.og==null&&!u.vol&&!u.elite&&!u._xf&&!(u._stg>S.day)&&!(u._rf>S.day)&&!cgLock(u)&&!disbandWhy(u)).sort((a,b)=>a.str-b.str||a.id-b.id);
+  const L=us.filter(u=>!u.sea&&!u.cv&&u.type==='inf'&&u.hg==null&&u.og==null&&!u.vol&&!u.elite&&!u._xf&&!(u._stg>S.day)&&!(u._rf>S.day)&&!cgLock(u)&&!disbandWhy(u)).sort((a,b)=>a.str-b.str||a.id-b.id);
   const out=[];let x=0;for(const u of L){if(out.length>=max||pen(x)<=AI_MOB_CRISIS)break;out.push(u);x+=(UT(u).mp||0)*u.str}
   if(out.length){disbandUnits(N,out);N._dmbN=(N._dmbN||0)+out.length}}
 function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(confCapped(N))return;/* 和會:中立小國軍隊上限 */
@@ -356,7 +356,7 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
   const maxQ=war?(S.exp&&typeof homeDanger==='function'&&homeDanger(N)?15:6):3;
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
   while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
-    const arms=S.units.filter(u=>u.tag===N.tag&&u.type==='arm').length;
+    const arms=S.units.filter(u=>u.tag===N.tag&&(u.type==='arm'||u.cv&&u.cv.t==='arm')).length;
     const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
     if(confCapped(N))break;if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war&&!mobOld()&&(homeDanger(N)||capThreat(N))?AI_MOB_CRISIS:war?AI_MOB_WAR:0))break;
