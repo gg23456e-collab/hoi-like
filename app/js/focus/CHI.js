@@ -99,7 +99,7 @@ function chiLeague(N){const foe=chiFoe(N);if(!foe)return;const fn=nm(foe);for(co
 // 中國遠征軍:部署在昆明,昆明不在手上就放在離昆明最近的省份
 function chiExped(N,n){const k=provByCity('昆明');let p=k>=0&&S.prov[k].c===N.tag?k:-1;
   if(p<0&&k>=0){let b=1e9;for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&P[i].tag===N.tag){const d=km(i,k);if(d<b){b=d;p=i}}}
-  if(p<0){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+  if(p<0){FX.div(N,n);return}n=confFit(N,n);for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
 
 // ---------- 援華運輸路線:對日戰爭期間,援助要有路才運得進來,超過上限的部分不會送達(玩家和電腦相同) ----------
 // 西北公路:蘇聯的援助,最多 9(1937–39 年電腦局實際就是 9,不受影響;第一次試過 6,重慶 4 局全失守)。海外(美國等):滇緬公路 6;駝峰航線(0.49 起可以和滇緬公路同時使用)第 1 年 3、第 2 年 6、第 3 年起 9;中印公路 +3。

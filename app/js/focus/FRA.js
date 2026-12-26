@@ -39,7 +39,7 @@ function fraRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i
   refreshAll();const rd=Math.round(60*(1-(mods(N).relocFast||0)));if(mil)addSpirit(N,'chi_reloc',rd,+(mil/Math.max(1,N.cMil)).toFixed(3));
   if(N.tag===S.player)log(`工業分散:${mil} 座軍工廠、${civ} 座民用工廠搬到後方${mil?`,搬遷的軍工廠停工 ${rd} 天${rd<60?'(顧問縮短,原本 60 天)':''}`:''}。`,'good')}
 // 在北非部署部隊(阿爾及爾優先)
-function fraDivAfrica(N,n,paid){const a=provByCity('阿爾及爾');const L=fraNAfrica(N);const p=(a>=0&&S.prov[a].c===N.tag)?a:L[0];if(paid){decDiv(N,n,p==null?undefined:p);return}if(p==null){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}/* paid:決議組建,扣裝備與人力 */
+function fraDivAfrica(N,n,paid){const a=provByCity('阿爾及爾');const L=fraNAfrica(N);const p=(a>=0&&S.prov[a].c===N.tag)?a:L[0];if(paid){decDiv(N,n,p==null?undefined:p);return}if(p==null){FX.div(N,n);return}n=confFit(N,n);for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}/* paid:決議組建,扣裝備與人力 */
 // 德軍、法軍在法德邊境的兵力
 function fraBorderPow(tag,foe){let p=0;for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==tag&&!allied(tag,c))continue;if(!NB[i].some(x=>x<NL&&S.prov[x].c===foe))continue;for(const u of S.at[i]||[])if(u.tag===tag)p+=unitPow(u,i,false)}return p}
 const F_SAAR={f:N=>atWar(N.tag,'GER')&&fraBorderPow('GER','FRA')<fraBorderPow(N.tag,'GER')*.5,t:'與德國交戰中,且德國在法德邊境的兵力少於法國的一半'};

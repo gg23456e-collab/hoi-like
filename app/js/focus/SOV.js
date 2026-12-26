@@ -45,7 +45,7 @@ const S_SIB={f:N=>atWar(N.tag,'GER')&&(hasNap(N.tag,'JAP')||!alive('JAP')||!atWa
 // 烏拉爾山以東的本土省份
 const sovEast=(N,lon)=>{const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&P[i].tag===N.tag&&P[i].lon>=lon)L.push(i);return L};
 // 在指定城市部署步兵師
-function sovDivAt(N,n,city){const p=provByCity(city);if(p<0||S.prov[p].c!==N.tag){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+function sovDivAt(N,n,city){const p=provByCity(city);if(p<0||S.prov[p].c!==N.tag){FX.div(N,n);return}n=confFit(N,n);for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
 // 工業東遷:離敵軍 300 公里內的工廠(最多 20 座,軍工優先)搬到烏拉爾以東離敵軍最遠的省份;搬遷的軍工廠停工 60 天(與中國「工廠內遷」同一套做法)
 function sovRelocate(N){const en=[];for(let i=0;i<NL;i++)if(atWar(N.tag,S.prov[i].c))en.push(i);
   const dmin=i=>{let d=1e9;for(const e of en){const x=km(i,e);if(x<d)d=x}return d};

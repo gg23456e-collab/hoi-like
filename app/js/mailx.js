@@ -11,6 +11,7 @@ const WL={
   siege:['首都的鐘還是每天準時敲。昨天慢了一分鐘,全城的人都注意到了。'],
   move:['政府搬家了,新地址寫在背面。辦公桌還沒到,這封信是在箱子上寫的。'],
   long:['兩國外交部通了三年電話,每次都從軍情開始。今天第一次,有人先問了天氣。'],
+  calm:['這一年,邊界沒有新的消息。我們第一次覺得,沒有消息也是好消息。'],
   win:['街上有人舉著貴國的國旗。拿反了,沒有人在意。']};
 const wlOn=()=>ltrOn()&&!(typeof window!=='undefined'&&window.CAPT==='nowl');
 const wlS=()=>{const L=ltrS();return L.wl=L.wl||{u:{},cat:{},yr:null,camp:{},eq:{},back:{},lost:{},win:{},d0:S.day}};
@@ -38,14 +39,22 @@ function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),ad
     if(W.eq[t]!=null&&S.day-W.eq[t]>=WL_AID)add(4,'aid',t,`${ltrYm(W.eq[t])},我國送過裝備給${nm(t)}。`);
     if(m===12&&dateOf(S.day).d>=10&&x.d>=WL_YEAR)add(5,'xmas',t,`兩國一起和${nm(x.e)}作戰已經超過一年。`);
     if(x.d>=WL_LONG)add(3,'long',t,`兩國一起和${nm(x.e)}作戰已經超過三年。`)}
+  /* 和平:雙方都打過仗、都已經一年沒有交戰,而且同陣營滿一年 */{const ok=t=>{const d=typeof postLastWar==='function'?postLastWar(N_(t)):null;return d!=null&&S.day-d>=WL_YEAR};
+    if(ok(me)){const J=S.facJ||{},c=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&(J[N.tag]==null||S.day-J[N.tag]>=WL_YEAR)&&ok(N.tag)).sort((a,b)=>(J[b.tag]!=null)-(J[a.tag]!=null)||b.vp-a.vp)[0];if(c)add(1,'calm',c.tag,`我國和${nm(c.tag)}都已經超過一年沒有打仗。`)}}
   return R.map(r=>[...r,WL[r[1]].find(x=>!W.u[x])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0])}
 function wlYr(W){const y=dateOf(S.day).y;if(!W.yr||W.yr.y!==y)W.yr={y,n:0};return W.yr}
-function wlSend(){const W=wlS(),L=ltrS(),me=S.player,Y=wlYr(W);if(!N_(me).war.length&&!Object.keys(W.win).length||Y.n>=WL_YR||L.q.length&&S.day-L.last<LTR_GAP+5||S.day-L.last<LTR_GAP||S.hm&&S.day-S.hm.last<WL_HOME)return;
+function wlSend(){const W=wlS(),L=ltrS(),me=S.player,Y=wlYr(W);if(Y.n>=WL_YR||L.q.length&&S.day-L.last<LTR_GAP+5||S.day-L.last<LTR_GAP||S.hm&&S.day-S.hm.last<WL_HOME)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   const q=wlList()[0];if(!q)return;const[,c,t,w,i,x]=q;Y.n++;W.u[x]=S.day;W.cat[c]=S.day;L.last=S.day;
   const ti=`${nm(t)}來信`;mailAdd(t,ti,x,w,i!=null?pname(i):null);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(t,ti,`${x}\n\n(${w})`)}
+/* 我國暫管的地期滿歸還:幾天後從還回去的最大城市寄來一封。不佔每年的額度;同一句一局只寄一次 */
+const ADM_DAYS=5,ADM_L=['代管的旗子今天降下來了。繩子打了死結,是貴國的士兵幫忙解開的。','代管的旗子今天降下來了。鑰匙放在桌上,旁邊有一張紙條,寫著哪一把比較難轉。'];
+window.admLtr=function(o,L){if(!wlOn())return;const p=L.find(i=>PV[i]>=5&&pname(i)!=='南京');if(p==null)return;/* 沒有我軍駐守過,就不提士兵 */S.admQ={d:S.day+ADM_DAYS,t:o,p,g:S.admG&&S.admG.includes(p)?1:0}};
+function admSend(){const q=S.admQ;if(!q||S.day<q.d)return;if(typeof UI!=='undefined'&&UI.evOpen)return;delete S.admQ;const x=ADM_L[q.g?0:1];if(!alive(q.t)||atWar(S.player,q.t)||S.prov[q.p].c!==q.t||mailBox().some(m=>m.x===x))return;
+  const ti=`${pname(q.p)}來信`,w=`我國暫管期滿,${pname(q.p)}歸還${nm(q.t)}。`;ltrS().last=S.day;mailAdd(q.t,ti,x,w,pname(q.p));chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(q.t,ti,`${x}\n\n(${w})`)}
+{const o=window.confMonthly;if(o)window.confMonthly=function(){/* 歸還前記下哪些暫管地有我軍駐守 */try{const s=new Set(S.units.filter(u=>u.tag===S.player&&!u.sea).map(u=>u.p));S.admG=[...s].filter(i=>S.prov[i].adm&&S.prov[i].adm.by===S.player)}catch(e){}const r=o.apply(this,arguments);delete S.admG;return r}}
 {const o=window.aidSendEq;if(o)window.aidSendEq=function(D,R){const r=o.apply(this,arguments);try{if(r&&r.ok&&D&&R&&D.tag===S.player&&wlOn()){const W=wlS();if(W.eq[R.tag]==null)W.eq[R.tag]=S.day}}catch(e){}return r}}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(wlOn()){wlTrack();wlSend()}}catch(e){if(!window._wlErr){window._wlErr=1;console.error(e)}}return r}}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(wlOn()){wlTrack();admSend();wlSend()}}catch(e){if(!window._wlErr){window._wlErr=1;console.error(e)}}return r}}
 
 // ---------- 再次保證的回電 ----------
 /* 同一國收過一次回電以後,換一句沒用過的;都用過就挑最久以前的 */
