@@ -131,8 +131,10 @@ function thBuild(N,fr){const tag=N.tag,O=N._th,frS=new Set(fr);
     for(const p of t.ps)for(const x of NB[p]){if(x>=NL||seen.has(x)||!atWar(tag,S.prov[x].c)||!canStrike(tag,p,x))continue;seen.add(x);const k=NB[x].filter(q=>ps.has(q)&&canStrike(tag,q,x)).length;
       const w=Math.round((WIDTH[PT[x]]||8)*flankMult(tag,k,x))*13;const a=capPow(us.map(u=>{const c=Object.create(u);c.p=p;c.org=Math.max(.8,u.org);return[u,unitPow(c,x,true)]}),w)*zoneMod(tag,x,1),b=defEstPow(tag,x,null)*zoneMod(S.prov[x].c,x,1);t.r=Math.max(t.r,b>0?Math.min(9,a/b):a>0?9:0)}
     /* 已經在進攻或準備的,掉到門檻以下 TH_HYS 才改,免得每幾天來回換 */const go=TH_GO-(t.st==='atk'?TH_HYS:0),pr=TH_PREP-(t.st&&t.st!=='def'?TH_HYS:0);t.st=t.r>=go?'atk':t.r>=pr?'prep':'def'}
-  /* 主要戰區:原本的主要戰區要好很多才換 */const om=O&&O.m!=null&&O.L[O.m]?O.L[O.m].e:null;let m=null,mv=0;L.forEach((t,k)=>{if(t.e==null||t.st==='def'&&S.prov[t.e].o!==tag)return;const v=t.v*(t.e===om?MF_SW:1);if(v>mv){mv=v;m=k}});
-  return N._th={S:S.gseed,d:S.day,L,z,m}}
+  /* 主要戰區:選定後至少 TH_KEEP 天不換,兵力不夠(變成防守)也不換,先把兵補過去;除非已經打下或打不到。滿了以後,別區的價值要好很多才換,不因為兵力不夠而換。CAPT=oldmkeep 恢復 */const om=O&&O.S===S.gseed&&O.m!=null&&O.L[O.m]?O.L[O.m].e:null,kp=om!=null&&window.CAPT!=='oldmkeep'&&O.md!=null&&S.day-O.md<TH_KEEP?L.findIndex(t=>t.e===om):-1;let m=null,mv=0;if(kp>=0)m=kp;else L.forEach((t,k)=>{if(t.e==null||t.st==='def'&&S.prov[t.e].o!==tag&&!(t.e===om&&window.CAPT!=='oldmkeep'))return;const v=t.v*(t.e===om?MF_SW:1);if(v>mv){mv=v;m=k}});
+  const me=m!=null?L[m].e:null;return N._th={S:S.gseed,d:S.day,L,z,m,md:me!=null&&me===om&&O.md!=null?O.md:S.day}}
+/* 主要戰區需要幾個師:戰力比不到 TH_GO 時,照現在的師數按比例補到 TH_GO;已經到了就維持現在的師數,不再多拿 */
+function thNeed(T,assigned){if(!T||T.m==null||window.CAPT==='oldmkeep')return 0;const t=T.L[T.m];let n=0;for(const p of t.ps)n+=assigned[p]||0;return t.r>=TH_GO?n:Math.ceil(Math.max(1,n)*TH_GO/Math.max(.25,t.r||0))}
 const thOf=(N,p)=>{const T=N._th;return T&&T.z[p]!=null?T.L[T.z[p]]:null};
 /* 目標 e 在哪個戰區的進攻路上:主要戰區 3 分,其他不是防守的戰區 1.5 分 */
 function thVal(N,e){const T=N._th;if(!T)return 0;let b=0;T.L.forEach((t,k)=>{if(t.e==null||t.st==='def'&&k!==T.m)return;const w=k===T.m?3:1.5;if(w<=b)return;const D=thDist(N.tag,t.e);if(D[e]<0)return;if(e===t.e){b=w;return}let m=1e9;for(const p of t.ps)if(D[p]>=0&&D[p]<m)m=D[p];if(D[e]<m)b=w});return b}
@@ -368,7 +370,7 @@ const CRES_R=.12,CRES_KM=350,CRES_HOP=3/* 戰略縱深:首都離敵軍 4 個省�
 function capReserve(N,n,fr){if(!S.exp||window.CAPT==='oldres'||N.capital==null||S.prov[N.capital].c!==N.tag||n<20)return 0;const tag=N.tag;
   if(N._crs&&N._crs.d===S.day)return N._crs.v;let v=0;
   {let en=0;const seen=new Set();for(const p of fr)for(const q of NB[p]){if(q>=NL||seen.has(q))continue;seen.add(q);for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))en++}
-   if(en>=n*CRES_RATIO){const d=bfsHops(tag,[N.capital],y=>y<NL);let mn=99;for(let i=0;i<NL;i++)if(d[i]>=0&&d[i]<mn&&atWar(tag,S.prov[i].c))mn=d[i];if(mn>CRES_HOP)v=Math.round(n*CRES_R)}}
+   if(en>=n*CRES_RATIO){const d=bfsHops(tag,[N.capital],y=>y<NL);let mn=99;for(let i=0;i<NL;i++)if(d[i]>=0&&d[i]<mn&&atWar(tag,S.prov[i].c))mn=d[i];if(mn>CRES_HOP&&(mn<99||window.CAPT==='oldcrl'))v=Math.round(n*CRES_R)}}/* 0.53:敵軍從陸路走不到首都(島國)就不留,本土守備另外算。CAPT=oldcrl 恢復 */
   N._crs={d:S.day,v};return v}
 function cresZone(N,p){return N.capital!=null&&S.prov[p].c===N.tag&&km(p,N.capital)<=CRES_KM}
 /* 遠征軍上限(自己沒有前線、只在盟國領土作戰):可用兵力的 4 成,附屬國和一般國家相同(史實英國遠征軍約占陸軍 4 成)。CAPT=oldexp 回到舊版 25%(附屬國 35%) */
@@ -668,7 +670,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
        不必等到單一省份只剩一條路才撤;否則出口一斷,兩省裡堆的部隊會整批被包圍 */
     if(S.exp&&window.CAPT!=='nosal'){const frS=new Set(fr);const fN=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q));
       for(const p of fr){if(neck.has(p)||pocket.has(p))continue;const a=fN(p);
-        for(const q of a){const ex=new Set();for(const x of a)if(x!==q)ex.add(x);for(const x of fN(q))if(x!==p)ex.add(x);
+        for(const q of a){/* 其中一省是海上灘頭:海路就是出口,和單省灘頭相同(原本上海+杭州被當成突出部,分到的兵一直只有守備數)。CAPT=oldbh2 恢復 */if(window.CAPT!=='oldbh2'&&(bh(p)||bh(q)))continue;const ex=new Set();for(const x of a)if(x!==q)ex.add(x);for(const x of fN(q))if(x!==p)ex.add(x);
           if(ex.size<=1){neck.add(p);if(frS.has(q)&&!pocket.has(q))neck.add(q);if(ex.size)exP[p]=exP[q]=[...ex][0];break}}}}
     /* 多省包圍圈(所有國家相同):一塊連在一起的己方/盟友領土,陸路接不回首都(首都失守時接最大的一塊),又沒有海軍可以從港口接應時,整塊都算口袋(例如北平+天津一起被圍),套用口袋的突圍規則 */
     if(S.exp&&window.CAPT!=='oldpocket'&&fr.length){const comp=new Int32Array(NL).fill(-1),sz=[],port=[];let nc=0;
@@ -684,6 +686,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length)}
       else{dpJ=dpPlan(N,fr,mine,usable,hold,al,pt,ownC,window.CAPT==='oldstg'?null:new Set([...neck,...pocket]));dpF={};for(const p of fr)dpF[p]=hold[p];for(const j of dpJ)for(const[p,n]of j.q)if(p in dpF)dpF[p]+=n;for(const p of fr)dpF[p]=Math.min(dpF[p],Math.max(1,provCap(p)-al[p]));let x=usable;for(const p of fr){desired[p]=dpF[p];x-=dpF[p]}
         /* 後備先扣下來;多的兵力主要戰區加倍分 */const TH=thOn()&&own.length?N._th:null,wt=p=>threat[p]*(TH&&TH.m!=null&&TH.z[p]===TH.m?2:1);if(TH)x-=Math.max(0,Math.min(x,usable*TH_RSV));
+        /* 主要戰區先補到能進攻的師數,剩下的才分給其他地段 */if(TH&&TH.m!=null&&x>0){const inM=p=>TH.z[p]===TH.m&&!neck.has(p)&&!pocket.has(p);let h=0;for(const p of fr)if(inM(p))h+=desired[p];const g=Math.min(x,Math.max(0,thNeed(TH,assigned)-h));if(g>.5)x-=g-fill(p=>inM(p)?provCap(p)-al[p]-desired[p]:0,p=>threat[p],g)}
         const st=new Set();for(const j of dpJ)for(const q of j.q)st.add(q[0]);const fS=y=>fill(p=>st.has(p)?provCap(p)-al[p]-desired[p]:0,wt,y*.6)+y*.4,fH=y=>fill(p=>Math.min(provCap(p)-al[p],dpF[p]+Math.ceil(hold[p]*(DP_STAY-1)))-desired[p],wt,y);if(window.CAPT==='olddp1')fH(fS(x));else fS(fH(x))}}
     {const kin=p=>kinFront(tag,p);let kd=0,ka=0;for(const p of fr)if(kin(p)){kd+=desired[p];ka+=assigned[p]}const kc=usable*.5;if(kd>kc)for(const p of fr)if(kin(p))desired[p]*=kc/kd;N._kinLeft=kc-ka/* 危急時抽調(aiRecall)也受這個上限 */}
     // 堆疊上限:一場戰鬥只有排得進寬度的師團會上場,多出來的分到其他前線

@@ -8,6 +8,8 @@ const r=await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯
  ok('目標在 6 格內、勝利點 5 以上、是敵方的',T.L.every(t=>{if(t.e==null)return true;const d=mfHops('GER',t.ps)[t.e];return PV[t.e]>=5&&atWar('GER',S.prov[t.e].c)&&mfHops('GER',F)[t.e]<=6}));
  ok('態勢照門檻',T.L.every(t=>t.e==null?t.st==='def':t.st===(t.r>=1.3?'atk':t.r>=1?'prep':'def')));
  ok('主要戰區不是防守的',T.m==null||T.L[T.m].st!=='def'||S.prov[T.L[T.m].e].o==='GER',T.m);
+ {const om=T.L[T.m];if(om){const T9=(G._th.d=-99,om.st='def',thBuild(G,fr('GER')));ok('主要戰區 60 天內不換',T9.L[T9.m].e===om.e,[pname(om.e),T9.L[T9.m].st]);const as={};for(const q of T9.L[T9.m].ps)as[q]=2;const n=T9.L[T9.m].ps.length*2,t9=T9.L[T9.m],r9=t9.r;t9.r=.65;ok('不夠就補到 1.3',thNeed(T9,as)===Math.ceil(n*2),thNeed(T9,as));t9.r=2;ok('夠了就維持',thNeed(T9,as)===n);t9.r=r9}}
+ {const J=N_('JAP');declareWar('JAP','CHI');for(let k=0;k<8;k++)step();delete J._crs;ok('日本不留首都預備隊',capReserve(J,60,fr('JAP'))===0);window.CAPT='oldcrl';delete J._crs;const v0=capReserve(J,60,fr('JAP'));window.CAPT='';ok('舊規則會留',v0>=0,v0)}
  const e0=T.L.filter(t=>t.e!=null).map(t=>t.e);S.day+=30;const T2=thBuild(G,fr('GER'));ok('60 天內不換目標',e0.every(e=>T2.L.some(t=>t.e===e)),sh(T2));
  {const e=e0[0],o=S.prov[e].c;S.prov[e].c='GER';rebuildIndex();const T3=thBuild(G,fr('GER'));ok('打下就換',!T3.L.some(t=>t.e===e),sh(T3));S.prov[e].c=o;rebuildIndex()}
  /* 後備:堆在首都的師往前靠 */const C=N_('FRA').capital,U=S.units.filter(u=>u.tag==='FRA'&&!u.sea&&u.hg==null);for(const u of U){u.p=C;u.path=[];u.att=null;u.org=1;u.str=1;delete u._rf;delete u._stg}rebuildIndex();const n0=U.length;for(let i=0;i<30;i++){for(const N of Object.values(S.nations))if(N.tag!=='FRA')N._x=1;step()}
