@@ -1,4 +1,4 @@
-// 0.53 小修正:和會自動存檔、登陸組織度、箇朗(H=… APP=… node tests/fix53.js)
+// 0.52.3:和會自動存檔、登陸組織度、箇朗(H=… APP=… node tests/fix523.js)
 const {open}=require(process.env.H);(async()=>{const {b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
 console.log((await p.evaluate(async()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x)),zz=t=>new Promise(r=>setTimeout(r,t));
  newGame('ENG',{exp:true});UI.started=true;rebuildIndex();refreshAll();computeSupply();computeAir();const E=N_('ENG');E.ai=false;
