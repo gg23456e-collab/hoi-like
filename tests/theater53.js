@@ -1,0 +1,16 @@
+// 戰區計畫第一步(H=… APP=… node tests/theater53.js)
+const {open}=require(process.env.H);(async()=>{const {b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
+const r=await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=()=>{};window.showEvent=()=>{};
+ newGame('SWI',{exp:true});UI.started=true;rebuildIndex();refreshAll();computeSupply();computeAir();declareWar('GER','FRA');declareWar('GER','POL');declareWar('SOV','GER');
+ const fr=t=>{const l=[];for(let i=0;i<NL;i++)if(friendly(t,i)&&NB[i].some(q=>q<NL&&atWar(t,S.prov[q].c)))l.push(i);return l};const G=N_('GER'),F=fr('GER'),T=thBuild(G,F);
+ const sh=T=>T.L.map(t=>[t.e==null?null:pname(t.e),t.st,+(t.r||0).toFixed(2),t.ps.length]);
+ ok('最多 4 個有目標的戰區',T.L.filter(t=>t.e!=null).length<=4&&T.L.length>=1,sh(T));ok('每個前線省份都有戰區',F.every(p=>T.L[T.z[p]]&&T.L[T.z[p]].ps.includes(p)),F.length);ok('沒有空的戰區',T.L.every(t=>t.ps.length>0));
+ ok('目標在 6 格內、勝利點 5 以上、是敵方的',T.L.every(t=>{if(t.e==null)return true;const d=mfHops('GER',t.ps)[t.e];return PV[t.e]>=5&&atWar('GER',S.prov[t.e].c)&&mfHops('GER',F)[t.e]<=6}));
+ ok('態勢照門檻',T.L.every(t=>t.e==null?t.st==='def':t.st===(t.r>=1.3?'atk':t.r>=1?'prep':'def')));
+ ok('主要戰區不是防守的',T.m==null||T.L[T.m].st!=='def'||S.prov[T.L[T.m].e].o==='GER',T.m);
+ const e0=T.L.filter(t=>t.e!=null).map(t=>t.e);S.day+=30;const T2=thBuild(G,fr('GER'));ok('60 天內不換目標',e0.every(e=>T2.L.some(t=>t.e===e)),sh(T2));
+ {const e=e0[0],o=S.prov[e].c;S.prov[e].c='GER';rebuildIndex();const T3=thBuild(G,fr('GER'));ok('打下就換',!T3.L.some(t=>t.e===e),sh(T3));S.prov[e].c=o;rebuildIndex()}
+ /* 後備:堆在首都的師往前靠 */const C=N_('FRA').capital,U=S.units.filter(u=>u.tag==='FRA'&&!u.sea&&u.hg==null);for(const u of U){u.p=C;u.path=[];u.att=null;u.org=1;u.str=1;delete u._rf;delete u._stg}rebuildIndex();const n0=U.length;for(let i=0;i<30;i++){for(const N of Object.values(S.nations))if(N.tag!=='FRA')N._x=1;step()}
+ const inC=S.units.filter(u=>u.tag==='FRA'&&u.p===C).length;ok('不堆在首都',inC<n0*.5,[n0,inC]);ok('首都仍有守軍',inC>=2,inC);
+ window.CAPT='oldth';ok('可以關閉',(mainFocus(G,fr('GER')),G._th===null),0);window.CAPT='';ok('存檔可以存',!!JSON.parse(serialize()));return R});
+console.log(r.join('\n'));if(er.length||(p._errs||[]).length)console.log('ERR',er,p._errs);await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,500));process.exit(1)})

@@ -107,27 +107,30 @@ function mfOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldm
 function mfHops(tag,fr){return bfsHops(tag,fr,y=>atWar(tag,S.prov[y].c))}
 /* ---------- 戰區計畫(0.53,所有電腦國家相同,只改兵力分配與進攻順序,不加戰力、不放寬出兵門檻;CAPT=oldth 關閉) ----------
    相連的前線算一區,太長的切開(每 TH_SEG 個前線省份多一個目標),一國最多 TH_MAX 區。每區選 TH_R 格內「勝利點 ÷ 格數」最高的城市當目標,
-   選定後至少 TH_KEEP 天不換,除非已經打下或打不到。態勢看雙方在這一區 2 格內的戰力比:TH_GO 以上進攻、TH_PREP 以上準備(先集結)、不到就防守。
+   選定後至少 TH_KEEP 天不換,除非已經打下或打不到。態勢看這一區最好打的那一省的戰力比(和開打同一套算法):TH_GO 以上進攻、TH_PREP 以上準備(先集結)、不到就防守。
    價值最高、不是防守的那一區是主要戰區,多出來的兵力先給它;每區留一部分師在前線後面 1~3 格當後備,不堆在首都 */
 const TH_R=6,TH_MAX=4,TH_SEG=8,TH_GAP=4,TH_KEEP=60,TH_DAYS=5,TH_GO=1.3,TH_PREP=1,TH_HYS=.1,TH_RSV=.15,TH_BACK=3,TH_STK=4,TH_CITY=10;
 const thOn=()=>mfOn()&&window.CAPT!=='oldth';
 const TH_D=new Map();/* 每個目標到各省的格數,每天重算,不存檔 */
 function thDist(tag,e){const k=tag+'|'+e,o=TH_D.get(k);if(o&&o.S===S&&o.d===S.day)return o.D;const D=bfsHops(tag,[e],y=>atWar(tag,S.prov[y].c)||friendly(tag,y));TH_D.set(k,{S,d:S.day,D});return D}
-/* 戰力:我方算進攻、敵方算防守(和戰鬥同一套算法) */
-const thPow=(u,atk)=>unitPow(u,u.p,atk);
 function thBuild(N,fr){const tag=N.tag,O=N._th,frS=new Set(fr);
   const val=(d,i)=>d[i]>0&&d[i]<=TH_R&&PV[i]>=MF_PV&&atWar(tag,S.prov[i].c)&&(provInterest(tag,i)||PV[i]>=10)?PV[i]/d[i]:0;
   if(O&&O.S===S.gseed&&S.day-O.d<TH_DAYS&&fr.every(p=>O.z[p]!=null)&&O.L.every(t=>t.e==null||atWar(tag,S.prov[t.e].c)))return O;
   /* 用陸路相連的前線分組 */const seen=new Set(),G=[];for(const p of fr){if(seen.has(p))continue;const D=bfsHops(tag,[p],y=>friendly(tag,y)),g=fr.filter(q=>D[q]>=0);for(const q of g)seen.add(q);G.push(g)}
   const old=new Map((O&&O.L||[]).filter(t=>t.e!=null).map(t=>[t.e,t])),C=[];
-  G.forEach((g,gi)=>{const d=mfHops(tag,g),l=[];for(let i=0;i<NL;i++){const v=val(d,i);if(v>0){const o=old.get(i);l.push({e:i,v,gi,k:o&&S.day-o.d0<TH_KEEP?1:0,w:v*(o?MF_SW:1)})}}
+  /* 同一座城市只給離它最近的那一塊前線 */const gd=G.map(g=>mfHops(tag,g)),own=(i,gi)=>{const v=val(gd[gi],i);return gd.every((d,k)=>k===gi||(k<gi?val(d,i)<v:val(d,i)<=v))};
+  G.forEach((g,gi)=>{const d=gd[gi],l=[];for(let i=0;i<NL;i++){const v=val(d,i);if(v>0&&own(i,gi)){const o=old.get(i);l.push({e:i,v,gi,k:o&&S.day-o.d0<TH_KEEP?1:0,w:v*(o?MF_SW:1)})}}
     /* 還沒滿 60 天的目標先保留 */l.sort((a,b)=>b.k-a.k||b.w-a.w);const mx=Math.max(1,Math.ceil(g.length/TH_SEG)),pick=[];for(const x of l){if(pick.length>=mx)break;if(pick.length){const D=thDist(tag,x.e);if(pick.some(y=>D[y.e]>=0&&D[y.e]<TH_GAP))continue}pick.push(x)}C.push(...pick)});
   C.sort((a,b)=>b.k-a.k||b.w-a.w);const L=[],z={};for(const x of C.slice(0,TH_MAX)){const o=old.get(x.e);L.push({e:x.e,v:x.v,gi:x.gi,d0:o?o.d0:S.day,st:o?o.st:null,ps:[]})}
   G.forEach((g,gi)=>{const T=L.filter(t=>t.gi===gi);if(!T.length){/* 附近沒有重要目標:只防守 */const t={e:null,v:0,gi,d0:S.day,st:'def',ps:g.slice()};L.push(t);for(const p of g)z[p]=L.length-1;return}
-    for(const p of g){let b=T[0],bd=1e9;for(const t of T){const x=thDist(tag,t.e)[p],y=x>=0?x:999;if(y<bd){bd=y;b=t}}b.ps.push(p);z[p]=L.indexOf(b)}});
-  /* 後方用不到的師還可以調過來:先算給這一塊價值最高的戰區 */const rear=t=>{if(L.some(x=>x.gi===t.gi&&x.v>t.v))return 0;const D=bfsHops(tag,t.ps,y=>friendly(tag,y));let v=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&u.hg==null&&D[u.p]>2&&!cnt.has(u.id)&&!z2.has(u.p)&&!cgLock(u))v+=thPow(u,true);return v};const cnt=new Set(),z2=new Set();for(const p of fr){z2.add(p);for(const y of NB[p])if(y<NL)z2.add(y)}
-  for(const t of L){if(t.e==null)continue;let a=0,b=0;const done=new Set(t.ps);let q=t.ps.slice();for(let h=0;h<=2;h++){const nq=[];for(const x of q){for(const u of S.at[x]||[])if(!u.sea){if(u.tag===tag||allied(tag,u.tag)){a+=thPow(u,true);if(u.tag===tag)cnt.add(u.id)}else if(atWar(tag,u.tag))b+=thPow(u,false)}for(const y of NB[x])if(y<NL&&!done.has(y)){done.add(y);nq.push(y)}}q=nq}
-    a+=rear(t);t.r=b>0?a/b:a>0?9:0;/* 已經在進攻或準備的,掉到門檻以下 TH_HYS 才改,免得每幾天來回換 */const go=TH_GO-(t.st==='atk'?TH_HYS:0),pr=TH_PREP-(t.st&&t.st!=='def'?TH_HYS:0);t.st=t.r>=go?'atk':t.r>=pr?'prep':'def'}
+    for(const p of g){let b=T[0],bd=1e9;for(const t of T){const x=thDist(tag,t.e)[p],y=x>=0?x:999;if(y<bd){bd=y;b=t}}b.ps.push(p);z[p]=b}});
+  /* 沒有分到前線的目標去掉 */{const K=L.filter(t=>t.ps.length);L.length=0;L.push(...K);for(const p in z)if(typeof z[p]==='object')z[p]=L.indexOf(z[p]);for(let k=0;k<L.length;k++)if(L[k].e==null)for(const p of L[k].ps)z[p]=k}
+  /* 這一區能用的師:區內 2 格的,加上後方用不到、還調得過來的(後方的只算給這一塊價值最高的戰區) */const mineL=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&u.str>.3);
+  for(const t of L){if(t.e==null)continue;const D=bfsHops(tag,t.ps,y=>friendly(tag,y)),top=!L.some(x=>x!==t&&x.gi===t.gi&&x.v>t.v),us=mineL.filter(u=>D[u.p]>=0&&(D[u.p]<=2||top&&z[u.p]==null&&!cgLock(u)));
+    /* 這一區對面最好打的那一省的戰力比(我方受戰場寬度限制,和真正開打同一套算法)。正面打不動時,旁邊還能推進就不算防守 */const ps=new Set(t.ps);t.r=0;const seen=new Set();
+    for(const p of t.ps)for(const x of NB[p]){if(x>=NL||seen.has(x)||!atWar(tag,S.prov[x].c)||!canStrike(tag,p,x))continue;seen.add(x);const k=NB[x].filter(q=>ps.has(q)&&canStrike(tag,q,x)).length;
+      const w=Math.round((WIDTH[PT[x]]||8)*flankMult(tag,k,x))*13;const a=capPow(us.map(u=>{const c=Object.create(u);c.p=p;c.org=Math.max(.8,u.org);return[u,unitPow(c,x,true)]}),w)*zoneMod(tag,x,1),b=defEstPow(tag,x,null)*zoneMod(S.prov[x].c,x,1);t.r=Math.max(t.r,b>0?Math.min(9,a/b):a>0?9:0)}
+    /* 已經在進攻或準備的,掉到門檻以下 TH_HYS 才改,免得每幾天來回換 */const go=TH_GO-(t.st==='atk'?TH_HYS:0),pr=TH_PREP-(t.st&&t.st!=='def'?TH_HYS:0);t.st=t.r>=go?'atk':t.r>=pr?'prep':'def'}
   /* 主要戰區:原本的主要戰區要好很多才換 */const om=O&&O.m!=null&&O.L[O.m]?O.L[O.m].e:null;let m=null,mv=0;L.forEach((t,k)=>{if(t.e==null||t.st==='def'&&S.prov[t.e].o!==tag)return;const v=t.v*(t.e===om?MF_SW:1);if(v>mv){mv=v;m=k}});
   return N._th={S:S.gseed,d:S.day,L,z,m}}
 const thOf=(N,p)=>{const T=N._th;return T&&T.z[p]!=null?T.L[T.z[p]]:null};
@@ -136,9 +139,9 @@ function thVal(N,e){const T=N._th;if(!T)return 0;let b=0;T.L.forEach((t,k)=>{if(
 /* 防守中的戰區不為進攻集結(收復自己的領土除外);原本就打得贏的零星進攻照舊 */
 const thHold=(N,e,from)=>!!N._th&&S.prov[e].o!==N.tag&&from.length>0&&from.every(p=>{const t=thOf(N,p);return!!t&&t.st==='def'});
 /* 後備:沒有空位的後方部隊(離前線超過 TH_BACK 格)走到前線後面 1~TH_BACK 格,每省最多 TH_STK 個師,主要戰區優先。首都與勝利點 TH_CITY 以上的城市至少留 2 個師 */
-function thRear(N,u,dF,dst,left){const tag=N.tag,T=N._th;if(!T||!(dF[u.p]>TH_BACK))return false;if((u.p===N.capital||PV[u.p]>=TH_CITY)&&(left[u.p]||0)<=2)return false;
+function thRear(N,u,dF,dst,left){const tag=N.tag,T=N._th;const stk=u.p===N.capital?Math.max(TH_STK,Math.ceil((N._capK&&S.day-N._capK.d<=5?N._capK.n:0))):TH_STK;/* 前線後面 1~TH_BACK 格的省份(含首都)堆太多時,多的也分散到旁邊 */if(!T||dF[u.p]<1||dF[u.p]<=TH_BACK&&(left[u.p]||0)<=stk)return false;if((u.p===N.capital||PV[u.p]>=TH_CITY)&&(left[u.p]||0)<=2)return false;
   if(!T.rc||T.rcD!==S.day){T.rcD=S.day;T.rc=[];const dm=T.m!=null?bfsHops(tag,T.L[T.m].ps,y=>friendly(tag,y)):null;for(let i=0;i<NL;i++)if(dF[i]>=1&&dF[i]<=TH_BACK&&S.prov[i].c===tag&&!hostileAdj(tag,i)&&S.sup[tag]&&S.sup[tag][i]>0)T.rc.push([i,dm&&dm[i]>=0&&dm[i]<=TH_BACK?1:0])}
-  const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let b=-1,bs=-1e9;for(const[i,m]of T.rc){const n=dst[i]||0;if(dU[i]<0||n>=Math.min(TH_STK,provCap(i)))continue;const sc=m*4-n*2-dU[i]*.15+(P[i].s.length?0:.1);if(sc>bs){bs=sc;b=i}}
+  const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let b=-1,bs=-1e9;for(const[i,m]of T.rc){const n=dst[i]||0;if(i===u.p||dU[i]<0||n>=Math.min(TH_STK,provCap(i)))continue;const sc=m*4-n*2-dU[i]*.15+(P[i].s.length?0:.1);if(sc>bs){bs=sc;b=i}}
   if(b<0)return false;const path=findPath(tag,u.p,b,u.type,true);if(!path||!path.length)return false;left[u.p]--;u.path=path;mvNote(u,'af','戰區後備');dst[b]=(dst[b]||0)+1;return true}
 function mainFocus(N,fr){if(!mfOn()||!fr.length){N._mf=null;return null}const tag=N.tag;
   if(thOn()){const T=thBuild(N,fr),t=T.m!=null?T.L[T.m]:null;if(!t){N._mf=null;return null}if(!N._mf||N._mf.e!==t.e)N._mf={e:t.e,d:S.day,c0:S.prov[t.e].c};N._mfD=thDist(tag,t.e);return N._mf}
