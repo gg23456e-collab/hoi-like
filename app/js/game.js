@@ -655,7 +655,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.exp){genSwapTick();if(S.day%10===0)for(const N of NS)genSync(N)}/* 裝備代數:換裝;庫存各代合計對齊 */
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));
-  if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];if(warDaysWithMajor(N)>0)N.ocD=ocMonths(N)*30+1;spiritDay(N);p2Day(N);if(!N.war.length)N._lw0=N.stat.lostDiv;if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
+  if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];if(warDaysWithMajor(N)>0)N.ocD=ocMonths(N)*30+1;spiritDay(N);p2Day(N);if(!N.war.length||N._lwE&&!N.war.some(x=>N._lwE.includes(x)))N._lw0=N.stat.lostDiv;/* 停戰,或敵人全部換掉(例如義大利換邊):算新的戰爭 */N._lwE=N.war.slice();if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
   for(let i=0;i<NS.length;i++){const N=NS[i];focusDay(N);if(N.ai&&(S.day+i)%5===0)aiFocus(N)}
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}

@@ -3,6 +3,7 @@
 'use strict';
 const EPI_MIN=365;            // 和大國打過至少這麼多天才算一場大戰
 const EPI_MAIL=[30,60,90];    // 號外之後第幾天寄出三封信
+const EPI_GAP=30;             // 停戰超過這麼多天又開戰,算另一場戰爭
 const EPI_BATCH=12;           // 部隊回家:每天最多安排幾個師
 const EPI_KEEP=.4;            // 抵抗到這個程度的佔領省份留下守軍
 function epiS(){return S.epi=S.epi||{s:null,e:null,al:0,g:{},q:[],P:[],home:null}}
@@ -14,17 +15,20 @@ const epiDur=d=>d>=365?`${Math.floor(d/365)} 年${Math.floor(d%365/30.44)?` ${Ma
 const epiYm=d=>{const x=dateOf(d);return `${x.y}年${x.m}月`};
 const epiCap=()=>{const N=N_(S.player);return N.cap0!=null?N.cap0:N.capital};
 
+/* 真正在打仗的天數(幾場加起來) */function epiDays(E){return E.w&&E.w.length>1?E.w.reduce((a,x)=>a+x[1]-x[0],0):E.e-E.s}
 function epiScan(){const E=epiS(),me=S.player,M=N_(me);
   /* 第一次執行(包括讀舊存檔):從開戰紀錄補上已經在打、或已經打完的大國戰爭 */
   if(!E.i){E.i=1;/* 舊存檔:來信系統記過「保證的國家不在了」,現在又有政府的 */for(const k in(S.ltr&&S.ltr.done)||{})if(k.startsWith('guar:')&&/^(guar_dead|cze_no)$/.test(S.ltr.done[k])&&alive(k.slice(5)))E.g[k.slice(5)]=S.day;const L=Object.entries(S.warStart||{}).filter(([k,d])=>{const x=k.split('-');if(!x.includes(me))return false;const o=x[0]===me?x[1]:x[0];return N_(o)&&N_(o).major}).map(([k,d])=>[k.split('-').find(x=>x!==me),d]);if(L.length&&S.day>0){E.s=Math.min(...L.map(x=>x[1]));/* 已經打完的:停戰日用最後一個大國敵人投降的日期 */const c=M.war.length?[]:(S.caps||[]).filter(c=>L.some(x=>x[0]===c.t)&&c.d>=E.s).map(c=>c.d);E.e=c.length?Math.max(...c):S.day}}
+  /* 0.52.1 以前,復員的信沒有收進信箱:從編年史補上 */if(!E.mb){E.mb=1;const B=mailBox(),h=new Set(B.map(x=>x.x));for(const l of S.chron||[])if(l.k==='mail'){const i=l.msg.indexOf(':'),x=l.msg.slice(i+1);if(i>0&&!h.has(x))B.push({d:l.d,t:me,h:l.msg.slice(0,i),x,w:null})}B.sort((a,b)=>a.d-b.d)}
   const mj=M.war.filter(t=>N_(t)&&N_(t).alive&&N_(t).major);
   if(mj.length){if(E.s==null){E.s=S.day;E.al=0}if(!Object.values(S.nations).some(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&N.war.some(e=>mj.includes(e))))E.al++}
-  if(M.war.length&&E.s!=null)E.e=S.day;
+  if(M.war.length&&E.s!=null){/* 中間停戰過的,分成好幾場,和平的日子不算 */const W=E.w||(E.w=[[E.s,E.e!=null&&E.e>E.s?E.e:S.day]]),l=W[W.length-1];if(S.day-l[1]>EPI_GAP&&E.gap)W.push([S.day,S.day]);else l[1]=S.day;E.gap=0;E.e=S.day}
+  else if(E.s!=null)E.gap=1;
   /* 保證過的國家:記下它什麼時候不在了 */const G=new Set(M.guar||[]);for(const k in(S.ltr&&S.ltr.m)||{})if(k.startsWith('guar:'))G.add(k.slice(5));for(const t of G)if(N_(t)&&!N_(t).alive&&E.g[t]==null)E.g[t]=S.day;
-  if(E.s!=null&&!M.war.length&&!S.conf&&S.day>E.e&&!epiWorldWar()){if(E.e-E.s>=EPI_MIN)epiFire();else{E.s=null;E.al=0}}}
+  if(E.s!=null&&!M.war.length&&!S.conf&&S.day>E.e&&!epiWorldWar()){if(epiDays(E)>=EPI_MIN)epiFire();else{E.s=null;E.al=0;E.w=null;E.gap=0}}}
 
 /* 這局的材料 */
-function epiFacts(){const E=epiS(),me=S.player,X=typeof chronX==='function'?chronX():{flip:{}},cap=epiCap(),F={d:E.e-E.s,e:E.e,y:Math.floor((E.e-E.s)/365.25),s:E.s,cap,hasCap:S.prov[cap].c===me,al:E.al||0};
+function epiFacts(){const E=epiS(),me=S.player,X=typeof chronX==='function'?chronX():{flip:{}},cap=epiCap(),F={d:epiDays(E),e:E.e,wn:E.w?E.w.length:1,y:Math.floor(epiDays(E)/365.25),s:E.s,cap,hasCap:S.prov[cap].c===me,al:E.al||0};
   const ok=t=>alive(t)&&!atWar(me,t);
   F.prom=Object.keys(E.g).filter(t=>ok(t)&&!N_(t).over).sort((a,b)=>N_(b).vp-N_(a).vp);
   F.flip=Object.entries(X.flip||{}).map(([p,n])=>[+p,n]).filter(([p,n])=>n>=2&&chronCtl(p,me)).sort((a,b)=>(P[b[0]].tag===me)-(P[a[0]].tag===me)||b[1]-a[1]||PV[b[0]]-PV[a[0]]);/* 本國的城市優先 */
@@ -35,7 +39,7 @@ function epiFacts(){const E=epiS(),me=S.player,X=typeof chronX==='function'?chro
   F.own=F.flip.filter(([p])=>P[p].tag===me);return F}
 
 /* 頭版:標題由上往下挑第一個成立的;用掉的題材不再出現在小新聞 */
-function epiPaper(F){const me=S.player,cap=pname(F.cap),since=`自${epiYm(F.s)}起,${F.d.toLocaleString('en-US')} 個日夜,${S.day-F.e>7?epiYm(F.e):'今日'}停戰。`;let h,s=since,u='';
+function epiPaper(F){const me=S.player,cap=pname(F.cap),since=`自${epiYm(F.s)}起,${F.wn>1?`${epiNum(F.wn)}場戰爭,共 `:''}${F.d.toLocaleString('en-US')} 個日夜,${S.day-F.e>7?epiYm(F.e):'今日'}停戰。`;let h,s=since,u='';
   if(!F.hasCap){h='槍聲停了';s=`${since}${cap}還沒有回來。`}
   else if(F.prom.length){const n=F.prom.slice(0,2).map(nm).join('與');h='答應過的事,都做到了';s=`${n}重新升起了國旗。${since}`;u='rev'}
   else if(F.capBack){h=`${cap},我們回來了`;s=`電車今天照原來的時刻表行駛。${since}`;u='cap'}
@@ -78,13 +82,13 @@ function epiLetters(F){const cap=pname(F.cap),L=[];
   else L.push(['一位士兵的母親','報紙說部隊回來了。報紙我看不懂,我只想看到人。']);
   const f=EPI_NAT[S.player],n=f&&f(F);L.push(n||['一位郵差','今天的信比平常輕。大部分只寫了一句:「我要回來了。」']);
   return L.map(([w,x,m],i)=>m?{d:S.day+EPI_MAIL[i],w,x,m}:{d:S.day+EPI_MAIL[i],w,x})}
-function epiFire(){const E=epiS(),F=epiFacts(),p=epiPaper(F);E.P.push(p);if(E.P.length>4)E.P.shift();E.q=epiLetters(F);E.s=null;E.al=0;
+function epiFire(){const E=epiS(),F=epiFacts(),p=epiPaper(F);E.P.push(p);if(E.P.length>4)E.P.shift();E.q=epiLetters(F);E.s=null;E.al=0;E.w=null;E.gap=0;
   chron(`號外:〈${p.h}〉${p.s}`,'dip');log(`號外:〈${p.h}〉${p.s}`,'');if(typeof window!=='undefined'&&window.epiShow)window.epiShow(p,true)}
 /* 每天最多一封;又和大國打起來時,剩下的信不寄了 */
 function epiMail(){const E=epiS();if(!E.q.length)return;if(N_(S.player).war.some(t=>N_(t)&&N_(t).major)){E.q=[];return}
   const q=E.q[0];if(S.day<q.d||q.m&&!q.m.includes(dateOf(S.day).m))return;const L=S.ltr;if(L&&L.last===S.day)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   E.q.shift();if(L)L.last=Math.max(L.last,S.day-LTR_GAP+10);/* 外國的來信至少隔 10 天 */
-  const ti=`${q.w}來信`;chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(S.player,ti,q.x)}
+  const ti=`${q.w}來信`;mailAdd(S.player,ti,q.x,null);chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(S.player,ti,q.x)}
 
 // ---------- 讓部隊回家 ----------
 /* 站在外國原有領土上的師算在海外;玩家指定駐守的、還需要壓制抵抗的留下 */

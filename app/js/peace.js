@@ -57,6 +57,9 @@ function pnScore(x,y,bl,kind,pick,C){const rows=[...pnBase(x,y,C),...pnTerms(x,y
 function pnLeaves(x,y){const N=N_(x);if(!N.fac||!S.fac[N.fac]||pnLead(x)||N.over&&alive(N.over))return false;const own=new Set(pnSide(x)),other=pnSide(y);return S.fac[N.fac].m.some(m=>alive(m)&&!own.has(m)&&other.some(o=>atWar(m,o)))}
 // 停戰後 x 還在和誰打
 const pnLeft=(x,y)=>{const o=new Set(pnSide(y));return N_(x).war.filter(e=>alive(e)&&!o.has(e))};
+/* 簽字後還會繼續和對方那一邊打的盟友:[[盟友,[敵國]]] */
+function pnStay(me,t,no){const A=new Set(pnSide(me).filter(x=>!no||!no.has(x))),B=pnSide(t);return Object.values(S.nations).filter(X=>X.alive&&!A.has(X.tag)&&allied(me,X.tag)).map(X=>[X.tag,B.filter(b=>alive(b)&&atWar(X.tag,b))]).filter(x=>x[1].length)}
+const pnStayT=l=>l.map(([x,e])=>`${nm(x)}(對${e.map(nm).join('、')})`).join('、');
 /* 條件對 x 有多苛刻(付出減得到,1 = 1% 勝利點,不封頂) */
 function pnCost(x,y,bl,kind,pick){bl=pnReal(x,y,bl,kind,pick);const X=new Set(pnSide(x)),vx=pnVP(x),vy=pnVP(y);let c=0;for(const L of bl){const k=pnKeeps(L,kind,pick);if(X.has(L.o)){if(k)c+=L.v/vx}else c+=(k?-1:1)*L.v/vy}return c*100}
 /* 被拒絕後 PN.GAP 天內,同樣或更苛刻的條件不能再提;比上次至少寬 PN.SOFT 就可以馬上提(玩家與電腦相同)。回傳還要等幾天 */
@@ -96,7 +99,8 @@ function pnOnlySet(x,me,on){const p=pnS();p.only=p.only||{};if(on)p.only[x+'>'+m
 function pnCedes(x,me,bl,k){bl=pnReal(x,me,bl,k);const M=new Set(pnSide(me));let get=0,give=0,n=0;for(const L of bl)if(pnKeeps(L,k)){if(M.has(L.o))give+=L.v;else{get+=L.v;n+=L.ps.length}}return n>0&&get>=give}
 const PN_NAME={restore:'各自歸還:雙方把佔領的土地還給對方',keep:'照現在的戰線:雙方各自留下佔領的土地',pick:'逐塊決定'};
 function pnAfter(me,t){const r=[],left=pnLeft(me,t);if(pnLeaves(me,t))r.push(`・我國單獨談和,會退出${S.fac[N_(me).fac].n}`);
-  if(left.length)r.push(`・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}`);return r}
+  if(left.length)r.push(`・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}`);
+  const st=pnStay(me,t);if(st.length)r.push(`・繼續作戰的盟友:${pnStayT(st)}`);return r}
 // 停戰後的得失(以 me 的角度):省份、工廠、資源,以及要撤回的師
 function pnGain(me,t,bl,kind,pick){bl=pnReal(me,t,bl,kind,pick);const X=new Set(pnSide(me)),g={get:null,back:null,give:null,ret:null};let out=0;
   for(const b of bl){const k=pnKeeps(b,kind,pick),mine=X.has(b.o),key=mine?(k?'give':'back'):(k?'get':'ret');const z=g[key]=g[key]||{n:0,mil:0,civ:0,dock:0,rs:{}};
