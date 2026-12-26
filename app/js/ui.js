@@ -369,7 +369,7 @@ function landPlan(us,r,opt){if(!P[r].s.length||!atWar(S.player,S.prov[r].c))retu
   for(const u of us){if(u.sea||u.tag!==S.player||u.p===r||!P[u.p].s.length||NB[u.p].includes(r))continue;if(!(opt&&opt.sea)&&findPath(u.tag,u.p,r,u.type))continue;const rt=seaRoute(u.p,r,u.tag);if(!rt)continue;
     const c=seaControl(u.tag,rt[rt.length-1]);if(c.mine<=0||c.mine<c.en)continue;go.push(u);d=Math.max(d,Math.round(6+rt.length*1.4));if(!bad&&!convoyOld()&&routeThreat(u.tag,rt)>0)bad=rt;if(!rt0||rt.length>rt0.length)rt0=rt}
   if(!go.length)return null;const v=invPow(S.player,go,r),x=v.ap/Math.max(1,v.dp*.8);
-  const ls=landSup(S.player,r);return{n:go.length,d,x:v.nD?x:null,sup:ls.ok,t:(v.nD?`守軍 ${v.nD} 師。登陸戰力約為需要的 ${x.toFixed(2)} 倍:${x<1?'不夠,照目前的守軍會失敗(兵力減半、組織度歸零)':x<1.3?'勉強夠,守軍增援就會失敗':'足夠'}。`:'目前沒有守軍,抵達時還是沒有就直接上岸。')+`這是現在的守軍,約 ${d} 天後抵達時可能已經增加。`+'\n'+landSupTxt(S.player,r)+(bad?`\n航線會被敵艦威脅,${routeWorstTxt(S.player,bad)}。照現在的情況,途中大約損失 ${Math.round(routeLoss(S.player,bad)*100)}% 的兵力${routeThreat(S.player,bad)>=3?',而且會被迫折返':''}`:(e=>e?'\n'+e:'')(noEscTxt(S.player,rt0)))}}
+  const ls=landSup(S.player,r);return{n:go.length,d,x:v.nD?x:null,sup:ls.ok,t:(v.nD?`守軍 ${v.nD} 師。登陸戰力約為需要的 ${x.toFixed(2)} 倍:${x<1?'不夠,照目前的守軍會失敗(兵力減半、組織度歸零)':x<1.3?'勉強夠,守軍增援就會失敗':'足夠'}。`:'目前沒有守軍,抵達時還是沒有就直接上岸。')+`這是現在的守軍,約 ${d} 天後抵達時可能已經增加。`+`\n上岸成功後,組織度會少 ${Math.round(landOrg(S.player)*100)}%。`+'\n'+landSupTxt(S.player,r)+(bad?`\n航線會被敵艦威脅,${routeWorstTxt(S.player,bad)}。照現在的情況,途中大約損失 ${Math.round(routeLoss(S.player,bad)*100)}% 的兵力${routeThreat(S.player,bad)>=3?',而且會被迫折返':''}`:(e=>e?'\n'+e:'')(noEscTxt(S.player,rt0)))}}
 window.landPlan=landPlan;window.orderGo=orderGo;window.idleRear=idleRear;window.idleKeep=idleKeep;/* 測試用 */
 /* 不是登陸的海運(登陸前已經問過):照現在的艦隊會損失四成以上時,出港前先問;取消就留在原本的港口 */
 function convoyAsk(us,r){const L=us.filter(u=>u.sea&&!u.sea.inv&&!u.sea.para&&u.sea.dst===r&&u.sea.d0===S.day&&routeLoss(S.player,u.sea.route)>=.4);if(!L.length)return;const rt=L[0].sea.route,ls=Math.max(...L.map(u=>routeLoss(S.player,u.sea.route)));
@@ -2422,7 +2422,7 @@ async function showSaves(){const m=$('modal');let L;
   try{L=await saveList()}catch(e){toast('無法開啟存檔:'+(e&&e.message||e),'bad');return}
   const inGame=UI.started&&S&&S.player;const defName=inGame?`${nm(S.player)} ${dateOf(S.day).y}/${dateOf(S.day).m}`:'';
   const row=(k)=>{const meta=L[k];const auto=k===SAVE_AUTO;const c=meta?saveCompat(meta):null;
-    return `<div class="row" style="align-items:flex-start"><span class="grow"><small class="mut">${auto?'自動存檔(每 30 天,只寫這一格)':'存檔 '+k.slice(1)}</small><div>${saveDesc(meta)}</div>
+    return `<div class="row" style="align-items:flex-start"><span class="grow"><small class="mut">${auto?'自動存檔(每 30 天和每次和會開始時,只寫這一格)':'存檔 '+k.slice(1)}</small><div>${saveDesc(meta)}</div>
       ${!auto&&inGame?`<div style="margin-top:4px"><input data-nm="${k}" value="${esc(meta?meta.name:defName)}" placeholder="${esc(defName)}" title="這格目前的名稱(空格顯示目前這局的預設名稱)。按「改名」只改名;按「覆蓋這格」時,如果名稱沒改、而且是自動產生的日期名稱或別局的名稱,會換成目前這局的名稱" maxlength="30" style="width:14em" aria-label="存檔名稱"></div>`:''}</span>
       <span style="display:flex;flex-direction:column;gap:4px;min-width:6.5em">
         ${!auto&&inGame?`<button class="sm pri" data-sv="${k}">${meta?'覆蓋這格':'存到這格'}</button>`:''}
@@ -2446,7 +2446,7 @@ async function showSaves(){const m=$('modal');let L;
         const meta=await saveTo(k,nmv.trim()||defName);toast(`已存到${label(k)}:${meta.name}(已確認寫入)。`,'good');showSaves()}
       else if((k=g('data-ld'))){if(inGame&&!await askYes(`載入${saveShort(L[k])}?目前這局沒存的進度會消失。`))return;
         const r=await loadFrom(k);if(!r.ok){toast(r.why,'bad');return}close();UI.started=true;afterStart();toast('已載入存檔。','good');
-        /* 不用視窗擋住命令:寫進戰報並短暫提示 */if(r.warn){log('版本不同:'+r.warn,'warn');toast(r.warn,'warn')}}
+        /* 不用視窗擋住命令:寫進戰報並短暫提示 */if(r.warn){log('版本不同:'+r.warn,'warn');toast('這份存檔是舊版本存的,更新內容寫在戰報裡。','')}}
       else if((k=g('data-rn'))){const v=((m.querySelector(`[data-nm="${k}"]`)||{}).value||'').trim();if(!v){toast('請先輸入名稱。','warn');return}await saveRename(k,v);toast('已改名。','good');showSaves()}
       else if((k=g('data-ex'))){await saveExport(k);toast('已匯出存檔檔案。','good')}
       else if((k=g('data-del'))){if(!await askYes(`刪除${label(k)}的${saveShort(L[k])}?刪除後無法復原。`))return;await saveDelete(k);toast('已刪除。','');showSaves()}

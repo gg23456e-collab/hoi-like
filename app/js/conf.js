@@ -168,7 +168,7 @@ function confStart(t,wars,pot,main){{const F=confFree(t,wars.filter(x=>alive(x)&
 function confRun(c){
   for(const X of c.parts)if(N_(X).ai||X!==S.player){confGovAI(c,X);c.decl[X]=confDeclAI(c,X);c.keep[X]=confKeepAI(c,X);for(const L of c.lots)if(c.keep[X][L.id]===false){c.keep[X][L.id]=true;confCash(c,X,L)}}
   const me=S.player&&c.parts.includes(S.player)&&alive(S.player)&&!N_(S.player).ai;
-  if(me){c.wait=true;c.stage='decl';S.conf=c;if(typeof confOpen==='function')confOpen();return}
+  if(me){c.wait=true;c.stage='decl';S.conf=c;if(typeof confOpen==='function')confOpen();/* 等這一天結算完,存在和會第一步 */if(typeof autosave==='function')setTimeout(()=>{if(S&&S.conf===c&&c.stage==='decl')autosave()},0);return}
   confAuto(c)}
 // 電腦之間自動完成
 function confAuto(c){while(c.round<CONF_ROUNDS){if(c.round===0)confDealsAI(c)/* 私下協議只在土地那一輪之前 */;const bids={};for(const X of c.parts)bids[X]=confBidsAI(c,X);confRound(c,bids)}confApply(c)}
