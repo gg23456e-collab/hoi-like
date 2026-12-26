@@ -2,7 +2,7 @@
 // 條件:restore 各自歸還(舊稱恢復原狀)/ keep 照現在的戰線(舊稱維持現狀,各自留下佔到的地)/ pick 逐塊決定
 // 談的是「兩邊」:提議國與對方,加上各自的附屬國;陣營領袖談和時,同陣營的小國一起停戰(大國與玩家各自決定)
 // CAPT=oldpn 恢復舊規則(只看戰況)
-const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90,MIN:30,SOFT:5,REV:5/* 每讓一國復國另外扣幾分 */};
+const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90,MIN:30,WS:50,SOFT:5,REV:5/* 每讓一國復國另外扣幾分 */};
 const PN_FORCE=[[.1,60],[.2,40],[1/3,20],[.5,10]],PN_STRONG=[[3,-20],[1.5,-10]];
 const pnOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpn');
 const pnS=()=>S.pn||(S.pn={st:{},no:{}});
@@ -34,7 +34,7 @@ function pnVotes(x,y,bl,kind,pick){if(typeof window!=='undefined'&&window.CAPT==
     const C={},own=S.units.reduce((s,u)=>s+(u.tag===m&&!u.sea?u.str:0),0),f=own/Math.max(1,pnForce(y,m,C)),lo=PN_FORCE.find(q=>f<q[0]),hi=lo?null:PN_STRONG.find(q=>f>q[0]);
     rows.push([`自己的兵力是${nm(y)}的 ${Math.max(1,Math.round(f*100))}%`,lo?lo[1]:hi?hi[1]:0]);
     const len=S.day-(S.warStart[pnKey(m,y)]||0);if(len<PN.NEWD)rows.push([`開戰才 ${len} 天`,PN.NEW]);else{const d=pnStall(m,y);rows.push([`戰線僵持 ${d} 天`,Math.min(PN.STMAX,PN.STP*Math.floor(d/PN.STD))])}
-    const g=Math.round(z.v/Math.max(1,M.vpOwn)*100);rows.push([`要讓出自己 ${Math.max(1,g)}% 的勝利點`,-Math.min(PN.LOSS,g)]);const tot=pnSum(rows);return{m,n:z.n,rows,tot,ok:tot>=PN.OK}}).sort((a,b)=>b.n-a.n)}
+    rows.push(...pnWs(M));const g=Math.round(z.v/Math.max(1,M.vpOwn)*100);rows.push([`要讓出自己 ${Math.max(1,g)}% 的勝利點`,-Math.min(PN.LOSS,g)]);const tot=pnSum(rows);return{m,n:z.n,rows,tot,ok:tot>=PN.OK}}).sort((a,b)=>b.n-a.n)}
 const pnNo=(x,y,bl,kind,pick)=>new Set([...pnVotes(x,y,bl,kind,pick),...pnVotes(y,x,bl,kind,pick)].filter(v=>!v.ok).map(v=>v.m));
 /* 真正會照條約處理的地塊:扣掉不簽字的地方勢力 */
 function pnReal(x,y,bl,kind,pick){const O=pnNo(x,y,bl,kind,pick);return O.size?bl.filter(L=>!O.has(L.o)&&!O.has(L.c)):bl}
@@ -44,6 +44,8 @@ const pnVP=t=>pnSide(t).reduce((s,x)=>s+(x===t||N_(x).over===t?N_(x).vpOwn:0),0)
 function pnForce(t,e,C){C=C||{};let r=0;for(const N of Object.values(S.nations))if(N.alive&&atWar(N.tag,e)&&(N.tag===t||N.over===t||allied(N.tag,t))){if(C[N.tag]==null){C[N.tag]=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea)C[N.tag]+=u.str}r+=C[N.tag]}return r}
 // 僵持天數:戰況變動超過 5% 就重新計算
 function pnStall(a,b){const w=S.warStart[pnKey(a,b)]||0,s=pnS().st[pnKey(a,b)];return S.day-(s?Math.max(w,s[1]):Math.max(w,S.day))}
+/* 戰爭支持(0.55,所有國家相同):以 50% 為準,每高 2 個百分點扣 1 分(民眾還想打),每低 2 個百分點加 1 分。CAPT=oldpw2 關閉 */
+function pnWs(N){if(window.CAPT==='oldpw2'||N.ws==null)return[];const w=Math.max(0,Math.min(1,N.ws)),s=Math.round((.5-w)*PN.WS);return s?[[`${nm(N.tag)}的戰爭支持 ${Math.round(w*100)}%`,s]]:[]}
 // 不看條件的部分
 function pnBase(x,y,C){const X=N_(x),r=[];const si=surrenderInfo(X),pr=Math.max(0,Math.min(1,si.total/Math.max(1,si.thr)));
   r.push([`${nm(x)}離投降的進度 ${Math.round(pr*100)}%`,Math.round(pr*100)]);
@@ -53,6 +55,7 @@ function pnBase(x,y,C){const X=N_(x),r=[];const si=surrenderInfo(X),pr=Math.max(
   r.push([f<1?`${nm(x)}的兵力(含一起作戰的盟友)只有${nm(y)}的 ${Math.max(1,Math.round(f*100))}%`:`${nm(x)}的兵力(含一起作戰的盟友)是${nm(y)}的 ${f>=10?Math.round(f):f.toFixed(1)} 倍`,fs]);
   const len=S.day-(S.warStart[pnKey(x,y)]||0);
   if(len<PN.NEWD)r.push([`開戰才 ${len} 天`,PN.NEW]);else{const d=pnStall(x,y);r.push([`戰線僵持 ${d} 天`,Math.min(PN.STMAX,PN.STP*Math.floor(d/PN.STD))])}
+  r.push(...pnWs(X));
   if(farPeace(x,y))r.push([warReach(x,y)?'隔著海,戰線一年沒有動過':'交戰滿一年,而且雙方互相打不到',PN.FAR]);return r}
 // 條件的部分:自己的地讓給對方、把佔到的地吐回去都是付出;留下對方的地是得到
 function pnTerms(x,y,bl,kind,pick){const X=new Set(pnSide(x)),rv=pnRevOf(X,bl);bl=pnReal(x,y,bl,kind,pick);const vx=pnVP(x),vy=pnVP(y);let give=0,back=0,get=0;
