@@ -1,18 +1,74 @@
 // 信件補充(0.52.3):打仗那幾年盟友寫來的信、再次保證的回電、郵票與郵戳。只有文字和畫面,不影響任何數值。
-// 規則:不排隊,寄出的那一天才看當天成立的事。每年(遊戲裡的年份)最多 WL_YR 封、和其他外國來信隔 LTR_GAP 天、和國內來信隔 WL_HOME 天、
-// 同一句話一局只寄一次、同一類至少隔 WL_CAT 天。南京不寄。CAPT=nowl 關閉。內容是遊戲寫的,不是史料原文。
+// 規則:不排隊,寄出的那一天才看當天成立的事。打仗的信和和平的信各算各的,每年(遊戲裡的年份)各最多 WL_YR 封,和平的信留 1 封給十二月;和其他外國來信隔 LTR_GAP 天、和國內來信隔 WL_HOME 天、
+// 同一句話一局只寄一次、每局用種子隨機挑句子(用 rh,不動到戰局的隨機數)、同一類至少隔 WL_CAT 天。南京不寄。CAPT=nowl 關閉。內容是遊戲寫的,不是史料原文。
 'use strict';
-const WL_YR=1,WL_HOME=20,WL_CAT=540,WL_CAMP=60,WL_AID=90,WL_LOST=365,WL_BACK=120,WL_LONG=1095,WL_YEAR=365,WL_WIN=[5,45],WL_MOVE=30;
+const WL_YR=2,WL_HOME=20,WL_CAT=365,WL_CAMP=60,WL_AID=90,WL_LOST=365,WL_BACK=120,WL_LONG=1095,WL_YEAR=365,WL_WIN=[5,45],WL_MOVE=30;
 const WL={
-  camp:['你們的廚房和我們的廚房併在一起了。兩邊都說,另一邊煮的比較難吃。','兩邊的士兵學會了對方的三個字。兩個是罵人的話,另一個是謝謝。'],
-  aid:['東西收到了。木箱沒有丟,現在是教室的椅子。','說明書看不懂,我們照著圖裝好了。多出來一顆螺絲,隨信寄還。'],
-  back:['郵局今天開門了。第一個來的人,寄的是城破以前就寫好的信。','路燈先亮了一半。大家都走有燈的那一邊,說話也變大聲了。'],
-  xmas:['今年紙不夠,賀卡印得很小。寄給貴國的這張,是最大的。','年底的晚餐,我們多擺了一副餐具。那是留給貴國的。'],
-  siege:['首都的鐘還是每天準時敲。昨天慢了一分鐘,全城的人都注意到了。'],
-  move:['政府搬家了,新地址寫在背面。辦公桌還沒到,這封信是在箱子上寫的。'],
-  long:['兩國外交部通了三年電話,每次都從軍情開始。今天第一次,有人先問了天氣。'],
-  calm:['這一年,邊界沒有新的消息。我們第一次覺得,沒有消息也是好消息。'],
-  win:['街上有人舉著貴國的國旗。拿反了,沒有人在意。']};
+  camp:['你們的廚房和我們的廚房併在一起了。兩邊都說,另一邊煮的比較難吃。',
+    '兩邊的士兵學會了對方的三個字。兩個是罵人的話,另一個是謝謝。',
+    '兩邊的士兵交換了手套。現在每個人都有一隻合手,一隻太大。',
+    '昨晚輪到貴國的人守夜。我們的人說,這是幾個月來睡得最好的一次。',
+    '貴國的軍樂隊只會三首曲子。我們的人現在都會哼了。',
+    '營區養了一隻狗,兩邊各取了一個名字。牠兩個都不理,只聽開罐頭的聲音。'],
+  aid:['東西收到了。木箱沒有丟,現在是教室的椅子。',
+    '說明書看不懂,我們照著圖裝好了。多出來一顆螺絲,隨信寄還。',
+    '箱子上寫著「小心輕放」。搬的人看不懂,但是每個人都放得很輕。',
+    '每個箱子裡都有一張檢查員的簽名。我們的人開始猜,他長什麼樣子。'],
+  back:['郵局今天開門了。第一個來的人,寄的是城破以前就寫好的信。',
+    '路燈先亮了一半。大家都走有燈的那一邊,說話也變大聲了。',
+    '理髮店今天排了一整天。老闆說,大家想先看起來像以前的樣子。',
+    '圖書館清點過了,少了四百本。下午有人推著車來,還了三百多本。'],
+  xmas:['今年紙不夠,賀卡印得很小。寄給貴國的這張,是最大的。',
+    '年底的晚餐,我們多擺了一副餐具。那是留給貴國的。',
+    '合唱團今年少了幾個人。空著的位子沒有補,歌還是照原來的分部唱。',
+    '寄給貴國的餅乾,路上應該會碎。請當成本來就是這樣做的。',
+    '今年沒有煙火。大家說好了,到十二點整一起敲鍋子。',
+    '孩子們畫了貴國的雪人。他們沒見過,所以每一個都戴軍帽。'],
+  siege:['首都的鐘還是每天準時敲。昨天慢了一分鐘,全城的人都注意到了。',
+    '圖書館還開著。今天有人來還書,書晚還了三天,他照樣付了罰款。',
+    '路上的招牌都拆下來了,免得敵人認路。昨天,郵差自己迷路了。',
+    '麵包店今天照常開門。隊伍比平常長,沒有人插隊。',
+    '電車少了兩站。司機每次開到最後一站,還是會報下一站的站名。'],
+  move:['政府搬家了,新地址寫在背面。辦公桌還沒到,這封信是在箱子上寫的。',
+    '新的辦公室以前是小學。部長們開會,坐的是孩子的位子。',
+    '印章帶出來了,印泥沒有。這封信上的紅色,是跟藥房借的。'],
+  long:['兩國外交部通了三年電話,每次都從軍情開始。今天第一次,有人先問了天氣。',
+    '翻譯官今天請假。會議照開,大家發現已經不太需要他了。',
+    '最早的那份協議找出來了。紙已經黃了,上面的人還有一半在同一張桌子上。'],
+  win:['街上有人舉著貴國的國旗。拿反了,沒有人在意。',
+    '今天的報紙賣完了,又加印一次。第二次還是賣完了。',
+    '車站和學校的鐘一起響,響的時間不一樣。今天沒有人去校準。'],
+  calm:['這一年,邊界沒有新的消息。我們第一次覺得,沒有消息也是好消息。',
+    '防空洞改成放醬菜的地方了。溫度剛好。',
+    '印刷廠問,明年的地圖要不要先空著。我們說,今年不用了。'],
+  year:['今年兩國的會議只開了二十分鐘。剩下的時間,大家在討論午餐。',
+    '大使館的院子種了一棵樹。園丁說,要很多年才看得出是什麼樹。',
+    '兩國的電話線修好了。第一通是打錯的,兩邊還是聊了十分鐘。',
+    '外交部整理檔案,貴國的那一櫃滿了。大部分是請帖。',
+    '貴國的菜出現在這裡的菜單上了。做法不太對,但是每天都賣完。',
+    '兩國的學生開始通信。第一封信問的是:你們的作業多不多?'],
+  bord:['邊界的崗哨今天只登記了一件事:一隻羊走過來,又走回去了。',
+    '兩邊的邊防隊踢了一場足球。比分兩邊記得不一樣,所以約了下一場。',
+    '邊界的橋重新漆過。兩邊各漆一半,中間那一段顏色不太一樣。',
+    '邊界兩邊的村子,今年同一天辦市集。有人在這邊買了椅子,到那邊才想起沒付錢。',
+    '海關今天沒收了一顆太大的南瓜。後來查了規定,又還回去了。',
+    '界碑旁邊長了一棵蘋果樹。兩邊說好,掉在哪邊就算哪邊的。'],
+  host:['貴國的士兵學會了在市場殺價。賣菜的人說,下次不教了。',
+    '營區旁邊的麵包店,招牌多寫了一行貴國的文字。有一個字寫錯,沒有人去提醒。',
+    '貴國的士兵幫忙修好了學校的屋頂。下雨那天,全班都抬頭看。',
+    '房東說,貴國的軍官每個月都準時付房租。她想問,能不能多派幾位。'],
+  pxmas:['年底的郵件比平常多。郵局的人說,今年大多是賀卡。',
+    '附上一本明年的日曆。假日是照我們國家印的,請見諒。',
+    '今年的賀卡寄早了。郵局說,路上比他們想的還要順。',
+    '年底聚餐那晚,大使館的燈亮到很晚。鄰居沒有抗議,他們也在裡面。',
+    '今年最後一次會議,議程上只有一項:明年的會議在哪裡開。',
+    '我們寄了一棵小樹過去。說明書寫著要澆水,請不要照做,那是假的。'],
+  away:['這裡晚上不開燈了。聽說貴國的街上還亮著,請替我們多看一眼。',
+    '貴國寄來的雜誌,大家輪著看。最多人停下來的那一頁,是食譜。',
+    '廣播今天多報了一次貴國的天氣。聽說是晴天。',
+    '有個孩子問,還有沒有不打仗的地方。老師在地圖上指了貴國。']};
+/* 和平時的信(我國沒有在打仗),和打仗時的信分開算每年的額度 */
+const WL_P=new Set(['calm','year','bord','host','pxmas','away']);
 const wlOn=()=>ltrOn()&&!(typeof window!=='undefined'&&window.CAPT==='nowl');
 const wlS=()=>{const L=ltrS();return L.wl=L.wl||{u:{},cat:{},yr:null,camp:{},eq:{},back:{},lost:{},win:{},d0:S.day}};
 const wlSince=(a,b)=>(S.warStart||{})[[a,b].sort().join('-')];
@@ -21,6 +77,7 @@ function wlPals(){const me=S.player,M=N_(me);return Object.values(S.nations).fil
 /* 每天記錄:同駐一省的天數、盟友城市失守與收復、共同的敵人投降 */
 function wlTrack(){const W=wlS(),me=S.player;const mine=new Set(),at={};
   for(const u of S.units)if(!u.sea&&!u.dead){if(u.tag===me)mine.add(u.p);else if(allied(me,u.tag))(at[u.tag]=at[u.tag]||new Set()).add(u.p)}
+  {const h={};for(const p of mine){const t=S.prov[p]&&S.prov[p].c;if(t&&t!==me&&p<NL&&allied(me,t)&&!(N_(t)&&N_(t).over)){const k=t+':'+p;h[k]=((W.host||{})[k]||0)+1}}W.host=h}
   const c={};for(const t in at)for(const p of at[t])if(mine.has(p)){const k=t+':'+p;c[k]=(W.camp[k]||0)+1}W.camp=c;
   for(let i=0;i<NL;i++){if(PV[i]<5)continue;const o=P[i].tag;if(o===me)continue;const q=S.prov[i].c;
     if(atWar(me,q)&&alive(o)&&allied(me,o)){if(W.lost[i]==null){const d=S.prov[i].capD;W.lost[i]=d!=null&&d<=S.day?d:S.day}delete W.back[i]}
@@ -40,12 +97,26 @@ function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),ad
     if(m===12&&dateOf(S.day).d>=10&&x.d>=WL_YEAR)add(5,'xmas',t,`兩國一起和${nm(x.e)}作戰已經超過一年。`);
     if(x.d>=WL_LONG)add(3,'long',t,`兩國一起和${nm(x.e)}作戰已經超過三年。`)}
   /* 和平:雙方都打過仗、都已經一年沒有交戰,而且同陣營滿一年 */{const ok=t=>{const d=typeof postLastWar==='function'?postLastWar(N_(t)):null;return d!=null&&S.day-d>=WL_YEAR};
-    if(ok(me)){const J=S.facJ||{},c=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&(J[N.tag]==null||S.day-J[N.tag]>=WL_YEAR)&&ok(N.tag)).sort((a,b)=>(J[b.tag]!=null)-(J[a.tag]!=null)||b.vp-a.vp)[0];if(c)add(1,'calm',c.tag,`我國和${nm(c.tag)}都已經超過一年沒有打仗。`)}}
-  return R.map(r=>[...r,WL[r[1]].find(x=>!W.u[x])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0])}
+    if(ok(me)){const J=S.facJ||{},c=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&(J[N.tag]==null||S.day-J[N.tag]>=WL_YEAR)&&ok(N.tag)).sort((a,b)=>(J[b.tag]!=null)-(J[a.tag]!=null)||b.vp-a.vp)[0];if(c)add(3,'calm',c.tag,`我國和${nm(c.tag)}都已經超過一年沒有打仗。`)}}
+  if(!N_(me).war.length)wlPeace(W,me,m,add);
+  return R.map(r=>[...r,wlPick(W,r[1])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0])}
+/* 和平時的信:每一類挑最久沒來信的盟友,一樣久就挑勝利點多的 */
+function wlPeace(W,me,m,add){const J=S.facJ||{},y=dateOf(S.day).y,fr=W.from||{},calm=N=>{const d=typeof postLastWar==='function'?postLastWar(N):null;return d==null||dateOf(d).y<y};
+  const A=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)).sort((a,b)=>(fr[a.tag]??-1)-(fr[b.tag]??-1)||b.vp-a.vp||(a.tag<b.tag?-1:1)),Q=A.filter(N=>!N.war.length),n=Q.find(N=>S.day-Math.max(J[N.tag]||0,J[me]||0)>=WL_YEAR);
+  if(m===12&&dateOf(S.day).d>=10&&calm(N_(me))){const x=Q.find(calm);if(x)add(5,'pxmas',x.tag,`我國和${nm(x.tag)}今年都沒有打仗。`)}
+  {let b=null;for(const N of Q){const k=Object.keys(W.host||{}).filter(k=>k.startsWith(N.tag+':')&&W.host[k]>=WL_CAMP&&pname(+k.split(':')[1])!=='南京').sort((a,c)=>W.host[c]-W.host[a])[0];if(k){b=[N.tag,+k.split(':')[1],W.host[k]];break}}if(b)add(4,'host',b[0],`我國的部隊駐在${pname(b[1])},已經 ${b[2]} 天。`,b[1])}
+  {const x=A.find(N=>N.war.some(e=>alive(e)));if(x){const e=x.war.filter(e=>alive(e)).sort((a,b)=>N_(b).vp-N_(a).vp)[0];add(3,'away',x.tag,`${nm(x.tag)}正在和${nm(e)}作戰,我國沒有參戰。`)}}
+  {const x=Q.find(N=>wlBord(me,N.tag));if(x)add(2,'bord',x.tag,`我國和${nm(x.tag)}有共同的邊界。`)}
+  if(n)add(2,'year',n.tag,`我國和${nm(n.tag)}同在一個陣營,已經超過一年。`)}
+/* 陸地相鄰才算共同邊界(隔著海峽的不算) */
+function wlBord(a,b){for(let p=0;p<NL;p++)if(S.prov[p].c===a)for(const q of P[p].n)if(q<NL&&S.prov[q].c===b)return true;return false}
+/* 每局的順序由種子決定,同一局讀檔不會變 */
+function wlPick(W,c){const L=WL[c].filter(x=>!W.u[x]);return L[Math.floor(rh('wl',c,L.length)*L.length)]}
+function wlFree(W,c){const Y=wlYr(W);if(!WL_P.has(c))return Y.n<WL_YR;return(Y.p||0)<(dateOf(S.day).m===12?WL_YR:WL_YR-1)}
 function wlYr(W){const y=dateOf(S.day).y;if(!W.yr||W.yr.y!==y)W.yr={y,n:0};return W.yr}
-function wlSend(){const W=wlS(),L=ltrS(),me=S.player,Y=wlYr(W);if(Y.n>=WL_YR||L.q.length&&S.day-L.last<LTR_GAP+5||S.day-L.last<LTR_GAP||S.hm&&S.day-S.hm.last<WL_HOME)return;
+function wlSend(){const W=wlS(),L=ltrS(),me=S.player,Y=wlYr(W);if(Y.n>=WL_YR&&(Y.p||0)>=WL_YR||L.q.length&&S.day-L.last<LTR_GAP+5||S.day-L.last<LTR_GAP||S.hm&&S.day-S.hm.last<WL_HOME)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
-  const q=wlList()[0];if(!q)return;const[,c,t,w,i,x]=q;Y.n++;W.u[x]=S.day;W.cat[c]=S.day;L.last=S.day;
+  const q=wlList().find(q=>wlFree(W,q[1]));if(!q)return;const[,c,t,w,i,x]=q;if(WL_P.has(c))Y.p=(Y.p||0)+1;else Y.n++;(W.from=W.from||{})[t]=S.day;W.u[x]=S.day;W.cat[c]=S.day;L.last=S.day;
   const ti=`${nm(t)}來信`;mailAdd(t,ti,x,w,i!=null?pname(i):null);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(t,ti,`${x}\n\n(${w})`)}
 /* 我國暫管的地期滿歸還:幾天後從還回去的最大城市寄來一封。不佔每年的額度;同一句一局只寄一次 */
 const ADM_DAYS=5,ADM_L=['代管的旗子今天降下來了。繩子打了死結,是貴國的士兵幫忙解開的。','代管的旗子今天降下來了。鑰匙放在桌上,旁邊有一張紙條,寫著哪一把比較難轉。'];
