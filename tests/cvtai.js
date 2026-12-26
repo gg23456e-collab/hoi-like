@@ -1,13 +1,14 @@
 // 電腦使用改編(H=… APP=… node tests/cvtai.js)
 const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
 const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=()=>{};
- const mk=()=>{newGame(null,{exp:true});computeSupply();rebuildIndex();refreshAll();computeAir();const N=N_('ENG');for(const t of['arm1','mot1','arm2'])if(!has(N,t))N.done.push(t);N._m=null;aiTplGen(N,N.tpl.arm);for(const u of S.units)if(u.tag==='ENG'){u.str=1;u.path=[];u.gar=false}for(const k of['tank','mtank','htank','inf','mot','art'])N.stock[k]=2000;genSync(N);N.mp=500;N._cvd=null;N.train=[];return N};
+ const mk=()=>{newGame(null,{exp:true});computeSupply();rebuildIndex();refreshAll();computeAir();const N=N_('ENG');for(const t of['arm1','mot1','arm2'])if(!has(N,t))N.done.push(t);N._m=null;aiTplGen(N,N.tpl.arm);for(const u of S.units)if(u.tag==='ENG'){u.str=1;u.path=[];u.gar=false}for(const k of['tank','mtank','htank','inf','mot','art'])N.stock[k]=2000;genSync(N);N.mp=500;N._cvd=null;N.train=[];N.war=['GER'];N_('GER').war=['ENG'];return N};
  const cv=()=>S.units.filter(u=>u.tag==='ENG'&&u.cv),inf=()=>cv().filter(u=>u.type==='inf').length,arm=()=>cv().filter(u=>u.type==='arm').length;
  const mi=window.mobInfo,ct=window.capThreat,hd=window.homeDanger;const full=v=>{window.mobInfo=function(){const m=mi.apply(this,arguments);return Object.assign({},m,{pen:v})}};
  const lim=N=>Math.max(1,Math.round(S.units.filter(u=>u.tag==='ENG').length*.03));
  {const N=mk();for(const u of S.units)if(u.tag==='ENG'&&u.type==='arm'){u.type='inf';u.tp='inf'}full(.05);aiConvert(N);ok('動員滿:後方步兵改裝甲,一次最多全軍 3%',inf()>=1&&inf()<=lim(N),[inf(),lim(N)]);const n=inf();aiConvert(N);ok('10 天內不重複',inf()===n);
   for(let i=0;i<60;i++){N._cvd=null;aiConvert(N)}const tot=S.units.filter(u=>u.tag==='ENG').length;ok('最多兩成',inf()<=Math.floor(tot/5)&&inf()>0,[inf(),tot]);
   window.capThreat=()=>true;N._cvd=null;const s=N.stock.mtank,pd=cv().reduce((a,u)=>a+u.cv.pd.mtank[0],0);aiConvert(N);ok('首都受威脅:全部停下,裝備退回',cv().length===0&&Math.abs(N.stock.mtank-s-pd)<1e-6);window.capThreat=ct}
+ {const N=mk();for(const u of S.units)if(u.tag==='ENG'&&u.type==='arm'){u.type='inf';u.tp='inf'}N.war=[];N_('GER').war=[];full(.05);aiConvert(N);ok('和平時期:不拿步兵換',inf()===0,inf());N.war=['GER'];N_('GER').war=['ENG'];N._cvd=null;aiConvert(N);ok('同樣的狀況,開戰後才換',inf()>0,inf())}
  {const N=mk();full(0);aiConvert(N);ok('還能練新師:不拿步兵換',inf()===0,inf())}
  {const N=mk();for(const u of S.units)if(u.tag==='ENG'&&u.type==='arm'){u.type='inf';u.tp='inf'}full(.05);window.homeDanger=()=>true;aiConvert(N);ok('本土危急:不拿步兵換',inf()===0);window.homeDanger=hd}
  {const N=mk();full(.05);const L=S.units.filter(u=>u.tag==='ENG'&&!u.sea&&!disbandWhy(u));for(const u of L.slice(0,8)){u.type='arm';u.tp='o'}N.tpl.o={n:'舊',b:{arm:4,inf:1,art:1}};for(const u of L.slice(8))if(u.type==='arm'){u.type='inf';u.tp='inf'}window.homeDanger=()=>true;aiConvert(N);ok('後方輕坦師換中坦',arm()>=1,arm());window.homeDanger=hd;

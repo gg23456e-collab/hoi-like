@@ -43,7 +43,7 @@ function cvTick(){let R=null;for(const u of S.units){const c=u.cv;if(!c)continue
 const cvLeft=u=>Math.ceil(u.cv.d/(1+(mods(N_(u.tag)).trainSpd||0)));
 function cvTxt(u){return u.cv?`改編成${(N_(u.tag).tpl[u.cv.t]||{}).n||'新編制'}中,${cvPaused(u)?'暫停(正在挨打或斷補給),':''}剩 ${cvLeft(u)} 天`:''}
 /* ---------- 電腦使用改編(所有國家相同,規則和玩家一樣) ----------
-   一、動員率到門檻、不能再練新師時,用後方最弱的步兵師改成裝甲師(原本坦克堆在倉庫:1941/12 英國動員率 42.4%、中坦 119 輛開不了訓)。裝甲師最多約兩成。
+   一、戰時動員率到門檻、不能再練新師時(和平時期不換:那時碰到的只是平時的動員門檻),用後方最弱的步兵師改成裝甲師(原本坦克堆在倉庫:1941/12 英國動員率 42.4%、中坦 119 輛開不了訓)。裝甲師最多約兩成。
    二、後方的舊型裝甲師換成現在的裝甲師範本(輕坦換中坦);還能練新裝甲師時,先留一個新師要用的。
    只動後方:兩省以內沒有敵方省份或敵軍;守軍、待命登陸、志願軍、精銳、增援中的師不動。倉庫先留現有的師要補的。每 10 天最多全軍 3%。
    首都受威脅時全部停下;本土丟掉 5% 以上時不拿步兵換裝甲。CAPT='nocv' 關閉 */
@@ -58,6 +58,6 @@ function aiConvert(N){if(!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.day-N._cv
   const arm=us.filter(u=>u.type==='arm'||u.cv&&u.cv.t==='arm').length,room=Math.floor(us.length/5)-arm-N.train.filter(t=>t.t==='arm').length,full=mobInfo(N,tp.mp).pen>(N.war.length?AI_MOB_WAR:0);
   let left=Math.max(1,Math.round(us.length*CV_R));const go=(L,keep)=>{let n=0;for(const u of L){if(left<=0)break;const d=cvDiff(N,u,'arm',1);if(d.mp>0&&N.mp<d.mp+5)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)<d.need[k]+(gap[k]||0)+(keep&&tp.eq[k]||0)))continue;const m=cvStart(N,[u],'arm');n+=m;left-=m}return n};
   const W=N._cvN=N._cvN||{i:0,t:0};const main=u=>{const e=UT(u).eq;return Object.keys(TANK_EQ).filter(k=>e[k]).sort((a,b)=>e[b]-e[a])[0]};
-  if(full&&room>0&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id).slice(0,room);W.i+=go(L,false)}
+  if(full&&N.war.length&&room>0&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id).slice(0,room);W.i+=go(L,false)}
   if(left>0)W.t+=go(us.filter(u=>u.type==='arm'&&u.tp!=='arm'&&main(u)!==mn&&cvRear(u)).sort((a,b)=>b.str-a.str||a.id-b.id),!full&&room>0)}
 if(typeof window!=='undefined')Object.assign(window,{aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});
