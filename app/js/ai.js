@@ -541,6 +541,9 @@ function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).lengt
 // 原本只有進攻方會換班:守軍同一批人打到組織度耗盡,隔壁的師只在旁邊看。
 // 接班的師先走過去,到了之後打累的才退到隔壁休整(不會先走空)。隔壁自己在挨打、或借出後擋不住那邊的敵軍(和進攻換班相同的留守標準)就不借。
 // 手動下令、駐守的師不動;玩家只用同一個集團軍的師,並遵守留守設定。CAPT=nodrl 關閉
+// 攻方有裝甲師時守軍較難換班(1940 年法國有預備隊,但裝甲部隊推進太快,來不及調上去):同時在路上的接班人數 × drFree。
+// drFree = 1 − 攻方裝甲師比例 × DR_ARM,最低 0;山地的裝甲只算一半。例:13 個師裡 2 個裝甲約一半、3 個約三成、5 個以上不能換
+const DR_ARM=3;function drFree(E){let n=0,a=0;for(const u of S.units)if(u.att===E&&!u.sea){n++;if(u.type==='arm')a++}return n?Math.max(0,1-a/n*DR_ARM*(PT[E]==='mountain'?.5:1)):1}
 function relieveGuard(){if(!S.exp||window.CAPT==='nodrl')return;const bt=new Set();for(const u of S.units)if(u.att!=null&&!u.sea)bt.add(u.att);if(!bt.size&&!(S._dr&&S._dr>0))return;
   const come={};let nd=0;for(const u of S.units){if(u._dr==null)continue;const E=u._dr;
     /* 到了:換一個最累的退到接班的師原本的省份(或隔壁沒有在挨打的省份) */
@@ -550,8 +553,9 @@ function relieveGuard(){if(!S.exp||window.CAPT==='nodrl')return;const bt=new Set
     if(w){const q=[u._dq].concat(NB[E]).find(q=>q!=null&&q<NL&&friendly(u.tag,q)&&!bt.has(q)&&!(S.at[q]||[]).some(x=>!x.sea&&atWar(u.tag,x.tag)));if(q!=null){if(w.hg!=null&&u.hg==null){u.hg=w.hg;w.hg=null}w._cg=w._cga=undefined;w.path=[q];w.rd=null;mvNote(w,'dr','守軍換班,退下休整');window._DRL=(window._DRL||0)+1}}
     u._dr=u._dq=undefined}
   for(const E of bt){const T={};for(const u of S.at[E]||[])if(!u.sea&&u.att==null&&!u.path.length&&!u.man&&!u.gar&&u._dr==null){/* _ob:這場仗開打時的組織度,用來算每天掉多少 */const o=u._ob;if(!o||o.E!==E||S.day-o.l>2)u._ob={E,d:S.day,l:S.day,o:u.org};else o.l=S.day;if(u.org<RL_IN)(T[u.tag]=T[u.tag]||[]).push(u)}
+    const free=drFree(E);if(free<=0)continue;
     for(const tag in T){const N=N_(tag);if(!N||!friendly(tag,E))continue;const pl=!N.ai,AM={};if(pl)for(const A of N.armies||[])AM[A.id]=A;
-      let k=T[tag].length-(come[E+tag]||0);if(k<=0)continue;const td={},left=(u,q,v)=>{const o=u._ob,rt=S.day>o.d?Math.max(0,(o.o-u.org)/(S.day-o.d)):0;const h=q+v.type;return u.org-rt*(td[h]=td[h]||travelDays(q,E,v.type))};const res=[],thr={},pw={},idle={};
+      let k=Math.floor(T[tag].length*free)-(come[E+tag]||0);if(k<=0)continue;const td={},left=(u,q,v)=>{const o=u._ob,rt=S.day>o.d?Math.max(0,(o.o-u.org)/(S.day-o.d)):0;const h=q+v.type;return u.org-rt*(td[h]=td[h]||travelDays(q,E,v.type))};const res=[],thr={},pw={},idle={};
       for(const q of NB[E]){if(q>=NL||!friendly(tag,q)||bt.has(q))continue;thr[q]=keepThr(tag,q,-1)*.7;pw[q]=0;idle[q]={};
         for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._dr!=null||u._stg>S.day||!pl&&cgStay(u))continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45)res.push([u,unitPow(u,E,false),d])}}
       if(!res.length)continue;res.sort((x,y)=>y[1]-x[1]);const by={};

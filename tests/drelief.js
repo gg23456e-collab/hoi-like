@@ -1,0 +1,12 @@
+// 守軍換班:依路程先出發、一換一、裝甲壓著時較難換、手動與駐守的師不動(H=… APP=… node tests/drelief.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
+const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));const id=n=>P.findIndex((x,i)=>i<NL&&pname(i)===n);const E=id('漢中'),Q=id('成都'),X=id('西安');
+ const set=(arm,pl)=>{newGame(pl||null,{exp:true});computeSupply();rebuildIndex();refreshAll();computeAir();if(!atWar('JAP','CHI'))declareWar('JAP','CHI',{force:true});S.units=[];S.prov[X].c='JAP';const mk=(t,ty,p,n,o)=>{const L=[];for(let i=0;i<n;i++){const u=addUnit(t,ty,p,1,1);u.org=o;L.push(u)}return L};
+  const d=mk('CHI','inf',E,8,.5),r=mk('CHI','inf',Q,12,.95),a=mk('JAP','inf',X,13-arm,.9).concat(arm?mk('JAP','arm',X,arm,.9):[]);for(const u of a)u.att=E;for(const u of d)u._ob={E,d:S.day-4,l:S.day,o:.9};if(pl){N_('CHI').armies=[{id:9001,n:'第一',mode:'auto',front:null,obj:null}];for(const u of d.concat(r))u.army=9001}rebuildIndex();computeSupply();return{d,r}};
+ let s=set(0);relieveGuard();const go=()=>s.r.filter(u=>u._dr===E).length;ok('組織度 50%、每天掉 10%:先出發',go()>0,go());ok('打累的還沒走',s.d.every(u=>u.p===E&&!u.path.length));const g0=go();relieveGuard();ok('不重複叫人',go()===g0);
+ const v=s.r.filter(u=>u._dr===E);for(const u of v){u.p=E;u.path=[]}rebuildIndex();relieveGuard();ok('到了才換,一換一',s.d.filter(u=>u.path.length&&u.path[0]===Q).length===v.length,v.length);
+ s=set(0);for(const u of s.d){u._ob.o=.51}relieveGuard();ok('組織度幾乎沒掉就不叫人',go()===0,go());
+ s=set(2);PT[E]!=='mountain'&&0;const fm=drFree(E);ok('山地裝甲只算一半',Math.abs(fm-(1-2/13*1.5))<1e-6,fm);const t0=PT[E];PT[E]='plains';const f2=drFree(E);s=set(5);PT[E]='plains';ok('平原 2 個約一半、5 個不能換',f2>.5&&f2<.58&&drFree(E)===0,[f2,drFree(E)]);relieveGuard();ok('裝甲壓著就不換',go()===0);PT[E]=t0;
+ s=set(0,'CHI');s.r.forEach(u=>u.man=true);relieveGuard();ok('玩家手動的師不動',go()===0);s=set(0,'CHI');s.r.forEach(u=>u.gar=true);relieveGuard();ok('駐守的師不動',go()===0);s=set(0,'CHI');relieveGuard();ok('玩家的集團軍適用、寫戰報',go()>0&&S.log.some(l=>JSON.stringify(l).includes('過去接班')),go());
+ return R});
+for(const x of R)console.log(x);const bad=R.filter(x=>x.startsWith('錯')).length;if(bad||er.length)console.log('錯誤',JSON.stringify(er),'失敗',bad);await b.close();process.exit(bad||er.length?1:0)})().catch(e=>{console.log('ERR',e.message);process.exit(1)})
