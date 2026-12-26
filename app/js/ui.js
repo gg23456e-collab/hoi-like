@@ -2005,7 +2005,7 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   if(ev.ext&&ev.ext.init)try{ev.ext.init(m)}catch(e){console.error(e)}const b=m.querySelector('.btns button[data-i]')||m.querySelector('button');/* 和談視窗不先選任何按鈕,按 Enter 不會直接停戰 */if(ev.ext&&ev.ext.confirm){const c=m.querySelector('.card');c.tabIndex=-1;c.style.outline='none';c.focus()}else if(b)b.focus()}
 window.showGameOver=function(msg){const N=S.player&&N_(S.player);let end='';try{end=typeof chronEndText==='function'?chronEndText():''}catch(e){}
-  showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}${end?`\n\n戰爭結束了。\n${end}`:''}\n\n(「返回主選單」會重新整理頁面;存檔都還在。按「關閉」可以留在地圖上繼續看。)`,[...((S.chron||[]).length?[['翻閱回憶錄',()=>{showMemoir(0)}]]:[]),['看結算',()=>{showReport()}],['返回主選單',()=>{location.reload()}],['關閉',()=>{}]])};
+  showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}${end?`\n\n戰爭結束了。\n${end}`:''}\n\n(「返回主選單」會重新整理頁面;存檔都還在。按「關閉」可以留在地圖上繼續看。)`,[...((S.chron||[]).length?[['翻閱回憶錄',()=>{showMemoir(0)}]]:[]),['看結算',()=>{showReport()}],...(N&&mailBox().length?[['挑一封信當封底',()=>{showMail(1,1)}]]:[]),['返回主選單',()=>{location.reload()}],['關閉',()=>{}]])};
 /* 尾聲(epi.js):號外。first:剛停戰時自動跳出;之後可以從戰爭報告重看 */
 window.epiShow=function(p,first){if(!UI.started||!p)return;if(S.speed)setSpeed(0);const A=N_(S.player).war.length||epiS().home?null:epiAway();const x=dateOf(p.d);
   const html=`<div class="epi"><div class="epi-m"><span>號 外</span><span>${esc(nm(S.player))} · ${x.y}年${x.m}月${x.d}日</span></div><div class="epi-h">${esc(p.h)}</div><p class="epi-s">${esc(p.s)}</p><div class="epi-n">${p.n.map(t=>`<p>${esc(t)}</p>`).join('')}</div></div>`;
@@ -2213,7 +2213,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
   const caps=S.caps||[];
   h+=`<h2 style="font-size:16px;margin-top:14px">投降紀錄(${caps.length})</h2>`+(caps.length?caps.map(c=>`<div class="small">${dstr(c.d)} · ${flagHTML(c.t,'s')} ${c.t==='SPA'&&c.main==='NSP'?'西班牙共和政府向佛朗哥的國民軍投降':esc(c.n||NATION_DEF[c.t][0])+'向'+esc(c.mn||nm(c.main))+'投降'}</div>`).join(''):'<p class="small mut">目前還沒有國家投降。</p>');
   const big=S.log.filter(l=>(l.kind==='big'||l.kind==='lead')&&!/投降了!/.test(l.msg)).slice(0,25);
-  {const C=S.chron||[];const ic=CHRON_IC;h+=`<div class="row" style="border:0;margin-top:14px"><h2 class="grow" style="font-size:16px">${esc(nm(S.player))}編年史(${C.length})</h2><button class="sm" data-mail="1">✉️ 信箱(${mailBox().length})</button>${C.length?'<button class="sm" data-memo="1">按年份翻閱(戰爭回憶錄)</button>':''}</div>`+(C.length?`<div style="max-height:320px;overflow:auto">${C.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${ic[l.k]||'·'} ${esc(l.msg)}</div>`).join('')}</div>`:'<p class="small mut">還沒有記錄。宣戰、城市得失、援助、和會、重要國策等會自動記在這裡。</p>')}
+  {const C=S.chron||[];const ic=CHRON_IC;h+=`<div class="row" style="border:0;margin-top:14px"><h2 class="grow" style="font-size:16px">${esc(nm(S.player))}編年史(${C.length})</h2><button class="sm" data-mail="1">✉️ 信箱(${mailBox().length})</button>${mailBox().length?`<button class="sm" data-covp="1" title="挑中的信會放在戰爭回憶錄的最後一頁">${mailCov()?'換一封封底':'挑一封信當封底'}</button>`:''}${C.length?'<button class="sm" data-memo="1">按年份翻閱(戰爭回憶錄)</button>':''}</div>`+(C.length?`<div style="max-height:320px;overflow:auto">${C.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${ic[l.k]||'·'} ${esc(l.msg)}</div>`).join('')}</div>`:'<p class="small mut">還沒有記錄。宣戰、城市得失、援助、和會、重要國策等會自動記在這裡。</p>')}
   h+=`<h2 style="font-size:16px;margin-top:14px">世界大事記</h2>`+big.map(l=>`<div class="small"><span class="mut">${dstr(l.d)}</span> ${esc(l.msg)}</div>`).join('');
   h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   const hit=$('rephit');if(hit){const sv=$('repsvg'),tip=$('reptip'),xl=$('repx');
@@ -2225,7 +2225,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
       tip.style.display='block';const left=x/sx;tip.style.left=(left>r.width*.6?left-tip.offsetWidth-12:left+12)+'px';tip.style.top='8px'};
     hit.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
   m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(epiReturn())return;if(UI.evq.length)nextEvent();return}
-    if(e.target.closest('[data-memo]')){showMemoir(1);return}if(e.target.closest('[data-mail]')){showMail(1);return}
+    if(e.target.closest('[data-memo]')){showMemoir(1);return}if(e.target.closest('[data-mail]')){showMail(1);return}if(e.target.closest('[data-covp]')){showMail(1,1);return}
     if(e.target.closest('[data-epi]')){UI.epiBack=null;m.hidden=true;UI.evOpen=false;m.onclick=null;window.epiShow(S.epi.P[S.epi.P.length-1]);return}
     const b=e.target.closest('[data-rm]');if(b){UI.repM=+b.dataset.rm;showReport()}}}
 // ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------
@@ -2245,28 +2245,35 @@ function showRet(t){const m=$('modal'),me=S.player,L=retList(me,t);if(!L.length)
   m.onclick=e=>{if(e.target.closest('[data-close]')){close();return}const a=e.target.closest('[data-rall]');if(a){on.clear();if(a.dataset.rall==='1')L.forEach(i=>on.add(i));m.querySelectorAll('[data-rp]').forEach(c=>c.checked=on.has(+c.dataset.rp));upd();return}
     if(e.target.closest('[data-rgo]')&&on.size){const r=retLand(me,t,[...on]);close();toast(r.ok?`已把 ${r.n} 省歸還給${nm(t)}。`:`沒有歸還:${r.why}。`,r.ok?'good':'warn')}}}
 /* 信箱:收過的信集中在一起,新的在上面(只讀) */
-function showMail(back){const m=$('modal'),L=mailBox().slice().reverse();if(back!=null)UI.mailBack=back;
-  let h=`<div class="card" id="mailbox" style="width:min(560px,94vw);padding:16px 20px" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">信箱 <span class="small mut" style="font:400 13px sans-serif">${L.length?`收到 ${L.length} 封`:''}</span></h2>${UI.mailBack?'<button data-mback="1">回到戰爭報告</button>':''}<button data-close="1">關閉</button></div>`;
+function mailCard(q,i,pick){return `<div style="border:1px solid ${q.pin?'#8a7a3c':'#394033'};border-radius:6px;padding:8px 10px;margin:0 0 8px;display:flow-root">${postHTML(q)}<div class="small mut">${q.t&&NATION_DEF[q.t]?flagHTML(q.t,'s')+' ':''}<b style="color:#ece4cf">${esc(q.h)}</b> · ${dstr(q.d)}${pick?'':` <button class="sm" data-pin="${i}" aria-pressed="${!!q.pin}" title="${q.pin?'取消釘選':'釘起來,排在最上面'}" style="padding:1px 7px;margin-left:6px">${q.pin?'取消釘選':'📌 釘起來'}</button>`}</div><div style="margin-top:4px;white-space:pre-wrap">${esc(q.x)}</div>${q.w?`<div class="small mut" style="margin-top:4px">${esc(q.w)}</div>`:''}${pick?`<div class="btns" style="margin-top:6px"><button class="sm${q.cov?' pri':''}" data-cov="${i}">${q.cov?'已經是封底(按一下拿掉)':'用這封當封底'}</button></div>`:''}</div>`}
+/* pick:挑一封當回憶錄的封底。釘選和封底記在信上,跟著存檔;不影響遊戲 */
+function showMail(back,pick){const m=$('modal'),B=mailBox(),L=B.map((q,i)=>[q,i]).reverse();if(back!=null){UI.mailBack=back;UI.mailPick=!!pick}pick=UI.mailPick;const old=document.querySelector('#mailbox .mlist'),st=back==null&&old?old.scrollTop:0;
+  let h=`<div class="card" id="mailbox" style="width:min(560px,94vw);padding:16px 20px" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${pick?'挑一封信當封底':'信箱'} <span class="small mut" style="font:400 13px sans-serif">${L.length?`收到 ${L.length} 封`:''}</span></h2>${UI.mailBack?'<button data-mback="1">回到戰爭報告</button>':''}<button data-close="1">關閉</button></div>`;
   if(!L.length)h+='<p class="mut">還沒有收到信。各國會依我國做過的事寄信來,收到的信都會留在這裡。</p>';
-  else{let y=0;h+='<div style="max-height:65vh;overflow:auto">';for(const q of L){const d=dateOf(q.d);if(d.y!==y){y=d.y;h+=`<h3 style="font-size:14px;margin:12px 0 4px">${y} 年</h3>`}
-    h+=`<div style="border:1px solid #394033;border-radius:6px;padding:8px 10px;margin:0 0 8px;display:flow-root">${postHTML(q)}<div class="small mut">${q.t&&NATION_DEF[q.t]?flagHTML(q.t,'s')+' ':''}<b style="color:#ece4cf">${esc(q.h)}</b> · ${dstr(q.d)}</div><div style="margin-top:4px;white-space:pre-wrap">${esc(q.x)}</div>${q.w?`<div class="small mut" style="margin-top:4px">${esc(q.w)}</div>`:''}</div>`}h+='</div>'}
-  m.innerHTML=h+'</div>';m.hidden=false;UI.evOpen=true;
-  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.mailBack=0;if(epiReturn())return;if(UI.evq.length)nextEvent();return}
-    if(e.target.closest('[data-mback]')){UI.mailBack=0;showReport()}}}
-window.showMail=showMail;window.pnGainHTML=pnGainHTML;window.nvSide=nvSide;window.battleHTML=battleHTML;/* 測試用 */
+  else{if(pick)h+='<p class="small mut">挑中的信會放在戰爭回憶錄的最後一頁,那一頁只有這封信。</p>';h+='<div class="mlist" style="max-height:65vh;overflow:auto">';const pn=L.filter(([q])=>q.pin);if(pn.length)h+='<h3 style="font-size:14px;margin:12px 0 4px">📌 釘起來的信</h3>'+pn.map(([q,i])=>mailCard(q,i,pick)).join('');
+    let y=0;for(const[q,i]of L){if(q.pin)continue;const d=dateOf(q.d);if(d.y!==y){y=d.y;h+=`<h3 style="font-size:14px;margin:12px 0 4px">${y} 年</h3>`}h+=mailCard(q,i,pick)}h+='</div>'}
+  m.innerHTML=h+'</div>';m.hidden=false;UI.evOpen=true;const nl=m.querySelector('.mlist');if(nl)nl.scrollTop=st;
+  m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.mailBack=0;UI.mailPick=false;if(epiReturn())return;if(UI.evq.length)nextEvent();return}
+    if(e.target.closest('[data-mback]')){UI.mailBack=0;UI.mailPick=false;showReport();return}
+    const a=e.target.closest('[data-pin]'),c=e.target.closest('[data-cov]');
+    if(a){const q=mailBox()[+a.dataset.pin];if(q){if(q.pin)delete q.pin;else q.pin=1;showMail()}}
+    else if(c){const q=mailBox()[+c.dataset.cov];if(q){const on=!q.cov;for(const x of mailBox())delete x.cov;if(on){q.cov=1;UI.memY='cov';UI.mailPick=false;const b=UI.mailBack;UI.mailBack=0;showMemoir(b||0)}else showMail()}}}}
+const mailCov=()=>mailBox().find(q=>q.cov)||null;
+window.showMail=showMail;window.showReport=showReport;window.showMemoir=showMemoir;window.pnGainHTML=pnGainHTML;window.nvSide=nvSide;window.battleHTML=battleHTML;/* 測試用 */
 function showMemoir(back){const m=$('modal'),C=S.chron||[];const ys=[...new Set(C.map(l=>dateOf(l.d).y))];
-  if(UI.memY==null||!ys.includes(UI.memY))UI.memY=ys.length?ys[ys.length-1]:dateOf(S.day).y;if(back!=null)UI.memBack=back;
+  const cov=mailCov();if(UI.memY==null||!(ys.includes(UI.memY)||UI.memY==='cov'&&cov))UI.memY=ys.length?ys[ys.length-1]:dateOf(S.day).y;if(back!=null)UI.memBack=back;
   const L=C.filter(l=>dateOf(l.d).y===UI.memY);const cnt={};for(const l of L)cnt[l.k]=(cnt[l.k]||0)+1;
   let h=`<div class="card" id="memo" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">${esc(nm(S.player))}戰爭回憶錄 <span class="small mut" style="font:400 13px sans-serif">${C.length?`${dstr(C[0].d)} 至 ${dstr(S.day)}`:''}</span></h2>${UI.memBack?'<button data-mback="1">回到戰爭報告</button>':''}<button data-close="1">關閉</button></div>`;
-  if(!C.length)h+='<p class="mut">還沒有記錄。宣戰、城市得失、長期堅守、將領離開、援助與求援、和會、重要國策等會自動記下來。</p>';
-  else{h+=`<div class="btns" role="group" aria-label="年份">${ys.map(y=>`<button class="sm${y===UI.memY?' pri':''}" data-my="${y}">${y} 年</button>`).join('')}</div>`;
+  if(!C.length&&!cov)h+='<p class="mut">還沒有記錄。宣戰、城市得失、長期堅守、將領離開、援助與求援、和會、重要國策等會自動記下來。</p>';
+  else{h+=`<div class="btns" role="group" aria-label="年份">${ys.map(y=>`<button class="sm${y===UI.memY?' pri':''}" data-my="${y}">${y} 年</button>`).join('')}${cov?`<button class="sm${UI.memY==='cov'?' pri':''}" data-my="cov">封底</button>`:''}</div>`;
+    if(UI.memY==='cov')h+=`<div id="memcov" style="min-height:44vh;display:flex;align-items:center;justify-content:center"><div style="width:min(440px,100%);padding:22px 24px;background:#ece4cf;color:#2a261c;border-radius:4px;display:flow-root">${postHTML(cov)}<div style="font:700 15px 'Noto Serif TC',serif">${esc(cov.h)}</div><div style="margin-top:16px;font:400 18px/1.9 'Noto Serif TC',serif;white-space:pre-wrap">${esc(cov.x)}</div></div></div>`;else{
     h+=`<p class="small">${UI.memY} 年共 ${L.length} 筆:${MEMO_SUM.filter(([k])=>cnt[k]).map(([k,n])=>`${CHRON_IC[k]} ${n} ${cnt[k]}`).join(' · ')}</p>`;
     let mo=0;h+='<div style="max-height:60vh;overflow:auto">';for(const l of L){const t=dateOf(l.d);if(t.m!==mo){mo=t.m;h+=`<h3 style="font-size:14px;margin:10px 0 2px">${t.m} 月</h3>`}h+=`<div class="small"><span class="mut">${t.m}月${t.d}日</span> ${CHRON_IC[l.k]||'·'} ${esc(l.msg)}</div>`}h+='</div>';
-    const i=ys.indexOf(UI.memY);h+=`<div class="btns">${i>0?`<button class="sm" data-my="${ys[i-1]}">← ${ys[i-1]} 年</button>`:''}${i<ys.length-1?`<button class="sm" data-my="${ys[i+1]}">${ys[i+1]} 年 →</button>`:''}</div>`}
+    const i=ys.indexOf(UI.memY);h+=`<div class="btns">${i>0?`<button class="sm" data-my="${ys[i-1]}">← ${ys[i-1]} 年</button>`:''}${i<ys.length-1?`<button class="sm" data-my="${ys[i+1]}">${ys[i+1]} 年 →</button>`:cov?'<button class="sm" data-my="cov">封底 →</button>':''}</div>`}}
   h+='</div>';m.innerHTML=h;m.hidden=false;UI.evOpen=true;
   m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;UI.memBack=0;renderPane(true);if(epiReturn())return;if(UI.evq.length)nextEvent();return}
     if(e.target.closest('[data-mback]')){UI.memBack=0;showReport();return}
-    const b=e.target.closest('[data-my]');if(b){UI.memY=+b.dataset.my;showMemoir()}}}
+    const b=e.target.closest('[data-my]');if(b){UI.memY=b.dataset.my==='cov'?'cov':+b.dataset.my;showMemoir()}}}
 // ---------- 新手教學 ----------
 const TUT=[
  [null,'歡迎','這是一場從 1936 年開始的世界大戰。遊戲現在是暫停的,教學會帶你看過主要的操作。隨時可以按「結束教學」離開。'],
