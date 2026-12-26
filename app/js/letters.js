@@ -62,6 +62,10 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
     if(L.gh[t]!=null){if(t==='CZE')ltrQ('cze_help','CZE',k,'布拉格的電台還在播音。播音員唸了我國的名字,唸了兩次。',w,{pri:2});continue}
     if(t==='CZE'&&(!T.alive||!M.guar.includes(t))){ltrQ('cze_no','CZE',k,'捷克大使歸還了那份保證書。他說,留著對我們比較有用。',w,{pri:2});continue}
     if(!T.alive&&L.dead[t]){const c=(S.caps||[]).filter(x=>x.t===t).pop();if(!(c&&(foe(c.main)||c.main===me)))ltrQ('guar_dead',t,k,`${nm(t)}的大使館今天關門。門上的銅牌,是大使自己拆下來的。`,w,{pri:2})}}
+  /* 保證之後真的為波蘭開戰(0.54.4):對那個敵人開戰的日子要在保證之後 */
+  if(L.m['guar:POL']&&alive('POL')&&N_('POL').war.some(e=>atWar(me,e)&&((S.warStart||{})[[me,e].sort().join('-')]??-1)>=L.m['guar:POL'].d))ltrQ('pol_file','POL','guarw:POL','「我們把那份聲明從檔案櫃裡拿出來了。現在放在桌上。」',since('guar','POL','我國保證波蘭獨立。'),{pri:3,ttl:90});
+  /* 保證中國滿一年,中國沒有打仗、還在南京 */
+  {const g=L.m['guar:CHI'],C=N_('CHI'),nj=ltrP('南京');if(g&&C&&C.alive&&!C.war.length&&!C.over&&M.guar.includes('CHI')&&S.day-Math.max(g.d,(M.guarB||{}).CHI??0)>=365&&nj>=0&&S.prov[nj].c==='CHI'&&C.capital===nj)ltrQ('chi_year','CHI','guary:CHI','「貴國的聲明滿一年了。各部隊仍照常值勤。只是今年,有人在副本上多寫了一句:收到,謝謝。」',since('guar','CHI','我國保證中國獨立。'),{ttl:90,from:'南京'})}
   // ---- 和談、重慶 ----
   const cq=ltrP('重慶');
   if(me==='CHI'&&L.m['peace:JAP']&&cq>=0&&foe(S.prov[cq].c))ltrQ('chq_lost','JAP','peace:JAP','東京再次送來同一份條件,只改了日期。重慶的人已經不在那裡收信了。',since('peace','JAP','我國拒絕了日本的和談條件。'),{pri:3});

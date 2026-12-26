@@ -6,9 +6,9 @@ const KP_N=3;
 const kpEsc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const kpUnits=(N,A,p)=>S.units.filter(u=>u.tag===N.tag&&u.kp===p&&u.army===A.id);
 /* 放回集團軍指揮(不改目前位置) */
-function kpFree(u){if(u.kp==null&&!u.put)return;delete u.kp;delete u.put;if(u.spA==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null}}
+function kpFree(u){if(u.ck!=null)ckFree(u);if(u.kp==null&&!u.put)return;delete u.kp;delete u.put;if(u.spA==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null}}
 /* 玩家另外下令:不再屬於守城或停在原地的師,由新命令決定 */
-function kpDrop(u){delete u.kp;delete u.put}
+function kpDrop(u){delete u.kp;delete u.put;delete u.ck}
 function kpAdd(N,A,p,n){A.posts=A.posts||[];const o=A.posts.find(x=>x.p===p);n=Math.max(1,Math.min(ARMY_MAX,n||KP_N));if(o)o.n=n;else A.posts.push({p,n});kpTick(N)}
 function kpDel(N,A,p){A.posts=(A.posts||[]).filter(x=>x.p!==p);for(const u of kpUnits(N,A,p)){kpFree(u);u.path=[]}}
 /* 集團軍的師都不在這座城所在的陸地上 */
@@ -19,10 +19,33 @@ function kpTick(N){if(N.tag!==S.player||!S.exp)return;const tag=N.tag,Ar={};for(
   for(const A of N.armies||[])for(const o of A.posts||[]){const L=kpUnits(N,A,o.p);
     const far=u=>u.p===o.p&&!u.sea?0:km(u.sea?u.sea.dst:u.p,o.p)+1;
     if(L.length>o.n){L.sort((a,b)=>far(b)-far(a)||a.str-b.str);for(const u of L.splice(0,L.length-o.n))kpFree(u)}
-    else if(L.length<o.n){const F=armyUnits(N,A).filter(u=>!u.sea&&u.kp==null&&(!u.man||u.p===o.p&&!u.path.length/* 玩家親自帶進城、已經站在城裡的也算(原本顯示 0/8) */)&&!u.gar&&!u.eh&&u.hg==null&&u.og==null&&u.att==null&&u.str>.3).sort((a,b)=>far(a)-far(b)||b.str*b.org-a.str*a.org);
+    else if(L.length<o.n){const F=armyUnits(N,A).filter(u=>!u.sea&&u.kp==null&&(!u.man||u.p===o.p&&!u.path.length/* 自動留守的(ck)也算 *//* 玩家親自帶進城、已經站在城裡的也算(原本顯示 0/8) */)&&!u.gar&&!u.eh&&u.hg==null&&u.og==null&&u.att==null&&u.str>.3).sort((a,b)=>far(a)-far(b)||b.str*b.org-a.str*a.org);
       for(const u of F){if(L.length>=o.n)break;let r=[];if(u.p!==o.p){r=findPath(tag,u.p,o.p,u.type,true);if(!r||!r.length)continue}
         u.kp=o.p;u.man=true;u.manK='kp';u.manAtk=null;u.mDst=null;u.rd=null;u.path=r;if(r.length)mvNote(u,'kp',A.n);L.push(u)}}
     /* 被擊退或走開的,城還在就走回去 */for(const u of L)if(!u.sea&&u.p!==o.p&&!u.path.length&&u.att==null){const r=findPath(tag,u.p,o.p,u.type,true);if(r&&r.length){u.path=r;mvNote(u,'kp',A.n)}}}}
+/* ---------- 剛打下的城先留守軍(0.54.4) ----------
+   只有開著「持續自動防禦」的玩家。我國打下的城市(勝利點 CK_PV 以上),旁邊還有交戰的敵軍時,留下擋得住的師(城裡最能守的先留),多的照舊交給自動防禦。
+   擋得住:相鄰敵軍一起進攻(算戰場寬度和多方向夾擊)的戰力,不超過守軍的防禦(最多留到戰場寬度站滿);敵軍的組織度當作已經恢復。每天重算,敵軍走了就放人。
+   u.ck=守的省份;N.ckP={省份:1}。正在執行進攻目標、固守、手動指定前線的集團軍不動 */
+const CK_PV=3;
+function ckFree(u){if(u.ck==null)return;delete u.ck;if(u.kp==null&&!u.put&&u.spA==null&&u.manK==='ck'){u.man=false;u.manK=null}}
+function ckNeed(tag,p,have,L){const A=[],dirs=new Set();for(const x of NB[p]){if(x>=NL)continue;for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag)&&u.str>.2){A.push(u);dirs.add(x)}}
+  if(!A.length)return 0;const w=(WIDTH[PT[p]]||8),keep=A.map(u=>u.org);let ap;
+  try{A.forEach(u=>u.org=Math.max(u.org,1));ap=widthPow(A,p,true,Math.round(w*flankMult(A[0].tag,dirs.size,p))*13)*zoneMod(A[0].tag,p,1)}finally{A.forEach((u,i)=>u.org=keep[i])}
+  const D=have.slice(),z=zoneMod(tag,p,1),dp=()=>D.length?widthPow(D,p,false,w*13)*z:0;let n=0,v=dp();/* 戰場寬度站滿了,再多留也上不了場:停 */while(n<L.length&&v<ap){D.push(L[n]);const x=dp();if(x<=v*1.001)break;v=x;n++}return n}
+function cityKeep(N){if(N.tag!==S.player||!S.exp)return;const tag=N.tag,on=N.autoDef&&N.war.length;
+  if(!on){for(const u of S.units)if(u.tag===tag&&u.ck!=null)ckFree(u);N.ckP=null;return}
+  const K=N.ckP=N.ckP||{},Ar={};for(const A of N.armies||[])Ar[A.id]=A;
+  for(const u of S.units)if(u.tag===tag&&u.ck!=null&&(u.kp!=null||u.sea||u.p!==u.ck||u.path.length||u.att!=null||S.prov[u.ck].c!==tag))ckFree(u);
+  for(let i=0;i<NL;i++)if(PV[i]>=CK_PV&&S.prov[i].c===tag&&justTook(tag,i)&&!K[i])K[i]=1;
+  for(const k in K){const p=+k;if(S.prov[p].c!==tag){delete K[k];continue}
+    const H=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));
+    const can=u=>{const A=Ar[u.army];return u.tag===tag&&A&&A.obj==null&&!A.hold&&!A.manFront&&!u.path.length&&u.att==null&&u.kp==null&&!u.put&&!u.gar&&!u.eh&&u.hg==null&&u.og==null&&u.spA==null&&(!u.man||u.ck===p)&&u.str>.3};
+    const L=H.filter(can),dv=u=>unitPow(u,p,false);L.sort((a,b)=>(b.ck===p?1.15:1)*dv(b)-(a.ck===p?1.15:1)*dv(a)||a.id-b.id);
+    for(const u of H)if(u.ck===p&&!L.includes(u))ckFree(u);const fixed=H.filter(u=>!L.includes(u)&&!u.path.length&&u.att==null),n=ckNeed(tag,p,fixed,L);
+    if(!n&&!justTook(tag,p)&&!NB[p].some(x=>x<NL&&atWar(tag,S.prov[x].c))){for(const u of L)ckFree(u);delete K[k];continue}
+    L.forEach((u,i)=>{if(i<n){if(u.ck!==p){u.ck=p;u.man=true;u.manK='ck';u.manAtk=null;u.mDst=null}}else ckFree(u)});
+    if(n&&K[k]===1){K[k]=2;log(`${pname(p)}旁邊還有敵軍:自動防禦先留 ${n} 個師守城,敵軍離開後再調回前線。`,'','mil')}}}
 /* 攻下目標:轉成留守 */
 function kpWon(N,A){const K=A.objK;A.objK=null;if(!K||K.e!==A.obj||N.tag!==S.player)return false;kpAdd(N,A,K.e,K.n);return true}
 // ---------- 畫面 ----------

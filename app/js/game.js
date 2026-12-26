@@ -747,7 +747,7 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     /* 和上次警告比:倍數沒有明顯上升(不到 1.25 倍)、通道沒有變少,只記紀錄不暫停 */const pv=PS[p];const calm=!!pv&&r<pv.r*1.25&&esc.length>=pv.e;PS[p]={r:calm?pv.r:r,e:calm?pv.e:esc.length};
     /* 最近 30 天在這一省守住過(攻方失敗):寫進警告,只記紀錄不暫停 */
     const held=(S.btLog||[]).filter(b=>b.E===p&&!b.won&&(b.dt===tag||allied(tag,b.dt))&&S.day-b.d1<=30).pop();
-    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const mTxt=`${pname(p)}的 ${n} 個${nm(tag)}師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,${esc.length?`退路只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上沒有退路,只靠港口海運':'已經沒有退路'}。建議趁補給線還在時撤出,或增援。`+(tag===S.player&&P[p].s.length&&esc.length<2?seaEvacNo(tag,[p]):'')+(()=>{if(tag!==S.player)return'';const m=D.filter(u=>u.tag===tag&&u.man).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})();const mDt=`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;倍數是連盟軍一起算)`:''}。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');const msg=dtl(mTxt,mDt);
+    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const mTxt=`${pname(p)}的 ${n} 個${nm(tag)}師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,${esc.length?`退路只剩${esc.slice(0,2).map(pname).join('、')}`:P[p].s.length?'陸上沒有退路,只靠港口海運':'已經沒有退路'}。建議趁補給線還在時撤出,或增援。`+(tag===S.player&&P[p].s.length&&esc.length<2?seaEvacNo(tag,[p]):'')+(()=>{if(tag!==S.player)return'';const m=D.filter(u=>u.tag===tag&&u.man&&u.ck==null).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})();const mDt=`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;倍數是連盟軍一起算)`:''}。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');const msg=dtl(mTxt,mDt);
     if(held||calm)log(msg+(calm&&!held?'和上次警告相比局勢沒有明顯變化,不暫停。':''),'warn');else logLoss(msg,'bad');if(!held&&!calm&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
 // 大口袋警告(登陸場、被切斷的整塊地區):把相連的我方與盟軍省份當成一塊,連不回自己或盟國首都的就算口袋;裡面我方 4 師以上、周圍有敵軍時警告
 // 等級:1 注意(補給只靠一個港口,或周圍敵軍不比守軍弱)、2 危險(敵軍 1.5 倍以上,或只靠一個港口且敵軍不比守軍弱)、3 緊急(已經有部隊斷補給,或沒有港口)
@@ -921,7 +921,7 @@ function moveUnits(){
     // 集團軍的進攻命令與玩家手動下的移動照舊會打。所有國家一樣
     /* 電腦的部隊只是路過(最終目的地不是這一省)時也一樣:路線是幾天前算的,途中被敵軍佔了就繞路或停下,不會 1 個師撞上 20 個師 */
     /* 記下這條路線第一次被看到時,終點是不是敵方省份:原本是去自己或盟友的省份增援,途中終點被敵軍佔了,也算路過,不算進攻命令 */
-    if(N_(u.tag).ai&&u._pS!==u.path){Object.defineProperty(u,'_pS',{value:u.path,writable:true,configurable:true,enumerable:false});Object.defineProperty(u,'_pH',{value:hostileAt(u.tag,u.path[u.path.length-1]),writable:true,configurable:true,enumerable:false})}
+    if((N_(u.tag).ai||u.tag===S.player)&&u._pS!==u.path){Object.defineProperty(u,'_pS',{value:u.path,writable:true,configurable:true,enumerable:false});Object.defineProperty(u,'_pH',{value:hostileAt(u.tag,u.path[u.path.length-1]),writable:true,configurable:true,enumerable:false})}
     const pass=u.rd!=null&&u._rdP===u.path||N_(u.tag).ai&&(u.path[u.path.length-1]!==nx||!u._pH&&(typeof window==='undefined'||window.CAPT!=='olddst'))&&(typeof window==='undefined'||window.CAPT!=='oldpass');
     /* 玩家的手動「移動」(下令時目的地是我方):途中某一省或目的地被敵軍佔走,先找安全的繞路,找不到就停下回報,不會直接攻進去。手動「進攻」(目的地是敵區)不受影響。CAPT=oldman 恢復 */
     if(S.exp&&u.man&&u.manAtk==null&&u.tag===S.player&&hostileAt(u.tag,nx)&&(typeof window==='undefined'||window.CAPT!=='oldman')){const dst=u.path[u.path.length-1];const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
@@ -936,6 +936,11 @@ function moveUnits(){
       const alt=dst!==nx&&!hostileAt(u.tag,dst)?findPath(u.tag,u.p,dst,u.type,true,true):null;const en=(S.at[nx]||[]).filter(d=>!d.sea&&atWar(u.tag,d.tag)).length;const L=S._mvL=S._mvL||{};const k='ev'+nx+':'+dst+':'+S.day;const say=t=>{if(L[k])return;for(const x in L)if(!x.endsWith(':'+S.day))delete L[x];L[k]=1;log(t,'warn','mil')};
       if(alt&&alt.length&&alt[0]!==nx&&cost(u.p,alt)<=cost(u.p,u.path)*1.5+2){u.path=alt;say(`撤往${pname(dst)}的部隊改道:原路線上的${pname(nx)}已被敵軍佔領${en?`(敵軍 ${en} 師)`:''},改走安全的路線。`);continue}
       u.path=[];delete u.evD;say(dst===nx?`撤往${pname(dst)}的部隊已停下:撤退的目的地在途中被敵軍佔領${en?`(敵軍 ${en} 師)`:''}。自動撤兵不會自動進攻,請另外指定撤退地點或下令進攻。`:`撤往${pname(dst)}的部隊已停下:路線上的${pname(nx)}已被敵軍佔領${en?`(敵軍 ${en} 師)`:''},沒有安全的繞路。自動撤兵不會自動進攻,請另外下令。`);continue}
+    /* 其他不是進攻的移動(駐守的師走回崗位、上岸後改走陸路等,下令時目的地是我方):目的地或路線被敵軍佔走,同樣先繞路,找不到就停下回報(原本會 1 個師直接攻進去) */
+    if(S.exp&&!pass&&!u.man&&u.tag===S.player&&u._pS===u.path&&!u._pH&&hostileAt(u.tag,nx)){const dst=u.path[u.path.length-1];const cost=pa=>{let c=0,x=u.p;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
+      const alt=dst!==nx&&!hostileAt(u.tag,dst)?findPath(u.tag,u.p,dst,u.type,true,true):null;const en=(S.at[nx]||[]).filter(d=>!d.sea&&atWar(u.tag,d.tag)).length,et=en?`(敵軍 ${en} 師)`:'';const L=S._mvL=S._mvL||{};const k='og'+nx+':'+dst+':'+S.day;const say=t=>{if(L[k])return;for(const x in L)if(!x.endsWith(':'+S.day))delete L[x];L[k]=1;log(t,'warn','mil')};
+      if(alt&&alt.length&&alt[0]!==nx&&cost(alt)<=cost(u.path)*1.5+2){u.path=alt;say(`前往${pname(dst)}的部隊改道:原路線上的${pname(nx)}已被敵軍佔領${et},改走安全的路線。`);continue}
+      u.path=[];say(dst===nx?`前往${pname(dst)}的部隊已停下:目的地在途中被敵軍佔領${et}。這不是進攻命令,部隊不會自己打進去;要打請另外下進攻命令。`:`前往${pname(dst)}的部隊已停下:路線上的${pname(nx)}已被敵軍佔領${et},沒有安全的繞路。這不是進攻命令,部隊不會自己打進去;要打請另外下令。`);continue}
     if(pass&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=u.rd!=null?(N_(u.tag).armies||[]).find(a=>a.id===u.rd):null;const An=A?A.n:'';
       // 1. 繞路:只走我方或盟友控制、沒有敵軍的省份,最多比原路慢 1.5 倍(+2 天)
       const dst=u.path[u.path.length-1];const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};

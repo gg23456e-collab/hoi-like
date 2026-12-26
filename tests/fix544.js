@@ -1,0 +1,23 @@
+// 0.54.4:剛打下的城先留守軍、和平國策的另一條路、保證獨立的後續兩封信(H=… APP=… node tests/fix544.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));const run=(n,f)=>{try{f()}catch(e){R.push('錯 '+n+' '+e.stack.slice(0,400))}};window.ask=()=>{};window.showEvent=()=>{};const id=n=>P.findIndex((x,i)=>i<NL&&pname(i)===n);
+ const nw=t=>{newGame(t,{exp:true});computeSupply();rebuildIndex();refreshAll();computeAir();UI.started=true;UI.evq=[];UI.evOpen=false;UI.pauseList=null;S.chron=[]},re=()=>{rebuildIndex();computeSupply()};
+ run('守城',()=>{nw('CHI');declareWar('JAP','CHI',{force:true});const N=N_('CHI'),hz=id('杭州'),sh=id('上海');N.autoDef=true;N.armies=[{id:9001,n:'第一',mode:'auto',front:{tgt:'JAP'},obj:null}];S.units=[];
+  S.prov[sh].c='JAP';S.prov[hz].c='CHI';S.prov[hz].capD=S.day;S.prov[hz].capBy='CHI';const mk=(t,p,n)=>{for(let i=0;i<n;i++){const u=addUnit(t,'inf',p,1,1);if(t==='CHI')u.army=9001}};mk('CHI',hz,20);mk('JAP',sh,4);re();
+  const ck=()=>S.units.filter(u=>u.ck===hz).length;cityKeep(N);const a=ck();ok('留下一部分,不是全部',a>0&&a<20,a);ok('留守的不會被調走',S.units.filter(u=>u.ck===hz).every(u=>u.man&&u.manK==='ck'));
+  ok('戰報寫一次',S.log.filter(l=>JSON.stringify(l).includes('先留')).length===1);cityKeep(N);ok('隔天人數不變、不重寫',ck()===a&&S.log.filter(l=>JSON.stringify(l).includes('先留')).length===1);
+  mk('JAP',sh,6);re();cityKeep(N);const c=ck();ok('敵軍變多就多留',c>a,c);S.units=S.units.filter(u=>u.tag!=='JAP');re();cityKeep(N);ok('敵軍走了就放人',ck()===0&&S.units.every(u=>!u.man));
+  mk('JAP',sh,6);re();cityKeep(N);ok('敵軍再來(20 天內)又留人',ck()>0);
+  N.armies[0].obj=sh;cityKeep(N);ok('正在執行進攻目標的集團軍不動',ck()===0,ck());N.armies[0].obj=null;cityKeep(N);const u=S.units.find(u=>u.ck===hz);kpDrop(u);ok('玩家下令就解除',u.ck==null);
+  cityKeep(N);kpAdd(N,N.armies[0],hz,3);cityKeep(N);ok('和「打下並守住」不重複算',S.units.filter(u=>u.kp===hz).length===3&&S.units.every(u=>u.kp==null||u.ck==null));
+  N.autoDef=false;cityKeep(N);ok('關掉持續自動防禦就全部放開',ck()===0);
+  S.prov[hz].capD=null;N.autoDef=true;N.ckP=null;N.armies[0].posts=[];kpTick(N);cityKeep(N);ok('不是剛打下的城不動',ck()===0)});
+ run('國策',()=>{nw('JAP');const f=focusById('JAP','jap_nonexp'),av=()=>J_CALM.f();N_('JAP').focus.done=[];S.day=dayOf(1937,12,14);ok('12/14 還不能選',!av());S.day=dayOf(1937,12,15);ok('12/15 可以選',av());
+  ok('不會有華北衝突',(()=>{S.day=dayOf(1939,6,1);const n=S.jcN||0;jCalmDay();return(S.jcN||0)===n})());bjSend();ok('不會誤寄北平的信',!S.bjL);N_('JAP').focus.done=['jap_huabei'];ok('做過華北分離就不行',!av());N_('JAP').focus.done=[];S.warStart['CHI-JAP']=5;ok('打過仗就不行',!av())});
+ const Q=k=>S.ltr&&S.ltr.q.some(q=>q.id===k)||S.ltr&&S.ltr.seen[k]!=null;
+ run('華沙',()=>{nw('JAP');const N=N_('JAP');ltrDaily();S.day=dayOf(1939,5,1);N.guar=['POL'];ltrDaily();S.day=dayOf(1939,9,1);declareWar('GER','POL',{force:true});ok('有自動參戰',atWar('JAP','GER'));ltrDaily();ok('開戰後寄',Q('pol_file'));ok('只有那兩句',[...(S.mail||[]),...S.ltr.q].some(m=>m.x==='「我們把那份聲明從檔案櫃裡拿出來了。現在放在桌上。」'),S.ltr.q);
+  nw('ENG');declareWar('GER','ENG',{force:true});S.day=dayOf(1939,5,1);N_('ENG').guar=['POL'];ltrDaily();ok('早就在打的不寄',!Q('pol_file'))});
+ run('南京',()=>{nw('JAP');const N=N_('JAP');ltrDaily();S.day=100;guarAdd(N,'CHI');ltrDaily();S.day=464;ltrDaily();ok('不到一年不寄',!Q('chi_year'));S.day=465;ltrDaily();ok('滿一年寄',Q('chi_year'),(S.mail||[]).slice(-1));
+  nw('JAP');ltrDaily();S.day=100;guarAdd(N_('JAP'),'CHI');ltrDaily();declareWar('GER','CHI',{force:true});S.day=465;ltrDaily();ok('中國在打仗不寄',!Q('chi_year'))});
+ return R});
+for(const x of R)console.log(x);const bad=R.filter(x=>x.startsWith('錯')).length;if(bad||er.length)console.log('錯誤',JSON.stringify(er),'失敗',bad);await b.close();process.exit(bad||er.length?1:0)})();

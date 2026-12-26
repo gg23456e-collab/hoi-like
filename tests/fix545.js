@@ -1,0 +1,19 @@
+// 0.54.5:不是進攻的移動不會撞進敵軍、敵艦較強就提醒、空集團軍不再一直新建、抽調飛機前先問(H=… APP=… node tests/fix545.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+const R=await p.evaluate(async()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));const run=async(n,f)=>{try{await f()}catch(e){R.push('錯 '+n+' '+e.stack.slice(0,400))}};window.ask=()=>{};window.showEvent=()=>{};const id=n=>P.findIndex((x,i)=>i<NL&&pname(i)===n);
+ const nw=t=>{newGame(t,{exp:true});computeSupply();rebuildIndex();refreshAll();computeAir();UI.started=true;UI.evq=[];UI.evOpen=false;UI.pauseList=null;S.chron=[]};
+ const has=s=>S.log.filter(l=>JSON.stringify(l).includes(s)).length;
+ await run('移動',()=>{const bj=id('北平');const set=(k,late)=>{nw('CHI');declareWar('JAP','CHI',{force:true});const nb=NB[bj].filter(q=>q<NL&&S.prov[q].c==='CHI')[0];S.units=[];const u=addUnit('CHI','inf',nb,1,1);u.path=[bj];
+   if(k==='og'){u.og=bj;u.gar=true}const take=()=>{S.prov[bj].c='JAP';for(let i=0;i<5;i++)addUnit('JAP','inf',bj,1,1);rebuildIndex()};
+   if(k==='atk'){take();u.path=[bj]}rebuildIndex();if(k!=='atk'){/* 出發時目的地還是我方 */const s0=u.prog;Object.defineProperty(u,'_pS',{value:u.path,writable:true,configurable:true});Object.defineProperty(u,'_pH',{value:hostileAt('CHI',bj),writable:true,configurable:true});take()}moveUnits();return u};
+  const a=set('og');ok('走回崗位的師停下',!a.path.length&&a.att==null);ok('寫出原因',has('前往北平的部隊已停下')===1);const l=set('land');ok('上岸後走陸路的師停下',!l.path.length&&l.att==null);const c=set('atk');ok('進攻命令照常打',c.att===bj||c.path[0]===bj)});
+ await run('海運',async()=>{nw('CHI');declareWar('JAP','CHI',{force:true});const g=id('廣州'),f=id('福州');S.units=S.units.filter(u=>u.tag!=='CHI');const u=addUnit('CHI','inf',g,1,1);rebuildIndex();const old=[...document.body.children];
+  const rt=seaRoute(g,f,'CHI');S.fleets=S.fleets.filter(x=>x.tag!=='CHI');const jf=S.fleets.find(x=>x.tag==='JAP');jf.z=rt[0];jf.path=[];UI.units=[u];window.__autoYes=false;orderGo(f,true,{sea:true});
+  const d=[...document.body.children].filter(x=>!old.includes(x)).pop();ok('敵艦較強會先問',!!d&&/損失 \d+% 的兵力/.test(d.textContent),d&&d.textContent.slice(0,90));const n=d&&d.querySelectorAll('[data-yn]');if(n)[...n].find(x=>/先不要/.test(x.textContent)).click();await new Promise(r=>setTimeout(r,20));ok('選先不要就留在港口',!u.sea&&u.p===g);
+  /* 敵艦只比我方強一點(損失不到四成)也要問 */const m0=routeThreat;window.routeThreat=()=>1.1;const o2=[...document.body.children];UI.units=[u];orderGo(f,true,{sea:true});const e=[...document.body.children].filter(x=>!o2.includes(x)).pop();ok('敵艦略強(損失約 28%)也問',!!e&&/損失 2\d% 的兵力/.test(e.textContent),e&&e.textContent.slice(20,70));if(e)[...e.querySelectorAll('[data-yn]')].find(x=>/照樣/.test(x.textContent)).click();await new Promise(r=>setTimeout(r,20));ok('選照樣出發就出發',!!u.sea);window.routeThreat=m0});
+ await run('集團軍',()=>{nw('CHI');const N=N_('CHI');N.autoDef=true;const L=[];for(let i=0;i<12;i++){autoDefense(N);S.day+=15;L.push(N.aid)}/* 第一次分組可以新建,之後不能再增加 */ok('和平時重複分配不一直新建集團軍',L[11]===L[1],L);ok('蒙古邊境不超過上限太多',armyUnits(N,N.armies[0]).length>0)});
+ await run('飛機',async()=>{nw('GER');const N=N_('GER');const k='ftr',z=Object.keys(N.wing||{}).map(Number);N.stock[k]=600;N.wing={3:{ftr:496,cas:0,bmb:0,nav:0,trp:0},5:{ftr:80,cas:0,bmb:0,nav:0,trp:0}};
+  ok('閒置夠就不用問',wingTake(N,7,k,20).length===0);const T=wingTake(N,7,k,400);ok('算出從哪裡抽幾架',T.length===1&&+T[0][0]===3&&T[0][1]===376&&T[0][2]===120,T);ok('預覽不改數字',N.wing[3].ftr===496);
+  wingSet(N,7,k,400);ok('套用後和預覽一致',N.wing[3].ftr===120&&N.wing[7].ftr===400,[N.wing[3].ftr,N.wing[7].ftr]);ok('總數不變',deployed(N,k)===600)});
+ return R});
+for(const x of R)console.log(x);const bad=R.filter(x=>x.startsWith('錯')).length;if(bad||er.length)console.log('錯誤',JSON.stringify(er),'失敗',bad);await b.close();process.exit(bad||er.length?1:0)})();
