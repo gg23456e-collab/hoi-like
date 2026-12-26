@@ -30,8 +30,8 @@ Object.assign(SPIRITS,{
 const postHurt=t=>{for(let i=0;i<NL;i++)if(P[i].tag===t&&S.prov[i].capD!=null)return true;return false};
 const postLand=t=>{for(let i=0;i<NL;i++)if(S.prov[i].c===t&&S.prov[i].o===t&&!hostileAdj(t,i))return true;return false};
 /* 受援國:本土曾被佔領、沒有和我國或我國盟友交戰;盟友和我國的附屬國優先,別國的附屬國排最後(0.48.4),同一級看首都離我國多近 */
-function postAidList(N){const me=N.tag,ally=t=>allied(me,t)||N_(t).over===me;
-  return Object.values(S.nations).filter(X=>X.alive&&X.tag!==me&&!X.war.some(x=>x===me||allied(me,x))&&postHurt(X.tag)&&postLand(X.tag)).map(X=>({t:X.tag,a:X.over&&X.over!==me?2:ally(X.tag)?0:1,d:X.capital!=null&&N.capital!=null?km(N.capital,X.capital):1e9})).sort((x,y)=>x.a-y.a||x.d-y.d).slice(0,POST_AIDN).map(x=>x.t)}
+function postAidList(N,n){const me=N.tag,ally=t=>allied(me,t)||N_(t).over===me;
+  return Object.values(S.nations).filter(X=>X.alive&&X.tag!==me&&!X.war.some(x=>x===me||allied(me,x))&&postHurt(X.tag)&&postLand(X.tag)).map(X=>({t:X.tag,a:X.over&&X.over!==me?2:ally(X.tag)?0:1,d:X.capital!=null&&N.capital!=null?km(N.capital,X.capital):1e9})).sort((x,y)=>x.a-y.a||x.d-y.d).slice(0,n||POST_AIDN).map(x=>x.t)}
 /* 蓋在本土(一省一座,勝利點高的優先);本土都不在手上時蓋在其他領土 */
 function postBuild(N,n){const ok=i=>S.prov[i].c===N.tag&&S.prov[i].o===N.tag&&!hostileAdj(N.tag,i);const all=[];for(let i=0;i<NL;i++)if(ok(i))all.push(i);const h=all.filter(i=>P[i].tag===N.tag),L=(h.length?h:all).sort((a,b)=>PV[b]-PV[a]);if(!L.length)return 0;
   const used=[];for(let j=0;j<n;j++){const i=L[j%L.length],q=S.prov[i];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q.civ++;used.push(i)}

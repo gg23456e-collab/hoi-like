@@ -668,6 +668,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.exp)capHintDay();
   if(S.exp&&window.CAPT!=='oldcaph')capHomeDay();
   if(S.exp&&typeof postDay==='function')postDay();
+  if(typeof rbDay==='function')rbDay();
   if(typeof jCalmDay==='function')jCalmDay();
   if(S.exp&&S.day%7===0&&typeof fraArdTick==='function')fraArdTick();/* 法國「阿登情報」 */
   if(dt.d===1){histTick();if(typeof aidLendMonthly==='function')aidLendMonthly();if(typeof confMonthly==='function')confMonthly();if(typeof tribMonthly==='function')tribMonthly();if(S.exp&&typeof warStateTick==='function')warStateTick();if(S.exp&&typeof g2Monthly==='function')g2Monthly();if(S.exp&&typeof lateMonthly==='function')lateMonthly();for(const N of NS){mpTick(N);N.mp+=mpMonthly(N);N.bombDmg*=.5}S.wt=Math.max(0,S.wt-.2);computeRaid()}
