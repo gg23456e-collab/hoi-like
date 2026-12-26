@@ -2,7 +2,7 @@
 // 條件:restore 各自歸還(舊稱恢復原狀)/ keep 照現在的戰線(舊稱維持現狀,各自留下佔到的地)/ pick 逐塊決定
 // 談的是「兩邊」:提議國與對方,加上各自的附屬國;陣營領袖談和時,同陣營的小國一起停戰(大國與玩家各自決定)
 // CAPT=oldpn 恢復舊規則(只看戰況)
-const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90,SOFT:5};
+const PN={OK:50,ALLY:25,ALLYN:2,NEW:-20,NEWD:90,STP:5,STD:90,STMAX:30,STW:.05,LOSS:60,GAIN:40,FAR:100,GAP:90,SOFT:5,REV:5/* 每讓一國復國另外扣幾分 */};
 const PN_FORCE=[[.1,60],[.2,40],[1/3,20],[.5,10]],PN_STRONG=[[3,-20],[1.5,-10]];
 const pnOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldpn');
 const pnS=()=>S.pn||(S.pn={st:{},no:{}});
@@ -13,9 +13,18 @@ function pnSide(t){const r=[t];const own=x=>x===S.player||N_(x).over===S.player;
   if(pnLead(t))for(const m of S.fac[N.fac].m)if(m!==t&&alive(m)&&!N_(m).major&&!own(m))r.push(m);
   for(const X of Object.values(S.nations))if(X.alive&&X.over&&r.includes(X.over)&&!r.includes(X.tag))r.push(X.tag);return r}
 // 雙方互相佔著的地,切成一塊一塊(和和會同一種切法)
-function pnBlocks(a,b){const A=new Set(pnSide(a)),B=new Set(pnSide(b)),by={};
-  for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o===q.c||!atWar(q.o,q.c))continue;if(A.has(q.o)&&B.has(q.c)||B.has(q.o)&&A.has(q.c))(by[q.o+'|'+q.c]=by[q.o+'|'+q.c]||[]).push(i)}
-  const out=[];for(const k in by){const[o,c]=k.split('|');for(const L of confLand(o,by[k]))out.push({id:out.length,n:L.n,ps:L.ps,o,c,v:L.ps.reduce((s,i)=>s+PV[i],0)})}return out}
+function pnBlocks(a,b,rev){const A=new Set(pnSide(a)),B=new Set(pnSide(b)),by={},ex=new Set(rev?rev.L.flatMap(r=>r.ps):[]);
+  for(let i=0;i<NL;i++){const q=S.prov[i];if(ex.has(i))continue;if(q.o===q.c||!atWar(q.o,q.c))continue;if(A.has(q.o)&&B.has(q.c)||B.has(q.o)&&A.has(q.c))(by[q.o+'|'+q.c]=by[q.o+'|'+q.c]||[]).push(i)}
+  const out=[];for(const k in by){const[o,c]=k.split('|');for(const L of confLand(o,by[k]))out.push({id:out.length,n:L.n,ps:L.ps,o,c,v:L.ps.reduce((s,i)=>s+PV[i],0)})}if(rev&&rev.L.length)out.rev=rev;return out}
+/* 要求復國(0.52.3,玩家與電腦相同):已經滅亡、原本首都在 t 這一邊名下或手上的國家。t 這一邊擁有、現在由雙方佔著的原屬省份全部交出來,那個國家復國、保持中立。
+   條件掛在地塊清單上:bl.rev={from:t, L:[{t:國家, ps, v}]};這些省份不再算進互相佔領的地塊。CAPT=norev 關閉 */
+function pnRevList(t,me){if(!pnOn()||typeof window!=='undefined'&&window.CAPT==='norev')return[];const X=new Set(pnSide(t)),M=new Set(pnSide(me)),cap=new Set(Object.values(S.nations).filter(N=>N.alive).map(N=>N.capital)),by={};
+  for(let i=0;i<NL;i++){const q=S.prov[i],k=P[i].tag;if(!NATION_DEF[k]||alive(k)||!X.has(q.o)&&!X.has(q.c))continue;if(!X.has(q.o)&&q.o!==k||!X.has(q.c)&&!M.has(q.c)||cap.has(i))continue;(by[k]=by[k]||[]).push(i)}
+  return Object.keys(by).filter(k=>k!=='SPA'&&k!=='NSP'&&!pnCN(k)&&retTo(k)===k&&by[k].includes(MAP.caps[k])).map(k=>({t:k,ps:by[k].sort((a,b)=>PV[b]-PV[a]),v:by[k].reduce((s,i)=>s+PV[i],0)})).sort((a,b)=>b.v-a.v)}
+/* 中國的地方勢力併入國民政府是內政,不能要求復國 */const pnCN=k=>['SHX','GXC','YUN','XSM','PRC'].includes(k);
+/* 電腦會替誰開口:投降或被併入時的盟友,和保證過它獨立的國家 */const pnRevFor=(x,k)=>{const N=N_(k);return!!N&&(N.revBy||N.capFr||[]).includes(x)};
+const pnRevOf=(X,bl)=>bl&&bl.rev&&X.has(bl.rev.from)?bl.rev.L:[];
+const pnRevTxt=bl=>bl&&bl.rev?bl.rev.L.map(r=>`${nm(r.t)}(${r.ps.length} 省:${r.ps.slice(0,3).map(pname).join('、')}${r.ps.length>3?' 等':''})`).join('、'):'';
 /* 統一戰線的地方勢力(0.49,玩家與電腦相同):條約要割它的地時自己表態。用同一張和談分數表,但兵力只算它自己(簽字後它要自己打),滿 PN.OK 才接受。
    反對的不簽字:它的地不割、退出統一戰線、自己繼續打。沒被割地的跟著停戰;已經併入國民政府的不在此列。CAPT=oldvote 恢復 */
 const pnLocal=(x,m)=>m!==x&&!!S.fac.CN&&S.fac.CN.leader===x&&S.fac.CN.m.includes(m)&&alive(m)&&!(N_(m).over&&alive(N_(m).over));
@@ -46,10 +55,11 @@ function pnBase(x,y,C){const X=N_(x),r=[];const si=surrenderInfo(X),pr=Math.max(
   if(len<PN.NEWD)r.push([`開戰才 ${len} 天`,PN.NEW]);else{const d=pnStall(x,y);r.push([`戰線僵持 ${d} 天`,Math.min(PN.STMAX,PN.STP*Math.floor(d/PN.STD))])}
   if(farPeace(x,y))r.push(['交戰滿一年,而且雙方互相打不到',PN.FAR]);return r}
 // 條件的部分:自己的地讓給對方、把佔到的地吐回去都是付出;留下對方的地是得到
-function pnTerms(x,y,bl,kind,pick){bl=pnReal(x,y,bl,kind,pick);const X=new Set(pnSide(x)),vx=pnVP(x),vy=pnVP(y);let give=0,back=0,get=0;
+function pnTerms(x,y,bl,kind,pick){const X=new Set(pnSide(x)),rv=pnRevOf(X,bl);bl=pnReal(x,y,bl,kind,pick);const vx=pnVP(x),vy=pnVP(y);let give=0,back=0,get=0;
   for(const L of bl){const k=pnKeeps(L,kind,pick);if(X.has(L.o)){if(k)give+=L.v/vx}else if(k)get+=L.v/vy;else back+=L.v/vy}
   const r=[];const loss=Math.min(PN.LOSS,Math.round((give+back)*100)),gain=Math.min(PN.GAIN,Math.round(get*100));
   if(loss)r.push([[give?`${nm(x)}讓出 ${Math.max(1,Math.round(give*100))}% 的勝利點`:'',back?`${nm(x)}吐回已經佔到的地(${nm(y)}的 ${Math.max(1,Math.round(back*100))}%)`:''].filter(Boolean).join('、'),-loss]);
+  if(rv.length){const g=rv.reduce((s,r)=>s+r.v,0)/vx,l=Math.min(PN.LOSS,Math.round((give+back+g)*100))-loss;r.push([`${nm(x)}交出${rv.map(z=>nm(z.t)).join('、')}的土地(${Math.max(1,Math.round(g*100))}% 的勝利點)`,-l],[`讓 ${rv.length} 國復國`,-PN.REV*rv.length])}
   if(gain)r.push([`${nm(x)}得到${nm(y)} ${Math.round(get*100)}% 的勝利點`,gain]);return r}
 const pnSum=r=>r.reduce((s,x)=>s+x[1],0);
 function pnScore(x,y,bl,kind,pick,C){const rows=[...pnBase(x,y,C),...pnTerms(x,y,bl,kind,pick)];return{rows,tot:pnSum(rows)}}
@@ -61,7 +71,7 @@ const pnLeft=(x,y)=>{const o=new Set(pnSide(y));return N_(x).war.filter(e=>alive
 function pnStay(me,t,no){const A=new Set(pnSide(me).filter(x=>!no||!no.has(x))),B=pnSide(t);return Object.values(S.nations).filter(X=>X.alive&&!A.has(X.tag)&&allied(me,X.tag)).map(X=>[X.tag,B.filter(b=>alive(b)&&atWar(X.tag,b))]).filter(x=>x[1].length)}
 const pnStayT=l=>l.map(([x,e])=>`${nm(x)}(對${e.map(nm).join('、')})`).join('、');
 /* 條件對 x 有多苛刻(付出減得到,1 = 1% 勝利點,不封頂) */
-function pnCost(x,y,bl,kind,pick){bl=pnReal(x,y,bl,kind,pick);const X=new Set(pnSide(x)),vx=pnVP(x),vy=pnVP(y);let c=0;for(const L of bl){const k=pnKeeps(L,kind,pick);if(X.has(L.o)){if(k)c+=L.v/vx}else c+=(k?-1:1)*L.v/vy}return c*100}
+function pnCost(x,y,bl,kind,pick){const X=new Set(pnSide(x)),rv=pnRevOf(X,bl),vx=pnVP(x),vy=pnVP(y);bl=pnReal(x,y,bl,kind,pick);let c=rv.reduce((s,r)=>s+r.v/vx+PN.REV/100,0);for(const L of bl){const k=pnKeeps(L,kind,pick);if(X.has(L.o)){if(k)c+=L.v/vx}else c+=(k?-1:1)*L.v/vy}return c*100}
 /* 被拒絕後 PN.GAP 天內,同樣或更苛刻的條件不能再提;比上次至少寬 PN.SOFT 就可以馬上提(玩家與電腦相同)。回傳還要等幾天 */
 function pnWait(a,b,cost){const d=pnS().no[a+'>'+b];if(!d)return 0;const w=PN.GAP-(S.day-d[0]);return w>0&&cost>d[1]-PN.SOFT?w:0}
 const pnRefuse=(a,b,cost)=>{pnS().no[a+'>'+b]=[S.day,+cost.toFixed(1)]};
@@ -74,7 +84,9 @@ function pnDo(a,b,kind,pick,bl0,name){/* name:條件的名稱(重慶和談「以
   for(const x of A)for(const y of B)if(alive(x)&&alive(y)&&atWar(x,y)){makePeace(x,y,false,true);if(S.ctb){if(S.ctb[x])delete S.ctb[x][y];if(S.ctb[y])delete S.ctb[y][x]}}
   for(const x of lv)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}單獨談和,退出${f}`)}
   /* 不簽字的地方勢力:退出統一戰線,自己繼續打 */for(const x of no)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}不接受,退出${f},繼續和${nm(pnSide(a).includes(x)?b:a)}作戰`)}
-  nearSweep();S.dirtyMap=true;refreshAll();S.pnN=(S.pnN||0)+1;
+  /* 要求復國:停戰後才成立,保持中立;各國部隊由下面的 nearSweep 撤走 */if(bl1.rev)for(const r of bl1.rev.L){if(alive(r.t))continue;const set=new Set(r.ps);for(const i of r.ps){const q=S.prov[i];delete q.hs;delete q.adm;delete q.an}
+    for(const N of Object.values(S.nations))if((N.cons||[]).some(c=>set.has(c.p)))N.cons=N.cons.filter(c=>!set.has(c.p));reviveNation(r.t,r.ps,null,null,null);out.push(`${nm(r.t)}復國,保持中立`);if(S.player&&[a,b].includes(S.player)&&typeof chron==='function')chron(`${nm(r.t)}依照和約復國。`,'dip')}
+  if(bl1.rev)rebuildIndex();nearSweep();S.dirtyMap=true;refreshAll();S.pnN=(S.pnN||0)+1;
   const msg=`${nm(a)}與${nm(b)}談和(${name||{restore:'各自歸還',keep:'照現在的戰線',pick:'逐塊決定'}[kind]})${out.length?':'+out.join(';'):''}。`;
   log(msg,name||[a,b].includes(S.player)||pals.length?'big':'');if(pals.length)apAlly(msg)}
 // 每週:更新僵持天數;電腦主動提議
@@ -87,10 +99,10 @@ function pnWeekly(){if(!pnOn())return;pnTick();if(S.conf)return;const C={};
   for(const N of Object.values(S.nations)){if(!N.alive||!N.ai||N.over)continue;const x=N.tag;
     for(const y of N.war.slice()){const Y=N_(y);if(!Y||!Y.alive||Y.over||!atWar(x,y)||pnBar(x,y))continue;const hum=!Y.ai;if(!hum&&!(x<y))continue;if(hum&&y!==S.player)continue;
       const bx=pnSum(pnBase(x,y,C));if(bx+PN.GAIN<PN.OK)continue;const by=pnSum(pnBase(y,x,C));if(!hum&&by+PN.GAIN<PN.OK)continue;
-      const bl=pnBlocks(x,y);let best=null;
-      for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK||hum&&pnWait(x,y,pnCost(y,x,bl,k))||hum&&pnOnlyOn(x,y)&&!pnCedes(x,y,bl,k))continue;if(!best||sy>best.sy)best={k,sy}}
+      let bl=pnBlocks(x,y),best=null;/* 滅亡的盟友、保證過的國家:分數夠就一起要求復國,不夠再提原本的條件 */const want=(m,o)=>{const L=pnRevList(o,m).filter(r=>pnRevFor(m,r.t));return L.length?[pnBlocks(x,y,{from:o,L})]:[]},V=[...(hum&&pnOnlyOn(x,y)?[]:want(x,y)),...(hum?[]:want(y,x))/* 電腦之間每一對只算一次,兩邊都可以提 */,bl];
+      for(const b of V){if(best)break;bl=b;for(const k of PN_AI){const sx=bx+pnSum(pnTerms(x,y,bl,k)),sy=by+pnSum(pnTerms(y,x,bl,k));if(sx<PN.OK||!hum&&sy<PN.OK||hum&&pnWait(x,y,pnCost(y,x,bl,k))||hum&&pnOnlyOn(x,y)&&!pnCedes(x,y,bl,k))continue;if(!best||sy>best.sy)best={k,sy}}}
       if(!best)continue;if(!hum){pnDo(x,y,best.k,null,bl);continue}
-      pnRefuse(x,y,pnCost(y,x,bl,best.k))/* 回答之前不重複提 */;pnOffer(x,y,best.k)}}}
+      pnRefuse(x,y,pnCost(y,x,bl,best.k))/* 回答之前不重複提 */;pnOffer(x,y,best.k,bl)}}}
 /* 玩家拒絕時可以說「除非你們願意讓地,否則不必再來」:之後只有真的讓地的提議才會送來。記開戰日,停戰後再開戰就作廢 */
 const pnOnlyK=(x,me)=>S.warStart[pnKey(x,me)]||0;
 const pnOnlyOn=(x,me)=>{const o=pnS().only,k=x+'>'+me;return!!(o&&k in o&&atWar(x,me)&&o[k]===pnOnlyK(x,me))};
@@ -102,10 +114,11 @@ function pnAfter(me,t){const r=[],left=pnLeft(me,t);if(pnLeaves(me,t))r.push(`�
   if(left.length)r.push(`・停戰後仍在交戰:${left.slice(0,8).map(nm).join('、')}${left.length>8?` 等 ${left.length} 國`:''}`);
   const st=pnStay(me,t);if(st.length)r.push(`・繼續作戰的盟友:${pnStayT(st)}`);return r}
 // 停戰後的得失(以 me 的角度):省份、工廠、資源,以及要撤回的師
-function pnGain(me,t,bl,kind,pick){bl=pnReal(me,t,bl,kind,pick);const X=new Set(pnSide(me)),g={get:null,back:null,give:null,ret:null};let out=0;
+function pnGain(me,t,bl,kind,pick){const rv=bl.rev;bl=pnReal(me,t,bl,kind,pick);const X=new Set(pnSide(me)),g={get:null,back:null,give:null,ret:null};let out=0;
   for(const b of bl){const k=pnKeeps(b,kind,pick),mine=X.has(b.o),key=mine?(k?'give':'back'):(k?'get':'ret');const z=g[key]=g[key]||{n:0,mil:0,civ:0,dock:0,rs:{}};
     for(const i of b.ps){const q=S.prov[i];z.n++;z.mil+=q.mil||0;z.civ+=q.civ||0;z.dock+=q.dock||0;if(PR[i])for(const r in PR[i])z.rs[r]=(z.rs[r]||0)+PR[i][r]}
     if(!X.has(k?b.c:b.o)){const ps=new Set(b.ps);for(const u of S.units)if(u.tag===me&&!u.sea&&ps.has(u.p))out++}}
+  if(rv){const ps=new Set(rv.L.flatMap(r=>r.ps));for(const u of S.units)if(u.tag===me&&!u.sea&&ps.has(u.p))out++}
   return{...g,out}}
 /* 我方這一邊的得失,分開寫是我國還是哪個盟友(只有我國時不寫) */
 function pnByTag(me,bl,kind,pick,t){if(t)bl=pnReal(me,t,bl,kind,pick);const X=new Set(pnSide(me)),g={};for(const b of bl){const k=pnKeeps(b,kind,pick),mine=X.has(b.o),key=mine?(k?'give':'back'):(k?'get':'ret'),t=mine?b.o:b.c;const z=g[key]=g[key]||{};z[t]=(z[t]||0)+b.ps.length}return g}
@@ -117,11 +130,11 @@ function confBackTo(t,i,main){const q=S.prov[i],X=P[i].tag;return q.o===t&&X&&X!
 /* 談和視窗的預告:現在不談、打到對方投降的話,哪些省份會直接還給原主(以我國是主要戰勝國計算) */
 function pnBackTxt(me,t){const by={};for(let i=0;i<NL;i++){const X=confBackTo(t,i,me);if(X)(by[X]=by[X]||[]).push(i)}
   return Object.entries(by).sort((a,b)=>b[1].length-a[1].length).map(([X,ps])=>{const n=ps.filter(i=>S.prov[i].c===me).length;ps.sort((a,b)=>PV[b]-PV[a]);return `${nm(X)} ${ps.length} 省(${ps.slice(0,4).map(pname).join('、')}${ps.length>4?' 等':''}${n?`;我國現在佔著 ${n} 省`:''})`}).join('、')}
-function pnOffer(x,me,k){const bl=pnBlocks(x,me);
-  const ev=evSay(x,me,pnReal(x,me,bl,k),k),text=`${nm(x)}派來使者,提議停戰。\n「${ev.say}」\n\n${ev.prev}\n${PN_NAME[k]}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的:${nm(x)}離投降越近、和盟友剩下的兵力越少、佔到的地越少,條件就越寬。你也可以拒絕後,到外交頁提出自己的條件。\n選「除非你們願意讓地」的話,${nm(x)}要把我國(含一起停戰的盟友)佔到的地讓出來,而且不比我們讓出的少,才會再派使者;可以在外交頁取消。`+(b=>b?`\n繼續打到${nm(x)}投降的話,這些省份不會在和會拍賣,會直接還給原主:${b}。${/我國現在佔著/.test(b)?'我國佔著的想留下,就要在談和時談。':''}`:'')(pnBackTxt(me,x));
-  const opts=[['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k)}],['拒絕',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));log(`我國拒絕了${nm(x)}的和談提議。`)}],
+function pnOffer(x,me,k,bl0){const bl=bl0||pnBlocks(x,me);
+  const ev=evSay(x,me,pnReal(x,me,bl,k),k),text=`${nm(x)}派來使者,提議停戰。\n「${ev.say}」\n\n${ev.prev}\n${PN_NAME[k]}${bl.rev?`\n要求復國:${pnRevTxt(bl)}。我國交出這些地方,它們復國並保持中立。`:''}`,foot=`拒絕的話,${PN.GAP} 天內${nm(x)}不能再提同樣或更苛刻的條件,但可能改提比較寬的:${nm(x)}離投降越近、和盟友剩下的兵力越少、佔到的地越少,條件就越寬。你也可以拒絕後,到外交頁提出自己的條件。\n選「除非你們願意讓地」的話,${nm(x)}要把我國(含一起停戰的盟友)佔到的地讓出來,而且不比我們讓出的少,才會再派使者;可以在外交頁取消。`+(b=>b?`\n繼續打到${nm(x)}投降的話,這些省份不會在和會拍賣,會直接還給原主:${b}。${/我國現在佔著/.test(b)?'我國佔著的想留下,就要在談和時談。':''}`:'')(pnBackTxt(me,x));
+  const opts=[['接受',()=>{if(alive(x)&&alive(me)&&atWar(x,me))pnDo(x,me,k,null,bl)}],...(typeof window!=='undefined'&&window.pnDialog&&!pnWhy(me,x)?[['提出我們的條件',()=>window.pnDialog(x,()=>{if(alive(x)&&alive(me)&&atWar(x,me))show()})]]:[]),['拒絕',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));log(`我國拒絕了${nm(x)}的和談提議。`)}],
     ['除非你們願意讓地,否則不必再來',()=>{pnRefuse(x,me,pnCost(me,x,bl,k));pnOnlySet(x,me,true);log(`我國拒絕了${nm(x)}的和談提議,並告訴使者:除非願意讓地,否則不必再來。`)}]];
-  if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot,1));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)}
+  /* 「提出我們的條件」沒談成:回到原本的提議,不算拒絕 */const show=()=>{if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot,1));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)};show()}
 // 中止談判:雙方在 days 天內都不能和談(陶德曼調停的「不以國民政府為對手」)。回傳還剩幾天
 const pnBar=(a,b)=>Math.max(0,((pnS().bar||{})[pnKey(a,b)]||0)-S.day);
 const pnShut=(a,b,days)=>{const p=pnS();(p.bar=p.bar||{})[pnKey(a,b)]=S.day+days};
