@@ -919,7 +919,7 @@ function moveUnits(){
     // 集團軍的進攻命令與玩家手動下的移動照舊會打。所有國家一樣
     /* 電腦的部隊只是路過(最終目的地不是這一省)時也一樣:路線是幾天前算的,途中被敵軍佔了就繞路或停下,不會 1 個師撞上 20 個師 */
     /* 記下這條路線第一次被看到時,終點是不是敵方省份:原本是去自己或盟友的省份增援,途中終點被敵軍佔了,也算路過,不算進攻命令 */
-    if(N_(u.tag).ai&&u._pS!==u.path){Object.defineProperty(u,'_pS',{value:u.path,writable:true,configurable:true,enumerable:false});Object.defineProperty(u,'_pH',{value:hostileAt(u.tag,u.path[u.path.length-1]),writable:true,configurable:true,enumerable:false})}
+    if((N_(u.tag).ai||u.tag===S.player)&&u._pS!==u.path){Object.defineProperty(u,'_pS',{value:u.path,writable:true,configurable:true,enumerable:false});Object.defineProperty(u,'_pH',{value:hostileAt(u.tag,u.path[u.path.length-1]),writable:true,configurable:true,enumerable:false})}
     const pass=u.rd!=null&&u._rdP===u.path||N_(u.tag).ai&&(u.path[u.path.length-1]!==nx||!u._pH&&(typeof window==='undefined'||window.CAPT!=='olddst'))&&(typeof window==='undefined'||window.CAPT!=='oldpass');
     /* 玩家的手動「移動」(下令時目的地是我方):途中某一省或目的地被敵軍佔走,先找安全的繞路,找不到就停下回報,不會直接攻進去。手動「進攻」(目的地是敵區)不受影響。CAPT=oldman 恢復 */
     if(S.exp&&u.man&&u.manAtk==null&&u.tag===S.player&&hostileAt(u.tag,nx)&&(typeof window==='undefined'||window.CAPT!=='oldman')){const dst=u.path[u.path.length-1];const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
@@ -934,6 +934,11 @@ function moveUnits(){
       const alt=dst!==nx&&!hostileAt(u.tag,dst)?findPath(u.tag,u.p,dst,u.type,true,true):null;const en=(S.at[nx]||[]).filter(d=>!d.sea&&atWar(u.tag,d.tag)).length;const L=S._mvL=S._mvL||{};const k='ev'+nx+':'+dst+':'+S.day;const say=t=>{if(L[k])return;for(const x in L)if(!x.endsWith(':'+S.day))delete L[x];L[k]=1;log(t,'warn','mil')};
       if(alt&&alt.length&&alt[0]!==nx&&cost(u.p,alt)<=cost(u.p,u.path)*1.5+2){u.path=alt;say(`撤往${pname(dst)}的部隊改道:原路線上的${pname(nx)}已被敵軍佔領${en?`(敵軍 ${en} 師)`:''},改走安全的路線。`);continue}
       u.path=[];delete u.evD;say(dst===nx?`撤往${pname(dst)}的部隊已停下:撤退的目的地在途中被敵軍佔領${en?`(敵軍 ${en} 師)`:''}。自動撤兵不會自動進攻,請另外指定撤退地點或下令進攻。`:`撤往${pname(dst)}的部隊已停下:路線上的${pname(nx)}已被敵軍佔領${en?`(敵軍 ${en} 師)`:''},沒有安全的繞路。自動撤兵不會自動進攻,請另外下令。`);continue}
+    /* 其他不是進攻的移動(駐守的師走回崗位、上岸後改走陸路等,下令時目的地是我方):目的地或路線被敵軍佔走,同樣先繞路,找不到就停下回報(原本會 1 個師直接攻進去) */
+    if(S.exp&&!pass&&!u.man&&u.tag===S.player&&u._pS===u.path&&!u._pH&&hostileAt(u.tag,nx)){const dst=u.path[u.path.length-1];const cost=pa=>{let c=0,x=u.p;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
+      const alt=dst!==nx&&!hostileAt(u.tag,dst)?findPath(u.tag,u.p,dst,u.type,true,true):null;const en=(S.at[nx]||[]).filter(d=>!d.sea&&atWar(u.tag,d.tag)).length,et=en?`(敵軍 ${en} 師)`:'';const L=S._mvL=S._mvL||{};const k='og'+nx+':'+dst+':'+S.day;const say=t=>{if(L[k])return;for(const x in L)if(!x.endsWith(':'+S.day))delete L[x];L[k]=1;log(t,'warn','mil')};
+      if(alt&&alt.length&&alt[0]!==nx&&cost(alt)<=cost(u.path)*1.5+2){u.path=alt;say(`前往${pname(dst)}的部隊改道:原路線上的${pname(nx)}已被敵軍佔領${et},改走安全的路線。`);continue}
+      u.path=[];say(dst===nx?`前往${pname(dst)}的部隊已停下:目的地在途中被敵軍佔領${et}。這不是進攻命令,部隊不會自己打進去;要打請另外下進攻命令。`:`前往${pname(dst)}的部隊已停下:路線上的${pname(nx)}已被敵軍佔領${et},沒有安全的繞路。這不是進攻命令,部隊不會自己打進去;要打請另外下令。`);continue}
     if(pass&&!u.man&&S.exp&&(typeof window==='undefined'||window.CAPT!=='oldrd')&&hostileAt(u.tag,nx)){const A=u.rd!=null?(N_(u.tag).armies||[]).find(a=>a.id===u.rd):null;const An=A?A.n:'';
       // 1. 繞路:只走我方或盟友控制、沒有敵軍的省份,最多比原路慢 1.5 倍(+2 天)
       const dst=u.path[u.path.length-1];const cost=(from,pa)=>{let c=0,x=from;for(const y of pa){c+=travelDays(x,y,u.type);x=y}return c};
