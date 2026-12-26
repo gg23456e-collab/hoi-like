@@ -1067,10 +1067,17 @@ function flankMult(tag,dirs,E){const old=typeof window!=='undefined'&&window.CAP
 const STOP_R=.35,STOP_LONG_D=20,STOP_LONG_R=.7;
 function battleAge(b){const t=BT.get(b.E);return t&&(t.cur||t.at)===b.at?S.day-(t.cd!=null?t.cd:t.d0):0}
 function battleStalled(b){if(b.r<STOP_R)return true;return !(typeof window!=='undefined'&&window.CAPT==='oldstop')&&b.r<STOP_LONG_R&&battleAge(b)>=STOP_LONG_D}
+/* 最近 BT_IN 天各補進幾個師:昨天不在這場戰鬥、今天在的(撤走又回來的也算)。[[日,攻方,守方]],純資料,會存檔 */
+const BT_IN=7;
+function btIn(t,b){const L=t.inn=t.inn||[],a=b.usA.map(u=>u.id),d=b.dsA.map(u=>u.id),p=t.pv;
+  if(p&&p.d===S.day)return;if(p){const n=(x,y)=>{const s=new Set(y);return x.reduce((k,i)=>k+(s.has(i)?0:1),0)},x=n(a,p.a),y=n(d,p.b);if(x||y)L.push([S.day,x,y])}
+  t.pv={d:S.day,a,b:d};while(L.length&&L[0][0]<=S.day-BT_IN)L.shift()}
+function btInSum(p){const t=BT.get(p);let a=0,d=0;for(const x of t&&t.inn||[])if(x[0]>S.day-BT_IN){a+=x[1];d+=x[2]}return{a,d,n:t?Math.min(BT_IN,S.day-t.d0):0}}
 function btTrack(b,A,D){let t=BT.get(b.E);
   /* 同一場進攻換成盟友當主攻(各國的師數每天在變):同一筆戰報接著記,不重來(原本整筆不見,例如義大利打下烏爾姆,最後一天主攻是法國)。玩家主攻過就算玩家的戰報;打滿 20 天的計算照舊從換主攻那天起算 */
   if(t&&(t.cur||t.at)!==b.at&&allied(t.cur||t.at,b.at)){t.cur=b.at;t.cd=S.day;if(b.at===S.player)t.at=b.at}
   if(!t||(t.cur||t.at)!==b.at){t={E:b.E,at:b.at,dt:b.dt,d0:S.day,a:new Map(),d:new Map(),maxA:0,maxD:0,r0:b.r,nD0:b.nDall,nA0:b.nAall};{const pl=S.player;if(pl&&(b.at===pl||b.dt===pl||allied(pl,b.at)||allied(pl,b.dt)))t.sn=btSnap(b,A,D)}BT.set(b.E,t);btStart(b)}
+  btIn(t,b);
   if(t.sn){t.fr=t.fr||new Map();for(const u of A)t.fr.set(u.id,[u.p,S.prov[u.p].c])}/* 從哪一省進攻、當時誰控制(戰報判斷原因用) */
   for(const u of A)if(!t.a.has(u.id)){t.a.set(u.id,u.str);(t.ta=t.ta||new Set()).add(u.tag)}for(const u of D)if(!t.d.has(u.id)){if(S.day>t.d0)t.rd=S.day/* 最近一次有新的守軍加入 */;t.d.set(u.id,u.str);(t.td=t.td||new Set()).add(u.tag)}
   {const w=t.w=t.w||{};for(const u of A)w[u.tag]=(w[u.tag]||0)+u.str}/* 各國出力:實際接戰的師數 × 天數 */
@@ -1185,7 +1192,7 @@ function battles(){S.battles=[];
     let ap=0,dp=0;for(const x of pa)ap+=x[1];for(const x of pd)dp+=x[1];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
-    btTrack({E,r,at,dt,dirs,wA,wD,bomb,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
+    btTrack({E,usA:groups.get(E),dsA:Dall,r,at,dt,dirs,wA,wD,bomb,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz)},A,D);
     const s0=new Map();for(const x of pa)s0.set(x[0],x[0].str);for(const x of pd)s0.set(x[0],x[0].str);
     let dpF=1;if(depthOn()){let rw=0;for(const u of groups.get(E))if(!A.includes(u)&&u.org>.3)rw+=UT(u).w;dpF=depthF(rw,wA*13,E)}/* 縱深壓力 */
     for(const d of D){const k=dpF*(.8+rh('bd',S.day,E,d.id)*.4)*.055*Math.min(6,r)*(1-UT(d).hard*.4*(1-Math.min(1,apA/(UT(d).arml||6))));d.org=Math.max(0,d.org-Math.min(.3,k)*strOrg(d)*(navSup(d,E)?.75:1)*Math.max(.1,1-FORT_ORG*fl));d.str=Math.max(.05,d.str-Math.min(.06,k*.12))}
