@@ -1,0 +1,12 @@
+// 0.52.2:回憶錄記停戰、停戰後收起過時國策(H=… APP=… [SV=英國存檔] node tests/fix522.js)
+const {open}=require(process.env.H);const fs=require('fs');(async()=>{const {b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
+console.log((await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=()=>{};window.showEvent=()=>{};window.confNegStart=()=>false;const ap=[];window.autoPauseHit=(k,m)=>ap.push(k+m);
+ newGame('ENG',{exp:true});UI.started=true;rebuildIndex();refreshAll();computeSupply();computeAir();for(const N of Object.values(S.nations))N.war=[];S.day=100;S.caps=S.caps||[];
+ const E=N_('ENG'),w=t=>{E.war.push(t);N_(t).war.push('ENG');S.warStart[['ENG',t].sort().join('-')]=S.day},last=()=>S.chron[S.chron.length-1];
+ for(const t of['ITA','HUN','ROM'])w(t);S.day+=50;makePeace('ENG','HUN',false,true);makePeace('ROM','ENG',false,true);ok('同一天的停戰寫成一筆',last().msg==='我國與匈牙利、羅馬尼亞停戰。',last().msg);
+ S.day++;const n=S.chron.length;w('BUL');makePeace('BUL','GRE',false,true);ok('別人的停戰不記',S.chron.length===n);S.caps.push({d:S.day,t:'BUL'});makePeace('BUL','ENG',false,true);ok('投降當天不重複記',S.chron.length===n);
+ const f=focusById('ENG','el_torch'),o=focusOpt(f),F=E.focus;for(const r of f[5])F.done.push(Array.isArray(r)?r[0]:r);F.cur='el_torch';F.prog=50;S.caps.push({d:S.day,t:'GER'});focusBypass(E);ok('還在交戰就不收',F.cur==='el_torch');
+ S.day++;makePeace('ENG','ITA',false,true);focusBypass(E);ok('剛停戰、沒換邊不收',F.cur==='el_torch');joinFaction('ITA',E.fac);ok('換邊寫進回憶錄',/義大利換邊/.test(last().msg),last().msg);focusBypass(E);ok('換到我方就收起,進行中的也收',F.cur==null&&F.skip.el_torch===1&&ap.filter(x=>/^focus/.test(x)).length===1&&!E.spirits.some(s=>s.id==='el_torch'),ap);
+ leaveFaction('ITA');ok('停戰未滿 180 天',!foeOut('ENG','ITA'));S.day+=180;ok('停戰滿 180 天',foeOut('ENG','ITA'));w('ITA');ok('又開戰就不算',!foeOut('ENG','ITA'));return R})).join('\n'));
+if(process.env.SV)console.log(await p.evaluate(j=>{const d=JSON.parse(j);applySaveText(JSON.stringify(d.data&&d.kind?d.data:d));UI.started=true;const n=S.chron.length;chronPeaceFill();const m=S.chron.length;S.chPk=0;chronPeaceFill();return '舊存檔補 '+n+'→'+m+'→'+S.chron.length+' '+S.chron.filter(x=>/停戰。$/.test(x.msg)).map(x=>dstr(x.d)+x.msg).join(' / ')},fs.readFileSync(process.env.SV,'utf8')));
+if(er.length)console.log('ERR',er);await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,600));process.exit(1)});
