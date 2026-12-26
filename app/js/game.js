@@ -490,7 +490,7 @@ function btDetour(u,path,B){if(u.tag!==S.player||!S.exp||typeof window!=='undefi
   const alt=findPath(u.tag,u.p,dst,u.type,true,y=>y!==dst&&(B.has(y)||hostileAt(u.tag,y)));if(!alt||!alt.length)return null;const cost=pa=>{let c=0,x=u.p;for(const y of pa){c+=travelDays(x,y,u.type,UT(u).spd);x=y}return c};return cost(alt)<=cost(path)*1.5+2?alt:null}
 /* opt.sea:玩家選了「經海路登陸」,在沿海、又不和目標相鄰的師一律走海路 */
 function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=null;
-  for(const u of units){if(u.sea)continue;delete u.ths;
+  for(const u of units){if(u.sea)continue;if(u.cv){fail='正在改編的師不能移動。';bad.push(u);continue}delete u.ths;
     if(u.p===dest){u.path=[];u.att=null;ok++;continue}
     if(opt&&opt.sea&&u.tag===S.player&&!NB[u.p].includes(dest)){if(!P[u.p].s.length){fail=`要經海路登陸${pname(dest)},部隊得先到港口集合。`;bad.push(u);continue}const r=orderSea(u,dest,'pl');if(r===true)ok++;else{fail=r;bad.push(u)}continue}
     // 目的地是己方省份時,先找不經過敵佔省份的路線;沒有這種路線才走會穿過敵軍的路(並提示)
@@ -637,7 +637,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   S.day++;
   const dt=dateOf(S.day);
   rebuildIndex();
-  moveUnits();walkInNotify();
+  if(typeof cvHold==='function')cvHold();/* 改編中的師不動 */moveUnits();walkInNotify();
   rebuildIndex();
   battles();if(typeof aiStopBattles==='function')aiStopBattles();relieveTired();if(typeof relieveGuard==='function')relieveGuard();
   seaMoves();
@@ -663,6 +663,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     // 補充
     if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u),rm=mods(N);const need=Math.min(.03*(1+(rm.reinf||0))*ocF(u)*pktF(u),1-u.str),mpc=tp.mp*need*(1-(rm.reinfMp||0));/* 人海戰術、標準化零件、盤尼西林 */
       if(N.mp>=mpc&&canPay(N,tp,need)){N.mp-=mpc;const gs=pay(N,tp,need,'re');for(const k in gs)genMix(u,k,u.str*tp.eq[k],need*tp.eq[k],gs[k]);u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+mpc/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
+  if(typeof cvTick==='function')cvTick();
   if(S.day%5===0)resTick();
   if(S.exp){genSwapTick();if(S.day%10===0)for(const N of NS)genSync(N)}/* 裝備代數:換裝;庫存各代合計對齊 */
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
@@ -1888,7 +1889,7 @@ const MOB_POP=100,MOB_T0=.2,MOB_TW=.2,MOB_SLOPE=.5;
 // 解散師團(玩家):人力與裝備按這個師目前的兵力退回。交戰中、斷補給、緊鄰敵軍、在海上或不在我方與盟友領土的師不能解散(不能用來逃避被殲滅)
 function disbandWhy(u){if(u.sea)return '在海上';if(!friendly(u.tag,u.p))return '不在我方或盟友的領土';if(u.att!=null||(S.battles||[]).some(b=>b.E===u.p))return '交戰中';if(hostileUnits(u.tag,u.p).length||NB[u.p].some(q=>q<NL&&(atWar(u.tag,S.prov[q].c)||hostileUnits(u.tag,q).length)))return '緊鄰敵軍';if(!inSupply(u))return '沒有補給(被包圍)';return ''}
 function disbandGain(us){let mp=0;const eq={};for(const u of us){const T=UT(u);mp+=(T.mp||0)*u.str;for(const k in T.eq)eq[k]=(eq[k]||0)+T.eq[k]*u.str}return{mp,eq}}
-function disbandUnits(N,us){us=us.filter(u=>u.tag===N.tag&&!u.dead&&!disbandWhy(u));const G=disbandGain(us);for(const u of us){const T=UT(u);for(const k in T.eq)genAdd(N,k,T.eq[k]*u.str,isGenEq(k)&&genOn()?Math.max(0,Math.min(GEN_EQ[k].f.length-1,Math.floor(genU(u,k)+1e-6))):null)}
+function disbandUnits(N,us){us=us.filter(u=>u.tag===N.tag&&!u.dead&&!disbandWhy(u));for(const u of us)if(u.cv)cvCancel(N,u);const G=disbandGain(us);for(const u of us){const T=UT(u);for(const k in T.eq)genAdd(N,k,T.eq[k]*u.str,isGenEq(k)&&genOn()?Math.max(0,Math.min(GEN_EQ[k].f.length-1,Math.floor(genU(u,k)+1e-6))):null)}
   N.mp+=G.mp;const X=new Set(us);for(const u of us){u.dead=true;S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u)}S.units=S.units.filter(u=>!X.has(u));N._mobD=null;return{n:us.length,...G}}
 function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag/* 海運中的師也是現役(0.51) */)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
 // 失地緩衝(所有國家相同):被敵軍佔領的本土,計算動員率時仍按一半算入可動員人口(難民西遷、當地早已徵召過的兵);每月人力增長照舊不算

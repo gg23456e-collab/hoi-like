@@ -46,7 +46,7 @@ function tplStats(N,id){const T=tplOf(N,id);const a=(has(N,'at2')?1:0)+(has(N,'a
   Object.defineProperty(T,'_bRef',{value:T.b,writable:true,configurable:true,enumerable:false});T._a=a;T._c=c;return T._s}
 // 單位目前的範本數據
 function UT(u){const N=N_(u.tag);if(!N)return TPL[u.type];if(u.tp==null||!(N.tpl&&N.tpl[u.tp]))u.tp=u.type;return tplStats(N,u.tp)}
-function tplInUse(N,id){return S.units.some(u=>u.tag===N.tag&&u.tp===id)||N.train.some(t=>t.t===id)}
+function tplInUse(N,id){return S.units.some(u=>u.tag===N.tag&&(u.tp===id||u.cv&&u.cv.t===id))||N.train.some(t=>t.t===id)}
 function tplCanUse(N,T){for(const k of Object.keys(T.b))if(T.b[k]&&(!batOf(k)||BAT[k].tech&&!has(N,BAT[k].tech)))return false;return true}
 // ---------- 作戰計畫 ----------
 // A.front={tgt:國家代碼或 null(所有交戰國)};A.obj=進攻目標省份(null 為只防守)
