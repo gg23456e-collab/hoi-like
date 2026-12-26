@@ -1,5 +1,5 @@
 // 信件補充(0.52.3):打仗那幾年盟友寫來的信、再次保證的回電、郵票與郵戳。只有文字和畫面,不影響任何數值。
-// 規則:不排隊,寄出的那一天才看當天成立的事。打仗的信和和平的信各算各的,每年(遊戲裡的年份)各最多 WL_YR 封,和平的信留 1 封給十二月;和其他外國來信隔 LTR_GAP 天、和國內來信隔 WL_HOME 天、
+// 規則:不排隊,寄出的那一天才看當天成立的事。打仗的信和和平的信各算各的,每年(遊戲裡的年份)各最多 WL_YR 封,和平的信第一封在 2 到 9 月之間才開始寄、留 1 封給十二月 10 日以後;和其他外國來信隔 LTR_GAP 天、和國內來信隔 WL_HOME 天、
 // 同一句話一局只寄一次、每局用種子隨機挑句子(用 rh,不動到戰局的隨機數)、同一類至少隔 WL_CAT 天。南京不寄。CAPT=nowl 關閉。內容是遊戲寫的,不是史料原文。
 'use strict';
 const WL_YR=2,WL_HOME=20,WL_CAT=365,WL_CAMP=60,WL_AID=90,WL_LOST=365,WL_BACK=120,WL_LONG=1095,WL_YEAR=365,WL_WIN=[5,45],WL_MOVE=30;
@@ -99,7 +99,7 @@ function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),ad
   /* 和平:雙方都打過仗、都已經一年沒有交戰,而且同陣營滿一年 */{const ok=t=>{const d=typeof postLastWar==='function'?postLastWar(N_(t)):null;return d!=null&&S.day-d>=WL_YEAR};
     if(ok(me)){const J=S.facJ||{},c=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&(J[N.tag]==null||S.day-J[N.tag]>=WL_YEAR)&&ok(N.tag)).sort((a,b)=>(J[b.tag]!=null)-(J[a.tag]!=null)||b.vp-a.vp)[0];if(c)add(3,'calm',c.tag,`我國和${nm(c.tag)}都已經超過一年沒有打仗。`)}}
   if(!N_(me).war.length)wlPeace(W,me,m,add);
-  return R.map(r=>[...r,wlPick(W,r[1])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0])}
+  return R.map(r=>[...r,wlPick(W,r[1])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0]||(W.cat[a[1]]??-1)-(W.cat[b[1]]??-1))}
 /* 和平時的信:每一類挑最久沒來信的盟友,一樣久就挑勝利點多的 */
 function wlPeace(W,me,m,add){const J=S.facJ||{},y=dateOf(S.day).y,fr=W.from||{},calm=N=>{const d=typeof postLastWar==='function'?postLastWar(N):null;return d==null||dateOf(d).y<y};
   const A=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)).sort((a,b)=>(fr[a.tag]??-1)-(fr[b.tag]??-1)||b.vp-a.vp||(a.tag<b.tag?-1:1)),Q=A.filter(N=>!N.war.length),n=Q.find(N=>S.day-Math.max(J[N.tag]||0,J[me]||0)>=WL_YEAR);
@@ -112,7 +112,9 @@ function wlPeace(W,me,m,add){const J=S.facJ||{},y=dateOf(S.day).y,fr=W.from||{},
 function wlBord(a,b){for(let p=0;p<NL;p++)if(S.prov[p].c===a)for(const q of P[p].n)if(q<NL&&S.prov[q].c===b)return true;return false}
 /* 每局的順序由種子決定,同一局讀檔不會變 */
 function wlPick(W,c){const L=WL[c].filter(x=>!W.u[x]);return L[Math.floor(rh('wl',c,L.length)*L.length)]}
-function wlFree(W,c){const Y=wlYr(W);if(!WL_P.has(c))return Y.n<WL_YR;return(Y.p||0)<(dateOf(S.day).m===12?WL_YR:WL_YR-1)}
+function wlFree(W,c){const Y=wlYr(W);if(!WL_P.has(c))return Y.n<WL_YR;const x=dateOf(S.day);if(x.m===12&&x.d>=10)return(Y.p||0)<WL_YR;return(Y.p||0)<WL_YR-1&&S.day>=wlOpen(x.y)}
+/* 每年第一封和平來信最早哪一天寄:2 月到 9 月之間,由種子決定,每年不同(不會開局第一天就來信,也不會每年同一天) */
+function wlOpen(y){return dayOf(y,2,1)+Math.floor(rh('wlo',y)*240)}
 function wlYr(W){const y=dateOf(S.day).y;if(!W.yr||W.yr.y!==y)W.yr={y,n:0};return W.yr}
 function wlSend(){const W=wlS(),L=ltrS(),me=S.player,Y=wlYr(W);if(Y.n>=WL_YR&&(Y.p||0)>=WL_YR||L.q.length&&S.day-L.last<LTR_GAP+5||S.day-L.last<LTR_GAP||S.hm&&S.day-S.hm.last<WL_HOME)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
