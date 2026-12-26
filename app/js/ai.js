@@ -145,6 +145,18 @@ const thOf=(N,p)=>{const T=N._th;return T&&T.z[p]!=null?T.L[T.z[p]]:null};
 function thRing(N,e){const T=N._th,t=T&&T.m!=null?T.L[T.m]:null;return!!t&&t.e!=null&&t.rt!=null&&t.rt<TH_GO&&e!==t.e&&NB[t.e].includes(e)&&atWar(N.tag,S.prov[e].c)&&window.CAPT!=='oldring'}
 /* 目標 e 在哪個戰區的進攻路上:主要戰區 3 分,其他不是防守的戰區 1.5 分 */
 function thVal(N,e){const T=N._th;if(!T)return 0;if(thRing(N,e))return 3;let b=0;T.L.forEach((t,k)=>{if(t.e==null||t.st==='def'&&k!==T.m)return;const w=k===T.m?3:1.5;if(w<=b)return;const D=thDist(N.tag,t.e);if(D[e]<0)return;if(e===t.e){b=w;return}let m=1e9;for(const p of t.ps)if(D[p]>=0&&D[p]<m)m=D[p];if(D[e]<m)b=w});return b}
+/* 值不值得打(所有電腦國家相同,沒有固定的出兵門檻):勝率 × 好處 > 打輸的機率 × 代價 才打。
+   勝率:AW_T 是電腦對電腦 32 局的紀錄(估計戰力比 → 攻下的比例);估計 0.9 以下沒有紀錄,先不打。
+   好處 = 1 + 勝利點 + 工廠數×TH_CF;在往主要目標的路上或收復本國領土 +1;包圍主要目標的省份再加目標價值的 AW_RING。
+   代價 = AW_C + 出發地的危險程度(0~1,目標以外的相鄰敵軍最多能上陣的戰力 ÷ 我方守軍戰力,各出發地平均)×AW_D。
+   回傳需要的戰力比(AW_C=8:2 分的普通省份約 1.25)。CAPT=oldatk 恢復固定 1.25 */
+const AW_T=[[.9,.55],[1,.62],[1.25,.73],[1.5,.8],[2,.87],[3,.91],[5,.93]],AW_C=8,AW_D=8,AW_RING=.25;
+const awVal=e=>{const q=S.prov[e];return PV[e]+TH_CF*(q.civ+q.mil+q.dock)};
+function awGain(N,e){const T=N._th,m=T&&T.m!=null?T.L[T.m]:null;let v=1+awVal(e);if(S.prov[e].o===N.tag)v+=1;if(!m||m.e==null||e===m.e)return v;if(thRing(N,e))return v+awVal(m.e)*AW_RING;return S.prov[e].o!==N.tag&&thVal(N,e)===3?v+1:v}
+function awRisk(tag,p,e){const l=[],xs=new Set();for(const x of NB[p])if(x<NL&&x!==e&&atWar(tag,S.prov[x].c))for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag)){l.push([u,unitPow(u,p,true)]);xs.add(x)}if(!l.length)return 0;
+  const en=capPow(l,Math.round((WIDTH[PT[p]]||8)*flankMult(l[0][0].tag,xs.size,p))*13);let df=0;for(const u of S.at[p]||[])if(!u.sea&&!atWar(tag,u.tag)&&!u.path.length)df+=unitPow(u,p,false);return Math.min(1,en/Math.max(.01,df))}
+function awNeed(N,e,src,R){if(window.CAPT==='oldatk')return 1.25;let d=0;for(const p of src)d+=R[p+'_'+e]!=null?R[p+'_'+e]:(R[p+'_'+e]=awRisk(N.tag,p,e));d/=Math.max(1,src.length);
+  const c=AW_C+AW_D*d,q=c/(awGain(N,e)+c);if(q<=AW_T[0][1])return AW_T[0][0];for(let i=1;i<AW_T.length;i++)if(q<=AW_T[i][1]){const[a,x]=AW_T[i-1],[b,y]=AW_T[i];return a+(b-a)*(q-x)/(y-x)}return AW_T[AW_T.length-1][0]}
 /* 防守中的戰區不為進攻集結(收復自己的領土除外);原本就打得贏的零星進攻照舊 */
 const thHold=(N,e,from)=>!!N._th&&S.prov[e].o!==N.tag&&from.length>0&&from.every(p=>{const t=thOf(N,p);return!!t&&t.st==='def'});
 /* 後備:沒有空位的後方部隊(離前線超過 TH_BACK 格)走到前線後面 1~TH_BACK 格,每省最多 TH_STK 個師,主要戰區優先。首都至少留 2 個師 */
@@ -711,7 +723,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     if(dpOn()){const al={};for(const p of fr)al[p]=0;for(const u of S.units){if(u.sea||u.tag===tag||u.str<.3||u.org<.2||!allied(tag,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in al)al[d]++}
       const hold=dpH={};let hs=0;for(const p of fr){let v=0,n=0;for(let i=0;i<mine.length;i+=Math.max(1,mine.length>>4)){v+=unitPow(mine[i],p,false);n++}const m=Math.max(1,provCap(p)-al[p]);hold[p]=Math.min(m,dpHold(N,p,pt,n?v/n:1));if(!ownC(S.prov[p].c))hold[p]=Math.min(hold[p],Math.max(1,Math.round(desired[p])));hs+=hold[p]}
       const fill=(room,wt,x)=>{for(let it=0;it<4&&x>.5;it++){let tw=0;for(const p of fr)if(room(p)>.01)tw+=wt(p);if(tw<=0)break;let g=0;for(const p of fr){const r=room(p);if(r<=.01)continue;const a=Math.min(r,x*wt(p)/tw);desired[p]+=a;g+=a}x-=g;if(g<.01)break}return x};
-      if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length)}
+      if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length);/* 兵不夠守時也有下限:主攻集結、集中攻勢不能把別處抽到守備需求以下。CAPT=oldfloor 恢復(沒有下限,最多抽一半) */if(window.CAPT!=='oldfloor'){dpF={};for(const p of fr)dpF[p]=hold[p]}}
       else{dpJ=dpPlan(N,fr,mine,usable,hold,al,pt,ownC,window.CAPT==='oldstg'?null:new Set([...neck,...pocket]));dpF={};for(const p of fr)dpF[p]=hold[p];for(const j of dpJ)for(const[p,n]of j.q)if(p in dpF)dpF[p]+=n;for(const p of fr)dpF[p]=Math.min(dpF[p],Math.max(1,provCap(p)-al[p]));let x=usable;for(const p of fr){desired[p]=dpF[p];x-=dpF[p]}
         /* 後備先扣下來;多的兵力主要戰區加倍分 */const TH=thOn()&&own.length?N._th:null,wt=p=>threat[p]*(TH&&TH.m!=null&&TH.z[p]===TH.m?2:1);if(TH)x-=TH.rsv=Math.max(0,Math.min(x,usable*TH_RSV));
         /* 主要戰區先補到能進攻的師數,剩下的才分給其他地段 */if(TH&&TH.m!=null&&x>0){const inM=p=>TH.z[p]===TH.m&&!neck.has(p)&&!pocket.has(p);let h=0;for(const p of fr)if(inM(p))h+=desired[p];const nd=Math.max(0,thNeed(TH,assigned)-h);
@@ -869,16 +881,16 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const DG=window.DIAG&&tag===(window.DIAGT||'JAP')?(S.dg=S.dg||{n:0,tg:0,pl:0,sent:0,rat:[],emptyT:0,rej:[]}):null;/* 測試用診斷,不影響遊戲 */if(DG){DG.n++;DG.tg+=targets.size;DG.pl+=plans.length}
     /* 已經在進攻或正在開往同一目標的師也算進寬度上限(否則每天加派,閒置的師全擠進同一場仗) */
     const pile=S.exp&&window.CAPT!=='oldpile';const onE={};if(pile)for(const u of mine){if(u.sea)continue;const t=u.att!=null?u.att:(u.path.length===1?u.path[0]:null);if(t==null||!targets.has(t))continue;(onE[t]=onE[t]||[]).push(u)}
-    let spC=null;
+    let spC=null;const awR={};
     for(const pl of plans){const us=pl.us.filter(u=>!used.has(u));if(!us.length)continue;
       if(!N.major&&S.prov[pl.e].o!==tag&&!NB[pl.e].some(q=>P[q].tag===tag))continue;
       if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];
         /* 空省份:隔壁的敵軍走一步就能回防時不派單獨一個師進去(抵達時常已有大軍,變成 0.04 的自殺攻擊) */if(S.exp){let nb=0;for(const x of NB[pl.e])if(x<NL&&!friendly(tag,x))nb=Math.max(nb,enemyFrontPow(tag,x));if(nb>unitPow(u,pl.e,true)*2)continue}
         u.path=[pl.e];mvNote(u,'at','空省份');used.add(u);if(DG)DG.emptyT++;continue}
       const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,dirs,pl.e))*13;const ex=pile&&onE[pl.e]||[];const spT=spOn()&&N._sp&&N._sp.e===pl.e&&window.CAPT!=='oldspd';const dK=spT?spDepth(us.concat(ex),capW,pl.e):depthEst(us.concat(ex),capW,pl.e);const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*dK;/* 縱深壓力:超出寬度的預備隊 */
-      const need=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)*(pl.sx?STALL_NEED:1.25);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
-      if(spT){const rr=ap/Math.max(1,need);if(!(N._sp.mx>=rr))N._sp.mx=rr}if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
-      if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,need);if(rr>=SP_MIN&&(!spC||rr>spC.r)&&!spCool(N,pl.e)&&!(spCost()&&spLoss(rr)>SP_LOSS))spC={e:pl.e,r:rr}}
+      const dsz=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1),aw=awNeed(N,pl.e,[...new Set(us.map(u=>u.p))],awR),need=dsz*(pl.sx?Math.min(STALL_NEED,aw):aw);if(window.AWDBG)window.AWDBG(tag,pl.e,aw,ap/Math.max(1,dsz),us);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
+      if(spT){const rr=ap/Math.max(1,dsz*1.25);if(!(N._sp.mx>=rr))N._sp.mx=rr}if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
+      if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,dsz*1.25);if(rr>=SP_MIN&&rr<1&&(!spC||rr>spC.r)&&!spCool(N,pl.e)&&!(spCost()&&spLoss(rr)>SP_LOSS))spC={e:pl.e,r:rr}}
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&(DEPTH_AI||spT)?2:1.3;/* 集中攻勢:預備隊也一起派(估計已經算了它們的縱深壓力) *//* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
