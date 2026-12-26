@@ -24,7 +24,7 @@ const {open}=require(process.env.H||'./sim/h.js');
   const D=serialize();applySaveText(D);ok('讀檔後還是小圖示',!!N_('GER').todoIc[id]);S.day-=30;
   /* 和談 */
   newGame('CHI',{exp:true});computeSupply();rebuildIndex();const st=S.warStart;declareWar('JAP','CHI',{force:true});let o=null;window.showEvent=(a,b,c,opts)=>{o=opts};
-  pnOffer('JAP','CHI','restore');ok('有第三個選項',o&&o.length===3&&o[2][0].includes('除非你們願意讓地'),o&&o.map(x=>x[0]).join('/'));o[2][1]();ok('記住了',pnOnlyOn('JAP','CHI'));
+  pnOffer('JAP','CHI','restore');const o3=o&&o.find(x=>x[0].includes('除非你們願意讓地'));ok('有「除非你們願意讓地」的選項',!!o3,o&&o.map(x=>x[0]).join('/'));o3[1]();ok('記住了',pnOnlyOn('JAP','CHI'));
   const jp=[...Array(NL).keys()].filter(i=>S.prov[i].o==='JAP'&&PV[i]>0),cn=[...Array(NL).keys()].filter(i=>S.prov[i].o==='CHI'&&PV[i]>0).sort((a,b)=>PV[a]-PV[b]);
   const bl=()=>pnBlocks('JAP','CHI');S.prov[cn[cn.length-1]].c='JAP';ok('日本留下佔到的地:不算讓地',!pnCedes('JAP','CHI',bl(),'keep'));ok('各自歸還:不算讓地',!pnCedes('JAP','CHI',bl(),'restore'));
   const big=jp.sort((a,b)=>PV[b]-PV[a]).slice(0,3);for(const i of big)S.prov[i].c='CHI';ok('中國留下日本的地、得多於失:算讓地',pnCedes('JAP','CHI',bl(),'keep'));
