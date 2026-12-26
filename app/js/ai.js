@@ -160,7 +160,7 @@ function awNeed(N,e,src,R){if(window.CAPT==='oldatk')return 1.25;let d=0;for(con
 /* 防守中的戰區不為進攻集結(收復自己的領土除外);原本就打得贏的零星進攻照舊 */
 const thHold=(N,e,from)=>!!N._th&&S.prov[e].o!==N.tag&&from.length>0&&from.every(p=>{const t=thOf(N,p);return!!t&&t.st==='def'});
 /* 後備:沒有空位的後方部隊(離前線超過 TH_BACK 格)走到前線後面 1~TH_BACK 格,每省最多 TH_STK 個師,主要戰區優先。首都至少留 2 個師 */
-/* 後備守哪座城(所有電腦國家相同,沒有「幾分以上才守」的門檻):前線 TH_CD 格內的每個本國省份算分,高的先守。
+/* 後備守哪座城(所有電腦國家相同,沒有「幾分以上才守」的門檻):前線 TH_CD 格內每個自己控制的省份算分,高的先守;佔領來的和本國的同一套算法(CAPT=oldocc 只守本國)。
    分數 = 丟了多痛(勝利點+工廠數×TH_CF) × 多危險。不除以要幾個師:除了以後,敵軍越多、城市越危險,分數反而越低(武漢就這樣被跳過)。
    多危險:附近前線省份「相鄰敵軍最多能上陣的戰力 ÷ 我方守軍戰力」(最高 1),每遠一格除以 2、3、4,取最大的。
    要幾個師:TH_CNEAR 格內的敵軍合起來、照戰場寬度最多能上陣的戰力 ×TH_CM。
@@ -171,7 +171,7 @@ function thCities(N,dF,desired,skip){const tag=N.tag,T=N._th;if(!T||!(T.rsv>0)||
   const enPow=(xs,c)=>{const l=[];for(const x of xs)for(const u of S.at[x]||[])if(!u.sea&&atWar(tag,u.tag))l.push([u,unitPow(u,c,true)]);if(!l.length)return 0;const k=Math.max(1,xs.filter(x=>NB[c].includes(x)).length);return capPow(l,Math.round((WIDTH[PT[c]]||8)*flankMult(l[0][0].tag,k,c))*13)};
   const byP={};for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.path.length&&u.att==null)(byP[u.p]=byP[u.p]||[]).push(u);const smp=S.units.filter(u=>u.tag===tag&&!u.sea).slice(0,20);if(!smp.length)return[];
   const rat={},ratio=p=>{if(rat[p]!=null)return rat[p];const en=enPow(NB[p].filter(foe),p);let df=0;for(const u of S.at[p]||[])if(!u.sea&&friendly(tag,p)&&!atWar(tag,u.tag)&&!u.path.length)df+=unitPow(u,p,false);return rat[p]=en<=0?0:Math.min(1,en/Math.max(.01,df))};
-  for(let c=0;c<NL;c++){if(S.prov[c].c!==tag||P[c].tag!==tag||c===N.capital||!(dF[c]>=0&&dF[c]<=TH_CD)||skip.has(c)||!(S.sup[tag]&&S.sup[tag][c]>0))continue;
+  for(let c=0;c<NL;c++){if(S.prov[c].c!==tag||P[c].tag!==tag&&window.CAPT==='oldocc'||c===N.capital||!(dF[c]>=0&&dF[c]<=TH_CD)||skip.has(c)||!(S.sup[tag]&&S.sup[tag][c]>0))continue;
     const q=S.prov[c],v=PV[c]+TH_CF*(q.civ+q.mil+q.dock);if(!(v>0))continue;
     const D=thNear(c,TH_CD,fri);let dg=0;const xs=new Set();for(const[p,d]of D){let hit=false;for(const x of NB[p])if(foe(x)){hit=true;if(d<TH_CNEAR)xs.add(x)}if(hit)dg=Math.max(dg,ratio(p)/(1+d))}if(dg<=0||!xs.size)continue;
     const me=byP[c]||[],g=me.length?me:smp,per=Math.max(.01,g.reduce((a,u)=>a+unitPow(u,c,false),0)/g.length),need=Math.min(provCap(c),Math.ceil(enPow([...xs],c)*TH_CM/per));if(!(need>0))continue;
