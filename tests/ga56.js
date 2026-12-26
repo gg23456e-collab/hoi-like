@@ -10,6 +10,7 @@ const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+
  {mk('JAP');fac('T1','ENG','FRA','POL');for(const t of['ENG','FRA'])N_(t).ws=.6;declareWar('GER','POL');N_('FRA').ws=.1;declareWar('SOV','POL');ok('電腦盟友:照戰爭支持度',atWar('ENG','GER')&&atWar('FRA','GER')&&atWar('ENG','SOV')&&!atWar('FRA','SOV')&&S.wjoin.some(x=>x.t==='FRA'&&x.a==='POL'));N_('FRA').ws=.6;S.day+=30;allyCallDay();ok('觀望的盟友之後加入',atWar('FRA','SOV'))}
  {mk('JAP');fac('T1','POL','JAP');declareWar('GER','POL');EV=[];declareWar('SOV','POL');ok('玩家是盟友:也由玩家決定',atWar('JAP','GER')&&!atWar('JAP','SOV')&&EV.length===1)}
  {mk('ENG');const cp=callPlan('GER','FRA');fac('T1','ENG','FRA');const c2=callPlan('GER','FRA');ok('盟友第一次被打:一定參戰',cp.now.length===0&&c2.now.includes('ENG'),[cp.now,c2.now])}
+ {/* 最後通牒被拒絕:照同一條規則 */const E=id=>EVENTS.find(e=>e.id===id);for(const[id,t]of[['bess','ROM'],['baltic','LAT']]){mk(t);S.fired.pactOK=1;N_('ENG').guar=[t];E(id).run();const n=EV.length;const last=EV[EV.length-1];last.o[1][1]();ok('拒絕蘇聯的最後通牒:保證國參戰 '+t,atWar('SOV',t)&&atWar('ENG','SOV'),[n,last.h,last.o.map(o=>o[0])])}}
  /* 第 2 條 */
  {mk('USA');fac('T1','ENG','USA');const U=N_('USA');U.guar=['ITA'];U.ws=.8;U.stab=.6;declareWar('ENG','ITA',{call:true});ok('盟友進攻保證國:保證結束、不和盟友開戰',!U.guar.includes('ITA')&&!atWar('USA','ENG')&&!atWar('USA','ITA')&&EV.length===1,EV.map(e=>e.x));
   EV[0].o[1][1]();ok('不參戰:不扣',U.ws===.8&&U.stab===.6,EV[0].o.map(o=>o[0]));EV[0].o[0][1]();ok('參戰:算毀約 −5%、−5%',atWar('USA','ITA')&&Math.abs(U.ws-.75)<1e-9&&Math.abs(U.stab-.55)<1e-9)}
