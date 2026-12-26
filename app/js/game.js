@@ -335,24 +335,36 @@ function launchShip(N,t){const LZ=launchZone(N);let z=LZ.z;if(z==null)return;
     /* 已經有新艦在這裡等航線安全:併進同一支,不要一艘一支 */const wt=S.fleets.find(f=>f.tag===N.tag&&f.jw&&!f.join&&f.z===z&&!f.path.length);if(wt){wt.ships[t]++;const n=SHIP_KEYS.reduce((a,k)=>a+wt.ships[k],0);if(N.tag===S.player)logAgg('shipw','','eco',A=>{aggAdd(A,SHIPS[t].n);A.z=z;A.w=n},A=>`本月新艦下水:${aggList(A,' 艘')},在${SEA(A.z).name}等候(共 ${A.w} 艘);航線安全後會一起前往主力艦隊。`);return}
     const g=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');g.ships[t]=1;g.join=mn.id;joinRoute(N,g);if(!g.join)g.jw=1;
     if(N.tag===S.player){if(g.join){const at=`${SEA(mn.z).name}${mn.path&&mn.path.length?`,正開往${SEA(mn.path[mn.path.length-1]).name}`:''}`;logAgg('shipj','good','eco',A=>{aggAdd(A,SHIPS[t].n);A.at=at},A=>`本月新艦下水:${aggList(A,' 艘')},自動前往加入主力艦隊(主力目前在${A.at})。`)}
-      else log(`新的${SHIPS[t].n}已在${SEA(z).name}下水,但前往主力艦隊的航線上有較強的敵方艦隊,先留在下水海域。`,'warn')}return}}
+      else log(`新的${SHIPS[t].n}已在${SEA(z).name}下水,但前往主力艦隊的航線上有較強的敵方艦隊,也沒有安全的繞路,先留在下水海域,安全後會自動出發。`,'warn')}return}}
   let f=S.fleets.find(f=>f.tag===N.tag&&f.z===z&&!f.path.length&&!f.join&&(sub?isSubFleet(f):!isSubFleet(f)));
   if(!f)f=addFleet(N.tag,z,{dd:0,cl:0,bb:0,cv:0,ss:0},'patrol');f.ships[t]++;
   if(N.tag===S.player){if(LZ.moved==null&&!LZ.danger)logAgg('ship','good','eco',A=>{aggAdd(A,SHIPS[t].n);A.z=z},A=>`本月新艦下水:${aggList(A,' 艘')}(最近一艘加入${SEA(A.z).name}的艦隊)。`);else log(`新的${SHIPS[t].n}已下水,加入${SEA(z).name}的艦隊。`+(LZ.moved!=null?`(${SEA(LZ.moved).name}有較強的敵方艦隊,改在這裡下水)`:`注意:這個海域的敵方艦隊比我方強,而且附近沒有安全的本國海域。`),'warn')}}
 function mainFleet(N){let best=null,bs=0;for(const f of S.fleets)if(f.tag===N.tag&&!f.join&&!f.jw&&!isSubFleet(f)){/* jw=等航線安全的新艦,不算主力 */const v=navStr(f);if(v>bs){bs=v;best=f}}return best}
-// 新艦開往主力艦隊:航線上(含目的地)任一海域敵方比我方強就不出發,清掉 join
-function joinRoute(N,g){const mn=S.fleets.find(x=>x.id===g.join);if(!mn){g.join=null;g.path=[];return}if(!orderFleet(g,mn.z)){g.join=null;return}
+/* 新艦走不走得過這片海域(0.56;CAPT=oldjoin 恢復):我方只算真的在場的船(新艦自己+已經在那片海域的我方和盟友艦隊),隔壁的主力不算;
+   敵方在隔壁的照制海權算四成 */
+function joinOK(g,z){let mi=surfStr(g),en=0;for(const f of S.fleets){if(f===g)continue;if(f.z===z){if(allied(g.tag,f.tag))mi+=surfStr(f);else if(atWar(g.tag,f.tag))en+=surfStr(f)}else if(SEA(z).n.includes(f.z)&&atWar(g.tag,f.tag))en+=surfStr(f)*.4}return en<=mi}
+const joinNew=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldjoin');
+// 新艦開往主力艦隊:走最短的安全航線(含目的地);沒有安全的路就不出發,清掉 join
+function joinRoute(N,g){const mn=S.fleets.find(x=>x.id===g.join);if(!mn){g.join=null;g.path=[];return}
+  if(joinNew()){const z=mn.z,prev=new Map([[g.z,-1]]),q=[g.z];for(let i=0;i<q.length&&!prev.has(z);i++)for(const y of seaNb(q[i],g.tag))if(y>=NL&&!prev.has(y)&&joinOK(g,y)){prev.set(y,q[i]);q.push(y)}
+    if(!prev.has(z)){g.join=null;g.path=[];return}const L=[];for(let x=z;x!==g.z;x=prev.get(x))L.push(x);L.reverse();/* 下一站沒變就保留已經走的進度 */if(L[0]!==(g.path||[])[0])g.prog=0;g.path=L;return}
+  if(!orderFleet(g,mn.z)){g.join=null;return}
   if(S.exp&&g.path.some(x=>{const c=seaControl(N.tag,x);return c.en>c.mine})){g.path=[];g.join=null}}
+/* 沒有安全的路:停下;所在的海域也有危險時,退回最近的安全海域等(g.jb=退往哪裡)。回傳說明 */
+function joinBack(g){g.join=null;g.jw=1;g.path=[];delete g.jb;const n=SHIP_KEYS.reduce((a,s)=>a+g.ships[s],0),m=g.z;if(!joinOK(g,m)){const z=fleetSafeZone(g.tag,m,fleetHP(g),navStr(g));if(z!=null&&joinOK(g,z)&&orderFleetSafe(g,z,navStr(g)))g.jb=z}
+  return`開往主力艦隊的 ${n} 艘新艦在${SEA(m).name}停下:前面的航線上有較強的敵方艦隊,也沒有安全的繞路。${g.jb!=null?`先退到${SEA(g.jb).name}等候,`:'先在這裡等候,'}安全後會自動再出發。`}
 // 每天:到了主力艦隊所在海域就合併;主力移動了就重新導航
 /* 航線危險而停下的新艦(jw):同海域的併成一支,每 5 天再試一次;玩家自己下令移動或關掉「自動開往主力艦隊」就不再管 */
 function joinWait(){const W=S.fleets.filter(g=>g.jw&&!g.join);if(!W.length)return;const at={};
-  for(const g of W){const N=N_(g.tag);if(!N||!N.alive||!N.joinMain||g.path.length||isSubFleet(g)){delete g.jw;continue}
+  for(const g of W){const N=N_(g.tag);if(!N||!N.alive||!N.joinMain||g.path.length&&!(g.jb!=null&&g.path[g.path.length-1]===g.jb)||isSubFleet(g)){delete g.jw;delete g.jb;continue}
+    if(g.path.length)continue;/* 正在退往安全海域 */delete g.jb;/* 等候的地方來了強敵:換地方等 */if(joinNew()&&!joinOK(g,g.z)&&S.day%5)joinBack(g);if(g.path.length)continue;
     const k=g.tag+g.z,b=at[k];if(b){for(const s of SHIP_KEYS){b.ships[s]+=g.ships[s];b.dmg[s]+=g.dmg[s];g.ships[s]=0;g.dmg[s]=0}g._merged=1;continue}at[k]=g}
   if(S.day%5)return;
   for(const k in at){const g=at[k],N=N_(g.tag),mn=mainFleet(N);if(!mn){delete g.jw;continue}g.join=mn.id;if(mn.z===g.z){delete g.jw;continue}joinRoute(N,g);
     if(g.join){delete g.jw;if(g.tag===S.player)log(`航線安全了:在${SEA(g.z).name}等候的 ${SHIP_KEYS.reduce((a,s)=>a+g.ships[s],0)} 艘新艦出發,前往${SEA(mn.z).name}加入主力艦隊。`,'good')}}}
 function joinDay(){joinWait();for(const g of S.fleets){if(!g.join||g._merged)continue;const mn=S.fleets.find(x=>x.id===g.join&&SHIP_KEYS.some(k=>x.ships[k]>0));if(!mn){g.join=null;continue}
     if(g.z===mn.z){for(const k of SHIP_KEYS){mn.ships[k]+=g.ships[k];mn.dmg[k]+=g.dmg[k];g.ships[k]=0;g.dmg[k]=0}g.join=null;g._merged=1;continue}
+    if(joinNew()){/* 每天重看前面的路 */if(!g.path.length||g.path[g.path.length-1]!==mn.z||g.path.some(x=>!joinOK(g,x))){joinRoute(N_(g.tag),g);if(!g.join){const m=joinBack(g);if(g.tag===S.player)log(m,'warn')}}continue}
     if(!g.path.length||g.path[g.path.length-1]!==mn.z){joinRoute(N_(g.tag),g);if(!g.join)g.jw=1;if(!g.join&&g.tag===S.player)log(`開往主力艦隊的新艦停在${SEA(g.z).name}:航線上有較強的敵方艦隊。安全後會自動再出發。`,'warn')}}
   if(S.fleets.some(g=>g._merged)){S.fleets=S.fleets.filter(g=>!g._merged);S.dirtyMap=true}}
 function isSubFleet(f){return f.ships.ss>0&&!f.ships.dd&&!f.ships.cl&&!f.ships.bb&&!f.ships.cv}
@@ -1282,7 +1294,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d,by)){}
   else if(seaEvac(d)){}
-  else{d.dead=true;if(typeof hmLoss==='function')hmLoss(d);p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;
+  else{d.dead=true;if(typeof hmLoss==='function')hmLoss(d);p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;/* 協助殲滅(只是統計):被殲滅時,部隊就在隔壁圍著的其他交戰國 */{const h=new Set();for(const q of NB[d.p])if(q<NL)for(const v of S.at[q]||[])if(!v.sea&&v.tag!==by&&atWar(v.tag,d.tag))h.add(v.tag);for(const t of h)N_(t).stat.asKill=(N_(t).stat.asKill||0)+1}
     if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};if(by===S.player&&q.cr==null&&typeof p2Credit==='function')q.cr=p2Credit(by,d.p);if(by===S.player&&typeof p2Rec==='function')p2Rec(by,d.p,'k');const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
 // 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
 function flushAnnih(){if(S.brkQ){for(const q of Object.values(S.brkQ)){const me=q.t===S.player,N=q.n>1?q.n+' 個師':'一個師';
@@ -1518,6 +1530,7 @@ function allyCallDay(){const W=S.wjoin;if(!W||!W.length)return;const by=new Map(
     const live=N_(x.a).war.filter(e=>x.es.includes(e)||x.es.some(k=>allied(k,e)));const f=acFoes(x.t,live);if(!f.length)return live.length>0&&!live.some(e=>atWar(x.t,e));
     const k=S.day-x.d;if(k<=0||k%AC_DAYS)return true;if((N_(x.t).ws||0)+1e-9<acThr(x.t,f,k/AC_DAYS))return true;if(acPair(x.t,f).length){const g=by.get(x.a)||{t:[],e:new Set()};g.t.push(x.t);f.forEach(e=>g.e.add(e));by.set(x.a,g)}return false});
   for(const[a,g]of by)acTell(a,g.t,[...g.e],true)}
+/* 已經開戰:手上或正在製造的、對同一國的戰爭藉口用不到了,清掉(所有國家相同) */function justEnd(x,y){const N=N_(x);if(N.justDone&&N.justDone.tgt===y)N.justDone=null;if(N.just&&N.just.tgt===y)N.just=null}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
   if(A.over&&!opt.force){if(a===S.player)log('傀儡國不能自行宣戰。','warn');return}
@@ -1525,7 +1538,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   if(S.exp&&mods(A).noDeclare&&!opt.force){if(a===S.player)log('國家精神限制:目前不能主動宣戰。','warn');return}
   // 互不侵犯條約:電腦不會主動破壞;玩家宣戰則條約失效
   if(hasNap(a,b)&&!opt.force){if(A.ai)return;S.nap=S.nap.filter(x=>!(x.a===a&&x.b===b||x.a===b&&x.b===a));log(`${nm(a)}撕毀與${nm(b)}的互不侵犯條約。`,'big')}
-  const pair=(x,y)=>{if(atWar(x,y)||allied(x,y)||!alive(x)||!alive(y))return;N_(x).war.push(y);N_(y).war.push(x);S.warStart[[x,y].sort().join('-')]=S.day};
+  const pair=(x,y)=>{if(atWar(x,y)||allied(x,y)||!alive(x)||!alive(y))return;N_(x).war.push(y);N_(y).war.push(x);S.warStart[[x,y].sort().join('-')]=S.day;justEnd(x,y);justEnd(y,x)};
   /* 對方已經在和我方陣營盟友交戰:這次宣戰算加入既有的戰爭,不拉其他盟友參戰(所有國家相同;例如義大利對英法宣戰時,日本不會被拖進去)。新開的戰爭照舊拉 */const joinEx=(()=>{const fa=factionOf(a);return !!(fa&&fa.m.some(t=>t!==a&&atWar(t,b)))})();
   /* 記下「先攻擊某國盟友或保證國」:S.aggr[攻擊國][盟友或保證國] = 日子(戰後國策「審判」用;已經和攻擊國交戰的不算) */
   if(S.exp)for(const X of Object.values(S.nations)){const x=X.tag;if(X.alive&&x!==a&&x!==b&&!atWar(x,a)&&!allied(x,a)&&(allied(x,b)||(X.guar||[]).includes(b)))((S.aggr=S.aggr||{})[a]=S.aggr[a]||{})[x]=S.day}
