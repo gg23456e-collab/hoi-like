@@ -536,6 +536,30 @@ function relieveTired(){if(!S.exp||window.CAPT==='oldrl'||!(S.battles||[]).lengt
         u.att=null;u.path=[];v.path=[E];v.rd=null;v.prog=0;mvNote(v,'at',pl?A.n+'(接替)':'後備接替');n++;if(pl)by[A.id]=(by[A.id]||0)+1}
       if(n)window._RL=(window._RL||0)+n;
       for(const k in by)if(tag===S.player){const A=AM[k];A._rlL=A._rlL||{};if(!(S.day-(A._rlL[E]??-99)<10)){A._rlL[E]=S.day;log(`${A.n}進攻${pname(E)}:${by[k]} 個打累的師(組織度低於 ${Math.round(RL_OUT*100)}%)退下休整,由旁邊的後備接替。之後會繼續輪換,不再逐次通知。`,'','mil')}}}}}
+// 守軍換班(0.55,所有國家相同,玩家的集團軍也一樣):正在挨打的省份,由隔壁組織度 RL_IN 以上、閒置的師一換一接替。
+// 什麼時候出發由電腦估計:照這場仗每天掉多少組織度,算接班的師走到時守軍還剩多少,會低於 RL_OUT 就先出發(山路遠就早點走)。
+// 原本只有進攻方會換班:守軍同一批人打到組織度耗盡,隔壁的師只在旁邊看。
+// 接班的師先走過去,到了之後打累的才退到隔壁休整(不會先走空)。隔壁自己在挨打、或借出後擋不住那邊的敵軍(和進攻換班相同的留守標準)就不借。
+// 手動下令、駐守的師不動;玩家只用同一個集團軍的師,並遵守留守設定。CAPT=nodrl 關閉
+function relieveGuard(){if(!S.exp||window.CAPT==='nodrl')return;const bt=new Set();for(const u of S.units)if(u.att!=null&&!u.sea)bt.add(u.att);if(!bt.size&&!(S._dr&&S._dr>0))return;
+  const come={};let nd=0;for(const u of S.units){if(u._dr==null)continue;const E=u._dr;
+    /* 到了:換一個最累的退到接班的師原本的省份(或隔壁沒有在挨打的省份) */
+    if(u.sea||!friendly(u.tag,E)||!u.path.length&&u.p!==E||u.path.length&&u.path[u.path.length-1]!==E){u._dr=u._dq=undefined;continue}
+    if(u.p!==E){(come[E+u.tag]=(come[E+u.tag]||0)+1);nd++;continue}
+    const w=bt.has(E)?(S.at[E]||[]).filter(x=>x.tag===u.tag&&!x.sea&&x!==u&&x.att==null&&!x.path.length&&!x.man&&!x.gar&&x._dr==null&&x.org<RL_IN).sort((a,b)=>a.org-b.org)[0]:null;
+    if(w){const q=[u._dq].concat(NB[E]).find(q=>q!=null&&q<NL&&friendly(u.tag,q)&&!bt.has(q)&&!(S.at[q]||[]).some(x=>!x.sea&&atWar(u.tag,x.tag)));if(q!=null){if(w.hg!=null&&u.hg==null){u.hg=w.hg;w.hg=null}w._cg=w._cga=undefined;w.path=[q];w.rd=null;mvNote(w,'dr','守軍換班,退下休整');window._DRL=(window._DRL||0)+1}}
+    u._dr=u._dq=undefined}
+  for(const E of bt){const T={};for(const u of S.at[E]||[])if(!u.sea&&u.att==null&&!u.path.length&&!u.man&&!u.gar&&u._dr==null){/* _ob:這場仗開打時的組織度,用來算每天掉多少 */const o=u._ob;if(!o||o.E!==E||S.day-o.l>2)u._ob={E,d:S.day,l:S.day,o:u.org};else o.l=S.day;if(u.org<RL_IN)(T[u.tag]=T[u.tag]||[]).push(u)}
+    for(const tag in T){const N=N_(tag);if(!N||!friendly(tag,E))continue;const pl=!N.ai,AM={};if(pl)for(const A of N.armies||[])AM[A.id]=A;
+      let k=T[tag].length-(come[E+tag]||0);if(k<=0)continue;const td={},left=(u,q,v)=>{const o=u._ob,rt=S.day>o.d?Math.max(0,(o.o-u.org)/(S.day-o.d)):0;const h=q+v.type;return u.org-rt*(td[h]=td[h]||travelDays(q,E,v.type))};const res=[],thr={},pw={},idle={};
+      for(const q of NB[E]){if(q>=NL||!friendly(tag,q)||bt.has(q))continue;thr[q]=keepThr(tag,q,-1)*.7;pw[q]=0;idle[q]={};
+        for(const u of S.at[q]||[]){if(u.sea||u.tag!==tag)continue;const d=unitPow(u,q,false);pw[q]+=d;if(u.att!=null||u.path.length||u.man||u.gar||u.hg!=null||u._dr!=null||u._stg>S.day||!pl&&cgStay(u))continue;idle[q][u.army]=(idle[q][u.army]||0)+1;if(u.org>=RL_IN&&u.str>.45)res.push([u,unitPow(u,E,false),d])}}
+      if(!res.length)continue;res.sort((x,y)=>y[1]-x[1]);const by={};
+      for(const u of T[tag].sort((x,y)=>x.org-y.org)){if(k<=0)break;const A=pl?AM[u.army]:null;if(pl&&!A)continue;
+        const r=res.find(r=>{const v=r[0],q=v.p;if(r.x||pl&&v.army!==A.id||left(u,q,v)>=RL_OUT)return false;if(pl&&armyKeep(N,A)>=idle[q][v.army])return false;return pw[q]-r[2]>=thr[q]||thr[q]<=0});if(!r)continue;
+        r.x=1;const v=r[0];pw[v.p]-=r[2];idle[v.p][v.army]--;v._dr=E;v._dq=v.p;v.path=[E];v.rd=null;v.prog=0;mvNote(v,'dr','守軍換班,接替'+pname(E));k--;nd++;if(pl)by[A.id]=(by[A.id]||0)+1}
+      for(const i in by)if(tag===S.player){const A=AM[i];A._drL=A._drL||{};if(!(S.day-(A._drL[E]??-99)<10)){A._drL[E]=S.day;log(`${A.n}防守${pname(E)}:${by[i]} 個師從隔壁過去接班,到了之後,打累的師退下休整。之後會繼續輪換,不再逐次通知。`,'','mil')}}}}
+  S._dr=nd}
 // ---------- 利益原則(所有國家同一規則) ----------
 // 主戰場:自己的本土、盟友的本土、交戰國的本土(含被敵軍佔領的任何國家本土)。殖民地之間的戰線是次要前線。
 // 主戰場吃緊程度 H = 主戰場我方防守戰力 / 對面敵軍進攻戰力:H ≥ 1.5 有餘力;1.0~1.5 吃緊;< 1.0 危急(回到 1.2 才解除)。
