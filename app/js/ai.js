@@ -109,7 +109,7 @@ function mfHops(tag,fr){return bfsHops(tag,fr,y=>atWar(tag,S.prov[y].c))}
    相連的前線算一區,太長的切開(每 TH_SEG 個前線省份多一個目標),一國最多 TH_MAX 區。每區選 TH_R 格內「勝利點 ÷ 格數」最高的城市當目標,
    選定後至少 TH_KEEP 天不換,除非已經打下或打不到。態勢看這一區最好打的那一省的戰力比(和開打同一套算法):TH_GO 以上進攻、TH_PREP 以上準備(先集結)、不到就防守。
    價值最高、不是防守的那一區是主要戰區,多出來的兵力先給它;每區留一部分師在前線後面 1~3 格當後備,不堆在首都 */
-const TH_R=6,TH_MAX=4,TH_SEG=8,TH_GAP=4,TH_KEEP=60,TH_DAYS=5,TH_GO=1.3,TH_PREP=1,TH_HYS=.1,TH_RSV=.15,TH_BACK=3,TH_STK=4,TH_CITY=10;
+const TH_R=6,TH_MAX=4,TH_SEG=8,TH_GAP=4,TH_KEEP=60,TH_DAYS=5,TH_GO=1.3,TH_PREP=1,TH_HYS=.1,TH_RSV=.15,TH_BACK=3,TH_STK=4,TH_CITY=9,TH_CNEAR=2;
 const thOn=()=>mfOn()&&window.CAPT!=='oldth';
 const TH_D=new Map();/* 每個目標到各省的格數,每天重算,不存檔 */
 function thDist(tag,e){const k=tag+'|'+e,o=TH_D.get(k);if(o&&o.S===S&&o.d===S.day)return o.D;const D=bfsHops(tag,[e],y=>atWar(tag,S.prov[y].c)||friendly(tag,y));TH_D.set(k,{S,d:S.day,D});return D}
@@ -146,6 +146,16 @@ function thVal(N,e){const T=N._th;if(!T)return 0;let b=0;T.L.forEach((t,k)=>{if(
 /* 防守中的戰區不為進攻集結(收復自己的領土除外);原本就打得贏的零星進攻照舊 */
 const thHold=(N,e,from)=>!!N._th&&S.prov[e].o!==N.tag&&from.length>0&&from.every(p=>{const t=thOf(N,p);return!!t&&t.st==='def'});
 /* 後備:沒有空位的後方部隊(離前線超過 TH_BACK 格)走到前線後面 1~TH_BACK 格,每省最多 TH_STK 個師,主要戰區優先。首都與勝利點 TH_CITY 以上的城市至少留 2 個師 */
+/* 後備先站大城市(所有電腦國家相同):前線後面 1~TH_CNEAR 格、勝利點 TH_CITY 以上的本國城市,守軍要擋得住附近最強的一股敵軍(最少 2 師)。
+   勝利點高的先滿足,新派的師不超過扣下來的後備(T.rsv)。CAPT=oldthc 關閉 */
+function thCities(N,dF){const tag=N.tag,T=N._th;if(!T||!(T.rsv>0)||window.CAPT==='oldthc')return[];const L=[];
+  for(let c=0;c<NL;c++){if(S.prov[c].c!==tag||P[c].tag!==tag||c===N.capital||PV[c]<TH_CITY||!(dF[c]>=1&&dF[c]<=TH_CNEAR)||hostileAdj(tag,c)||!(S.sup[tag]&&S.sup[tag][c]>0))continue;
+    const D=bfsHops(tag,[c],y=>friendly(tag,y)),seen=new Set();let en=0;for(let q=0;q<NL;q++)if(D[q]>=1&&D[q]<=TH_CNEAR&&friendly(tag,q))for(const x of NB[q])if(x<NL&&!seen.has(x)&&atWar(tag,S.prov[x].c)){seen.add(x);en=Math.max(en,enemyAtkPow(tag,x,c))}
+    const me=S.units.filter(u=>u.tag===tag&&!u.sea&&u.p===c&&!u.path.length&&u.att==null);let v=0,n=0;for(const u of me){v+=unitPow(u,c,false);n++}if(!n)for(const u of S.units){if(u.tag!==tag||u.sea)continue;v+=unitPow(u,c,false);if(++n>=20)break}
+    L.push({p:c,me,n:Math.min(provCap(c),Math.max(2,Math.ceil(en/(n?Math.max(.01,v/n):1))))})}
+  L.sort((a,b)=>PV[b.p]-PV[a.p]);let left=Math.floor(T.rsv);for(const c of L){c.n=Math.min(c.n,left);left-=c.n;
+    /* 已經站在城裡的師留下(守軍身分的先算) */c.me.sort((a,b)=>(b.hg!=null)-(a.hg!=null)||(a.type==='arm')-(b.type==='arm')||b.org-a.org).slice(0,c.n).forEach(u=>{u._cg=S.day+4})}
+  return L.filter(c=>c.n>0)}
 function thRear(N,u,dF,dst,left){const tag=N.tag,T=N._th;const stk=u.p===N.capital?Math.max(TH_STK,Math.ceil((N._capK&&S.day-N._capK.d<=5?N._capK.n:0))):TH_STK;/* 前線後面 1~TH_BACK 格的省份(含首都)堆太多時,多的也分散到旁邊 */if(!T||dF[u.p]<1||dF[u.p]<=TH_BACK&&(left[u.p]||0)<=stk)return false;if((u.p===N.capital||PV[u.p]>=TH_CITY)&&(left[u.p]||0)<=2)return false;
   if(!T.rc||T.rcD!==S.day){T.rcD=S.day;T.rc=[];const dm=T.m!=null?bfsHops(tag,T.L[T.m].ps,y=>friendly(tag,y)):null;for(let i=0;i<NL;i++)if(dF[i]>=1&&dF[i]<=TH_BACK&&S.prov[i].c===tag&&!hostileAdj(tag,i)&&S.sup[tag]&&S.sup[tag][i]>0)T.rc.push([i,dm&&dm[i]>=0&&dm[i]<=TH_BACK?1:0])}
   const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let b=-1,bs=-1e9;for(const[i,m]of T.rc){const n=dst[i]||0;if(i===u.p||dU[i]<0||n>=Math.min(TH_STK,provCap(i)))continue;const sc=m*4-n*2-dU[i]*.15+(P[i].s.length?0:.1);if(sc>bs){bs=sc;b=i}}
@@ -418,7 +428,7 @@ function aiStopBattles(){if(!S.exp||window.CAPT==='noastop'||window.CAPT==='nost
 // 前線大城市的守軍下限(0.44,電腦,所有國家相同)。CAPT=oldcg 關閉
 // 前線上勝利點 CG_PV 以上的本國城市:守軍至少是相鄰敵軍可攻擊戰力的 1 倍(首都 1.5 倍),換算成師數,最少 2 師,不超過省份補給上限;非首都城市合計最多全軍 CG_SHARE。
 // 只算已經在城裡停留的師:下限以內的師不准調走,接防的人到了才能走。原本路上的師也算守軍,帳面有人、實際是空城(列寧格勒常被芬蘭直接走進去)
-const CG_PV=10,CG_SHARE=.33,CGC_KM=500,CGC_R=.2;
+const CG_PV=9,CG_SHARE=.33,CGC_KM=500,CGC_R=.2;
 const cgOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldcg');
 const cgLock=u=>u._cg>=S.day;/* 不准調走(仍可從城裡進攻) */
 const cgStay=u=>u._cga>=S.day;/* 最少的 2 師:也不參加進攻 */
@@ -691,7 +701,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       const fill=(room,wt,x)=>{for(let it=0;it<4&&x>.5;it++){let tw=0;for(const p of fr)if(room(p)>.01)tw+=wt(p);if(tw<=0)break;let g=0;for(const p of fr){const r=room(p);if(r<=.01)continue;const a=Math.min(r,x*wt(p)/tw);desired[p]+=a;g+=a}x-=g;if(g<.01)break}return x};
       if(hs>usable){for(const p of fr)desired[p]=Math.min(1,hold[p]);fill(p=>hold[p]-desired[p],p=>threat[p],usable-fr.length)}
       else{dpJ=dpPlan(N,fr,mine,usable,hold,al,pt,ownC,window.CAPT==='oldstg'?null:new Set([...neck,...pocket]));dpF={};for(const p of fr)dpF[p]=hold[p];for(const j of dpJ)for(const[p,n]of j.q)if(p in dpF)dpF[p]+=n;for(const p of fr)dpF[p]=Math.min(dpF[p],Math.max(1,provCap(p)-al[p]));let x=usable;for(const p of fr){desired[p]=dpF[p];x-=dpF[p]}
-        /* 後備先扣下來;多的兵力主要戰區加倍分 */const TH=thOn()&&own.length?N._th:null,wt=p=>threat[p]*(TH&&TH.m!=null&&TH.z[p]===TH.m?2:1);if(TH)x-=Math.max(0,Math.min(x,usable*TH_RSV));
+        /* 後備先扣下來;多的兵力主要戰區加倍分 */const TH=thOn()&&own.length?N._th:null,wt=p=>threat[p]*(TH&&TH.m!=null&&TH.z[p]===TH.m?2:1);if(TH)x-=TH.rsv=Math.max(0,Math.min(x,usable*TH_RSV));
         /* 主要戰區先補到能進攻的師數,剩下的才分給其他地段 */if(TH&&TH.m!=null&&x>0){const inM=p=>TH.z[p]===TH.m&&!neck.has(p)&&!pocket.has(p);let h=0;for(const p of fr)if(inM(p))h+=desired[p];const nd=Math.max(0,thNeed(TH,assigned)-h);
           /* 不夠時,其他地段先讓出準備進攻的師,只留守備 */if(nd>x){let gx=0;for(const p of fr){if(inM(p))continue;const c=Math.min(desired[p]-hold[p],nd-x-gx);if(c>0){desired[p]-=c;dpF[p]-=c;gx+=c}}x+=gx}
           const g=Math.min(x,nd);if(g>.5)x-=g-fill(p=>inM(p)?provCap(p)-al[p]-desired[p]:0,p=>threat[p],g)}
@@ -756,7 +766,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const dO=own.length?bfsHops(tag,own,y=>friendly(tag,y)):null;const remote=p=>!!dO&&dO[p]<0;
     const rCap=own.length?Math.floor(mine.length*.15):1e9;let rA=0;if(dO)for(const p of fr)if(remote(p))rA+=assigned[p];
     const dN=dO?bfsHops(tag,fr.filter(p=>!remote(p)),y=>friendly(tag,y)):dF;
-    let moved=0;
+    let moved=0;const thC=thOn()&&own.length?thCities(N,dF):[];
     // 後方閒置部隊上前線
     /* 準備進攻的師先出發:離開的省份至少留守得住的師數 */
     if(dpJ)for(const j of dpJ)for(const u of mine){const q=j.at[u.id];if(q==null||u.p===q||j.q.some(x=>x[0]===u.p)||!idle(u)||!(q in assigned)||neck.has(q)||pocket.has(q))continue;if(moved>40)break;if(u.p in assigned&&assigned[u.p]-1<Math.max(1,dpH[u.p]||0))continue;if(assigned[q]>=provCap(q)-(oth[q]||0))continue;
@@ -765,6 +775,9 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const weak=weakHold(N);const back=mine.filter(u=>idle(u)&&!(u.p in assigned));
     // 本土:與首都相連的己方省份
     const homeD=bfsHops(tag,[N.capital],y=>S.prov[y].c===tag);let homeN=mine.filter(u=>homeD[u.p]>=0).length;
+    /* 後備先補大城市:就近挑沒有任務的後方師;首都預備隊、本土下限、殘兵不動 */
+    for(const c of thC){let k=c.n-S.units.filter(u=>u.tag===tag&&(u.sea?u.sea.dst===c.p:u.path.length?u.path[u.path.length-1]===c.p:u.p===c.p)).length;if(k<=0)continue;const dC=bfsHops(tag,[c.p],y=>friendly(tag,y));
+      for(const u of back.filter(u=>idle(u)&&dC[u.p]>0&&!weak(u)&&!(cres&&cresZone(N,u.p))).sort((a,b)=>dC[a.p]-dC[b.p])){if(k<=0||moved>40)break;if(homeD[u.p]>=0&&homeN<=garrison)break;const path=findPath(tag,u.p,c.p,u.type,true);if(path&&path.length){u.path=path;mvNote(u,'af','守後方大城');k--;moved++}}}
     let totA=0;for(const p in assigned)totA+=assigned[p];
     /* 已經海運出去、還沒到前線的遠征部隊(在海上往盟國領土,或在盟國領土的後方)也算已派出;原本只算前線省份,運到港口的師不算,於是每天繼續運,幾乎整支陸軍都被送走。CAPT=oldexpd 恢復 */
     if(S.exp&&window.CAPT!=='oldexpd'){const abroad=x=>x!=null&&x<NL&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c)&&!ownC(S.prov[x].c);
@@ -773,7 +786,7 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
     const outQ=x=>S.exp&&window.CAPT!=='oldquota'&&window.CAPT!=='oldexpd'&&x<NL&&S.prov[x].c!==tag&&allied(tag,S.prov[x].c)&&!ownC(S.prov[x].c);
     const SV=seaVacOn()?seaVac(tag,fr,desired,assigned,neck,pocket,homeD):null;
     const thR=thOn()&&own.length&&N._th?(()=>{const dst={},left={};for(const u of mine){const d=u.path.length?u.path[u.path.length-1]:u.p;dst[d]=(dst[d]||0)+1;if(!u.path.length)left[u.p]=(left[u.p]||0)+1}return u=>{if(u.path.length||u.sea||!thRear(N,u,dF,dst,left))return false;moved++;return true}})():()=>false;
-    for(const u of back){if(cres&&cresK<cres&&cresZone(N,u.p)){cresK++;continue}/* 首都預備隊:留在首都附近 */if(homeD[u.p]>=0&&homeN<=garrison)continue;
+    for(const u of back){if(u.path.length)continue;if(cres&&cresK<cres&&cresZone(N,u.p)){cresK++;continue}/* 首都預備隊:留在首都附近 */if(homeD[u.p]>=0&&homeN<=garrison)continue;
       if(weak(u))continue;/* 殘兵先補充 */
       const out=outQ(u.p);if(!own.length&&totA>=usable&&!out)continue;
       if(moved>40)break;
