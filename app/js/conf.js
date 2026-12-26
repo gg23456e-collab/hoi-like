@@ -287,16 +287,23 @@ function confApplyNeg(c){const L=c.t,g=c.neg;const out=[];S.conf=null;const sw=n
   log(`${nm(g.a)}與${nm(g.b)}和談:${out.length?out.join(';'):'雙方回到戰前邊界'}。`,seen?'big':'');
   if(seen&&!c.parts.includes(S.player)&&typeof showEvent==='function')showEvent(null,`${nm(L)}的和談`,`${nm(c.neg.W)}在和談中佔了上風。\n`+(out.length?out.map(x=>'・'+x).join('\n'):'雙方回到戰前邊界。'),[['了解',()=>{}]]);
   return c}
+/* 暫管地實際歸還的日子:期滿後的下一個月初 */
+const admDue=q=>{let d=q.adm.until;while(dateOf(d).d!==1)d++;return Math.max(d,S.day)};
 // 每月:暫管到期歸還;軍隊上限到期
 // 把某國的部隊從歸還的省份撤回本土
 function confEvict(i,by){if(!alive(by))return;for(const u of S.units)if(u.p===i&&u.tag===by&&!u.sea){const d=deployProv(N_(by));if(d>=0){S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=d;(S.at[d]=S.at[d]||[]).push(u);u.path=[];u.att=null}}}
-function confMonthly(){for(let i=0;i<NL;i++){const q=S.prov[i];if(!q.adm||S.day<q.adm.until)continue;const by=q.adm.by;delete q.adm;
+function confMonthly(){const bk={};for(let i=0;i<NL;i++){const q=S.prov[i];if(!q.adm||S.day<q.adm.until)continue;const by=q.adm.by;delete q.adm;
     /* 已經換別國控制(例如被打下來):不再照暫管約定送走 */if(q.c!==by&&window.CAPT!=='oldadm'){if(!alive(q.o))q.o=q.c;continue}
     if(alive(q.o)&&!atWar(q.o,by)){q.c=q.o;confEvict(i,by);
-      if(q.o===S.player||by===S.player)log(`${nm(by)}暫管期滿,${pname(i)}歸還${nm(q.o)}。`)}
+      if(q.o===S.player||by===S.player)(bk[by+'|'+q.o]=bk[by+'|'+q.o]||[]).push(i)}
     else if(!alive(q.o)){q.o=by;q.c=by}}
+  /* 同一天歸還的合成一則,自動暫停一次 */for(const k in bk){const[by,o]=k.split('|'),L=bk[k].sort((a,b)=>PV[b]-PV[a]),c=L.filter(i=>PV[i]>0),nl=(c.length?c:L).slice(0,5),me=t=>t===S.player?'我國':nm(t),m=`${me(by)}暫管期滿,${nl.map(pname).join('、')}${L.length>nl.length?` 等 ${L.length} 個省份`:''}歸還${me(o)}。`;
+    log(m,'big');if(typeof window!=='undefined'){if(window.autoPauseHit)window.autoPauseHit('world',m,false,L[0]);if(by===S.player&&window.admLtr)window.admLtr(o,L)}}
   for(const N of Object.values(S.nations))if(N.armyCap&&S.day>=N.armyCap.until)delete N.armyCap;
   if(S.resSup)S.resSup=S.resSup.filter(r=>r.until>S.day&&alive(r.from)&&alive(r.to));
   S.dirtyMap=true}
 /* 訓練中的師也算(原本只算已經成軍的,快滿時同時練好幾個師就會超過) */
+/* 和會上限下還能再組幾個師:決議、國策組建的師也算(原本只擋一般訓練)。已經超過的不解散。所有國家相同 */
+const confRoom=N=>N.armyCap&&S.day<N.armyCap.until?Math.max(0,N.armyCap.n-S.units.filter(u=>u.tag===N.tag).length-(N.train||[]).length):1e9;
+function confFit(N,n){const r=confRoom(N);if(n>r&&N.tag===S.player)log(`和會約定我國的軍隊不能超過 ${N.armyCap.n} 個師(到${dstr(N.armyCap.until)}),${r?`這次只組建 ${r} 個師`:'這次不能組建新的師'}。`,'warn');return Math.min(n,r)}
 const confCapped=N=>!!(N.armyCap&&S.day<N.armyCap.until&&S.units.filter(u=>u.tag===N.tag).length+(N.train||[]).length>=N.armyCap.n);

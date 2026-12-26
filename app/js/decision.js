@@ -52,10 +52,11 @@ function focusQueueForts(N,ps,lv,what){if(window.CAPT==='oldfort'){/* 測試用:
 function focusFortsAt(N,ps,lv,what){const by={};for(const i of ps){const c=S.prov[i].c;(by[c]=by[c]||[]).push(i)}let n=0;for(const c in by){const X=N_(c);if(X&&X.alive)n+=focusQueueForts(X,by[c],lv,what)}return n}
 function decFortBusy(N,tag){return N.cons.some(c=>c.dec===tag)}
 // 決議組建的師:跟正常訓練一樣從庫存扣裝備與人力(只省下訓練時間);不夠時以不滿編成軍(最少一成)
-function decDiv(N,n,p){const tp=N.tpl&&N.tpl.inf?tplStats(N,'inf'):{eq:{inf:100,art:12},mp:10};const out=[];if(p==null)p=deployProv(N);if(p<0)return out;let short=false;
+function decDiv(N,n,p){const tp=N.tpl&&N.tpl.inf?tplStats(N,'inf'):{eq:{inf:100,art:12},mp:10};const out=[];if(p==null)p=deployProv(N);if(p<0)return out;n=confFit(N,n);let short=false;
   for(let i=0;i<n;i++){let f=1;for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&v>0)f=Math.min(f,(N.stock[k]||0)/v);if(tp.mp>0)f=Math.min(f,(N.mp||0)/tp.mp);f=Math.max(0,f);
     let gs=null;if(f>0){gs=pay(N,tp,f,'tr');N.mp=Math.max(0,(N.mp||0)-tp.mp*f)}if(f<1)short=true;{const nu=addUnit(N.tag,'inf',p,Math.max(.1,f),.8,'inf');if(gs&&Object.keys(gs).length)nu.g=gs;out.push(nu)}}
   if(short&&N.tag===S.player)log(`裝備或人力不夠,新組建的師未滿編,之後會從庫存慢慢補齊。`,'warn');rebuildIndex();return out}
+/* 會組建新師的決議:和會的軍隊上限滿了就不能用 */const DEC_DIV=new Set(['el_hg','ger_waffenss','ger_volks','ita_mvsn_mob','il_arm','jl_giyu','sov_militia','fra_colconsc','fl_arm','cl_mil']);
 function decKey(id,t){return t?id+':'+t:id}
 function decUnlocked(N,id){const D=DECISIONS[id];return D&&(D.open||(N.decUnl&&N.decUnl.includes(id)))}
 function decFx(D,t){return typeof D.fx==='function'?D.fx(t):D.fx||[]}
@@ -68,6 +69,7 @@ function decCheck(N,id,t){const D=DECISIONS[id];if(!D)return{ok:false,why:'不�
   if(D.once&&(N.decDone||[]).includes(decKey(id,t)))return{ok:false,why:'已經執行過'};
   /* 先看條件再看冷卻:條件已經不可能達成(例如援助已達上限)時,不要只寫「冷卻中」讓人以為之後還能按 */
   if(D.avail&&!condOK(D.avail,N))return{ok:false,why:'條件未達成:'+condText(D.avail,N)};
+  if(DEC_DIV.has(id)&&confCapped(N))return{ok:false,why:`和會約定軍隊不能超過 ${N.armyCap.n} 個師(到${dstr(N.armyCap.until)})`};
   if(D.tok){const w=D.tok(N,t);if(w!==true)return{ok:false,why:w}}/* 個別目標的條件(例如這段邊境要塞已滿) */
   const cd=(N.decCd||{})[decKey(id,t)];if(cd&&S.day<cd)return{ok:false,why:`冷卻中,還要 ${cd-S.day} 天`};
   {const c=decCost(N,D,t);if((N.pp||0)<c)return{ok:false,why:`政治點數不足(需要 ${c},目前 ${Math.floor(N.pp||0)})`}}

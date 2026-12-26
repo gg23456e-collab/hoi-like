@@ -61,7 +61,7 @@ function japBuildKorea(N,k,n){const L=[];for(let i=0;i<NL;i++)if(S.prov[i].c===N
   if(!L.length){FX.build(N,k,n);return}let j=0;for(let c=0;c<n;c++){const q=S.prov[L[j++%L.length]];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++}refreshAll()}
 // 關東軍:部署在滿洲(滿洲國控制的最大城市);沒有就用一般部署地
 function japKwantung(N,n){let p=-1,b=-1;for(let i=0;i<NL;i++)if(P[i].tag==='MAN'&&(S.prov[i].c==='MAN'||S.prov[i].c===N.tag)&&PV[i]>b){b=PV[i];p=i}
-  if(p<0){FX.div(N,n);return}for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
+  if(p<0){FX.div(N,n);return}n=confFit(N,n);for(let i=0;i<n;i++)addUnit(N.tag,'inf',p,1,.8);rebuildIndex()}
 // 華北邊境要塞:日本與滿洲國和中國各派接壤的省份
 function japNorthForts(N){const ps=[];for(let i=0;i<NL;i++){const c=S.prov[i].c;if(c!==N.tag&&!(N_(c)&&N_(c).over===N.tag))continue;if(NB[i].some(x=>x<NL&&CHN_SET.has(S.prov[x].c)))ps.push(i)}focusFortsAt(N,ps,1,'華北邊境要塞')}/* 排工程;滿洲國的省份由滿洲國自己蓋 */
 // 降低日本佔領區的抵抗

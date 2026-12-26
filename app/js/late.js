@@ -46,8 +46,8 @@ function lateDivN(N,kind){const k0=lateTplKey(N,kind);const had=!!(N.tpl&&N.tpl[
 // city:部署的城市(不在手上時放首都);nm:番號
 function lateDivs(N,kind,nmx,city){const id=lateTplId(N,kind);const n=lateDivN(N,kind);let p=-1;
   if(city){const c=provByCity(city);if(c>=0&&S.prov[c].c===N.tag)p=c}if(p<0)p=deployProv(N);if(p<0)return 0;
-  const cat=tplStats(N,id).cat;for(let i=0;i<n;i++){const u=addUnit(N.tag,cat,p,1,.8,id);u.elite=true;u.nm=nmx;genGift(N,u)}
-  if(N.tag===S.player)log(`${nmx}:${n} 個精銳${(LATE_TPL[id.slice(3)]||{}).n||'師'}在${pname(p)}成軍。`,'good')/* 寫兵種名稱,不寫範本名稱(範本可能被改名成「步兵師 2」) */;return n}
+  const m=confFit(N,n);if(!m)return 0;const cat=tplStats(N,id).cat;for(let i=0;i<m;i++){const u=addUnit(N.tag,cat,p,1,.8,id);u.elite=true;u.nm=nmx;genGift(N,u)}
+  if(N.tag===S.player)log(`${nmx}:${m} 個精銳${(LATE_TPL[id.slice(3)]||{}).n||'師'}在${pname(p)}成軍。`,'good')/* 寫兵種名稱,不寫範本名稱(範本可能被改名成「步兵師 2」) */;return m}
 // 國策送的師不從庫存扣人力,但士兵仍算在役:寫出完成後的動員率與軍工產出
 function giftMobTxt(N,n,mp){if(!S.exp||typeof mobInfo!=='function'||!N||!(n>0))return '';const a=mobInfo(N),b=mobInfo(N,n*mp),P=x=>(x*100).toFixed(1).replace(/\.0$/,'')+'%';
   return `仍計入動員率(完成後約 ${P(a.r)} → ${P(b.r)},門檻 ${P(a.thr)}${b.mult<.995?`;軍工產出 ${P(a.mult)} → ${P(b.mult)}`:',不影響產出'})`}
