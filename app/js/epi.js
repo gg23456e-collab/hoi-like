@@ -16,10 +16,13 @@ const epiYm=d=>{const x=dateOf(d);return `${x.y}年${x.m}月`};
 const epiCap=()=>{const N=N_(S.player);return N.cap0!=null?N.cap0:N.capital};
 
 /* 真正在打仗的天數(幾場加起來) */function epiDays(E){return E.w&&E.w.length>1?E.w.reduce((a,x)=>a+x[1]-x[0],0):E.e-E.s}
+/* 0.52.1 以前,復員的信沒有收進信箱:從編年史補上(讀檔時就補,不用等過一天) */
+function epiMailFix(){const E=epiS();if(E.mb)return;E.mb=1;const B=mailBox(),h=new Set(B.map(x=>x.x));for(const l of S.chron||[])if(l.k==='mail'){const i=l.msg.indexOf(':'),x=l.msg.slice(i+1);if(i>0&&!h.has(x))B.push({d:l.d,t:S.player,h:l.msg.slice(0,i),x,w:null})}B.sort((a,b)=>a.d-b.d)}
+{const o=window.applySaveText;if(o)window.applySaveText=function(){const r=o.apply(this,arguments);try{if(r!==false&&epiOn())epiMailFix()}catch(e){console.error(e)}return r}}
 function epiScan(){const E=epiS(),me=S.player,M=N_(me);
   /* 第一次執行(包括讀舊存檔):從開戰紀錄補上已經在打、或已經打完的大國戰爭 */
   if(!E.i){E.i=1;/* 舊存檔:來信系統記過「保證的國家不在了」,現在又有政府的 */for(const k in(S.ltr&&S.ltr.done)||{})if(k.startsWith('guar:')&&/^(guar_dead|cze_no)$/.test(S.ltr.done[k])&&alive(k.slice(5)))E.g[k.slice(5)]=S.day;const L=Object.entries(S.warStart||{}).filter(([k,d])=>{const x=k.split('-');if(!x.includes(me))return false;const o=x[0]===me?x[1]:x[0];return N_(o)&&N_(o).major}).map(([k,d])=>[k.split('-').find(x=>x!==me),d]);if(L.length&&S.day>0){E.s=Math.min(...L.map(x=>x[1]));/* 已經打完的:停戰日用最後一個大國敵人投降的日期 */const c=M.war.length?[]:(S.caps||[]).filter(c=>L.some(x=>x[0]===c.t)&&c.d>=E.s).map(c=>c.d);E.e=c.length?Math.max(...c):S.day}}
-  /* 0.52.1 以前,復員的信沒有收進信箱:從編年史補上 */if(!E.mb){E.mb=1;const B=mailBox(),h=new Set(B.map(x=>x.x));for(const l of S.chron||[])if(l.k==='mail'){const i=l.msg.indexOf(':'),x=l.msg.slice(i+1);if(i>0&&!h.has(x))B.push({d:l.d,t:me,h:l.msg.slice(0,i),x,w:null})}B.sort((a,b)=>a.d-b.d)}
+  epiMailFix();
   const mj=M.war.filter(t=>N_(t)&&N_(t).alive&&N_(t).major);
   if(mj.length){if(E.s==null){E.s=S.day;E.al=0}if(!Object.values(S.nations).some(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&N.war.some(e=>mj.includes(e))))E.al++}
   if(M.war.length&&E.s!=null){/* 中間停戰過的,分成好幾場,和平的日子不算 */const W=E.w||(E.w=[[E.s,E.e!=null&&E.e>E.s?E.e:S.day]]),l=W[W.length-1];if(S.day-l[1]>EPI_GAP&&E.gap)W.push([S.day,S.day]);else l[1]=S.day;E.gap=0;E.e=S.day}
@@ -71,6 +74,26 @@ const EPI_NAT={
   GER:()=>['一位小學老師','學生問我,地圖要教哪一張。我請他們先用鉛筆畫。'],
   JAP:()=>['長野','院子裡的柿子熟了。我留了最高的那一顆,等他回來自己摘。',[10,11]/* 只在柿子熟的月份寄 */],
   ITA:()=>['那不勒斯','碼頭上今天有人唱歌。唱到一半停了,因為船靠岸了。']};
+/* 同一局第二次收到同一封時換成這一句(用原句開頭 8 個字對照);兩句都寄過就不再寄 */
+const EPI_AGAIN={
+  '城門又開了。守門':'城門關過一次,又開了。守門的老人還在。他說,這次他沒有數日子。',
+  '車站今天賣出第一':'車站又開始賣票了。第一個來的還是那個人,這次他上車了。',
+  '路燈今晚全部點亮':'路燈又全部點亮了。孩子這次沒有問,他記得上一次。',
+  '今天全連點名。我':'又點了一次名。這次我先唸沒有回來的人,全連站著聽完。',
+  '陣地今天填平了。':'陣地又填平了。有人在上面種了樹,說這樣下次就捨不得挖了。',
+  '今年的畢業典禮多':'典禮上的那幾張空椅子沒有收起來。校長說,先放著。',
+  '報紙說部隊回來了':'部隊又回來了。我學會認幾個字了,先在報紙上找他的名字。',
+  '防空洞改成了茶館':'茶館的老闆把防空洞的牌子拆下來,翻到背面寫菜單。',
+  '肉店老闆說,配給':'肉店老闆又多切了一片。他說,這次可以寫進報告了。',
+  '兒子回來了。他把':'他又回來了。這次沒有把車停在路口,一路開進院子。',
+  '今天買麵包不用憑':'今天又不用憑證了。隊伍短了一點。他們說,這次學得比較快。',
+  '地窖裡的酒搬上來':'酒又搬上來了。這次老闆沒有砌牆,他說瓶子都認得路了。',
+  '學生問我,地圖要':'學生問我,新的地圖什麼時候會印好。我說,鉛筆還夠用。',
+  '院子裡的柿子熟了':'柿子又熟了。梯子還靠在樹下,最高的那一顆,還是他的。',
+  '碼頭上今天有人唱':'碼頭上又有人唱歌。這次整首唱完了,船才靠岸。',
+  '今天的信比平常輕':'今天的信又變輕了。有一封只畫了一扇門,門是開著的。'};
+function epiFresh(L){const H=new Set();for(const q of mailBox())H.add(q.x.slice(0,8));for(const l of S.chron||[])if(l.k==='mail'){const i=l.msg.indexOf(':');if(i>0)H.add(l.msg.slice(i+1,i+9))}
+  return L.map(q=>{const k=q.x.slice(0,8);if(!H.has(k))return q;const x=EPI_AGAIN[k];return x&&!H.has(x.slice(0,8))?{...q,x}:null}).filter(Boolean)}
 function epiLetters(F){const cap=pname(F.cap),L=[];
   const o=F.own.sort((a,b)=>PV[b[0]]-PV[a[0]])[0];
   if(o&&pname(o[0])==='北平')L.push(['北平','城門又開了。守門的老人問我們走了多久,沒有人答得出來。']);
@@ -81,7 +104,7 @@ function epiLetters(F){const cap=pname(F.cap),L=[];
   else if(F.gens)L.push(['軍官學校','今年的畢業典禮多擺了幾張椅子。沒有人坐,也沒有人問。']);
   else L.push(['一位士兵的母親','報紙說部隊回來了。報紙我看不懂,我只想看到人。']);
   const f=EPI_NAT[S.player],n=f&&f(F);L.push(n||['一位郵差','今天的信比平常輕。大部分只寫了一句:「我要回來了。」']);
-  return L.map(([w,x,m],i)=>m?{d:S.day+EPI_MAIL[i],w,x,m}:{d:S.day+EPI_MAIL[i],w,x})}
+  return epiFresh(L.map(([w,x,m],i)=>m?{d:S.day+EPI_MAIL[i],w,x,m}:{d:S.day+EPI_MAIL[i],w,x}))}
 function epiFire(){const E=epiS(),F=epiFacts(),p=epiPaper(F);E.P.push(p);if(E.P.length>4)E.P.shift();E.q=epiLetters(F);E.s=null;E.al=0;E.w=null;E.gap=0;
   chron(`號外:〈${p.h}〉${p.s}`,'dip');log(`號外:〈${p.h}〉${p.s}`,'');if(typeof window!=='undefined'&&window.epiShow)window.epiShow(p,true)}
 /* 每天最多一封;又和大國打起來時,剩下的信不寄了 */
