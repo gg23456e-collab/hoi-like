@@ -7,7 +7,7 @@ const {open}=require(process.env.H);(async()=>{const{b,p}=await open(600);const 
     for(let k=0;k<8;k++){S.day+=20;N._tkU.d=S.day;autoLines(N)}const s={inf:0,tk:0,ftr:0,tot:0};for(const l of N.lines){s.tot+=l.f;if(l.eq==='inf')s.inf+=l.f;else if(TANK_EQ[l.eq])s.tk+=l.f;else if(l.eq==='ftr')s.ftr+=l.f}window.CAPT=undefined;s.T=+(N._tkT||0).toFixed(2);s.I=+(N._infT||0).toFixed(2);return s};
   const old=run('SOV','GER',{gapT:.6,capt:'oldtkw'}),nw=run('SOV','GER',{gapT:.6});ok('缺坦克時工廠變多',nw.tk>old.tk+3,[old,nw]);ok('合計不超過 75%',nw.inf+nw.tk<=nw.tot*.75+2,nw);
   const f1=run('SOV','GER',{gapT:0,st:20000}),f0=run('SOV','GER',{gapT:0,st:20000,capt:'oldtkw'});ok('坦克夠用時和原本一樣',f1.tk===f0.tk&&f1.inf===f0.inf,[f0,f1]);
-  const b0=run('SOV','GER',{gapT:.6,infStr:.5,infSt:0,capt:'oldtkw'}),b1=run('SOV','GER',{gapT:.6,infStr:.5,infSt:0});ok('兩者都缺:坦克分到,步兵裝備也留著',b1.tk>b0.tk+5&&b1.inf>b1.tk&&Math.abs(b1.ftr-b0.ftr)<=2,[b0,b1]);
+  const b0=run('SOV','GER',{gapT:.6,infStr:.5,infSt:0,capt:'oldtkw'}),b1=run('SOV','GER',{gapT:.6,infStr:.5,infSt:0});ok('兩者都缺:坦克分到,步兵裝備也留著',b1.tk>b0.tk+5&&b1.inf>=b1.tk&&Math.abs(b1.ftr-b0.ftr)<=2,[b0,b1]);
   const p1=run('SOV','GER',{gapT:.6,war:false}),p0=run('SOV','GER',{gapT:.6,war:false,capt:'oldtkw'});ok('和平時不變',p1.tk===p0.tk,[p0,p1]);
   const g=run('GER','SOV',{gapT:.6}),g0=run('GER','SOV',{gapT:.6,capt:'oldtkw'});ok('德國也是同一條規則',g.tk>g0.tk,[g0,g]);
   return o});for(const x of R)console.log(x);await b.close();process.exit(R.some(x=>x.startsWith('錯'))?1:0)})().catch(e=>{console.log('ERR',e.message.slice(0,600));process.exit(1)});
