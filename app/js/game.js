@@ -1309,7 +1309,7 @@ function advanceInto(E,us){let cap=false;
   if(us.some(u=>u.tag===S.player&&!u.dead)&&atWar(S.player,S.prov[E].c)){const ew=enterWhy(S.player,E);if(ew)log(`${ew}我軍打贏了,但停在城外。`,'warn')}
   for(const u of us){if(u.dead||u.sea||u.p===E||u.org<.3||!NB[u.p].includes(E)||!canEnter(u.tag,E)||noSupBlock(u,E))continue;/* 斷補給不推進 */
     S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u);u.p=E;(S.at[E]=S.at[E]||[]).push(u);u.att=null;u.prog=0;u.entr=fortEntr(u.tag,E);u.org=Math.max(0,u.org-.2);if(u.path[0]===E)u.path.shift();else u.path=[];
-    const c0=S.prov[E].c,sh=capShare(E,u.tag);capture(E,sh.t);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E);if(S.player&&sh.w&&sh.w[S.player]&&S.prov[E].c===sh.t&&Object.keys(sh.w).length>1&&(sh.t===S.player)!==(u.tag===S.player))log(`${pname(E)}由出力最多的${nm(sh.t)}接管(${capShareTxt(sh.w)};${nm(u.tag)}的部隊先進城)。`,sh.t===S.player?'good':'')}}
+    const c0=S.prov[E].c,sh=capShare(E,u.tag);capture(E,sh.t);if(S.prov[E].c!==c0){cap=true;p2Captured(u,E);if(S.player&&sh.w&&sh.w[S.player]&&S.prov[E].c===sh.t&&Object.keys(sh.w).length>1&&(sh.t===S.player)!==(u.tag===S.player))log(`${pname(E)}由這一仗出力最多的${nm(sh.t)}接管(按接戰的師和天數算:${capShareTxt(sh.w)};${nm(u.tag)}的部隊先進城)。`,sh.t===S.player?'good':'')}}
   return cap}
 function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.rtd<5;d.rtd=S.day;const dm=S.exp?mods(N_(d.tag)):{};
   // 國策「死守令」:第一次被擊退時原地死守(兵力 −15%、組織度剩 10%),5 天內再被擊退才撤退(斷補給就被殲滅)
