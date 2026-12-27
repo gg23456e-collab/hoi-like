@@ -1865,6 +1865,10 @@ function surrenderInfo(N){const vpA=N.vpLost/Math.max(1,N.vpOwn);/* 全國比例
 function surrenderWeekly(){for(const N of Object.values(S.nations))if(N.alive)capLoseTick(N);let any=false;for(const N of Object.values(S.nations))if(N.alive&&N.war.length){any=true;break}if(!any)return;refreshAll();farPeaceWeekly();if(typeof pnWeekly==='function')pnWeekly();
   for(const N of Object.values(S.nations)){if(!N.alive||!N.war.length||subjBound(N))continue;const si=surrenderInfo(N);if(N.provs===0||si.total>=si.thr)capitulate(N.tag)}}
 /* 沒到門檻就不能四捨五入成「100/100」 */function siN(si){const th=Math.round(si.thr);return si.total>=si.thr?Math.max(th,Math.round(si.total)):Math.min(th-1,Math.round(si.total))}
+/* 投降讓世界緊張度上升多少:大國 10;其他國家看大小 = 勝利點 ÷ 20,最多 3(原本不分大小都是 3,地方勢力投降和波蘭投降一樣多)。
+   勝利點算本土,沒有本土資料的(例如戰時新成立的政權)算投降當下擁有的土地。所有國家相同;CAPT=oldcapwt 恢復 */
+const CAPWT_VP=20,CAPWT_MAX=3;
+function capWt(N,own){if(N.major)return 10;if(window.CAPT==='oldcapwt')return CAPWT_MAX;return Math.min(CAPWT_MAX,Math.max(N.vpOwn||0,(own||[]).reduce((a,i)=>a+PV[i],0))/CAPWT_VP)}
 function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大利投降 = 「衣索比亞戰爭結束」事件(整個併入義屬東非);原本會走和平會議,留下一個還有軍隊的殘國 */if(S.exp&&t==='ETH'&&alive('ITA')&&atWar('ITA','ETH')&&!S.fired.eth&&typeof EVX!=='undefined'&&EVX.eth){S.fired.eth=true;S.firedD.eth=S.day;EVX.eth.run();return}const wars0=N.war.slice();/* 結算用:投降當下的盟友與敵國(投降後陣營會改變) */if(t===S.player)S.capAl={d:S.day,al:Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&X.major&&allied(t,X.tag)).map(X=>X.tag),en:wars0.slice()};const useConf=typeof confStart==='function'&&window.CAPT!=='oldconf'&&t!=='SPA'&&t!=='NSP';if(S.exp&&typeof surrenderInfo==='function'){try{N.capSI=JSON.parse(JSON.stringify(surrenderInfo(N)));N.capSI.d=S.day}catch(e){}}/* 記下投降當下的進度,結束畫面與總覽照這個顯示 */returnVolunteers(t);const owned0=[];S.prov.forEach((q,i)=>{if(q.o===t)owned0.push(i)});
   const tally={};S.prov.forEach((q,i)=>{if(q.o===t&&q.c!==t)tally[q.c]=(tally[q.c]||0)+PV[i]});
   let main=Object.entries(tally).filter(([k])=>alive(k)&&k!==t).sort((a,b)=>b[1]-a[1])[0];main=main?main[0]:N.war[0];
@@ -1894,7 +1898,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   for(const e of N.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==t)}N.war=[];
   leaveFaction(t,false,true);N._capN=S.day;N.alive=false;
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==t);
-  S.wt=Math.min(100,S.wt+(N.major?10:3));
+  S.wt=Math.min(100,S.wt+capWt(N,owned0));
   refreshAll();
   {const oc=[...new Set([N.capital!=null&&S.prov[N.capital]?S.prov[N.capital].c:null,main,...Object.keys(tally).sort((a,b)=>tally[b]-tally[a])])].filter(x=>x&&x!==t&&alive(x));/* 投降過的小國又投降:一般的一行,不列入大事 */const again=(S.caps||[]).some(c=>c.t===t);log(`${nm(t)}${again?'再次':''}投降了!領土由${oc.slice(0,3).map(nm).join('、')}${oc.length>3?'等佔領國':''}接管。`,again&&!N.major?'':'big')}/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&(S.day-c.d<365||!N.major&&!allyMsg))){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
   (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);if(allyMsg&&typeof ltrFall==='function')ltrFall(t,wars0);
