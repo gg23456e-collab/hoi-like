@@ -484,7 +484,10 @@ function embarkPort(u,dest){const D=P[dest].s.length?[dest]:[];if(!D.length)for(
 /* 走到港口的師接著上船(u.ths={port,dst},每天檢查)。途中改了命令(目的地不再是那個港口)就取消 */
 function embarkTick(){const G=new Map();for(const u of S.units){const h=u.ths;if(!h)continue;if(u.sea||u.tag!==S.player||(u.path.length?u.path[u.path.length-1]!==h.port:u.p!==h.port)){delete u.ths;continue}
     if(u.path.length||u.att!=null)continue;delete u.ths;if(!G.has(h.dst))G.set(h.dst,[]);G.get(h.dst).push(u)}
-  for(const[d,us]of G){const r=friendly(S.player,d)?orderUnits(us,d):{ok:0,fail:`${pname(d)}已經不在我方手上。`,bad:us};if(r.bad.length)log(`${r.bad.length} 個師走到${pname(r.bad[0].p)}準備上船前往${pname(d)},但現在無法出發:${r.fail}部隊留在港口待命。`,'warn','mil')}}
+  for(const[d,us]of G){const r=friendly(S.player,d)?orderUnits(us,d):{ok:0,fail:`${pname(d)}已經不在我方手上。`,bad:us};if(r.bad.length)(S.embF=S.embF||[]).push({p:r.bad[0].p,dst:d,ids:r.bad.map(u=>u.id),why:r.fail,d:S.day});if(r.bad.length)log(`${r.bad.length} 個師走到${pname(r.bad[0].p)}準備上船前往${pname(d)},但現在無法出發:${r.fail}部隊留在港口待命。`,'warn','mil')}}
+/* 走到港口卻上不了船、還留在那裡沒有新命令的師(提醒清單用);有了別的命令、離開港口就自動移除 */
+function embStuck(){const L=S.embF||[];if(!L.length)return[];const by=new Map();for(const u of S.units)if(u.tag===S.player)by.set(u.id,u);const o=[];for(const x of L){const us=x.ids.map(i=>by.get(i)).filter(u=>u&&!u.sea&&u.p===x.p&&!u.path.length&&u.att==null&&!u.ths);if(us.length)o.push({p:x.p,dst:x.dst,why:x.why,us})}return o}
+function embClean(){if(S.embF){S.embF=S.embF.filter(x=>x.ids.some(i=>S.units.some(u=>u.id===i&&u.tag===S.player&&!u.sea&&u.p===x.p&&!u.path.length&&u.att==null)));if(!S.embF.length)delete S.embF}}
 /* 玩家的登陸選擇:敵方海岸,陸路走得到但要先打過別的敵佔省份,海路也到得了。回傳兩條路的天數;不適用時回傳 null */
 function seaChoice(units,dest){if(!P[dest]||!P[dest].s.length||!atWar(S.player,S.prov[dest].c))return null;let n=0,ld=0,sd=0,z=null;const thru=new Set();
   for(const u of units){if(u.sea||u.tag!==S.player||!P[u.p].s.length||u.p===dest||NB[u.p].includes(dest))continue;const path=findPath(u.tag,u.p,dest,u.type);if(!path||!path.length)continue;const mid=path.filter(q=>q!==dest&&!friendly(u.tag,q));if(!mid.length)continue;const rt=seaRoute(u.p,dest,u.tag);if(!rt)continue;
@@ -1307,7 +1310,7 @@ function flushAnnih(){if(S.brkQ){for(const q of Object.values(S.brkQ)){const me=
     else log(tot===1?`${q.cr||'我軍'}在${pname(q.p)}殲滅了${nm(q.tag)}的一個${det}。`:`${q.cr||'我軍'}在${pname(q.p)}殲滅了${nm(q.tag)}的 ${tot} 個師(${det})。`,'good')}S.annQ=null}
 // 登陸的攻守戰力(抵達時結算和下令時預估共用):登陸戰力要超過守軍防禦的 0.8 倍才能成功
 function invPow(tag,us,dst,D){D=D||hostileUnits(tag,dst);let ap=0;for(const u of us)ap+=unitPow(u,dst,true)*(has(N_(tag),'lnd1')?(mods(N_(tag)).lnd2?.9:.75):.5)*(S.exp?p2Amph(u):1);ap*=(1+(mods(N_(tag)).invAtk||0))*(S.prov[dst].wall&&S.prov[dst].wall===S.prov[dst].c?.8:1);/* 國策:登陸攻擊加成;大西洋壁壘 −20% */let dp=0;for(const d of D)dp+=unitPow(d,dst,false)*(S.exp?1+(mods(N_(d.tag)).invDef||0):1);/* 絕對國防圈:防守登陸 */return{ap,dp,nD:D.length}}
-function seaMoves(){embarkTick();const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once.has(k))return;once.add(k);if(c==='bad')logLoss(t);else log(t,c)};
+function seaMoves(){embClean();embarkTick();const arr=[];const once=new Set();const lg=(k,t,c)=>{if(once.has(k))return;once.add(k);if(c==='bad')logLoss(t);else log(t,c)};
   if(S._emb){for(const k in S._emb){const[a,b]=k.split('>').map(Number);const e=S._emb[k];const rt=e.rt||[],by={};for(const f of S.fleets)if(rt.includes(f.z)&&(f.tag===S.player||allied(S.player,f.tag))){const n=SHIP_KEYS.reduce((t,k)=>t+(f.ships[k]||0),0);if(n){const z=SEA(f.z);const key=z?z.name:'?';by[key]=(by[key]||0)+n}}
       const es=Object.keys(by).map(z=>`${z} ${by[z]} 艘`).join('、');
       log(`${e.n} 個師從${pname(a)}登船,經海路前往${pname(b)}(約 ${e.d} 天)。航線:${rt.map(z=>SEA(z).name).join(' → ')};${es?`目前有我方與盟軍艦艇的海域:${es}`:'目前都沒有我方艦隊'};${routeWorstTxt(S.player,rt)}。抵達時依航線各海域「當時」的敵我艦隊計算損失,途中把艦隊調走就沒有護航。`,'','mil')}delete S._emb}for(const u of S.units){if(!u.sea)continue;u.sea.days--;if(u.sea.days>0)continue;
