@@ -225,6 +225,8 @@ function availMil(N){return N.cMil+lendOf(N)}
 function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N))}
 // 沒有分配到建造項目的民用工廠(每個項目最多 10 座)
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
+/* 對手的坦克多不多:正在交戰的敵國裝甲師總數 ÷ 自己的裝甲師數,最多 1(電腦決定坦克工廠用,所有國家相同) */
+function tankFoe(N){let me=0,foe=0;for(const u of S.units)if(u.type==='arm'){if(u.tag===N.tag)me++;else if(N.war.includes(u.tag))foe++}return Math.min(1,foe/Math.max(1,me))}
 function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05:0,art:has(N,'art1')?.15:0,tank:has(N,'arm1')?.14:0,ftr:has(N,'ftr1')?.2:0,bmb:has(N,'bmb1')?.06:0,cas:has(N,'cas1')?.07:0,nav:has(N,'navb1')&&N.cDock>0?.05:0,trp:has(N,'para1')&&N.stock.trp<150?.015:0};
   const infDyn=S.exp&&N.ai&&!(typeof window!=='undefined'&&window.CAPT==='oldinfw');
   if(N.war.length&&!infDyn){w.inf+=.1}
@@ -253,13 +255,14 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
     const tg=N._infT||0;if(tg>0){const oth=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0);const wi=tg/(1-tg)*oth;if(wi>w.inf)w.inf=wi}}
   /* 坦克也依需要(電腦,所有國家相同):算法和步兵裝備相同,每 20 天以上量一次。需求 = 實際用量 × 60 天 + 現役裝甲師的缺額的 1/3(分攤到 180 天);步兵裝備夠用時,再加上還能練的新裝甲師所需坦克的 1/3,
      各型號分開算,一種多出來的不能抵另一種;可用 = 庫存 + 目前產量 × 60 天。每次只往新目標走一半。
-     步兵裝備也缺時,只在兩者原本合計的工廠裡分(其他產線不動):先給步兵裝備留現有部隊的份(庫存要撐得過 180 天的消耗,撐不過就先保留補得上的工廠),再給坦克補現有裝甲師的份,剩下的留給步兵裝備;坦克不會比原本的比例少;步兵裝備不缺時可以從所有產線調,兩者合計最多占 75%。CAPT=oldtkw 恢復 */
+     步兵裝備也缺時,只在兩者原本合計的工廠裡分(其他產線不動):先給步兵裝備留現有部隊的份(庫存要撐得過 180 天的消耗,撐不過就先保留補得上的工廠),再給坦克補現有裝甲師的份,剩下的留給步兵裝備;坦克不會比原本的比例少;步兵裝備不缺時可以從所有產線調,兩者合計最多占 75%。CAPT=oldtkw 恢復。
+     最後看對手:比原本多出來的部分 × (交戰敵國的裝甲師總數 ÷ 自己的裝甲師數,最多 1);對手沒有坦克就照原本的產線。 */
   if(infDyn&&w.tank&&window.CAPT!=='oldtkw'&&typeof tkOn==='function'&&tkOn()&&N._tkU){
     if(N._tkTd==null||S.day-N._tkTd>=20){N._tkTd=S.day;let tn=0;if(N.war.length&&m>0){const T=tankTpl(N),g=tankGap(N),U=N._tkU,room=N._infS?0:tankRoom(N)/* 步兵裝備不夠時不為新裝甲師加開 */;let short=0,pr=0,f=0;
         for(const k in TANK_EQ){const p=U.p[k]||0;pr+=p;for(const l of N.lines)if(l.eq===k)f+=l.f;short+=Math.max(0,(U.u[k]||0)*60+(g[k]+(T[k]||0)*room)/3-(N.stock[k]||0)-p*60)}
         if(short>0){const mn=Object.keys(T).sort((a,b)=>T[b]-T[a])[0]||'tank',perF=f>0&&pr>0?pr/f:.5/eqCost(N,mn);tn=Math.min(.75,(f+short/60/perF)/m)}}
-      N._tkT=((N._tkT||0)+tn)/2}
-    const tw0=Object.values(w).reduce((a,b)=>a+b,0),t0=w.tank/tw0,i0=w.inf/tw0,tt=N._tkT||0,it=N._infT||0;
+      N._tkT=((N._tkT||0)+tn)/2;N._tkK=tankFoe(N)}
+    const tw0=Object.values(w).reduce((a,b)=>a+b,0),t0=w.tank/tw0,i0=w.inf/tw0,tt=t0+Math.max(0,(N._tkT||0)-t0)*(N._tkK??1),it=N._infT||0;
     if(tt>t0){if(it>.05){const pool=i0+t0,t=Math.max(t0,Math.min(tt,pool-(N._infN||0)));w.tank=t*tw0;w.inf=(pool-t)*tw0}
       else{const nf=N._infN||0,t=Math.min(tt,Math.max(t0,.75-Math.max(i0,nf)));if(t>t0){w.tank=t/(1-t)*(tw0-w.tank);/* 步兵裝備也不能被坦克擠到低於下限 */const o=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0),wi=nf/(1-nf)*o;if(nf<1&&wi>w.inf)w.inf=wi}}}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
