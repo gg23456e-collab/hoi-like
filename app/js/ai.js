@@ -252,6 +252,9 @@ function guardTrim(N,want,cw,nU){const tag=N.tag,T=Math.round(nU*GUARD_MAX);let 
   if(sum>left){L.sort((a,b)=>PV[b.w[0]]-PV[a.w[0]]||a.w[0]-b.w[0]);for(let k=1,ok=true;ok&&left>0;k++){ok=false;for(const x of L)if(left>0&&x.w[1]>=k){x.n++;left--;ok=true}}
     const m=new Map(L.map(x=>[x.w,x.n]));for(const l of[want,cw])for(let k=l.length-1;k>=0;k--)if(m.has(l[k])){const n=m.get(l[k]);if(n)l[k][1]=n;else l.splice(k,1)}}
   const home=L.reduce((a,x)=>a+(sum>R-Math.min(occ,Math.round(R*GUARD_OCC))?x.n:x.w[1]),0);return Math.max(0,R-home)}
+/* 後方大城留守(0.59,玩家的自動防禦和電腦相同):本土加上和平併入的地方;CAPT=oldrear 恢復成只算原有本土、玩家不留守 */
+const rearOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldrear');
+function rearOwn(tag,i){return S.prov[i].c===tag&&(P[i].tag===tag||rearOn()&&S.prov[i].an===tag)}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length&&coastOn()){const h=new Set(cw.map(w=>w[0]));for(const w of coastWant(N,us.length))if(!h.has(w[0]))cw.push(w)}
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
@@ -265,7 +268,7 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
     const front=[];for(let i=0;i<NL;i++)if(friendly(tag,i)&&hostileAdj(tag,i))front.push(i);
     const dF=front.length?bfsHops(tag,front,y=>friendly(tag,y)):null;
     const held=new Set();for(const u of us)if(u.hg!=null)held.add(u.hg);
-    const own=i=>P[i].tag===tag&&S.prov[i].c===tag;
+    const own=i=>rearOwn(tag,i);/* 0.59:和平併入的地方也算(例如雲南併入後的昆明、奧地利併入後的維也納) */
     const cand=new Set();
     for(let i=0;i<NL;i++){if(!own(i)||PV[i]<3)continue;
       if(held.has(i))cand.add(i);// 已經有守軍的城市(包括剛變成前線的)

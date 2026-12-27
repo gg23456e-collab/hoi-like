@@ -242,25 +242,25 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
      需求 = 每日用量 × 60 天 + 現有部隊的缺額 + 動員上限還能練的師所需裝備的 1/3(分攤到 180 天);可用 = 庫存 + 目前產量 × 60 天。
      需求大於可用時,把步兵裝備的工廠數調高到補得上缺口,最多占軍工廠的 75%;每次只往新目標走一半,其他既有產線至少留 1 座(不會被關掉重開)。CAPT=oldinfw 恢復 */
   if(infDyn){const st=N.stock.inf||0,pc=N._pInf||0,L=N._infL;
-    if(!L||S.day-L.d>=20){N._infL={d:S.day,s:st,p:pc};const t0=N._infT||0;let tn=0;
+    if(!L||S.day-L.d>=20){N._infL={d:S.day,s:st,p:pc};const t0=N._infT||0;let tn=0,t1=0;N._infS=0;
       if(L&&N.war.length){const dd=S.day-L.d,use=Math.max(0,(L.s+(pc-L.p)-st)/dd),prod=(pc-L.p)/dd;
         let gap=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq.inf;if(e)gap+=e*(1-u.str)}
         const tp=tplStats(N,'inf');let room=0;if(typeof mobInfo==='function'){const mi=mobInfo(N);room=Math.max(0,Math.floor((mi.thr*mi.pop-mi.sol)/Math.max(1,tp.mp||1)))}
-        const need=use*60+gap+room*((tp.eq&&tp.eq.inf)||0)/3,short=need-st-prod*60;
-        if(short>0&&m>0){let fI=0;for(const l of N.lines)if(l.eq==='inf')fI+=l.f;const perF=fI>0&&prod>0?prod/fI:.5/eqCost(N,'inf');
-          tn=Math.min(.75,(fI+short/60/perF)/m)}}
-      N._infT=(t0+tn)/2/* 平滑:每次只往新目標走一半,避免產線大起大落 */}
+        const need=use*60+gap+room*((tp.eq&&tp.eq.inf)||0)/3,short=need-st-prod*60;N._infS=short>0?1:0;/* 步兵裝備不夠用(坦克工廠看這個決定要不要擴編) */
+        if(m>0){let fI=0;for(const l of N.lines)if(l.eq==='inf')fI+=l.f;const perF=fI>0&&prod>0?prod/fI:.5/eqCost(N,'inf');
+          if(short>0)tn=Math.min(.75,(fI+short/60/perF)/m);/* 只補現有部隊(不算新練的師)要的份 */t1=Math.max(0,Math.min(.75,(fI+(use*60+gap-st-prod*60)/60/perF)/m))}}
+      N._infN=((N._infN||0)+t1)/2;N._infT=(t0+tn)/2/* 平滑:每次只往新目標走一半,避免產線大起大落 */}
     const tg=N._infT||0;if(tg>0){const oth=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0);const wi=tg/(1-tg)*oth;if(wi>w.inf)w.inf=wi}}
-  /* 坦克也依需要(電腦,所有國家相同):算法和步兵裝備相同,每 20 天以上量一次。需求 = 實際用量 × 60 天 + 現役裝甲師的缺額與還能練的裝甲師所需坦克的 1/3(分攤到 180 天),
+  /* 坦克也依需要(電腦,所有國家相同):算法和步兵裝備相同,每 20 天以上量一次。需求 = 實際用量 × 60 天 + 現役裝甲師的缺額的 1/3(分攤到 180 天);步兵裝備夠用時,再加上還能練的新裝甲師所需坦克的 1/3,
      各型號分開算,一種多出來的不能抵另一種;可用 = 庫存 + 目前產量 × 60 天。每次只往新目標走一半。
-     步兵裝備也缺時,在兩者原本合計的工廠裡按各自要的座數分(其他產線不動);步兵裝備不缺時可以從所有產線調,兩者合計最多占 75%。CAPT=oldtkw 恢復 */
+     步兵裝備也缺時,只在兩者原本合計的工廠裡分(其他產線不動):先給步兵裝備補現有部隊的份,再給坦克補現有裝甲師的份,剩下的留給步兵裝備;坦克不會比原本的比例少;步兵裝備不缺時可以從所有產線調,兩者合計最多占 75%。CAPT=oldtkw 恢復 */
   if(infDyn&&w.tank&&window.CAPT!=='oldtkw'&&typeof tkOn==='function'&&tkOn()&&N._tkU){
-    if(N._tkTd==null||S.day-N._tkTd>=20){N._tkTd=S.day;let tn=0;if(N.war.length&&m>0){const T=tankTpl(N),g=tankGap(N),U=N._tkU,room=tankRoom(N);let short=0,pr=0,f=0;
+    if(N._tkTd==null||S.day-N._tkTd>=20){N._tkTd=S.day;let tn=0;if(N.war.length&&m>0){const T=tankTpl(N),g=tankGap(N),U=N._tkU,room=N._infS?0:tankRoom(N)/* 步兵裝備不夠時不為新裝甲師加開 */;let short=0,pr=0,f=0;
         for(const k in TANK_EQ){const p=U.p[k]||0;pr+=p;for(const l of N.lines)if(l.eq===k)f+=l.f;short+=Math.max(0,(U.u[k]||0)*60+(g[k]+(T[k]||0)*room)/3-(N.stock[k]||0)-p*60)}
         if(short>0){const mn=Object.keys(T).sort((a,b)=>T[b]-T[a])[0]||'tank',perF=f>0&&pr>0?pr/f:.5/eqCost(N,mn);tn=Math.min(.75,(f+short/60/perF)/m)}}
       N._tkT=((N._tkT||0)+tn)/2}
     const tw0=Object.values(w).reduce((a,b)=>a+b,0),t0=w.tank/tw0,i0=w.inf/tw0,tt=N._tkT||0,it=N._infT||0;
-    if(tt>t0){if(it>.05){const pool=i0+t0,t=Math.max(t0,pool*tt/(tt+it));w.tank=t*tw0;w.inf=(pool-t)*tw0}
+    if(tt>t0){if(it>.05){const pool=i0+t0,t=Math.max(t0,Math.min(tt,pool-(N._infN||0)));w.tank=t*tw0;w.inf=(pool-t)*tw0}
       else{const t=Math.min(tt,Math.max(t0,.75-i0));if(t>t0)w.tank=t/(1-t)*(tw0-w.tank)}}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
@@ -554,7 +554,7 @@ function orderUnits(units,dest,opt){let ok=0,fail='';const bad=[];units._emk=nul
   units._epc=null;return{ok,fail,bad}}
 /* 調動來源紀錄(只記錄,不影響任何判斷):每個師留最近 3 筆「日期、來源、理由、目的地」,顯示在師的資訊裡。
    每個設定移動路線或海運的地方都要呼叫 mvNote;測試時開 window.MVCHECK,沒帶來源的調動會記在 window.__mvBad */
-const MV_SRC={pl:'玩家下令',ad:'自動防禦',fr:'集團軍前線',at:'進攻',rt:'自動收復',og:'佔領區守備',pg:'港口留守',cg:'首都留守',cs:'首都分散到本土城市',hg:'本土守備',gd:'守備',rf:'援軍',dr:'守軍換班',rc:'召回',dc:'疏散',af:'電腦分兵',ax:'裝甲集中',pt:'平時布防',iv:'登陸作戰',bo:'突圍',pull:'撤兵',rd:'途中打通',bt:'續攻',pa:'空降',sw:'精銳輪換',kp:'守城',ev:'事件',dec:'決議',sea:'海運'};
+const MV_SRC={pl:'玩家下令',ad:'自動防禦',fr:'集團軍前線',at:'進攻',rt:'自動收復',og:'佔領區守備',pg:'港口留守',rg:'後方大城留守',cg:'首都留守',cs:'首都分散到本土城市',hg:'本土守備',gd:'守備',rf:'援軍',dr:'守軍換班',rc:'召回',dc:'疏散',af:'電腦分兵',ax:'裝甲集中',pt:'平時布防',iv:'登陸作戰',bo:'突圍',pull:'撤兵',rd:'途中打通',bt:'續攻',pa:'空降',sw:'精銳輪換',kp:'守城',ev:'事件',dec:'決議',sea:'海運'};
 function mvDst(u){return u.sea?u.sea.dst:u.path.length?u.path[u.path.length-1]:null}
 function mvNote(u,s,x){if(!u)return;const t=mvDst(u);if(t==null)return;const L=u.mv||(u.mv=[]);const l=L[L.length-1];if(l&&l.s===s&&l.t===t){l.d=S.day;if(x)l.x=x;return}
   const e={d:S.day,s,t};if(x)e.x=String(x).slice(0,24);L.push(e);if(L.length>3)L.shift()}
@@ -673,7 +673,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   computeAir();
   airDay();airBatDay();
   for(let i=0;i<NS.length;i++){const N=NS[i];if((S.day+i)%10===0&&(N.ai||N.airAuto!==false))aiAir(N)}
-  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&S.exp&&typeof decCdNotify==='function')decCdNotify(N);if(N&&N.alive&&typeof mpNotify==='function')mpNotify(N);if(N&&N.alive&&N.autoDef&&(S.day%15===0||N._adNow)&&(N._adNow=false,true)&&typeof window!=='undefined'&&window.autoDefense){const k=()=>(N.armies||[]).map(A=>A.id+':'+(A.front?A.front.tgt+(A.front.border?'b':''):'-')).join(',');const k0=k();const r=window.autoDefense(N);if(window.farIdleNotify)window.farIdleNotify(N);/* 只在方向增減、本土被入侵,或某個方向的師數變動兩成以上(至少 5 師)時才寫一則;只是集團軍互換不寫 */if(r&&r.ok&&k()!==k0){const a=N._adRep,b=r.rep||{};const ks=new Set([...Object.keys(a||{}),...Object.keys(b)]);const big=!a||[...ks].some(t=>!a[t]||!b[t]||a[t][1]!==b[t][1]||Math.abs(a[t][0]-b[t][0])>=Math.max(5,a[t][0]*.2));if(big){N._adRep=b;log(r.msg,'','mil')}}}if(N&&N.alive)rvDay();if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&S.exp&&N.autoDef&&N.autoOcc!==false&&(N.war.length||resOn())&&S.day%5===0)playerOccGuard(N);if(N&&N.alive&&S.exp&&N.autoDef&&S.day%5===0){playerCapGuard(N);playerPortGuard(N)}if(N&&N.alive){allyPinDay(N);homeLostTick(N);warNotices(N);surplusNote(N);if(typeof window!=='undefined'&&window.spoNag)window.spoNag(N)};if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.spA==null&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null;back++}for(const u of S.units)if(u.tag===N.tag&&u.mDst!=null&&!u.sea&&!u.path.length&&u.att==null){u.mDst=null;if(u.man&&u.manK==null){/* 未編組時下令的師抵達後:留在原地,直到它所屬集團軍的前線或目標改變 */const A=(N.armies||[]).find(a=>a.id===u.army);if(A)u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj}}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}if(N&&N.alive&&S.exp&&S.day%7===0&&typeof spareTick==='function')spareTick(N);/* 民用工廠閒置超過 30 天:暫停並彈窗提醒一次(同一段閒置只提醒一次;和頂部提示用同一個起算日) */if(N&&N.alive){const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;if(S.day-N._icD>=30&&!N._icW){N._icW=1;const m=`有 ${Math.floor(ic)} 座民用工廠已閒置 ${S.day-N._icD} 天(建造佇列沒有項目可以分給它們)。可以到建造頁排工程,或勾選「自動排建造」。`;log(m,'warn','eco');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('idle',m,true)}}else{N._icD=null;N._icW=0}}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
+  {const N=S.player&&N_(S.player);if(N&&N.alive)focusUnlockCheck(N);if(N&&N.alive&&S.exp&&typeof decCdNotify==='function')decCdNotify(N);if(N&&N.alive&&typeof mpNotify==='function')mpNotify(N);if(N&&N.alive&&N.autoDef&&(S.day%15===0||N._adNow)&&(N._adNow=false,true)&&typeof window!=='undefined'&&window.autoDefense){const k=()=>(N.armies||[]).map(A=>A.id+':'+(A.front?A.front.tgt+(A.front.border?'b':''):'-')).join(',');const k0=k();const r=window.autoDefense(N);if(window.farIdleNotify)window.farIdleNotify(N);/* 只在方向增減、本土被入侵,或某個方向的師數變動兩成以上(至少 5 師)時才寫一則;只是集團軍互換不寫 */if(r&&r.ok&&k()!==k0){const a=N._adRep,b=r.rep||{};const ks=new Set([...Object.keys(a||{}),...Object.keys(b)]);const big=!a||[...ks].some(t=>!a[t]||!b[t]||a[t][1]!==b[t][1]||Math.abs(a[t][0]-b[t][0])>=Math.max(5,a[t][0]*.2));if(big){N._adRep=b;log(r.msg,'','mil')}}}if(N&&N.alive)rvDay();if(N&&N.alive&&N.autoDef&&N.autoRetake!==false&&N.war.length&&S.day%2===0)playerRetake(N);if(N&&N.alive&&S.exp&&N.autoDef&&N.autoOcc!==false&&(N.war.length||resOn())&&S.day%5===0)playerOccGuard(N);if(N&&N.alive&&S.exp&&N.autoDef&&S.day%5===0){playerCapGuard(N);playerPortGuard(N);playerRearGuard(N)}if(N&&N.alive){allyPinDay(N);homeLostTick(N);warNotices(N);surplusNote(N);if(typeof window!=='undefined'&&window.spoNag)window.spoNag(N)};if(N&&N.alive&&!N.manKeep){/* 手動進攻結束(攻下、停止或被擊退,師團停下且沒有在攻擊):自動交還集團軍(玩家可以關閉) */let back=0;for(const u of S.units)if(u.tag===N.tag&&u.man&&u.spA==null&&u.manAtk!=null&&!u.sea&&!u.path.length&&u.att==null){u.man=false;u.manK=null;u.manAtk=null;u.mDst=null;back++}for(const u of S.units)if(u.tag===N.tag&&u.mDst!=null&&!u.sea&&!u.path.length&&u.att==null){u.mDst=null;if(u.man&&u.manK==null){/* 未編組時下令的師抵達後:留在原地,直到它所屬集團軍的前線或目標改變 */const A=(N.armies||[]).find(a=>a.id===u.army);if(A)u.manK=(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj}}if(back)log(`手動進攻結束:${back} 個師交還集團軍指揮。`,'','mil')}if(N&&N.alive&&N.autoFac){fillIdleLines(N);fillIdleDocks(N)}if(N&&N.alive&&S.exp&&S.day%7===0&&typeof spareTick==='function')spareTick(N);/* 民用工廠閒置超過 30 天:暫停並彈窗提醒一次(同一段閒置只提醒一次;和頂部提示用同一個起算日) */if(N&&N.alive){const ic=idleCiv(N);if(ic>=3){if(N._icD==null)N._icD=S.day;if(S.day-N._icD>=30&&!N._icW){N._icW=1;const m=`有 ${Math.floor(ic)} 座民用工廠已閒置 ${S.day-N._icD} 天(建造佇列沒有項目可以分給它們)。可以到建造頁排工程,或勾選「自動排建造」。`;log(m,'warn','eco');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('idle',m,true)}}else{N._icD=null;N._icW=0}}if(N&&N.alive&&N.autoCons&&S.day%5===0&&typeof window!=='undefined'&&window.autoConsFill)window.autoConsFill(N)}// 玩家勾選「持續自動防禦」
   // 艦隊
   navalDay();
   if(S.day%2===0){computeSupply();if(S.player&&S.exp!==undefined){const pl=S.player;const cut=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const ins=inSupply(u);if(!ins&&u._ins!==false)cut.push(u);u._ins=ins}
@@ -878,6 +878,27 @@ function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L)
       used.add(u);u.og=p;u.ogk='port';u.gar=true;gqOld(u);u.army=null;u.path=path;mvNote(u,'pg');n++;by[p]=(by[p]||0)+1;break}}
   for(const u of S.units)if(u.tag===tag&&u.ogk==='port'&&u.og!=null&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path)u.path=path}
   const ks=Object.keys(by);if(ks.length)log(`留守重要港口與大城市:${ks.slice(0,5).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>5?' 等':''}(合計最多全軍 5%,可以在陸軍頁關閉)。`,'','mil')}
+/* 後方大城留守(0.59,玩家的自動防禦,和「留守重要港口與大城市」同一個勾選):和電腦的縱深守備同一套算法(ai.js aiHomeGuard):
+   離前線 REAR_HOP 省內、勝利點 REAR_PV 以上的本土與和平併入的城市,合計最多全軍 REAR_MAX(先扣掉首都的份),每城至少 1 個師,勝利點高的多分。
+   城裡已經有本國的師就算數;只調閒置的步兵師,不從前線抽。已經留守的城變成前線後守軍留下。港口留守、首都留守已經管到的城不重複。島國沒有縱深,不適用(電腦也一樣) */
+const REAR_PV=3,REAR_HOP=5,REAR_MAX=.1;
+function rearGuardList(tag){const N=N_(tag);if(!rearOn()||!N||N.autoPort===false||!N.war.length||isIsland(N))return[];
+  const fr=[],held=new Set();for(let i=0;i<NL;i++)if(friendly(tag,i)&&hostileAdj(tag,i))fr.push(i);if(!fr.length)return[];let all=0;for(const u of S.units)if(u.tag===tag&&!u.sea){all++;if(u.ogk==='rear')held.add(u.og)}
+  let b=Math.round(all*REAR_MAX);b=Math.max(0,b-Math.max(1,Math.min(2,b)));if(!b)return[];
+  const D=bfsHops(tag,fr,y=>friendly(tag,y)),pt=new Set(portGuardList(tag));let L=[];
+  for(let i=0;i<NL;i++)if(rearOwn(tag,i)&&PV[i]>=REAR_PV&&i!==N.capital&&!pt.has(i)&&(held.has(i)||!hostileAdj(tag,i)&&D[i]>=1&&D[i]<=REAR_HOP))L.push(i);
+  L=L.sort((x,y)=>PV[y]-PV[x]||x-y).slice(0,b);if(!L.length)return[];
+  const tv=L.reduce((a,i)=>a+PV[i],0),left=b-L.length,n={};let used=0;for(const i of L){n[i]=1+Math.floor(left*PV[i]/tv);used+=n[i]}for(const i of L){if(used>=b)break;n[i]++;used++}
+  return L.map(i=>[i,n[i]])}
+function playerRearGuard(N){const tag=N.tag,L=rearGuardList(tag),W=new Map(L),by={},free=u=>{u.og=null;u.ogk=null;u.gar=false};
+  const G=S.units.filter(u=>u.tag===tag&&u.ogk==='rear'),c={};for(const u of G){c[u.og]=(c[u.og]||0)+1;if(!(c[u.og]<=(W.get(u.og)||0)))free(u)}
+  if(!L.length)return;const here=p=>S.units.filter(u=>u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null)&&u.str>=.3).length,keep=new Map(W);for(const p of portGuardList(tag))keep.set(p,PORT_N);if(N.capital!=null)keep.set(N.capital,1);
+  const pool=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null&&!u.path.length&&u.att==null&&u.str>=.3),used=new Set();
+  const send=p=>{for(const u of pool.filter(u=>!used.has(u)&&(!keep.has(u.p)||here(u.p)>keep.get(u.p))).sort((a,b)=>km(a.p,p)-km(b.p,p)||a.id-b.id).slice(0,5)){const path=findPath(tag,u.p,p,u.type,true);if(!path||!path.length)continue;
+      used.add(u);u.og=p;u.ogk='rear';u.gar=true;gqOld(u);u.army=null;u.path=path;mvNote(u,'rg');by[p]=(by[p]||0)+1;return true}return false};
+  /* 先讓每座城都有人,再依需要補滿 */for(const[p]of L)if(here(p)<1)send(p);for(const[p,n]of L)while(here(p)<n&&send(p));
+  for(const u of S.units)if(u.tag===tag&&u.ogk==='rear'&&u.p!==u.og&&!u.path.length&&u.att==null&&!u.sea&&!u.man){const path=findPath(tag,u.p,u.og,u.type,true);if(path)u.path=path}
+  const ks=Object.keys(by).sort((a,b)=>PV[b]-PV[a]);if(ks.length)log(`後方大城留守:${ks.slice(0,6).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>6?' 等':''}。只調閒置的師,合計最多全軍 ${Math.round(REAR_MAX*100)}%,可以在陸軍頁關閉。`,'','mil')}
 /* 首都留守(玩家的自動防禦,平時和戰時都有):首都沒有本國的師時派 1 個步兵師。先用閒置的師,沒有才從師最多、沒有任務的集團軍抽(不抽緊鄰敵軍的師);首都緊鄰敵軍時由前線負責,不另外派 */
 function playerCapGuard(N){if(!S.exp)return;const tag=N.tag,c=N.capital,ok=c!=null&&S.prov[c]&&S.prov[c].c===tag&&!hostileAdj(tag,c);
   for(const u of S.units)if(u.tag===tag&&u.ogk==='cap'&&(!ok||u.og!==c)){u.og=null;u.ogk=null;u.gar=false}
