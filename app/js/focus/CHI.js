@@ -119,12 +119,14 @@ function chiRouteRoom(N,from){const r=chiRoute(N);return !r?Infinity:from==='SOV
 function chiRouteText(N){const r=chiRoute(N);if(!r||!(r.nw+r.sea+r.sc>0))return'';const L=[`西北公路(蘇聯):送達 ${Math.min(r.nw,r.nc)} / 上限 ${r.nc}`,`${r.names.length?r.names.join('+'):'海外路線'}(美國等):${r.sc?`送達 ${Math.min(r.sea,r.sc)} / 上限 ${r.sc}`:r.sea?'沒有路線':'尚未開通'}`];const h=r.hump;return L.join(';')+(r.lost?`。有 ${r.lost} 座運不進來`:'')+(h?`。駝峰航線開通第 ${h.y} 年${h.next?'':'以上'},上限 ${h.cap}${h.next?(x=>`,${x.y}/${x.m}/${x.d} 起增加到 ${h.next.cap}`)(dateOf(h.next.d)):''}`:'')}
 // ---------- 整編地方軍(設計決定第 2 條) ----------
 // 電腦軍閥是否接受:國民政府穩定、戰況不差較願意;自己快撐不住較願意;共產黨與非共產黨之間幾乎不接受
+/* 只用在說明文字:和對方交戰的敵軍,是不是已經在對方控制的省份隔壁(不影響意願分數) */
+const wlNear=T=>{for(let i=0;i<NL;i++)if(S.prov[i].c===T.tag&&hostileAdj(T.tag,i))return true;return false};
 function warlordEval(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0))*.5;const why=[];
   if(C.focus&&C.focus.done.includes('chi_council'))s+=.1;/* 國策「國民參政會」 */
   if((C.stab||0)<.5)why.push(`我方穩定度偏低(${Math.round((C.stab||0)*100)}%)`);
   if(T.stab!=null&&T.stab>.5)why.push(`對方內部穩定(${Math.round(T.stab*100)}%)`);
   if((T.ideo==='com')!==(C.ideo==='com')){s-=.6;why.push('意識形態對立')}
-  const tl=T.vpLost/Math.max(1,T.vpOwn);if(tl>=.3)s+=.3;else if(T.war.length&&tl>0)s+=.15;else why.push('對方沒有受到戰火威脅');
+  const tl=T.vpLost/Math.max(1,T.vpOwn);if(tl>=.3)s+=.3;else if(T.war.length&&tl>0)s+=.15;else why.push(wlNear(T)?'敵軍已經到對方旁邊,但對方還沒有丟掉城市':'對方沒有受到戰火威脅');
   if(S.exp&&C.war.length){const si=surrenderInfo(C);if(si.total/si.thr>.6){s-=.2;why.push('我方戰況危急')}}
   const dv=t=>S.units.filter(u=>u.tag===t).length;if(dv(C.tag)>=3*Math.max(1,dv(T.tag)))s+=.1;else why.push('我方師團不到對方的 3 倍');
   return{s,ok:s>=.5,why}}
