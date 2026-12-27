@@ -988,7 +988,7 @@ function capNews(p,tag,old){const bt=typeof BT!=='undefined'&&BT.get(p),c={};let
 function ownBack(p,tag){const q=S.prov[p],k=P[p].tag;if(!S.exp||window.CAPT==='oldown'||q.o===tag||S.scw&&(tag==='SPA'||tag==='NSP')||alive(q.o)&&!atWar(tag,q.o))return false;
   return k===tag||!alive(k)&&(CHN_SET.has(k)&&CHN_SET.has(tag)||!!(N_(k)&&N_(k).anx===tag))}
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
-  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;if(q.c===tag&&ownBack(p,tag)){q.o=tag;if(P[p].tag!==tag)q.an=tag;delete q.hs}q.occK=null;q.capD=S.day;q.capBy=tag;{const W=N_(tag);if(W)(W._gain||(W._gain={}))[old]=S.day}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;delete q.adm;/* 暫管地被打下來,原本的暫管約定就作廢 */q.lost=old;ctbCapture(p,old);
+  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;if(q.c===tag&&ownBack(p,tag)){q.o=tag;if(P[p].tag!==tag)q.an=tag;delete q.hs}q.occK=null;q.capD=S.day;q.capBy=tag;{const W=N_(tag);if(W){(W._gain||(W._gain={}))[old]=S.day;if(P[p].tag===old&&old!==tag)(W.inv||(W.inv={}))[old]=S.day/* 打進過它的本土(戰後來訪的信用) */}}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;delete q.adm;/* 暫管地被打下來,原本的暫管約定就作廢 */q.lost=old;ctbCapture(p,old);
   // 國策「焦土」:本國核心省份失守時,工廠全部被破壞
   if(S.exp&&P[p].tag===old&&N_(old)&&mods(N_(old)).scorch&&(q.civ||q.mil)){q.civ=0;q.mil=0;if(old===S.player||tag===S.player)log(`${pname(p)}的工廠在撤退前被破壞(焦土命令)。`,'warn')}
   // 被佔領省份的建造工程取消

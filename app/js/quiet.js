@@ -35,7 +35,7 @@ function qtBDone(N,p){addSpirit(N,'qt_bridge',QT_BLAST);if(N.tag!==S.player)retu
   const y=Math.floor((S.day-S.prov[p].capD)/365),cn=['','','兩','三','四','五','六','七','八','九'][y];
   if(pname(p)==='南京')return qtMail(N.tag,'南京來信','橋修好了,今天通車。','南京的橋完工。');
   const x=cn&&rh('qty',qtS().n)<.4?QT.bridgeY:QT.bridge;qtMail(N.tag,`${pname(p)}來信`,qtPick(x===QT.bridge?'b':'by',x).replace('{n}',cn),`${pname(p)}的橋完工。`)}
-function qtDay(){if(!qtOn())return;for(const N of Object.values(S.nations)){const w=N.qtb;if(!w||!N.alive||N.war.length)continue;
+function qtDay(){if(S.day<=2)S.invR=1;if(!qtOn())return;for(const N of Object.values(S.nations)){const w=N.qtb;if(!w||!N.alive||N.war.length)continue;
     if(!qtBOK(N.tag,w.p)){delete N.qtb;N.pp=(N.pp||0)+QT_BPP;const k='qt_bridge:'+w.p;N.decDone=(N.decDone||[]).filter(x=>x!==k);if(N.decDoneD)delete N.decDoneD[k];if(N.tag===S.player)log(`${pname(w.p)}已經不在我國手上,修橋取消,退回 ${QT_BPP} 政治點數。`,'warn')}
     else if(--w.left<=0){delete N.qtb;qtBDone(N,w.p);if(N.tag===S.player)refreshAll()}}
   qtYear()}
@@ -56,7 +56,7 @@ function qtSee(k){return N=>{const t=k.slice(2),me=N.tag===S.player;if(k[0]==='c
 const qtFought=(a,b)=>(S.warStart||{})[[a,b].sort().join('-')]!=null;
 function qtGuests(N){if(!qtOn())return[];const D=new Set(N.decDone||[]);return Object.values(S.nations).filter(X=>X.alive&&X.tag!==N.tag&&qtFought(N.tag,X.tag)&&!X.war.some(x=>x===N.tag||allied(N.tag,x))&&!D.has('qt_guest:'+X.tag)).sort((a,b)=>(b.major?1:0)-(a.major?1:0)).map(X=>X.tag)}
 function qtGuest(t){return N=>{(N.oldB=N.oldB||{})[t]=S.day;S.wt=Math.max(0,S.wt-QT_GWT);if(N.tag!==S.player)return;
-  const g=(a,b)=>{const G=N_(a)._gain;return!!(G&&G[b]!=null)},L=g(t,N.tag)?['gi',QT.guestIn]:g(N.tag,t)?['go',QT.guestOut]:['g',QT.guest];qtMail(N.tag,'外交部來信',qtPick(L[0],L[1]),`我國邀請${nm(t)}的代表來訪。`)}}
+  const g=(a,b)=>{const G=N_(a).inv;return!!(G&&G[b]!=null)},old=!S.invR&&(postHurt(N.tag)||postHurt(t))/* 舊存檔沒有紀錄:本土被佔領過就用安靜的句子 */,L=g(t,N.tag)?['gi',QT.guestIn]:g(N.tag,t)||old?['go',QT.guestOut]:['g',QT.guest];qtMail(N.tag,'外交部來信',qtPick(L[0],L[1]),`我國邀請${nm(t)}的代表來訪。`)}}
 const qtSame=(N,t)=>allied(N.tag,t)||N_(t).over===N.tag;
 
 const qtVis=(L,t)=>({f:N=>qtOn()&&rbSeen(N)&&L(N).length>0,t});
