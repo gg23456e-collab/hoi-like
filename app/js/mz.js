@@ -20,7 +20,10 @@ const mzOn=N=>!!N&&N.tag===S.player&&!!N.mz;
 /* 集團軍被限制在哪個戰區;沒有限制回傳 null */
 function mzLock(N,A){if(!mzOn(N)||A.mar==null)return null;const m=N.mz[A.mar];return m&&m.lock&&m.z?m.z:null}
 /* 玩家的元帥:已經指派的不動,只替沒有元帥的集團軍補人(原本每次整編都照師數重新排,自己選的元帥會被換掉) */
-function mzKeep(N,mars,arms){const cap=M=>S.exp&&p2G(M)&&p2G(M).marMax||MAR_MAX,n={},ok=new Set(mars.map(M=>M.id));
+const marCap=M=>S.exp&&p2G(M)&&p2G(M).marMax||MAR_MAX,marCnt=(N,M)=>(N.armies||[]).filter(A=>A.mar===M.id).length;
+/* 可以指派給這個集團軍的元帥:待命的,加上已經在當元帥、還沒帶滿的(原本帶了一個集團軍就選不到,但自動分配可以帶到上限) */
+function marPick(N,A){const L=(N.armies||[]);return freeGens(N,true).concat(gensOf(N.tag).filter(g=>g.mar===true&&g.id!==A.mar&&(!S.exp||p2GenUsable(g))&&!L.some(B=>B.gen===g.id)&&marCnt(N,g)>0&&marCnt(N,g)<marCap(g)))}
+function mzKeep(N,mars,arms){const cap=marCap,n={},ok=new Set(mars.map(M=>M.id));
   for(const A of arms){if(A.mar!=null&&!ok.has(A.mar)){A.mar=null}if(A.mar!=null){n[A.mar]=(n[A.mar]||0)+1;if(n[A.mar]>cap(S.gens[A.mar])){n[A.mar]--;A.mar=null}}}
   for(const A of arms){if(A.mar!=null||A.noMar)continue;const u=armyUnits(N,A).find(u=>!u.sea);
     const M=mars.find(M=>{if((n[M.id]||0)>=cap(M))return false;const m=N.mz&&N.mz[M.id];return!(m&&m.lock&&m.z)||A._hm===M.id||!!u&&mzFr(u.p,m.z)});if(M){A.mar=M.id;n[M.id]=(n[M.id]||0)+1}}

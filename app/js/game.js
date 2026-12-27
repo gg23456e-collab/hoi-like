@@ -1362,7 +1362,7 @@ const SUP_COST={desert:3,mountain:4};/* CAPT=oldmt:山地 2 格 */
 const PKT_HALF=30,PKT_END=60;function pktOn(){return S.exp&&window.CAPT!=='oldpkt'}
 function pktAge(tag,p){const t=pktOn()&&S.pkt?S.pkt[tag]:null,d=t?t[p]:null;return d==null?-1:S.day-d}
 function pktF(u){return !u.sea&&pktAge(u.tag,u.p)>=PKT_HALF?.5:1}
-function pktTxt(tag,p){const a=pktAge(tag,p);return a<0?'':`被包圍第 ${a+1} 天:${a<PKT_HALF?`再 ${PKT_HALF-a} 天恢復減半,再 ${PKT_END-a} 天斷補給`:a<PKT_END?`組織恢復與補充減半,再 ${PKT_END-a} 天斷補給`:'口袋裡的存糧用完,已斷補給'}`}
+function pktTxt(tag,p){const a=pktAge(tag,p);return a<0?'':`被包圍第 ${a+1} 天:${a<PKT_HALF?`第 ${PKT_HALF+1} 天起恢復減半,第 ${PKT_END+1} 天起斷補給`:a<PKT_END?`組織恢復與補充減半,第 ${PKT_END+1} 天起斷補給`:'口袋裡的存糧用完,已斷補給'}`}
 // 測試版:海外補給要看制海權。己方與盟軍控制的陸地依陸路連通分成幾塊;含有我國或盟國首都的那塊照常補給。
 // 其他(例如義屬東非、英國的非洲殖民地、登陸後的灘頭)只有在某個沿岸海域「敵方艦隊不比我方強」時,城市才能當補給中心;
 // 被敵方艦隊封鎖時失去補給中心,部隊會斷補給。所有國家同一規則。回傳 null 代表不套用
