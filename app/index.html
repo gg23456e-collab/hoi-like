@@ -188,7 +188,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 384px;min-height:0}
 .log a.plk{color:inherit;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}.log a.plk:hover{color:#fff}
 #toasts{position:fixed;top:124px;left:calc((100% - 384px)/2);transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;z-index:60;pointer-events:none;width:min(460px,60vw)}
 /* 提示在視窗(國策、科技、和會)之上:原本 z-index 50 被 .modal(55)蓋住,看起來像按了沒反應 */
-/* 和談視窗、戰後號外開著時,通知退到視窗後面,不擋住標題和使者的話(通知都還在戰報裡) */body:has(#modal:not([hidden]) :is(.pnv,.epi)) #toasts{z-index:50}
+/* 和談視窗、戰後號外、來信開著時,通知退到視窗後面,不擋住標題和使者的話(通知都還在戰報裡) */body:has(#modal:not([hidden]) :is(.pnv,.epi,.mailv)) #toasts{z-index:50}
 .toast{background:rgba(20,24,18,.96);border:1px solid var(--line);border-left:4px solid var(--warn);padding:7px 12px;border-radius:6px;font-size:13px;box-shadow:0 6px 18px rgba(0,0,0,.5);animation:tin .25s ease-out}
 .epi{background:#ece4cf;color:#23211b;border-radius:4px;padding:18px 24px 14px;margin:8px 0 14px;font-family:"Noto Serif TC","Noto Serif CJK TC","PMingLiU","Songti TC",serif}
 .epi-m{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px double #23211b;padding-bottom:6px;font-size:14px}.epi-m span:first-child{font-size:20px;font-weight:700;color:#8a2a1e}
@@ -288,59 +288,59 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 <div id="toasts"></div>
 <div class="modal" id="modal" hidden></div>
 <div id="conf" hidden></div>
-<script>window.PAGE_V='0.56.1'</script>
-<script src="js/topojson-client.min.js?v=0.56.1"></script>
-<script src="js/data.js?v=0.56.1"></script>
-<script src="js/flags.js?v=0.56.1"></script>
-<script src="js/game.js?v=0.56.1"></script>
-<script src="js/air.js?v=0.56.1"></script>
-<script src="js/people.js?v=0.56.1"></script>
-<script src="js/army.js?v=0.56.1"></script>
-<script src="js/spo.js?v=0.56.1"></script>
-<script src="js/gen.js?v=0.56.1"></script>
-<script src="js/techx.js?v=0.56.1"></script>
-<script src="js/econ.js?v=0.56.1"></script>
-<script src="js/spirit.js?v=0.56.1"></script>
-<script src="js/cond.js?v=0.56.1"></script>
-<script src="js/focus.js?v=0.56.1"></script>
-<script src="js/focus2.js?v=0.56.1"></script>
-<script src="js/decision.js?v=0.56.1"></script>
-<script src="js/late.js?v=0.56.1"></script>
+<script>window.PAGE_V='0.56.2'</script>
+<script src="js/topojson-client.min.js?v=0.56.2"></script>
+<script src="js/data.js?v=0.56.2"></script>
+<script src="js/flags.js?v=0.56.2"></script>
+<script src="js/game.js?v=0.56.2"></script>
+<script src="js/air.js?v=0.56.2"></script>
+<script src="js/people.js?v=0.56.2"></script>
+<script src="js/army.js?v=0.56.2"></script>
+<script src="js/spo.js?v=0.56.2"></script>
+<script src="js/gen.js?v=0.56.2"></script>
+<script src="js/techx.js?v=0.56.2"></script>
+<script src="js/econ.js?v=0.56.2"></script>
+<script src="js/spirit.js?v=0.56.2"></script>
+<script src="js/cond.js?v=0.56.2"></script>
+<script src="js/focus.js?v=0.56.2"></script>
+<script src="js/focus2.js?v=0.56.2"></script>
+<script src="js/decision.js?v=0.56.2"></script>
+<script src="js/late.js?v=0.56.2"></script>
 <!-- 新版國策:各國檔案 -->
-<script src="js/focus/GER.js?v=0.56.1"></script>
-<script src="js/focus/GER2.js?v=0.56.1"></script>
-<script src="js/focus/CHI.js?v=0.56.1"></script>
-<script src="js/focus/JAP.js?v=0.56.1"></script>
-<script src="js/focus/FRA.js?v=0.56.1"></script>
-<script src="js/focus/ITA.js?v=0.56.1"></script>
-<script src="js/focus/SOV.js?v=0.56.1"></script>
-<script src="js/focus/ENG.js?v=0.56.1"></script>
-<script src="js/focus/USA.js?v=0.56.1"></script>
-<script src="js/post.js?v=0.56.1"></script>
-<script src="js/rebuild.js?v=0.56.1"></script>
-<script src="js/mz.js?v=0.56.1"></script>
-<script src="js/people2.js?v=0.56.1"></script>
-<script src="js/people_data.js?v=0.56.1"></script>
-<script src="js/people_story.js?v=0.56.1"></script>
-<script src="js/intel.js?v=0.56.1"></script>
-<script src="js/ai.js?v=0.56.1"></script>
-<script src="js/aid.js?v=0.56.1"></script>
-<script src="js/ctb.js?v=0.56.1"></script>
-<script src="js/conf.js?v=0.56.1"></script>
-<script src="js/peace.js?v=0.56.1"></script>
-<script src="js/quotes.js?v=0.56.1"></script>
-<script src="js/trib.js?v=0.56.1"></script>
-<script src="js/version.js?v=0.56.1"></script>
-<script src="js/save.js?v=0.56.1"></script>
-<script src="js/chron.js?v=0.56.1"></script>
-<script src="js/letters.js?v=0.56.1"></script>
-<script src="js/home.js?v=0.56.1"></script>
-<script src="js/mailx.js?v=0.56.1"></script>
-<script src="js/epi.js?v=0.56.1"></script>
-<script src="js/keep.js?v=0.56.1"></script>
-<script src="js/cvt.js?v=0.56.1"></script>
-<script src="js/help.js?v=0.56.1"></script>
-<script src="js/egg.js?v=0.56.1"></script>
-<script src="js/ui.js?v=0.56.1"></script>
+<script src="js/focus/GER.js?v=0.56.2"></script>
+<script src="js/focus/GER2.js?v=0.56.2"></script>
+<script src="js/focus/CHI.js?v=0.56.2"></script>
+<script src="js/focus/JAP.js?v=0.56.2"></script>
+<script src="js/focus/FRA.js?v=0.56.2"></script>
+<script src="js/focus/ITA.js?v=0.56.2"></script>
+<script src="js/focus/SOV.js?v=0.56.2"></script>
+<script src="js/focus/ENG.js?v=0.56.2"></script>
+<script src="js/focus/USA.js?v=0.56.2"></script>
+<script src="js/post.js?v=0.56.2"></script>
+<script src="js/rebuild.js?v=0.56.2"></script>
+<script src="js/mz.js?v=0.56.2"></script>
+<script src="js/people2.js?v=0.56.2"></script>
+<script src="js/people_data.js?v=0.56.2"></script>
+<script src="js/people_story.js?v=0.56.2"></script>
+<script src="js/intel.js?v=0.56.2"></script>
+<script src="js/ai.js?v=0.56.2"></script>
+<script src="js/aid.js?v=0.56.2"></script>
+<script src="js/ctb.js?v=0.56.2"></script>
+<script src="js/conf.js?v=0.56.2"></script>
+<script src="js/peace.js?v=0.56.2"></script>
+<script src="js/quotes.js?v=0.56.2"></script>
+<script src="js/trib.js?v=0.56.2"></script>
+<script src="js/version.js?v=0.56.2"></script>
+<script src="js/save.js?v=0.56.2"></script>
+<script src="js/chron.js?v=0.56.2"></script>
+<script src="js/letters.js?v=0.56.2"></script>
+<script src="js/home.js?v=0.56.2"></script>
+<script src="js/mailx.js?v=0.56.2"></script>
+<script src="js/epi.js?v=0.56.2"></script>
+<script src="js/keep.js?v=0.56.2"></script>
+<script src="js/cvt.js?v=0.56.2"></script>
+<script src="js/help.js?v=0.56.2"></script>
+<script src="js/egg.js?v=0.56.2"></script>
+<script src="js/ui.js?v=0.56.2"></script>
 </body>
 </html>
