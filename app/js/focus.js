@@ -390,6 +390,7 @@ function reviveNation(t,provs,over,ideo,fac){const N=makeNation(t);N.alive=true;
   const ps=provs.slice().sort((a,b)=>PV[b]-PV[a]);N.capital=ps.includes(MAP.caps[t])?MAP.caps[t]:ps[0];
   const n=Math.max(2,Math.ceil(provs.length/4));for(let k=0;k<n;k++)addUnit(t,'inf',ps[k%ps.length],1,.8);
   if(fac&&S.fac[fac]){if(N.fac)leaveFaction(t);S.fac[fac].m.push(t);N.fac=fac}
+  if(S.player&&t!==S.player&&over!==S.player)(S.rvN=S.rvN||{})[t]=S.day;/* 復國的國家:我國手上還有它的土地時提醒(rvDay) */
   refreshAll();return N}
 function winnerSide(main){const f=factionOf(main);return f?f.m.filter(alive):[main]}
 function liberations(t,owned,main){const side=new Set(winnerSide(main));const by={};

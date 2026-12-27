@@ -88,7 +88,7 @@ PEOPLE2.CHI={
     {id:'CHI_yu',role:'res',n:'俞大維',cost:150,m:{res_inf:.15},ai:1},
     {id:'CHI_ho',role:'army',n:'何應欽',cost:150,m:{trainSpd:.1},ai:3},
     {id:'CHI_falk',role:'army',n:'法肯豪森(德國顧問團)',cost:150,m:{qual:.05},fd:{focus:{chi_gerdiv:-.25}},in:{c:N=>p2Focus(N,'chi_german'),t:'完成「中德合作」',f:'chi_german'},
-      out:{c:()=>(pdF('GER','ger_japan')&&atWar('CHI','JAP'))||allied('GER','JAP'),notice:1,t:'德國完成「親日路線」且中日交戰中,或德日同陣營,被召回'},ai:1},
+      out:{c:()=>!N_('GER').over/* 德國已是別國的附屬國時,不是柏林自己的決定 */&&((pdF('GER','ger_japan')&&atWar('CHI','JAP'))||allied('GER','JAP')),notice:1,t:'德國完成「親日路線」且中日交戰中,或德日同陣營,被召回(德國是別國的附屬國時不算)'},ai:1},
     {id:'CHI_bai',role:'army',n:'白崇禧',cost:150,m:{allAtk:.05},fd:{focus:{chi_guerrilla:-.25}},in:{c:()=>!alive('GXC')||allied('CHI','GXC'),t:'桂系加入統一戰線或被整編'},ai:2},
     {id:'CHI_chou',role:'air',n:'周至柔',cost:150,m:{res_air:.1},ai:2},
     {id:'CHI_chennault',role:'air',n:'陳納德',cost:150,m:{air:.1},in:{c:N=>p2Focus(N,'chi_volair')||pdF('USA','u_tigers'),t:'完成「志願航空隊」,或美國完成「飛虎隊」',f:'chi_volair'},ai:1},

@@ -129,15 +129,16 @@ function epiHome(){const E=epiS(),me=S.player,N=N_(me);if(N.war.length)return{ok
   for(const u of go){u.man=false;u.eh=1;u.path=[];delete u.ths}
   E.home={d:S.day,n:go.length,k:keep.length};log(`復員:${go.length} 個海外的師開始分批回國${keep.length?`,${keep.length} 個師留下駐守`:''}。`,'','mil');epiHomeDay();return{ok:true,n:go.length,k:keep.length}}
 function epiHomeStop(why){for(const u of S.units){delete u.eh;delete u.ehT;delete u.ehD}epiS().home=null;if(why)log(why,'','mil')}
+const HOME_PV=5;
 function epiHomeDay(){const E=epiS(),H=E.home,me=S.player;if(!H)return;if(N_(me).war.length){epiHomeStop('我國又進入戰爭,還沒上船的部隊停止回國。');return}
   const L=S.units.filter(u=>u.tag===me&&u.eh&&!u.dead);for(const u of L)if(u.gar||u.og!=null||u.ehT!=null&&u.mv&&u.mv.length&&u.mv[u.mv.length-1].s!=='pl'/* 途中被改派去駐守或邊境布防的不再叫回來(否則兩邊一直拉扯) */||!u.sea&&!u.path.length&&P[u.p].tag===me){delete u.eh;delete u.ehT;delete u.ehD}
   const R=L.filter(u=>u.eh),w=R.filter(u=>!u.sea&&!u.path.length&&u.att==null&&!(u.ehD>S.day));
   if(!R.length){log(`復員完成:${H.n} 個師都回到了本土。`,'good','mil');E.home=null;return}
   if(S.day-H.d>365){epiHomeStop(`復員告一段落:還有 ${R.length} 個師找不到路線或運輸船,留在原地待命。`);return}
   if(!w.length)return;
-  /* 目的地:沒有隔海的本土省份,不超過補給上限的八成,近的優先 */const on={};for(const u of S.units)if(!u.dead){const t=u.eh&&u.ehT!=null&&(u.sea||u.path.length)?u.ehT:mvDst(u)??u.p;/* 先走到港口再上船的師,算最後的目的地 */on[t]=(on[t]||0)+1}
+  /* 目的地:本土省份,先回大城市(勝利點 HOME_PV 以上),依勝利點的比例分配,不超過補給上限的八成;大城市滿了才去其他省份。原本挑直線最近的,從歐洲回日本會去幌筵島、豐原(0.58.2) */const on={};for(const u of S.units)if(!u.dead){const t=u.eh&&u.ehT!=null&&(u.sea||u.path.length)?u.ehT:mvDst(u)??u.p;/* 先走到港口再上船的師,算最後的目的地 */on[t]=(on[t]||0)+1}
   const D=[];for(let i=0;i<NL;i++)if(P[i].tag===me&&S.prov[i].c===me&&!colonial(me,i))D.push(i);const room=i=>(on[i]||0)<Math.floor(provCap(i)*.8);
-  let n=0;for(const u of w){if(n>=EPI_BATCH)break;n++;const c=D.filter(room).sort((a,b)=>km(u.p,a)-km(u.p,b)),t=[...c.slice(0,2),...c.filter(i=>P[i].s.length).slice(0,3)];let ok=false;
+  let n=0;for(const u of w){if(n>=EPI_BATCH)break;n++;const sc=i=>PV[i]/((on[i]||0)+1),c=D.filter(room).sort((a,b)=>(PV[b]>=HOME_PV?1:0)-(PV[a]>=HOME_PV?1:0)||sc(b)-sc(a)||km(u.p,a)-km(u.p,b)),t=[...c.slice(0,3),...c.filter(i=>P[i].s.length).slice(0,3)];let ok=false;
     for(const d of t){const r=orderUnits([u],d);if(r.ok){ok=true;u.ehT=d;on[d]=(on[d]||0)+1;mvNote(u,'pl','戰後回國');break}}if(!ok)u.ehD=S.day+7}}
 
 function epiDaily(){if(!epiOn())return;epiScan();epiMail();epiHomeDay()}

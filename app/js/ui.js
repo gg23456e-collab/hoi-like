@@ -1109,7 +1109,7 @@ function autoDefense(N){organize(N);const tag=N.tag;
      (GPT 法國局:北非打完後,73 個師全部擠到東非,圍著哈爾格薩的 2 個義大利師) */
   const farG={};let farX=0,farA=0;for(const A of far){A.reserve=false;const k=[...armyLands(N,A)][0];(farG[k]=farG[k]||[]).push(A)}N._farIdle=[];
   for(const k in farG){const bp=[],ep=new Set();for(let i=0;i<NL;i++){if(LD[i]!==+k||!friendly(tag,i))continue;let h=false;for(const q of NB[i])if(q<NL&&atWar(tag,S.prov[q].c)){h=true;ep.add(q)}if(h)bp.push(i)}
-    if(!bp.length){/* 這塊陸地上已經沒有交戰前線(首都所在的陸地除外,那是本土守軍) */let m=0;const at={};for(const A of farG[k]){A._far=false;if(A.front&&!A.front.border&&A.front.tgt!=null)continue;for(const u of armyUnits(N,A))if(!u.sea&&LD[u.p]===+k){/* 只算真的在這塊陸地上的師 */m++;at[u.p]=(at[u.p]||0)+1}}
+    if(!bp.length){/* 分到的和平邊境已經走不到(隔著海):改當預備隊,留在原地(0.58.2) */for(const A of farG[k])if(A.front&&A.front.border){A.front=null;A.reserve=true}/* 這塊陸地上已經沒有交戰前線(首都所在的陸地除外,那是本土守軍) */let m=0;const at={};for(const A of farG[k]){A._far=false;if(A.front&&!A.front.border&&A.front.tgt!=null)continue;for(const u of armyUnits(N,A))if(!u.sea&&!u.eh&&LD[u.p]===+k){/* 只算真的在這塊陸地上的師;正在分批回國的(u.eh)不算閒置 */m++;at[u.p]=(at[u.p]||0)+1}}
       if(m&&+k>=0&&(N.capital==null||LD[N.capital]!==+k))N._farIdle.push({n:m,none:true,q:+Object.keys(at).sort((x,y)=>at[y]-at[x])[0]});continue}
     let en=0;for(const u of S.units)if(!u.sea&&atWar(tag,u.tag)&&bp.some(b=>km(u.p,b)<600))en++;
     let c=0;for(const i of bp)c+=Math.max(0,provCap(i)-(S.at[i]||[]).filter(u=>!u.sea&&u.tag!==tag).length);const cap=Math.max(8,Math.min(Math.round(c*1.5),en*3));
