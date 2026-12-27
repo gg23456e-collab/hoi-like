@@ -2,8 +2,8 @@
 // 現有的師換成另一個範本:只補差額,多的裝備完成時退回。師名、集團軍、將領不變。
 // u.cv={t:新範本, d:還要幾天, d0:總天數, s0:開始時兵力, pd:{裝備:[數量,代數]}, mp:已付人力, m0:原本是不是手動指揮}
 // 期間:不能移動和進攻、組織度最高 CV_ORG;被攻擊、斷補給時暫停;用舊編制防守。
-/* 總開關(玩家和電腦一起):測試用 window.CVTON=0 關閉 */
-const cvOn=()=>typeof window!=='undefined'&&window.CVTON!==0;
+/* 總開關:還沒開放(玩家和電腦一起關)。16 局測試時莫斯科太常失守,原因查清楚、修好後再一起打開;測試用 window.CVTON=1 */
+const cvOn=()=>typeof window!=='undefined'&&!!window.CVTON;
 const CV_ORG=.5,CV_MIN=7;
 const CV_FAM={inf:'i',mot:'i',mech:'i',mtn:'i',arm:'t',marm:'t',harm:'t'};
 /* 改了多少:新範本裡有幾成的營不一樣。同類的營(輕坦換中坦、步兵換機械化)算一半 */

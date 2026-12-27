@@ -1,0 +1,7 @@
+// 南京來信照實際年數、來信視窗不被通知蓋住(H=… APP=… node tests/ux562.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
+const R=await p.evaluate(async()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));
+ const go=(days)=>{newGame('ENG',{exp:true});UI.started=true;UI.evq=[];UI.evOpen=false;S.day=1500;for(const N of Object.values(S.nations))N.war=[];rebuildIndex();refreshAll();computeSupply();computeAir();const M=N_('ENG');M.guar=['CHI'];M.guarB={CHI:S.day-days};S.ltr=null;const L=ltrS();L.m['guar:CHI']={d:S.day-days};ltrScan();return(L.q.find(q=>q.id==='chi_year')||{}).x};
+ ok('不滿一年不寄',!go(364));const a=go(365),b=go(1200),c=go(800);ok('滿一年',a&&a.includes('滿一年了')&&a.includes('收到,謝謝。」'),a);ok('三年多寫三年',b&&b.includes('滿三年了'),b);ok('兩年',c&&c.includes('滿兩年了'));
+ UI.ap.mail=true;mailAdd('CHI','南京來信',b,'');ltrShow('CHI','南京來信',b);toast('通知測試');await new Promise(r=>setTimeout(r,100));const z=e=>+getComputedStyle(e).zIndex;const t=document.getElementById('toasts'),m=document.getElementById('modal');ok('來信視窗開著時通知在後面',!!m.querySelector('.mailv')&&z(t)<z(m),[z(t),z(m)]);
+ m.hidden=true;ok('關掉後恢復',z(t)>z(m),z(t));return R});console.log(R.join('\n'));if(er.length)console.log('ERR',er.slice(0,3));await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,600));process.exit(1)})
