@@ -9,7 +9,7 @@ const {open}=require(process.env.H||'./sim/h.js');
  start(0);ok(pnVotes('CHI','JAP',pnBlocks('JAP','CHI'),'keep').length===0,'沒割到地不必表態');pnDo('JAP','CHI','keep');ok(!atWar('CHI','JAP')&&!atWar('YUN','JAP')&&N_('YUN').fac==='CN','沒割到地的跟著停戰,留在統一戰線');
  // 割到地,反對
  start(1);let bl=pnBlocks('JAP','CHI'),v=pnVotes('CHI','JAP',bl,'keep')[0];ok(v&&v.m==='YUN'&&!v.ok&&v.n===1,'剛開戰的雲南反對割地:'+(v&&v.tot));
- pnOffer('JAP','CHI','keep');ok(/反對:條約包含雲南 1 省/.test(got)&&/雲南反對:會退出統一戰線/.test(got),'視窗與確認文字寫出雲南反對');ok(/日本留下 4 省/.test(got)&&/共 4 省/.test(got),'條件與清單只算真的會割讓的 4 省');ok(!/對方/.test(got),'視窗沒有「對方」:'+(got.match(/.{12}對方.{8}/)||[''])[0]);ok(/其他代價/.test(got)&&/條件就越寬/.test(got),'寫出其他代價與條件變寬的原因');
+ pnOffer('JAP','CHI','keep');ok(/反對:條約包含雲南 1 省/.test(got)&&/雲南反對:會退出統一戰線/.test(got),'視窗與確認文字寫出雲南反對');ok(/日本留下 4 省/.test(got)&&/共 4 省/.test(got),'條件與清單只算真的會割讓的 4 省');ok(!/對方/.test(got),'視窗沒有「對方」:'+(got.match(/.{12}對方.{8}/)||[''])[0]);ok(/其他代價/.test(got)&&/就越願意談/.test(got)&&/可能只肯各自歸還/.test(got),'寫出其他代價,以及使者的條件為什麼會變');
  ok(!pnBase('JAP','CHI').some(r=>/對方/.test(r[0])),'分數表寫國名');
  pnDo('JAP','CHI','keep');ok(!atWar('CHI','JAP')&&atWar('YUN','JAP')&&!N_('YUN').fac&&own()===0,'反對的退出戰線繼續打,地沒割');ok(!atWar('GXC','JAP')&&!atWar('CHI','YUN'),'桂系跟著停戰;國民政府和雲南沒有交戰');
  // 割到地,接受(僵持很久、接近投降)
