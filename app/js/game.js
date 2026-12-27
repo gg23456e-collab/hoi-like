@@ -248,12 +248,12 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
         const tp=tplStats(N,'inf');let room=0;if(typeof mobInfo==='function'){const mi=mobInfo(N);room=Math.max(0,Math.floor((mi.thr*mi.pop-mi.sol)/Math.max(1,tp.mp||1)))}
         const need=use*60+gap+room*((tp.eq&&tp.eq.inf)||0)/3,short=need-st-prod*60;N._infS=short>0?1:0;/* 步兵裝備不夠用(坦克工廠看這個決定要不要擴編) */
         if(m>0){let fI=0;for(const l of N.lines)if(l.eq==='inf')fI+=l.f;const perF=fI>0&&prod>0?prod/fI:.5/eqCost(N,'inf');
-          if(short>0)tn=Math.min(.75,(fI+short/60/perF)/m);/* 只補現有部隊(不算新練的師)要的份 */t1=Math.max(0,Math.min(.75,(fI+(use*60+gap-st-prod*60)/60/perF)/m))}}
+          if(short>0)tn=Math.min(.75,(fI+short/60/perF)/m);/* 坦克工廠要留給步兵裝備的下限,只算現有部隊(不算新練的師):庫存要撐得過 180 天的消耗;庫存連缺額都補不滿時,缺的在 60 天內補 */t1=Math.max(0,Math.min(.75,(use+Math.max((gap-st)/180,(gap-st)/60))/perF/m))}}
       N._infN=((N._infN||0)+t1)/2;N._infT=(t0+tn)/2/* 平滑:每次只往新目標走一半,避免產線大起大落 */}
     const tg=N._infT||0;if(tg>0){const oth=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0);const wi=tg/(1-tg)*oth;if(wi>w.inf)w.inf=wi}}
   /* 坦克也依需要(電腦,所有國家相同):算法和步兵裝備相同,每 20 天以上量一次。需求 = 實際用量 × 60 天 + 現役裝甲師的缺額的 1/3(分攤到 180 天);步兵裝備夠用時,再加上還能練的新裝甲師所需坦克的 1/3,
      各型號分開算,一種多出來的不能抵另一種;可用 = 庫存 + 目前產量 × 60 天。每次只往新目標走一半。
-     步兵裝備也缺時,只在兩者原本合計的工廠裡分(其他產線不動):先給步兵裝備補現有部隊的份,再給坦克補現有裝甲師的份,剩下的留給步兵裝備;坦克不會比原本的比例少;步兵裝備不缺時可以從所有產線調,兩者合計最多占 75%。CAPT=oldtkw 恢復 */
+     步兵裝備也缺時,只在兩者原本合計的工廠裡分(其他產線不動):先給步兵裝備留現有部隊的份(庫存要撐得過 180 天的消耗,撐不過就先保留補得上的工廠),再給坦克補現有裝甲師的份,剩下的留給步兵裝備;坦克不會比原本的比例少;步兵裝備不缺時可以從所有產線調,兩者合計最多占 75%。CAPT=oldtkw 恢復 */
   if(infDyn&&w.tank&&window.CAPT!=='oldtkw'&&typeof tkOn==='function'&&tkOn()&&N._tkU){
     if(N._tkTd==null||S.day-N._tkTd>=20){N._tkTd=S.day;let tn=0;if(N.war.length&&m>0){const T=tankTpl(N),g=tankGap(N),U=N._tkU,room=N._infS?0:tankRoom(N)/* 步兵裝備不夠時不為新裝甲師加開 */;let short=0,pr=0,f=0;
         for(const k in TANK_EQ){const p=U.p[k]||0;pr+=p;for(const l of N.lines)if(l.eq===k)f+=l.f;short+=Math.max(0,(U.u[k]||0)*60+(g[k]+(T[k]||0)*room)/3-(N.stock[k]||0)-p*60)}
@@ -261,7 +261,7 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
       N._tkT=((N._tkT||0)+tn)/2}
     const tw0=Object.values(w).reduce((a,b)=>a+b,0),t0=w.tank/tw0,i0=w.inf/tw0,tt=N._tkT||0,it=N._infT||0;
     if(tt>t0){if(it>.05){const pool=i0+t0,t=Math.max(t0,Math.min(tt,pool-(N._infN||0)));w.tank=t*tw0;w.inf=(pool-t)*tw0}
-      else{const t=Math.min(tt,Math.max(t0,.75-i0));if(t>t0)w.tank=t/(1-t)*(tw0-w.tank)}}}
+      else{const nf=N._infN||0,t=Math.min(tt,Math.max(t0,.75-Math.max(i0,nf)));if(t>t0){w.tank=t/(1-t)*(tw0-w.tank);/* 步兵裝備也不能被坦克擠到低於下限 */const o=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0),wi=nf/(1-nf)*o;if(nf<1&&wi>w.inf)w.inf=wi}}}}
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   // 現役部隊或訓練中的師要用到的裝備,至少留 1 座工廠(例如補充優先把戰車線縮成 0,裝甲師就再也補不到戰車)
