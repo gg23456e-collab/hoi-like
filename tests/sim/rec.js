@@ -9,6 +9,8 @@ await p.evaluate(a=>{window.ATKLOG=a?1:undefined},process.env.ATKLOG||'');
 // EFLOG=1:另外記錄德蘇戰線雙方的師數與戰力(結果的 ef 欄位)
 await p.evaluate(a=>{window.EFLOG=a?1:undefined},process.env.EFLOG||'');
 await p.evaluate(a=>{window.MVCHECK=a?1:undefined},process.env.MVCHECK||'');
+// CVWIN=起,止:只在這段日子(遊戲第幾天)打開改編,用來分段找原因;沒設定就照遊戲的開關
+await p.evaluate(a=>{if(!a)return;const[x,y]=a.split(',').map(Number);const os=window.step;window.step=function(){window.CVTON=S.day>=x&&S.day<y?1:0;return os.apply(this,arguments)}},process.env.CVWIN||'');
 // ALTF=ITA:義大利電腦走非歷史國策(斯特雷沙);加入英法陣營後,盟友和德國交戰滿 7 天就對德國宣戰(模擬玩家用「加入盟友的戰爭」)
 await p.evaluate(a=>{window.ALTF=a||undefined;if(window.ALTF!=='ITA')return;const os=window.step;let wd=null;window.step=function(){const r=os.apply(this,arguments);const I=N_('ITA');if(I&&I.alive&&I.altStresa&&alive('GER')&&!atWar('ITA','GER')&&(allied('ITA','ENG')||allied('ITA','FRA'))&&(atWar('ENG','GER')||atWar('FRA','GER'))){if(wd==null)wd=S.day;if(S.day-wd>=7){declareWar('ITA','GER',{force:true});_R.itaWar=dateOf(S.day).y+'/'+dateOf(S.day).m}}else wd=null;return r}},process.env.ALTF||'');await p.evaluate(()=>{newGame('SWI',{exp:true});UI.started=true;computeSupply();rebuildIndex();computeAir();window.ask=function(t,ti,tx,o,d){try{(o[d||0]||o[0])[1]()}catch(e){}};
  /* 新和談機制:記錄每次談和(日期、雙方、條件) */if(typeof pnDo==='function'){const o=window.pnDo;window.pnDo=function(a,b,k){const x=dateOf(S.day);(_R.pn=_R.pn||[]).push(x.y+'/'+x.m+' '+a+'-'+b+' '+k);return o.apply(this,arguments)}}
