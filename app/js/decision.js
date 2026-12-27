@@ -23,7 +23,7 @@ const DECISIONS={
     vis:CND.tension(15),avail:CND.all(CND.tension(15),{f:N=>window.CAPT==='oldwp'||(N.ws||0)<.995,t:'戰爭支持還沒滿(100% 時再宣傳也沒有效果)',v:N=>`${Math.round((N.ws||0)*100)}%`}),
     fx:[['ws',.05]],
     ai:N=>(N.ws||0)<.4&&S.wt>=25},
-  // 戰時通用決議:讓中後期累積的政治點數有地方用;電腦在政治點數 300 以上、符合條件時使用
+  // 戰時通用決議:讓中後期累積的政治點數有地方用;電腦怎麼選見 dec58.js 的 ppSpend(這裡的 300 點只在 CAPT=oldpp 用)
   emer_prod:{n:'緊急生產',d:'工廠延長班次、暫停民生訂單。90 天內軍工產出 +15%;工人過勞、物資配給更緊,穩定度立刻 −2%。',cat:'eco',cost:50,cd:180,open:true,
     vis:CND.atWar(),avail:CND.atWar(),fx:[['spirit','dec_prod',90],['stab',-.02]],
     ai:N=>(N.pp||0)>=300&&N.lines.some(l=>l.f>0)},
@@ -89,7 +89,7 @@ function decListUI(N){const out=[];const dd=N.decDoneD||{};for(const[id,D]of Obj
   /* 有對象的決議目前一個對象都沒有:仍顯示成灰色,寫出原因(免得以為決議不見了) */
   if(D.targets&&!ts.length&&!seen.size&&!recent.length&&!(D.once&&(N.decDone||[]).some(k=>k.startsWith(id+':'))))out.push({id,t:null,D,none:true})}return out}
 // AI:每 10 天考慮一次
-function aiDecisions(N){for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!decCheck(N,id,t).ok)continue;try{if(D.ai(N,t))execDecision(N,id,t)}catch(e){console.error(e)}}}
+function aiDecisions(N){if(N.war.length&&typeof ppSpend==='function'&&ppOn())return ppSpend(N);for(const{id,t,D}of decList(N)){if(!D.ai)continue;if(!decCheck(N,id,t).ok)continue;try{if(D.ai(N,t))execDecision(N,id,t)}catch(e){console.error(e)}}}
 
 // 冷卻天數:有 cdN 時依國家狀態(例如完成國策後減半)
 function decCdDays(N,D){const c=D.cdN?D.cdN(N):D.cd;const r=S.exp?Math.min(.75,mods(N).decCd||0):0;/* 國策:決議冷卻縮短 */return r?Math.max(1,Math.round(c*(1-r))):c}
