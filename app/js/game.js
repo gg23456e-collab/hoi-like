@@ -1001,9 +1001,10 @@ function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c)
     log(`我軍收復${pname(p)},交還${nm(q.c)}`+(pt.length?`:${nm(q.c)}拿回${pt.join('、')},${nm(old)}失去這些產能。`:'。'),pt.length&&(q.mil||q.civ||PV[p]>=5)?'good':'')}
   // 本土省份(勝利點 5 以下,重要城市另有通知)被佔領:暫停並可定位,免得事後才在戰報裡發現
   /* 本土小省份(勝利點 5 以下)收回時也寫日誌,和失守的通知對應(重要城市由 cityNews 通知) */if(tag===S.player&&homeLand0(tag,p)&&PV[p]<5&&atWar(tag,old)){const R=N_(tag)._rt&&N_(tag)._rt[p];log(`我軍收復本土省份${pname(p)}${R&&R.on!=null?'(自動收復)':''}。`,'good','mil')}
-  if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){const hw=smallIsle(old,p)?'本國離島':'本土省份';log(`${hw}${pname(p)}被${nm(tag)}佔領。${defPriNote(old,p,tag)}`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`${hw}${pname(p)}被${nm(tag)}佔領`,false,p)}
-  if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(capNews(p,tag,old),'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!`,true,p);/* 打下首都當天就投降:和會以剛打下的這座首都為準(見 confBuild) */if(N_(old))N_(old).capFell={p,d:S.day};relocateCapital(old)}
+  if(old===S.player&&P[p].tag===old)N_(old)._adNow=true;/* 本土失地:持續自動防禦隔天重新分配 */if(old===S.player&&P[p].tag===old&&PV[p]<5&&typeof window!=='undefined'&&window.autoPauseHit){const hw=smallIsle(old,p)?'本國離島':'本土省份';log(`${hw}${pname(p)}被${nm(tag)}佔領。${rtTxt(p)}${defPriNote(old,p,tag)}`,'bad');if(!homeExile(N_(old)))window.autoPauseHit('home',`${hw}${pname(p)}被${nm(tag)}佔領`,false,p)}
+  if(p===N_(old)?.capital){if(tag===S.player||old===S.player||allied(S.player,tag)||allied(S.player,old))log(capNews(p,tag,old)+rtTxt(p),'big');if(old===S.player&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`首都${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔!${rtTxt(p)}`,true,p);/* 打下首都當天就投降:和會以剛打下的這座首都為準(見 confBuild) */if(N_(old))N_(old).capFell={p,d:S.day};relocateCapital(old)}
   if(typeof gqSay==='function')gqSay(p,tag,old);/* 將軍打下名城的一句話 */
+  if(S.rtP)delete S.rtP[p];
   checkCapitulation(old);if(q.o!==old)checkCapitulation(q.o)}
 // 重要城市易手的通知:與玩家直接相關的勝利點 5 以上城市;盟友的勝利點 10 以上,附庸國或和我國接壤的盟友城市勝利點 5 以上
 function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
@@ -1016,8 +1017,8 @@ function cityNews(p,tag,old){const pl=S.player;if(!pl||!P[p].c.length)return;
     log(`${nm(tag)}的部隊收復了${pname(p)},交還${own===pl?'我國':nm(own)}${pt.length?`:拿回${pt.join('、')}`:''}。`,'good');return}
   if(friendlyNow&&own===pl&&nowC===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('good',`我軍收復了${pname(p)}(勝利點 ${PV[p]})`,false,p);
   if(friendlyNow){/* 戰功:用這場仗的攻方部隊(和省份卡「上次在此的戰鬥」相同),沒有戰鬥紀錄時才看省內與正在進攻的師 */const bt0=typeof BT!=='undefined'&&BT.get(p);const ids=bt0&&bt0.at===tag&&bt0.a&&bt0.a.size?bt0.a:undefined;const cr=tag===pl&&typeof p2Credit==='function'?p2Credit(pl,p,ids):'';if(tag===pl&&typeof p2RecCity==='function')p2RecCity(pl,p,ids);const ca=cr&&window.CAPT!=='oldcr'?p2CreditA(pl,p,ids):null;const nt=ca&&ca.A.obj==null?'(集團軍沒有設定進攻目標,是旗下的師另外下令或移動途中接戰打下的)':'';log(own===pl&&nowC===pl?`${cr||'我軍'}收復了${pname(p)}${nt}!`:`${tag===pl?cr||'我軍':nm(tag)}攻佔了${pname(p)}(${nm(old)})${nt}。`,'good')}
-  else if(own===nowC){/* 奪回我方佔領的城市:和本土城市失守一樣寫出經過 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':seaHow(p,tag)||(bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)');log(`${nm(own)}奪回了${pname(p)}${how}。`,'bad');/* 我方佔領的城市被打回去:勝利點 10 以上和本土城市一樣跳視窗,5~9 只暫停並可定位 */if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`我方佔領的${pname(p)}(勝利點 ${PV[p]})失守,由${nm(own)}奪回${how}。`,PV[p]>=10,p)}
-  else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':seaHow(p,tag)||(bt&&bt.at===tag?btHowTxt(bt,tag):'(城裡沒有我軍守備,敵軍直接開進城)');log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。${old===pl&&P[p].tag===pl?defPriNote(pl,p,tag):''}`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。`,true,p)}}
+  else if(own===nowC){/* 奪回我方佔領的城市:和本土城市失守一樣寫出經過 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':seaHow(p,tag)||(bt&&bt.at===tag?btHowTxt(bt,tag):rtTxt(p)?'(守軍先前已經被打退,敵軍開進城)':'(城裡沒有我軍守備,敵軍直接開進城)');log(`${nm(own)}奪回了${pname(p)}${how}。${rtTxt(p)}`,'bad');/* 我方佔領的城市被打回去:勝利點 10 以上和本土城市一樣跳視窗,5~9 只暫停並可定位 */if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`我方佔領的${pname(p)}(勝利點 ${PV[p]})失守,由${nm(own)}奪回${how}。${rtTxt(p)}`,PV[p]>=10,p)}
+  else{/* 失守時寫出怎麼丟的:打了幾天、幾師對幾師,或城裡根本沒有守軍 */const bt=typeof BT!=='undefined'&&BT.get(p);const how=old!==pl?'':seaHow(p,tag)||(bt&&bt.at===tag?btHowTxt(bt,tag):rtTxt(p)?'(守軍先前已經被打退,敵軍開進城)':'(城裡沒有我軍守備,敵軍直接開進城)');log(`${pname(p)}${old===pl?'失守':`(${nm(old)})失守`},被${nm(tag)}攻佔${how}。${rtTxt(p)}${old===pl&&P[p].tag===pl?defPriNote(pl,p,tag):''}`,'bad');if(old===pl&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('city',`${pname(p)}(勝利點 ${PV[p]})失守,被${nm(tag)}攻佔${how}。${rtTxt(p)}`,true,p)}}
 /* 本土省份失守時:玩家的自動防禦設了「優先」方向,而入侵的國家不是那個方向,提醒去檢查設定(同一個入侵國 90 天內只提醒一次;只提醒,不改設定) */
 function defPriNote(pl,p,tag){const N=N_(pl);if(!N||!N.autoDef||!N.defPref)return '';const pri=Object.keys(N.defPref).filter(t=>N.defPref[t]==='pri'&&alive(t));if(!pri.length)return '';
   if(pri.includes(tag)||pri.includes(OVERLORD[tag]))return '';N._priW=N._priW||{};if(S.day-(N._priW[tag]??-999)<90)return '';N._priW[tag]=S.day;
@@ -1181,6 +1182,18 @@ function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E)
 function btDefNote(nD,nDp,nDw,dt,td,own){const pl=S.player;const L=[];const inP=td?td.includes(pl):dt===pl;if(!inP&&own&&nD>0&&dt&&allied(pl,dt))L.push('守軍全是盟軍,沒有我國部隊');
   if(inP&&nDp!=null&&nDp<nD)L.push(`其中我國 ${nDp} 師、盟軍 ${nD-nDp} 師`);if(nDw&&nDw<nD)L.push(`戰場寬度只容得下 ${nDw} 師同時上場`);return L.length?`(${L.join(';')})`:''}
 /* 從海上或空中打下的城市:寫出登陸的師數和守軍,不是「城裡沒有守備」 */let _seaCap=null;function seaHow(p,tag){const c=_seaCap;return c&&c.p===p&&c.tag===tag&&c.d===S.day?`(${nm(tag)} ${c.n} 個師${c.para?'空降':'從海上登陸'},${c.m?`擊退了城裡的 ${c.m} 個守軍師`:'城裡沒有守軍'})`:''}
+/* 玩家的守軍組織度耗盡、被打退(0.58.1,只是文字,不影響任何判斷):原本戰報完全不寫,只看得到「有人去接班」,會以為城是被換班換空的。
+   S.rtP[省份]={d0,d,n:{師:退到哪裡},w:已提醒};同一場仗(或停不到 RT_GAP 天又打)算在一起,省份易手就清掉。換班退下、被殲滅的不算。 */
+const RT_GAP=5;
+function rtRec(d,E){if(!S.player||d.tag!==S.player||d.dead||d.sea||d.p===E)return;const L=S.rtP=S.rtP||{},t=BT.get(E);for(const k in L)if(S.day-L[k].d>60&&!BT.has(+k))delete L[k];
+  let q=L[E];if(!q||Math.max(q.d,q.d0)+RT_GAP<(t?t.d0:S.day))q=L[E]={d0:t?t.d0:S.day,d:S.day,n:{}};q.d=S.day;q.n[d.id]=d.p}
+/* 現在不在當地的才算(退下又回來的不算) */
+function rtOut(E){const q=S.rtP&&S.rtP[E];if(!q)return null;const here=(S.at[E]||[]).filter(u=>!u.sea&&u.tag===S.player),h=new Set(here.map(u=>u.id)),ids=Object.keys(q.n).filter(i=>!h.has(+i));if(!ids.length)return null;
+  const c={};for(const i of ids)c[q.n[i]]=(c[q.n[i]]||0)+1;const ps=Object.keys(c).sort((a,b)=>c[b]-c[a]||a-b);return{q,n:ids.length,here:here.length,to:ps.slice(0,3).map(p=>pname(+p)).join('、')+(ps.length>3?' 等地':'')}}
+function rtSay(E){const o=rtOut(E);if(!o||o.q.w||o.q.d!==S.day||o.n<2||o.n<=o.here)return;const c=S.prov[E].c;if(c!==S.player&&!allied(S.player,c))return;/* 已經丟掉:寫在失守通知裡 */o.q.w=1;
+  log(`${pname(E)}的我軍撐不住了:${o.n+o.here} 個師裡有 ${o.n} 個組織度耗盡,被打退到${o.to}。${o.here?`還在${PV[E]>=5?'城裡':'當地'}的有 ${o.here} 個師。`:`${PV[E]>=5?'城裡':'當地'}已經沒有我軍。`}`,'warn','mil')}
+/* 失守通知後面加的一句;超過 RT_GAP 天前的不算這場仗 */
+function rtTxt(E){const o=rtOut(E),t=BT.get(E);if(!o||S.day-o.q.d>RT_GAP&&!t)return'';return`這場仗有 ${o.n} 個師組織度耗盡,${o.n>1?'先後':''}退往${o.to}。`}
 function btHowTxt(bt,tag){return `(${nm(tag)}最多 ${bt.maxA} 師進攻,守軍最多 ${bt.maxD} 師${btDefNote(bt.maxD,bt.maxDp,bt.maxDw,bt.dt,bt.td?[...bt.td]:null,bt.E!=null&&(P[bt.E].tag===S.player||S.prov[bt.E].o===S.player))},打了 ${S.day-bt.d0+1} 天)`}
 /* 除錯紀錄(預設關閉,只在 window.ATKLOG 開著時記錄;不存檔、不顯示在介面、不影響任何判斷):每次進攻下令時的估計戰力比,與戰鬥結束時的結果。
    window.__atkPred[進攻國|省份] = 最近一次下令時的估計;window.__atkLog = 每場進攻一筆(tests/sim 的 ATKLOG=1 會一起輸出) */
@@ -1241,9 +1254,10 @@ function battles(){S.battles=[];
     S.battles.push({E,from:A.map(a=>a.p),r,at,dt,ap,dp,nA:A.length,nAall:groups.get(E).length,nD:D.length,nDall:Dall.length,us:A,ds:D,wA,wD,dirs,zA:zoneMod(at,E,nbz),zD:zoneMod(dt,E,nbz),coA,coD,bomb});if(bomb)for(const d of Dall)d.entr=Math.max(0,d.entr-bomb);genXP(A);genXP(D);
     // 正在被攻擊的防守部隊當天不恢復組織度(否則戰力比低於 1 時永遠不會崩潰)
     for(const d of Dall)d._bt=S.day;
-    for(const d of Dall)if(d.org<=.03){const s=d.str;retreat(d,A[0].tag);ctbHit(pa,d,d.dead?s:s-d.str,E)}
+    for(const d of Dall)if(d.org<=.03){const s=d.str;retreat(d,A[0].tag);rtRec(d,E);ctbHit(pa,d,d.dead?s:s-d.str,E)}
     // 測試版:守軍全部撤走時,打贏的部隊(組織度 30% 以上)直接跟進佔領,追擊消耗組織度 20%,不必再從原地走一趟(否則增援常常先到,打贏也拿不到地)
     if(S.exp&&!(S.at[E]||[]).some(d=>!d.sea&&A.some(a=>atWar(a.tag,d.tag))))advanceInto(E,groups.get(E));
+    rtSay(E);
     /* 長途移動途中經過敵軍省份、戰力比低於 0.35(和攻勢受挫停止同一門檻):不硬打,取消移動並通知玩家 */
     if(r<.35){const cx={};for(const a of A)if(a.path.length>1&&a.path[a.path.length-1]!==E){if(a.tag===S.player){const dst=a.path[a.path.length-1];cx[dst]=(cx[dst]||0)+1}a.att=null;a.path=[]}
       for(const dst in cx)log(dtl(`前往${pname(+dst)}的 ${cx[dst]} 個師停下了:途中的${pname(E)}有敵軍 ${Dall.length} 師,硬打沒有勝算。`,`勝算只有 ${r.toFixed(2)},低於 0.35 就不硬打,移動已取消。`),'warn')}
