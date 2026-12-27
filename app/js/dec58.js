@@ -50,5 +50,5 @@ Object.assign(DECISIONS,{
     tok:N=>N.sv&&S.day-N.sv.d<D8.VCD?`冷卻中,還要 ${D8.VCD-(S.day-N.sv.d)} 天`:true,note:(t,N)=>[t&&N.fac?`現在的加入意願 ${inviteScore(t,N.fac).s}/${INV_NEED}`:'',d8VisTxt(N)].filter(Boolean).join(';'),
     fx:t=>[['fn',`一年內,${t?nm(t):'對方'}加入我國陣營的意願 +${INV_W.sv}`,N=>{N.sv={t,d:S.day}}]]},
   d8_rest:{d8:1,n:'前線輪休',d:`讓部隊輪流到後方休息。${D8.REST} 天內組織恢復 +${p8(D8.ORG)},軍工產出 −${p8(D8.ORGC)}。不會疊加。`,cat:'war',cost:40,cd:D8.DAYS,open:true,vis:d8V(D8WAR),avail:D8WAR,fx:[['spirit','d8_rest',D8.REST]],ai:d8Ai(d8WantRest)},
-  d8_convoy:{d8:1,n:'護航動員',d:`商船編隊航行,船塢先修護航艦。${D8.DAYS} 天內受到的通商破壞 −${p8(D8.RAID)},造艦速度 −${p8(D8.SHIP)}。不會疊加。`,cat:'war',cost:40,cd:D8.DAYS,open:true,vis:d8V(D8WAR,N=>N.cDock>=1),avail:{f:N=>N.war.length>0&&N.cDock>=1,t:'交戰中,而且至少有 1 座造船廠'},note:(t,N)=>`目前因通商破壞減產 ${pct(N.raid||0)}`,fx:[['spirit','d8_convoy',D8.DAYS]],ai:d8Ai(d8WantConvoy)},
+  d8_convoy:{d8:1,n:'護航動員',d:`商船編隊航行,船塢先修護航艦。${D8.DAYS} 天內受到的通商破壞 −${p8(D8.RAID)},造艦速度 −${p8(D8.SHIP)}。不會疊加。`,cat:'war',cost:40,cd:D8.DAYS,open:true,vis:d8V(D8WAR,N=>N.cDock>=1),avail:{f:N=>N.war.length>0&&N.cDock>=1,t:'交戰中,而且至少有 1 座造船廠'},note:(t,N)=>`目前因通商破壞減產 ${p8(N.raid||0)}`,fx:[['spirit','d8_convoy',D8.DAYS]],ai:d8Ai(d8WantConvoy)},
 });

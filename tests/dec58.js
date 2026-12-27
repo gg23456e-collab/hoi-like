@@ -14,6 +14,7 @@ const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+
  {const N=nw('USA');ok('沒有陣營就沒有國事訪問',!!N.fac||!decList(N).some(x=>x.id==='d8_visit'))}
  {const N=nw('JAP');N.war=['CHI'];N_('CHI').war=['JAP'];N._m=null;refreshAll();const L=()=>decList(N).map(x=>x.id);ok('戰時換成戰時的',!L().includes('d8_works')&&L().includes('d8_rest')&&L().includes('d8_convoy'));
   N._m=null;const a=mods(N),o=a.org,mo=a.milOut||0,r=a.raidDef||0,sh=a.shipOut||0;
+  {const h=pane();ok('戰時總覽打得開',h.includes('前線輪休')&&h.includes('目前因通商破壞減產'))}
   execDecision(N,'d8_rest');execDecision(N,'d8_convoy');const z=mods(N);ok('兩個效果和代價',near(z.org,o+.1)&&near(z.milOut,mo-.05)&&near(z.raidDef,r+.15)&&near(z.shipOut,sh-.1));
   S.day+=90;sp(N);ok('輪休 90 天到期',!hasSpirit(N,'d8_rest')&&hasSpirit(N,'d8_convoy'));N.war=[];N._m=null;sp(N);ok('和平後結束',!hasSpirit(N,'d8_convoy'));ok('沒有造船廠不能護航',!condOK(DECISIONS.d8_convoy.avail,{war:['X'],cDock:0}))}
  {const N=nw('GER');N.ai=true;N.pp=100;const w=[];N.adv=p2Adv('GER').map(a=>a.id);ok('有想做的事就先存著',(()=>{const D=DECISIONS.calm.ai,s=N.stab;N.stab=.3;const y=d8Hold(N);N.stab=s;return y&&N.pp===100})());
