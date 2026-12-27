@@ -1,6 +1,6 @@
 // 電腦使用改編(H=… APP=… node tests/cvtai.js)
 const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
-const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=()=>{};
+await p.evaluate(()=>{window.CVTON=1});const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=()=>{};
  const mk=()=>{newGame(null,{exp:true});computeSupply();rebuildIndex();refreshAll();computeAir();const N=N_('ENG');for(const t of['arm1','mot1','arm2'])if(!has(N,t))N.done.push(t);N._m=null;aiTplGen(N,N.tpl.arm);for(const u of S.units)if(u.tag==='ENG'){u.str=1;u.path=[];u.gar=false}for(const k of['tank','mtank','htank','inf','mot','art'])N.stock[k]=2000;genSync(N);N.mp=500;N._cvd=null;N.train=[];N.war=['GER'];N_('GER').war=['ENG'];return N};
  const cv=()=>S.units.filter(u=>u.tag==='ENG'&&u.cv),inf=()=>cv().filter(u=>u.type==='inf').length,arm=()=>cv().filter(u=>u.type==='arm').length;
  const mi=window.mobInfo,ct=window.capThreat,hd=window.homeDanger;const full=v=>{window.mobInfo=function(){const m=mi.apply(this,arguments);return Object.assign({},m,{pen:v})}};

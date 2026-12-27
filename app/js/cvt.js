@@ -2,6 +2,8 @@
 // 現有的師換成另一個範本:只補差額,多的裝備完成時退回。師名、集團軍、將領不變。
 // u.cv={t:新範本, d:還要幾天, d0:總天數, s0:開始時兵力, pd:{裝備:[數量,代數]}, mp:已付人力, m0:原本是不是手動指揮}
 // 期間:不能移動和進攻、組織度最高 CV_ORG;被攻擊、斷補給時暫停;用舊編制防守。
+/* 總開關:還沒開放(玩家和電腦一起關)。等電腦學會判斷自己的坦克產量養不養得起,再一起打開;測試用 window.CVTON=1 */
+const cvOn=()=>typeof window!=='undefined'&&!!window.CVTON;
 const CV_ORG=.5,CV_MIN=7;
 const CV_FAM={inf:'i',mot:'i',mech:'i',mtn:'i',arm:'t',marm:'t',harm:'t'};
 /* 改了多少:新範本裡有幾成的營不一樣。同類的營(輕坦換中坦、步兵換機械化)算一半 */
@@ -21,7 +23,7 @@ function cvPlan(N,us,t,max){const no={},ok=[];for(const u of us){const w=cvWhy(u
   return{ok,L,go,n,no,need,back,mp,days:Math.ceil(days/(1+(mods(N).trainSpd||0)))}}
 function cvGive(N,k,v,g){if(v>1e-6)genAdd(N,k,v,isGenEq(k)&&genOn()?Math.max(0,Math.min(GEN_EQ[k].f.length-1,Math.floor((g==null?genDef(N,k):g)+1e-6))):null)}
 function cvTake(N,pd,k,v){const x=Math.min(N.stock[k]||0,v);if(!(x>0))return;const g=pay(N,{eq:{[k]:x}},1,'tr')[k];const o=pd[k];pd[k]=o?[o[0]+x,g==null||o[1]==null?o[1]:(o[1]*o[0]+g*x)/(o[0]+x)]:[x,g==null?null:g]}
-function cvStart(N,us,t){let n=0;for(const u of us){if(cvWhy(u,t))continue;const d=cvDiff(N,u,t);if(d.mp>0&&N.mp<d.mp)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)+1e-6<d.need[k]))continue;
+function cvStart(N,us,t){let n=0;if(!cvOn())return 0;for(const u of us){if(cvWhy(u,t))continue;const d=cvDiff(N,u,t);if(d.mp>0&&N.mp<d.mp)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)+1e-6<d.need[k]))continue;
     const days=cvDays(N,u,t),pd={};for(const k in d.need)cvTake(N,pd,k,d.need[k]);const mp=Math.max(0,d.mp);N.mp-=mp;u.cv={t,d:days,d0:days,s0:u.str,pd,mp,m0:u.man?1:0};u.man=true;u.path=[];u.att=null;u.org=Math.min(u.org,CV_ORG);n++}
   return n}
 /* 取消:已付的裝備和人力退回,天數不保留 */
@@ -50,7 +52,7 @@ function cvTxt(u){return u.cv?`改編成${(N_(u.tag).tpl[u.cv.t]||{}).n||'新編
 const CV_STEP=10,CV_R=.03;
 function cvRear(u){if(cvWhy(u,'arm')||u.hg!=null||u.og!=null||u.gar||u.vol||u.elite||u._xf||u._stg>S.day||u._rf>S.day||cgLock(u))return false;
   for(const q of NB[u.p])if(q<NL)for(const r of NB[q])if(r<NL&&(atWar(u.tag,S.prov[r].c)||hostileUnits(u.tag,r).length))return false;return true}
-function aiConvert(N){if(!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.day-N._cvd<CV_STEP)return;N._cvd=S.day;const T=N.tpl&&N.tpl.arm;if(!T||!has(N,'arm1')||!tplCanUse(N,T))return;
+function aiConvert(N){if(!cvOn()||!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.day-N._cvd<CV_STEP)return;N._cvd=S.day;const T=N.tpl&&N.tpl.arm;if(!T||!has(N,'arm1')||!tplCanUse(N,T))return;
   const us=S.units.filter(u=>u.tag===N.tag&&(UT(u),true));if(capThreat(N)){for(const u of us)if(u.cv)cvCancel(N,u);return}
   if(aiUnderstrength(N)||confCapped(N))return;
   const tp=tplStats(N,'arm'),mn=Object.keys(TANK_EQ).filter(k=>tp.eq[k]).sort((a,b)=>tp.eq[b]-tp.eq[a])[0];if(!mn||!((N.stock[mn]||0)>0))return;
@@ -60,4 +62,4 @@ function aiConvert(N){if(!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.day-N._cv
   const W=N._cvN=N._cvN||{i:0,t:0};const main=u=>{const e=UT(u).eq;return Object.keys(TANK_EQ).filter(k=>e[k]).sort((a,b)=>e[b]-e[a])[0]};
   if(full&&N.war.length&&room>0&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id).slice(0,room);W.i+=go(L,false)}
   /* 新裝甲師優先:還練得出新裝甲師時,坦克先留給新師,舊的不換 */if(left>0&&(room<=0||full&&N.war.length))W.t+=go(us.filter(u=>u.type==='arm'&&u.tp!=='arm'&&main(u)!==mn&&cvRear(u)).sort((a,b)=>b.str-a.str||a.id-b.id),false)}
-if(typeof window!=='undefined')Object.assign(window,{aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});
+if(typeof window!=='undefined')Object.assign(window,{cvOn,aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});

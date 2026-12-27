@@ -1,6 +1,6 @@
 // 師團改編:只補差額、退回、天數、期間不動、暫停、取消、存檔(H=… APP=… node tests/cvt.js)
 const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
-const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));const near=(a,b,e)=>Math.abs(a-b)<(e||1e-3);
+await p.evaluate(()=>{window.CVTON=1});const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));const near=(a,b,e)=>Math.abs(a-b)<(e||1e-3);
  const mk=()=>{newGame('SOV',{exp:true});window.ask=()=>{};window.autoPauseHit=()=>{};const N=N_('SOV');for(const t of['arm1','mot1','arm2','mech1','eng1'])if(TECH[t]&&!has(N,t))N.done.push(t);N._m=null;N.tpl.o={n:'輕坦師',b:{arm:4,inf:1,art:1}};N.tpl.w={n:'新裝甲師',b:{marm:4,mech:2,art:1}};N.tpl.e={n:'工兵步兵師',b:{inf:5,art:1,eng:1}};N.tpl.q={n:'中坦師',b:{marm:4,inf:1,art:1}};
   computeSupply();rebuildIndex();const L=S.units.filter(u=>u.tag==='SOV'&&!u.sea&&!disbandWhy(u)).slice(0,6);for(const u of L){u.type='arm';u.tp='o';u.str=1;u.org=.9;u.path=[];u.man=false;genU(u,'inf')}rebuildIndex();Object.assign(N.stock,{mtank:1000,tank:0,inf:5000,mot:500,art:500});genSync(N);N.mp=1000;return{N,L}};
  let{N,L}=mk();ok('可以改編',L.length===6&&L.every(u=>cvWhy(u,'w')===''),L.map(u=>cvWhy(u,'w')));
