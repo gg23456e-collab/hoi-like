@@ -1191,7 +1191,7 @@ function rtRec(d,E){if(!S.player||d.tag!==S.player||d.dead||d.sea||d.p===E)retur
 function rtOut(E){const q=S.rtP&&S.rtP[E];if(!q)return null;const here=(S.at[E]||[]).filter(u=>!u.sea&&u.tag===S.player),h=new Set(here.map(u=>u.id)),ids=Object.keys(q.n).filter(i=>!h.has(+i));if(!ids.length)return null;
   const c={};for(const i of ids)c[q.n[i]]=(c[q.n[i]]||0)+1;const ps=Object.keys(c).sort((a,b)=>c[b]-c[a]||a-b);return{q,n:ids.length,here:here.length,to:ps.slice(0,3).map(p=>pname(+p)).join('、')+(ps.length>3?' 等地':'')}}
 function rtSay(E){const o=rtOut(E);if(!o||o.q.w||o.q.d!==S.day||o.n<2||o.n<=o.here)return;const c=S.prov[E].c;if(c!==S.player&&!allied(S.player,c))return;/* 已經丟掉:寫在失守通知裡 */o.q.w=1;
-  log(`${pname(E)}的我軍撐不住了:${o.n+o.here} 個師裡有 ${o.n} 個組織度耗盡,被打退到${o.to}。${o.here?`還在${PV[E]>=5?'城裡':'當地'}的有 ${o.here} 個師。`:`${PV[E]>=5?'城裡':'當地'}已經沒有我軍。`}`,'warn','mil')}
+  log(`${pname(E)}的我軍撐不住了:${o.here?`${o.n+o.here} 個師裡有 ${o.n} 個`:`${o.n} 個師全部`}組織度耗盡,被打退到${o.to}。${o.here?`還在${PV[E]>=5?'城裡':'當地'}的有 ${o.here} 個師。`:`${PV[E]>=5?'城裡':'當地'}已經沒有我軍。`}`,'warn','mil')}
 /* 失守通知後面加的一句;超過 RT_GAP 天前的不算這場仗 */
 function rtTxt(E){const o=rtOut(E),t=BT.get(E);if(!o||S.day-o.q.d>RT_GAP&&!t)return'';return`這場仗有 ${o.n} 個師組織度耗盡,${o.n>1?'先後':''}退往${o.to}。`}
 function btHowTxt(bt,tag){return `(${nm(tag)}最多 ${bt.maxA} 師進攻,守軍最多 ${bt.maxD} 師${btDefNote(bt.maxD,bt.maxDp,bt.maxDw,bt.dt,bt.td?[...bt.td]:null,bt.E!=null&&(P[bt.E].tag===S.player||S.prov[bt.E].o===S.player))},打了 ${S.day-bt.d0+1} 天)`}

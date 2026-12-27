@@ -16,5 +16,6 @@ const {open}=require(process.env.H);(async()=>{const{b,p}=await open(581);const 
   ok('首都失守也寫',/首都南京!這場仗有 2 個師組織度耗盡,先後退往徐州。/.test(m2),m2.slice(0,400));
   const W=id('武漢');for(const u of S.units)if(u.p===W)u.p=X;S.rtP={[W]:{d0:S.day,d:S.day,n:{[all[0].id]:X,[all[1].id]:X}}};rebuildIndex();S.log.length=0;capture(W,'JAP');const m3=msgs();
   ok('大城市失守也寫',/武漢失守.*守軍先前已經被打退.*這場仗有 2 個師組織度耗盡,先後退往徐州。/.test(m3),m3.slice(0,400));
+  S.rtP={[X]:{d0:S.day,d:S.day,n:{[all[0].id]:K,[all[1].id]:K}}};for(const u of S.units)if(u.p===X&&u.tag==='CHI')u.p=id('重慶');rebuildIndex();S.log.length=0;rtSay(X);ok('全部被打退的寫法',msgs().includes('徐州的我軍撐不住了:2 個師全部組織度耗盡,被打退到南京。當地已經沒有我軍。'),msgs());
   S.rtP={[X]:{d0:0,d:0,n:{1:J}}};S.day+=20;ok('很久以前的不算',rtTxt(X)==='');
   return o});for(const x of R)console.log(x);await b.close();process.exit(R.some(x=>x.startsWith('錯'))?1:0)})().catch(e=>{console.log('ERR',e.message.slice(0,500));process.exit(1)});
