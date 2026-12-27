@@ -60,7 +60,7 @@ const EV={
   second:['上次的答覆,我一字不改地帶回去了。他們要我再來問一次。','門口的衛兵還認得我。','信換了一封,想說的事情還是同一件。'],
   first:['我國政府希望,這場戰爭能在雙方都還有餘地的時候結束。','我帶來的只有一封信。請您看完再回答。','打仗的理由,兩邊都講過很多次了。今天想談的是怎麼停。','一路上我經過了兩邊的陣地。兩邊的士兵,看起來都很累。'],
 };
-const EV_END=.85,EV_UP=1.5,EV_LONG=730,EV_NEW=120;
+const EV_END=.85,EV_UP=1.5,EV_LONG=730,EV_NEW=120,EV_OTH=365;
 // 這次的條件換算成省數(以我國這一邊的角度)
 function evTerm(me,x,bl,k){const M=new Set(pnSide(me));let a=0,b=0;const A={};for(const l of bl)if(M.has(l.c)){a+=l.ps.length;A[l.c]=(A[l.c]||0)+l.ps.length}else b+=l.ps.length;return{d:S.day,k,a,b,A}}
 function evTermTxt(me,t,o){const r=[],v=t.k==='restore'?'歸還':'留下',L=pnTagL(me,t.A);for(const[x,n]of L.slice(0,3))r.push(`${x===me?'我國':nm(x)}${v} ${n} 省`);if(L.length>3)r.push(`其他 ${L.length-3} 個盟友${v} ${L.slice(3).reduce((s,x)=>s+x[1],0)} 省`);if(t.b)r.push(`${o?nm(o):'對方'}${v} ${t.b} 省`);
@@ -74,7 +74,8 @@ function evSay(x,me,bl,k){const X=N_(x),ws=(S.warStart||{})[pnKey(x,me)],R=S.evL
   if(last&&last.k==='restore'&&k==='keep'&&now.a>now.b)G.push('wide');
   if(now.b>=now.a&&pnForce(x,me)>=EV_UP*Math.max(1,pnForce(me,x)))G.push('up');
   if(ws!=null&&S.day-ws>=EV_LONG)G.push('long');G.push(r.n>=3?'third':r.n===2?'second':'first');
-  let line=null;for(const g of G){const L=EV[g].filter(s=>!r.u[s]&&!(g==='city'&&!last&&s.startsWith('上次')));if(L.length){line=L[Math.floor(rh('envoy',S.day)*L.length)%L.length];break}}
-  if(!line){const L=EV[G[G.length-1]];line=L[r.n%L.length]}r.u[line]=1;r.last=now;
+  /* 別國使者一年內說過的先避開(兩國同一天來,不會說一樣的話);都說過了才放寬 */const oth=new Set();for(const t in R)if(t!==x)for(const s in R[t].u)if(R[t].u[s]>S.day-EV_OTH)oth.add(s);
+  let line=null;for(const far of[1,0]){for(const g of G){const L=EV[g].filter(s=>!r.u[s]&&!(far&&oth.has(s))&&!(g==='city'&&!last&&s.startsWith('上次')));if(L.length){line=L[Math.floor(rh('envoy',S.day)*L.length)%L.length];break}}if(line)break}
+  if(!line){const L=EV[G[G.length-1]];line=L[r.n%L.length]}r.u[line]=Math.max(1,S.day);r.last=now;
   const say=line.replace(/\{新都\}/g,pname(X.capital)).replace(/\{舊都\}/g,X.capMvF!=null?pname(X.capMvF):'').replace(/\{城\}/g,city>=0?pname(city):'').replace(/\{年\}/g,ws!=null?dateOf(ws).y:'');
   const ds=d=>{const t=dateOf(d);return `${t.y}/${t.m}/${t.d}`};return{say,prev:last?`上次的條件(${ds(last.d)}):${evTermTxt(me,last,x)}\n這次的條件:${evTermTxt(me,now,x)}`:`條件:${evTermTxt(me,now,x)}`}}
