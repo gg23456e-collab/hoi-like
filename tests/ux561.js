@@ -1,4 +1,4 @@
-// 只留沒有命令的師、上不了船的提醒(H=… APP=… node tests/ux57.js)
+// 只留沒有命令的師、上不了船的提醒(H=… APP=… node tests/ux561.js)
 const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));
 const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=()=>{};newGame('GER',{exp:true});UI.started=true;computeSupply();rebuildIndex();refreshAll();computeAir();const N=N_('GER');
  const by={};for(const u of S.units)if(u.tag==='GER'&&!u.sea)(by[u.p]=by[u.p]||[]).push(u);const p0=+Object.keys(by).sort((a,b)=>by[b].length-by[a].length)[0],us=by[p0],d=NB[p0].find(q=>q<NL&&S.prov[q].c==='GER'),d2=NB[p0].filter(q=>q<NL&&S.prov[q].c==='GER')[1];for(const u of us)u.path=[];
