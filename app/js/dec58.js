@@ -1,7 +1,7 @@
-// 平時與戰時的六個決議(0.58):公共工程、學術交流、國事訪問、前線輪休、護航動員、安撫佔領區。設計:docs/待辦.md「平時與戰時的決議」。CAPT=nodec58 關閉
+// 平時與戰時的五個決議(0.58):公共工程、學術交流、國事訪問、前線輪休、護航動員。設計:docs/待辦.md「平時與戰時的決議」。CAPT=nodec58 關閉
 'use strict';
 /* 所有國家同一套規則;每個都不和自己疊加,冷卻從執行那天算 */
-const D8={CONS:.1,CONSC:.03,RES:.05,ORG:.1,ORGC:.05,RAID:.15,SHIP:.1,OCC:.1,OCCC:.1,DAYS:180,REST:90,VIS:365,VCD:180};
+const D8={CONS:.1,CONSC:.03,RES:.05,ORG:.1,ORGC:.05,RAID:.15,SHIP:.1,DAYS:180,REST:90,VIS:365,VCD:180};
 const d8On=()=>!!S.exp&&window.CAPT!=='nodec58';
 const D8W={end:N=>N.war.length>0,endTxt:'進入戰爭'};
 Object.assign(SPIRITS,{
@@ -9,7 +9,6 @@ Object.assign(SPIRITS,{
   d8_study:{n:'學術交流',d:'兩國的研究人員交換論文,也交換彼此的咖啡。',m:{res:D8.RES},end:N=>N.war.length>0||!(N.xch&&alive(N.xch.t)&&!N_(N.xch.t).war.length),endTxt:'其中一國進入戰爭或已經不存在',onEnd:N=>{delete N.xch}},
   d8_rest:{n:'前線輪休',d:'部隊輪流退到後方,洗澡、睡覺,換一雙乾的襪子。',m:{org:D8.ORG,milOut:-D8.ORGC},end:N=>!N.war.length,endTxt:'戰爭結束'},
   d8_convoy:{n:'護航動員',d:'船塢先修護航艦,新船晚一點再造。',m:{raidDef:D8.RAID,shipOut:-D8.SHIP},end:N=>!N.war.length,endTxt:'戰爭結束'},
-  d8_occ:{n:'安撫佔領區',d:'發還徵收的糧食,重新開放市場和學校。',m:{occRes:-D8.OCC,occOut:-D8.OCCC},end:N=>!N.war.length,endTxt:'戰爭結束'},
 });
 
 // ---------- 學術交流 ----------
@@ -37,15 +36,9 @@ function d8WantRest(N){if(aiUnderstrength(N))return false;let n=0,l=0;const mx=1
 /* 護航動員:少損失的軍工產出,要大過少造的船(都用工廠數比) */
 function d8RaidGain(N){const r=N.raid||0,k=1-Math.min(.9,mods(N).raidDef||0);if(r<=0||k<=0)return 0;const raw=r/k,af=raw*(1-Math.min(.9,(mods(N).raidDef||0)+D8.RAID));return (r-af)*(N.cMil||0)}
 function d8WantConvoy(N){const dk=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);return d8RaidGain(N)>Math.min(N.cDock||0,dk)*D8.SHIP}
-/* 安撫佔領區:往後 180 天少掉的抵抗,換回多少工廠產出、保住多少條補給線(抵抗 60% 會切斷補給),和少收的產出比 */
-function d8OccCalc(N){const R=S.resist||[];let gain=0,cost=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(q.c!==N.tag||!occupiedForeign(i))continue;const f=q.civ+q.mil+q.dock,m=occMult(i),r=R[i]||0,last=(N._occR||{})[i],up=last==null?0:Math.max(0,r-last.r)/Math.max(1,S.day-last.d)*D8.DAYS;/* 照最近的速度推到 180 天後 */
-    cost+=f*m*D8.OCCC;const e0=Math.min(1,r+up),e1=Math.min(1,r+up*(1-D8.OCC));gain+=f*(e0-e1)*.7*.5;if(r<.6&&e0>=.6&&e1<.6)gain+=1+f}return{gain,cost}}
-function d8OccNote(N){const R=S.resist||[],o={};for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&occupiedForeign(i)){const p=(N._occR||{})[i];o[i]=p&&S.day-p.d<30?p:{r:R[i]||0,d:S.day}}N._occR=o}
-function d8WantOcc(N){const c=d8OccCalc(N);d8OccNote(N);return c.gain>c.cost}
 
 const D8PEACE={f:N=>!N.war.length,t:'沒有戰爭'},D8WAR={f:N=>N.war.length>0,t:'交戰中'};
 const d8V=(c,g)=>({f:N=>d8On()&&c.f(N)&&(!g||g(N)),t:c.t});
-const d8Occ=N=>{for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag&&occupiedForeign(i))return true;return false};
 const p8=x=>Math.round(x*100)+'%';
 Object.assign(DECISIONS,{
   d8_works:{d8:1,n:'公共工程',d:`同時開工修路、建水壩。${D8.DAYS} 天內建造速度 +${p8(D8.CONS)},但有更多民用工廠要供應民生。開戰就提早結束;期間不會疊加。`,cat:'eco',cost:50,cd:D8.DAYS,open:true,vis:d8V(D8PEACE),avail:D8PEACE,fx:[['spirit','d8_works',D8.DAYS]],ai:d8Ai(d8WantWorks)},
@@ -58,5 +51,4 @@ Object.assign(DECISIONS,{
     fx:t=>[['fn',`一年內,${t?nm(t):'對方'}加入我國陣營的意願 +${INV_W.sv}`,N=>{N.sv={t,d:S.day}}]]},
   d8_rest:{d8:1,n:'前線輪休',d:`讓部隊輪流到後方休息。${D8.REST} 天內組織恢復 +${p8(D8.ORG)},軍工產出 −${p8(D8.ORGC)}。不會疊加。`,cat:'war',cost:40,cd:D8.DAYS,open:true,vis:d8V(D8WAR),avail:D8WAR,fx:[['spirit','d8_rest',D8.REST]],ai:d8Ai(d8WantRest)},
   d8_convoy:{d8:1,n:'護航動員',d:`商船編隊航行,船塢先修護航艦。${D8.DAYS} 天內受到的通商破壞 −${p8(D8.RAID)},造艦速度 −${p8(D8.SHIP)}。不會疊加。`,cat:'war',cost:40,cd:D8.DAYS,open:true,vis:d8V(D8WAR,N=>N.cDock>=1),avail:{f:N=>N.war.length>0&&N.cDock>=1,t:'交戰中,而且至少有 1 座造船廠'},note:(t,N)=>`目前因通商破壞減產 ${pct(N.raid||0)}`,fx:[['spirit','d8_convoy',D8.DAYS]],ai:d8Ai(d8WantConvoy)},
-  d8_occ:{d8:1,n:'安撫佔領區',d:`發還徵收的糧食,放寬管制。${D8.DAYS} 天內佔領區抵抗成長 −${p8(D8.OCC)},佔領區產出 −${p8(D8.OCCC)}。不會疊加。`,cat:'pol',cost:40,cd:D8.DAYS,open:true,vis:d8V(D8WAR,d8Occ),avail:{f:N=>N.war.length>0&&d8Occ(N),t:'交戰中,而且手上有佔領區'},fx:[['spirit','d8_occ',D8.DAYS]],ai:d8Ai(d8WantOcc)},
 });
