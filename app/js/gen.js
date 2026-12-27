@@ -97,6 +97,18 @@ const tkOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldtk');
 function tankUseTick(N){if(!tkOn())return;const L=N._tkL;if(L&&S.day-L.d<TK_STEP)return;const p=N._pTk||{},s={},q={};for(const k in TANK_EQ){s[k]=N.stock[k]||0;q[k]=p[k]||0}
   if(L){const dd=Math.max(1,S.day-L.d),u=N._tkU,o={},pr={};for(const k in TANK_EQ){const made=q[k]-(L.p[k]||0),x=Math.max(0,((L.s[k]||0)+made-s[k])/dd);o[k]=u?((u.u[k]||0)+x)/2:x;pr[k]=made/dd}N._tkU={d:S.day,u:o,p:pr}}
   N._tkL={d:S.day,s,p:q}}
+/* 裝甲師養不養得起(0.57,所有國家相同):電腦決定要不要把步兵師改成裝甲師;玩家的改編視窗也顯示同一個數字。
+   每 20 天量一次打仗時每個裝甲師損失多少坦克 = 補充用掉的 + 兵力減少的(整師被殲滅算全部);訓練、改編、援外不算。平滑後記住最激烈的時候(N._tkW.x,每師每月)。
+   還沒打過大仗時先用 TKW_BASE(1942 年德蘇實際約 5~6)。養得起幾個 = (庫存 − 缺額 + TKW_MON 個月的產量) ÷ (每師每月損失 × TKW_MON),只算範本主力型號 */
+const TKW_BASE=6,TKW_MON=12;
+const tkOf=e=>{let s=0;for(const k in TANK_EQ)s+=e[k]||0;return s};
+function tankWearTick(){if(!S.exp||S.day%TK_STEP)return;const by={};for(const u of S.units)if(u.type==='arm')(by[u.tag]=by[u.tag]||[]).push(u);
+  for(const N of Object.values(S.nations)){if(!N.alive)continue;const us=by[N.tag]||[],W=N._tkW=N._tkW||{e:0,x:0},m={};let ls=W.r||0;W.r=0;const o=W.m||{},dd=W.d!=null?S.day-W.d:0;
+    for(const u of us){const e=tkOf(UT(u).eq);m[u.id]=[u.str,u.tp,e];const p=o[u.id];if(p){if(p[1]===u.tp)ls+=e*(p[0]-u.str)}else ls+=e*(1-u.str)}
+    /* 不見的師:被殲滅才算(解散的不算) */for(const i in o)if(!m[i]&&!(W.x0&&W.x0[i]))ls+=o[i][0]*o[i][2];
+    const n=(us.length+Object.keys(o).length)/2;if(dd>0&&n>0&&N.war.length){W.e+=(Math.max(0,ls)/n/dd*30-W.e)*.25;W.x=Math.max(W.x,W.e)}W.m=m;W.d=S.day;delete W.x0}}
+function tankWear(N){return Math.max(TKW_BASE,N._tkW&&N._tkW.x||0)}
+function tankCarry(N,t){const eq=tplStats(N,t||'arm').eq||{},tot=tkOf(eq);if(!tot)return null;const g=tankGap(N),p=(N._tkU&&N._tkU.p)||{};let s=0;for(const k in TANK_EQ)if((eq[k]||0)>=tot*.2)s+=(N.stock[k]||0)-g[k]+(p[k]||0)*30*TKW_MON;return Math.max(0,Math.floor(s/(tankWear(N)*TKW_MON)))}
 const tankTpl=N=>{const e=tplStats(N,'arm').eq||{},o={};for(const k in TANK_EQ)if(e[k])o[k]=e[k];return o};
 function tankGap(N){const g={tank:0,mtank:0,htank:0};for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq;for(const k in g)if(e[k])g[k]+=e[k]*(1-u.str)}return g}
 /* 還能再練幾個裝甲師:裝甲師兩成的上限、動員上限取較少的;至少算 1 個 */

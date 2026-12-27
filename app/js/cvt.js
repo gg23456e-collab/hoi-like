@@ -2,8 +2,8 @@
 // 現有的師換成另一個範本:只補差額,多的裝備完成時退回。師名、集團軍、將領不變。
 // u.cv={t:新範本, d:還要幾天, d0:總天數, s0:開始時兵力, pd:{裝備:[數量,代數]}, mp:已付人力, m0:原本是不是手動指揮}
 // 期間:不能移動和進攻、組織度最高 CV_ORG;被攻擊、斷補給時暫停;用舊編制防守。
-/* 總開關:還沒開放(玩家和電腦一起關)。等電腦學會判斷自己的坦克產量養不養得起,再一起打開;測試用 window.CVTON=1 */
-const cvOn=()=>typeof window!=='undefined'&&!!window.CVTON;
+/* 總開關(玩家和電腦一起):測試用 window.CVTON=0 關閉 */
+const cvOn=()=>typeof window!=='undefined'&&window.CVTON!==0;
 const CV_ORG=.5,CV_MIN=7;
 const CV_FAM={inf:'i',mot:'i',mech:'i',mtn:'i',arm:'t',marm:'t',harm:'t'};
 /* 改了多少:新範本裡有幾成的營不一樣。同類的營(輕坦換中坦、步兵換機械化)算一半 */
@@ -35,7 +35,7 @@ function cvDone(N,u){const c=u.cv;if(!N.tpl[c.t]){cvCancel(N,u);return false}
   const a=UT(u),s1=u.str,s2=r<1?Math.max(Math.min(s1,c.s0),s1*r):s1,b=tplStats(N,c.t);
   for(const k of new Set([...Object.keys(a.eq),...Object.keys(b.eq)])){const old=(a.eq[k]||0)*s1,p=c.pd[k]||[0,null],nw=(b.eq[k]||0)*s2;if(p[0]>0&&isGenEq(k)&&genOn())genMix(u,k,old,p[0],p[1]);const ex=old+p[0]-nw;if(ex>0)cvGive(N,k,ex,isGenEq(k)&&genOn()?genU(u,k):null)}
   const give=a.mp*s1+c.mp-b.mp*s2;if(give>0)N.mp+=give;
-  u.str=s2;u.tp=c.t;u.type=b.cat;if(!c.m0)u.man=false;delete u.cv;return true}
+  u.str=s2;u.tp=c.t;u.type=b.cat;if(N._tkW){const M=N._tkW.m=N._tkW.m||{};if(b.cat==='arm')M[u.id]=[s2,c.t,tkOf(b.eq)];else(N._tkW.x0=N._tkW.x0||{})[u.id]=1}/* 損失從改編完成時算起 */if(!c.m0)u.man=false;delete u.cv;return true}
 /* 每天移動之前:改編中的師不移動、不進攻(任何自動命令都一樣) */
 function cvHold(){for(const u of S.units)if(u.cv&&!u.sea){if(u.path.length)u.path=[];if(u.att!=null)u.att=null;u.man=true}}
 const cvPaused=u=>u._bt===S.day||!!u.sea||!inSupply(u);
@@ -45,8 +45,8 @@ function cvTick(){let R=null;for(const u of S.units){const c=u.cv;if(!c)continue
 const cvLeft=u=>Math.ceil(u.cv.d/(1+(mods(N_(u.tag)).trainSpd||0)));
 function cvTxt(u){return u.cv?`改編成${(N_(u.tag).tpl[u.cv.t]||{}).n||'新編制'}中,${cvPaused(u)?'暫停(正在挨打或斷補給),':''}剩 ${cvLeft(u)} 天`:''}
 /* ---------- 電腦使用改編(所有國家相同,規則和玩家一樣) ----------
-   一、戰時動員率到門檻、不能再練新師時(和平時期不換:那時碰到的只是平時的動員門檻),用後方最弱的步兵師改成裝甲師(原本坦克堆在倉庫:1941/12 英國動員率 42.4%、中坦 119 輛開不了訓)。裝甲師最多約兩成。
-   二、裝甲師已經約兩成,或戰時動員滿了練不了新的,才把後方的舊型裝甲師換成現在的裝甲師範本(輕坦換中坦);還練得出新裝甲師時,坦克先留給新師。
+   一、戰時動員率到門檻、不能再練新師時(和平時期不換:那時碰到的只是平時的動員門檻),用後方最弱的步兵師改成裝甲師(原本坦克堆在倉庫:1941/12 英國動員率 42.4%、中坦 119 輛開不了訓)。要換幾個看養不養得起(gen.js tankCarry:庫存加 12 個月產量,夠不夠補所有裝甲師 12 個月的損失),不寫死比例。
+   二、裝甲師已經約兩成(練新師的上限),或戰時動員滿了練不了新的,才把後方的舊型裝甲師換成現在的裝甲師範本(輕坦換中坦);還練得出新裝甲師時,坦克先留給新師。
    只動後方:兩省以內沒有敵方省份或敵軍;守軍、待命登陸、志願軍、精銳、增援中的師不動。倉庫先留現有的師要補的。每 10 天最多全軍 3%。
    首都受威脅時全部停下;本土丟掉 5% 以上時不拿步兵換裝甲。CAPT='nocv' 關閉 */
 const CV_STEP=10,CV_R=.03;
@@ -58,8 +58,8 @@ function aiConvert(N){if(!cvOn()||!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.
   const tp=tplStats(N,'arm'),mn=Object.keys(TANK_EQ).filter(k=>tp.eq[k]).sort((a,b)=>tp.eq[b]-tp.eq[a])[0];if(!mn||!((N.stock[mn]||0)>0))return;
   /* 現有的師還缺多少:先留給補充 */const gap={};for(const u of us)if(!u.sea&&u.str<1){const e=UT(u).eq;for(const k in e)gap[k]=(gap[k]||0)+e[k]*(1-u.str)}
   const arm=us.filter(u=>u.type==='arm'||u.cv&&u.cv.t==='arm').length,room=Math.floor(us.length/5)-arm-N.train.filter(t=>t.t==='arm').length,full=mobInfo(N,tp.mp).pen>(N.war.length?AI_MOB_WAR:0);
-  let left=Math.max(1,Math.round(us.length*CV_R));const go=(L,keep)=>{let n=0;for(const u of L){if(left<=0)break;const d=cvDiff(N,u,'arm',1);if(d.mp>0&&N.mp<d.mp+5)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)<d.need[k]+(gap[k]||0)+(keep&&tp.eq[k]||0)))continue;const m=cvStart(N,[u],'arm');n+=m;left-=m}return n};
+  let left=Math.max(1,Math.round(us.length*CV_R));const go=(L,keep)=>{let n=0;for(const u of L){if(left<=0)break;if(keep&&tankCarry(N,'arm')<arm+N.train.filter(t=>t.t==='arm').length+n+1)break;const d=cvDiff(N,u,'arm',1);if(d.mp>0&&N.mp<d.mp+5)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)<d.need[k]+(gap[k]||0)))continue;const m=cvStart(N,[u],'arm');n+=m;left-=m}return n};
   const W=N._cvN=N._cvN||{i:0,t:0};const main=u=>{const e=UT(u).eq;return Object.keys(TANK_EQ).filter(k=>e[k]).sort((a,b)=>e[b]-e[a])[0]};
-  if(full&&N.war.length&&room>0&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id).slice(0,room);W.i+=go(L,false)}
+  if(full&&N.war.length&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id);W.i+=go(L,true)}
   /* 新裝甲師優先:還練得出新裝甲師時,坦克先留給新師,舊的不換 */if(left>0&&(room<=0||full&&N.war.length))W.t+=go(us.filter(u=>u.type==='arm'&&u.tp!=='arm'&&main(u)!==mn&&cvRear(u)).sort((a,b)=>b.str-a.str||a.id-b.id),false)}
 if(typeof window!=='undefined')Object.assign(window,{cvOn,aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});
