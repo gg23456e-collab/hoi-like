@@ -386,6 +386,7 @@ function orderFeedback(us,r,res){if(!res.ok)return;
   const wr=[],rw=[];/* rw:路線提醒,排在最前面 */
   /* 目的地在盟友的土地上,旁邊就是我國的敵人,但盟友沒有參戰:下令時就說不能從那裡進攻 */
   if(friendly(S.player,r)&&S.prov[r].c!==S.player){const en=[...new Set(NB[r].filter(q=>q<NL&&atWar(S.player,S.prov[q].c)&&!canStrike(S.player,r,q)).map(q=>nm(S.prov[q].c)))];if(en.length)rw.push(`${nm(S.prov[r].c)}沒有和${en.slice(0,2).join('、')}交戰,部隊到了${pname(r)}也不能從那裡進攻`)}
+  {const x=siegeTxt(S.player,r);if(x)wr.push(x)}
   let m=`${res.ok} 個師團${enemy?'進攻':'前往'}${pname(r)}`;
   if(sea.length){const sk=sea.map(u=>straitRisk(S.player,u.sea.route)).join('');if(sk)wr.push(sk);const d=Math.max(...sea.map(u=>u.sea.days));m+=sea.length===res.ok?`,經海路${sea[0].sea.inv?'登陸':'運輸'},約 ${d} 天`:`(其中 ${sea.length} 個經海路,約 ${d} 天)`;if(us._wait)m+=`(${us._wait.n} 個師從 ${us._wait.ports} 個港口出發,會等齊後同一天一起登陸)`;if(sea.some(u=>u.sea.auto))m+=sea.some(u=>u.sea.auto==='thru')?'(陸路要穿過敵區或中立國,自動改走海路)':'(陸路比海路慢一倍以上,自動改走海路)';if(sea.some(u=>u.sea.danger))m+='。注意:航線會被敵艦威脅,'+routeWorstTxt(S.player,sea.find(u=>u.sea.danger).sea.route);
     if(sea.some(u=>u.sea.inv)&&enemy){const v=invPow(S.player,sea.filter(u=>u.sea.inv),r);if(v.nD){const x=v.ap/Math.max(1,v.dp*.8);wr.push(`登陸預估:登陸戰力 ${Math.round(v.ap)}(登陸時攻擊力打折),守軍 ${v.nD} 師、防禦 ${Math.round(v.dp)}。登陸戰力要超過守軍的 0.8 倍才能成功,目前約為需要的 ${x.toFixed(2)} 倍${x<1?'(不夠:登陸失敗會兵力減半、組織度歸零)':x<1.3?'(勉強,守軍增援就會失敗)':''}。這是現在的守軍,抵達時可能已經增加。航行途中被敵艦攻擊還會再損失兵力。`)}else wr.push(`登陸預估:${pname(r)}目前沒有守軍,抵達時沒有守軍就直接登陸成功。`);wr.push(landSupTxt(S.player,r))}}
@@ -1888,10 +1889,11 @@ function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
   ${b.wA&&b.wD?`<span>寬度</span><span>攻方 ${b.wA}${b.dirs>1?`(${b.dirs} 個方向夾擊;${window.CAPT==='oldwidth'?'每多一個方向 +50%,最多 2 倍':'每多一個方向 +35%,最多 1.75 倍'})`:''} : 守方 ${b.wD}${b.wA>b.wD?`<span style="color:#e0c070"> · 攻方可上場的師約為守方的 ${(b.wA/b.wD).toFixed(1)} 倍</span>`:''}</span>`:''}
   <span>戰力</span><span>攻 ${Math.round(b.ap)} : 守 ${Math.round(b.dp)}</span>
   <span>優勢</span><span style="${col}">${b.r>=1?'攻方':'守方'} ${(b.r>=1?b.r:1/b.r).toFixed(2)} 倍${me?(adv>1.1?'(我方佔優)':adv<.9?'(我方劣勢)':'(勢均力敵)'):''}</span>
-  <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退${rfT?'(守軍持續增援中,實際會更久)':'(沒有新的援軍的話)'}`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>
+  <span>預估</span><span>${stopped?'攻方組織耗盡,攻勢已停頓':!D.length?'守方已撤退':dDays<=aDays?`守方${dd(dDays)}後組織崩潰撤退${rfT?'(守軍持續增援中,實際會更久)':'(只算現在場上的師,沒算趕來的援軍)'}`:`攻方${dd(aDays)}後攻勢停頓`}</span></div>
   ${(()=>{const n=[];if(S.exp&&!stopped&&D.length&&dDays<=aDays){const oa=avg(A,u=>u.org-lossA*dDays*strOrg(u));if(oa<.3)n.push(`預計守軍撤退時,攻方組織度只剩約 ${pct(Math.max(0,oa))},低於 30% 的師無法立即追擊佔領(追擊需要 30% 以上,並再消耗 20%),要等休整或後續部隊跟上`)}
     {const w=(l,t)=>{const k=l.filter(u=>strOrg(u)>1).length;if(k&&!stopped)n.push(`${t}有 ${k} 個師兵力低於 50%,組織度掉得更快(兵力 30% 時 2 倍,10% 以下 3 倍)`)};w(D,'守方');w(A,'攻方')}
     if(!stopped){const r=btInSum(p),w=(k,t)=>k?`${t}補進 ${k} 個師`:'',x=[w(r.d,'守方'),w(r.a,'攻方')].filter(Boolean);if(x.length&&r.n>0)n.push(`過去 ${r.n} 天${x.join('、')}${r.d&&dDays<=aDays?'。預估天數沒有把之後的援軍算進去':''}`)}
+    /* 援軍進城會少多少組織度 */if(!stopped&&D.length&&typeof siegeK==='function'){const k=siegeK(b.dt,p);if(k<1)n.push(`攻方有 ${b.r.toFixed(1)} 倍優勢:現在進城的援軍,組織度只剩約 ${Math.max(1,Math.round(k*100))}%`)}
     /* 守軍換班:攻方有裝甲師、守軍被壓著打時較難換(ai.js drFree) */if(S.exp&&!stopped&&D.length&&typeof drFree==='function'){const k=drFree(p);if(k<.995){const w=[drArm(p)<.995?'攻方裝甲部隊壓著':'',drPress(p)<.995?'守軍被壓著打':''].filter(Boolean).join('、');n.push(`${w},${k<=.005?'來不及換班':`較難換班(同時接班的師約為平常的 ${Math.round(k*100)}%)`}`)}}
     if(me==='d'&&b.dirs>1&&b.wA>b.wD)n.push(`敵軍從 ${b.dirs} 個方向進攻,攻方戰場寬度增加 ${Math.round((b.wA/b.wD-1)*100)}%,守方寬度不變:後面的守軍再多也上不了場。奪回或守住側翼的省份(減少進攻方向),比再往這一省加兵有效`);
     if(me==='a'&&!stopped&&b.r<.35)n.push('戰力比過低,繼續進攻只會耗損組織度與兵力。集團軍自己發動的進攻會自動停止;手動下令的進攻請自行撤回');
@@ -2029,7 +2031,7 @@ function reinfPlan(p){const N=N_(S.player),tag=S.player;const w=weakAt(N,p);if(!
 function reinfGo(p){const R=reinfPlan(p);if(!R){toast(`${pname(p)}目前沒有守軍不足的問題。`,'');return}
   if(!R.pick.length){toast(R.room<=0?`${pname(p)}已達補給上限(含正在前往的部隊),不能再增派。`:`附近 30 天內走得到的閒置師都調不出來(前線與重要城市至少留 1 個師、組織度要 50% 以上)。`,'warn');return}
   const by={};for(const c of R.pick){const k=pname(c.u.p);by[k]=(by[k]||0)+1}const mx=Math.max(...R.pick.map(c=>c.days));
-  askYes(`派 ${R.pick.length} 個師增援${pname(p)}(${R.w.why}):\n・從 ${Object.entries(by).map(([k,n])=>`${k} ${n} 師`).join('、')} 出發\n・最慢約 ${mx} 天抵達\n・${R.ok?'抵達後應該足以應付鄰近敵軍':R.pick.length>=R.room?'已補到補給上限,抵達後可能仍然不足':'附近能調的師不夠,抵達後可能仍然不足'}`,'派兵','取消').then(y=>{if(!y)return;
+  askYes(`派 ${R.pick.length} 個師增援${pname(p)}(${R.w.why}):\n・從 ${Object.entries(by).map(([k,n])=>`${k} ${n} 師`).join('、')} 出發\n・最慢約 ${mx} 天抵達\n・${R.ok?'抵達後應該足以應付鄰近敵軍':R.pick.length>=R.room?'已補到補給上限,抵達後可能仍然不足':'附近能調的師不夠,抵達後可能仍然不足'}${(x=>x?'\n・'+x:'')(siegeTxt(S.player,p))}`,'派兵','取消').then(y=>{if(!y)return;
     const us=R.pick.map(c=>c.u).filter(u=>!u.cv);const res=orderUnits(us,p);markManual(us);orderFeedback(us,p,res);UI.dirty=true;renderPane(true);renderPinfo()})}
 window.reinfGo=reinfGo;window.reinfPlan=reinfPlan;window.weakGarrison=weakGarrison;/* 測試用 */
 // ---------- 開始畫面 ----------
