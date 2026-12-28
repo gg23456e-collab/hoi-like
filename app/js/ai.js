@@ -1119,6 +1119,7 @@ function fleetDetach(N,f,k){const w=fleetPart(f,k);if(!w)return null;const g=add
 const taskOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='notask');
 const TASK_MIN=30;/* 最少派這麼多戰力(和「本土受威脅」的最低量相同),不派一兩艘船 */
 function homeGuardNeed(N){const H=homeSeas(N);if(!H.size)return 0;const tag=N.tag;let en=0,own=0;for(const g of S.fleets){if(isSubFleet(g))continue;if(g.tag===tag){own+=surfStr(g);continue}if(!atWar(tag,g.tag))continue;const X=N_(g.tag);if(!X)continue;const r=navRange(X);if([...H].some(y=>r.has(y))&&homeSeaDist(N,g.tag).has(g.z))en+=surfStr(g)}return own>=en?en*1.3:0}
+/* 在家:本土海域,或緊鄰本土海域的母港(英國的母港在北海西側) */const atHome=(N,D,z)=>D(z)===0||z===N.homeZone&&D(z)<=1;
 function fleetHops(f,z){const g={z:f.z,tag:f.tag,path:[]};return f.z===z?0:orderFleet(g,z)?g.path.length:1e9}
 // info:{hold:[海域],block:{z}|null,want:[{t,zs}](想登陸、缺制海權,依優先順序),ok:Set(已有制海權、還沒登陸的目標海域),cap:同時幾件,fx}
 function fleetTasks(N,info){const tag=N.tag,fx=info.fx,hd=homeSeaDist(N,tag),D=x=>hd.has(x)?hd.get(x):99,end=f=>f.path.length?f.path[f.path.length-1]:f.z;const F=()=>S.fleets.filter(f=>f.tag===tag&&!isSubFleet(f));const busy=new Set();let sent=0;
@@ -1127,9 +1128,9 @@ function fleetTasks(N,info){const tag=N.tag,fx=info.fx,hd=homeSeaDist(N,tag),D=x
   for(const f of F()){if(f._tz==null)continue;const z=f._tz,live=info.ok.has(z)||info.hold.includes(z)||info.block&&info.block.z===z||info.want.some(o=>o.zs.includes(z));
     if(live&&surfStr(f)>=enemyNear(tag,z)*1.5&&(f.path.length||f.z===z)){f._inv=Math.max(f._inv||0,S.day+60);busy.add(z)}else if(f.path.length&&live)busy.add(z);else if(!(f._inv>S.day)||!live||f.z!==z)f._tz=null/* 追擊離開了崗位:重新分配,通常就近回去 */}
   const idle=f=>f._tz==null&&!f.path.length;
-  const guard=()=>F().filter(f=>D(end(f))<=1).reduce((a,f)=>a+surfStr(f),0),hn=homeGuardNeed(N);
-  const send=(z)=>{if(busy.has(z))return true;const nd=need(z);const L=F().filter(idle).map(f=>[fleetHops(f,z),f]).filter(a=>a[0]<1e9).sort((a,b)=>a[0]-b[0]||surfStr(b[1])-surfStr(a[1]));
-    for(const [,f] of L){const me=surfStr(f),give=D(f.z)<=1&&D(z)>1?Math.min(me,guard()-hn):me,want=Math.max(nd,f.z===z||!navSafeOn()?0:fleetPathEnemy(f,z)*fx);if(give<want||!(me>0))continue;
+  /* 看家只算留在本土海域和母港的船;其他隔壁海域(例如比斯開灣)算派出去了 */const atH=z=>atHome(N,D,z);const guard=()=>F().filter(f=>atH(end(f))).reduce((a,f)=>a+surfStr(f),0),hn=homeGuardNeed(N);
+  const send=(z)=>{if(busy.has(z))return true;if(!atH(z)&&hn>0&&guard()<hn)return false;/* 看家的不夠:先不往外派,閒著的回來 */const nd=need(z);const L=F().filter(idle).map(f=>[fleetHops(f,z),f]).filter(a=>a[0]<1e9).sort((a,b)=>a[0]-b[0]||surfStr(b[1])-surfStr(a[1]));
+    for(const [,f] of L){const me=surfStr(f),give=atH(f.z)&&!atH(z)?Math.min(me,guard()-hn):me,want=Math.max(nd,f.z===z||!navSafeOn()?0:fleetPathEnemy(f,z)*fx);if(give<want||!(me>0))continue;
       let g=f;if(me-want>=TASK_MIN){const w=fleetPart(f,want/me);if(w){/* w.st 是要派出去的那份 */const o={...f,ships:w.st};if(surfStr(o)<=give)g=fleetCut(f,w.st)}}
       if(g===f&&give<me)continue;/* 分不開又不能整支走 */
       if(g.z!==z&&!orderFleet(g,z))continue;g._tz=z;g._inv=S.day+90;busy.add(z);sent++;S._hzC=null;return true}return false};
@@ -1138,6 +1139,12 @@ function fleetTasks(N,info){const tag=N.tag,fx=info.fx,hd=homeSeaDist(N,tag),D=x
   /* 沒有事做的回母港集合;岸上還有我方部隊的留在那裡掩護 */
   if(N.homeZone!=null)for(const f of F().filter(idle)){if(D(f.z)<=1||f._inv>S.day||S.units.some(u=>u.tag===tag&&!u.sea&&P[u.p].tag!==tag&&P[u.p].s.includes(f.z)))continue;fleetGoBack(f,N.homeZone)}
   return sent}
+/* 追落單的敵艦(電腦大國,所有國家相同):只派夠用的船去,不整支出動;已經有夠強的艦隊在路上就不再派;離開本土海域時,先留夠看家的 */
+function fleetChase(N,f,z){const tag=N.tag,hd=homeSeaDist(N,tag),D=x=>hd.has(x)?hd.get(x):99,me=surfStr(f);const nd=Math.max(TASK_MIN,Math.max(seaEnemyAt(tag,z),seaControl(tag,z).en,navSafeOn()?fleetPathEnemy(f,z):0)*1.3);
+  const F=S.fleets.filter(g=>g.tag===tag&&!isSubFleet(g)),end=g=>g.path.length?g.path[g.path.length-1]:g.z;if(F.some(g=>g!==f&&end(g)===z&&surfStr(g)>=nd))return false;
+  let give=me;if(atHome(N,D,f.z)&&!atHome(N,D,z)){const hn=homeGuardNeed(N);if(hn>0)give=Math.min(me,F.filter(g=>atHome(N,D,end(g))).reduce((a,g)=>a+surfStr(g),0)-hn)}if(give<Math.min(nd,me))return false;
+  if(me-nd>=TASK_MIN){const w=fleetPart(f,nd/me);if(w&&surfStr({...f,ships:w.st})<=give){const g=fleetCut(f,w.st);if(orderFleet(g,z)){S._hzC=null;return true}}}
+  if(give<me)return false;return orderFleet(f,z)}
 /* 從艦隊裡分出指定的船 */
 function fleetCut(f,sh){const g=addFleet(f.tag,f.z,sh);for(const s of SHIP_KEYS){const n=f.ships[s]||0,d=(f.dmg&&f.dmg[s])||0,x=n?d*sh[s]/n:0;g.dmg[s]=x;if(f.dmg)f.dmg[s]=d-x;f.ships[s]=n-sh[s]}return g}
 function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const tk=N.major&&taskOn();const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
@@ -1168,7 +1175,7 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const tk=N.major&&taskOn()
       let best=-1,bs=0;
       /* 主動攻擊落單的敵艦時,也要打得過目標附近(相鄰海域四成)與航線上的敵方主力,不追進敵方主力艦隊旁邊(所有國家相同;CAPT=oldnav 恢復) */
       for(const z of cand){let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);if(en>0&&my>en*1.3&&en>bs&&(!navSafeOn()||my>Math.max(seaControl(tag,z).en,fleetPathEnemy(f,z))*1.3)){bs=en;best=z}}
-      if(best>=0&&best!==f.z){orderFleet(f,best);continue}
+      if(best>=0&&best!==f.z){if(tk&&!isSubFleet(f)&&!fleetChase(N,f,best))continue;if(!f.path.length&&!tk)orderFleet(f,best);continue}
       const here=seaControl(tag,f.z);if(here.en>here.mine*1.2){
         /* 打不過時退到本國沿岸最安全的海域(所有國家相同;CAPT=oldnav 恢復):原本只會退回母港,母港本身被敵方主力壓著時(例如 1939 年的斯卡格拉克海峽)就留在原地被打光 */
         if(navSafeOn()&&N._navR){let bz=-1,bv=here.en;for(const [z,d] of N._navR.dz){if(d!==0||z===f.z)continue;const v=Math.max(seaControl(tag,z).en,fleetPathEnemy(f,z)*.5);if(v<bv){bv=v;bz=z}}if(bz>=0){orderFleet(f,bz);continue}}

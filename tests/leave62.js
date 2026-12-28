@@ -15,8 +15,8 @@ const {open}=require(process.env.H);(async()=>{const{b,p}=await open(621);const 
   A.path=[];A.z=AD;A._inv=S.day+90;s(d*.8);aiNavy(N);ok('家裡守得住就不召回',!A.path.length||A.path[A.path.length-1]!==NS,A.path);
   // 遠方領土外海有弱的敵艦:不丟下本土去追
   const SG=S.prov.findIndex((q,i)=>pname(i)==='新加坡'),SZ=P[SG].s[0],I={id:999997,tag:'GER',z:SZ,path:[],ships:{dd:0,cl:0,bb:1,cv:0,ss:0},dmg:{},prog:0};S.fleets.push(I);
-  const chase=k=>{A.z=NS;A.path=[];A._inv=0;B.z=NS;B.path=[];s(k);G.z=SK;const keep=S.fleets;const B2=B;/* 兩支同海域會合併,放開 */B.z=zi('北海(南)');aiNavy(N);return A.path.length?A.path[A.path.length-1]:null};
-  ok('家裡守不住:不去新加坡追',chase(d*1.2)!==SZ,A.path);ok('家裡守得住:照樣去追',chase(d*.5)===SZ||A.path.length>0,A.path);
+  const chase=k=>{A.z=NS;A.path=[];A._inv=0;B.z=NS;B.path=[];s(k);G.z=SK;const keep=S.fleets;const B2=B;/* 兩支同海域會合併,放開 */B.z=zi('北海(南)');aiNavy(N);/* 追擊可能只派一部分船:看有沒有任何一支開出去 */const m=S.fleets.find(f=>f.tag==='ENG'&&f!==B&&f.path.length),r=m?m.path[m.path.length-1]:null;S.fleets=S.fleets.filter(f=>f===A||!(f.tag==='ENG'&&f!==B));return r};
+  ok('家裡守不住:不去新加坡追',chase(d*1.2)!==SZ,A.path);ok('家裡守得住:照樣去追',chase(d*.5)!=null,A.path);
   A.z=AD;A.path=[seaNb(AD,'ENG')[0],SZ];s(d*1.2);aiNavy(N);ok('途中家裡變危險就掉頭',A.path[A.path.length-1]===NS,A.path);S.fleets=S.fleets.filter(f=>f!==I);A.path=[];
   window.CAPT='oldleave';s(d*1.2);ok('原本不看',homeCovered(N,A,AD));window.CAPT=null;
   return o});console.log(R.join('\n'));console.log((p._errs||[]).slice(0,3));process.exitCode=R.some(x=>x[0]==='錯')?1:0;await b.close()})();

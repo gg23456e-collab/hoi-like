@@ -14,4 +14,9 @@ const {open}=require(process.env.H);(async()=>{const{b,p}=await open(621);const 
   set(.1);{const I=mk(900003,'GER',BI,{bb:.8*surfStr(A)/u});S.fleets.push(I);S._hzC=null;fleetTasks(N,info({want:[{t:0,zs:[BI]}]}));ok('剩下的打不贏:不派',!mine().some(f=>f._tz===BI))}
   set(.2);A.z=AD;A._tz=AD;A._inv=0;fleetTasks(N,info({}));ok('做完回母港集合',A._tz==null&&end(A)===NS,[A._tz,end(A),NS]);
   {set(.2);const B=mk(900004,'ENG',NS,{dd:10}),C=mk(900005,'ENG',NS,{dd:10});B._tz=NS;S.fleets.push(B,C);aiMergeFleets('ENG');ok('同海域閒著的併在一起,有任務的不併',mine().length===2&&mine().some(f=>f._tz===NS&&f.ships.dd===10))}
+  /* 隔壁海域也算派出去;看家的不夠就不往外派 */
+  {set(.2);S.fleets[0].ships={...full};const nm=surfStr(A);G.ships.bb=.6*nm/u;S._hzC=null;fleetTasks(N,info({want:[{t:0,zs:[BI]}]}));const h=homeGuardNeed(N);ok('派去隔壁海域,本土海域仍留夠',mine().filter(f=>end(f)!==BI).reduce((a,f)=>a+surfStr(f),0)>=h-1e-6,[mine().map(f=>[Math.round(surfStr(f)),SEA(end(f)).name]),h]);
+   set(.2);const M=mk(900006,'ENG',AD,full);A.ships={...full,bb:1,cv:0,cl:2,dd:6};S.fleets.push(M);G.ships.bb=2*surfStr(A)/u;S._hzC=null;N._navR=null;fleetTasks(N,info({want:[{t:0,zs:[BI]}]}));ok('看家的不夠:不往外派',!mine().some(f=>f._tz===BI),mine().map(f=>[f._tz,end(f)]))}
+  /* 追敵艦只派夠用的船 */
+  {set(.2);G.z=AD;G.ships.bb=.05*surfStr(A)/u;S._hzC=null;N._navR=null;const all=surfStr(A),r=fleetChase(N,A,AD),g=mine().find(f=>end(f)===AD);ok('追小艦隊:分出夠用的,主力留著',r&&g&&g!==A&&surfStr(g)>=surfStr(G)*1.3&&surfStr(g)<all*.5&&A.z===NS&&!A.path.length,[r,g&&surfStr(g),all,surfStr(G)]);ok('追擊後船數不變',tot()===T0);const n=mine().length;fleetChase(N,A,AD);ok('已經有夠強的在路上:不再派',mine().length===n)}
   return o.join('\n')});console.log(R+'\n'+JSON.stringify((p._errs||[]).slice(0,2)));await b.close()})()
