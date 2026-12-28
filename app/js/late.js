@@ -99,6 +99,7 @@ function seaLift(N,city,n){const t=provByCity(city);if(t<0)return 0;let k=0;cons
 const LATE_MONTHLY=[];
 function lateMonthly(){for(const f of LATE_MONTHLY){try{f()}catch(e){console.error('中後期每月錯誤',e)}}}
 // 依控制的城市數量調整精神等級(日本「南方油田復舊」;跟德國「高加索油田」同一種做法)
+/* 國策卡片寫出現在會拿到多少(per:每處的石油) */function lateCtrlNow(N,cities,per){const h=cities.filter(c=>{const p=provByCity(c);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))});return h.length?`目前我方控制 ${h.length} 處(${h.join('、')}):石油 +${h.length*per}`:'目前我方控制 0 處:現在完成,石油 +0'}
 function lateCtrlSpirit(N,id,cities,why){let n=0;for(const c of cities){const p=provByCity(c);if(p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c)))n++}
   const s=(N.spirits||[]).find(x=>x.id===id),lv=n/cities.length;
   if(n){if(!s)addSpirit(N,id,0,lv);else if(s.lv!==lv){s.lv=lv;N._m=null}}else if(s)removeSpirit(N,id,why||'失去控制')}

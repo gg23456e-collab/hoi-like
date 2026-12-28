@@ -55,6 +55,8 @@ function occCutNotify(tag){const N=N_(tag);if(!N||!S.exp||!S.resist)return;N._oc
   if(cut.length){let msg;const first=logAgg('cut','bad','mil',A=>{A.pl=A.pl||[];for(const p of cut)if(!A.pl.includes(p))A.pl.push(p)},A=>{/* 只列現在真的被切斷的省份:原本列本月累計,已經恢復的還掛在上面(例如開羅有 6 個師仍被列出) */const now=A.pl.filter(p=>S.prov[p].c===tag&&resCut(p)),back=A.pl.length-now.length;return msg=`游擊隊切斷補給(目前 ${now.length} 省${back?`;本月另有 ${back} 省已恢復`:''}):${ls(now)}的抵抗超過 60%,又沒有足夠守軍,補給線無法通過,省內城市也不能當補給中心。派部隊到省內(兵力合計 0.7 個師以上;集團軍的師、盟軍都算,不一定要按「駐守」)就能恢復。`});/* 每月最多一次;同一省 180 天內不為它再暫停(原本狀況沒變也每隔一陣子停一次) */const CP=N_(tag)._cutP=N_(tag)._cutP||{},nw=cut.filter(p=>!(CP[p]!=null&&S.day-CP[p]<180));if(first&&nw.length)for(const p of cut)CP[p]=S.day;if(first&&nw.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('guer',msg,false,cut[0])}}
 /* 起義復國(0.48.3,所有國家相同):佔領國的敵軍(陸軍)要在 300 公里內,起義才等得到援軍;原本附近沒有友軍也會起義,幾週就被打敗,而且一局只有一次。CAPT=oldup 恢復 */
 const UP_KM=300;function upHelp(occ,hot){return window.CAPT==='oldup'||S.units.some(u=>!u.sea&&u.p<NL&&atWar(occ,u.tag)&&hot.some(i=>km(i,u.p)<=UP_KM))}
+/* 起義的省份裡還有佔領軍(或它的盟友)時,起義不成功,那一省留在佔領國手上,要打下來(0.59.2,所有國家相同)。原本會整個交給復國的國家,兩軍留在同一座城裡卻不交戰。CAPT=oldupg 恢復 */
+function upFree(occ,ps){return window.CAPT==='oldupg'?ps:ps.filter(i=>!S.units.some(u=>u.p===i&&!u.sea&&!u.dead&&(u.tag===occ||allied(occ,u.tag))))}
 function occTick(){const R=resArr();const up={};
   for(let i=0;i<NL;i++){if(!occupiedForeign(i)){R[i]*=.8;if(R[i]<.01)R[i]=0;continue}
     const q=S.prov[i],core=P[i].tag,C=N_(q.c);if(!C)continue;const pol=OCC_POL[C.occPol||'std'];
@@ -70,15 +72,15 @@ function occTick(){const R=resArr();const up={};
   // 起義
   for(const[core,ps]of Object.entries(up)){if(rh('up',S.day,core)>.08)continue;const by={};for(const i of ps){const c=S.prov[i].c;(by[c]=by[c]||[]).push(i)}
     const [occ,list]=Object.entries(by).sort((a,b)=>b[1].length-a[1].length)[0];
-    if(alive(core)){if(!atWar(core,occ))continue;const p=list[0];S.prov[p].c=core;R[p]=.4;addUnit(core,'inf',p,.5,.5);
+    if(alive(core)){if(!atWar(core,occ))continue;const p=upFree(occ,list)[0];if(p==null)continue;S.prov[p].c=core;R[p]=.4;addUnit(core,'inf',p,.5,.5);
       if(core===S.player||occ===S.player)logI(`${pname(p)}爆發起義,${nm(core)}的游擊隊奪回了這個省份!`,core===S.player?'good':'bad')}
     else{const cores=[];S.prov.forEach((q,i)=>{if(i<NL&&P[i].tag===core)cores.push(i)});const hot=cores.filter(i=>R[i]>.8&&S.prov[i].c===occ);S.revived=S.revived||{};
-      if(S.revived[core]||!alive(occ)||!N_(occ).war.length||N_(occ).vpLost<N_(occ).vpOwn*.25||hot.length<Math.max(2,cores.length*.6)||!upHelp(occ,hot))continue;S.revived[core]=1;
-      reviveNation(core,hot,null,null,null);const X=N_(core);X.ideo=N_(occ).ideo==='com'?'dem':N_(occ).ideo==='dem'?'neu':'dem';X.leader='抵抗運動';
-      for(const i of hot){R[i]=.2;addUnit(core,'inf',i,.7,.7)}
+      if(S.revived[core]||!alive(occ)||!N_(occ).war.length||N_(occ).vpLost<N_(occ).vpOwn*.25||hot.length<Math.max(2,cores.length*.6)||!upHelp(occ,hot))continue;const free=upFree(occ,hot),keep=hot.filter(i=>!free.includes(i));if(!free.length)continue;S.revived[core]=1;
+      reviveNation(core,free,null,null,null);const X=N_(core);X.ideo=N_(occ).ideo==='com'?'dem':N_(occ).ideo==='dem'?'neu':'dem';X.leader='抵抗運動';
+      for(const i of free){R[i]=.2;addUnit(core,'inf',i,.7,.7)}
       if(alive(occ)){const E=N_(occ);if(E.war.length)for(const e of E.war)if(alive(e)&&!atWar(core,e)){/* 敵人的敵人 */}
         declareWar(core,occ)}
-      logI(`${nm(core)}的抵抗運動起義成功,宣布復國並向${nm(occ)}開戰!`,'big')}}
+      logI(`${nm(core)}的抵抗運動起義成功,宣布復國並向${nm(occ)}開戰!${keep.length?`${keep.slice(0,3).map(pname).join('、')}有佔領軍駐守,還在${nm(occ)}手上。`:''}`,'big')}}
   if(S.exp&&S.player&&S.day%10===0)occCutNotify(S.player);
   refreshAll()}
 // ---------- 間諜 ----------
