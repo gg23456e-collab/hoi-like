@@ -104,9 +104,10 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
   for(const N of A)if(N.tag!==me&&N.alive){L.al[N.tag]=allied(me,N.tag)?1:0;L.foe[N.tag]=atWar(me,N.tag)?1:0}else delete L.foe[N.tag]}
 
 /* 復國(昨天不在、今天又有政府) */
+const ltrCapN=t=>(S.caps||[]).filter(c=>c.t===t).length;/* 投降過幾次 */
 function ltrRevive(t){const L=ltrS(),me=S.player,N=N_(t),D=L.dead[t];if(N.over||atWar(me,t)){delete L.dead[t];return}
   if(t==='CZE'&&L.m['guar:CZE']&&L.fw.GER!=null)ltrQ('cze_back','CZE','rev:CZE','布拉格來電:「你們遲到了。但你們來了。」',`${ltrYm(L.m['guar:CZE'].d)},我國保證捷克斯洛伐克獨立。`,{pri:3});
-  else if(D.al)ltrQ('ally_back',t,'rev:'+t,`${nm(t)}的新政府第一天上班,第一通電話打給我們。線路很差,雙方都說聽得很清楚。`,`${ltrYm(D.d)},盟國${nm(t)}投降。`,{pri:3});
+  else if(D.al)ltrQ('ally_back',t,'rev:'+t,`${nm(t)}的新政府第一天上班,第一通電話打給我們。線路很差,雙方都說聽得很清楚。`,`${ltrYm(D.d)},盟國${nm(t)}投降。`,{pri:3})&&(L.q[L.q.length-1].cn=ltrCapN(t));
   delete L.dead[t]}
 
 /* 重要城市易手:f={i 省份,a 原本控制,b 現在控制};cap = 這裡是誰的首都 */
@@ -142,6 +143,7 @@ function ltrTurFoe(){return N_(S.player).war.find(x=>{const E=N_(x);if(!E||!E.al
 function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filter(q=>S.day<=q.e);if(L.q.some(q=>q.id==='tur')&&!ltrTurFoe()){L.q=L.q.filter(q=>q.id!=='tur');delete L.done.tur;delete L.seen.tur}if(S.day-L.last<LTR_GAP)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   /* 寄件國現在是敵國就不寄(日本對中國的兩封本來就是敵國寄的);有政府才寄的信,政府不在了也不寄 */
+  /* 復國以後、寄出以前又投降:不寄 */L.q=L.q.filter(q=>q.cn==null||q.cn===ltrCapN(q.t));if(!L.q.length)return;
   const can=q=>q.id==='nanjing'||q.id==='chq_lost'||!atWar(me,q.t)&&(q.f||q.id==='guar_dead'||q.id==='cze_no'||q.id==='no_cap'||q.id==='man_sign'||alive(q.t));
   const q=L.q.filter(can).sort((a,b)=>b.p-a.p||a.d-b.d)[0];if(!q)return;L.q.splice(L.q.indexOf(q),1);L.last=S.day;
   const ti=`${q.f||nm(q.t)}來信`;mailAdd(q.t,ti,q.x,q.w);chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');

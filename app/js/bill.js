@@ -25,7 +25,7 @@ function billTxt(N){const f=billFlow(N),k=BILL.SUP+(hasSpirit(N,'bill_belt')?BIL
   return `欠款 ${Math.round(B.d)} 點。${N.cCiv} 座民用工廠養得起 ${billNum(N.cCiv*k)} 座軍工廠,現在有 ${N.cMil} 座:${Math.abs(f)<.05?'每月不增不減':f>0?`每月多欠 ${billNum(f)} 點`:`每月還 ${billNum(f)} 點`}${B.mf>0?`。梅福券還有 ${Math.round(B.mf)} 點沒到期`:''}`}
 const pB=x=>Math.round(x*100)+'%';
 Object.assign(SPIRITS,{
-  bill:{n:'擴軍的帳單',d:'軍火商要收錢,銀行要收利息,麵包店門口的隊伍一個月比一個月長。',m:{consumer:BILL.CON,stab:BILL.STB},tagF:(N,s)=>`壓力 ${s.lv}`,txtF:billTxt},
+  bill:{n:'擴軍的帳單',d:'軍火商要收錢,銀行要收利息,麵包店門口的隊伍一個月比一個月長。',dF:N=>N.ideo==='com'?'計畫的數字都達成了,工資晚了兩個月。麵包店門口的隊伍,一個月比一個月長。':null,m:{consumer:BILL.CON,stab:BILL.STB},tagF:(N,s)=>`壓力 ${s.lv}`,txtF:billTxt},
   bill_belt:{n:'勒緊褲帶',d:'先還帳,再談別的。',m:{consumer:BILL.BCON,stab:BILL.BSTB}},
   bill_free:{n:'帳還清了',d:'沒有靠打仗,也把帳還完了。',m:{cons:BILL.FCON,stab:BILL.FSTB},end:N=>billStop(N),endTxt:'與大國交戰'},
 });
