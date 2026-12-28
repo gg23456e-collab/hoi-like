@@ -112,7 +112,9 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   // 進攻結束卻沒有攻下(部隊組織度耗盡退出、被擊退):20 天內不再打同一省,免得休整完又用同樣的兵力重打
   {A._atk=A._atk||{};const br={};for(const b of S.battles||[])if(b.at===tag)br[b.E]=b.r;
     for(const k of Object.keys(A._atk)){const e=+k;if(br[e]!=null)A._atk[k].r=br[e];if(friendly(tag,e)||!atWar(tag,S.prov[e].c)){delete A._atk[k];continue}
-      if(us.some(u=>u.att===e||u.path[0]===e))continue;const r=A._atk[k].r;delete A._atk[k];if(r==null)continue;/* 還沒開打就取消(例如目標換了):不算受挫 */
+      if(us.some(u=>u.att===e||u.path[0]===e))continue;const r=A._atk[k].r;delete A._atk[k];
+      /* 守軍打退了,但裡面還有沒和我國交戰的盟友駐軍:進不去,不算進攻失敗,也不用休整 */if(r!=null&&window.CAPT!=='oldgst'&&guestBlock(tag,e)&&!hostileUnits(tag,e).length){A._gst=A._gst||{};if(tag===S.player&&!(S.day-A._gst[e]<20))log(`${A.n}打退了${pname(e)}的守軍,但是進不去。${enterWhy(tag,e)}`,'warn','mil');A._gst[e]=S.day;continue}
+      if(r==null)continue;/* 還沒開打就取消(例如目標換了):不算受挫 */
       A._stop=A._stop||{};A._stopR=A._stopR||{};A._stop[e]=S.day;A._stopR[e]=+r.toFixed(2);failed(e,r);if(tag===S.player&&A._give[e]!==S.day)log(`${A.n}對${pname(e)}的進攻沒有攻下(最後戰力比 ${r.toFixed(2)}),部隊已退出休整;20 天內不再進攻這個省份。`,'warn')}}
   let F=planFront(N,A);
   /* 前線消失(例如盟國投降、部隊被撤回本土):提醒玩家一次,不要讓集團軍無聲無息地停在原地 */if(!F.length){/* 自動防禦分配的和平邊境,部隊移動後隔著海走不到:改當預備隊,不發警告(0.58.2) */if(A.front&&A.front.border&&!A.manFront&&N.autoDef){A.front=null;A.reserve=true;A._hadF=false;return}if(tag===S.player&&A._hadF&&A.front){A._hadF=false;const far=armyFar(N,A);log(`${A.n}${far?`在${far},走不到${A.front.tgt?'對'+nm(A.front.tgt)+'的':''}前線`:`的${A.front.tgt?'對'+nm(A.front.tgt):''}前線已經沒有能走到的地方(可能是盟國投降、部隊被撤回本土)`},${us.length} 個師在原地待命。請重新指派前線、設定登陸,或交給自動防禦。`,'warn')}return}A._hadF=true;
