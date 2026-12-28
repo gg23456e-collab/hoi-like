@@ -92,7 +92,7 @@ function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),ad
     for(const k in W.back){const i=+k,b=W.back[k];if(P[i].tag!==t||S.prov[i].c!==t||pname(i)==='南京'||S.day-b.d<10||S.day-b.d>WL_BACK||b.d-b.l<WL_LOST||hostileAdj(t,i))continue;add(6,'back',t,`${pname(i)}在${ltrYm(b.l)}失守,${ltrYm(b.d)}收復。`,i)}
     if(c!=null&&c>=0&&pname(c)!=='南京'){if(!cl&&S.prov[c].c===t&&hostileAdj(t,c)&&S.day-(wlSince(t,x.e)??S.day)>=30)add(5,'siege',t,`敵軍就在${pname(c)}旁邊。`,c);
       if(cl&&N.capital!==c&&N.capital>=0&&S.prov[N.capital].c===t&&W.lost[c]!=null&&S.day-W.lost[c]>=WL_MOVE)add(5,'move',t,`${pname(c)}失守後,${nm(t)}的政府遷到${pname(N.capital)}。`,N.capital)}
-    {const k=Object.keys(W.camp).filter(k=>k.startsWith(t+':')&&W.camp[k]>=WL_CAMP).sort((a,b)=>W.camp[b]-W.camp[a])[0];if(k){const i=+k.split(':')[1];if(pname(i)!=='南京')add(4,'camp',t,`兩國的部隊一起駐在${pname(i)},已經 ${W.camp[k]} 天。`,i)}}
+    {const k=Object.keys(W.camp).filter(k=>k.startsWith(t+':')&&W.camp[k]>=WL_CAMP).sort((a,b)=>W.camp[b]-W.camp[a])[0];if(k){const i=+k.split(':')[1];if(pname(i)!=='南京')add(4,'camp',t,`兩國的部隊一起駐在${pname(i)},這一次已經連續 ${W.camp[k]} 天。`,i)}}
     if(W.eq[t]!=null&&S.day-W.eq[t]>=WL_AID)add(4,'aid',t,`${ltrYm(W.eq[t])},我國送過裝備給${nm(t)}。`);
     if(m===12&&dateOf(S.day).d>=10&&x.d>=WL_YEAR)add(5,'xmas',t,`兩國一起和${nm(x.e)}作戰已經超過一年。`);
     if(x.d>=WL_LONG)add(3,'long',t,`兩國一起和${nm(x.e)}作戰已經超過三年。`)}

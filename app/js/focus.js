@@ -391,6 +391,7 @@ function reviveNation(t,provs,over,ideo,fac){const N=makeNation(t);N.alive=true;
   const n=Math.max(2,Math.ceil(provs.length/4));for(let k=0;k<n;k++)addUnit(t,'inf',ps[k%ps.length],1,.8);
   if(fac&&S.fac[fac]){if(N.fac)leaveFaction(t);S.fac[fac].m.push(t);N.fac=fac}
   if(S.player&&t!==S.player&&over!==S.player)(S.rvN=S.rvN||{})[t]=S.day;/* 復國的國家:我國手上還有它的土地時提醒(rvDay) */
+  /* 復國後加入我方陣營:照規則不會自動參加進行中的戰爭,寫清楚 */if(fac&&!over&&S.player&&t!==S.player&&allied(S.player,t)){const W=N_(S.player).war.filter(e=>alive(e)&&!N_(e).over);if(W.length)log(`${nm(t)}復國後是我們的盟友,但還沒有和${W.slice(0,3).map(nm).join('、')}${W.length>3?'等國':''}交戰:加入陣營不會自動參加已經在打的戰爭。它參戰以前,我軍可以通過它的領土,不能從那裡發動進攻。`,'')}
   refreshAll();return N}
 function winnerSide(main){const f=factionOf(main);return f?f.m.filter(alive):[main]}
 function liberations(t,owned,main){const side=new Set(winnerSide(main));const by={};

@@ -266,8 +266,11 @@ const jlSEA=i=>{const p=P[i];return p.tag!=='JAP'&&p.tag!=='CHI'&&p.lat<23&&p.la
 function jlPeace(N){log('終戰工作:日本政府向美國、英國提出停戰。','big');
   lateArmistice(N,{to:['USA','ENG'],title:'日本的停戰提議',why:'日本政府提議停戰:日軍撤出東南亞的佔領區(原主國還在就歸還,否則復國),雙方停止作戰。日本與中國、蘇聯的戰爭會繼續。',inReg:jlSEA,keep:['CHI','SOV']})}
 LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.includes('jl_oil'))lateCtrlSpirit(N,'jl_oil',JL_OILC,'油田失守')});
+/* 從來沒有和中國、美國、英國打過仗的日本:入口國策不叫「大東亞戰爭」(效果、條件都一樣) */
+const jlGea=()=>!S||!S.warStart||['CHI-JAP','ENG-JAP','JAP-USA'].some(k=>S.warStart[k]!=null);
+{const o=FOCUS2SIG.JAP;FOCUS2SIG.JAP=()=>(o?o():'')+(jlGea()?'':'peace')}
 {const base=FOCUS2.JAP;FOCUS2.JAP=()=>base().concat(lateTree({y0:6,
-  entry:{id:'jl_war',n:'大東亞戰爭',branch:'pol',tier:'s',avail:CND.any(L_WAR('CHI',1095),CND.atWarWith('USA'),CND.atWarWith('ENG'),L_YEAR(1942)),d:'把中日戰爭與對英美的戰爭合稱「大東亞戰爭」。之後依戰況開放三條路線。',fx:[['pp',25]]},
+  entry:{id:'jl_war',n:jlGea()?'大東亞戰爭':'國策再檢討',branch:'pol',tier:'s',avail:CND.any(L_WAR('CHI',1095),CND.atWarWith('USA'),CND.atWarWith('ENG'),L_YEAR(1942)),d:jlGea()?'把中日戰爭與對英美的戰爭合稱「大東亞戰爭」。之後依戰況開放三條路線。':'大本營與政府重新檢討今後的國策。之後依局勢開放三條路線。',fx:[['pp',25]]},
   shared:[
     {id:'jl_escort',n:'海上護衛總司令部',branch:'mil',line:'navy',tier:'m',avail:CND.any(CND.atWarWith('USA'),CND.atWarWith('ENG')),d:'成立海上護衛總司令部。',fx:[['spirit','jl_escort']]},
     {id:'jl_gakuto',n:'學徒出陣',branch:'pol',tier:'m',avail:CND.warMajor(365),d:'大學生停止緩召入伍。',fx:[['spirit','jl_gakuto']]},
@@ -286,7 +289,7 @@ LATE_MONTHLY.push(()=>{const N=N_('JAP');if(N&&N.alive&&N.focus&&N.focus.done.in
     ]},
     {n:'南方作戰',cond:JL_SOUTH,items:[
       {id:'jl_south',n:'南方作戰',branch:'mil',line:'navy',tier:'l',d:'對東南亞發動登陸作戰。',fx:[['spirit','jl_south',180]]},
-      {id:'jl_oil',n:'南方油田復舊',branch:'ind',tier:'m',avail:L_CTRL_ANY(...JL_OILC),d:'修復被破壞的油田。',fx:[['fn','每控制巨港、巴里巴板、打拉根其中 1 處,石油 +4(最多 +12;每月依控制數量調整,油田被奪回就減少)',N=>lateCtrlSpirit(N,'jl_oil',JL_OILC)]]},
+      {id:'jl_oil',n:'南方油田復舊',branch:'ind',tier:'m',avail:L_CTRL_ANY(...JL_OILC),d:'修復被破壞的油田。',now:N=>lateCtrlNow(N,JL_OILC,4),fx:[['fn','我方(含盟友)每控制巨港、巴里巴板、打拉根其中 1 處,石油 +4(最多 +12;每月依控制數量調整,油田被奪回就減少)',N=>lateCtrlSpirit(N,'jl_oil',JL_OILC)]]},
       {id:'jl_1af',n:'第一航空艦隊',branch:'mil',line:'navy',tier:'m',avail:CND.focus('jap_kido','機動部隊'),d:'航艦集中編成第一航空艦隊。',fx:[['spirit','jl_1af']]},
       {id:'jl_zengen',n:'漸減邀擊作戰',branch:'mil',line:'navy',tier:'m',d:'以潛艇與航空兵削弱來犯的美國艦隊,再以主力決戰。',fx:[['spirit','jl_zengen']]},
       {id:'jl_southhq',n:'南方軍總司令部',branch:'mil',line:'army',tier:'m',d:'統一指揮東南亞的陸軍。',fx:[['spirit','jl_southhq']]},
