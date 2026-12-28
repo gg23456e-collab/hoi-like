@@ -683,7 +683,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     if(cut.length){const w=[...new Set(cut.map(u=>pname(u.p)))].slice(0,3).join('、');const msg=`${cut.length} 個師斷了補給(可能被包圍):${w}。${supCutTxt(pl,cut)}`;
       /* 不管自動暫停有沒有打開,都寫進戰報與重大戰損(兩個師以上;一個師的補給時有時無太常見,只跳自動暫停) */if(cut.length>=2)logLoss(msg,'warn');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,cut[0].p)}
     {const h=[];for(const u of S.units){if(u.tag!==pl||u.sea)continue;const a=pktAge(pl,u.p),x=a>=PKT_HALF&&a<PKT_END;if(x&&!u._pkh)h.push(u);u._pkh=x?1:0}if(h.length)log(`${[...new Set(h.map(u=>pname(u.p)))].slice(0,3).join('、')}的 ${h.length} 個師被包圍滿 ${PKT_HALF} 天,組織恢復與補充減半;滿 ${PKT_END} 天會斷補給。`,'warn','mil')}
-    pocketCheck(pl);regionPocketCheck(pl);corridorCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
+    pocketCheck(pl);regionPocketCheck(pl);corridorCheck(pl);acapCheck(pl);fleetDangerCheck(pl);usaEuropeNews(pl)}}
   for(const u of S.units){const m=mods(N_(u.tag));
     if(u.att==null&&!u.sea&&u._bt!==S.day){const rec=orgRec(u,m);u.org=Math.min(1+(m.orgMax||0),u.org+rec);/* 組織度上限(國家精神 orgMax) */if(!u.path.length)u.entr=Math.min(1,u.entr+.02)}
     if(!inSupply(u)&&!u.sea)u.str=Math.max(.1,u.str-.006);
@@ -817,6 +817,20 @@ function corridorInfo(tag){const N=N_(tag);const ok=x=>x<NL&&friendly(tag,x)&&!h
     let ep=0,dp=0;for(const y of NB[c])if(y<NL)for(const u of S.at[y]||[])if(!u.sea&&atWar(tag,u.tag))ep+=unitPow(u,c,true);const D=(S.at[c]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));for(const u of D)dp+=unitPow(u,c,false);
     if(!ep||ep<dp)continue;out.push({c,n,main,g,nD:D.length,r:dp>0?ep/dp:Infinity})}
   return out.sort((a,b)=>b.n-a.n||b.r-a.r)}
+/* 盟友的首都被敵軍切斷(連不回自己大部分的國土)或整個被圍住:寫進戰報並暫停一次,解圍時再寫一行。靠海、或和別的盟友首都相連的不算。
+   S.acap[盟友]={d:哪天說的,on:還在包圍中};同一國 30 天內不重複。只有提醒,不影響戰局 */
+function acapCut(t){const N=N_(t),c=N.capital;if(c==null||!S.prov[c]||!friendly(t,c))return null;const seen=new Set([c]),st=[c];let foe=false;
+  let all=0;for(let i=0;i<NL;i++)if(P[i].tag===t&&S.prov[i].c===t&&!colonial(t,i))all++;let own=0;
+  while(st.length){const x=st.pop();if(P[x].s.length)return null;if(P[x].tag===t&&S.prov[x].c===t&&!colonial(t,x))own++;
+    for(const y of NB[x]){if(y>=NL||seen.has(y))continue;if(friendly(t,y)){for(const m of Object.values(S.nations))if(m.alive&&m.tag!==t&&m.capital===y&&S.prov[y].c===m.tag)return null;seen.add(y);st.push(y)}else if(atWar(t,S.prov[y].c))foe=true}}
+  if(!foe||!(seen.size===1||own*2<all))return null;
+  let n=0;for(const u of S.units)if(!u.sea&&seen.has(u.p)&&friendly(t,u.p)&&(u.tag===t||allied(t,u.tag)))n++;return{c,n,sup:!!(S.sup&&S.sup[t]&&S.sup[t][c]>0),rest:all>own}}
+function acapCheck(pl){if(!S.exp||!pl||!N_(pl)||!N_(pl).war.length)return;const A=S.acap=S.acap||{};
+  for(const N of Object.values(S.nations)){const t=N.tag;if(t===pl||!N.alive||!allied(pl,t)||!N.war.length){if(A[t])A[t].on=0;continue}const o=A[t],r=acapCut(t);
+    if(!r){if(o&&o.on){o.on=0;if(N.capital!=null&&friendly(t,N.capital))log(`${pname(N.capital)}的包圍解除了,${nm(t)}的首都重新和外面連上。`,'good','mil')}continue}
+    if(o&&(o.on||S.day-o.d<30))continue;A[t]={d:S.day,on:1};const s=surrenderInfo(N);
+    const msg=`盟友${nm(t)}的首都${pname(r.c)}被敵軍包圍${r.rest?',和國內其他地方斷開':''}。${r.n?`圈裡有 ${r.n} 個師`:'圈裡沒有守軍'},${r.sup?'目前還有補給':'已經斷補給'}。${nm(t)}的投降進度是 ${Math.round(s.total)}/${Math.round(s.thr)}。`;
+    log(msg,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,r.c)}}
 function corridorCheck(tag){const N=N_(tag);if(!S.exp||!N||!N.war.length)return;const W=N._cor=N._cor||{};
   for(const x of corridorInfo(tag)){if(W[x.c]!=null&&S.day-W[x.c]<30)continue;W[x.c]=S.day;const m=pname(x.c);
     const msg=`注意:${pname(x.main)}一帶的 ${x.n} 個${nm(tag)}師,只靠${m}這一個省份和後方相連。${m}${x.nD?`只有 ${x.nD} 個師防守,旁邊的敵軍約為守軍的 ${x.r.toFixed(1)} 倍`:'沒有守軍,旁邊就有敵軍'};一旦失守,這 ${x.n} 個師會整批被包圍、斷補給。可以增援${m},或趁現在把部隊撤回來。`;
