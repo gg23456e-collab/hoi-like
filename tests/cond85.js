@@ -1,0 +1,13 @@
+// 大清洗、集體安全、陸海軍對立的條件(H=… APP=… node tests/cond85.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=(t,h,x,op,d)=>op[d||0][1]();
+ const nw=t=>{newGame(t,{exp:true});UI.started=true;UI.evq=[];S.battles=[];rebuildIndex();return N_('SOV')},sp=N=>(N.spirits||[]).find(s=>s.id==='purge');
+ {const N=nw('SWI');const g=S.units.find(u=>u.tag==='GER'&&!u.sea),v=S.units.find(u=>u.tag==='SOV'&&!u.sea),fin=S.units.find(u=>u.tag==='FIN'&&!u.sea);const day=n=>{for(let i=0;i<n;i++){S.day++;spiritDay(N)}};
+  day(300);ok('1939 年以前和平不恢復',purgeDays(N)===0,sp(N).xp);S.day=1096;day(891);/* 到 1941/6/22 附近 */ok('和平恢復約八成',purgeDays(N)>290&&purgeDays(N)<305,[purgeDays(N),purgeFade(N)]);
+  N.war=['GER'];N_('GER').war=['SOV'];S.warStart['GER-SOV']=S.day;const x0=purgeDays(N);day(30);ok('開戰但沒真的打:不算',purgeDays(N)===x0);S.battles=[{at:'GER',dt:'SOV',us:[g],ds:[v],E:v.p}];day(30);ok('有陸戰:一天算一天',Math.abs(purgeDays(N)-x0-30)<.01);ok('防守和進攻都算',(()=>{S.battles=[{at:'SOV',dt:'GER',us:[v],ds:[g],E:g.p}];return landFightMajor(N)})());day(60);ok('滿了就移除',!sp(N),purgeDays(N));
+  const M=nw('SWI');S.day=1200;M.war=['FIN'];N_('FIN').war=['SOV'];S.battles=[{at:'SOV',dt:'FIN',us:[v],ds:[fin],E:fin.p}];ok('打小國不算實戰',!landFightMajor(M));S.battles=[];M.war=['GER'];N_('GER').war=['SOV'];S.warStart['GER-SOV']=1100;delete sp(M).xp;ok('舊存檔沿用原本進度',Math.abs(purgeDays(M)-100)<1);spiritDay(M);ok('讀檔後不會變多或變少',purgeDays(M)===100,sp(M).xp);
+  const t=SPIRITS.purge.dF(M);ok('說明有進度',t.includes('目前 100 天'),t)}
+ {const N=nw('SWI');const f=FOCUS2.SOV().find(x=>x.id==='sov_cs');const run=f.fx.find(x=>x[0]==='fn')[2];run(N);ok('奧地利還在:沒有加入',!allied('SOV','FRA')&&!allied('SOV','ENG')&&N.csWait===1&&N.altCS===1,N.fac);csDay(N);ok('隔天也還沒',!allied('SOV','FRA')&&N.csWait===1);N_('AUS').alive=false;csDay(N);ok('併吞後加入英法',N.fac&&S.fac[N.fac].m.some(m=>m==='ENG'||m==='FRA')&&!N.csWait,N.fac)}
+ {const N=nw('SWI');N_('AUS').alive=false;FOCUS2.SOV().find(x=>x.id==='sov_cs').fx.find(x=>x[0]==='fn')[2](N);ok('已經併吞:立刻加入',allied('SOV','FRA')&&!N.csWait)}
+ {nw('SWI');const J=N_('JAP');J.war=[];delete S.warStart['CHI-JAP'];const f=FOCUS2.JAP().find(x=>x.id==='jap_mob');ok('沒打過大國:不能點',!f.avail.f(J));J.war=['CHI'];N_('CHI').war=['JAP'];S.warStart['CHI-JAP']=550;ok('交戰中:可以',f.avail.f(J));J.war=[];N_('CHI').war=[];ok('談和以後:可以',f.avail.f(J),f.avail.t)}
+ return R});console.log(R.join('\n'));if(er.length)console.log('ERR',er.slice(0,4));await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,900));process.exit(1)})

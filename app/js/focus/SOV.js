@@ -31,6 +31,9 @@ Object.assign(SPIRITS,{
   sov_trade:{n:'蘇德商業協定',d:'以石油與鉻換取德國的機床與技術。與德國開戰時失效。',m:{res:.1,add_oil:-4,add_chromium:-2},end:N=>atWar(N.tag,'GER')||!alive('GER'),endTxt:'與德國開戰,商業協定失效'},
   ger_sovtrade:{n:'蘇聯原料',d:'蘇德商業協定運來的石油與鉻。與蘇聯開戰時失效。',m:{add_oil:4,add_chromium:2},end:N=>atWar(N.tag,'SOV')||!alive('SOV'),endTxt:'與蘇聯開戰,商業協定失效'},
 });
+// 集體安全:奧地利還在的時候英法不會正式結盟;德國併吞奧地利後加入(每天檢查)。CAPT=oldcs 恢復「點完立刻加入」
+function csDay(N){if(alive('AUS')&&window.CAPT!=='oldcs')return;if(!Object.values(S.fac).some(f=>f.m.some(m=>m==='ENG'||m==='FRA')&&!f.m.some(m=>atWar(m,N.tag))))return;delete N.csWait;FX.joinAllies(N)}
+
 START_SPIRITS.SOV=['purge','winter_exp','sov_overind'];
 
 // ---------- 條件與小工具 ----------
@@ -62,7 +65,7 @@ FOCUS2.SOV=()=>[
   // 政治
   {id:'sov_const',n:'1936 年憲法',branch:'pol',tier:'s',x:1,y:0,ai:1,d:'史達林憲法確立了蘇維埃國家的制度。',fx:[['stab',.05],['pp',50]]},
   {id:'sov_yezhov',n:'葉若夫主義',branch:'pol',tier:'m',x:0,y:1,req:['sov_const'],excl:['sov_halt'],ai:3,d:'擴大對黨內與軍中「人民公敵」的清洗,鞏固領袖的權力。',fx:[['stab',.1],['pp',100],['spirit','sov_nkvd']]},
-  {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹,但黨內各派系開始互相猜忌。',fx:[SLH('purge',-.5),['spirit','sov_strife'],['fn','剩下的「大清洗」可再靠「平反軍官」減輕,或在與大國交戰滿一年時移除',()=>{}]]},
+  {id:'sov_halt',n:'停止清洗',branch:'pol',tier:'m',x:2,y:1,req:['sov_const'],excl:['sov_yezhov'],hist:false,d:'中止大清洗,保住軍隊的指揮骨幹,但黨內各派系開始互相猜忌。',fx:[SLH('purge',-.5),['spirit','sov_strife'],['fn','剩下的「大清洗」可再靠「平反軍官」減輕,或等新的指揮官培養出來(實戰最快)',()=>{}]]},
   {id:'sov_beria',n:'貝利亞接掌內務部',branch:'pol',tier:'m',x:0,y:2,req:['sov_yezhov'],ai:8,d:'清洗趨緩,內務部由貝利亞接手。',fx:[SLH('purge',-.25),['fn','特工 +1',N=>FX.spy(N)]]},
   {id:'sov_rehab',n:'平反軍官',branch:'pol',tier:'s',x:0,y:3,reqAny:['sov_beria','sov_halt'],avail:CND.atWar(),ai:16,d:'釋放被捕的軍官,讓他們回到指揮崗位。',fx:[SLH('purge',-.25)]},
   {id:'sov_patrie',n:'偉大的衛國戰爭',branch:'pol',tier:'l',x:1,y:4,avail:S_WAR_GER,ai:17,d:'號召全體人民投入衛國戰爭。',
@@ -101,7 +104,7 @@ FOCUS2.SOV=()=>[
     fx:[['event','winter','事件:冬季戰爭(列寧格勒安全)'],['event','baltic','事件:兼併波羅的海三國(法國首都失守,或德國與英法開戰滿 180 天後)'],['event','bess','事件:比薩拉比亞(同上)']]},
   {id:'sov_siberia',n:'西伯利亞援軍',branch:'dip',tier:'m',x:13,y:2,avail:S_SIB,ai:26,d:'日本不再威脅東方,遠東的部隊調往西線。',fx:[['fn','步兵師 +6(部署在莫斯科;莫斯科失守時改在遷都後的首都,首都也失守時改在不和敵軍接壤、價值最高的本國省份)',N=>sovDivAt(N,6,'莫斯科')]]},
   {id:'sov_cs',n:'集體安全',branch:'dip',tier:'m',x:10.5,y:1,excl:['sov_molotov'],hist:false,d:'與英法共同對抗德國的擴張。',
-    fx:[['fn','加入英法所在的陣營;不再與德國簽訂互不侵犯條約',N=>{FX.joinAllies(N);N.altCS=1}]]},
+    fx:[['fn','德國併吞奧地利以後,正式加入英法所在的陣營(已經併吞就立刻加入);不再與德國簽訂互不侵犯條約',N=>{N.altCS=1;N.csWait=1;csDay(N);if(N.csWait)log('蘇聯公開主張集體安全。英法還在觀望,要等德國併吞奧地利,才會正式結盟。','')}]]},
   // ---- 戰前準備(1939~41)----
   {id:'sov_draft',n:'普遍兵役法',branch:'mil',tier:'m',x:8,y:3,avail:S_EUWAR,ai:13,d:'1939 年 9 月 1 日:降低徵兵年齡、延長服役期。',fx:[['spirit','sov_draft']]},
   {id:'sov_lesson',n:'冬季戰爭的教訓',branch:'pol',tier:'s',x:1.5,y:2,avail:S_FINWAR,ai:13.5,d:'檢討對芬蘭作戰的慘重損失:指揮混亂、訓練不足、裝備不適合冬季。',fx:[['pp',50],['spirit','sov_lesson']]},
