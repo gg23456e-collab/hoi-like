@@ -31,7 +31,7 @@ function grvMonth(){for(const b in S.grv){const L=S.grv[b];if(!alive(b)){delete 
     for(const g of L)if(g.only&&!((S.sell&&S.sell[b]||{})[g.only]<1))g.p=Math.max(0,g.p-GRV.FADE);
     S.grv[b]=L.filter(g=>g.on||g.p+g.m>.01)}
   /* 美國的正式禁運:日本沒有侵略戰爭、不滿也降到 80 以下就解除 */
-  if(S.embJ!=null&&embFormal()&&griev('USA','JAP')<80&&!(S.grv.JAP||[]).some(g=>g.on)&&N_('USA').ai){S.embargo.USA=S.embargo.USA.filter(x=>x!=='JAP');S.embJ=null;delete S.fired.embargo;log('美國解除對日本的石油禁運。','big')}
+  if(S.embJ!=null&&embFormal()&&!atWar('USA','JAP')/* 開戰後不滿不計,不能當成解除 */&&griev('USA','JAP')<80&&!(S.grv.JAP||[]).some(g=>g.on)&&N_('USA').ai){S.embargo.USA=S.embargo.USA.filter(x=>x!=='JAP');S.embJ=null;delete S.fired.embargo;log('美國解除對日本的石油禁運。','big')}
   if(S.embNo!=null&&S.day-S.embNo>=365){S.embNo=null;delete S.fired.embargo}}
 const embFormal=()=>!!(S.embargo&&S.embargo.USA&&S.embargo.USA.includes('JAP'));
 function grvDay(){if(!grvOn())return;if(!S.grv)grvInit();if(dateOf(S.day).d===1)grvMonth();for(const N of Object.values(S.nations))if(N._trCut){delete N._trCut;if(N.alive&&N.rd&&(N.ai||N.tradeAuto!==false))aiTrade(N)}}
