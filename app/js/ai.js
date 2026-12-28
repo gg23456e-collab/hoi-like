@@ -249,12 +249,14 @@ function guardTrim(N,want,cw,nU){const tag=N.tag,T=Math.round(nU*GUARD_MAX);let 
   let cap=0;const L=[];for(const l of[want,cw])for(const w of l)if(w[0]===N.capital)cap+=w[1];else if(w[1]>0)L.push({w,l,n:0});
   const R=Math.max(0,T-cap);const occ=typeof occGuardList==='function'?occGuardList(tag).reduce((a,p)=>a+Math.ceil(occNeed(p)-.01),0):0;
   let left=R-Math.min(occ,Math.round(R*GUARD_OCC));const sum=L.reduce((a,x)=>a+x.w[1],0);
-  if(sum>left){L.sort((a,b)=>PV[b.w[0]]-PV[a.w[0]]||a.w[0]-b.w[0]);for(let k=1,ok=true;ok&&left>0;k++){ok=false;for(const x of L)if(left>0&&x.w[1]>=k){x.n++;left--;ok=true}}
+  if(sum>left){const E=x=>rearEmpty(tag,x.w[0])?1:0;L.sort((a,b)=>E(b)-E(a)||PV[b.w[0]]-PV[a.w[0]]||a.w[0]-b.w[0]);for(let k=1,ok=true;ok&&left>0;k++){ok=false;for(const x of L)if(left>0&&x.w[1]>=k){x.n++;left--;ok=true}}
     const m=new Map(L.map(x=>[x.w,x.n]));for(const l of[want,cw])for(let k=l.length-1;k>=0;k--)if(m.has(l[k])){const n=m.get(l[k]);if(n)l[k][1]=n;else l.splice(k,1)}}
   const home=L.reduce((a,x)=>a+(sum>R-Math.min(occ,Math.round(R*GUARD_OCC))?x.n:x.w[1]),0);return Math.max(0,R-home)}
 /* 後方大城留守(0.59,玩家的自動防禦和電腦相同):本土加上和平併入的地方;CAPT=oldrear 恢復成只算原有本土、玩家不留守 */
 const rearOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldrear');
 function rearOwn(tag,i){return S.prov[i].c===tag&&(P[i].tag===tag||rearOn()&&S.prov[i].an===tag)}
+/* 空城:緊鄰敵軍、城裡沒有我方或盟軍的師的本土大城。前線沒有人守到這裡,所以也算進後方大城留守,而且先派(玩家和電腦相同);CAPT=oldempty 恢復 */
+function rearEmpty(tag,i){return rearOn()&&!(typeof window!=='undefined'&&window.CAPT==='oldempty')&&hostileAdj(tag,i)&&!(S.at[i]||[]).some(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)))}
 function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length&&coastOn()){const h=new Set(cw.map(w=>w[0]));for(const w of coastWant(N,us.length))if(!h.has(w[0]))cw.push(w)}
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
@@ -272,13 +274,14 @@ function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&
     const cand=new Set();
     for(let i=0;i<NL;i++){if(!own(i)||PV[i]<3)continue;
       if(held.has(i))cand.add(i);// 已經有守軍的城市(包括剛變成前線的)
-      else if(!hostileAdj(tag,i)&&dF&&dF[i]>=1&&dF[i]<=5)cand.add(i)}
+      else if(!hostileAdj(tag,i)&&dF&&dF[i]>=1&&dF[i]<=5||rearEmpty(tag,i))cand.add(i)}
+    const emp=new Set([...cand].filter(i=>rearEmpty(tag,i)));
     const COAST=coastOn();if(N.major&&!COAST)for(let i=0;i<NL;i++)if(own(i)&&P[i].s.length&&!hostileAdj(tag,i)&&PV[i]>=3)cand.add(i);
     if(own(N.capital)){const k=Math.max(1,Math.min(2,budget));want.push([N.capital,Math.max(k,capGuard(N,us.length))]);budget=Math.max(0,budget-k);cand.delete(N.capital)}
     // 只剩 3 省以下:每省至少 1 個師(不讓 AI 把家整個搬空)
     {const mine=[];for(let i=0;i<NL;i++)if(S.prov[i].c===tag&&i!==N.capital)mine.push(i);if(mine.length+(own(N.capital)?1:0)<=3&&us.length>mine.length+1)for(const i of mine){want.push([i,1]);cand.delete(i)}}
     // 沿海前 3 大(大國)只取前 3 個;其他照勝利點排序,預算不夠時取勝利點高的
-    let list=[...cand].sort((a,b)=>PV[b]-PV[a]);
+    let list=[...cand].sort((a,b)=>emp.has(b)-emp.has(a)||PV[b]-PV[a]);
     if(N.major&&!COAST){const co=list.filter(i=>P[i].s.length&&!hostileAdj(tag,i)&&!(dF&&dF[i]>=1&&dF[i]<=5));const drop=new Set(co.slice(3));list=list.filter(i=>!drop.has(i))}
     list=list.slice(0,Math.max(0,budget));
     if(COAST){const cw0=coastWant(N,us.length);/* 縱深防守已經選到的佔領大城市改照這條規則給 2 個師,不重複計算 */{const ov=new Set(cw0.filter(w=>bigOcc(tag,w[0])).map(w=>w[0]));if(pgOn()&&N._cst&&N._cst.full)for(const w of cw0)ov.add(w[0]);if(ov.size)list=list.filter(i=>!ov.has(i))}const inL=new Set([...list,...want.map(w=>w[0])]);for(const w of cw0)if(!inL.has(w[0]))want.push(w)}

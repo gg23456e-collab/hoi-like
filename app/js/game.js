@@ -888,14 +888,14 @@ function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L)
   const ks=Object.keys(by);if(ks.length)log(`留守重要港口與大城市:${ks.slice(0,5).map(p=>`${pname(+p)} ${by[p]} 師`).join('、')}${ks.length>5?' 等':''}(合計最多全軍 5%,可以在陸軍頁關閉)。`,'','mil')}
 /* 後方大城留守(0.59,玩家的自動防禦,和「留守重要港口與大城市」同一個勾選):和電腦的縱深守備同一套算法(ai.js aiHomeGuard):
    離前線 REAR_HOP 省內、勝利點 REAR_PV 以上的本土與和平併入的城市,合計最多全軍 REAR_MAX(先扣掉首都的份),每城至少 1 個師,勝利點高的多分。
-   城裡已經有本國的師就算數;只調閒置的步兵師,不從前線抽。已經留守的城變成前線後守軍留下。港口留守、首都留守已經管到的城不重複。島國沒有縱深,不適用(電腦也一樣) */
+   城裡已經有本國的師就算數;只調閒置的步兵師,不從前線抽。已經留守的城變成前線後守軍留下;緊鄰敵軍但城裡沒有人的空城也算,而且先派(ai.js rearEmpty)。港口留守、首都留守已經管到的城不重複。島國沒有縱深,不適用(電腦也一樣) */
 const REAR_PV=3,REAR_HOP=5,REAR_MAX=.1;
 function rearGuardList(tag){const N=N_(tag);if(!rearOn()||!N||N.autoPort===false||!N.war.length||isIsland(N))return[];
   const fr=[],held=new Set();for(let i=0;i<NL;i++)if(friendly(tag,i)&&hostileAdj(tag,i))fr.push(i);if(!fr.length)return[];let all=0;for(const u of S.units)if(u.tag===tag&&!u.sea){all++;if(u.ogk==='rear')held.add(u.og)}
   let b=Math.round(all*REAR_MAX);b=Math.max(0,b-Math.max(1,Math.min(2,b)));if(!b)return[];
   const D=bfsHops(tag,fr,y=>friendly(tag,y)),pt=new Set(portGuardList(tag));let L=[];
-  for(let i=0;i<NL;i++)if(rearOwn(tag,i)&&PV[i]>=REAR_PV&&i!==N.capital&&!pt.has(i)&&(held.has(i)||!hostileAdj(tag,i)&&D[i]>=1&&D[i]<=REAR_HOP))L.push(i);
-  L=L.sort((x,y)=>PV[y]-PV[x]||x-y).slice(0,b);if(!L.length)return[];
+  for(let i=0;i<NL;i++)if(rearOwn(tag,i)&&PV[i]>=REAR_PV&&i!==N.capital&&!pt.has(i)&&(held.has(i)||!hostileAdj(tag,i)&&D[i]>=1&&D[i]<=REAR_HOP||rearEmpty(tag,i)))L.push(i);
+  const E=new Set(L.filter(i=>rearEmpty(tag,i)));L=L.sort((x,y)=>E.has(y)-E.has(x)||PV[y]-PV[x]||x-y).slice(0,b);if(!L.length)return[];
   const tv=L.reduce((a,i)=>a+PV[i],0),left=b-L.length,n={};let used=0;for(const i of L){n[i]=1+Math.floor(left*PV[i]/tv);used+=n[i]}for(const i of L){if(used>=b)break;n[i]++;used++}
   return L.map(i=>[i,n[i]])}
 function playerRearGuard(N){const tag=N.tag,L=rearGuardList(tag),W=new Map(L),by={},free=u=>{u.og=null;u.ogk=null;u.gar=false};
