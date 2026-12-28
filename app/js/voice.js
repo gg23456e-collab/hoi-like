@@ -2,7 +2,7 @@
 'use strict';
 /* WILL 每次前例讓別國更願意撐腰;PWS 每次前例讓意識形態不同的大國戰爭支持目標加多少;FADE 幾天沒有新的就少一次
    WS、K 不滿每月 +(戰爭支持 − WS)× K;STB 不滿每 10 點的穩定度;WIN、YIELD、CLR 不戰而得土地、被逼退、還清帳單;GAP 隔幾天才會再有人上門;DUE 答應後的期限 */
-const VC={WILL:.25,PWS:.04,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80,GUAR:0/* 電腦自己提供保證:停用。4 局試跑法國都沒投降,蘇聯和英國 1938/3 就保證捷克,1939/2 開戰 */};
+const VC={WILL:.25,PWS:.04,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80};
 const vcOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='novoice');
 /* ---------- 前例 ---------- */
 function precN(x){if(!vcOn()||!S.prec||!S.prec[x])return 0;const p=S.prec[x];return Math.max(0,p.n-Math.floor((S.day-p.d)/VC.FADE))}
@@ -12,13 +12,6 @@ function precAdd(x){if(!vcOn())return;const P0=S.prec=S.prec||{},n=precN(x),d=da
 function precWs(N){if(!N.major||!vcOn()||!S.prec)return null;let b=null;for(const x in S.prec){const X=N_(x),n=precN(x);if(n&&X&&X.alive&&x!==N.tag&&X.ideo!==N.ideo&&!allied(x,N.tag)&&(!b||n>b.n))b={x,n}}return b?[`${nm(b.x)}不戰而得土地(前例 ${b.n})`,b.n*VC.PWS]:null}
 {const o=window.annex;window.annex=function(a,b,why){const hit=N_(b)&&alive(b)&&!atWar(a,b)&&!!ULT[bkKey(a,b)],r=o.apply(this,arguments);if(hit&&!alive(b)){precAdd(a);vcAdd(N_(a),VC.WIN)}return r}}
 {const o=window.cede;window.cede=function(list,to){const hit=N_(to)&&list.some(p=>{const w=S.prov[p].o;return w!==to&&P[p].tag!==to&&N_(w)&&!atWar(w,to)&&!allied(w,to)}),r=o.apply(this,arguments);if(hit){precAdd(to);vcAdd(N_(to),VC.WIN)}return r}}
-/* 電腦大國自己提供保證:剛被併吞的國家的鄰國受到威脅,而且算過和盟友一起撐得起 */
-function precGuar(N){if(!N.ai||!N.major||N.over||N.war.length||!S.prec||facLock(N))return;
-  for(const x in S.prec){const X=N_(x);if(!precN(x)||!X||!X.alive||x===N.tag||X.ideo===N.ideo||allied(x,N.tag)||hasNap(x,N.tag))continue;
-    const f=factionOf(N.tag),pal=f?f.m.filter(t=>t!==N.tag&&alive(t)&&N_(t).major):[];
-    for(const T of Object.values(S.nations)){const t=T.tag;if(!T.alive||T.over||T.major||T.war.length||N.guar.includes(t)||allied(t,N.tag)||allied(t,x)||!ateNb(x,t)||guarWhy(N,t)||!guarFoes(N,t).some(e=>e.t===x))continue;
-      if(bkWill(N.tag,x,t,[...new Set([N.tag,...pal,...bkCand(x,t)])])<1)continue;
-      guarAdd(N,t);log(`${nm(x)}接連不戰而得土地,${nm(N.tag)}保證${nm(t)}的獨立。`,'big');return}}}
 /* ---------- 國內的聲音 ---------- */
 const vcBig=N=>N.war.some(e=>N_(e)&&N_(e).major);
 function vcAdd(N,v){if(!vcOn()||!N)return;N.unr=clamp((N.unr||0)+v,0,100);vcSync(N)}
@@ -71,6 +64,6 @@ function vcProm(N){const p=N.vcp;if(!p)return;const t=p.t,end=()=>{delete N.vcp}
 function voiceDay(){if(!vcOn())return;const m1=dateOf(S.day).d===1;if(S.prec)for(const x in S.prec)precSync(x);for(const N of Object.values(S.nations)){if(!N.alive)continue;
     if(vcBig(N)){if(N.unr)vcAdd(N,-100)}
     else{if(N.bill&&N.bill.clr===S.day)vcAdd(N,VC.CLR);if(m1&&!N.war.length&&!N.over){vcAdd(N,((N.ws||0)-VC.WS)*VC.K);if(!N.vcp&&!facLock(N)&&(N.vcd==null||S.day-N.vcd>=VC.GAP)&&Math.random()*100<N.unr)vcVisit(N)}}
-    vcProm(N);if(m1&&VC.GUAR)precGuar(N)}}
+    vcProm(N)}}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{voiceDay()}catch(e){if(!window._vcErr){window._vcErr=1;console.error(e)}}return r}}
-Object.assign(window,{precN,precAdd,precWs,precGuar,vcAdd,vcVisit,vcTarget,vcDo,vcProm,voiceDay});
+Object.assign(window,{precN,precAdd,precWs,vcAdd,vcVisit,vcTarget,vcDo,vcProm,voiceDay});
