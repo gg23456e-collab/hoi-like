@@ -12,7 +12,7 @@ Object.assign(SPIRITS,{
   jap_steel:{n:'鋼鐵統制',d:'鋼鐵的生產與分配由政府統制。',m:{add_steel:6}},
   jap_synoil:{n:'人造石油',d:'以煤炭液化生產燃料。',m:{add_oil:4}},
   jap_ships:{n:'計畫造船',d:'造船業依計畫擴充產能。',m:{shipOut:.1}},
-  jap_oilres:{n:'石油儲備',d:'禁運前囤積的石油,可以支撐一段時間。',m:{add_oil:8}},
+  jap_oilres:{n:'石油儲備',d:'禁運前囤積的石油。每天只補當天的缺口,用完就沒了。剩多少、還能撐幾天寫在貿易頁。',m:{}},
   jap_nanyo:{n:'南洋資源',d:'荷屬東印度的油田與橡膠園。',m:{add_oil:10,add_rubber:6}},
   jap_north:{n:'北進',d:'陸軍的目標是西伯利亞。',m:{allAtk:.05}},
   jap_south:{n:'南進',d:'海軍的目標是東南亞的資源地帶。',m:{nav:.05}},
@@ -100,7 +100,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_senji',n:'戰時體制',branch:'ind',tier:'l',x:5,y:2,req:['jap_zaibatsu'],avail:CND.warMajor(),ai:8,d:'民用工業轉為軍需生產。',fx:[['build','mil',3],['ws',.05],['spirit','jap_senji']]},
   {id:'jap_ships',n:'計畫造船',branch:'ind',tier:'m',x:6,y:2,req:['jap_zaibatsu'],ai:13,d:'依計畫擴充造船產能。',fx:[['build','dock',2],['spirit','jap_ships']]},
   {id:'jap_oilres',n:'石油儲備',branch:'ind',tier:'s',x:3,y:3,req:['jap_synoil'],avail:{f:()=>alive('USA')&&!embargoed('USA','JAP'),t:'美國存在,且還沒有對日本禁運'},ai:15,d:'在禁運之前囤積石油。',
-    fx:[['fn','遭到石油禁運時,獲得一年的「石油儲備」(石油 +8)',N=>{N.oilRes=1}]]},
+    fx:[['fn','遭到石油禁運時,動用「石油儲備」:一共 2920,每天只補石油的缺口(每天缺 8 可以撐一年)',N=>{N.oilRes=1}]]},
   // 軍事:先選主力
   {id:'jap_army',n:'陸軍優先',branch:'mil',tier:'s',x:7,y:0,excl:['jap_navy','jap_air'],hist:false,d:'陸軍主導國家的戰略。海軍對此不滿。',
     fx:[['spirit','jap_army_first'],['main','army'],['fn','「陸海軍對立」暫時加重 20%(180 天內消退)',N=>bumpSpirit(N,'jap_rivalry',.2,180)]]},
@@ -184,7 +184,7 @@ Object.assign(EVX,{
   embargo:{early:[1937,1,1],trig:()=>!!S.fired.indoS||(jWarDays('CHI')>=1460&&jChinaOcc()>=25),lapse:()=>!alive('JAP')||!alive('USA'),run(){
     ask('USA','對日石油禁運','日本在中國與東南亞的擴張威脅到美國的利益。要凍結日本資產並實施石油禁運嗎?(英國、荷蘭會跟進)',[
       ['實施禁運',()=>{S.embJ=S.day;S.embargo=S.embargo||{};for(const t of['USA','ENG','NET'])if(alive(t)&&!allied(t,'JAP'))(S.embargo[t]=S.embargo[t]||[]).push('JAP');resTick();
-        const J=N_('JAP');if(J&&J.oilRes){J.oilRes=0;addSpirit(J,'jap_oilres',365)}
+        const J=N_('JAP');if(J&&J.oilRes){J.oilRes=0;oilGive(J,OIL.DAY*OIL.DAYS)}
         log('美國、英國與荷蘭宣布對日本實施石油禁運!',(S.player==='JAP'||S.player==='USA')?'big':'warn')}],
       ['繼續貿易',()=>{}]],0,'JAP')}},
   tojo:{byFocus:true,lapse:()=>!alive('JAP')},

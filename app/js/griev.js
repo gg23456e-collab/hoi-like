@@ -77,6 +77,6 @@ if(SPIRITS.jap_condemn){SPIRITS.jap_condemn.m={};SPIRITS.jap_condemn.txt=`每級
 /* 對日石油禁運:取消固定條件,美國的不滿到 100 時由美國決定 */
 if(typeof EVX!=='undefined'&&EVX.embargo){const o=EVX.embargo,t0=o.trig,r0=o.run;Object.assign(o,{trig:m=>grvOn()?griev('USA','JAP')>=99.5:t0(m),run(){if(!grvOn())return r0.apply(this,arguments);
   ask('USA','對日石油禁運',`國內對日本的不滿已經到頂(${grvTxt('USA','JAP')})。要凍結日本資產並正式實施石油禁運嗎?\n\n・實施:美國完全不賣東西給日本,直到它停止侵略、不滿降到 80 以下。英國和荷蘭看自己的不滿決定賣多少。\n・繼續貿易:一年內仍然賣給日本需求的一成,一年後再考慮。`,[
-    ['實施禁運',()=>{S.embJ=S.day;S.embNo=null;S.embargo=S.embargo||{};(S.embargo.USA=S.embargo.USA||[]).push('JAP');resTick();const J=N_('JAP');if(J&&J.oilRes){J.oilRes=0;addSpirit(J,'jap_oilres',365)}log('美國宣布對日本實施石油禁運!',(S.player==='JAP'||S.player==='USA')?'big':'warn')}],
+    ['實施禁運',()=>{S.embJ=S.day;S.embNo=null;S.embargo=S.embargo||{};(S.embargo.USA=S.embargo.USA||[]).push('JAP');resTick();const J=N_('JAP');if(J&&J.oilRes){J.oilRes=0;oilGive(J,OIL.DAY*OIL.DAYS)}log('美國宣布對日本實施石油禁運!',(S.player==='JAP'||S.player==='USA')?'big':'warn')}],
     ['繼續貿易',()=>{S.embNo=S.day}]],0,'JAP')}})}
 Object.assign(window,{griev,grvParts,sellShare,sellRoom,freight,tradeUp,grvPane,sellDip,sellSet,grvMonth,grvAdd});

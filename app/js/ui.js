@@ -931,6 +931,7 @@ function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p clas
   h+=`<div class="row" style="font-size:12px"><span style="width:3.5em"></span><span class="grow mut">產量 / 需求 · 進口 · 出口</span><span class="mut" style="width:3em">滿足</span><span style="width:5.2em"></span></div>`;
   for(const k of RES_KEYS){const p=N.rp[k],d=N.rd[k],i=(N.ri&&N.ri[k])||0,x=(N.rx&&N.rx[k])||0,r=N.rr[k];
     h+=`<div class="row"><b style="width:3.5em">${RES[k]}</b><span class="grow small num">${p.toFixed(1)} / ${d.toFixed(1)}${i?` · <span style="color:#a7d38c">+${i.toFixed(0)}</span>`:''}${x?` · <span style="color:#e8a07a">−${x.toFixed(0)}</span>`:''}</span><span class="num small" style="width:3em;${r<1?'color:#e8a07a':''}">${Math.round(r*100)}%</span><button class="sm" data-act="imp" data-k="${k}" data-v="-1">−</button><button class="sm" data-act="imp" data-k="${k}" data-v="1">進口</button></div>`}
+  if(N.oilStk>0)h+=`<div class="small" style="color:#e8c98a">${oilTxt(N)}</div>`;
   {const w=N.tradeAuto!==false&&N.tradeWhy?RES_KEYS.filter(k=>N.rr[k]<1&&N.tradeWhy[k]):[];if(w.length)h+=`<div class="small" style="color:#e8a07a">${w.map(k=>`${RES[k]}沒有補足:${esc(N.tradeWhy[k])}`).join('<br>')}</div>`}
   if(N.trade.length)h+=`<div class="small mut">貿易夥伴:${N.trade.map(t=>`<span style="white-space:nowrap">${flagHTML(t.from,'s')} ${RES[t.r]} ${Math.round(t.amt*10)/10}</span>`).join('、')}</div>`;
   h+=grvPane(N);

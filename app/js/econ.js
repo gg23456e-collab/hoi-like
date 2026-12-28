@@ -58,7 +58,7 @@ function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
   const exp={};for(const N of NS)for(const t of N.trade){exp[t.from]=exp[t.from]||{};exp[t.from][t.r]=(exp[t.from][t.r]||0)+t.amt}
   for(const N of NS){const imp={};for(const t of N.trade)imp[t.r]=(imp[t.r]||0)+t.amt*(1-(N.raid||0));
     N.rx=exp[N.tag]||{};N.ri=imp;N.rr={};
-    for(const k of RES_KEYS){const sup=N.rp[k]+(imp[k]||0)-(N.rx[k]||0);N.rr[k]=N.rd[k]>0?clamp(sup/N.rd[k],0,1):1}
+    for(const k of RES_KEYS){const sup=N.rp[k]+(imp[k]||0)-(N.rx[k]||0);N.rr[k]=N.rd[k]>0?clamp((sup+(k==='oil'?oilDraw(N,sup):0))/N.rd[k],0,1):1}
     if(N._oaD!==S.day&&S.day%5===0){N._oaD=S.day;N.oilAvg=N.oilAvg==null?1:N.oilAvg*.95+N.rr.oil*.05}/* 石油供應比的長期平均(每 5 天更新一次,約 3 個月):國策條件看長期缺油,不看開局或貿易換手時的短暫斷油 */
     {const ic=mods(N).impCost||0;N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt*Math.max(.3,1+ic+ecoWarOn(N,t.r)+tradeUp(N,t.from)),0)/CIV_PER)};/* 經濟戰可以只針對某些資源,所以逐筆算 *//* impCost:進口占用民用工廠的增減(國家精神) */
     N.exportCiv=Math.floor(Object.values(N.rx).reduce((a,b)=>a+b,0)/CIV_PER/2)}}
