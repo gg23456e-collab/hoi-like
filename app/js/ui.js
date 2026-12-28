@@ -953,7 +953,7 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座${(N.tradeCiv|0)>0?`<span class="mut">(進口貿易用掉 ${N.tradeCiv|0} 座;自動貿易增減進口時,閒置數也會跟著變)</span>`:''}</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項${consN(N)}</button></div>`}
   h+=`<div class="row" style="border:0"><label class="grow small" style="cursor:pointer"><input type="checkbox" data-act="autocons"${N.autoCons?' checked':''}> 自動排建造:民用工廠閒置時,自動排入${consN(N)}(地點自動選)</label></div><div class="row" style="border:0"><span class="grow small">填滿和自動排建造要蓋</span>${[['mil','軍工廠'],['civ','民用工廠']].map(([k,n])=>`<button class="sm${(N.consK==='civ'?'civ':'mil')===k?' pri':''}" data-act="consk" data-k="${k}">${n}</button>`).join('')}</div>`;
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
-  h+='<h2>建造佇列</h2>';
+  if(typeof bwHTML==='function')h+=bwHTML();h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
   /* 照現在的順序分配民用工廠(和每天結算同一個算法),調整後馬上看得到 */{let cv=consCiv(N);for(const c of N.cons){c.f=Math.max(0,Math.min(10,cv));cv-=c.f}}
   N.cons.forEach((c,i)=>{const rate=(c.f||0)*mods(N).cons*.11*(1+(c.bst||0));const left=rate?Math.ceil((BUILD[c.b].cost-c.prog)/rate):'—';h+=`<div class="row"><span class="grow"><b>${BUILD[c.b].n}</b><div class="small mut">${esc(pname(c.p))}${c.want!=null?`<span style="color:#e0c070">(原本選${esc(pname(c.want))},${c.wy?`那裡${esc(c.wy)}`:'無法建造'},改建在此)</span>`:''} · ${c.f||0} 座工廠 · ${left==='—'?'還沒分到民用工廠,有空閒的工廠時開始':`約 ${left} 天`}</div></span>${bar(c.prog/BUILD[c.b].cost)}<label class="small" title="完工後自動再排一座同樣的建築(原地蓋滿就換到其他省份)"><input type="checkbox" data-act="crep" data-i="${i}" ${c.rep?'checked':''}> 重複</label><button class="sm ghost" data-act="cup" data-i="${i}" aria-label="往前移" title="往前移" ${i?'':'disabled'}>▲</button><button class="sm ghost" data-act="cdn" data-i="${i}" aria-label="往後移" title="往後移" ${i<N.cons.length-1?'':'disabled'}>▼</button><button class="sm ghost" data-act="cdel" data-i="${i}" aria-label="取消">✕</button></div>`});
@@ -1623,6 +1623,8 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'gop':{const p=+k;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderPinfo();UI.dirty=true;break}
     case'mail':showMail(0);return;
     case'aftalk':afTalk(k);return;
+    case'bw':showBw();return;
+    case'bwcancel':askYes('取消這項大工程?已經做的進度不會保留,退回 '+BW.PP+' 政治點數。','取消工程','繼續做').then(y=>{if(y){bwCancel(N_(S.player),'依照指示');UI.dirty=true;renderPane(true)}});return;
     case'retland':showRet(k||UI.dipSel);return;
     case'selsea':UI.units=S.units.filter(u=>u.tag===S.player&&u.sea&&!u.sea.para&&u.sea.dst===+k);UI.fleet=null;UI.prov=-1;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
