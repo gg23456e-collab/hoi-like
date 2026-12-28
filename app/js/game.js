@@ -741,14 +741,20 @@ const supFarTxt=n=>`離最近能補給的港口 ${n} 片海域,上限是 ${SEA_R
 /* 登陸前先算:占領 r 之後有沒有補給(照現在的艦隊與制空權)。沒有交戰、或不靠海運時算有 */
 function landSup(tag,r){if(!S.exp)return{ok:true};const q=S.prov[r],c0=q.c;let R;try{q.c=tag;R=supRegions(tag)}finally{q.c=c0}if(!R||R[r])return{ok:true};
   const t=P[r].tag;if(!R.src||t&&(t===tag||allied(tag,t)))return{ok:false,t:'沿海被較強的敵方艦隊控制'};const x=supSeaPath(tag,R.src,[r]);
-  if(!x||x.n>SEA_R)return{ok:false,far:x?x.n:null,t:x?supFarTxt(x.n):'沒有航線能從我方港口過去'};return{ok:false,t:`航線被敵方艦隊切斷:${x.cut.map(z=>SEA(z).name).join('、')}`}}
+  if(!x||x.n>SEA_R)return{ok:false,far:x?x.n:null,t:x?supFarTxt(x.n):'沒有航線能從我方港口過去'};return{ok:false,t:`航線被敵方艦隊切斷:${x.cut.map(z=>supSeaNum(tag,z)).join('、')}`}}
 const landSupTxt=(tag,r)=>{const x=landSup(tag,r);return x.ok?'登陸後的補給:有。':`登陸後的補給:無(${x.t})。`};
 /* 斷補給的原因:看斷補給的師最多的那塊陸地。沿海都被較強敵艦控制 → 海運中斷;沒有港口 → 陸路被切斷;其他情況照舊寫最近的補給 */
 /* 打通任何一片海都還不夠時:距離太遠,或好幾片同時被封 */
 function supFixTxt(tag,ps){if(!seaSupOn()||ps.some(i=>{const t=P[i].tag;return t&&(t===tag||allied(tag,t))}))return'';const R=supRegions(tag);if(!R||!R.src)return'';const x=supSeaPath(tag,R.src,ps);if(!x)return'';
   if(x.n>SEA_R)return `這裡${supFarTxt(x.n)}:就算打贏海戰也不會恢復。要先在 ${SEA_R} 片海域以內取得港口(攻下或讓盟國加入),或打通陸路。`;
-  return x.cut.length>1?`航線上的${x.cut.map(z=>SEA(z).name).join('、')}要全部打通,補給才會恢復。`:''}
-function supCutTxt(tag,cut){const L=friendComp(tag),n={};for(const u of cut)if(L[u.p]>=0)n[L[u.p]]=(n[L[u.p]]||0)+1;const k=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];const esc0=escapeTxt(tag,(cut.find(u=>L[u.p]===+k)||cut[0]).p);if(k==null)return esc0;
+  return x.cut.length>1?`航線上的${x.cut.map(z=>supSeaNum(tag,z)).join('、')}要全部打通,補給才會恢復:每一片都要艦隊到敵方的一半以上,或制空權到 ${Math.round(SEA_AIR*100)}%。`:''}
+/* 陸塊的快取一天只算一次:當天才占領的省份不在裡面,原因會寫不出來(南安普敦空降)。寫原因時重新算一次,寫完放回原本的快取,不影響當天其他判斷 */
+function supCutTxt(tag,cut){const o=_FC;_FC={d:-1,s:null};try{return supCutTxt0(tag,cut)}finally{_FC=o}}
+/* 任何時候查這個省份為什麼沒有補給(省份面板、選取部隊、陸軍頁);有補給或不是我方控制時回傳 ''。同一天同一省只算一次 */
+let _SW={d:-1};function supWhy(tag,p){const s=S.sup&&S.sup[tag];if(!s||s[p]>0||!friendly(tag,p))return'';if(_SW.d!==S.day||_SW.s!==S)_SW={d:S.day,s:S};const k=tag+p+'|'+S.prov[p].c;return _SW[k]!=null?_SW[k]:_SW[k]=(t=>/海運中斷/.test(t)?t+'補給每兩天重算一次。':t)(supCutTxt(tag,[{p}]))}
+/* 一片海的敵我艦隊與制空,寫在海域名字後面 */
+const supSeaNum=(tag,z)=>{const c=seaControl(tag,z),a=SAZ?SAZ[z-NL]:null;return `${SEA(z).name}(敵方艦隊 ${Math.round(c.en)},我方 ${Math.round(c.mine)}${a!=null&&a>=0?`;${AZ[a].name}制空 ${supPct(tag,a)}%`:''})`};
+function supCutTxt0(tag,cut){const L=friendComp(tag),n={};for(const u of cut)if(L[u.p]>=0)n[L[u.p]]=(n[L[u.p]]||0)+1;const k=Object.keys(n).sort((a,b)=>n[b]-n[a])[0];const esc0=escapeTxt(tag,(cut.find(u=>L[u.p]===+k)||cut[0]).p);if(k==null)return esc0;
   const Z=new Set();let any=false;for(let i=0;i<NL;i++)if(L[i]===+k){if(S.sup[tag]&&S.sup[tag][i]>0)any=true;for(const z of P[i].s)Z.add(z)}
   if(any){const rc=cut.some(u=>(S._rcut||[]).includes(u.p));return rc?'原因:佔領區的抵抗太高,游擊隊切斷了補給,需要增派守軍。'+esc0:esc0}
   if(pktAge(tag,(cut.find(u=>L[u.p]===+k)||cut[0]).p)>=PKT_END)return `原因:被包圍滿 ${PKT_END} 天,口袋裡的存糧用完了。`+esc0;

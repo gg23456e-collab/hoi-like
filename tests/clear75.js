@@ -1,0 +1,12 @@
+// 0.68.3 看得懂:斷補給原因、空降預覽、停戰分數、政變原因、卸船
+const {open}=require(process.env.H);(async()=>{const{b,p}=await open(75);const R=await p.evaluate(()=>{const o=[];const ok=(n,c,x)=>o.push((c?'過 ':'錯 ')+n+(c?'':' '+JSON.stringify(x)));window.ask=(t,ti,tx,op,d)=>{op[d||0][1]()};
+  newGame('GER',{exp:true});UI.started=true;computeSupply();rebuildIndex();computeAir();declareWar('GER','ENG');rebuildIndex();const by=n=>{for(let i=0;i<NL;i++)if(pname(i)===n)return i;return -1},i=by('南安普敦'),es=AZ.findIndex(a=>a.name.startsWith('埃森')),ch=P[i].s[0],no=P[by('諾里奇')].s[0];
+  const e=S.fleets.find(f=>f.tag==='ENG'),g=S.fleets.find(f=>f.tag==='GER');S.fleets=[e,g];e.z=ch;Object.assign(e.ships,{bb:10,dd:40});for(const k in g.ships)g.ships[k]=0;let air=.3;window.supAt=()=>air;
+  friendComp('GER')/* 占領前先算好當天的快取 */;const c0=S.prov[i].c;S.prov[i].c='GER';addUnit('GER','inf',i,1,1);rebuildIndex();computeSupply();const u=S.at[i].find(x=>x.tag==='GER');
+  ok('斷補給',!S.sup.GER[i]);const w=supWhy('GER',i);ok('當天占領也有原因',/原因:海運中斷/.test(w),w);ok('寫出兩片海和數字',/英吉利海峽\(敵方艦隊 \d+,我方 0;/.test(w)&&/北海/.test(w)&&/兩天重算/.test(w),w);const fc=friendComp('GER');ok('不動當天的快取',fc[i]===-1,fc[i]);
+  UI.prov=i;renderPinfo();ok('省份面板',/原因:海運中斷/.test(document.getElementById('pinfo').textContent));ok('選取部隊',/原因:海運中斷/.test((typeof readyHTML==='function'?readyHTML([u]):(UI.units=[u],renderSel(),document.body.textContent))));document.querySelector('[data-tab="army"]').click();renderPane(true);ok('陸軍頁',/1 個師斷補給.*南安普敦.*原因/.test(document.body.textContent));o.push(w);
+  air=.9;computeSupply();ok('制空夠了就有補給',S.sup.GER[i]>0);ok('有補給不寫原因',supWhy('GER',i)==='');air=.3;S.prov[i].c=c0;ok('落地前就知道沒有補給',/落地後|登陸後的補給:無/.test(landSupTxt('GER',i))&&!landSup('GER',i).ok,landSupTxt('GER',i));
+  /* 停戰 */if(!S.fac.AL||!N_('FRA').fac)o.push('法國陣營 '+N_('FRA').fac);if(!atWar('GER','FRA'))declareWar('GER','FRA');pnDialog('ENG');const t=document.body.textContent;ok('停戰頁可以打開',/怎麼想/.test(t));if(pnJoint('ENG','GER'))ok('對方一起談的分數',/對方整個陣營一起談/.test(t));
+  /* 卸船 */ok('荷蘭在本土卸船',pname(rbPort('NET'))!=='巴達維亞',pname(rbPort('NET')));
+  /* 政變 */const N=N_('SOV');N.bill={d:9000,mx:0,mf:0};billSync(N);S.log=[];coup(N);ok('帳單垮台有寫原因',S.log.some(l=>/國庫先空了/.test(l.msg)),S.log.map(l=>l.msg));S.log=[];coup(N_('TUR'));ok('不是帳單就不寫',!S.log.some(l=>/國庫/.test(l.msg)),S.log.map(l=>l.msg));
+  return o.join('\n')});console.log(R);console.log(JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()

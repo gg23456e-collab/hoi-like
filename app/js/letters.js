@@ -81,7 +81,7 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
       else if(L.thr!=null&&S.day-L.thr>=20){const t=Object.keys(L.grd).filter(x=>L.grd[x]>=30&&ok(x)).sort((a,b)=>L.grd[b]-L.grd[a])[0];if(t)ltrQ('ally_guard',t,'ally_guard',`換防時,${nm(t)}的士兵把崗哨掃乾淨才離開。`,`${ltrYm(L.thr)},${nm(t)}的部隊和我們一起守住${pname(hc)}。`,{pri:2,ttl:90});L.grd={};L.thr=null}}
     // ---- 我國的戰爭結束 ----
     if(M.war.length){if(L.ws==null)L.ws=S.day;const sw=N_('SWE');if(L.sw==null&&sw&&sw.alive&&(M.trade||[]).some(t=>t.from==='SWE'))L.sw=S.day}
-    else if(L.ws!=null){const len=S.day-L.ws,w=`${ltrYm(L.ws)}開始的戰爭結束了。`;L.ws=null;
+    else if(L.ws!=null){const len=S.day-L.ws,w=`${ltrYm(L.ws)}開始的戰爭,我國已經停戰。`;L.ws=null;
       if(len>=365){const X=best(N=>helped(N.tag));if(X)ltrQ('helped_end',X.tag,'street',`${nm(X.tag)}把一條街改成我國的名字。地圖還沒印好,居民已經這樣叫了。`,w,{pri:2});
         if(L.sw!=null&&ok('SWE')&&(M.trade||[]).some(t=>t.from==='SWE'))ltrQ('swe_bill','SWE','swe_bill','斯德哥爾摩寄來結清的帳單,並附上一句:「和平時期也歡迎。」',w);
         const Y=best(N=>N.major&&allied(me,N.tag)&&borders(me,N.tag));if(Y&&len>=730)ltrQ('ally_map',Y.tag,'ally_map','慶功宴上大家都很客氣。地圖被人收走了,沒有人問是誰收的。',w)}
