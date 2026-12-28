@@ -2094,8 +2094,8 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
       let c=0;try{c=+(localStorage.getItem('wf-evhint')||0)}catch(_){}if(c<3){toast('事件看完了,遊戲維持暫停(按空白鍵繼續)。想讓關掉事件後自動繼續,可以在上方「自動暫停」選單取消勾選「關閉事件視窗後維持暫停」。');try{localStorage.setItem('wf-evhint',c+1)}catch(_){}}}
     UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
   if(ev.ext&&ev.ext.init)try{ev.ext.init(m)}catch(e){console.error(e)}const b=m.querySelector('.btns button[data-i]')||m.querySelector('button');/* 和談視窗不先選任何按鈕,按 Enter 不會直接停戰 */if(ev.ext&&ev.ext.confirm){const c=m.querySelector('.card');c.tabIndex=-1;c.style.outline='none';c.focus()}else if(b)b.focus()}
-window.showGameOver=function(msg){const N=S.player&&N_(S.player);let end='';try{end=typeof chronEndText==='function'?chronEndText():''}catch(e){}
-  showEvent(null,'遊戲結束',`${msg}${N?` 最終勝利點:${N.vp}。`:''}${end?`\n\n戰爭結束了。\n${end}`:''}\n\n(「返回主選單」會重新整理頁面;存檔都還在。按「關閉」可以留在地圖上繼續看。)`,[...((S.chron||[]).length?[['翻閱回憶錄',()=>{showMemoir(0)}]]:[]),['看結算',()=>{showReport()}],...(N&&mailBox().length?[['挑一封信當封底',()=>{showMail(1,1)}]]:[]),['返回主選單',()=>{location.reload()}],['關閉',()=>{}]])};
+window.showGameOver=function(msg,o){o=o||{};const N=S.player&&N_(S.player);let end='';try{end=typeof chronEndText==='function'?chronEndText():''}catch(e){}
+  showEvent(null,o.h||'遊戲結束',`${msg}${o.h?'\n\n':' '}${N?`最終勝利點:${N.vp}。`:''}${end?`\n\n${o.sub?o.sub+':':'戰爭結束了。'}\n${end}`:''}\n\n(「返回主選單」會重新整理頁面;存檔都還在。按「關閉」可以留在地圖上繼續看。)`,[...((S.chron||[]).length?[['翻閱回憶錄',()=>{showMemoir(0)}]]:[]),['看結算',()=>{showReport()}],...(N&&mailBox().length?[['挑一封信當封底',()=>{showMail(1,1)}]]:[]),['返回主選單',()=>{location.reload()}],['關閉',()=>{}]])};
 /* 尾聲(epi.js):號外。first:剛停戰時自動跳出;之後可以從戰爭報告重看 */
 window.epiShow=function(p,first){if(!UI.started||!p)return;if(S.speed)setSpeed(0);const A=N_(S.player).war.length||epiS().home?null:epiAway();const x=dateOf(p.d);
   const html=`<div class="epi"><div class="epi-m"><span>號 外</span><span>${esc(nm(S.player))} · ${x.y}年${x.m}月${x.d}日</span></div><div class="epi-h">${esc(p.h)}</div><p class="epi-s">${esc(p.s)}</p><div class="epi-n">${p.n.map(t=>`<p>${esc(t)}</p>`).join('')}</div></div>`;

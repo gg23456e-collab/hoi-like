@@ -27,6 +27,7 @@ const SPIRITS={
   dec_req_chromium:{n:'徵用:鉻',d:'擴大鉻礦開採。',m:{add_chromium:3}},
   purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。和大國開戰後,實戰經驗逐步培養出新的指揮官:效果在一年內線性消退到零。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
     end:N=>warDaysWithMajor(N)>=365,endTxt:'與大國交戰滿一年(戰爭淘汰出新一代指揮官)'},
+  junta:{n:'軍政府',d:'軍事委員會用命令治理國家。報紙每天都說局勢穩定。',m:{stab:-.1}},
   winter_exp:{n:'寒地作戰經驗',d:'熟悉嚴寒氣候下的作戰與後勤。',m:{winter:.5}},
   fra_weary:{n:'戰間期的厭戰',d:'一戰的創傷讓民眾和軍隊都不願再戰。',m:{ws:-.1,qual:-.08},
     end:N=>N.war.length>0&&N.vpLost>0,endTxt:'本土遭到入侵'},

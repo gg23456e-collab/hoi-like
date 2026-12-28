@@ -113,12 +113,27 @@ function moraleDay(N){if(N.ws==null)initMorale(N);
   const mp=moraleParts(N);let tw=0,ts=0;for(const x of mp.tw)tw+=x[1];for(const x of mp.ts)ts+=x[1];
   N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);
   if(coupStab(N)<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!','bad');
-    if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
+    if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!hasSpirit(N,'junta')/* 軍政府期間不會再政變 */&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
 /* 政變看的穩定度:和投降一樣,不再算「失去勝利點」造成的穩定度下降(失地已經直接算在投降進度裡,這裡不重複扣),所有國家相同 */
 function coupStab(N){return Math.min(1,(N.stab||0)+N.vpLost/Math.max(1,N.vpOwn)*.5)}
 /* 是不是帳單壓垮的:照穩定度的目標算,扣掉帳單就不會低到政變的程度 */
 function coupBill(N){const s=(N.spirits||[]).find(x=>x.id==='bill');if(!s||typeof BILL==='undefined')return false;const v=moraleParts(N).ts.reduce((a,x)=>a+x[1],0)+N.vpLost/Math.max(1,N.vpOwn)*.5;return v<.15&&v-BILL.STB*s.lv>=.15}
-function coup(N){const bk=coupBill(N)?Math.round(N.bill.d):0;N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N.noLd=1;/* 政變後不照戰前的名單換回原本的領袖(所有國家相同) */N._m=null;
+/* 政變的代價(所有國家相同):穩定度只回到 COUP.ST,三分之一的將領離開,「軍政府」兩年。玩家可以接手繼續,或到此結束。CAPT=oldcoup 恢復 */
+const COUP={ST:.3,GEN:1/3,DAYS:730};
+const COUP_T={win:'軍隊沒有輸過一場仗。會計室的燈,是最後一盞熄掉的。',bill:'軍火每個月都準時送到。薪水沒有。',war:'那天早上收音機沒有播戰報,只播音樂。中午換了一個聲音,說從今天起不打了。',peace:'早班電車照常開。車上的人看見政府大樓換了衛兵,沒有人說話。'};
+function coupTxt(N,bk,ws){const st=N.stat||{};return COUP_T[bk?(st.ret||0)+(st.lostDiv||0)===0&&coreLost(N)===0?'win':'bill':ws.length?'war':'peace']}
+function coupGens(N){if(typeof gensOf!=='function')return[];const L=gensOf(N.tag).filter(g=>p2GenUsable(g)).sort((a,b)=>rh('cpg',a.id,S.day)-rh('cpg',b.id,S.day)),out=L.slice(0,Math.floor(L.length*COUP.GEN));for(const g of out)g.gone='政變後離開軍隊';for(const g of out)p2Handover(N,g,'離開',true);return out}
+function coupAsk(N,o){if(!(N.tag===S.player&&typeof showEvent==='function'))return;const L=[];if(o.ws.length)L.push(`和${o.ws.map(nm).join('、')}停戰`);if(o.fac)L.push(`退出${o.fac}`);L.push(`穩定度回到 ${Math.round(COUP.ST*100)}%,政治點數歸零`,`「軍政府」兩年:穩定度 −${Math.round(-SPIRITS.junta.m.stab*100)}%`);
+  if(o.gs.length)L.push(`離開的將領:${o.gs.map(g=>g.n).join('、')}`);if(o.debt)L.push('舊政府欠的擴軍帳單作廢');
+  const end=()=>{S.over=true;S.speed=0;showGameOver(o.txt,{h:'政府垮台了',sub:'這一局的回顧'})};
+  showEvent(N.tag,'政變',`軍事委員會接管了政府。${o.bk?`擴軍的帳單欠了 ${o.bk} 點,發不出薪水。`:''}
+
+${L.map(x=>'・'+x).join('\n')}
+
+你可以接手軍事委員會,帶著這些後果繼續;也可以讓這一局停在這裡。`,[['接手軍事委員會',()=>{}],['到此結束',end]])}
+function coup(N){if(window.CAPT==='oldcoup')return coup0(N);const o={ws:N.war.filter(alive),fac:N.fac&&S.fac[N.fac]?S.fac[N.fac].n:'',debt:!!(N.bill&&N.bill.d+N.bill.mf>0),bk:coupBill(N)?Math.round(N.bill.d):0};o.txt=coupTxt(N,o.bk,o.ws);
+  coup0(N);N.stab=COUP.ST;addSpirit(N,'junta',COUP.DAYS);o.gs=coupGens(N);if(o.gs.length&&N.tag===S.player)log(`政變後離開的將領:${o.gs.map(g=>g.n).join('、')}。`,'warn','ppl');coupAsk(N,o)}
+function coup0(N){const bk=coupBill(N)?Math.round(N.bill.d):0;N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N.noLd=1;/* 政變後不照戰前的名單換回原本的領袖(所有國家相同) */N._m=null;
   const ws=N.war.slice(),hadF=!!N.fac;for(const e of ws)if(alive(e))makePeace(N.tag,e,true);if(N.fac)leaveFaction(N.tag);
   /* 沒有在打仗、也沒有陣營的國家(例如投降後的中立小國)不寫「退出戰爭」 */log(`${nm(N.tag)}爆發政變!軍事委員會接管政府${ws.length?',退出戰爭':''}${hadF?',退出陣營':''}${ws.length||hadF?'並保持中立':''}。${bk?`擴軍的帳單欠了 ${bk} 點,發不出薪水。軍隊還在,國庫先空了。`:''}`,'big');
   /* 和投降相同:原本的政府垮了,欠條作廢,不算還清。CAPT=oldcoupb 恢復 */const B=N.bill;if(B&&window.CAPT!=='oldcoupb'){const had=B.d+B.mf>0;B.d=0;B.mx=0;B.mf=0;if(hasSpirit(N,'bill'))removeSpirit(N,'bill','政變,舊政府的欠款作廢');if(had&&N.tag===S.player)log('我國發生政變,舊政府欠的擴軍帳單作廢。','')}}
