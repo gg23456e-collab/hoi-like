@@ -47,6 +47,8 @@ const AF_T={
     {x:'代表準備了一份很長的講稿。他看了看時鐘,把講稿收起來,說:「其實只有一件事。」'},
     {x:'「我們那裡的郵局問,」他說,「郵票上可不可以換一張圖。他們沒有說要換成什麼。」'},
     {x:'他說路上有人攔住他的車,問他是不是要去談那件事。他說是。那個人就把路讓開了。'}],
+  /* 沒有打過仗就併進來的(例如德奧合併) */
+  calm:['「那年沒有人開槍,」他說,「所以也沒有人問過我們第二次。」',{x:'「合併那天學校放假一天,」他說,「孩子們問,分開的話會不會也放假。」',ok:(a,t)=>!alive(t)},'他說這次來,是想把當年沒有談的那部分,談一談。'],
   again:['「我說過我會再來,」他說。這次他沒有把帽子放下。','他坐在去年的那張椅子上。講稿也是去年的,只改了日期。','「路上比去年快,」他說,「大概是因為我走過了。」'],
   give:['他站起來,又坐下。他說,他準備了三頁反駁的話,現在不知道該收在哪裡。','他問了兩次,確定自己沒有聽錯。然後他借了電話。','他把帽子戴反了才走出去。沒有人提醒他。','交接的那天,有人把鑰匙一把一把試過,每一扇門都打得開。'],
   date:['他把日期抄了兩遍,一張放進公事包,一張放進胸前的口袋。','他請我們把日期再唸一次。不是沒有聽清楚,他說,是想再聽一次。','他算了一下,那年他的孩子剛好上學。'],
@@ -57,6 +59,8 @@ const AF_T={
   ext:['他在那張紙上劃掉舊的日期,寫上新的。字寫得比上次小。','「一年,」他重複了一遍。這次他沒有抄兩份。'],
   brk:['他把那張紙折好,放回口袋。「我會留著,」他說。','他沒有問為什麼。走到門口,他才問,這張紙還給我們好,還是他留著好。'],
 };
+/* 對方的土地是不是沒有打過仗就拿來的:附屬國不算,對方投降過或和我國打過也不算 */
+const afCalm=(me,t)=>!afSub(me,t)&&!(S.warStart&&S.warStart[[me,t].sort().join('-')]!=null)&&!(S.caps||[]).some(c=>c.t===t);
 /* 同一類輪完才重來 */
 function afSay(k,a,t){const U=S.afU=S.afU||{},u=U[k]=U[k]||[],L=AF_T[k].map((x,i)=>typeof x==='string'?{x,i}:{x:x.x,i,ok:x.ok}).filter(x=>!x.ok||x.ok(a,t));let A=L.filter(x=>!u.includes(x.i));if(!A.length){u.length=0;A=L}const x=A[Math.floor(rh('af'+k,S.day+u.length)*A.length)];u.push(x.i);return x.x}
 const afNm=t=>alive(t)?nm(t):(NATION_DEF[t]||[t])[0];
@@ -95,7 +99,7 @@ function afAsk(me,t,own){const v=afP(me,t),n=v?v.n:0,brk=v&&v.brk,N=N_(me),name=
   const T=[`・還給他們:${sub?'它恢復主權'+(N.fac?',留在我國的陣營':''):!alive(t)?`${name}復國${N.fac?',加入我國的陣營':''}`:'土地全部歸還'}。馬上失去:${afLose(me,t)}。${name}的加入意願 +${AF.GIVE},其他和平的國家 +${AF.OTH}(最多 +${AF.OTHX}),我國穩定度 +2%,維持一年。`];
   if(!brk)T.push(`・訂一個日期:期間工廠和資源照舊,${sub?'獨立運動':'抵抗'}不會增加。準時還,${name}的加入意願 +${AF.KEPT},其他和平的國家 +${AF.OTH}。\n  到期不還:可以延一次、一年(${afJ(`穩定度 −${-AF.EXTS*100}%`,afRise(me,t,AF.EXT))});反悔的話,${afJ(`穩定度 −${-AF.BRKS*100}%`,`所有國家的加入意願 −${-AF.BRK}(三年)`,afRise(me,t,AF.BRI))}。又和大國開戰時,日期會暫停。`);
   if(!own)T.push(`・不談:${afRise(me,t,AF.NOM)?afRise(me,t,AF.NOM).replace(' +',' 每月 +'):`那裡沒有抵抗運動,但不談的期間,其他和平的國家加入意願 −${AF.OTH}`}。${n?'他不會再來,之後要談,可以到外交頁找他。':'一年後他會再來一次。'}`);
-  const say=own?`我國請${name}的代表來一趟。`:afSay(n?'again':'first',me,t);
+  const say=own?`我國請${name}的代表來一趟。`:afSay(n?'again':afCalm(me,t)?'calm':'first',me,t);
   ask(me,`${name}的代表`,`${say}\n\n${T.join('\n')}`,op,op.length-1)}
 function afAskDue(me,t){const v=afP(me,t),name=afNm(t),op=[['照約定還',()=>{const r=afHand(me,t,true);if(!r.ok)toast(`現在不能歸還:${r.why}。`,'warn')}]];if(!v.ext)op.push(['延後一年',()=>afExt(me,t)]);op.push(['不還了',()=>afBreak(me,t)]);
   ask(me,`約定的日子:${name}`,`${afSay('due',me,t)}\n\n・照約定還:失去${afLose(me,t)}。${name}的加入意願 +${AF.KEPT},其他和平的國家 +${AF.OTH}。${v.ext?'':`\n・延後一年:${afJ(`穩定度 −${-AF.EXTS*100}%`,afRise(me,t,AF.EXT))}。只能延一次。`}\n・不還了:${afJ(`穩定度 −${-AF.BRKS*100}%`,`所有國家的加入意願 −${-AF.BRK}(三年)`,afRise(me,t,AF.BRI))}。`,op,0)}
