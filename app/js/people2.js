@@ -124,7 +124,7 @@ function p2Dunkirk(d){if(!S.exp||!P[d.p].s.length)return false;for(const g of p2
 function p2UnitDead(d){if(!S.exp||d.army==null)return;const N=N_(d.tag);if(!N||!N.armies)return;const A=N.armies.find(a=>a.id===d.army);if(!A||!A.gen)return;
   if(S.units.some(u=>u.tag===d.tag&&u.army===A.id))return;const g=S.gens[A.gen];if(!g||g.generic||g.gone)return;const X=p2G(g)||{};const c=X.cap||{p:.2,why:'被俘'};
   if(rh('cap',g.id,S.day)<c.p){if(c.back){p2GenAway(g,c.back,c.why)}else{g.gone=c.why;p2GenGone(g,c.why)}}}
-function p2GenGone(g,why,temp){const N=N_(g.tag);if(!N)return;const sy=gStory(g,'c')&&!/^:/.test(why)?gStory(g,'c'):gStory(g,'o');if(g.tag===S.player){const w=why.replace(/^:/,'');sy?pNotify(`${g.n}離開`,`${sy}\n(${w}${temp?'':',不會再回來'})`,`${sy}(${w}${temp?'':',不會再回來'})`):pNotify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`,`${g.n}${why}${temp?'。':',不會再回來。'}`)}else if(!g.generic&&HIST_TAGS.includes(g.tag))log(`${nm(g.tag)}將領:${sy||`${g.n}${why}。`}`,'','ppl');p2Handover(N,g,why)}
+function p2GenGone(g,why,temp,late){const N=N_(g.tag);if(!N)return;const sy=gStory(g,'c')&&!/^:/.test(why)?gStory(g,'c'):gStory(g,'o');if(g.tag===S.player){const w=why.replace(/^:/,'');sy?pNotify(`${g.n}離開`,`${sy}\n(${w}${temp?'':',不會再回來'})`,`${sy}(${w}${temp?'':',不會再回來'})`):pNotify(`${g.n}${why}`,`${g.n}${why}${temp?'。':',不會再回來。'}`,`${g.n}${why}${temp?'。':',不會再回來。'}`)}else if(!late&&!g.generic&&HIST_TAGS.includes(g.tag))log(`${nm(g.tag)}將領:${sy||`${g.n}${why}。`}`,'','ppl');p2Handover(N,g,why)}
 function p2GenAway(g,days,why){g.away=S.day+days;g._awy=why;const N=N_(g.tag);if(N){const pa=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id).map(A=>[A.n,A.mar===g.id?1:0]);if(pa.length)g._prevA=pa;else delete g._prevA}const ho=N?p2Handover(N,g,why,true):'';if(g.tag===S.player){const sy=/被俘|殉國/.test(why)?gStory(g,'c'):gStory(g,'a');log(`${sy}${g.n}${why},${days} 天後回來。${ho}`,'warn','ppl');if(typeof autoPauseHit==='function')autoPauseHit('gen',`將領${g.n}${why},${days} 天後回來`)}}
 // 指揮交接:離開的將領所指揮的集團軍,交給目前沒在指揮、能力最高的將領
 function p2Handover(N,g,why,ret){const arms=(N.armies||[]).filter(A=>A.gen===g.id||A.mar===g.id);if(!arms.length)return '';
@@ -140,7 +140,7 @@ function p2GenDay(N){const D=PEOPLE2[N.tag];
     const pp=X.ppf?X.ppf(g):X.pp;if(pp&&S.day%pp[1]===0&&(N.armies||[]).some(A=>A.gen===g.id||A.mar===g.id))N.pp=Math.max(0,(N.pp||0)-pp[0]);
     for(const r of X.rules||[]){const k=r.id||r.act;if((g.done||{})[k])continue;if(!r.c(N,g))continue;(g.done=g.done||{})[k]=1;
       if(r.act==='show'){g.hide=false;if(N.tag===S.player)log(`${gStory(g,'i')||g.n+'登場。'}(可以指派:${r.t})`,'good','ppl')}
-      else if(r.act==='gone'){g.gone=r.t;p2GenGone(g,`:${r.t}`,(X.rules||[]).some(b=>b.act==='back'))}
+      else if(r.act==='gone'){g.gone=r.t;p2GenGone(g,`:${r.t}`,(X.rules||[]).some(b=>b.act==='back'),r.at&&S.day-r.at()>30)}/* 事情早就發生(例如國家復國後才補上):不再當新聞 */
       else if(r.act==='away')p2GenAway(g,r.days,r.t);
       else if(r.act==='back'){g.gone=null;g.away=0;if(N.tag===S.player)log(`${gStory(g,'b')||g.n+r.t+'。'}(可以再指派)`,'good','ppl')}
       else if(r.act==='mar'){g.mar=true;if(r.sk)g.sk=Math.max(g.sk,r.sk);if(N.tag===S.player)log(`${gStory(g,'m')||g.n+'晉升元帥。'}(${r.t})`,'good','ppl');organize(N)}

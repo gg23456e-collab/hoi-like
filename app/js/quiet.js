@@ -38,7 +38,10 @@ function qtBDone(N,p){addSpirit(N,'qt_bridge',QT_BLAST);if(N.tag!==S.player)retu
 function qtDay(){if(S.day<=2)S.invR=1;if(!qtOn())return;for(const N of Object.values(S.nations)){const w=N.qtb;if(!w||!N.alive||N.war.length)continue;
     if(!qtBOK(N.tag,w.p)){delete N.qtb;N.pp=(N.pp||0)+QT_BPP;const k='qt_bridge:'+w.p;N.decDone=(N.decDone||[]).filter(x=>x!==k);if(N.decDoneD)delete N.decDoneD[k];if(N.tag===S.player)log(`${pname(w.p)}已經不在我國手上,修橋取消,退回 ${QT_BPP} 政治點數。`,'warn')}
     else if(--w.left<=0){delete N.qtb;qtBDone(N,w.p);if(N.tag===S.player)refreshAll()}}
-  qtYear()}
+  qtNew();qtYear()}
+/* 「去看重建的城市」「邀請以前的敵人來訪」「國事訪問」第一次可以用的時候,戰報提醒一次 */
+function qtNew(){const N=N_(S.player);if(!N||!N.alive||N.war.length)return;S.qtN=S.qtN||{};for(const[id,L]of[['qt_see',qtSees],['qt_guest',qtGuests],['d8_visit',d8Hosts]]){if(S.qtN[id]!=null)continue;const D=DECISIONS[id];if(!D||!condOK(D.vis,N)||!condOK(D.avail,N))continue;const l=L(N);if(!l.length)continue;S.qtN[id]=S.day;const f=id==='qt_see'?qtSeeN:nm;
+    log(`新的決議可以用了:「${D.n()}」(${l.slice(0,3).map(f).join('、')}${l.length>3?`等 ${l.length} ${id==='qt_see'?'處':'國'}`:''})。${id==='d8_visit'?'對方加入我國陣營的意願會提高':'每次會收到一封信'},在決議頁的外交分類。`,'big')}}
 /* 戰爭結束(報紙號外那天)滿一年、兩年各一封,每場大戰只寄一次;那時又在打仗就不寄 */
 function qtYear(){const E=S.epi,p=E&&E.P&&E.P[E.P.length-1];if(!p||N_(S.player).war.length)return;for(const k of [1,2])if(!(p.qy>=k)&&S.day>=p.d+365*k&&S.day<p.d+365*k+30){p.qy=k;qtMail(S.player,'一位市民來信',qtPick('y'+k,QT['y'+k]),`戰爭結束滿${k===1?'一':'兩'}年。`)}}
 

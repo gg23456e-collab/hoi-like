@@ -44,7 +44,7 @@ function gqSay(p,tag,old){if(!S.exp||tag!==S.player||PV[p]<(P[p].tag===tag&&!col
   for(const g of [cr.g,mar]){const l=(gqLines(g)||[]).find(x=>ok(g,x));if(l){who=g;line=l[1];break}}
   if(line)U[line]=1;/* 專屬句一局只說一次 */
   else{who=cr.g&&!cr.g.generic?cr.g:mar;if(!who)return null;const L=GQ_ALL.filter(x=>s.has(x[0])),best=L.length?L[0][0]:null,G=L.filter(x=>x[0]===best);if(!G.length)return null;
-    /* 共用句:同一組輪流用 */const c=S.gqC=S.gqC||{};line=G[(c[best]||0)%G.length][1];c[best]=(c[best]||0)+1}
+    /* 共用句:同一組輪流用 */const c=S.gqC=S.gqC||{};/* 先說這一局還沒說過的;符合的都說過了才重複 */const fr=window.CAPT==='oldgq'?null:L.find(x=>!U[x[1]]);if(fr){line=fr[1];U[line]=1}else{line=G[(c[best]||0)%G.length][1];c[best]=(c[best]||0)+1}}
   const t=`${who.n}:「${line.replace(/\{城\}/g,pname(p))}」`;log(t,'good');D[p]=S.day;return t}
 
 // ---------- 和談使者 ----------

@@ -171,7 +171,7 @@ PEOPLE2.FRA={
 PEOPLE2.VIC={leaders:[{n:'貝當',tr:'國民革命'}],adv:[]};
 Object.assign(GSP,{
   'FRA:馬克西姆·魏剛':{sp:'刺蝟防線:法國失去 10% 勝利點後,防禦 +10%',out:'「停戰」時轉投維琪',pow:(u,E,att)=>!att&&pdVP(u.tag)>=.1?1.1:1,
-    rules:[{act:'gone',c:()=>pdArm(),t:'停戰時轉投維琪'}]},
+    rules:[{act:'gone',c:()=>pdArm(),at:()=>S.firedD.armistice,t:'停戰時轉投維琪'}]},
   'FRA:夏爾·戴高樂':{sp:'裝甲師反擊:攻擊 30 天內被敵軍奪走的我方省份時,攻擊 +15%',out:'不會離開(停戰後仍繼續作戰)',
     pow:(u,E,att)=>att&&u.type==='arm'&&S.prov[E].capD>S.day-30&&S.prov[E].lost===u.tag?1.15:1},
   'FRA:讓·德拉特·德塔西尼':{sp:'收復本國省份時攻擊 +15%',pow:(u,E,att)=>att&&S.prov[E].o===u.tag?1.15:1},

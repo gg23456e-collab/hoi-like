@@ -12,7 +12,9 @@ const rbVis=(L,k)=>({f:N=>rbOn()&&rbSeen(N)&&(!!(N.rb&&N.rb[k])||L(N).length>0),
 function rbStart(k,t){return N=>{N.rb=N.rb||{};N.rb[k]=k==='c'?{p:+t,left:RB_DAYS}:{t,left:RB_DAYS}}}
 function rbTxt(N,k){const w=N.rb&&N.rb[k];if(!w)return '';return `正在${k==='c'?`重建${pname(w.p)}`:`援助${nm(w.t)}`},還要 ${w.left} 天${N.war.length?'(交戰中暫停,和平後繼續)':''}`}
 /* 對方在自己手上、旁邊沒有敵軍的最大港口;沒有港口就走鐵路 */
-function rbPort(t){let b=-1;for(let i=0;i<NL;i++)if(P[i].tag===t&&S.prov[i].c===t&&P[i].s.length&&!hostileAdj(t,i)&&(b<0||PV[i]>PV[b]))b=i;return b}
+/* 先找和首都連在一起的港口,沒有才用海外的(荷蘭的機器原本在巴達維亞卸船) */
+function rbPort(t){const cap=N_(t).capital,H=new Set();if(cap!=null&&cap>=0){H.add(cap);for(const i of H)for(const q of NB[i])if(q<NL&&P[q].tag===t)H.add(q)}
+  let b=-1;const v=i=>(H.has(i)?1e4:0)+PV[i];for(let i=0;i<NL;i++)if(P[i].tag===t&&S.prov[i].c===t&&P[i].s.length&&!hostileAdj(t,i)&&(b<0||v(i)>v(b)))b=i;return b}
 function rbSay(N,m){if(N.tag!==S.player)return;log(m,'good');if(typeof chron==='function')chron(m,'aid')}
 function rbDoneCity(N,p){const q=S.prov[p];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q.civ++;const one=!N.rbN&&pname(p)!=='南京';N.rbN=(N.rbN||0)+1;rbSay(N,`${pname(p)}的重建完工了。${one?'工廠的煙囪又開始冒煙。':''}`)}
 function rbDoneAid(N,t){postBuild(N_(t),1);N.aidB=N.aidB||{};if(N.aidB[t]==null)N.aidB[t]=S.day;const h=rbPort(t);

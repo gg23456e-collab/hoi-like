@@ -108,7 +108,7 @@ FOCUS2.SOV=()=>[
   {id:'sov_onecmd',n:'鐵木辛哥改革',branch:'pol',tier:'m',x:1,y:3,req:['sov_lesson'],excl:['sov_commissar'],ai:14.2,d:'1940 年 8 月:恢復將官軍銜,取消政治委員的雙重指揮。',fx:[['spirit','sov_onecmd']]},
   {id:'sov_commissar',n:'加強政治委員',branch:'pol',tier:'m',x:2,y:3,req:['sov_lesson'],excl:['sov_onecmd'],hist:false,d:'讓政治委員與指揮官共同簽署命令(史實上 1941 年 7 月開戰後才恢復)。',fx:[['spirit','sov_commissar']]},
   {id:'sov_labor',n:'戰時工作日法',branch:'ind',tier:'m',x:4,y:3,req:['sov_5y3'],avail:S_EUWAR,ai:15.5,d:'1940 年 6 月 26 日:八小時工作日、七天工作週,曠工判刑。',fx:[['spirit','sov_labor']]},
-  {id:'sov_trade',n:'蘇德商業協定',branch:'dip',tier:'m',x:12,y:3,req:['sov_sphere'],avail:{f:()=>alive('GER')&&!atWar('SOV','GER'),t:'德國存在,且沒有與德國交戰'},ai:12.5,d:'1940 年 2 月:以石油與鉻換取德國的機床與技術。德國也因此拿到戰爭需要的原料。',
+  {id:'sov_trade',n:'蘇德商業協定',branch:'dip',tier:'m',x:12,y:3,req:['sov_sphere'],avail:{f:()=>alive('GER')&&!everWar('SOV','GER'),t:'德國存在,而且沒有和德國打過仗'},ai:12.5,d:'1940 年 2 月:以石油與鉻換取德國的機床與技術。德國也因此拿到戰爭需要的原料。',
     fx:[['spirit','sov_trade'],['fn','德國獲得精神「蘇聯原料」(石油 +4、鉻 +2,與蘇聯開戰時失效)',()=>{if(alive('GER'))addSpirit(N_('GER'),'ger_sovtrade')}]]},
   {id:'sov_czech',n:'保衛捷克與波蘭',branch:'dip',tier:'s',x:10.5,y:2,req:['sov_cs'],hist:false,d:'保證捷克斯洛伐克與波蘭的獨立。',fx:[['guar','CZE'],['guar','POL']]},
 ];
