@@ -1,0 +1,8 @@
+// 0.65.1:保證波蘭的前置、貢獻表的國名、蘇聯拒絕的說法、萊茵蘭的文字
+const fs=require('fs');const {open}=require(process.env.H);(async()=>{const{b,p}=await open(651);const R=await p.evaluate(()=>{const o=[];const ok=(n,c,x)=>o.push((c?'過 ':'錯 ')+n+(c?'':' '+JSON.stringify(x)));
+  newGame('ENG',{exp:true});UI.started=true;computeSupply();rebuildIndex();computeAir();const N=N_('ENG'),V=N_('SOV'),f=()=>!!focusAvail(N,focusById('ENG','e_guar'));N.guar=N.guar.filter(t=>t!=='POL');S.day=dayOf(1939,4,2);
+  N.focus.done=['e_white'];ok('兩條路都沒走:不能選',!f());N.focus.done=['e_white','e_appease'];ok('綏靖:可以選',f());N.focus.done=['e_white','e_early'];ok('提早對抗:可以選',f());S.day=dayOf(1938,1,1);ok('時間還沒到:不能選',!f());
+  ok('和平時的回覆',engSovNo(N).includes('還沒證明'));N.guar.push('POL');declareWar('GER','POL',{silent:true});if(!atWar('ENG','GER'))declareWar('ENG','GER',{silent:true});ok('英國已開戰',engSovNo(N).includes('已經開戰'),engSovNo(N));
+  V.war.push('POL');N_('POL').war.push('SOV');ok('蘇聯正在打波蘭',engSovNo(N).includes('自己會處理'),engSovNo(N));
+  const P=N_('POL');ctbAdd('GER','POL',0,1.5);ok('還是盟友:原名',ctbName('POL','GER')==='波蘭');P.war=[];N_('GER').war=N_('GER').war.filter(t=>t!=='POL');if(P.fac)leaveFaction('POL');joinFaction('POL','AX');P.over='GER';P.pup='GER';ok('變成傀儡:註明投降前',nm('POL')==='波蘭親德政府'&&ctbName('POL','GER')==='波蘭(投降前)',[nm('POL'),ctbName('POL','GER')]);
+  ok('別國照舊',ctbName('FRA','GER')===nm('FRA'));return o.join('\n')});console.log(R);const g=fs.readFileSync(process.env.APP+'/js/focus/GER.js','utf8');console.log(g.includes('英法沒有作出軍事回應')?'錯 萊茵蘭文字':'過 萊茵蘭文字');console.log(JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()

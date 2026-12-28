@@ -36,7 +36,7 @@ FOCUS2.ENG=()=>[
   {id:'e_early',n:'提早對抗',branch:'pol',tier:'m',x:3,y:1,req:['e_white'],excl:['e_appease'],hist:false,d:'不再姑息,邱吉爾提早出任首相。',
     fx:[['fn','邱吉爾提早出任首相,戰爭支持 +15%;移除「綏靖政策」',N=>{FX.lead(N,'邱吉爾','堅持到底');FX.ws(N,.15);removeSpirit(N,'eng_appease','國策')}],['spirit','eng_earlycost']]},
   {id:'e_czech',n:'保證捷克',branch:'pol',tier:'m',x:3,y:2,req:['e_early'],hist:false,d:'在慕尼黑會議之前就表態保證捷克斯洛伐克,德國無法再用談判取得蘇台德(與綏靖路線不相容;歷史上英國是先綏靖,慕尼黑會議後才口頭保證剩下的捷克,半年後德國就佔領了布拉格)。',fx:[['guar','CZE'],['fn','德國無法用慕尼黑會議取得蘇台德',N=>{N.altEarly=1}]]},
-  {id:'e_guar',n:'保證波蘭',branch:'pol',tier:'s',x:1,y:2,req:['e_appease'],avail:E_CZE_GONE,bypass:{f:N=>N.guar.includes('POL')||allied(N.tag,'POL')||!alive('POL')||atWar(N.tag,'POL'),t:'已經保證波蘭(例如由事件),或波蘭已不存在、已成為敵國'},ai:9,d:'德國的下一個目標是波蘭。',fx:[['guar','POL'],['ws',.05]]},
+  {id:'e_guar',n:'保證波蘭',branch:'pol',tier:'s',x:1,y:2,reqAny:['e_appease','e_early'],avail:E_CZE_GONE,bypass:{f:N=>N.guar.includes('POL')||allied(N.tag,'POL')||!alive('POL')||atWar(N.tag,'POL'),t:'已經保證波蘭(例如由事件),或波蘭已不存在、已成為敵國'},ai:9,d:'德國的下一個目標是波蘭。',fx:[['guar','POL'],['ws',.05]]},
   {id:'e_conscr',n:'國民兵役法',branch:'pol',tier:'m',x:2,y:2,req:['e_white'],avail:E_YEAR(1939),ai:8,d:'和平時期首次實施徵兵。',
     fx:[['mp',100],['stab',-.03],['unspirit','eng_smallarmy']]},
   {id:'e_cabinet',n:'戰時內閣',branch:'pol',tier:'m',x:2,y:3,reqAny:['e_guar','e_czech'],avail:CND.atWar(),ai:12,d:'精簡決策,集中權力指揮戰爭。',fx:[['ws',.1],['spirit','el_cabinet']]},
@@ -200,12 +200,15 @@ Object.assign(SPIRITS,{el_special:{n:'英美特殊關係',d:'與美國分享情�
   el_cashdebt:{n:'變賣海外資產',d:'現購自運:英國用黃金和海外投資付款買美國的武器,出口賺來的錢都拿去還帳。',m:{consumer:.03}},
   el_lldebt:{n:'租借債務',d:'租借物資不是白送的,英國戰後還了六十年。',m:{consumer:.03}}});
 // 大同盟:邀請蘇聯(蘇聯決定;電腦蘇聯在和德國交戰時才接受)
+/* 拒絕的那句話要符合當天的情況:蘇聯正在打英國的盟友或英國保證的國家、英國已經和德國開戰、其他 */
+function engSovNo(N){const V=N_('SOV');if(V.war.some(t=>alive(t)&&(allied(N.tag,t)||N.guar.includes(t))))return'東歐的事,蘇聯自己會處理。英國的信已經存檔。';
+  return atWar(N.tag,'GER')?'英國已經開戰,這一點莫斯科看得到。蘇聯目前沒有對德國開戰的理由。':'英國還沒證明願意為東歐流血,蘇聯不會為倫敦簽字。'}
 function engGrandAsk(N){const V=N_('SOV');if(!V||!V.alive||!N.fac||atWar('SOV',N.tag))return;
   const yes=()=>{if(V.fac)leaveFaction('SOV');joinFaction('SOV',N.fac);log('蘇聯加入了同盟國。','big')};
   const sovAI=V.ai;/* 電腦蘇聯的條件是固定的:拒絕時寫出原因和怎樣會改變,玩家才知道下次什麼時候再邀請 */
   const yes0=()=>{yes();if(sovAI&&N.tag===S.player)notify('大同盟','蘇聯接受邀請,加入同盟國,共同對抗德國。')};
   const no=()=>{if(N.tag===S.player)ltrMark('fac','SOV');N.decUnl=N.decUnl||[];if(!N.decUnl.includes('el_grand2'))N.decUnl.push('el_grand2');
-    if(sovAI&&N.tag===S.player){const t='蘇聯外交人民委員部回覆:「英國還沒證明願意為東歐流血,蘇聯不會為倫敦簽字。」\n拒絕原因:蘇聯還沒和德國交戰(電腦控制的蘇聯只在和德國交戰時加入同盟國)。德蘇開戰後,可以在總覽的「決議」區塊用「再次邀請蘇聯」再邀一次。';log('蘇聯拒絕加入同盟國:'+t.split('\n')[1],'big');notify('大同盟:蘇聯拒絕',t)}
+    if(sovAI&&N.tag===S.player){const t=`蘇聯外交人民委員部回覆:「${engSovNo(N)}」\n拒絕原因:蘇聯還沒和德國交戰(電腦控制的蘇聯只在和德國交戰時加入同盟國)。德蘇開戰後,可以在總覽的「決議」區塊用「再次邀請蘇聯」再邀一次。`;log('蘇聯拒絕加入同盟國:'+t.split('\n')[1],'big');notify('大同盟:蘇聯拒絕',t)}
     else log('蘇聯拒絕加入同盟國。英國可以在總覽的「決議」區塊再次邀請。','big')};
   ask('SOV','大同盟','英國邀請蘇聯加入同盟國,共同對抗德國。',[['加入',yes0],['拒絕',no]],atWar('SOV','GER')?0:1,sovAI&&N.tag===S.player?undefined:N.tag)}
 DECISIONS.el_grand2={n:'再次邀請蘇聯',d:'再次邀請蘇聯加入同盟國(回覆後會跳出通知)。電腦控制的蘇聯只在和德國交戰時答應,還沒開戰時這項決議不能執行,免得白花政治點數。',cat:'dip',cost:50,cd:180,

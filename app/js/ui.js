@@ -1302,8 +1302,8 @@ function tribHTML(N,T){if(T.over!==N.tag||!S.exp)return '';const lv=T.trib||0;
 function ctbHTML(en){const c=ctbOf(en);if(!c)return '';const{tot}=c;
   // 份量小的國家(每一項都不到 3%)合併成「其他」,最多單獨列 7 國,顏色才不會重複
   const big=r=>r.t===S.player||r.v.some((x,i)=>tot[i]>0&&x/tot[i]>=.03);const mx=r=>(r.t===S.player?9:0)+Math.max(...r.v.map((x,i)=>tot[i]>0?x/tot[i]:0));const keep=new Set(c.rows.filter(big).sort((a,b)=>mx(b)-mx(a)).slice(0,7));let rows=c.rows.filter(r=>keep.has(r));const rest=c.rows.filter(r=>!rows.includes(r));
-  if(rest.length)rows=rows.concat([{t:'_o',n:rest.length,v:CTB_K.map((_,i)=>rest.reduce((s,r)=>s+r.v[i],0)),who:rest.map(r=>nm(r.t)).join('、')}]);
-  const col={};rows.forEach((r,i)=>col[r.t]=r.t==='_o'?'#6b6f63':CTB_PAL[i%CTB_PAL.length]);const rn=r=>r.t==='_o'?`其他 ${r.n} 國`:nm(r.t);
+  if(rest.length)rows=rows.concat([{t:'_o',n:rest.length,v:CTB_K.map((_,i)=>rest.reduce((s,r)=>s+r.v[i],0)),who:rest.map(r=>ctbName(r.t,en)).join('、')}]);
+  const col={};rows.forEach((r,i)=>col[r.t]=r.t==='_o'?'#6b6f63':CTB_PAL[i%CTB_PAL.length]);const rn=r=>r.t==='_o'?`其他 ${r.n} 國`:ctbName(r.t,en);
   const fmtv=(v,k)=>k.dg?v.toFixed(v<10?1:0):Math.round(v).toLocaleString();
   let h=`<div class="ctb" id="ctbcard"><h4>⚔ 對${esc(nm(en))}的戰爭貢獻</h4><div class="sub">各國打${esc(nm(en))}出了多少力。打敗${esc(nm(en))}後的和會,會用這些來分配戰果(按比重換算成出價的點數)。滑鼠移到長條上看細節。</div>`;
   h+=`<div class="lg">${rows.map(r=>`<span${r.who?` title="${esc(r.who)}"`:''}><i style="background:${col[r.t]}"></i>${r.t==='_o'?'':flagHTML(r.t,'s')}${r.t===S.player?'<b>':''}${esc(rn(r))}${r.t===S.player?'(我國)</b>':''}</span>`).join('')}</div>`;

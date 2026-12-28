@@ -33,6 +33,8 @@ function ctbCapture(p,old){const q=S.prov[p];const D=S.pdmg&&S.pdmg[p];if(S.pdmg
   for(const t in hs)hs[t]=Math.round(hs[t]*1000)/1000;q.hs=hs}
 // ---- 顯示用 ----
 const CTB_PAL=['#e0a63a','#4f9fe8','#e2683a','#3fb68e','#c56bd6','#8fb339','#e05a77','#5ec4d4','#b08a5a','#9a9ae8'];
+/* 同一個國家投降後改成對方的傀儡政府(例如波蘭):貢獻是投降前立下的,用原本的國名,並註明 */
+const ctbName=(t,en)=>{const N=N_(t);return N&&N.pup&&N.pup===N.over&&(t===en||N.pup===en||allied(t,en))?`${nm0(t)}(投降前)`:nm(t)};
 // 對某國的貢獻:回傳 {rows:[{t,v:[6 項]}], tot:[6 項]},依擊傷排序
 function ctbOf(en){const E=S.ctb&&S.ctb[en];if(!E)return null;const rows=Object.entries(E).map(([t,v])=>({t,v})).filter(r=>r.v.some(x=>x>.005));
   if(!rows.length)return null;const tot=CTB_K.map((_,i)=>rows.reduce((s,r)=>s+r.v[i],0));
