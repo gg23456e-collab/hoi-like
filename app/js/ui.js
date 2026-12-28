@@ -1483,7 +1483,7 @@ function confHover(e){const L=e.target.closest('[data-lot]');const c=S.conf;cons
 // 援助區塊(外交頁選取的國家)
 function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:'inf',n:'',f:'',m:3,rk:'inf',rn:'',rf:''};
   const why=aidWhy(N,T),r=aidRoute(N.tag,T.tag);const dis=why?' disabled':'';
-  let h=`<h2>援助:${esc(nm(T.tag))}</h2>${aidResultHTML(N,T)}<p class="small mut">${r.days?`路線:${r.land?'陸路':'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>。下面的送裝備、借軍工廠要等條件符合才能按;請求援助不受影響。`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
+  let h=`<h2>援助:${esc(nm(T.tag))}</h2>${aidResultHTML(N,T)}<p class="small mut">${r.days?`路線:${r.land?'陸路':r.via!=null?`海路到${esc(pname(r.via))},再走陸路`:'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>。下面的送裝備、借軍工廠要等條件符合才能按;請求援助不受影響。`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
   /* 送裝備的清單列出所有種類(庫存 0 的也列,標明可送數量),和請求援助的清單一致 */const kinds=Object.keys(EQ);
   /* 每種裝備寫出對方現在收多少(受援國只收用得到的量),免得送了才知道被婉拒 */const tw2=k=>aidAccept(T,k,1e9);const opt=(k,sel,f)=>{const w=tw2(k);return `<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}${f!=null?`(可送 ${f} · 對方${w>0?(AID_LAND_EQ.includes(k)?`要 ${w}`:`最多收 ${w}`):'不需要'})`:''}</option>`};
   const free=aidFree(N,A.e);
