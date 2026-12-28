@@ -65,7 +65,7 @@ FOCUS2.GER=()=>[
   {id:'ger_4yp',n:'四年計畫',branch:'ind',tier:'l',x:2,y:0,excl:['ger_schacht'],ai:2,d:'四年內讓經濟做好戰爭準備,減少對進口的依賴。',
     fx:[['unspirit','ger_forex'],['spirit','ger_autarky']]},
   {id:'ger_schacht',n:'沙赫特路線',branch:'ind',tier:'l',x:4,y:0,excl:['ger_4yp'],hist:false,d:'以穩健的財政和雙邊貿易換取擴軍所需的原料。',
-    fx:[['unspirit','ger_forex'],['build','civ',3],['spirit','ger_schacht'],['decision','ger_mefo','解鎖決議「梅福券」(一次):接下來 365 天軍工產出 +15%,之後 365 天「梅福券到期」(穩定度 −10%、民生消費 +5%)']]},
+    fx:[['unspirit','ger_forex'],['build','civ',3],['spirit','ger_schacht'],['decision','ger_mefo','解鎖決議「梅福券」(一次):接下來 365 天軍工產出 +15%,到期後,多造的軍火算進「擴軍的帳單」']]},
   {id:'ger_reichw',n:'帝國工程',branch:'ind',tier:'m',x:3,y:1,reqAny:['ger_4yp','ger_schacht'],ai:6,d:'高速公路與大型公共工程。',fx:[['build','civ',3],['spirit','ger_interior']]},
   {id:'ger_synth',n:'合成燃料廠',branch:'ind',tier:'m',x:2,y:1,req:['ger_4yp'],ai:9,d:'以煤炭生產石油與橡膠。',fx:[['tech','synth'],['spirit','ger_leuna']]},
   {id:'ger_trade',n:'國際貿易協定',branch:'ind',tier:'m',x:4,y:1,req:['ger_schacht'],hist:false,d:'與瑞典、羅馬尼亞簽訂長期的原料供應合約。',fx:[['spirit','ger_trade']]},

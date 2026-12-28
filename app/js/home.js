@@ -55,6 +55,8 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   // 停戰:打了一年以上的戰爭結束 10~60 天,沒有新的戰爭
   if(!war&&!N.over&&H.pe!=null&&S.day-H.pe>=10&&S.day-H.pe<=60&&H.pe-H.ws>=365&&(N.stat.mpLoss||0)-(H.wl||0)>=50){const w=`我國的戰爭在${hmYm(H.pe)}結束。`;
     add(8,'peace','我把他的椅子搬回桌邊了。請問,他們什麼時候可以回家?',null,w);add(8,'peace','今天的晚報沒有地圖。大家都不太會看了。',null,w)}
+  // 沒有靠打仗,把擴軍的帳還清了:「帳還清了」還有效、今天也沒有欠款才寄(一般的信,佔一年一封的額度)
+  if(N.bill&&N.bill.clr!=null&&hasSpirit(N,'bill_free')&&!(N.bill.d>0)&&!(N.bill.mf>0))add(8,'bill','帳本上最後一行是零。我又算了一遍,還是零。沒有人來慶祝,會計科只多煮了一壺咖啡。',null,`${hmYm(N.bill.clr)},我國還清了擴軍的帳單。`);
   // ---- 各國自己的信 ----
   if(me==='SOV'&&H.f.sov_halt>0&&S.day-H.f.sov_halt>=30&&S.day-H.f.sov_halt<=150)add(6,'nat','昨晚樓梯有腳步聲。我們都醒了,沒有人說話。後來才知道,是樓上的人回家了。',S.prov[N.capital].c===me?pname(N.capital):null,`${hmYm(H.f.sov_halt)},我國停止了清洗。`);
   if(H.rel&&S.day-H.rel.d>=15&&S.day-H.rel.d<=75&&S.prov[H.rel.p].c===me){const c=pname(H.rel.p),w=`${hmYm(H.rel.d)},我國把 ${H.rel.mil+H.rel.civ} 座工廠搬到後方。`;
