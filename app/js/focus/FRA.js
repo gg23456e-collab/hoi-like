@@ -92,7 +92,7 @@ FOCUS2.FRA=()=>[
   {id:'fra_nonint',n:'不干涉西班牙',branch:'dip',tier:'s',x:12,y:0,avail:{f:()=>!!S.scw&&atWar('NSP','SPA'),t:'西班牙內戰進行中'},ai:3.5,d:'左翼支持者要求援助西班牙共和政府,英國與國內右派反對介入。',fx:[['fn','事件:不干涉,或秘密援助共和政府',N=>fraSpain(N)]]},
   {id:'fra_staff',n:'英法參謀會談',branch:'dip',tier:'m',x:13,y:0,avail:CND.tension(25),ai:9.5,d:'與英國協調作戰計畫。',
     fx:[['ws',.1],['fn','法國與英國都獲得精神「英法參謀會談」(攻擊 +5%,英法不再同陣營時移除)',N=>{addSpirit(N,'fra_staff');const E=N_('ENG');if(E&&E.alive&&allied('ENG',N.tag))addSpirit(E,'fra_staff')}]]},
-  {id:'fra_poland',n:'保證波蘭',branch:'dip',tier:'s',x:12,y:1,avail:F_CZE_GONE,bypass:{f:N=>N.guar.includes('POL')||allied(N.tag,'POL')||!alive('POL'),t:'已經保證波蘭,或波蘭已不存在'},ai:10.5,d:'保證波蘭的獨立。',fx:[['guar','POL']]},
+  {id:'fra_poland',n:'保證波蘭',branch:'dip',tier:'s',x:12,y:1,avail:F_CZE_GONE,bypass:{f:N=>N.guar.includes('POL')||allied(N.tag,'POL')||!alive('POL')||!!N_('POL').over,t:'已經保證波蘭,或波蘭已不存在、已成為別國的附屬國'},ai:10.5,d:'保證波蘭的獨立。',fx:[['guar','POL']]},
   {id:'fra_bureau',n:'第二局',branch:'dip',tier:'s',x:13,y:1,req:['fra_staff'],ai:15.5,d:'加強情報工作。',fx:[['fn','特工 +1',N=>FX.spy(N)],['tech','crypto'],['fn','阿登情報:德國在比利時、盧森堡邊境集結(達德國陸軍三成以上)時收到情報',N=>{N.fraArd=1}]]},
   {id:'fra_saar',n:'薩爾攻勢',branch:'dip',tier:'m',x:12,y:2,avail:F_SAAR,hist:false,d:'趁德軍主力在東線,向薩爾地區發動攻勢。',fx:[['spirit','fra_saar',30]]},
 ];

@@ -1831,7 +1831,10 @@ function guarThreat(t){return Object.values(S.nations).some(X=>X.alive&&X.tag!==
 /* 同一條規則也管加入陣營:不能自己申請,也不能被邀請(國策與事件直接加入的不受影響) */
 const facLock=N=>!!(S.exp&&mods(N).noDeclare);
 const noDecN=N=>{const L=(N.spirits||[]).filter(x=>SPIRITS[x.id]&&SPIRITS[x.id].m&&SPIRITS[x.id].m.noDeclare).map(x=>SPIRITS[x.id].n);return L.length?`「${L.join('、')}」`:'國家精神'};
-function guarWhy(N){return facLock(N)?`${noDecN(N)}期間不能主動宣戰,也不能保證別國獨立(保證等於答應參戰)`:''}
+/* 附屬國沒有獨立可以保證(0.67.1,所有國家相同):不能新增;保證之後才變成附屬國的自動失效,不算毀約。CAPT=oldguar 恢復 */
+const guarSubj=t=>{const X=N_(t);return !!(S.exp&&X&&X.over&&alive(X.over)&&!(typeof window!=='undefined'&&window.CAPT==='oldguar'))};
+function guarLapse(){for(const X of Object.values(S.nations)){if(!X.alive||!X.guar||!X.guar.length)continue;for(const t of X.guar.slice()){if(!guarSubj(t))continue;X.guar=X.guar.filter(x=>x!==t);if(X.guarB)delete X.guarB[t];if(X.tag===S.player)log(`${nm(t)}成為${nm(N_(t).over)}的附屬國,我國對它的獨立保證自動失效(不算毀約,沒有代價)。`,'warn')}}}
+function guarWhy(N,t){return t&&guarSubj(t)?`${nm(t)}是${N_(t).over===N.tag?'我國':nm(N_(t).over)}的附屬國,沒有獨立可以保證`:facLock(N)?`${noDecN(N)}期間不能主動宣戰,也不能保證別國獨立(保證等於答應參戰)`:''}
 function guarAdd(N,t){if(N.guar.includes(t))return;N.guar.push(t);(N.guarB=N.guarB||{})[t]=S.day}
 function guarDrop(N,t){const thr=guarThreat(t);N.guar=N.guar.filter(x=>x!==t);if(N.guarB)delete N.guarB[t];(N.guarBrkT=N.guarBrkT||{})[t]=S.day;N.guarBrk=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);if(thr)N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);return thr}
 /* 誰最可能進攻 t:只用公開的事(索取領土、製造藉口、接壤的不同意識形態大國、併吞過它的鄰國) */

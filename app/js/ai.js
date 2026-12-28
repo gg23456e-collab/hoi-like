@@ -1311,7 +1311,7 @@ const EVENTS=[
    ask('ITA','羅馬—柏林軸心','德國提議與義大利建立軸心同盟。義大利要加入軸心國嗎?',[['加入軸心國',()=>joinFaction('ITA','AX')],['保持獨立',()=>{}]],0,'GER')}},
  {id:'anschluss',d:[1938,3,12],cond:()=>alive('GER')&&alive('AUS')&&!atWar('GER','AUS'),run(){
    ask('GER','德奧合併','德國可以要求併入奧地利。要這麼做嗎?',[['併入奧地利',()=>{
-     ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・武力抵抗:立刻和德國開戰。',[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0)}],['暫時不要',()=>{}]],0)}},
+     ultGo('GER','AUS')}],['暫時不要',()=>{}]],0)}},
  {id:'munich',d:[1938,9,30],cond:()=>alive('GER')&&alive('CZE')&&!atWar('GER','CZE'),run(){
    const sud=sudeten();
    const doIt=()=>{cede(sud,'GER');if(window.CAPT!=='oldczmp')for(const i of sud)S.prov[i].an='GER';/* 史實:蘇台德的德裔居民被徵召入伍 */S.fired.munichOK=true;S.wt+=6;log('慕尼黑協定:蘇台德地區割讓給德國。','big')};
@@ -1321,12 +1321,12 @@ const EVENTS=[
      else if(!N_('CZE').ai)ask('CZE','慕尼黑協定','英法同意把蘇台德割讓給德國。你要接受嗎?',[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);
      else doIt()}],['放棄要求',()=>{}]],0)}},
  {id:'prague',d:[1939,3,15],cond:()=>alive('GER')&&alive('CZE')&&!atWar('GER','CZE')&&annexOK('GER','CZE')&&S.fired.munichOK,run(){
-   ask('GER','佔領捷克',`德國可以佔領捷克斯洛伐克的剩餘部分。${Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'))?'\n後果:已有國家保證捷克獨立('+Object.values(S.nations).filter(n=>n.alive&&n.guar.includes('CZE')).map(n=>nm(n.tag)).join('、')+'),選擇佔領會直接對捷克宣戰,保證國會一起參戰。':'\n後果:捷克會收到最後通牒,屈服就整個併入德國;若選擇抵抗則會開戰。'}要行動嗎?`,[['佔領',()=>{
+   ask('GER','佔領捷克',`德國可以佔領捷克斯洛伐克的剩餘部分。${Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'))?'\n後果:已有國家保證捷克獨立('+Object.values(S.nations).filter(n=>n.alive&&n.guar.includes('CZE')).map(n=>nm(n.tag)).join('、')+(backOn()?')。它們會先決定要不要替捷克撐腰:有人撐腰的話,你再決定退讓或開戰。':'),選擇佔領會直接對捷克宣戰,保證國會一起參戰。'):'\n後果:捷克會收到最後通牒,屈服就整個併入德國;若選擇抵抗則會開戰。'}要行動嗎?`,[['佔領',()=>{
      const g=Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'));
-     if(g)declareWar('GER','CZE');else ask('CZE','德國的最後通牒','德國要求接管捷克斯洛伐克剩餘領土。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和德國開戰。',[['屈服',()=>{annex('GER','CZE','德國佔領了捷克斯洛伐克。');if(window.CAPT!=='oldczmp')for(let i=0;i<NL;i++)if(P[i].tag==='CZE'&&S.prov[i].o==='GER'&&!SUDETEN.includes(pname(i)))S.prov[i].nd=1/* 史實:保護國的捷克人和斯洛伐克人不編入德軍。CAPT=oldczmp 恢復 */}],['抵抗',()=>declareWar('GER','CZE')]],0)}],['暫不行動',()=>{}]],0)}},
- {id:'guarPOL',d:[1939,3,31],cond:()=>alive('POL'),run(){for(const t of['ENG','FRA'])if(alive(t)&&!N_(t).guar.includes('POL')&&!allied(t,'POL'))ask(t,'保證波蘭獨立',alive('GER')&&atWar(t,'GER')?'德國的擴張威脅到波蘭。我國已經在和德國作戰,這份保證是表明立場:別的國家進攻波蘭時,我國也會參戰。要保證波蘭的獨立嗎?':'德國的擴張威脅到波蘭。要保證波蘭的獨立嗎?(德國若進攻波蘭,你會自動參戰)',[['提供保證',()=>{N_(t).guar.push('POL');log(`${nm(t)}保證波蘭的獨立。`,'big')}],['不要',()=>{}]],0)}},
+     if(g&&!backOn())declareWar('GER','CZE');else ultGo('GER','CZE')}],['暫不行動',()=>{}]],0)}},
+ {id:'guarPOL',d:[1939,3,31],cond:()=>alive('POL')&&!N_('POL').over/* 已經是別國的附屬國:沒有獨立可以保證 */,run(){for(const t of['ENG','FRA'])if(alive(t)&&!N_(t).guar.includes('POL')&&!allied(t,'POL'))ask(t,'保證波蘭獨立',alive('GER')&&atWar(t,'GER')?'德國的擴張威脅到波蘭。我國已經在和德國作戰,這份保證是表明立場:別的國家進攻波蘭時,我國也會參戰。要保證波蘭的獨立嗎?':'德國的擴張威脅到波蘭。要保證波蘭的獨立嗎?(德國若進攻波蘭,你會自動參戰)',[['提供保證',()=>{N_(t).guar.push('POL');log(`${nm(t)}保證波蘭的獨立。`,'big')}],['不要',()=>{}]],0)}},
  {id:'albania',d:[1939,4,7],cond:()=>alive('ITA')&&alive('ALB')&&!atWar('ITA','ALB')&&annexOK('ITA','ALB'),run(){
-   ask('ITA','入侵阿爾巴尼亞','義大利可以出兵阿爾巴尼亞。要行動嗎?',[['出兵',()=>ask('ALB','義大利的最後通牒','義大利要求接管阿爾巴尼亞。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和義大利開戰。',[['屈服',()=>annex('ITA','ALB','義大利吞併了阿爾巴尼亞。')],['抵抗',()=>declareWar('ITA','ALB')]],0)],['不要',()=>{}]],0)}},
+   ask('ITA','入侵阿爾巴尼亞','義大利可以出兵阿爾巴尼亞。要行動嗎?',[['出兵',()=>ultGo('ITA','ALB')],['不要',()=>{}]],0)}},
  {id:'pact',d:[1939,8,23],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!allied('SOV','ENG')&&!allied('SOV','FRA'),run(){
    const go=()=>{S.fired.pactOK=true;S.wt+=5;log('德蘇互不侵犯條約簽署,秘密議定書劃分了東歐勢力範圍。','big')};
    if(!N_('GER').ai)ask('GER','德蘇互不侵犯條約','與蘇聯簽訂互不侵犯條約並劃分東歐勢力範圍?',[['簽署',()=>{if(!N_('SOV').ai)ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐。',[['簽署',go],['拒絕',()=>{}]],0);else go()}],['不要',()=>{}]],0);
@@ -1352,7 +1352,7 @@ const EVENTS=[
  {id:'tripartite',d:[1940,11,20],cond:()=>S.fac.AX&&alive('GER'),run(){
    for(const t of['HUN','ROM','BUL'])if(alive(t)&&!N_(t).fac&&!atWar(t,'GER')&&!N_(t).war.length)ask(t,'三國同盟條約','德國邀請你加入軸心國。',[['加入',()=>joinFaction(t,'AX')],['拒絕',()=>{}]],0)}},
  {id:'baltic',d:[1940,6,15],cond:()=>S.fired.pactOK&&alive('SOV'),run(){
-   for(const t of['EST','LAT','LIT'])if(alive(t)&&!N_(t).fac&&!N_(t).war.length&&!atWar('SOV',t))ask('SOV',`兼併${nm(t)}`,`依照勢力範圍劃分,要求${nm(t)}併入蘇聯?`,[['提出要求',()=>ask(t,'蘇聯的最後通牒','蘇聯要求你併入蘇聯。\n\n・接受:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和蘇聯開戰。',[['接受',()=>annex('SOV',t,`${nm(t)}併入蘇聯。`)],['抵抗',()=>declareWar('SOV',t)]],0)],['不要',()=>{}]],0)}},
+   for(const t of['EST','LAT','LIT'])if(alive(t)&&!N_(t).fac&&!N_(t).war.length&&!atWar('SOV',t))ask('SOV',`兼併${nm(t)}`,`依照勢力範圍劃分,要求${nm(t)}併入蘇聯?`,[['提出要求',()=>ultGo('SOV',t)],['不要',()=>{}]],0)}},
  {id:'bess',d:[1940,6,28],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('ROM')&&!atWar('SOV','ROM')&&!allied('ROM','GER'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='ROM'&&((P[i].lon>27.4&&P[i].lat>45.6)||(P[i].lat>47.6&&P[i].lon>25.2)))l.push(i);/* 比薩拉比亞在多瑙河口以北:加拉茨、康斯坦察是羅馬尼亞本土 */
    ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒','蘇聯要求割讓比薩拉比亞與北布科維納。',[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM')]],0)],['不要',()=>{}]],0)}},
