@@ -7,4 +7,5 @@ const {open}=require(process.env.H);(async()=>{const{b,p}=await open(69);
   N.focus.cur=null;N.focus.doneD={x:0};S.day=1500;N.plan=null;N.just=null;N.justDone=null;N.decUnl=[];ok('停下來很久:不算準備打仗',!baWar(N));o.push('威脅 '+baThreat(N).toFixed(2)+' → '+baBest(N));
   N.focus.doneD={x:1400};ok('國策之間的空檔:還是算準備打仗',baWar(N));
   S.day=1;baNear.d=null;const V=A('SOV',41,24,.3);o.push('開局蘇聯 威脅 '+baThreat(V).toFixed(2));ok('蘇聯隔著波蘭也看得到德國:不縮減',baBest(V)===null,[baThreat(V),baBest(V)]);
+  {const W=A('POL',15,8,20);W.bill.d=473;W.bill.mf=10;billDay();const p0=billP(W);W._capN=S.day;billDay();ok('投降:帳單清空',p0>30&&W.bill.d===0&&W.bill.mf===0&&!hasSpirit(W,'bill'),[p0,W.bill]);ok('不算還清:沒有獎勵',!hasSpirit(W,'bill_free')&&!W.bill.clr);W.bill.d=50;billDay();ok('只清一次,之後的新帳照算',W.bill.d===50,W.bill);const X=A('ROM',15,8,20);billDay();ok('沒投降:不清',X.bill.d>=300,X.bill)}
   const F=A('SWE',12,9,0);ok('沒有帳:不動',baBest(F)===null);return o.join('\n')});console.log(R);console.log(JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()

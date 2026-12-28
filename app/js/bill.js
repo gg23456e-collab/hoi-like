@@ -15,7 +15,9 @@ function billSync(N){const lv=billStop(N)?0:Math.round(billP(N)*10)/10,s=(N.spir
 function billMonth(N){const B=billSt(N);if(hasSpirit(N,'ger_mefo'))B.mf+=N.cMil*BILL.MEFO;if(billStop(N)){B.mx=0;return}
   B.d=Math.max(0,B.d+billFlow(N));B.mx=Math.max(B.mx,billP(N));
   if(!B.d&&B.mx>=BILL.FREE){B.mx=0;B.clr=S.day;addSpirit(N,'bill_free',BILL.FD)}else if(!B.d)B.mx=0}
-function billDay(){if(!billOn())return;const m1=dateOf(S.day).d===1;for(const N of Object.values(S.nations)){if(!N.alive)continue;if(m1)billMonth(N);if(N.bill){if(N.bill.mf>0&&!hasSpirit(N,'ger_mefo')){const v=N.bill.mf;N.bill.mf=0;N.bill.d+=v;if(N.tag===S.player)log(`梅福券到期:借的 ${Math.round(v)} 點算進擴軍的帳單。`,'warn')}billSync(N)}}}
+/* 投降:原本的政府垮了,欠條作廢(沒到期的梅福券也一樣)。不算還清:沒有獎勵,也沒有來信。CAPT=oldcapbill 恢復 */
+function billCap(N){if(N._capN==null||window.CAPT==='oldcapbill')return;const B=N.bill;if(!B||B.cn===N._capN)return;B.cn=N._capN;const had=B.d+B.mf>0;B.d=0;B.mx=0;B.mf=0;if(hasSpirit(N,'bill'))removeSpirit(N,'bill','投降,欠款作廢');if(had&&N.tag===S.player)log('我國投降,舊政府欠的擴軍帳單作廢。','')}
+function billDay(){if(!billOn())return;const m1=dateOf(S.day).d===1;for(const N of Object.values(S.nations)){if(!N.alive)continue;billCap(N);if(m1)billMonth(N);if(N.bill){if(N.bill.mf>0&&!hasSpirit(N,'ger_mefo')){const v=N.bill.mf;N.bill.mf=0;N.bill.d+=v;if(N.tag===S.player)log(`梅福券到期:借的 ${Math.round(v)} 點算進擴軍的帳單。`,'warn')}billSync(N)}}}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{billDay()}catch(e){if(!window._billErr){window._billErr=1;console.error(e)}}return r}}
 const billNum=x=>(Math.round(Math.abs(x)*10)/10).toString();
 /* 國家精神下面的一行:現在欠多少、這個月往哪邊走 */
