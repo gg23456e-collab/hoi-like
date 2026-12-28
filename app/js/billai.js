@@ -5,9 +5,11 @@ const BA={H:36,DEC:3,EDGE:36,ARM:.1,GAP:180,CUTS:6};/* H 往後看幾個月;DEC 
 function baWar(N){if(planTarget(N))return true;for(const X of Object.values(S.nations))if(X.alive&&X.tag!==N.tag&&!allied(N.tag,X.tag)&&!atWar(N.tag,X.tag)&&demandsOn(N.tag,X.tag))return true;
   const F=N.focus;if(!F||typeof FOCUS2==='undefined'||!FOCUS2[N.tag])return false;/* 兩個國策之間的空檔不算停下來 */if(!F.cur&&S.day-Math.max(0,...Object.values(F.doneD||{}))>BA.GAP)return false;const D=new Set(F.done||[]);
   return FOCUS2[N.tag]().some(f=>!f.late&&f.hist!==false&&!D.has(f.id)&&!(f.excl||[]).some(x=>D.has(x))&&(f.fx||[]).some(x=>x[0]==='claim'&&alive(x[1])&&!allied(N.tag,x[1])&&!atWar(N.tag,x[1])))}
-/* 受到的威脅:接壤的非盟友大國,或正在對我國提出要求的國家,陸軍是我國的幾倍 */
-function baThreat(N){const A={};let me=0;for(const u of S.units){const v=unitPow(u,u.p,false);if(u.tag===N.tag)me+=v;else A[u.tag]=(A[u.tag]||0)+v}let r=0;
-  for(const t in A){const X=N_(t);if(!X||!X.alive||allied(N.tag,t))continue;if(X.major&&borders(N.tag,t)&&!hasNap(N.tag,t)||demandsOn(t,N.tag)||planTarget(X)===N.tag)r=Math.max(r,A[t]/Math.max(1,me))}return r}
+/* 每個國家和誰接壤(每天只算一次) */
+function baNear(){if(baNear.d===S.day&&baNear.s===S)return baNear.m;const M={};for(let i=0;i<NL;i++){const a=S.prov[i].c;if(a)for(const q of NB[i])if(q<NL&&S.prov[q].c&&S.prov[q].c!==a)(M[a]=M[a]||new Set()).add(S.prov[q].c)}baNear.d=S.day;baNear.s=S;return baNear.m=M}
+/* 受到的威脅:接壤或只隔一個國家的非盟友大國,或正在對我國提出要求的國家,陸軍是我國的幾倍。互不侵犯條約不能當成安全:條約會被撕毀 */
+function baThreat(N){const A={},M=baNear(),L=M[N.tag]||new Set(),W=new Set(L);for(const y of L)for(const z of M[y]||[])W.add(z);let me=0;for(const u of S.units){const v=unitPow(u,u.p,false);if(u.tag===N.tag)me+=v;else A[u.tag]=(A[u.tag]||0)+v}let r=0;
+  for(const t in A){const X=N_(t);if(!X||!X.alive||allied(N.tag,t))continue;if(X.major&&W.has(t)||demandsOn(t,N.tag)||planTarget(X)===N.tag)r=Math.max(r,A[t]/Math.max(1,me))}return r}
 /* 往後 H 個月的代價(分):壓力的民生與穩定度損失、決議本身的代價、少掉的軍工產出;還清有獎勵。o.cut = 每 3 個月縮減一次,一共幾次;o.belt = 現在勒緊褲帶一年
    軍工值多少看威脅的平方(兵力差兩倍,打起來差四倍):旁邊沒有強敵時,多的軍工用處不大 */
 function baCost(N,o,th){const c0=Math.max(1,N.cCiv),m0=Math.max(1,N.cMil),n=o.cut||0,w=Math.max(BA.ARM,th*th),B=billSt(N),bs=(N.spirits||[]).find(s=>s.id==='bill_belt'),left=bs&&bs.until?(bs.until-S.day)/30:0;
