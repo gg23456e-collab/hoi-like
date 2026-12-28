@@ -1,0 +1,9 @@
+// 電腦還帳:划算才還,準備打仗或旁邊有強敵時不還
+const {open}=require(process.env.H);(async()=>{const{b,p}=await open(69);
+ const R=await p.evaluate(()=>{const o=[];const ok=(n,c,x)=>o.push((c?'過 ':'錯 ')+n+(c?'':' '+JSON.stringify(x)));newGame('SWI',{exp:true});UI.started=true;computeSupply();rebuildIndex();
+  const A=(tag,civ,mil,pr)=>{const N=N_(tag);N.cCiv=civ;N.cMil=mil;N.bill={d:pr*civ,mx:pr,mf:0};N.war=[];return N};const c=(N,th)=>{let b='不做',v=baCost(N,{},th)-BA.EDGE;for(let n=0;n<=6;n++)for(const belt of[0,1])if(n||belt){const x=baCost(N,{cut:n,belt},th);if(x<v){v=x;b='縮'+n+(belt?'勒':'')}}return b};
+  const T=[];for(const[n,civ,mil,pr]of[['和平德國 1939 底',58,44,8],['和平德國 1941',65,50,15],['蘇聯 壓力 0.1',50,29,.1],['小國',7,5,.3],['小國帳重',10,12,8]])T.push(n+':'+[0,.3,.5,.75,1,1.5].map(th=>`威${th} ${c(A('GER',civ,mil,pr),th)}`).join(' | '));o.push(T.join('\n'));
+  const N=A('GER',58,44,8);ok('正在準備打仗:不還',baWar(N)&&baBest(N)===null);
+  N.focus.cur=null;N.focus.doneD={x:0};S.day=1500;N.plan=null;N.just=null;N.justDone=null;N.decUnl=[];ok('停下來很久:不算準備打仗',!baWar(N));o.push('威脅 '+baThreat(N).toFixed(2)+' → '+baBest(N));
+  N.focus.doneD={x:1400};ok('國策之間的空檔:還是算準備打仗',baWar(N));
+  const F=A('SWE',12,9,0);ok('沒有帳:不動',baBest(F)===null);return o.join('\n')});console.log(R);console.log(JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()
