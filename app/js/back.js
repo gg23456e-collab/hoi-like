@@ -55,5 +55,5 @@ function bkDay(){if(!S.bk)return;for(const k in S.bk){if(S.day<S.bk[k])continue;
   if(!annexOK(a,b)){S.bk[k]=S.day+30;continue}
   if(N_(a).ai){const C=bkCand(a,b);if(C.length&&bkOdds(a,b,C)<1){S.bk[k]=S.day+BACK.RE;continue}delete S.bk[k];ultGo(a,b)}
   else{delete S.bk[k];ask(a,`再次向${nm(b)}提出要求`,`一年前,我國收回了對${nm(b)}的要求。現在可以再提一次。${bkCand(a,b).length?`\n\n${bkL(bkCand(a,b))}仍然可能替它撐腰。`:'\n\n目前沒有國家保證它的獨立。'}`,[['再提一次',()=>ultGo(a,b)],['不要',()=>{}]],1)}}}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{bkDay()}catch(e){if(!window._bkErr){window._bkErr=1;console.error(e)}}return r}}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{bkDay();guarLapse()}catch(e){if(!window._bkErr){window._bkErr=1;console.error(e)}}return r}}
 Object.assign(window,{bkAsk,bkOdds,bkWill,bkCand,bkReach,ultGo});
