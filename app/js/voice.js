@@ -22,7 +22,10 @@ function precGuar(N){if(!N.ai||!N.major||N.over||N.war.length||!S.prec||facLock(
 /* ---------- 國內的聲音 ---------- */
 const vcBig=N=>N.war.some(e=>N_(e)&&N_(e).major);
 function vcAdd(N,v){if(!vcOn()||!N)return;N.unr=clamp((N.unr||0)+v,0,100);vcSync(N)}
+/* 前例寫成國家精神,自己和別國都看得到 */
+function precSync(x){const N=N_(x),n=precN(x),s=N&&(N.spirits||[]).find(k=>k.id==='prec');if(!N)return;if(!n){if(s)removeSpirit(N,'prec','一年沒有新的,別國漸漸忘了');return}if(!s)addSpirit(N,'prec',0,n);else if(s.lv!==n){s.lv=n;N._m=null}}
 function vcSync(N){const lv=Math.round((N.unr||0))/10,s=(N.spirits||[]).find(x=>x.id==='voice');if(lv<=0){if(s)removeSpirit(N,'voice',vcBig(N)?'和大國交戰':'聲音小了下去');return}if(!s)addSpirit(N,'voice',0,lv);else if(s.lv!==lv){s.lv=lv;N._m=null}}
+Object.assign(SPIRITS,{prec:{n:'又一次讓步',d:'每個人都說這是最後一次。上次他們也這麼說。',m:{},tagF:(N,s)=>`前例 ${s.lv}`,txtF:N=>{const n=precN(N.tag);return `不戰而得土地 ${n} 次:別國替受威脅的國家撐腰的意願 +${Math.round(n*VC.WILL*100)}%,意識形態不同的大國戰爭支持 +${Math.round(n*VC.PWS*100)}%。同一個月算一次;一年沒有新的,就少一次。`}}});
 Object.assign(SPIRITS,{voice:{n:'國內的聲音',d:'酒館裡有人在畫地圖。每一次畫的邊界都不一樣,每一次都比現在大。',dF:N=>N.ideo==='com'?'會議上又有人問起邊境。紀錄寫「討論熱烈」,沒有寫是誰先鼓掌的。':N.ideo==='dem'?'議會裡又有人問,軍隊養著是要做什麼。記者席比平常滿。':null,
   m:{stab:VC.STB},tagF:(N,s)=>`不滿 ${Math.round(s.lv*10)}`,txtF:N=>{const v=((N.ws||0)-VC.WS)*VC.K;return `${N.war.length?'交戰中,不增不減':`戰爭支持 ${Math.round((N.ws||0)*100)}%:每月 ${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}`}。戰爭支持低於 ${VC.WS*100}% 就會慢慢減少;和大國交戰時歸零。${N.vcp?`\n答應過對${nm(N.vcp.t)}動手,還有 ${Math.max(0,N.vcp.due-S.day)} 天。`:''}`}}});
 /* 帶什麼東西來。give 先給,back 沒做到時退回(不夠就扣到 0) */
@@ -65,7 +68,7 @@ function vcProm(N){const p=N.vcp;if(!p)return;const t=p.t,end=()=>{delete N.vcp}
   if(!alive(t)||allied(N.tag,t)||vcBig(N)){end();return}/* 對象不在了、成了盟友,或我國已經和大國開戰:不算 */
   if(S.day<p.due)return;end();N.vca='brk';VC_G[p.g].back(N);FX.stab(N,VC.BRKSTB);vcAdd(N,VC.BRK);
   if(N.tag===S.player)notify('答應過的事',`${VC.DUE} 天過去了,我國沒有對${nm(t)}動手。\n\n${VC_G[p.g].b}、不滿 +${VC.BRK}、穩定度 −${-VC.BRKSTB*100}%。`)}
-function voiceDay(){if(!vcOn())return;const m1=dateOf(S.day).d===1;for(const N of Object.values(S.nations)){if(!N.alive)continue;
+function voiceDay(){if(!vcOn())return;const m1=dateOf(S.day).d===1;if(S.prec)for(const x in S.prec)precSync(x);for(const N of Object.values(S.nations)){if(!N.alive)continue;
     if(vcBig(N)){if(N.unr)vcAdd(N,-100)}
     else{if(N.bill&&N.bill.clr===S.day)vcAdd(N,VC.CLR);if(m1&&!N.war.length&&!N.over){vcAdd(N,((N.ws||0)-VC.WS)*VC.K);if(!N.vcp&&!facLock(N)&&(N.vcd==null||S.day-N.vcd>=VC.GAP)&&Math.random()*100<N.unr)vcVisit(N)}}
     vcProm(N);if(m1)precGuar(N)}}
