@@ -51,7 +51,10 @@ function aidRoute(a,b){if(_AR.d!==S.day||_AR.s!==S)_AR={d:S.day,s:S,m:new Map()}
     const ok=i=>{const c=S.prov[i].c;if(!c||atWar(a,c)||atWar(b,c))return false;return c===a||c===b||allied(a,c)||allied(b,c)};
     const seen=new Uint8Array(NL);const q=[pa];seen[pa]=1;for(let k=0;k<q.length;k++){const x=q[k];if(x===pb)return{days:AID_LAND,land:1};for(const y of NB[x])if(y<NL&&!seen[y]&&ok(y)){seen[y]=1;q.push(y)}}
     const ca=aidCoast(a),cb=aidCoast(b);if(ca&&cb)return{days:Math.min(AID_SEA_MAX,Math.round(AID_SEA+5*aidKm(pa,pb)/1000))};
-    return{days:0,why:`兩國之間沒有友方陸地相連,${!ca&&!cb?'雙方':!ca?nm(a):nm(b)}也沒有港口`}})();
+    /* 先海路、再陸路:有港口的一方運到友方港口,從那裡走友方陸地(反過來也一樣:內陸國先走到友方港口)。天數 = 海運 + 陸運。CAPT=oldaidrt 恢復 */
+    if(window.CAPT!=='oldaidrt'){const hop=inl=>{const o=[inl],s2=new Uint8Array(NL);s2[inl]=1;for(let k=0;k<o.length;k++){const x=o[k];if(P[x].s&&P[x].s.length)return x;for(const y of NB[x])if(y<NL&&!s2[y]&&ok(y)){s2[y]=1;o.push(y)}}return -1};
+      const x=ca?hop(pb):cb?hop(pa):-1;if(x>=0)return{days:Math.min(AID_SEA_MAX,Math.round(AID_SEA+5*aidKm(ca?pa:pb,x)/1000))+AID_LAND,via:x}}
+    return{days:0,why:`兩國之間沒有友方陸地相連,${!ca&&!cb?'雙方':!ca?nm(a):nm(b)}也沒有港口${ca||cb?',走陸路也到不了友方的港口':''}`}})();
   _AR.m.set(key,r);return r}
 function aidKm(i,j){const R=Math.PI/180,a=P[i],b=P[j];const x=Math.sin((b.lat-a.lat)*R/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin((b.lon-a.lon)*R/2)**2;return 12742*Math.asin(Math.sqrt(x))}
 // 能不能援助對方(送裝備/借工廠共用)

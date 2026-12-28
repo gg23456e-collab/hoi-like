@@ -10,9 +10,14 @@ function baNear(){if(baNear.d===S.day&&baNear.s===S)return baNear.m;const M={};f
 /* 受到的威脅:接壤或只隔一個國家的非盟友大國,或正在對我國提出要求的國家,陸軍是我國的幾倍。互不侵犯條約不能當成安全:條約會被撕毀 */
 function baThreat(N){const A={},M=baNear(),L=M[N.tag]||new Set(),W=new Set(L);for(const y of L)for(const z of M[y]||[])W.add(z);let me=0;for(const u of S.units){const v=unitPow(u,u.p,false);if(u.tag===N.tag)me+=v;else A[u.tag]=(A[u.tag]||0)+v}let r=0;
   for(const t in A){const X=N_(t);if(!X||!X.alive||allied(N.tag,t))continue;if(X.major&&W.has(t)||demandsOn(t,N.tag)||planTarget(X)===N.tag)r=Math.max(r,A[t]/Math.max(1,me))}return r}
+/* 軍工值多少:兵力越接近越有用(差兩倍時,打起來差四倍)。對方強太多時,多幾座軍工也擋不住,價值照同樣的比例往下掉;旁邊沒有強敵時用處也不大。CAPT=oldthr 恢復「對方越強越值錢」 */
+const baArm=th=>Math.max(BA.ARM,th<=1||window.CAPT==='oldthr'?th*th:1/(th*th));
+/* 欠帳時,下一座蓋軍工還是民用:比往後 H 個月多的軍工產出,和少欠的帳(民用多養 SUP 座,又少一座要養的軍工)。正在準備打仗、和大國交戰、沒有欠帳時照舊。CAPT=oldbbld 恢復 */
+function baCiv(N){if(!billOn()||window.CAPT==='nobillai'||window.CAPT==='oldbbld'||billStop(N)||billFlow(N)<=0&&billP(N)<=0||baWar(N))return false;
+  return (1+BILL.SUP)/Math.max(1,N.cCiv)*(BILL.CON-BILL.STB)*100*BA.H*(BA.H+1)/2>100/Math.max(1,N.cMil)*BA.H*baArm(baThreat(N))}
 /* 往後 H 個月的代價(分):壓力的民生與穩定度損失、決議本身的代價、少掉的軍工產出;還清有獎勵。o.cut = 每 3 個月縮減一次,一共幾次;o.belt = 現在勒緊褲帶一年
-   軍工值多少看威脅的平方(兵力差兩倍,打起來差四倍):旁邊沒有強敵時,多的軍工用處不大 */
-function baCost(N,o,th){const c0=Math.max(1,N.cCiv),m0=Math.max(1,N.cMil),n=o.cut||0,w=Math.max(BA.ARM,th*th),B=billSt(N),bs=(N.spirits||[]).find(s=>s.id==='bill_belt'),left=bs&&bs.until?(bs.until-S.day)/30:0;
+   軍工值多少見 baArm */
+function baCost(N,o,th){const c0=Math.max(1,N.cCiv),m0=Math.max(1,N.cMil),n=o.cut||0,w=baArm(th),B=billSt(N),bs=(N.spirits||[]).find(s=>s.id==='bill_belt'),left=bs&&bs.until?(bs.until-S.day)/30:0;
   let d=B.d,mx=B.mx||0,s=(n+(o.belt?1:0))*BA.DEC,free=0;for(let i=0;i<BA.H;i++){const k=Math.min(m0,BILL.CUT*Math.min(n,1+Math.floor(i/3))),belt=o.belt?i<12:i<left;d=Math.max(0,d+(m0-k)-(c0+k)*(BILL.SUP+(belt?BILL.BELT:0)));const p=d/(c0+k);mx=Math.max(mx,p);if(!d&&mx>=BILL.FREE&&!free){free=1;s-=12*(BILL.FCON+BILL.FSTB)*100}
     s+=p*(BILL.CON-BILL.STB)*100+(o.belt&&belt?(BILL.BCON-BILL.BSTB)*100:0)+k/m0*100*w}return s}
 /* 現在最划算的做法:比較「都不做」和各種搭配,最好的搭配裡有縮減就先縮減,否則勒緊褲帶。回傳 null、'belt'、'cut' */
@@ -20,4 +25,4 @@ function baBest(N){if(!billOn()||window.CAPT==='nobillai'||!N.bill||billStop(N)|
   for(let n=0;n<=Math.min(BA.CUTS,Math.floor(N.cMil/BILL.CUT));n++)for(const belt of had?[0]:[0,1]){if(!n&&!belt)continue;const x=baCost(N,{cut:n,belt},th);if(x<v){v=x;b={n,belt}}}
   return !b?null:b.belt&&!had&&!(b.n&&!((N.decCd||{})[decKey('bill_cut',null)]>S.day)&&N.cMil>=BILL.CUT)?'belt':b.n?'cut':'belt'}
 DECISIONS.bill_belt.ai=N=>baBest(N)==='belt';DECISIONS.bill_cut.ai=N=>baBest(N)==='cut';
-Object.assign(window,{baBest,baWar,baThreat,baCost});
+Object.assign(window,{baArm,baCiv,baBest,baWar,baThreat,baCost});
