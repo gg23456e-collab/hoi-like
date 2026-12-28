@@ -49,6 +49,10 @@ const J_EMB={f:N=>embargoed('USA','JAP')||!!(N&&N.oilAvg!=null&&N.oilAvg<.5),t:'
 /* 禁運後先談判:電腦在禁運滿 40 天後才開始準備對美開戰(史實 1941/8/1 禁運、10/18 東條組閣、12/7 開戰);玩家不受限。CAPT=oldjp 恢復 */
 const J_TALK=40,jOld=()=>typeof window!=='undefined'&&window.CAPT==='oldjp';
 const J_WARPREP={...J_EMB,f:N=>J_EMB.f(N)&&(!N||!N.ai||jOld()||!embargoed('USA','JAP')||S.embJ==null||S.day-S.embJ>=J_TALK)};
+/* 南進:日本可能先被盟約拖進對美戰爭,這時「對美開戰準備」不跳過,完成後改問要不要進攻英國和荷蘭。CAPT=oldsouth 恢復 */
+const jSouthT=()=>window.CAPT==='oldsouth'?[]:['ENG','NET'].filter(t=>alive(t)&&!atWar('JAP',t)&&!allied('JAP',t));
+function jSouthAsk(){const l=jSouthT();if(!alive('JAP')||!atWar('JAP','USA')||!l.length)return;const n=l.map(nm).join('和');
+  ask('JAP','南方作戰',`我國已經和美國交戰。要進攻${n}在東南亞的屬地,奪取南方的油田嗎?\n\n・發動攻擊:立刻向${n}宣戰。美國已有戒備,沒有奇襲效果。\n・不要:只和現在的敵人作戰。`,[['發動攻擊',()=>{for(const t of jSouthT())declareWar('JAP',t);log(`日本發動南方作戰,向${n}宣戰。`,'big')}],['不要',()=>{}]],0)}
 const J_FRA_DOWN={f:()=>!alive('FRA')||alive('VIC'),t:'德國戰勝法國'};
 const J_TAISEI={f:N=>jWarDays('CHI')>=1095||J_FRA_DOWN.f(N),t:'與中國交戰滿 3 年,或德國戰勝法國',v:()=>{const d=jWarDays('CHI');return d<0?'沒有與中國交戰':`與中國交戰 ${d} 天`}};
 const jCtrl=city=>{const p=provByCity(city);return p>=0&&(S.prov[p].c==='JAP'||allied('JAP',S.prov[p].c))};
@@ -132,8 +136,8 @@ FOCUS2.JAP=()=>[
     fx:[['spirit','jap_south'],['fn','解鎖決議「進駐北部印度支那」與「進駐南部印度支那」',N=>{for(const id of['jap_indo_n','jap_indo_s'])EFX.decision.run(N,id)}]]},
   {id:'jap_nap',n:'日蘇中立條約',branch:'dip',tier:'s',x:11.5,y:2,req:['jap_south'],avail:{f:N=>alive('SOV')&&!atWar(N.tag,'SOV')&&(!N.ai||S.day>=dayOf(1941,1,1)),t:'蘇聯存在,且沒有與日本交戰'},bypass:{f:()=>hasNap('JAP','SOV'),t:'已經和蘇聯有互不侵犯條約'},ai:11.5,/* 電腦照史實 1941 年以後才簽 */d:'穩住北方,專心南進。',
     fx:[['fn','與蘇聯簽訂互不侵犯條約(5 年;電腦不會主動破壞,滿洲的駐軍可以抽調)',N=>{addNap(N.tag,'SOV',1825);if(S.player==='SOV')notify('日蘇中立條約','日本與我國簽訂中立條約,為期 5 年。\n・期間日本的電腦不會主動攻擊我國\n・我國對日本宣戰會撕毀條約\n・盟友和日本開戰時,我國不會自動參戰');else log('日本與蘇聯簽訂中立條約。','big')}]]},
-  {id:'jap_usawar',n:'對美開戰準備',branch:'dip',bypass:{f:()=>atWar('JAP','USA'),t:'已經和美國交戰'},tier:'l',x:12.5,y:2,req:['jap_south'],avail:J_WARPREP,ai:19.5,d:'石油耗盡之前,奪取南方的資源。',
-    fx:[['event','pearl','觸發「偷襲珍珠港」事件(完成「機動部隊」才能重創美國艦隊)']]},
+  {id:'jap_usawar',n:'對美開戰準備',branch:'dip',bypass:{f:()=>atWar('JAP','USA')&&!jSouthT().length,t:'已經和美國交戰,也沒有還沒開戰的英國或荷蘭可以進攻'},tier:'l',x:12.5,y:2,req:['jap_south'],avail:J_WARPREP,ai:19.5,d:'石油耗盡之前,奪取南方的資源。',
+    fx:[['event','pearl','觸發「偷襲珍珠港」事件(完成「機動部隊」才能重創美國艦隊)'],['fn','已經和美國交戰時:沒有奇襲,改為決定要不要進攻英國和荷蘭的屬地',()=>jSouthAsk()]]},
 ];
 
 // ---------- 決議 ----------
