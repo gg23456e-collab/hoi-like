@@ -144,9 +144,9 @@ Object.assign(DECISIONS,{
   jap_indo_n:{n:'進駐北部印度支那',d:'要求維琪法國允許日軍進駐,切斷滇越鐵路。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.alive('VIC'),
     fx:[['event','indo1','事件:維琪法國決定是否接受']],ai:()=>true},
-  jap_indo_s:{n:'進駐南部印度支那',d:'取得進攻東南亞的跳板。美國將考慮實施石油禁運。',cat:'dip',cost:50,once:true,
+  jap_indo_s:{n:'進駐南部印度支那',d:'取得進攻東南亞的跳板。賣石油給我國的國家會更不滿。',cat:'dip',cost:50,once:true,
     vis:CND.alive('VIC'),avail:CND.all(CND.alive('VIC'),{f:()=>!!S.fired.indoN,t:'已進駐北部印度支那'}),
-    fx:[['event','indo2','事件:維琪法國決定是否接受;美國會考慮石油禁運']],ai:()=>S.day>=(jOld()?dayOf(1941,6,1):dayOf(1941,7,20))},/* 電腦照史實 1941 年 7 月下旬才南進;玩家不受限制 */
+    fx:[['event','indo2','事件:維琪法國決定是否接受。各國對我國的不滿增加']],ai:()=>S.day>=(jOld()?dayOf(1941,6,1):dayOf(1941,7,20))},/* 電腦照史實 1941 年 7 月下旬才南進;玩家不受限制 */
   jap_seishin:{n:'國民精神總動員運動',d:'以「舉國一致、盡忠報國、堅忍持久」為口號,動員國民對抗國際的譴責與經濟壓力。「國際譴責」−1 級,戰爭支持 +3%。',cat:'pol',cost:50,once:true,
     avail:{f:N=>hasSpirit(N,'jap_condemn'),t:'受到「國際譴責」'},
     fx:[['fn','「國際譴責」−1 級',N=>{const s=N.spirits.find(x=>x.id==='jap_condemn');if(s)setSpiritLv(N,'jap_condemn',(s.lv==null?1:s.lv)-1)}],['ws',.03]],ai:()=>true},

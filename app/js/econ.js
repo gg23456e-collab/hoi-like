@@ -46,7 +46,7 @@ function tradeFoe(a,b){if(window.CAPT==='oldally')return false;const A=N_(a),B=N
 // 每 5 天重算:資源平衡、滿足率
 function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
   const stopT={};for(const N of NS){N.trade=(N.trade||[]).filter(t=>{if(!alive(t.from)||atWar(N.tag,t.from)||embargoed(t.from,N.tag)||!(t.amt>0))return false;if(!tradeFoe(N.tag,t.from))return true;
-      const o=N.tag===S.player?t.from:t.from===S.player?N.tag:null;if(o)(stopT[o]=stopT[o]||[]).push((o===N.tag?'出口':'進口')+RES[t.r]);return false});N.rp=resProd(N);N.rd=resDemand(N)}
+      const o=N.tag===S.player?t.from:t.from===S.player?N.tag:null;if(o)(stopT[o]=stopT[o]||[]).push((o===N.tag?'出口':'進口')+RES[t.r]);return false});N.rp=resProd(N);N.rd=resDemand(N);grvCut(N)}
   if(Object.keys(stopT).length)log(`貿易停止:${Object.entries(stopT).map(([o,l])=>`${nm(o)}(${[...new Set(l)].join('、')})`).join('、')}。雙方有一方正和對方的盟友交戰,不再貿易。`,'warn');
   // 測試版:出口國的產量掉了(產地被佔領等),出口合約要跟著縮減:先顧自己的需求,剩下的才能出口;從最新簽的合約開始減量,買方之後會改找別的賣家
   if(S.exp&&window.CAPT!=='oldexp'){const by={};for(const N of NS)for(const t of N.trade){const k=t.from+'|'+t.r;(by[k]=by[k]||[]).push([N,t])}
@@ -60,14 +60,14 @@ function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
     N.rx=exp[N.tag]||{};N.ri=imp;N.rr={};
     for(const k of RES_KEYS){const sup=N.rp[k]+(imp[k]||0)-(N.rx[k]||0);N.rr[k]=N.rd[k]>0?clamp(sup/N.rd[k],0,1):1}
     if(N._oaD!==S.day&&S.day%5===0){N._oaD=S.day;N.oilAvg=N.oilAvg==null?1:N.oilAvg*.95+N.rr.oil*.05}/* 石油供應比的長期平均(每 5 天更新一次,約 3 個月):國策條件看長期缺油,不看開局或貿易換手時的短暫斷油 */
-    {const ic=mods(N).impCost||0;N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt*Math.max(.3,1+ic+ecoWarOn(N,t.r)),0)/CIV_PER)};/* 經濟戰可以只針對某些資源,所以逐筆算 *//* impCost:進口占用民用工廠的增減(國家精神) */
+    {const ic=mods(N).impCost||0;N.tradeCiv=Math.ceil(N.trade.reduce((a,t)=>a+t.amt*Math.max(.3,1+ic+ecoWarOn(N,t.r)+tradeUp(N,t.from)),0)/CIV_PER)};/* 經濟戰可以只針對某些資源,所以逐筆算 *//* impCost:進口占用民用工廠的增減(國家精神) */
     N.exportCiv=Math.floor(Object.values(N.rx).reduce((a,b)=>a+b,0)/CIV_PER/2)}}
 function lineResMult(N,eq){const nd=RES_NEED[eq];if(!nd||!N.rr)return 1;let r=1;for(const k in nd)r=Math.min(r,N.rr[k]);const rp=mods(N).resPen||0;if(rp)r=1-(1-r)*(1-Math.min(1,rp));/* resPen:缺資源懲罰減輕 */return .3+.7*r}
 function dockResMult(N){if(!N.rr)return 1;let r=1;for(const k in DOCK_NEED)r=Math.min(r,N.rr[k]);return .3+.7*r}
 function fuelMult(N){if(!N||!N.rr)return 1;return .75+.25*N.rr.oil}
 // 可出口量
 function surplus(N,k){if(!N.rp)return 0;return N.rp[k]-N.rd[k]-((N.rx&&N.rx[k])||0)}
-function bestSeller(N,k,amt){let best=null,bv=(amt||TRADE_UNIT)-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(window.CAPT==='oldally'?X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)):tradeFoe(N.tag,X.tag))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(s>bv){bv=s;best=X}}return best}
+function bestSeller(N,k,amt){let bu=0,best=null,bv=(amt||TRADE_UNIT)-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(window.CAPT==='oldally'?X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)):tradeFoe(N.tag,X.tag))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(grvOn()){/* 先找最便宜的,一樣便宜再找餘量多的 */if(s<=(amt||TRADE_UNIT)-.01||sellRoom(X.tag,N,k)<(amt||TRADE_UNIT)-.01)continue;const u=tradeUp(N,X.tag);if(!best||u<bu-1e-9||Math.abs(u-bu)<=1e-9&&s>bv){best=X;bu=u;bv=s}continue}if(s>bv){bv=s;best=X}}return best}
 function embargoed(seller,buyer){return !!(S.embargo&&S.embargo[seller]&&S.embargo[seller].includes(buyer))}
 function addImport(N,k,amt){amt=amt||TRADE_UNIT;const X=bestSeller(N,k,amt);if(!X)return `找不到有多餘${RES[k]}可以出口的國家。`;
   if(N.cCiv-(N.tradeCiv||0)<2)return '民用工廠不足,無法再增加進口。';

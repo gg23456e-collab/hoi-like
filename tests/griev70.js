@@ -1,0 +1,19 @@
+// 石油和進口:賣家的不滿
+const {open}=require(process.env.H);(async()=>{const{b,p}=await open(70);const R=await p.evaluate(()=>{const o=[];const ok=(n,c,x)=>o.push((c?'過 ':'錯 ')+n+(c?'':' '+JSON.stringify(x)));const near=(a,b)=>Math.abs(a-b)<.01;window.ask=(t,ti,tx,op,d)=>{op[d||0][1]()};
+  const st=me=>{newGame(me,{exp:true});UI.started=true;computeSupply();rebuildIndex();computeAir();S.grv={};S.grvT={}};st('JAP');const J=N_('JAP');
+  ok('開局沒有不滿',griev('USA','JAP')===0&&sellShare('USA','JAP')===1);
+  declareWar('JAP','CHI');ok('主動宣戰:美國 +20',near(griev('USA','JAP'),20),grvParts('USA','JAP'));ok('蘇聯:不是民主國家減半 = 10',near(griev('SOV','JAP'),10),grvParts('SOV','JAP'));
+  for(let i=0;i<48;i++)grvMonth();ok('拖 48 個月:+48',near(griev('USA','JAP'),68),griev('USA','JAP'));o.push('明細:'+grvTxt('USA','JAP'));ok('最多賣需求的 32%',near(sellShare('USA','JAP'),.32));
+  J.trade=[{from:'USA',r:'oil',amt:10,d:0}];S.log=[];resTick();const am=(J.trade[0]||{}).amt;ok('合約縮減到需求的 32%',near(am,.32*J.rd.oil),[am,J.rd.oil]);o.push('戰報:'+S.log.map(l=>l.msg).join('|'));
+  S.wt=100;ok('運費:美國 +50%、滿洲國 0',near(freight(J,'USA'),.5)&&freight(J,'MAN')===0,[freight(J,'USA'),freight(J,'MAN')]);ok('加價 = 不滿 + 運費',near(tradeUp(J,'USA'),1.18));
+  for(let i=0;i<30&&J.rd.oil-J.rp.oil-(J.ri.oil||0)>.3;i++){const r=addImport(J,'oil',1);if(r!==true)break}ok('改找別家買',J.trade.filter(t=>t.r==='oil').length>1,J.trade);o.push('石油來源:'+J.trade.filter(t=>t.r==='oil').map(t=>nm(t.from)+t.amt.toFixed(1)).join('、'));
+  document.querySelector('[data-tab="prod"]').click();renderPane(true);let T='';for(const x of document.querySelectorAll('[data-tab]')){x.click();renderPane(true);const s=document.body.innerText;const i=s.indexOf('賣家的態度');if(i>=0){T=s.slice(i,i+420);break}}ok('貿易頁寫出態度',/美國 不滿 68/.test(T),T.slice(0,80));o.push('畫面:'+T.replace(/\n+/g,' / '));
+  makePeace('JAP','CHI');ok('停戰:立刻 −10',near(griev('USA','JAP'),58),griev('USA','JAP'));grvMonth();ok('停戰後每月 −2',near(griev('USA','JAP'),56),griev('USA','JAP'));S.day+=400;grvMonth();ok('一年後每月 −1',near(griev('USA','JAP'),55),griev('USA','JAP'));
+  st('GER');annex('GER','AUS','');ok('併吞:美國 +15',near(griev('USA','GER'),15),grvParts('USA','GER'));ok('鄰國匈牙利較在意',near(griev('HUN','GER'),15*.5*1.5),grvParts('HUN','GER'));
+  const P=N_('POL');declareWar('GER','POL');const g=griev('USA','GER');declareWar('ENG','GER');ok('向侵略者宣戰:不算',griev('USA','ENG')===0,grvParts('USA','ENG'));ok('有共同敵人:不計較',griev('ENG','POL')===0);ok('德國 35',near(g,35),g);
+  st('CHI');declareWar('CHI','GXC');ok('內戰不算',griev('USA','CHI')===0);
+  st('USA');sellSet(N_('USA'),'JAP',0);ok('玩家停售:日本買不到、不滿 +15',sellShare('USA','JAP')===0&&near(griev('JAP','USA'),15)&&griev('GER','USA')===0,[sellShare('USA','JAP'),griev('JAP','USA')]);sellSet(N_('USA'),'JAP',1);ok('恢復照常',sellShare('USA','JAP')===1);grvMonth();ok('之後慢慢消退',near(griev('JAP','USA'),14));
+  UI.dipSel='JAP';document.querySelector('[data-tab="dip"]').click();renderPane(true);const B=[...document.querySelectorAll('[data-act="sellset"]')];ok('外交頁三個按鈕',B.length===3,B.length);B[1]&&B[1].click();ok('按「減半」有作用',near(sellShare('USA','JAP'),.5),S.sell);{const s=document.body.innerText,i=s.indexOf('我國對它出口');o.push('外交頁:'+s.slice(i,i+160).replace(/\n+/g,' / '))}
+  st('SWI');ok('100 以前不禁運',!EVX.embargo.trig());S.grv.JAP=[{v:'CHI',d:0,k:'war',p:20,m:80,al:[],on:1}];ok('到 100:美國決定',EVX.embargo.trig());EVX.embargo.run();ok('正式禁運',embargoed('USA','JAP')&&S.embJ!=null&&!embargoed('ENG','JAP'));S.grv.JAP[0].on=0;S.grv.JAP[0].m=50;S.fired.embargo=true;grvMonth();ok('收手後解除',!embargoed('USA','JAP')&&S.embJ==null&&!S.fired.embargo,S.embargo);
+  st('SWI');delete S.grv;step();ok('開局補記義大利打衣索比亞',(S.grv.ITA||[]).some(g=>g.v==='ETH'&&g.on),S.grv);
+  window.CAPT='nogrv';S.grv={JAP:[{v:'CHI',d:0,k:'war',p:20,m:80,al:[],on:1}]};ok('關閉後照舊',sellShare('USA','JAP')===1&&freight(N_('JAP'),'USA')===0);window.CAPT='';return o.join('\n')});console.log(R);console.log(JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()

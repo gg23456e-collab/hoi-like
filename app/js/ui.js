@@ -933,6 +933,7 @@ function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p clas
     h+=`<div class="row"><b style="width:3.5em">${RES[k]}</b><span class="grow small num">${p.toFixed(1)} / ${d.toFixed(1)}${i?` · <span style="color:#a7d38c">+${i.toFixed(0)}</span>`:''}${x?` · <span style="color:#e8a07a">−${x.toFixed(0)}</span>`:''}</span><span class="num small" style="width:3em;${r<1?'color:#e8a07a':''}">${Math.round(r*100)}%</span><button class="sm" data-act="imp" data-k="${k}" data-v="-1">−</button><button class="sm" data-act="imp" data-k="${k}" data-v="1">進口</button></div>`}
   {const w=N.tradeAuto!==false&&N.tradeWhy?RES_KEYS.filter(k=>N.rr[k]<1&&N.tradeWhy[k]):[];if(w.length)h+=`<div class="small" style="color:#e8a07a">${w.map(k=>`${RES[k]}沒有補足:${esc(N.tradeWhy[k])}`).join('<br>')}</div>`}
   if(N.trade.length)h+=`<div class="small mut">貿易夥伴:${N.trade.map(t=>`<span style="white-space:nowrap">${flagHTML(t.from,'s')} ${RES[t.r]} ${Math.round(t.amt*10)/10}</span>`).join('、')}</div>`;
+  h+=grvPane(N);
   h+=`<div class="row"><span class="grow"><b>自動貿易</b><div class="small mut">每 30 天自動補足短缺的資源(缺口 0.25 以上就進口;貿易最多占用 30% 的民用工廠)。</div></span><button class="sm${N.tradeAuto!==false?' pri':''}" data-act="tradeauto" style="${tw('自動中','改為自動')}">${N.tradeAuto!==false?'自動中':'改為自動'}</button></div>`;
   return h}
 function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const sm=stabMult(N);
@@ -1514,6 +1515,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="
       else if(N.justDone&&N.justDone.tgt===t&&S.day<N.justDone.until)h+=`<button class="pri" data-act="war">宣戰</button>`;
       else h+=allyWarFoes(N).includes(t)?`<button data-act="justify" title="同陣營盟友正在和${esc(nm(t))}作戰,準備 7 天後可以宣戰">加入盟友對${esc(nm(t))}的戰爭(準備 7 天)</button>`:`<button data-act="justify">製造戰爭藉口</button>`;
       h+=N.guar.includes(t)?`<button data-act="unguar" title="${guarPaid(N,t)?`維持中:每天 −${GUAR_PP} 政治點數。`:'國策或事件給的保證,不扣政治點數。'}取消要付代價,按下後會先說明">取消保證</button>`:guarWhy(N,t)?`<button disabled title="${esc(guarWhy(N,t))}">保證獨立</button><div class="small mut" style="flex-basis:100%">不能保證獨立:${esc(guarWhy(N,t))}</div>`:`<button data-act="guar" title="它第一次被攻擊時,我國一定參戰。按下後會先列出誰會一起參戰與代價">保證獨立</button>`;
+      h+=sellDip(N,t);
       if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac){const c=inviteCost(t,N.fac),iw=inviteWhy(t,N.fac);h+=`<button data-act="invite" title="花費政治點數 ${c}(25 + 對方的師數;已有共同敵人的國家只要 25)、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${c})</button><div class="small mut" style="flex-basis:100%">${iw?`不會接受邀請:${esc(iw)}`:'會接受邀請'}</div>`}
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
@@ -1645,6 +1647,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'gmar':{const[aid,bid]=k.split(':').map(Number);const A=(N.armies||[]).find(x=>x.id===aid),r=A&&marSwap(N,A).find(([B])=>B.id===bid);if(!r)break;const[B,g]=r,f=freeGens(N).filter(x=>!x.mar).sort((a,b)=>b.sk-a.sk)[0]||genericGen(N.tag,false);B.gen=f.id;A.mar=g.id;UI.genPick=null;toast(`${g.n}擔任${A.n}的元帥,${B.n}改由${f.n}指揮。`,'good');break}
     case'gswap':{const[aid,bid]=k.split(':').map(Number);const A=(N.armies||[]).find(x=>x.id===aid),B=(N.armies||[]).find(x=>x.id===bid);if(!A||!B)break;const t=A.gen;A.gen=B.gen;B.gen=t;UI.genPick=null;toast(`${A.n}與${B.n}的將領已對調。`,'good');break}
     case'imp':{if(v>0){const r=addImport(N,k);if(r!==true)toast(r,'warn')}else removeImport(N,k);if(N.tradeAuto!==false)toast('手動調整貿易後,自動貿易已關閉(免得被自動改掉)。要恢復可以按「自動貿易」。','warn');N.tradeAuto=false;break}
+    case'sellset':sellSet(N,k,v);UI.dirty=true;renderPane(true);break;
     case'tradeauto':N.tradeAuto=N.tradeAuto===false;if(N.tradeAuto!==false)aiTrade(N);resTick();break;
     case'focus':showFocus();break;
     case'spyrec':{const r=recruitSpy(N);if(r!==true)toast(r,'warn');break}
