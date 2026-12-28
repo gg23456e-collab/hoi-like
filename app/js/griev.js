@@ -1,7 +1,7 @@
 // 石油和進口(推力二):賣家對買家的「不滿」。做了什麼 → 漲價 → 少賣 → 不賣,不設門檻,效果跟著數字走。所有國家同一條規則。設計:docs/待辦.md「推力二」。CAPT=nogrv 關閉
 'use strict';
 /* WAR 主動宣戰;ANX 逼降或吞併;MON 侵略戰爭每持續一個月;NEAR 受害國是賣家的盟友、保證國或鄰國;SOFT 賣家不是民主國家;FADE 沒有侵略戰爭時每月消退,FADE2 停戰後一年內;TRUCE 停戰當下;FRT 緊張度 100 時的海運運費;HALF、STOP 限制對別國出口時對方的不滿;RAIL 陸路超過幾公里算太遠,RCAP 太遠時最多供應需求的幾成;BLOC 有大國正式禁運時,不同陣營的小國合計最多供應幾成;FEAR 小國對接壤大國的不滿上限;COND「國際譴責」每級 */
-const GRV={WAR:20,ANX:15,MON:1,NEAR:1.5,SOFT:.5,FADE:1,FADE2:2,TRUCE:10,FRT:.5,HALF:5,STOP:15,COND:5,RAIL:3000,RCAP:.1,BLOC:.1,FEAR:50};
+const GRV={WAR:20,ANX:16,MON:1,NEAR:1.5,SOFT:.5,FADE:1,FADE2:2,TRUCE:10,FRT:.5,HALF:5,STOP:15,COND:5,RAIL:3000,RCAP:.1,BLOC:.1,FEAR:50};
 const grvOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nogrv');
 /* 內戰不算侵略 */
 const grvCiv=(a,b)=>CHN_SET.has(a)&&CHN_SET.has(b)||['SPA','NSP'].includes(a)&&['SPA','NSP'].includes(b);
