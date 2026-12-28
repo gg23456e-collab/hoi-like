@@ -3,7 +3,7 @@
 // 每年(遊戲裡的年份)最多 HM_YR 封,收復家鄉、戰爭結束的信不佔額度(0.49;原本一局最多 5 封,打很久的戰爭後面幾年都收不到信)、兩封至少隔 HM_GAP 天、同一句話一局只寄一次、同一類至少隔 HM_CAT 天。CAPT=nohome 關閉
 'use strict';
 /* 收復家鄉:每座城一局一封,不受 HM_CAT 限制;一年內只有第一封開視窗,其他的只放進信箱並在側邊提示(HM_POP)。戰爭結束的信也不佔額度,只要隔 HM_PGAP 天 */
-const HM_POP=365,HM_PGAP=30,HM_BACK=150;/* 收復後幾天內可以寄 */const hmFree=c=>c==='back'||c==='peace';
+const HM_POP=365,HM_PGAP=30,HM_BACK=150;/* 收復後幾天內可以寄 */const hmFree=c=>c==='back'||c==='peace'||c==='bill';/* 還清帳單一局只有一封,也不佔額度(0.66) */
 const HM_YR=1,HM_GAP=120,HM_CAT=540,HM_FOREIGN=20;/* 和外國來信至少隔幾天 */
 const HM_LOSS=5,HM_LOSS_D=[25,70],HM_CAS=.1;/* 同一個集團軍 30 天內被殲滅 5 個師;一年傷亡達到可動員人口的 10% */
 function hmS(){return S.hm||(S.hm={n:0,last:-999,u:{},cat:{},loss:[],lost:{},back:{},mp:[],f:{},d0:S.day})}
@@ -55,7 +55,7 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   // 停戰:打了一年以上的戰爭結束 10~60 天,沒有新的戰爭
   if(!war&&!N.over&&H.pe!=null&&S.day-H.pe>=10&&S.day-H.pe<=60&&H.pe-H.ws>=365&&(N.stat.mpLoss||0)-(H.wl||0)>=50){const w=`我國的戰爭在${hmYm(H.pe)}結束。`;
     add(8,'peace','我把他的椅子搬回桌邊了。請問,他們什麼時候可以回家?',null,w);add(8,'peace','今天的晚報沒有地圖。大家都不太會看了。',null,w)}
-  // 沒有靠打仗,把擴軍的帳還清了:「帳還清了」還有效、今天也沒有欠款才寄(一般的信,佔一年一封的額度)
+  // 沒有靠打仗,把擴軍的帳還清了:「帳還清了」還有效、今天也沒有欠款才寄。不佔一年一封的額度
   if(N.bill&&N.bill.clr!=null&&hasSpirit(N,'bill_free')&&!(N.bill.d>0)&&!(N.bill.mf>0))add(8,'bill','帳本上最後一行是零。我又算了一遍,還是零。沒有人來慶祝,會計科只多煮了一壺咖啡。',null,`${hmYm(N.bill.clr)},我國還清了擴軍的帳單。`);
   // ---- 各國自己的信 ----
   if(me==='SOV'&&H.f.sov_halt>0&&S.day-H.f.sov_halt>=30&&S.day-H.f.sov_halt<=150)add(6,'nat','昨晚樓梯有腳步聲。我們都醒了,沒有人說話。後來才知道,是樓上的人回家了。',S.prov[N.capital].c===me?pname(N.capital):null,`${hmYm(H.f.sov_halt)},我國停止了清洗。`);
@@ -74,6 +74,6 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
 function hmYr(H){const y=dateOf(S.day).y;if(!H.yr)H.yr={y,n:H.n>0&&H.last>=0&&dateOf(H.last).y===y?1:0};if(H.yr.y!==y)H.yr={y,n:0};return H.yr}
 function hmSend(){const H=hmS();if(S.day-H.last<HM_PGAP||S.ltr&&S.day-S.ltr.last<HM_FOREIGN)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
-  const Y=hmYr(H);const q=hmList().filter(x=>x[1]==='peace'||S.day-H.last>=HM_GAP).filter(x=>hmFree(x[1])||Y.n<HM_YR).filter(x=>x[1]==='back'||H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;if(!hmFree(c))Y.n++;const quiet=c==='back'&&H.pop!=null&&S.day-H.pop<HM_POP;if(c==='back'&&!quiet)H.pop=S.day;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
+  const Y=hmYr(H);const q=hmList().filter(x=>x[1]==='peace'||x[1]==='bill'||S.day-H.last>=HM_GAP).filter(x=>hmFree(x[1])||Y.n<HM_YR).filter(x=>x[1]==='back'||H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;if(!hmFree(c))Y.n++;const quiet=c==='back'&&H.pop!=null&&S.day-H.pop<HM_POP;if(c==='back'&&!quiet)H.pop=S.day;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
   const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`,quiet)}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(hmOn()){hmTrack();hmSend()}}catch(e){if(!window._hmErr){window._hmErr=1;console.error(e)}}return r}}
