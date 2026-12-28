@@ -1,0 +1,3 @@
+// 波蘭已成為附屬國:不再觸發「保證波蘭」
+const {open}=require(process.env.H);(async()=>{const{b,p}=await open(67);console.log(await p.evaluate(()=>{const o=[];const ok=(n,c)=>o.push((c?'過 ':'錯 ')+n);newGame('SWI',{exp:true});UI.started=true;const E=EVENTS.find(e=>e.id==='guarPOL'),L=[['ENG','e_guar'],['FRA','fra_poland']].map(([t,i])=>[N_(t),FOCUS2[t]().find(f=>f.id===i)]);
+ for(const t of['ENG','FRA'])N_(t).guar=[];ok('獨立的波蘭:可以保證',E.cond()&&L.every(([N,f])=>!f.bypass.f(N)));N_('POL').over='GER';ok('附屬國:事件不觸發',!E.cond());ok('附屬國:國策可以跳過',L.every(([N,f])=>f.bypass.f(N)));return o.join('\n')}));console.log(JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()

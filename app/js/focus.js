@@ -28,7 +28,7 @@ const FX={
   claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){const o=justOld(N,t);N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。${o?`原本對${nm(o)}的戰爭藉口作廢。`:''}`,'good')}},
   fort(N,nb,lv){const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&!colonial(N.tag,i)&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))ps.push(i)});focusQueueForts(N,ps,lv,'邊境要塞')},/* 排工程,不直接變出要塞;只算本土 */
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
-  guar(N,t){const nw=alive(t)&&!N.guar.includes(t);if(nw)N.guar.push(t);if(N.guarB)delete N.guarB[t];if(nw&&N.tag===S.player&&!atWar(N.tag,t))guarMail(t,!!(N.guarBrkT&&N.guarBrkT[t]));/* 國策給的保證不扣點 */},
+  guar(N,t){if(alive(t)&&guarSubj(t)){if(N.tag===S.player)log(guarWhy(N,t)+'。','warn');return}const nw=alive(t)&&!N.guar.includes(t);if(nw)N.guar.push(t);if(N.guarB)delete N.guarB[t];if(nw&&N.tag===S.player&&!atWar(N.tag,t))guarMail(t,!!(N.guarBrkT&&N.guarBrkT[t]));/* 國策給的保證不扣點 */},
   lend(N,t,v,lab){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}if(N&&lendFoe(N.tag,t)){if(N.tag===S.player)log(`${nm(t)}現在是${nm(N_(t).over)}的附屬國,取消這項援助。`,'warn');return}N_(t).lend+=v;
     /* 援助方用自己的軍工廠生產援助物資(所有國家同一規則,扣援助量的一半、最少 1 座):記在 lendOut,受援國投降後自動停止扣除 */
     const cost=aidCost(v);if(N&&N.tag!==t){N.lendOut=N.lendOut||{};N.lendOut[t]=(N.lendOut[t]||0)+cost}
