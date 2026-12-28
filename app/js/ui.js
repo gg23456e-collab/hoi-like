@@ -1531,7 +1531,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="
     /* 歸還土地 */{const L=retList(S.player,t);if(L.length){const w=retWhy(S.player,t);h+=w?`<button disabled title="${esc(w)}">歸還土地(${L.length} 省)</button><div class="small mut" style="flex-basis:100%">現在不能歸還:${esc(w)}</div>`:`<button data-act="retland" title="把我國擁有或佔領、原本屬於對方的省份還回去;按下後先列出會失去什麼">歸還土地(${L.length} 省)</button>`}}
     h+='</div>';
     if(S.exp&&T.war.length)h+=surrenderHTML(T,true);
-    h+=tribHTML(N,T)+aidHTML(N,T)+ctbHTML(T.tag)}
+    h+=tribHTML(N,T)+(typeof afHTML==='function'?afHTML(T.tag):'')+aidHTML(N,T)+ctbHTML(T.tag)}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
     for(const[k,O]of Object.entries(SPY_OPS)){const ok=opAllowed(N,t,k);h+=`<div class="row"><span class="grow"><b>${O.n}</b> <span class="small mut">${O.days} 天</span><div class="small mut">${O.d}${ok!==true?` · <span style="color:#e8a07a">${esc(ok)}</span>`:''}</div></span><button class="sm" data-act="spyop" data-k="${k}" ${ok!==true?'disabled':''}>派遣</button></div>`}}
@@ -1622,6 +1622,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selall':UI.units=S.units.filter(u=>u.tag===S.player&&!u.sea);UI.fleet=null;renderSel();UI.dirty=true;break;
     case'gop':{const p=+k;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderPinfo();UI.dirty=true;break}
     case'mail':showMail(0);return;
+    case'aftalk':afTalk(k);return;
     case'retland':showRet(k||UI.dipSel);return;
     case'selsea':UI.units=S.units.filter(u=>u.tag===S.player&&u.sea&&!u.sea.para&&u.sea.dst===+k);UI.fleet=null;UI.prov=-1;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
@@ -2323,7 +2324,7 @@ const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',
 const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['mail','來信'],['dip','外交'],['focus','國策']];
 /* 歸還土地:勾選要還的省份,先列出會失去什麼 */
 /* 可以讓它復國的亡國:原本的首都在我國手上 */
-function retDeadHTML(){const L=retDead(S.player);return L.length?'<div class="small mut" style="margin:6px 0 2px">可以歸還土地、讓它復國的國家</div>'+L.map(t=>`<div class="row small">${flagHTML(t,'s')}<span class="grow"><b>${esc(nm(t))}</b> <span class="mut">已滅亡 · 我國手上有 ${retList(S.player,t).length} 省</span></span><button class="sm" data-act="retland" data-k="${t}">歸還土地</button></div>`).join(''):''}
+function retDeadHTML(){const L=retDead(S.player);return L.length?'<div class="small mut" style="margin:6px 0 2px">可以歸還土地、讓它復國的國家</div>'+L.map(t=>`<div class="row small">${flagHTML(t,'s')}<span class="grow"><b>${esc(nm(t))}</b> <span class="mut">已滅亡 · 我國手上有 ${retList(S.player,t).length} 省</span></span><button class="sm" data-act="retland" data-k="${t}">歸還土地</button></div>${typeof afHTML==='function'?afHTML(t):''}`).join(''):''}
 function showRet(t){const m=$('modal'),me=S.player,L=retList(me,t);if(!L.length)return;const on=new Set(L);
   const close=()=>{m.hidden=true;UI.evOpen=false;m.onclick=null;m.onchange=null;UI.dirty=true;renderPane(true);if(UI.evq.length)nextEvent()};
   const sum=()=>{const A=[...on];let civ=0,mil=0,dock=0,vp=0,n=0;const rs={};for(const i of A){const q=S.prov[i];civ+=q.civ||0;mil+=q.mil||0;dock+=q.dock||0;vp+=PV[i]||0;for(const k in PR[i]||{})rs[k]=(rs[k]||0)+PR[i][k]}for(const u of S.units)if(u.tag===me&&!u.sea&&on.has(u.p))n++;

@@ -17,7 +17,7 @@ function tribMonthly(){if(!S.exp)return;for(const X of Object.values(S.nations))
     // 獨立運動
     const troops=S.units.some(u=>u.tag===O.tag&&!u.sea&&S.prov[u.p].c===X.tag);const bad=typeof coreLost==='function'&&coreLost(O)>.1;
     const was=X.indep||0;
-    if(X.stab<TRIB_INDEP)X.indep=Math.min(1,was+.08*(bad?1.5:1)*(troops?.6:1.3));else X.indep=Math.max(0,was-.05);
+    if(X.stab<TRIB_INDEP)X.indep=Math.min(1,was+.08*(bad?1.5:1)*(troops?.6:1.3));else X.indep=Math.max(0,was-.05);if(typeof afIndep==='function')X.indep=afIndep(X,was,X.indep);
     const me=O.tag===S.player||X.tag===S.player;
     for(const th of[.5,.8])if(was<th&&X.indep>=th&&me)log(`${nm(X.tag)}的獨立運動已達 ${Math.round(th*100)}%:${O.tag===S.player?'降低徵收或派兵進駐可以讓它退回去':'宗主國的控制正在鬆動'}。`,'warn');
     if(X.indep>=1)tribFree(X)}}
