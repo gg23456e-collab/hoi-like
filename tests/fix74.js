@@ -1,0 +1,10 @@
+// 0.68.2 四個小修正
+const {open}=require(process.env.H);(async()=>{const{b,p}=await open(74);const R=await p.evaluate(()=>{const o=[];const ok=(n,c,x)=>o.push((c?'過 ':'錯 ')+n+(c?'':' '+JSON.stringify(x)));window.ask=(t,ti,tx,op,d)=>{op[d||0][1]()};
+  newGame('GER',{exp:true});UI.started=true;computeSupply();rebuildIndex();computeAir();const N=N_('GER'),L=()=>S.log.map(l=>l.msg);
+  /* 帳單 */N.bill={d:100,mx:3,mf:0};billSync(N);ok('有帳單',hasSpirit(N,'bill'));S.log=[];N.bill.d=.3;billSync(N);ok('和平時快還清:不寫交戰',L().some(m=>/快還清了/.test(m))&&!L().some(m=>/交戰/.test(m)),L());
+  N.bill.d=100;billSync(N);S.log=[];N.bill.d=0;billSync(N);ok('還清:寫還清',L().some(m=>/帳還清了/.test(m)),L());
+  /* 政變 */coup(N_('SOV'));p2LeaderCheck(N_('SOV'));for(let i=0;i<3;i++)step();ok('政變後不會換回史達林',N_('SOV').leader==='軍事委員會',N_('SOV').leader);
+  /* 填滿 */N.cons=[];N.consK=undefined;document.querySelector('[data-tab="build"]').click();renderPane(true);document.querySelector('[data-act="fillcons"]').click();ok('預設排軍工廠',N.cons.length>0&&N.cons.every(c=>c.b==='mil'),N.cons);N.cons=[];document.querySelector('[data-tab="build"]').click();renderPane(true);const B=document.querySelector('[data-act="consk"][data-k="civ"]');ok('有民用工廠的選項',!!B);B&&B.click();const F=document.querySelector('[data-act="fillcons"]');ok('按鈕寫民用工廠',!!F&&/民用工廠/.test(F.textContent),F&&F.textContent);F&&F.click();ok('排的是民用工廠',N.cons.length>0&&N.cons.every(c=>c.b==='civ'),N.cons);
+  N.cons=[];S.log=[];N.autoCons=true;autoConsFill(N);ok('自動排建造也是民用工廠',N.cons.length>0&&N.cons.every(c=>c.b==='civ')&&L().some(m=>/自動排入 \d+ 項民用工廠/.test(m)),L());
+  /* 通知 */S.log=[];qtNew();ok('沒有對象:不提醒',!L().some(m=>/新的決議/.test(m)),L());const v=DECISIONS.qt_see,av=v.avail,vi=v.vis;N.aidB={POL:1,ITA:1};v.avail={f:()=>true};v.vis={f:N=>qtSees(N).length>0};qtNew();qtNew();const m=L().filter(m=>/去看重建的城市/.test(m));ok('第一次可以去:提醒一次',m.length===1&&/波蘭/.test(m[0]),m);o.push(m[0]);v.avail=av;v.vis=vi;
+  return o.join('\n')});console.log(R);console.log(JSON.stringify((p._errs||[]).slice(0,3)));await b.close()})()

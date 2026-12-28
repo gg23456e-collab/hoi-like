@@ -944,8 +944,8 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   {const w=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;if(w>=0){const by={};for(const k in BUILD){if(k==='fort')continue;const q=buildSpot(N,k,w);if(q!=null)(by[q]=by[q]||[]).push(BUILD[k].n)}const L=Object.entries(by);
     if(L.length)h+=`<p class="small" style="color:#e8c27a">目前選取的${esc(pname(w))}不能蓋:${L.map(([q,n])=>+q<0?`${n.join('、')}(相連的領土也沒有地方,不會排入)`:`${n.join('、')}(會改建在<b>${esc(pname(+q))}</b>)`).join(';')}。要蓋在其他地方,請先在地圖上點選那個省份。</p>`}}
   {const w=UI.prov>=0&&S.prov[UI.prov].c===S.player?UI.prov:-1;if(w>=0&&fortLv(N,w)>=3)h+=`<p class="small" style="color:#e8c27a">${esc(pname(w))}的要塞已滿 3 級${N.cons.some(c=>c.p===w&&c.b==='fort')?'(含排隊中的)':''},不能再蓋。</p>`}
-  {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座${(N.tradeCiv|0)>0?`<span class="mut">(進口貿易用掉 ${N.tradeCiv|0} 座;自動貿易增減進口時,閒置數也會跟著變)</span>`:''}</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項軍工廠</button></div>`}
-  h+=`<div class="row" style="border:0"><label class="grow small" style="cursor:pointer"><input type="checkbox" data-act="autocons"${N.autoCons?' checked':''}> 自動排建造:民用工廠閒置時,自動排入軍工廠(地點自動選)</label></div>`;
+  {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座${(N.tradeCiv|0)>0?`<span class="mut">(進口貿易用掉 ${N.tradeCiv|0} 座;自動貿易增減進口時,閒置數也會跟著變)</span>`:''}</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項${consN(N)}</button></div>`}
+  h+=`<div class="row" style="border:0"><label class="grow small" style="cursor:pointer"><input type="checkbox" data-act="autocons"${N.autoCons?' checked':''}> 自動排建造:民用工廠閒置時,自動排入${consN(N)}(地點自動選)</label></div><div class="row" style="border:0"><span class="grow small">填滿和自動排建造要蓋</span>${[['mil','軍工廠'],['civ','民用工廠']].map(([k,n])=>`<button class="sm${(N.consK==='civ'?'civ':'mil')===k?' pri':''}" data-act="consk" data-k="${k}">${n}</button>`).join('')}</div>`;
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
   h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
@@ -1559,9 +1559,10 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'crep':{const c=N.cons[i];if(c)c.rep=b.checked;break}/* 勾選框:點擊當下記錄(之後面板會重繪) */
     case'addship':N.ships.push({t:k,prog:0,d:Math.min(10,Math.max(1,N.cDock)),rep:k==='ss'||k==='dd'/* 潛艇、驅逐艦通常大量建造:預設重複;主力艦預設只造一艘 */});if(k==='ss'||k==='dd')toast(`${SHIPS[k].n}預設「重複」生產,完工後會自動再排一艘;不需要時取消勾選即可。`);break;
     case'build':playerBuild(k);break;
-    case'autocons':N.autoCons=!N.autoCons;if(N.autoCons){const n=fillCons(N);if(n)toast(`已排入 ${n} 項軍工廠。`,'good')}break;
+    case'autocons':N.autoCons=!N.autoCons;if(N.autoCons){const n=fillCons(N);if(n)toast(`已排入 ${n} 項${consN(N)}。`,'good')}break;
+    case'consk':N.consK=k;UI.dirty=true;renderPane(true);break;
     case'fillcons':{/* 一鍵填滿:閒置的民用工廠每 10 座排一項軍工廠,地點自動選 */const n=fillCons(N);
-      toast(n?`已排入 ${n} 項軍工廠${idleCiv(N)>0?`;還有 ${idleCiv(N)} 座閒置(沒有可以蓋的省份了)`:''}。`:'沒有可以蓋軍工廠的省份。',n?'good':'warn');break}
+      toast(n?`已排入 ${n} 項${consN(N)}${idleCiv(N)>0?`;還有 ${idleCiv(N)} 座閒置(沒有可以蓋的省份了)`:''}。`:`沒有可以蓋${consN(N)}的省份。`,n?'good':'warn');break}
     case'cdel':N.cons.splice(i,1);break;
     case'cup':if(i>0){const t=N.cons[i];N.cons[i]=N.cons[i-1];N.cons[i-1]=t}break;
     case'cdn':if(i<N.cons.length-1){const t=N.cons[i];N.cons[i]=N.cons[i+1];N.cons[i+1]=t}break;
@@ -1772,11 +1773,12 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
   }
   renderPane(true);renderTop();if(UI.prov>=0)renderPinfo();UI.dirty=true}/* 省份資訊(含國家陣營)一起更新 */
 // 閒置的民用工廠每 10 座排一項軍工廠(地點自動選);回傳排了幾項
+const consN=N=>N.consK==='civ'?'民用工廠':'軍工廠';/* 一鍵填滿和自動排建造要蓋哪一種 */
 function fillCons(N){const keep=UI.prov;UI.prov=-1;let n=0;const ot=toast;let why='';toast=(m)=>{why=m||why};
-  try{for(let i=0;i<20&&idleCiv(N)>0;i++){const c0=N.cons.length;playerBuild('mil');if(N.cons.length===c0)break;n++}}finally{toast=ot;UI.prov=keep}N._consWhy=idleCiv(N)>0?why:'';return n}
+  try{for(let i=0;i<20&&idleCiv(N)>0;i++){const c0=N.cons.length;playerBuild(N.consK==='civ'?'civ':'mil');if(N.cons.length===c0)break;n++}}finally{toast=ot;UI.prov=keep}N._consWhy=idleCiv(N)>0?why:'';return n}
 // 勾選「自動排建造」時由遊戲每 5 天呼叫
-window.autoConsFill=N=>{const n=fillCons(N);if(n)log(`建造佇列空出:自動排入 ${n} 項軍工廠。`,'','eco');
-  /* 排不進去(例如沒有空的建築格)而還有民用工廠閒置:說明原因,60 天提醒一次 */const idle=idleCiv(N);if(idle>=5&&!(N._consW>S.day)){N._consW=S.day+60;log(`自動排建造:還有 ${Math.floor(idle)} 座民用工廠閒置,沒辦法再排軍工廠${N._consWhy?`(${N._consWhy.replace(/[。.]$/,'')})`:''}。可以研究擴大工業用地,或手動排不佔建築格的項目(例如基礎設施、要塞)。`,'warn','eco')}return n};
+window.autoConsFill=N=>{const n=fillCons(N);if(n)log(`建造佇列空出:自動排入 ${n} 項${consN(N)}。`,'','eco');
+  /* 排不進去(例如沒有空的建築格)而還有民用工廠閒置:說明原因,60 天提醒一次 */const idle=idleCiv(N);if(idle>=5&&!(N._consW>S.day)){N._consW=S.day+60;log(`自動排建造:還有 ${Math.floor(idle)} 座民用工廠閒置,沒辦法再排${consN(N)}${N._consWhy?`(${N._consWhy.replace(/[。.]$/,'')})`:''}。可以研究擴大工業用地,或手動排不佔建築格的項目(例如基礎設施、要塞)。`,'warn','eco')}return n};
 /* 在選取的省份蓋不了時會改建在哪裡(和 playerBuild 同一套規則):回傳省份、-1 = 沒有地方、null = 選取的省份可以蓋(要塞的選址另外說明) */
 /* 選取的省份為什麼蓋不了 */
 function buildNo(N,b,p){const x=S.prov[p];if(!x||x.c!==N.tag)return'不在我國手上';if(b==='aa')return'防空砲已滿 5 級(含排隊中的)';if(x.o!==N.tag)return'是佔領的土地';if(b==='dock'&&!P[p].s.length)return'不靠海';if(slotsUsed(p)>=x.sl)return`${x.sl} 格建築格已滿(含排隊中的)`;return''}

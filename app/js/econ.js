@@ -116,7 +116,7 @@ function moraleDay(N){if(N.ws==null)initMorale(N);
     if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
 /* 政變看的穩定度:和投降一樣,不再算「失去勝利點」造成的穩定度下降(失地已經直接算在投降進度裡,這裡不重複扣),所有國家相同 */
 function coupStab(N){return Math.min(1,(N.stab||0)+N.vpLost/Math.max(1,N.vpOwn)*.5)}
-function coup(N){N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N._m=null;
+function coup(N){N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N.noLd=1;/* 政變後不照戰前的名單換回原本的領袖(所有國家相同) */N._m=null;
   const ws=N.war.slice(),hadF=!!N.fac;for(const e of ws)if(alive(e))makePeace(N.tag,e,true);if(N.fac)leaveFaction(N.tag);
   /* 沒有在打仗、也沒有陣營的國家(例如投降後的中立小國)不寫「退出戰爭」 */log(`${nm(N.tag)}爆發政變!軍事委員會接管政府${ws.length?',退出戰爭':''}${hadF?',退出陣營':''}${ws.length||hadF?'並保持中立':''}。`,'big')}
 function stabMult(N){return N.stab==null?1:.75+.25*Math.min(1,N.stab/.5)}
