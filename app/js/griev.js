@@ -1,7 +1,7 @@
 // 石油和進口(推力二):賣家對買家的「不滿」。做了什麼 → 漲價 → 少賣 → 不賣,不設門檻,效果跟著數字走。所有國家同一條規則。設計:docs/待辦.md「推力二」。CAPT=nogrv 關閉
 'use strict';
-/* WAR 主動宣戰;ANX 逼降或吞併;MON 侵略戰爭每持續一個月;NEAR 受害國是賣家的盟友、保證國或鄰國;SOFT 賣家不是民主國家;FADE 沒有侵略戰爭時每月消退,FADE2 停戰後一年內;TRUCE 停戰當下;FRT 緊張度 100 時的海運運費;HALF、STOP 限制對別國出口時對方的不滿;COND「國際譴責」每級 */
-const GRV={WAR:20,ANX:15,MON:1,NEAR:1.5,SOFT:.5,FADE:1,FADE2:2,TRUCE:10,FRT:.5,HALF:5,STOP:15,COND:5};
+/* WAR 主動宣戰;ANX 逼降或吞併;MON 侵略戰爭每持續一個月;NEAR 受害國是賣家的盟友、保證國或鄰國;SOFT 賣家不是民主國家;FADE 沒有侵略戰爭時每月消退,FADE2 停戰後一年內;TRUCE 停戰當下;FRT 緊張度 100 時的海運運費;HALF、STOP 限制對別國出口時對方的不滿;RAIL 陸路超過幾公里算太遠,RCAP 太遠時最多供應需求的幾成;BLOC 有大國正式禁運時,不同陣營的小國合計最多供應幾成;FEAR 小國對接壤大國的不滿上限;COND「國際譴責」每級 */
+const GRV={WAR:20,ANX:15,MON:1,NEAR:1.5,SOFT:.5,FADE:1,FADE2:2,TRUCE:10,FRT:.5,HALF:5,STOP:15,COND:5,RAIL:3000,RCAP:.1,BLOC:.1,FEAR:50};
 const grvOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nogrv');
 /* 內戰不算侵略 */
 const grvCiv=(a,b)=>CHN_SET.has(a)&&CHN_SET.has(b)||['SPA','NSP'].includes(a)&&['SPA','NSP'].includes(b);
@@ -13,17 +13,28 @@ function grvAdd(a,v,k,p,o){if(!grvOn()||!N_(a)||grvCiv(a,v))return;S.grv=S.grv||
 function grvParts(s,b){const out=[];if(!grvOn()||s===b||allied(s,b))return out;const A=N_(s),B=N_(b);if(!A||!B||A.war.some(e=>B.war.includes(e)))return out;/* 有共同的敵人:不計較 */const soft=A.ideo==='dem'?1:GRV.SOFT;
   for(const g of(S.grv&&S.grv[b])||[]){if(g.only&&g.only!==s)continue;const f=g.only?1:soft*(g.v===s||g.al.includes(s)?GRV.NEAR:1),x=(g.p+g.m)*f;if(x>=.5)out.push({g,x,p:g.p*f,m:g.m*f})}
   if(A.ideo==='dem'){const c=(B.spirits||[]).find(z=>z.id==='jap_condemn');if(c)out.push({t:'國際譴責',x:(c.lv==null?1:c.lv)*GRV.COND})}return out}
-function griev(s,b){let n=0;for(const x of grvParts(s,b))n+=x.x;return Math.min(100,n)}
+/* 小國不敢得罪接壤的大國(或那個大國的陣營) */
+function grvFear(s,b){const A=N_(s),B=N_(b);if(!A||!B||A.major||!B.major)return false;for(const y of baNear()[s]||[])if(y===b||allied(y,b))return true;return false}
+function griev(s,b){let n=0;for(const x of grvParts(s,b))n+=x.x;return Math.min(n>GRV.FEAR&&grvFear(s,b)?GRV.FEAR:100,n)}
 /* 賣家現在肯賣幾成(對方需求的比例)。1 = 不限 */
-function sellShare(s,b){if(!grvOn())return 1;let r=1-griev(s,b)/100;if(s==='USA'&&b==='JAP'&&S.embNo!=null&&S.day-S.embNo<365)r=Math.max(r,.1);const P=(S.sell&&S.sell[s]||{})[b];return P==null||allied(s,b)?r:r*P}
+function sellShare(s,b){if(!grvOn())return 1;let r=1-griev(s,b)/100;if(s==='USA'&&b==='JAP'&&S.embNo!=null&&S.day-S.embNo<365)r=Math.max(r,.1);if(roadTo(b,s)===2)r=Math.min(r,GRV.RCAP);const P=(S.sell&&S.sell[s]||{})[b];return P==null||allied(s,b)?r:r*P}
+/* 有大國正式禁運或停售:回傳那個大國 */
+function blocBy(b){for(const s in S.embargo||{})if((S.embargo[s]||[]).includes(b)&&N_(s)&&N_(s).major&&alive(s))return s;for(const s in S.sell||{})if(S.sell[s][b]===0&&N_(s)&&N_(s).major&&alive(s)&&!allied(s,b))return s;return null}
+/* 會看大國臉色的賣家:小國、不同陣營,也沒有被買家嚇住 */
+const blocS=(s,b)=>{const X=N_(s);return !!X&&!X.major&&!allied(s,b)&&!grvFear(s,b)};
+const blocHas=(N,k)=>N.trade.reduce((a,t)=>a+(t.r===k&&blocS(t.from,N.tag)?t.amt:0),0);
 /* 一個賣家最多再賣多少 */
-function sellRoom(s,N,k){const r=sellShare(s,N.tag);if(r>=.999)return 1e9;let h=0;for(const t of N.trade)if(t.from===s&&t.r===k)h+=t.amt;return Math.max(0,r*((N.rd&&N.rd[k])||0)-h)}
-/* 運費:接壤或只隔一個國家的走陸路,不加 */
-function freight(N,s){if(!grvOn())return 0;const M=baNear(),L=M[N.tag];if(L){if(L.has(s))return 0;for(const y of L)if((M[y]||new Set()).has(s))return 0}return GRV.FRT*Math.min(100,S.wt||0)/100}
+function sellRoom(s,N,k){const nd=(N.rd&&N.rd[k])||0;let m=1e9;const r=sellShare(s,N.tag);if(r<.999){let h=0;for(const t of N.trade)if(t.from===s&&t.r===k)h+=t.amt;m=r*nd-h}if(blocBy(N.tag)&&blocS(s,N.tag))m=Math.min(m,GRV.BLOC*nd-blocHas(N,k));return Math.max(0,m)}
+/* 運輸:0 海路,1 陸路(接壤或只隔一個國家),2 太遠的陸路。只看賣家和首都相連的領土:海外殖民地接壤不算 */
+function roadMap(){if(roadMap.d===S.day&&roadMap.s===S)return roadMap.m;const M={};for(const X of Object.values(S.nations)){if(!X.alive||X.capital==null||S.prov[X.capital].c!==X.tag)continue;const seen=new Set([X.capital]),Q=[X.capital],r=M[X.tag]=new Set();for(let i=0;i<Q.length;i++)for(const q of NB[Q[i]]){if(q>=NL||seen.has(q))continue;const c=S.prov[q].c;if(c===X.tag){seen.add(q);Q.push(q)}else if(c)r.add(c)}}roadMap.d=S.day;roadMap.s=S;return roadMap.m=M}
+function roadTo(b,s){const L=roadMap()[s];if(!L)return 0;let ok=L.has(b);if(!ok){const M=baNear();for(const y of L)if((M[y]||new Set()).has(b)){ok=true;break}}if(!ok)return 0;const A=N_(s).capital,B=N_(b).capital;return A!=null&&B!=null&&km(A,B)>GRV.RAIL?2:1}
+/* 運費:近的陸路不加 */
+const freight=(N,s)=>grvOn()&&roadTo(N.tag,s)!==1?GRV.FRT*Math.min(100,S.wt||0)/100:0;
 const tradeUp=(N,s)=>grvOn()?griev(s,N.tag)/100+freight(N,s):0;
 /* 合約超過賣家肯賣的量就縮減;電腦和開著自動貿易的玩家隔天改找別家 */
 function grvCut(N){if(!grvOn())return;const l=[];for(const t of N.trade){const r=sellShare(t.from,N.tag);if(r>=.999)continue;const mx=r*((N.rd&&N.rd[t.r])||0);if(t.amt<=mx+.05)continue;const c=t.amt-mx;t.amt=mx;N._trCut=1;if(c>=.5)l.push([t.from,t.r,c,mx])}
-  if(!l.length||N.tag!==S.player)return;const by={};for(const[f,r,c,mx]of l)(by[f]=by[f]||[]).push(mx<.05?`不再賣${RES[r]}`:`${RES[r]}少賣 ${c.toFixed(1)}`);for(const f in by)log(`${nm(f)}對我國的不滿 ${Math.round(griev(f,N.tag))}:${by[f].join('、')}。貿易頁寫了原因。`,'warn','eco')}
+  const B=blocBy(N.tag);if(B)for(const k of RES_KEYS){let h=blocHas(N,k)-GRV.BLOC*((N.rd&&N.rd[k])||0);if(h<=.05)continue;for(const t of N.trade.slice().sort((a,b)=>(b.d||0)-(a.d||0))){if(h<=.05)break;if(t.r!==k||!blocS(t.from,N.tag))continue;const c=Math.min(t.amt,h);t.amt-=c;h-=c;N._trCut=1;if(c>=.5)l.push([t.from,k,c,t.amt])}}
+  if(!l.length||N.tag!==S.player)return;const by={};for(const[f,r,c,mx]of l)(by[f]=by[f]||[]).push(mx<.05?`不再賣${RES[r]}`:`${RES[r]}少賣 ${c.toFixed(1)}`);for(const f in by)log(`${nm(f)}對我國的不滿 ${Math.round(griev(f,N.tag))}${B&&blocS(f,N.tag)?`,也怕得罪${nm(B)}`:''}:${by[f].join('、')}。貿易頁寫了原因。`,'warn','eco')}
 /* 舊存檔和開局:把正在進行的侵略戰爭補記進來 */
 function grvInit(){S.grv={};for(const k in S.warBy||{}){const a=S.warBy[k],p=k.split('-'),v=p[0]===a?p[1]:p[0];if(!alive(a)||!alive(v)||!atWar(a,v))continue;grvAdd(a,v,'war',GRV.WAR,{d:(S.warStart||{})[k]||0,on:1});const L=S.grv[a];if(L)L[L.length-1].m=Math.floor((S.day-((S.warStart||{})[k]||0))/30)*GRV.MON}}
 function grvMonth(){for(const b in S.grv){const L=S.grv[b];if(!alive(b)){delete S.grv[b];continue}let on=false;for(const g of L){if(g.on&&!(alive(g.v)&&atWar(b,g.v)))g.on=0;if(g.on){g.m+=GRV.MON;on=true}}
@@ -50,7 +61,7 @@ function grvTxt(s,b){return grvParts(s,b).sort((x,y)=>y.x-x.x).map(x=>{if(x.t)re
 /* 貿易頁:每個賣家的態度。列出正在買的,和本來賣得出我國缺的東西、但有不滿的 */
 function grvPane(N){if(!grvOn())return '';const T=new Set(N.trade.map(t=>t.from));for(const X of Object.values(S.nations))if(X.alive&&X.tag!==N.tag&&!atWar(X.tag,N.tag)&&!tradeFoe(N.tag,X.tag)&&X.rp&&griev(X.tag,N.tag)>=1&&RES_KEYS.some(k=>N.rd[k]>N.rp[k]&&surplus(X,k)>1))T.add(X.tag);
   const fm=x=>Math.round(x*100);if(!T.size)return '';const R=[...T].map(t=>({t,g:griev(t,N.tag),f:freight(N,t),r:sellShare(t,N.tag)})).sort((a,b)=>b.g-a.g||a.f-b.f).slice(0,12);
-  return `<h3>賣家的態度</h3><div class="small mut">不滿越高,賣得越貴、賣得越少;到 100 就不賣。沒有侵略戰爭時每月 −${GRV.FADE},和受害國停戰時立刻 −${GRV.TRUCE}、之後一年每月 −${GRV.FADE2}。海運運費跟著世界緊張度漲,接壤或只隔一個國家的不加。</div>`+R.map(x=>`<div class="row small"><span class="grow">${grvF(x.t)} <b>${grvE(nm(x.t))}</b> 不滿 ${grvN(x.g)}${x.g>=.5?`:${grvE(grvTxt(x.t,N.tag))}`:''}<br><span class="mut">${embargoed(x.t,N.tag)?'禁運中,不賣':x.r<=.005?'不賣':`${x.g>=.5||x.f>=.005?`占用的民用工廠 +${fm(x.g/100+x.f)}%${x.f>=.005?`(運費 ${fm(x.f)}%)`:''}`:'原價'}${x.r<.995?`,最多供應需求的 ${fm(x.r)}%`:''}`}</span></span></div>`).join('')}
+  return `<h3>賣家的態度</h3><div class="small mut">不滿越高,賣得越貴、賣得越少;到 100 就不賣。沒有侵略戰爭時每月 −${GRV.FADE},和受害國停戰時立刻 −${GRV.TRUCE}、之後一年每月 −${GRV.FADE2}。運費跟著世界緊張度漲,近的陸路不加;首都相距 ${GRV.RAIL} 公里以上的陸路最多供應需求的 ${GRV.RCAP*100}%。${blocBy(N.tag)?`<b>${grvE(nm(blocBy(N.tag)))}對我國禁運:不同陣營的小國合計最多供應需求的 ${GRV.BLOC*100}%。</b>`:''}</div>`+R.map(x=>`<div class="row small"><span class="grow">${grvF(x.t)} <b>${grvE(nm(x.t))}</b> 不滿 ${grvN(x.g)}${x.g>=.5?`:${grvE(grvTxt(x.t,N.tag))}`:''}<br><span class="mut">${embargoed(x.t,N.tag)?'禁運中,不賣':x.r<=.005?'不賣':`${x.g>=.5||x.f>=.005?`占用的民用工廠 +${fm(x.g/100+x.f)}%${x.f>=.005?`(運費 ${fm(x.f)}%)`:''}`:'原價'}${x.r<.995?`,最多供應需求的 ${fm(x.r)}%${roadTo(N.tag,x.t)===2?'(陸路太遠)':''}`:''}${grvFear(x.t,N.tag)&&x.g>=GRV.FEAR?',不敢得罪接壤的大國':''}${blocBy(N.tag)&&blocS(x.t,N.tag)?',看大國臉色':''}`}</span></span></div>`).join('')}
 const SELL_OPT=[[1,'照常'],[.5,'減半'],[0,'停售']];
 function sellSet(N,t,v){S.sell=S.sell||{};const P=S.sell[N.tag]=S.sell[N.tag]||{},old=P[t]==null?1:P[t];if(old===v)return;if(v===1)delete P[t];else P[t]=v;
   if(!S.grv)grvInit();const L=S.grv[N.tag]=S.grv[N.tag]||[],w=v===0?GRV.STOP:v<1?GRV.HALF:0;let g=L.find(x=>x.only===t);if(!g&&w){g={v:t,d:S.day,k:'cut',p:0,m:0,al:[],only:t};L.push(g)}if(g)g.p=Math.max(g.p,w);resTick();log(`我國對${nm(t)}的出口改為「${SELL_OPT.find(o=>o[0]===v)[1]}」。`,'','eco')}
