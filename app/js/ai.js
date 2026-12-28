@@ -332,7 +332,7 @@ function aiSiteCost(N,c){const tag=N.tag;if(!S.exp)return 0;if(!N.war.length||wi
 function aiSites(N){return S.exp&&window.CAPT!=='oldsites'?Math.max(1,Math.ceil(consCiv(N)/10)):Math.min(3,Math.ceil(N.cCiv/10))}
 function aiBuild(N){if(N.cCiv<3)return;let guard=0;
   while(N.cons.length<aiSites(N)&&guard++<4){
-    const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rh('bt',N.tag,S.day,guard)<.6?'civ':'mil'):'mil';
+    const early=S.day<dayOf(1938,6,1)&&!N.war.length;let b=early?(rh('bt',N.tag,S.day,guard)<.6?'civ':'mil'):'mil';if(b==='mil'&&typeof baCiv==='function'&&baCiv(N))b='civ';/* 欠帳時先養得起再說(billai.js) */
     if(N.major&&N.cDock>=6&&rh('bdk',N.tag,S.day,guard)<.18)b='dock';
     const cand=[];S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===i).length<q.sl&&!hostileAdj(N.tag,i)&&(b!=='dock'||P[i].s.length))cand.push(i)});
     if(!cand.length)break;{const K=new Map(cand.map(i=>[i,PV[i]+(rh('bp',N.tag,S.day,guard,i)-.5)*6-aiSiteCost(N,i)]));cand.sort((a,b)=>K.get(b)-K.get(a))}N.cons.push({b,p:cand[0],prog:0,f:0})}}
