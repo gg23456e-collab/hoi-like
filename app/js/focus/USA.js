@@ -68,7 +68,7 @@ FOCUS2.USA=()=>[
   {id:'u_atl',n:'大西洋護航',branch:'dip',tier:'m',x:3,y:8,req:['u_charter'],ai:21,d:'美國海軍為大西洋的商船護航。',fx:[['tech','asw1'],['ships',{dd:4},[37,-76,'美國東岸']],['event','usa_atl','事件:大西洋上的衝突(90 天後,德國與英國仍在交戰)']]},
   {id:'u_tigers',n:'飛虎隊',branch:'dip',tier:'s',x:5,y:1,avail:{f:()=>alive('CHI')&&atWar('CHI','JAP')&&!hasSpirit(N_('USA'),'usa_neutral'),t:'中國與日本交戰中,且中立法已解除'},ai:9.5,d:'美國志願飛行員協助中國作戰。',fx:[['fn','中國戰鬥機 +100',()=>{if(alive('CHI')){aidGift(N_('CHI'),'ftr',100);if(S.player==='CHI')log('美國的「飛虎隊」抵達中國:戰鬥機 +100。','good')}}]]},
   {id:'u_phil',n:'菲律賓防衛',branch:'dip',tier:'m',x:4,y:1,req:['u_goodn'],avail:CND.tension(30),ai:10,d:'加強菲律賓的防務。',
-    fx:[['fn','馬尼拉與周邊省份排 1 級要塞工程(建造速度 +100%;菲律賓的由菲律賓自己蓋);菲律賓步兵師 +2',N=>{usaFortAt(N,'馬尼拉',1);if(alive('PHI'))FX.div(N_('PHI'),2)}]]},
+    fx:[['fn','馬尼拉與周邊省份排 1 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%;菲律賓的由菲律賓自己蓋);菲律賓步兵師 +2',N=>{usaFortAt(N,'馬尼拉',1);if(alive('PHI'))FX.div(N_('PHI'),2)}]]},
   // 工業
   {id:'u_deal',n:'新政',branch:'ind',tier:'l',x:7,y:0,ai:3,d:'以公共工程與社會安全制度復甦經濟。',fx:[['build','civ',3],['spiritLv','usa_dep',-.5]]},
   {id:'u_tva',n:'田納西河谷管理局',branch:'ind',tier:'m',x:7,y:1,req:['u_deal'],ai:7,d:'興建水壩與電力網。',fx:[['build','civ',2]]},
@@ -186,10 +186,10 @@ Object.assign(DECISIONS,{
     fx:t=>[['fn','180 天內對方供應石油或橡膠,每天最多 2;對方穩定度 +3%',N=>{const X=N_(t),r=X&&X.alive&&rtaRes(X);if(!r)return;(S.resSup=(S.resSup||[]).filter(x=>x.until>S.day)).push({from:t,to:N.tag,k:r.k,amt:r.amt,until:S.day+RTA_D,rta:1});N.rtaD=S.day;FX.stab(X,.03);if(N.tag===S.player||t===S.player)log(`${nm(N.tag)}和${nm(t)}簽訂互惠貿易協定:${RTA_D} 天內${nm(t)}每天供應${RES[r.k]} ${r.amt}。`,'good')}]],
     def:(N,ts)=>ts.find(t=>rtaRes(N_(t)).k==='rubber')||ts[0],
     ai:(N,t)=>(N.pp||0)>=200&&t===DECISIONS.u_rta.def(N,DECISIONS.u_rta.targets(N))},
-  u_isles:{n:c=>`太平洋島嶼防務:${c}`,d:'在太平洋的基地修築工事:排 1 級要塞工程(排在建造佇列最前面,建造速度 +100%;要塞本身仍要花建造量)。每個島一次。',cat:'war',cost:40,once:true,open:true,vis:U_PREP,avail:U_PREP,
+  u_isles:{n:c=>`太平洋島嶼防務:${c}`,d:'在太平洋的基地修築工事:排 1 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%;要塞本身仍要花建造量)。每個島一次。',cat:'war',cost:40,once:true,open:true,vis:U_PREP,avail:U_PREP,
     noT:'珍珠港、關島、帕果帕果都不在我國手上。',targets:N=>U_ISLES.filter(c=>uIsle(N,c)>=0),
     tok:(N,c)=>decFortSpots(N,[uIsle(N,c)].filter(p=>p>=0)).length?true:'這裡的要塞已經滿級或都已排入建造',
-    fx:c=>[['fn',`${c}排 1 級要塞工程`,N=>{const p=uIsle(N,c);if(p>=0)decQueueForts(N,[p],'isles',1)}]],
+    fx:c=>[['fn',`${c}排 1 級要塞工程(排在建造佇列最前面,可以自己往後調)`,N=>{const p=uIsle(N,c);if(p>=0)decQueueForts(N,[p],'isles',1)}]],
     ai:N=>S.day>=dayOf(1939,9,1)&&(N.pp||0)>=200},
 });
 EXP_EVENTS.push(

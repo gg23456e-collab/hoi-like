@@ -72,9 +72,9 @@ FOCUS2.ENG=()=>[
     fx:[['fn','加拿大、澳大利亞、紐西蘭、南非各獲得 2 個步兵師',N=>{for(const t of['CAN','AST','NZL','SAF'])if(alive(t))FX.div(N_(t),2)}],['decision','e_levy','解鎖決議「帝國徵兵」']]},
   {id:'e_india',n:'印度軍擴編',branch:'dip',tier:'m',x:14,y:2,req:['e_dom'],ai:20,d:'擴編英屬印度軍。',fx:[['fn','英屬印度獲得 4 個步兵師',N=>{if(alive('RAJ'))FX.div(N_('RAJ'),4)}]]},
   {id:'e_singapore',n:'新加坡戰略',branch:'dip',tier:'m',x:15,y:1,req:['e_empire'],ai:21,d:'把新加坡建成遠東的海軍要塞。',
-    fx:[['fn','新加坡與周邊省份排 1 級要塞工程(建造速度 +100%),造船廠 +1',N=>{engFortAt(N,'新加坡',1);FX.build(N,'dock',1)}]]},
+    fx:[['fn','新加坡與周邊省份排 1 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%),造船廠 +1',N=>{engFortAt(N,'新加坡',1);FX.build(N,'dock',1)}]]},
   {id:'e_suez',n:'蘇伊士防務',branch:'dip',tier:'m',x:16,y:1,req:['e_empire'],ai:22,d:'保衛通往印度的帝國動脈。',
-    fx:[['fn','亞歷山大港與周邊省份排 1 級要塞工程(建造速度 +100%)',N=>engFortAt(N,'亞歷山大港',1)]]},
+    fx:[['fn','亞歷山大港與周邊省份排 1 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%)',N=>engFortAt(N,'亞歷山大港',1)]]},
 ];
 
 // 突擊隊襲擊:敵國沿海省份中,造船廠最多(沒有就找工廠)的一個
@@ -158,7 +158,7 @@ function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];fo
   ],
   routes:[
     {n:'孤軍奮戰',cond:EL_ALONE,items:[
-      {id:'el_coast',n:'海岸防衛',branch:'mil',tier:'m',d:'在英格蘭南部的海灘構築防線。',fx:[['fn','離倫敦最近的 5 個本國沿海省份各排 1 級要塞工程(建造速度 +100%)',N=>focusFortsAt(N,engCoast(N),1,'海岸防衛')]]},
+      {id:'el_coast',n:'海岸防衛',branch:'mil',tier:'m',d:'在英格蘭南部的海灘構築防線。',fx:[['fn','離倫敦最近的 5 個本國沿海省份各排 1 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%)',N=>focusFortsAt(N,engCoast(N),1,'海岸防衛')]]},
       {id:'el_hg',n:'國民軍',branch:'pol',tier:'s',d:'組織地方志願軍,防備德軍登陸。',fx:[['decision','el_hg','解鎖決議「動員國民軍」(到總覽的「決議」區塊使用):在本土組建步兵師,照常扣裝備與人力']]},
       {id:'el_ftr',n:'戰鬥機優先',branch:'mil',line:'air',tier:'m',avail:CND.focus('e_fighter','戰鬥機司令部'),d:'所有飛機工廠優先生產颶風式與噴火式。',fx:[['spirit','el_ftr',180]]},
       {id:'el_map',n:'飛機生產部',branch:'ind',tier:'s',d:'成立飛機生產部,由比弗布魯克勳爵主持。',fx:[['spirit','el_map',365]]},

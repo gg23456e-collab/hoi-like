@@ -28,7 +28,7 @@ const EFX={
   resx:{t:v=>`研究速度 +${Math.round(v*100)}%`,run:(N,v)=>{N.resB=(N.resB||0)+v;N._m=null}},
   claim:{t:t=>`取得對${nm(t)}的戰爭藉口`,run:(N,t)=>FX.claim(N,t)},
   guar:{t:t=>`保證${nm(t)}的獨立${alive(t)?'':`(${nm(t)}已經不存在,這項沒有效果)`}`,run:(N,t)=>FX.guar(N,t)},
-  fort:{t:(tags,lv)=>`和${tags.map(nm).join('、')}目前控制的地區接壤的本土省份(以實際控制線為準,已被佔領的省份不算)各排 ${lv} 級要塞工程(排在建造佇列最前面,建造速度 +100%;要塞本身仍要花建造量)`,run:(N,tags,lv)=>FX.fort(N,tags,lv)},
+  fort:{t:(tags,lv)=>`和${tags.map(nm).join('、')}目前控制的地區接壤的本土省份(以實際控制線為準,已被佔領的省份不算)各排 ${lv} 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%;要塞本身仍要花建造量)`,run:(N,tags,lv)=>FX.fort(N,tags,lv)},
   join:{t:fk=>`加入${S.fac[fk]?S.fac[fk].n:fk}`,run:(N,fk)=>FX.join(N,fk)},
   // 軍事主力:其他方向(line)的國策天數 ×1.5
   main:{t:l=>{const LN={army:'陸軍',navy:'海軍',air:'空軍',fort:'江防與要塞'};let o=[];if(!EFX._mb&&S&&S.player){EFX._mb=1;try{o=focusList(S.player).filter(f=>{const x=focusOpt(f).line;return x&&x!==l}).map(f=>f[1])}catch(_){}finally{EFX._mb=0}}/* 防止編譯國策時遞迴 */return `軍事主力定為${LN[l]};其他軍事方向的國策天數 ×1.5${o.length?`(共 ${o.length} 項:${o.join('、')})`:''},政治、工業、外交國策不受影響`},run:(N,l)=>{N.mainForce=l}},

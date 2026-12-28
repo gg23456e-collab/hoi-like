@@ -78,7 +78,7 @@ function chiMoveCapital(N){const p=provByCity('重慶');if(p>=0&&S.prov[p].c===N
 const CHI_RIVER=[['上海',2],['南京',2],['安慶',1],['武漢',1]];
 function chiRiverForts(N){const ps=[];for(const[c,lv]of CHI_RIVER){const p=provByCity(c);if(p<0||S.prov[p].c!==N.tag)continue;for(let k=0;k<lv;k++)ps.push(p)}
   let n=0;for(let k=0;k<2;k++){const L=[...new Set(ps.filter((p,j)=>ps.indexOf(p)!==j||k===0))];n+=decQueueForts(N,L,'focus',1,true).length}
-  if(N.tag===S.player)log(n?`長江要塞線:已排入 ${n} 項要塞工程(上海、南京各 2 級,安慶、武漢各 1 級),排在建造佇列最前面,建造速度 +100%。`:'長江要塞線:這些省份的要塞已經是 3 級或已在建造中。',n?'good':'warn')}
+  if(N.tag===S.player)log(n?`長江要塞線:已排入 ${n} 項要塞工程(上海、南京各 2 級,安慶、武漢各 1 級),排在建造佇列最前面(可以自己往後調),建造速度 +100%。`:'長江要塞線:這些省份的要塞已經是 3 級或已在建造中。',n?'good':'warn')}
 
 // 黃河決堤:鄭州附近 2 格
 function chiFloodProv(){const z=provByCity('鄭州');if(z<0)return[];const d=new Map([[z,0]]),q=[z];
@@ -195,7 +195,7 @@ FOCUS2.CHI=()=>[
   {id:'chi_aviation',n:'中央航校',branch:'mil',line:'air',tier:'m',x:8,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:23,d:'培養自己的飛行員。',fx:[['stock','ftr',80],['rboost','air',.5]]},
   {id:'chi_volair',n:'志願航空隊',branch:'mil',line:'air',tier:'s',x:8,y:2,req:['chi_aviation'],avail:C_AID,ai:24,d:'外國志願飛行員來華參戰,保衛中國的城市與補給線。',fx:[['stock','ftr',100],['spirit','chi_volair']]},
   {id:'chi_yangtze',n:'長江要塞線',branch:'mil',line:'fort',tier:'m',x:9,y:1,reqAny:['chi_army','chi_air','chi_fort'],ai:30,d:'沿長江與海岸構築要塞。',
-    fx:[['fn','上海、南京各排 2 級要塞工程(吳福線、錫澄線),安慶(馬當要塞)、武漢各排 1 級;排在建造佇列最前面,建造速度 +100%,要塞本身仍要花建造量',chiRiverForts]]},
+    fx:[['fn','上海、南京各排 2 級要塞工程(吳福線、錫澄線),安慶(馬當要塞)、武漢各排 1 級;排在建造佇列最前面(可以自己往後調),建造速度 +100%,要塞本身仍要花建造量',chiRiverForts]]},
   // 外交
   {id:'chi_german',n:'中德合作',branch:'dip',tier:'m',x:10,y:0,ai:2,d:'以鎢砂交換德國的軍火與顧問。(德國的「親華路線」給的是同一個「德國軍事顧問團」精神,兩邊都完成不會疊加)',
     fx:[['tech','art2'],['fn','德國沒有走「親日路線」、也還沒和日本簽防共協定時,獲得精神「德國軍事顧問團」(之後德日簽約會撤走)',N=>{if(C_GER_OK.f(N))addSpirit(N,'ger_advisors')}]]},

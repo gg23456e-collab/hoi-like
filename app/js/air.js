@@ -53,6 +53,8 @@ function airReach(tag){const base=new Set();for(const z of AZ)if(z.p.some(p=>fri
   return r}
 function wingOf(N,z){N.wing=N.wing||{};return N.wing[z]||(N.wing[z]={ftr:0,cas:0,bmb:0,nav:0,trp:0})}
 function deployed(N,k){let s=0;for(const w of Object.values(N.wing||{}))s+=w[k]||0;return s}
+/* 送裝備時註明:庫存包含已派到空域的飛機,送太多會從空域抽走 */
+function aidDutyTxt(N,k){if(!AIR_KEYS.includes(k))return'';const d=Math.round(deployed(N,k));if(d<=0)return'';const f=Math.max(0,Math.floor((N.stock[k]||0)-d));return `(庫存有 ${d} 架正在值勤,送超過 ${f} 架會從空域抽走)`}
 function clipWings(N){if(!N.wing)return;for(const k of AIR_KEYS){const d=deployed(N,k),st=Math.floor(N.stock[k]||0);if(d>st&&d>0){const f=st/d;for(const w of Object.values(N.wing))w[k]=Math.floor((w[k]||0)*f)}}
   for(const[z,w]of Object.entries(N.wing))if(!AIR_KEYS.some(k=>w[k]>0))delete N.wing[z]}
 // ---------- 制空權 ----------

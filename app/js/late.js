@@ -58,7 +58,7 @@ EFX.ldiv={t:(k,nmx,city)=>LATE_DIV_TXT(k,nmx,city),run:(N,k,nmx,city)=>lateDivs(
 
 // ---------- 其他共用效果 ----------
 // 指定城市排要塞:['lfort',['巴黎','漢斯'],2](只排還在自己手上的)
-EFX.lfort={t:(cs,lv)=>`${cs.join('、')}(還在本國手上的)各排 ${lv} 級要塞工程(排在建造佇列最前面,建造速度 +100%;要塞本身仍要花建造量)`,
+EFX.lfort={t:(cs,lv)=>`${cs.join('、')}(還在本國手上的)各排 ${lv} 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%;要塞本身仍要花建造量)`,
   run:(N,cs,lv)=>{const ps=cs.map(provByCity).filter(p=>p>=0&&S.prov[p].c===N.tag);if(ps.length)focusQueueForts(N,ps,lv,'國策要塞')}};
 
 // ---------- 中後期國策樹的版面(八國同一套,避免重疊) ----------

@@ -855,6 +855,9 @@ function usaEuropeNews(pl){if(!S.exp||S._usEu||pl==='USA'||!alive('USA')||!atWar
 function fleetDangerList(tag){if(!S.exp||!N_(tag)||!N_(tag).war.length)return[];const by=new Map();for(const f of S.fleets)if(f.tag===tag&&!(f.path&&f.path.length)&&navStr(f)>0){if(!by.has(f.z))by.set(f.z,[]);by.get(f.z).push(f)}
   const out=[];for(const [z,fs] of by){let fr=0;for(const g of S.fleets)if(g.z===z&&allied(tag,g.tag))fr+=navStr(g);let w=null;for(const x of [z,...SEA(z).n]){if(x<NL)continue;let en=0;for(const g of S.fleets)if(g.z===x&&atWar(tag,g.tag))en+=navStr(g);if(en>=fr*1.5&&(!w||en>w.en))w={z:x,en}}
     const air=fleetAirDanger(tag,z,fs);if(!w&&!air)continue;const to=fleetSafeZone(tag,z,fs.reduce((a,f)=>a+fleetHP(f),0),fs.reduce((a,f)=>a+navStr(f),0));out.push({z,fs,to,ez:w?w.z:null,r:w?w.en/Math.max(1,fr):0,air})}/* 沒有安全海域時也列出(只提醒,沒有撤回按鈕);能撤的排前面 */return out.sort((a,b)=>(a.to==null)-(b.to==null))}
+/* 這片海域敵方有哪些船;全部是潛艇就寫明 */
+function foeShipsTxt(tag,z){const c={};let n=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))for(const k of SHIP_KEYS)if(g.ships[k]>0){c[k]=(c[k]||0)+g.ships[k];n+=g.ships[k]}
+  return !n?'':c.ss===n?`,全部是潛艇(${n} 艘)`:`,有${SHIP_KEYS.filter(k=>c[k]).map(k=>`${SHIPS[k].n} ${c[k]}`).join('、')}`}
 function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.length)return;
   for(const f of S.fleets){if(f.tag!==tag||(f.path&&f.path.length))continue;if(f._dw!=null&&S.day-f._dw<20)continue;if(navStr(f)<=0)continue;
     /* 和海戰本身一樣用全部艦艇的戰力(含潛艇、航艦);我方一律算這片海域我方與盟國的合計,不是單一艦隊 */
@@ -868,7 +871,7 @@ function fleetDangerCheck(tag){if(!S.exp)return;const N=N_(tag);if(!N||!N.war.le
     const tot=fr;
     /* 建議的安全海域:目前沒有優勢敵艦,而且不緊鄰敵方控制的海岸(敵方港口旁邊的海域現在空著,不代表安全);優先選靠近我方或盟國海岸的 */
     const safe=fleetSafeZone(tag,f.z,here.reduce((a,g)=>a+fleetHP(g),0),here.reduce((a,g)=>a+navStr(g),0));
-    log(`我方停在${SEA(f.z).name}的艦隊(${here.length>1?`${here.length} 支,`:''}合計戰力 ${Math.round(tot)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍),可能會被攻擊。${safe!=null?safeZoneTxt(tag,safe,here.reduce((a,g)=>a+navStr(g),0)):'附近沒有安全的海域。'}`,'warn','mil')}}
+    log(`我方停在${SEA(f.z).name}的艦隊(${here.length>1?`${here.length} 支,`:''}合計戰力 ${Math.round(tot)})${worst.z===f.z?'所在海域':`旁邊的${SEA(worst.z).name}`}有較強的敵方艦隊(約 ${worst.r.toFixed(1)} 倍${foeShipsTxt(tag,worst.z)}),可能會被攻擊。${safe!=null?safeZoneTxt(tag,safe,here.reduce((a,g)=>a+navStr(g),0)):'附近沒有安全的海域。'}`,'warn','mil')}}
 // 玩家勾選「持續自動防禦」+「自動派守備到佔領區」:和電腦同一套規則(occGuardAssign)。只用預備隊、不屬於集團軍的師、沒有指派前線的集團軍;不動駐守、手動下令的師
 /* 玩家自動派守備可以調的師(預備隊、未編組的師、沒有前線或目標的集團軍、前線補給上限已滿而在後方待命的師;不動駐守、手動下令的師) */function occGuardPool(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.id]=A;
   const pool=S.units.filter(u=>{if(u.tag!==tag||u.sea||u.hg!=null||u.gar||u.man)return false;const A=u.army!=null&&Ar[u.army];return !A||!mzLock(N,A)&&(A.reserve||!A.front&&A.obj==null&&!A.hold)});
@@ -1839,6 +1842,8 @@ function guarText(N,t){const T=N_(t),me=N.tag,nms=l=>l.slice(0,5).map(nm).join('
 /* 保證成立當天的回電(遊戲寫的,不是史料原文) */
 const GUAR_RE={CZE:'「我們把貴國的聲明唸給全國聽了。請務必記得。」',POL:'「聲明收到了。我們已經放進檔案櫃,和其他幾國的放在一起。」',AUS:'「謝謝。最近願意這樣說的國家不多。」',CHI:'「來電已經譯好,抄送各部隊。」'},GUAR_GEN=['「聲明收到。外交部今天晚一點才熄燈。」','「我們已經把貴國大使館的電話,抄在總理桌上。」','「謝謝。希望這份聲明永遠用不到。」'];
 function guarReply(t,again){if(again)return'「這是貴國的第二份聲明。第一份,我們也還留著。」';return GUAR_RE[t]||GUAR_GEN[[...t].reduce((a,c)=>a+c.charCodeAt(0),0)%GUAR_GEN.length]}
+/* 保證成立當天的回電:外交頁和國策共用 */
+function guarMail(t,again){const x=guarReply(t,again);log(`${nm(t)}來電:${x}`,'');mailAdd(t,`${nm(t)}來電`,x);chron(`${nm(t)}來電:${x}`,'mail');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(t,`${nm(t)}來電`,x)}
 const invScoreText=r=>`加入意願 ${r.s} / ${INV_NEED}(${r.parts.map(([n,v])=>`${n} ${v<0?'−':'+'}${Math.abs(Math.round(v))}`).join(';')})`;
 /* 以前和陣營成員打過仗就不加入。例外(0.47,所有國家相同;CAPT=oldjoin 恢復):那個成員後來投降了,或已經是別國的附屬國(例如戰敗後被扶植的德國),或已經倒戈過來,不算 */
 function foughtWith(t,m){const d=S.warStart&&S.warStart[[m,t].sort().join('-')];if(d==null)return false;if(!S.exp||window.CAPT==='oldjoin')return true;return !(N_(m).over||(S.caps||[]).some(c=>c.t===m&&c.d>=d)||defected(m))}

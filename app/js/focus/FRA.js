@@ -111,11 +111,11 @@ function fraArdTick(){const F=N_('FRA'),G=N_('GER');if(!F||!F.alive||!F.fraArd||
 // ---------- 決議 ----------
 function fraLineSpots(N,t){const nb=t==='BEL'?['BEL','LUX']:[t];const ps=[];for(let i=0;i<NL;i++)if(!colonial(N.tag,i)&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))ps.push(i);return decFortSpots(N,ps)}/* 只算本土(不含殖民地) */
 Object.assign(DECISIONS,{
-  fra_line:{n:t=>`加固防線:${t==='BEL'?'比利時、盧森堡':nm(t)}邊境`,d:'本土(不含殖民地)這段邊境每個還沒滿 3 級的省份各排一項要塞工程(排在建造佇列最前面,建造速度 +50% 直到完工;要塞本身仍要花建造量)。價格:每省 10 點政治點數。上一批工程完工前不能再執行。',cat:'war',cost:10,cd:90,
+  fra_line:{n:t=>`加固防線:${t==='BEL'?'比利時、盧森堡':nm(t)}邊境`,d:'本土(不含殖民地)這段邊境每個還沒滿 3 級的省份各排一項要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +50% 直到完工;要塞本身仍要花建造量)。價格:每省 10 點政治點數。上一批工程完工前不能再執行。',cat:'war',cost:10,cd:90,
     costN:(N,t)=>10*Math.max(1,fraLineSpots(N,t).length),
     noT:'我國目前沒有和德國、比利時、義大利、西班牙接壤。',targets:N=>['GER','BEL','ITA','SPA'].filter(t=>alive(t)&&neighborTags(N).includes(t)),
     tok:(N,t)=>decFortBusy(N,'fra_line')?'上一批防線工程還沒完工':fraLineSpots(N,t).length?true:'這段邊境的要塞都已經是 3 級(上限)或已在建造中,執行不會有效果',
-    fx:t=>[['fn',`與${t==='BEL'?'比利時、盧森堡':nm(t)}接壤的省份各排一項要塞工程(建造速度 +50%)`,N=>decQueueForts(N,fraLineSpots(N,t),'fra_line',.5)]],ai:(N,t)=>t==='GER'&&(N.pp||0)>120},
+    fx:t=>[['fn',`與${t==='BEL'?'比利時、盧森堡':nm(t)}接壤的省份各排一項要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +50%)`,N=>decQueueForts(N,fraLineSpots(N,t),'fra_line',.5)]],ai:(N,t)=>t==='GER'&&(N.pp||0)>120},
   fra_cash:{n:'現購自運',d:'付現金、自己運送,向美國購買戰鬥機:戰鬥機 +80;代價是 180 天內民生消費占比 +12%(約少 3~4 座可用於建造的民用工廠,代表付出去的外匯與黃金)。',cat:'eco',cost:30,cd:90,
     avail:{f:N=>{const U=N_('USA');if(!U||!U.alive||atWar(N.tag,'USA')||hasSpirit(U,'usa_neutral'))return false;const d=(U.focus&&U.focus.done)||[];return d.includes('u_cash')||d.includes('u_inter')||U.war.length>0},t:'美國開放軍售(美國完成「現購自運」或「介入主義」,或美國已參戰),且沒有中立法'},
     fx:[['stock','ftr',80],['spirit','fra_gold',180]],ai:N=>N.war.length>0&&(N.pp||0)>60},

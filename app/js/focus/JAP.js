@@ -115,7 +115,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_navair',n:'海軍航空隊',branch:'mil',line:'air',tier:'m',x:9,y:2,reqAny:['jap_zero','jap_kido'],ai:23,d:'以陸基與艦載航空兵力打擊敵方艦隊。',fx:[['stock','nav',80],['spirit','jap_navair']]},
   // 外交與戰略
   {id:'jap_huabei',n:'華北分離工作',branch:'dip',tier:'m',x:12,y:0,ai:1.5,d:'在華北扶植親日的地方政權,擴大日本的勢力範圍。',
-    fx:[['claim','CHI'],['fn','與中國接壤的日本、滿洲國省份排 1 級要塞工程(建造速度 +100%;滿洲國的由滿洲國自己蓋)',japNorthForts],['fn','之後會觸發「盧溝橋事變」(最早 1937 年 7 月 7 日)',()=>{}]]},
+    fx:[['claim','CHI'],['fn','與中國接壤的日本、滿洲國省份排 1 級要塞工程(排在建造佇列最前面,可以自己往後調;建造速度 +100%;滿洲國的由滿洲國自己蓋)',japNorthForts],['fn','之後會觸發「盧溝橋事變」(最早 1937 年 7 月 7 日)',()=>{}]]},
   {id:'jap_nonexp',n:'不擴大方針',branch:'dip',tier:'s',x:14,y:0,avail:J_CALM,hist:false,d:'石原莞爾主張不把衝突擴大,先把國力養起來。',
     fx:[['pp',50],['ws',-.05],['fn','之後壓下華北衝突的政治點數減半',()=>{}]]},
   {id:'jap_chitrade',n:'日中通商',branch:'dip',tier:'m',x:14,y:1,req:['jap_nonexp'],avail:J_CALM,hist:false,d:'重訂關稅與航運協定,讓商船取代軍艦。',
