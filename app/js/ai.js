@@ -1094,7 +1094,7 @@ function homeCovered(N,f,z){if(!S.exp||typeof window!=='undefined'&&window.CAPT=
   for(const [d,v] of E){en+=v;let own=0;for(const [a,b] of mine)if(a<=d)own+=b;if(own<en&&own+me>=en)return false}return true}
 function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
   {let m=null,mv=0;for(const f of fl)if(!isSubFleet(f)){const v=surfStr(f);if(v>mv){mv=v;m=f}}N._hMain=m?m.id:null;if(m&&homeThreat(N))for(const f of fl)f._inv=0}
-  for(const f of fl){if(f.path.length)continue;
+  for(const f of fl){if(f.path.length){/* 主力航行途中,家裡變得守不住:掉頭 */if(S.exp&&N.war.length&&N._hMain===f.id&&N.homeZone!=null&&f.path[f.path.length-1]!==N.homeZone&&!homeCovered(N,f,f.path[f.path.length-1])&&(!navSafeOn()||navStr(f)>fleetPathEnemy(f,N.homeZone)*1.3)){f._inv=0;orderFleet(f,N.homeZone)}continue}
     if(N.war.length){
       if(isSubFleet(f)){// 潛艇破交:找敵方沿海海域
         // 新潛艇先在母港集結:湊滿 4 艘,或等滿 60 天才出港
@@ -1113,10 +1113,10 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
         if(bz>=0&&my>bv*1.3&&(!navSafeOn()||my>fleetPathEnemy(f,bz)*1.3)){orderFleet(f,bz);continue}}}
       /* 主力在外面,家裡變得守不住:先回來,不等敵人上岸 */
       if(S.exp&&N._hMain===f.id&&N.homeZone!=null&&f.z!==N.homeZone&&!homeCovered(N,f,f.z)&&(!navSafeOn()||my>fleetPathEnemy(f,N.homeZone)*1.3)){f._inv=0;orderFleet(f,N.homeZone);continue}
-      if(N._hMain===f.id)cand=cand.filter(z=>z===f.z||homeCovered(N,f,z));
       // 本土海域防禦:敵艦接近本土沿岸時出擊
       const homeZ=new Set();S.prov.forEach((q,i)=>{if(q.o===tag&&q.c===tag&&PV[i]>=5)for(const z of P[i].s)homeZ.add(z)});
       for(const g of S.fleets)if(atWar(tag,g.tag)&&homeZ.has(g.z))cand.push(g.z);
+      /* homeZ 也含新加坡這類遠方領土,所以要等全部加完才檢查 */if(N._hMain===f.id){const hcv=new Map();cand=cand.filter(z=>{if(z===f.z)return true;if(!hcv.has(z))hcv.set(z,homeCovered(N,f,z));return hcv.get(z)})}
       let best=-1,bs=0;
       /* 主動攻擊落單的敵艦時,也要打得過目標附近(相鄰海域四成)與航線上的敵方主力,不追進敵方主力艦隊旁邊(所有國家相同;CAPT=oldnav 恢復) */
       for(const z of cand){let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);if(en>0&&my>en*1.3&&en>bs&&(!navSafeOn()||my>Math.max(seaControl(tag,z).en,fleetPathEnemy(f,z))*1.3)){bs=en;best=z}}
