@@ -89,7 +89,7 @@ FOCUS2.GER=()=>[
   // 外交:歷史事件鏈
   {id:'ger_rhine',n:'萊茵蘭再軍事化',branch:'dip',tier:'s',x:10,y:0,ai:1,d:'派兵進駐萊茵蘭非軍事區,試探英法的底線。',
     fx:[['event','rhine','事件:法國決定是否出兵干預。默認的話,德國戰爭支持 +5%,「凡爾賽條約的束縛」減半']]},
-  {id:'ger_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'s',x:10,y:1,req:['ger_rhine'],bypass:{f:()=>allied('GER','ITA'),t:'義大利已經和德國同一陣營'},ai:4,d:'與義大利結盟。',fx:[['fn','德國領導「軸心國」陣營(開局就存在)',()=>{}],['event','axis','事件:邀請義大利加入軸心國(義大利決定,回覆後會跳出通知)']]},
+  {id:'ger_axis',n:'羅馬—柏林軸心',branch:'dip',tier:'s',x:10,y:1,req:['ger_rhine'],avail:{f:()=>!!S.fac.AX&&S.fac.AX.m.includes('GER'),t:'德國在軸心國裡(軸心國已經解散,或德國已經退出時不能選)'},bypass:{f:()=>allied('GER','ITA'),t:'義大利已經和德國同一陣營'},ai:4,d:'與義大利結盟。',fx:[['fn','德國領導「軸心國」陣營(開局就存在)',()=>{}],['event','axis','事件:邀請義大利加入軸心國(義大利決定,回覆後會跳出通知)']]},
   {id:'ger_china',n:'親華路線',branch:'dip',tier:'m',x:11.5,y:1,excl:['ger_japan'],avail:{f:()=>!allied('GER','JAP'),t:'沒有和日本同一陣營'},hist:false,d:'延續與中華民國的軍事合作,以軍火交換鎢砂。',
     fx:[['fn','還沒和日本簽防共協定時,中華民國獲得精神「德國軍事顧問團」(部隊素質 +8%、組織恢復 +10%;中國「中德合作」給的是同一個精神,不會疊加)',()=>{const C=N_('CHI');if(C&&C.alive&&!S.fired.anticomOK)addSpirit(C,'ger_advisors')}],['spirit','ger_tungsten']]},
   {id:'ger_japan',n:'親日路線(防共協定)',branch:'dip',tier:'m',x:9,y:2,req:['ger_axis'],excl:['ger_china'],bypass:{f:()=>allied('GER','JAP'),t:'日本已經和德國同一陣營'},ai:7,d:'與日本簽訂防共協定,放棄與中國的合作。',
