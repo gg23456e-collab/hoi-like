@@ -85,6 +85,7 @@ function wlTrack(){const W=wlS(),me=S.player;const mine=new Set(),at={};
   for(const x of S.caps||[])if(x.d>=W.d0&&W.win[x.t]==null&&S.day-x.d<=1&&wlP&&wlP.some(p=>p.w.includes(x.t)))W.win[x.t]={d:x.d,al:wlP.filter(p=>p.w.includes(x.t)).map(p=>p.t)};
   /* 今天的共同敵人,明天有人投降時用 */const M=N_(me);wlP=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&allied(me,N.tag)).map(N=>({t:N.tag,w:N.war.filter(e=>M.war.includes(e)&&N_(e).major)}))}
 let wlP=null;
+/* 實際滿幾年(原本固定寫一年或三年,年數看起來會倒退) */const wlYrN=d=>{const n=Math.floor(d/WL_YEAR);return['零','一','兩','三','四','五','六','七','八','九','十'][n]||String(n)};
 /* 今天成立的信:[優先, 類別, 寄件國, 事實說明, 寄件城市] */
 function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),add=(p,c,t,w,i)=>R.push([p,c,t,w,i]);
   for(const k in W.win){const w=W.win[k],a=S.day-w.d;if(a<WL_WIN[0]||a>WL_WIN[1])continue;const t=w.al.filter(t=>alive(t)&&allied(me,t)).sort((a,b)=>N_(b).vp-N_(a).vp)[0];if(t)add(7,'win',t,`${ltrYm(w.d)},我們共同的敵人${nm(k)}投降了。`)}
@@ -94,8 +95,8 @@ function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),ad
       if(cl&&N.capital!==c&&N.capital>=0&&S.prov[N.capital].c===t&&W.lost[c]!=null&&S.day-W.lost[c]>=WL_MOVE)add(5,'move',t,`${pname(c)}失守後,${nm(t)}的政府遷到${pname(N.capital)}。`,N.capital)}
     {const k=Object.keys(W.camp).filter(k=>k.startsWith(t+':')&&W.camp[k]>=WL_CAMP).sort((a,b)=>W.camp[b]-W.camp[a])[0];if(k){const i=+k.split(':')[1];if(pname(i)!=='南京')add(4,'camp',t,`兩國的部隊一起駐在${pname(i)},這一次已經連續 ${W.camp[k]} 天。`,i)}}
     if(W.eq[t]!=null&&S.day-W.eq[t]>=WL_AID)add(4,'aid',t,`${ltrYm(W.eq[t])},我國送過裝備給${nm(t)}。`);
-    if(m===12&&dateOf(S.day).d>=10&&x.d>=WL_YEAR)add(5,'xmas',t,`兩國一起和${nm(x.e)}作戰已經超過一年。`);
-    if(x.d>=WL_LONG)add(3,'long',t,`兩國一起和${nm(x.e)}作戰已經超過三年。`)}
+    if(m===12&&dateOf(S.day).d>=10&&x.d>=WL_YEAR)add(5,'xmas',t,`兩國一起和${nm(x.e)}作戰已經超過${wlYrN(x.d)}年。`);
+    if(x.d>=WL_LONG)add(3,'long',t,`兩國一起和${nm(x.e)}作戰已經超過${wlYrN(x.d)}年。`)}
   /* 和平:雙方都打過仗、都已經一年沒有交戰,而且同陣營滿一年 */{const ok=t=>{const d=typeof postLastWar==='function'?postLastWar(N_(t)):null;return d!=null&&S.day-d>=WL_YEAR};
     if(ok(me)){const J=S.facJ||{},c=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&(J[N.tag]==null||S.day-J[N.tag]>=WL_YEAR)&&ok(N.tag)).sort((a,b)=>(J[b.tag]!=null)-(J[a.tag]!=null)||b.vp-a.vp)[0];if(c)add(3,'calm',c.tag,`我國和${nm(c.tag)}都已經超過一年沒有打仗。`)}}
   if(!N_(me).war.length)wlPeace(W,me,m,add);
