@@ -29,6 +29,12 @@ function spareTick(N){const L=spareEq(N),D=N.spD=N.spD||{};for(const k in D)if(!
   for(const x of L){const o=D[x.k]=D[x.k]||{d:S.day};if(o.d==null)o.d=S.day;if(S.day-o.d>=SPARE_WAIT&&(o.s==null||S.day-o.s>=365))o.s=S.day}}
 function spareNow(N){const D=N.spD;if(!D||!Object.keys(D).some(k=>D[k].d!=null&&D[k].s!=null&&S.day-D[k].s<SPARE_SHOW))return[];return spareEq(N).filter(x=>{const o=D[x.k];return o&&o.d!=null&&o.s!=null&&S.day-o.s<SPARE_SHOW})}
 if(typeof window!=='undefined')Object.assign(window,{spareEq,spareTick,spareNow});
+/* 裝備堆太多:庫存夠再裝備的師數,不少於現有用這項裝備的師數(至少 10 個師)。生產頁和提醒用同一個判斷 */
+function lineGlut(N,l){let tot=0,nd=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){const v=UT(u).eq[l.eq];if(v){tot+=v;nd++}}if(!nd)return false;return Math.floor((N.stock[l.eq]||0)/(tot/nd))>=Math.max(10,nd)}
+/* 可以轉走幾座:留下補得上最近一期損耗與訓練的工廠(至少 1 座) */
+function lineSpare(N,l){const F=N.eqFL;let keep=1;if(F&&F.d>0&&F.pr[l.eq]>0){const f=N.lines.reduce((a,x)=>a+(x.eq===l.eq?x.f:0),0);keep=Math.max(1,Math.ceil(((F.re[l.eq]||0)+(F.tr[l.eq]||0))/F.pr[l.eq]*f))}return Math.max(0,l.f-keep)}
+function lineMove(N,l){const T=N.lines.filter(o=>o!==l&&o.f>0&&!lineGlut(N,o)),n=lineSpare(N,l),to={};if(!T.length||n<=0)return{n:0,to:[]};const w=T.map(o=>o.f),tw=w.reduce((a,b)=>a+b,0),got=T.map(()=>0);
+  for(let j=0;j<n;j++){let b=0,bd=-1e9;for(let i=0;i<T.length;i++){const d=w[i]/tw*n-got[i];if(d>bd){bd=d;b=i}}got[b]++;T[b].f++}l.f-=n;N.lineW=null;T.forEach((o,i)=>{if(got[i])to[o.eq]=(to[o.eq]||0)+got[i]});return{n,to:Object.entries(to)}}
 const aidRcv=(N,k)=>N.rcv&&N.rcv[k]||0;
 // 可以送出去的量(收到的不能轉送)
 function aidFree(N,k){return Math.max(0,Math.floor((N.stock[k]||0)-aidRcv(N,k)))}

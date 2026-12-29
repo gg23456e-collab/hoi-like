@@ -81,6 +81,8 @@ function planFront(N,A){const tag=N.tag;const tgt=A.front&&A.front.tgt;const bd=
 function ordFail(msg,p,k){log(msg,'warn');/* k:同一類的提醒 7 天內只暫停一次(好幾個集團軍一起卡住時不會連停) */if(k&&typeof UI!=='undefined'&&UI.ap&&UI.ap.ord&&!apOnce(k,7))return;if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('ord',msg,false,p)}
 /* 我軍剛攻下的省份:HELD_D 天內,不管哪個集團軍都不因為「有被包圍的危險」或只剩一條退路而撤兵;退路已經斷了的照常處理(0.50) */
 const HELD_D=20;function justTook(tag,p){const q=S.prov[p];return q.capD!=null&&S.day-q.capD<HELD_D&&(q.capBy!=null?q.capBy===tag:q.c===tag)&&friendly(tag,p)}
+/* 往目標推進的下一步:部隊隔壁(能出擊)的敵方省份裡,離目標最近的;同樣近時選守軍少的 */
+function armyNext(N,A){if(A.obj==null)return null;const tag=N.tag,hp=bfsHops(tag,[A.obj],y=>y<NL);let b=null,nb=1e9;for(const u of armyUnits(N,A)){if(u.sea)continue;for(const q of NB[u.p])if(q<NL&&hp[q]>=0&&atWar(tag,S.prov[q].c)&&canStrike(tag,u.p,q)){const v=hp[q]*1000+hostileUnits(tag,q).length;if(v<nb){nb=v;b={p:q,d:hp[q]}}}}return b}
 function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.preObj].c)){/* 玩家預先設定的開戰後目標 */A.obj=A.preObj;A.preObj=null;if(A.front&&A.front.border)A.front={tgt:S.prov[A.obj].c};if(N.tag===S.player)log(`${A.n}依預先計畫,開始進攻${pname(A.obj)}。`,'big')}else if(A.preObj!=null&&(friendly(N.tag,A.preObj)||!alive(S.prov[A.preObj].c)))A.preObj=null;const tag=N.tag;/* 世界狀態改變(投降、和會、換陣營、目標換國控制)後的命令檢查:固守或沒有部隊的集團軍也要檢查 */
   if(A.front&&A.front.border){const t=A.front.tgt;if(!alive(t)||allied(tag,t)){if(tag===S.player)log(`${A.n}的邊境布防已取消(${nm(t)}${alive(t)?'已成為盟友':'已不存在'})。`,'warn');A.front=null;return}
     if(atWar(tag,t)){A.front={tgt:t};if(tag===S.player)log(`與${nm(t)}開戰,${A.n}的邊境布防轉為作戰前線。`,'warn')}}
@@ -96,8 +98,9 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   if(A.obj!=null){const hp=bfsHops(tag,[A.obj],y=>y<NL);let dmin=1e9;for(const u of us)if(hp[u.p]>=0&&hp[u.p]<dmin)dmin=hp[u.p];
     /* 增援還在路上(有師正往更接近目標的地方移動 100 公里以上)時不算停滯:剛設目標、部隊從遠處集結的這段時間不會被清除 */const comingN=us.filter(u=>u.path.length&&km(u.path[u.path.length-1],A.obj)<km(u.p,A.obj)-100).length;
     if(A._objK!==A.obj||dmin<A._objB||comingN>=2){if(A._objK!==A.obj||dmin<A._objB)A._objB=dmin;A._objK=A.obj;A._objD=S.day}
-    else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){if(tag===S.player){/* 建議的下一步:部隊隔壁的敵方省份裡,離原目標最近的(同樣近時選守軍少的) */let nx=-1,nb=1e9;for(const u of us)for(const q of NB[u.p])if(q<NL&&q!==A.obj&&hp[q]>=0&&atWar(tag,S.prov[q].c)){const v=hp[q]*1000+hostileUnits(tag,q).length;if(v<nb){nb=v;nx=q}}
-      ordFail(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。${nx>=0?`要往那裡推進,可以先以相鄰的${pname(nx)}為目標。`:''}`,A.obj,'stall')}A.obj=null;A._objK=null}}
+    else if(S.day-A._objD>=20&&!NB[A.obj].some(q=>q<NL&&friendly(tag,q))){/* 玩家的目標不清除,只提醒一次(換目標或有進展後重新計算);電腦照舊 */if(tag===S.player&&dmin<1e9&&window.CAPT!=='oldobj'){if(A._objW!==A.obj+'|'+A._objD){A._objW=A.obj+'|'+A._objD;const x=armyNext(N,A);
+      ordFail(`${A.n}已經 20 天沒有更接近進攻目標${pname(A.obj)}(中間還隔著 ${dmin-1} 個省份)。目標保留,集團軍會繼續找機會推進${x&&x.p!==A.obj?`,下一步是${pname(x.p)}`:''};打不動的原因寫在集團軍卡片上。`,A.obj,'stall')}}else{if(tag===S.player){/* 建議的下一步:部隊隔壁的敵方省份裡,離原目標最近的(同樣近時選守軍少的) */let nx=-1,nb=1e9;for(const u of us)for(const q of NB[u.p])if(q<NL&&q!==A.obj&&hp[q]>=0&&atWar(tag,S.prov[q].c)){const v=hp[q]*1000+hostileUnits(tag,q).length;if(v<nb){nb=v;nx=q}}
+      ordFail(`${A.n}的進攻目標${pname(A.obj)}已 20 天沒有更接近(目標深在敵後,中間隔著 ${dmin} 個省份),目標已清除,部隊交還自動調度。${nx>=0?`要往那裡推進,可以先以相鄰的${pname(nx)}為目標。`:''}`,A.obj,'stall')}A.obj=null;A._objK=null}}}
   // 玩家手動下令的師(u.man):集團軍不再調動,直到玩家按「交還集團軍」(手動進攻另有「進攻結束後自動交還」的選項)。原本集團軍的前線或目標一換就會收回,自動防禦每次重新分配都會把師拉走
   // 久攻不下:同一省連續失敗 3 次(中間沒有攻下),停止自動進攻這一省;是進攻目標本身就取消目標,部隊轉為防守。玩家重新設定目標會重置
   A._fail=A._fail||{};A._give=A._give||{};

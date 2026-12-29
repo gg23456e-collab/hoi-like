@@ -720,7 +720,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   runEvents();
   mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
   if(S.day%30===0)autosave();
-  if(S.day>=dayOf(1948,1,1)&&!S.over){gameOver('時間到了:1948 年 1 月 1 日。');}
+  if(S.day>=dayOf(1948,1,1)&&!S.over&&!S.cont)gameOver(overTxt());
 }
 // 玩家勾選「持續自動防禦」+「自動收復本土」:和電腦同一套收復規則(retakeHome);不動手動下令的師、已設定進攻目標或固守的集團軍;20 天內進攻受挫的省份不再派
 // 斷補給時說明怎麼救:最近一個有補給的我方省份,以及途中要經過幾個敵方省份
@@ -2115,7 +2115,8 @@ function retLand(me,t,list){const w=retWhy(me,t);if(w)return{ok:false,why:w};con
   if(me===S.player){log(m+(mv?`${mv} 個師撤到${ks.slice(0,3).map(k=>pname(+k)).join('、')}${ks.length>3?' 等地':''}。`:''),'big');if(typeof chron==='function')chron(m,'dip')}else log(m);
   return{ok:true,n:L.length,mv,dw}}
 function cede(list,to){for(const p of list){const q=S.prov[p];const was=q.o;q.o=to;q.c=to;for(const u of S.units)if(u.p===p&&u.tag!==to){const p2=deployProv(N_(u.tag));if(p2>=0)u.p=p2}}refreshAll()}
-function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function')showGameOver(msg)}
+const overTxt=()=>{const d=dateOf(S.day);return `時間到了:${d.y} 年 ${d.m} 月 ${d.d} 日。`};
+function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function')showGameOver(msg,{go:1})}
 
 // ---------- 紀錄 ----------
 // 紀錄分類:mil 軍事、dip 外交政治、eco 建設研究、intel 情報(情報系統明確標記,其餘依內容判斷)
