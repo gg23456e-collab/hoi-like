@@ -66,9 +66,20 @@ const WL={
   away:['這裡晚上不開燈了。聽說貴國的街上還亮著,請替我們多看一眼。',
     '貴國寄來的雜誌,大家輪著看。最多人停下來的那一頁,是食譜。',
     '廣播今天多報了一次貴國的天氣。聽說是晴天。',
-    '有個孩子問,還有沒有不打仗的地方。老師在地圖上指了貴國。']};
+    '有個孩子問,還有沒有不打仗的地方。老師在地圖上指了貴國。'],
+  /* 不是盟友也會寄的三種:我國保證獨立的國家、學術交流的對象、我國元首訪問過的國家 */
+  guar:['貴國的聲明,我們又讀了一次。一個字都沒有變,這樣很好。',
+    '有學生問老師,保證是什麼意思。老師想了一下,說:就是有人先說好了會來。',
+    '外交部換了新的檔案櫃。貴國的聲明還是放在第一格,比較好找。',
+    '今天沒有什麼事要通知貴國。我們想,這也值得寫一封信。'],
+  study:['貴國寄來的一箱書到了。海關打開檢查,看了一個下午才放行。',
+    '兩邊的學者為了一個小數點,寫了六封信。最後發現是印刷廠印錯了。',
+    '交換來的學者問,實驗室的茶為什麼是鹹的。我們才發現他拿錯了罐子。'],
+  visit:['歡迎的紅毯收起來了。量過以後才知道,那天短了兩步。',
+    '樂隊為了那次訪問,把貴國的國歌練了三個星期。現在還是會不小心吹出來。',
+    '貴國元首坐過的那張椅子,到現在都沒有人敢坐。清潔的人說,它特別乾淨。']};
 /* 和平時的信(我國沒有在打仗),和打仗時的信分開算每年的額度 */
-const WL_P=new Set(['calm','year','bord','host','pxmas','away']);
+const WL_P=new Set(['calm','year','bord','host','pxmas','away','guar','study','visit']);
 const wlOn=()=>ltrOn()&&!(typeof window!=='undefined'&&window.CAPT==='nowl');
 const wlS=()=>{const L=ltrS();return L.wl=L.wl||{u:{},cat:{},yr:null,camp:{},eq:{},back:{},lost:{},win:{},d0:S.day}};
 const wlSince=(a,b)=>(S.warStart||{})[[a,b].sort().join('-')];
@@ -102,7 +113,12 @@ function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),ad
   if(!N_(me).war.length)wlPeace(W,me,m,add);
   return R.map(r=>[...r,wlPick(W,r[1])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0]||(W.cat[a[1]]??-1)-(W.cat[b[1]]??-1))}
 /* 和平時的信:每一類挑最久沒來信的盟友,一樣久就挑勝利點多的 */
-function wlPeace(W,me,m,add){const J=S.facJ||{},y=dateOf(S.day).y,fr=W.from||{},calm=N=>{const d=typeof postLastWar==='function'?postLastWar(N):null;return d==null||dateOf(d).y<y};
+/* 寄信的非盟友:還在、不是附屬國、沒有交戰、我國沒有在索取它的領土或製造對它的戰爭藉口。guar 有日期的要滿 WL_CAMP 天(國策給的保證沒有日期) */
+function wlFriends(me,add){if(typeof window!=='undefined'&&window.CAPT==='oldwlf')return;const M=N_(me),ok=t=>{const T=N_(t);return T&&T.alive&&!T.over&&!T.war.length&&!allied(me,t)&&!demandsOn(me,t)&&!(M.just&&M.just.tgt===t)&&!(M.justDone&&M.justDone.tgt===t)};
+  {const L=M.guar.filter(t=>ok(t)&&!((M.guarB||{})[t]!=null&&S.day-M.guarB[t]<WL_CAMP)).sort((a,b)=>N_(b).vp-N_(a).vp)[0];if(L){const d=(M.guarB||{})[L];add(3,'guar',L,d!=null?`${ltrYm(d)}起,我國保證${nm(L)}的獨立。`:`我國保證${nm(L)}的獨立。`)}}
+  {const x=M.xch;if(x&&ok(x.t)&&hasSpirit(M,'d8_study')&&S.day-x.d>=30)add(3,'study',x.t,`${ltrYm(x.d)}起,我國和${nm(x.t)}進行學術交流。`)}
+  {const v=M.sv;if(v&&ok(v.t)&&d8Visit(me,v.t)&&S.day-v.d>=30)add(3,'visit',v.t,`${ltrYm(v.d)},我國元首訪問了${nm(v.t)}。`)}}
+function wlPeace(W,me,m,add){wlFriends(me,add);const J=S.facJ||{},y=dateOf(S.day).y,fr=W.from||{},calm=N=>{const d=typeof postLastWar==='function'?postLastWar(N):null;return d==null||dateOf(d).y<y};
   const A=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)).sort((a,b)=>(fr[a.tag]??-1)-(fr[b.tag]??-1)||b.vp-a.vp||(a.tag<b.tag?-1:1)),Q=A.filter(N=>!N.war.length),n=Q.find(N=>S.day-Math.max(J[N.tag]||0,J[me]||0)>=WL_YEAR);
   if(m===12&&dateOf(S.day).d>=10&&calm(N_(me))){const x=Q.find(calm);if(x)add(5,'pxmas',x.tag,`我國和${nm(x.tag)}今年都沒有打仗。`)}
   {let b=null;for(const N of Q){const k=Object.keys(W.host||{}).filter(k=>k.startsWith(N.tag+':')&&W.host[k]>=WL_CAMP&&pname(+k.split(':')[1])!=='南京').sort((a,c)=>W.host[c]-W.host[a])[0];if(k){b=[N.tag,+k.split(':')[1],W.host[k]];break}}if(b)add(4,'host',b[0],`我國的部隊駐在${pname(b[1])},已經 ${b[2]} 天。`,b[1])}

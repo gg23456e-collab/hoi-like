@@ -46,7 +46,7 @@ Object.assign(DECISIONS,{
     tok:(N,t)=>{const a=d8Study(N);if(a)return `正在和${nm(a)}交流,還要 ${Math.max(1,D8.DAYS-(S.day-N.xch.d))} 天`;const T=t&&N_(t),b=T&&d8Study(T);return b?`${nm(t)}正在和${nm(b)}交流`:true},
     fx:t=>[['fn',`${D8.DAYS} 天內,我國和${t?nm(t):'對方'}研究速度都 +${p8(D8.RES)}`,d8StudyGo(t)]],ai:d8Ai(d8WantStudy)},
   /* 電腦目前不用:電腦的陣營領袖只邀請已經有共同敵人的國家,和平時加的意願對它沒有作用,花了是浪費 */
-  d8_visit:{d8:1,n:t=>t?`國事訪問:${nm(t)}`:'國事訪問',d:`元首親自去一趟。一年內,對方加入我國陣營的意願 +${INV_W.sv}。同時只能維持一國;${D8.VCD} 天後才能再訪問。`,cat:'dip',cost:30,open:true,vis:d8V(D8PEACE,N=>!!N.fac),avail:D8PEACE,targets:d8Hosts,noT:'沒有其他還沒加入陣營的和平國家',
+  d8_visit:{d8:1,n:t=>t?`國事訪問:${nm(t)}`:'國事訪問',d:`元首親自去一趟。只能訪問還沒加入任何陣營、也沒有在打仗的國家。一年內,對方加入我國陣營的意願 +${INV_W.sv}。同時只能維持一國;${D8.VCD} 天後才能再訪問。`,cat:'dip',cost:30,open:true,vis:d8V(D8PEACE,N=>!!N.fac),avail:D8PEACE,targets:d8Hosts,noT:'沒有其他還沒加入陣營的和平國家',
     tok:N=>N.sv&&S.day-N.sv.d<D8.VCD?`冷卻中,還要 ${D8.VCD-(S.day-N.sv.d)} 天`:true,note:(t,N)=>[t&&N.fac?`現在的加入意願 ${inviteScore(t,N.fac).s}/${INV_NEED}`:'',d8VisTxt(N)].filter(Boolean).join(';'),
     fx:t=>[['fn',`一年內,${t?nm(t):'對方'}加入我國陣營的意願 +${INV_W.sv}`,N=>{N.sv={t,d:S.day}}]]},
   d8_rest:{d8:1,n:'前線輪休',d:`讓部隊輪流到後方休息。${D8.REST} 天內組織恢復 +${p8(D8.ORG)},軍工產出 −${p8(D8.ORGC)}。不會疊加。`,cat:'war',cost:40,cd:D8.DAYS,open:true,vis:d8V(D8WAR),avail:D8WAR,fx:[['spirit','d8_rest',D8.REST]],ai:d8Ai(d8WantRest)},

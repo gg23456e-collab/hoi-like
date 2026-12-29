@@ -103,7 +103,7 @@ function moraleParts(N){const war=N.war.length>0;const attacked=war&&N.war.some(
   return {tw,ts}}
 // 修正值的來源(穩定度、戰爭支持等):逐項列出精神、領袖、顧問各加減多少,總和與 mods(N) 一致
 function modSources(N,key){const out=[];const add=(n,v)=>{if(v&&Math.abs(v)>=.0005)out.push([n,v])};
-  if(p2On(N)){const lt=LTRAIT2[N.ltr];if(lt){let v=(lt.m&&lt.m[key])||0;if(lt.mf){const x=lt.mf(N);v+=(x&&x[key])||0}add('領袖 '+N.leader+(N.ltr?'('+N.ltr+')':''),v)}
+  if(p2On(N)){const lt=LTRAIT2[N.ltr];if(lt){let v=(lt.m&&lt.m[key])||0;if(lt.mf){const x=lt.mf(N);v+=(x&&x[key])||0}add('領袖 '+N.leader+(N.ltr?'('+ltrNm(N)+')':''),v)}
     for(const a of p2Hired(N)){let v=(a.m&&a.m[key])||0;if(a.mf){const x=a.mf(N);v+=(x&&x[key])||0}
       if(a.sp)for(const[id,dv]of Object.entries(a.sp)){const D=SPIRITS[id];if(D&&hasSpirit(N,id)&&typeof D.m[key]==='number')v+=D.m[key]*dv}add('顧問 '+a.n,v)}}
   else{const lt=leaderTrait(N);if(lt)add('領袖 '+N.leader,lt.m[key]||0);for(const a of advHired(N))add('顧問 '+a.n,ADV_TRAIT[a.tr].m[key]||0)}

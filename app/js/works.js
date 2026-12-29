@@ -37,7 +37,8 @@ function bwInv(t,f){if(!wkOn())return[];for(const x of S.bwx||[]){const m=x.a===
 function bwXSync(t){const N=N_(t),n=Math.min(BW.XMAX,(S.bwx||[]).filter(x=>x.a===t||x.b===t).length),s=(N.spirits||[]).find(x=>x.id==='bw_x');if(!n){if(s)removeSpirit(N,'bw_x','鐵路不通了');return}if(!s)addSpirit(N,'bw_x',0,n);else if(s.lv!==n){s.lv=n;N._m=null}}
 /* ---------- 開工與完工 ---------- */
 const bwAll=N=>consCiv(N)+bwUse(N,1e9);/* 沒有工程時能用的座數 */
-function bwWhy(N,k,a,b){if(!wkOn()||!postOpen(N))return '沒有任何戰爭滿 30 天才能開工';if(N.bw)return '一次只能做一項';if((N.pp||0)<BW.PP)return `政治點數不足(要 ${BW.PP})`;if(consCiv(N)<BW.F[0])return `可投入建造的民用工廠不到 ${BW.F[0]} 座`;
+/* 還沒開放的原因(和戰後國策同一條規則) */function bwShut(N){if(postOpen(N))return '';if(N.war.length)return '交戰中,沒有任何戰爭滿 '+POST_PEACE+' 天才能開工';const d=postLastWar(N);return d==null?`我國還沒打過仗,要到 ${POST_YEAR} 年才能開工`:S.day-d<POST_PEACE?`停戰才 ${S.day-d} 天,滿 ${POST_PEACE} 天才能開工`:''}
+function bwWhy(N,k,a,b){if(!wkOn()||!postOpen(N))return bwShut(N)||'現在不能開工';if(N.bw)return '一次只能做一項';if((N.pp||0)<BW.PP)return `政治點數不足(要 ${BW.PP})`;if(consCiv(N)<BW.F[0])return `可投入建造的民用工廠不到 ${BW.F[0]} 座`;
   if(k==='dam')return bwMine(N.tag,a)&&!S.prov[a].dam?'':'這一省不能蓋水壩';if(k==='rail'){const L=bwPath(N.tag,a,b);return !L?`兩座城市要由本國領土相連,而且不超過 ${BW.LEN} 省`:bwRailOK(L)?'':'這一段大部分已經有鐵路'}
   if(k==='school'){const s=(N.spirits||[]).find(x=>x.id==='bw_school');return s&&s.lv>=BW.SCH?`已經做過 ${BW.SCH} 次`:''}return bwXList(N.tag).includes(a)?'':'要和我國接壤、沒有交戰,而且還沒有通車'}
 const bwName=w=>w.k==='dam'?`${pname(w.a)}的水壩`:w.k==='rail'?`${pname(w.a)}到${pname(w.b)}的鐵路`:w.k==='x'?`通往${nm(w.a)}的鐵路`:'學校和醫院';
@@ -65,7 +66,7 @@ function bwDay(){if(!wkOn())return;
 /* ---------- 建造頁與視窗 ---------- */
 const bwEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function bwHTML(){const N=N_(S.player);if(!N||!wkOn())return '';const w=N.bw;if(w){const u=bwUse(N,bwAll(N));return `<h2>大工程</h2><div class="row small"><span class="grow"><b>${bwEsc(bwName(w))}</b> <span class="mut">完成 ${Math.floor((1-w.left/BW.W)*100)}% · ${N.war.length?'交戰中暫停,和平後接著做':`投入 ${u} 座,還要約 ${u?Math.ceil(w.left/u):'—'} 天`}</span></span><button class="sm ghost" data-act="bwcancel">取消</button></div>`}
-  if(!postOpen(N))return '';const y=consCiv(N)<BW.F[0]?`可投入建造的民用工廠要有 ${BW.F[0]} 座`:N.pp<BW.PP?`要 ${BW.PP} 政治點數`:'';return `<h2>大工程</h2><p class="small mut">投入閒著的民用工廠,蓋水壩、鐵路、學校和醫院。一次一項,${BW.PP} 政治點數。</p><div class="btns"><button data-act="bw"${y?` disabled title="${y}"`:''}>選擇工程</button></div>${y?`<p class="small mut">現在不能開工:${y}。</p>`:''}`}
+  if(window.CAPT==='oldpost')return '';const y=bwShut(N)?bwShut(N):consCiv(N)<BW.F[0]?`可投入建造的民用工廠要有 ${BW.F[0]} 座`:N.pp<BW.PP?`要 ${BW.PP} 政治點數`:'';return `<h2>大工程</h2><p class="small mut">投入閒著的民用工廠,蓋水壩、鐵路、學校和醫院。一次一項,${BW.PP} 政治點數。沒有任何戰爭滿 ${POST_PEACE} 天就能開工;沒打過仗的國家,${POST_YEAR} 年以後。</p><div class="btns"><button data-act="bw"${y?` disabled title="${y}"`:''}>選擇工程</button></div>${y?`<p class="small mut">現在不能開工:${y}。</p>`:''}`}
 function showBw(){const m=document.getElementById('modal'),N=N_(S.player),t=N.tag,D=bwDams(t),C=bwCities(t),X=bwXList(t);let k='dam',f=BW.F.filter(x=>x<=consCiv(N)).pop()||BW.F[0],a=D[0],b=null;
   const ends=x=>C.filter(y=>y!==x&&bwRailOK(bwPath(t,x,y)));const R=C.filter(x=>ends(x).length);const pick=()=>{if(k==='dam')a=D[0];else if(k==='rail'){a=R[0];b=a!=null?ends(a)[0]:null}else if(k==='x')a=X[0];else a=null};
   const opt=(L,v,n)=>L.map(x=>`<option value="${x}"${x===v?' selected':''}>${bwEsc(n(x))}</option>`).join('');

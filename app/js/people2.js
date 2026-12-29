@@ -64,6 +64,7 @@ function p2Arrive(N,st){if(N.tag!==S.player)return;const first=!st.seen;const W=
   for(const a of p2Adv(N.tag)){if(!a.in||W[a.id]||st.gone[a.id]||!a.in.c(N))continue;W[a.id]=1;if(first)continue;const c=p2Cost(N,a);
     log(`${pStory(a.id,'i',N)||a.n+'登場。'}(${ADV_ROLE2[a.role]}顧問,可以聘用,${c} 政治點數)`,'good','ppl')}}
 // ---------- 修正加總(由 peopleMods 呼叫) ----------
+/* 畫面上顯示的特質名稱:有 nf 的看當下的情況(近衛的聲明是開戰以後才發表的) */const ltrNm=N=>{const l=LTRAIT2[N.ltr];return l&&l.nf?l.nf(N):N.ltr};
 function p2Mods(N,m){const add=o=>{if(o)for(const[k,v]of Object.entries(o))m[k]=(m[k]||0)+v};
   const lt=LTRAIT2[N.ltr];if(lt){add(lt.m);if(lt.mf)add(lt.mf(N))}
   for(const a of p2Hired(N)){add(a.m);if(a.mf)add(a.mf(N));
