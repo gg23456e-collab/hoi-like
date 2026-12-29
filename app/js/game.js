@@ -1824,6 +1824,7 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
   const ab=f.m.filter(m=>N_(m).aidB&&N_(m).aidB[t]!=null);if(ab.length)parts.push([`${ab.slice(0,2).map(nm).join('、')}援助過它的重建`,INV_W.aid]);
   for(const [k,x,w] of [['trialB','公開審判過它',INV_W.trial],['mercyB','不再追究它的戰爭責任',INV_W.mercy],['visB','派人看過它的重建',INV_W.vis],['oldB','停戰後邀請過它來訪',INV_W.old]]){const l=f.m.filter(m=>N_(m)[k]&&N_(m)[k][t]!=null);if(l.length)parts.push([l.slice(0,2).map(nm).join('、')+x,w])}
   if(typeof d8Visit==='function'){const l=f.m.filter(m=>d8Visit(m,t));if(l.length)parts.push([`${l.slice(0,2).map(nm).join('、')}的國事訪問`,INV_W.sv])}
+  if(typeof takInv==='function')parts.push(...takInv(t,f));
   if(TRAD_NEUTRAL.has(t)&&!N.war.length)parts.push(['傳統中立國',INV_W.neu]);
   const raw=parts.reduce((a,x)=>a+x[1],0);return{s:Math.floor(raw+1e-9),ok:raw>=INV_NEED-1e-9,parts}}
 /* 保證獨立(0.45,所有國家相同):自己按的保證每天扣 GUAR_PP 政治點數(N.guarB 記下日期),國策和事件給的不扣。
