@@ -1386,6 +1386,14 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
   if(c.stage==='decl'||c.stage==='bid')h+=`<p class="cf-note cf-how">${c.stage==='decl'?`<b>吞併</b>:標下別國原有的領土會有抵抗,產出下降(最多 −70%),抵抗 60% 以上又沒有守軍還會切斷補給,要派兵駐守。${c.neg?'':`<b>傀儡</b>:領土留在當地政府手上,沒有抵抗,可以徵收產出;只有佔著首都的國家能扶植。`}<br>`:''}<b>估值</b>只能和這場${c.neg?'和談':'和會'}的其他項目比較${c.neg?'':':每場的估值加起來都差不多,國家越小,單塊的數字就越大'}。</p>`;
   /* 扶植傀儡排最前面;估值 2 點以下、還沒成交的小塊土地收在最後,點開才顯示(只改顯示,拍賣規則不變) */
   const small=L=>L.kind==='land'&&!L.win&&!L.resv&&L.base<=2,sm=show.filter(small),fold=sm.length>=3;show.sort((a,b)=>(b.kind==='gov')-(a.kind==='gov')||(fold?small(a)-small(b):0));let smOn=false;
+  /* 私下談的按鈕與提議表單:這一輪的土地和後面幾輪的拍品共用 */
+  const talkHTML=L=>{let h='';const rivals=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0&&confCan(t,L,c));const D=UI.cfDeal&&UI.cfDeal.l===L.id?UI.cfDeal:null;
+      if(rivals.length&&!D&&c.round===0)h+=`<div class="cf-talk"><span class="mut" title="用點數換對方保證這件不出價,或用「我不標另一件」交換。只有第 1 輪能談,後面幾輪的拍品也要現在談">私下談(用點數換對方不出價,或拿別件交換):</span>${rivals.map(t=>`<button class="sm" data-cf="talk" data-id="${L.id}" data-v="${t}"${c.tried?.[t+':'+L.id]===c.round?' disabled title="這輪已經談過了"':''}>${flagHTML(t,'s')} ${esc(nm(t))}</button>`).join('')}</div>`;
+      if(D){const gives=c.lots.filter(x=>x!==L&&!x.win&&confCan(me,x,c)&&(c.decl[D.b]||{})[x.id]>0);
+        h+=`<div class="cf-dform"><div><b>請${esc(nm(D.b))}不要標${L.kind==='land'?'這塊':'這件'}</b>,交換條件:</div><div class="seg"><button class="sm${D.t==='buy'?' on':''}" data-cf="dt" data-v="buy">補償點數</button><button class="sm${D.t==='swap'?' on':''}" data-cf="dt" data-v="swap"${gives.length?'':' disabled title="對方想要的其他拍賣品你都不能標"'}>我不標別塊</button></div>
+          ${D.t==='buy'?`<label>給 <input type="number" min="1" step="1" data-cfdeal="p" value="${esc(String(D.p))}" style="width:70px"> 點(你有 ${c.pts[me]})</label>`:`<label>我不標 <select data-cfdeal="s"><option value="">選一塊</option>${gives.map(x=>`<option value="${x.id}"${+D.s===x.id&&D.s!==''?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`}
+          <div class="cf-dbtn"><button class="sm pri" data-cf="dsend">提出</button><button class="sm" data-cf="dcancel">取消</button></div><small class="mut">每輪每個國家每塊只能談一次;答應了就自動執行,不能反悔。</small></div>`}
+    return h};
   for(const L of show){if(fold&&!smOn&&small(L)){smOn=true;h+=`<button class="sm ghost" style="grid-column:1/-1" data-cf="small">${UI.cfSmall?'▲ 收起':'▼ 顯示'}小塊土地 ${sm.length} 件(估值各 2 點以下)</button>`}if(smOn&&!UI.cfSmall)continue;const kind=L.kind==='land'&&L.col?'col':L.kind;const won=L.win;const min=Math.ceil(L.base*CONF_MIN);const myH=L.hold[me]||0;
     const capP=c.stage==='decl'&&cf.gov&&G&&G.capLot===L.id/* 選了扶植傀儡:首都地區會保留給傀儡,不能兌現 */;
     const noC=c.stage==='decl'&&myH>0&&confNoCash(c,L);
@@ -1410,20 +1418,21 @@ function confRender(){const c=S.conf,el=$('conf');if(!c){el.hidden=true;return}c
     else if(cashed)h+=c.stage==='decl'?`<div class="cf-won mut">你選擇兌現這塊(+${Math.round(CONF_CASH*L.base*myH)} 點),之後不能標。公開表態前都可以改回保留</div><div class="cf-ctl"><div class="seg"><button class="sm" data-cf="cash" data-id="${L.id}" data-v="keep">改回保留</button><button class="sm on" data-cf="cash" data-id="${L.id}" data-v="cash">兌現 +${Math.round(CONF_CASH*L.base*myH)}</button></div></div>`:`<div class="cf-won mut">你已兌現這塊(+${Math.round(CONF_CASH*L.base*myH)} 點),不能再標</div>`;
     else if(c.stage==='decl'){h+=`<div class="cf-ctl"><div class="seg">${[['0','不要'],['1','想要'],['2','非常想要']].map(([v,n])=>`<button class="sm${+cf.decl[L.id]===+v?' on':''}" data-cf="decl" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>
         ${noC?`<small class="mut">${esc(nm(c.t))}的盟友還在和佔領國作戰,這塊不能兌現</small>`:myH>0?`<div class="seg">${[['keep',`保留(七折 ×${Math.round(myH*100)}%)`],['cash',`兌現 +${Math.round(CONF_CASH*L.base*myH)}`]].map(([v,n])=>`<button class="sm${(v==='cash')===!!cf.cash[L.id]?' on':''}" data-cf="cash" data-id="${L.id}" data-v="${v}">${n}</button>`).join('')}</div>`:''}</div>`}
-    else if(c.stage==='bid'){const rivals=c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0&&confCan(t,L,c));const D=UI.cfDeal&&UI.cfDeal.l===L.id?UI.cfDeal:null;
-      if(rivals.length&&!D&&c.round===0)h+=`<div class="cf-talk"><span class="mut" title="用點數換對方保證這件不出價,或用「我不標另一件」交換。只有第 1 輪能談,後面幾輪的拍品也要現在談">私下談(用點數換對方不出價,或拿別件交換):</span>${rivals.map(t=>`<button class="sm" data-cf="talk" data-id="${L.id}" data-v="${t}"${c.tried?.[t+':'+L.id]===c.round?' disabled title="這輪已經談過了"':''}>${flagHTML(t,'s')} ${esc(nm(t))}</button>`).join('')}</div>`;
-      if(D){const gives=c.lots.filter(x=>x!==L&&!x.win&&confCan(me,x,c)&&(c.decl[D.b]||{})[x.id]>0);
-        h+=`<div class="cf-dform"><div><b>請${esc(nm(D.b))}不要標這塊</b>,交換條件:</div><div class="seg"><button class="sm${D.t==='buy'?' on':''}" data-cf="dt" data-v="buy">補償點數</button><button class="sm${D.t==='swap'?' on':''}" data-cf="dt" data-v="swap"${gives.length?'':' disabled title="對方想要的其他拍賣品你都不能標"'}>我不標別塊</button></div>
-          ${D.t==='buy'?`<label>給 <input type="number" min="1" step="1" data-cfdeal="p" value="${esc(String(D.p))}" style="width:70px"> 點(你有 ${c.pts[me]})</label>`:`<label>我不標 <select data-cfdeal="s"><option value="">選一塊</option>${gives.map(x=>`<option value="${x.id}"${+D.s===x.id&&D.s!==''?' selected':''}>${esc(x.n)}</option>`).join('')}</select></label>`}
-          <div class="cf-dbtn"><button class="sm pri" data-cf="dsend">提出</button><button class="sm" data-cf="dcancel">取消</button></div><small class="mut">每輪每個國家每塊只能談一次;答應了就自動執行,不能反悔。</small></div>`}
+    else if(c.stage==='bid'){h+=talkHTML(L);
       h+=`<div class="cf-ctl"><label>出價 <input type="number" min="0" step="1" data-cfbid="${L.id}" value="${cf.bids[L.id]??''}" placeholder="底價 ${min}"></label>${myH>0&&c.keep[me]?.[L.id]!==false?`<small class="mut" title="有持有權的國家出價會乘上倍數,換算後最高的得標;付的是自己出的點數">你有 ${Math.round(myH*100)}% 持有權,出價 ×${confEff(c,me,L,1).toFixed(2)}:<b data-cfeff="${L.id}">${confEffTxt(c,L,cf.bids[L.id])}</b></small>`:''}</div>`}
     else if(c.stage==='res')h+=`<div class="cf-won mut">流標${L.kind==='land'&&c.neg?`:歸還${esc(nm(c.t))}`:L.kind==='land'?(d=>d.or.all?`:${esc(d.or.txt)}`:(d.or.txt?`:${esc(d.or.txt)};其餘`:'')+(d.adm?d.held?`:由${esc(nm(d.adm))}繼續佔領(${esc(nm(c.t))}的盟友還在作戰)`:`:由${esc(nm(d.adm))}暫管 3 年後歸還${esc(nm(c.t))}`:`:歸還${esc(nm(c.t))}${d.gw?'(傀儡政府)':''}`))({...confLandDest(c,L),or:confOrphText(c,L)}):''}</div>`;
     h+='</div>'}
+  /* 私下協議只有第 1 輪能談:後面幾輪的拍品(資源、裝備、拆工廠)也在這裡列出談的入口(原本只有土地看得到按鈕) */
+  if(c.stage==='bid'&&c.round===0){const Q=c.lots.filter(L=>!L.win&&!L.resv&&confLotRound(L)>1&&confCan(me,L,c)),riv=L=>c.parts.filter(t=>t!==me&&(c.decl[t]||{})[L.id]>0&&confCan(t,L,c)),deal=L=>(c.deals||[]).filter(d=>d.a===me&&d.l===L.id);
+    if(Q.length){const T=Q.filter(L=>riv(L).length||deal(L).length);h+=`<div class="cf-rhead">後面幾輪的拍品:現在可以先私下談,出價等到那一輪</div>`;
+      if(!T.length)h+=`<p class="cf-note" style="grid-column:1/-1">沒有別國表態想要後面的拍品,不用談。</p>`;
+      for(const L of T){const R=riv(L);h+=`<div class="cf-lot" data-lot="${L.id}"><div class="cf-lt"><span class="cf-kind k-${L.kind}">${CONF_KIND[L.kind]}</span><b>${esc(L.n)}</b><span class="cf-base"><small>第 ${confLotRound(L)} 輪 · 底價 </small>${Math.ceil(L.base*CONF_MIN)}<small> 點</small><small class="cf-val">估值 ${L.base}</small></span></div>
+        <div class="cf-info">${esc(confLotInfo(L,c))}</div>${R.length?`<div class="cf-decl">${R.map(t=>`<span class="${c.decl[t][L.id]===2?'v2':'v1'}">${flagHTML(t,'s')} ${esc(nm(t))} ${c.decl[t][L.id]===2?'非常想要':'想要'}</span>`).join('')}</div>`:''}${deal(L).map(d=>`<div class="cf-who mut">談好了:${esc(nm(d.b))}不標</div>`).join('')}${talkHTML(L)}</div>`}}}
   h+=`<div class="cf-more" hidden>▼ 下面還有內容,往下捲</div></section>`+confAllHTML(c,col)+`</div>`;
   // 底部
   let tip='',btn='';
   if(c.stage==='decl'){tip='先公開你想要哪些(其他國家看得到,電腦出價時會參考)。你佔領的地可以選「保留」(自己標時打折)或「兌現」(當場換點數)。';btn='公開表態,開始出價'}
-  else if(c.stage==='bid'){tip=`${CONF_RN[c.round+1]}(共 ${CONF_ROUNDS} 輪):密封出價,換算後最高的得標、付自己出的價(有持有權的國家出價有加成,倍數寫在拍品上);同價時貢獻點高的優先。沒用完的點數留到下一輪${c.round===0?';私下協議只能在這一輪談,後面幾輪的拍品(例如拆工廠)也要現在談,之後就不能談了。拍品旁的國旗是想要它的國家,可以按「私下談」用點數換對方保證不出價,或用自己不標別件來交換':''}。出價總和 <b class="${bidSum>c.pts[me]?'bad':''}">${bidSum}</b> / ${c.pts[me]}`;btn=`送出出價`}
+  else if(c.stage==='bid'){tip=`${CONF_RN[c.round+1]}(共 ${CONF_ROUNDS} 輪):密封出價,換算後最高的得標、付自己出的價(有持有權的國家出價有加成,倍數寫在拍品上);同價時貢獻點高的優先。沒用完的點數留到下一輪${c.round===0?';私下協議只能在這一輪談,後面幾輪的拍品(例如拆工廠)也要現在談,列在土地的下面,之後就不能談了。拍品旁的國旗是想要它的國家,可以按「私下談」用點數換對方保證不出價,或用自己不標別件來交換':''}。出價總和 <b class="${bidSum>c.pts[me]?'bad':''}">${bidSum}</b> / ${c.pts[me]}`;btn=`送出出價`}
   else{tip=c.neg?'四輪結束。按下後套用結果:得標的領土、物資交給得標國;沒換走的地全部歸還。':'四輪結束。按下後套用結果:得標的領土、物資交給得標國;流標的地由佔著的國家暫管 3 年。';btn=c.neg?'完成和談':'完成和會'}
   h+=`<div class="cf-foot"><div class="cf-tip">${tip}</div>${c.stage==='bid'?`<button data-cf="solo" title="只有你能標的拍品,還沒填出價的都填底價;你表態「不要」的不填。送出前可以再改"${confSolo(c,cf).length?'':' disabled'}>沒有競爭的都出底價</button><button data-cf="skip">這輪不出價</button>`:''}<button class="pri" data-cf="go">${btn}</button></div>`;
   const top0=(el.querySelector('.cf-lots')||{}).scrollTop||0;el.innerHTML=h;
@@ -2289,6 +2298,8 @@ function repSumHTML(){const t=S.player,N=t&&N_(t);if(!N)return'';const z=S.pl0&&
     <div class="small">在大國中排名:勝利點第 ${rk(X=>X.vp)}、軍工廠第 ${rk(X=>X.cMil)}${N.war.length?` · 交戰中:${N.war.filter(alive).map(x=>esc(nm(x))).join('、')}`:' · 目前和平'}</div>
     <div class="small">盟友大國存活:${al.length?al.map(x=>esc(nm(x))).join('、'):'沒有'}${lost.length?` · 向目前敵國投降的國家:${lostN.map(esc).join('、')}`:''}</div></div>`}
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
+/* 圖表的線從開局畫起:標本名;投降後成為附屬國而改名的,圖例註明從什麼時候起叫什麼(原本整條線都用現在的名字)。提示框用那一天的國名 */
+const repLeg=t=>{const n0=nm0(t),n1=nm(t);if(n1===n0)return esc(n0);const c=(S.caps||[]).filter(c=>c.t===t).pop(),x=c?dateOf(c.d):null;return `${esc(n0)}<span class="mut">(${x?`${x.y}/${x.m} 起:`:'現在是'}${esc(n1)})</span>`};
 const REP_M=[['軍工廠',0],['師團',1],['勝利點',2],['飛機',3]];
 function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];const mi=REP_M[UI.repM][1];
   let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2>${S.epi&&S.epi.P&&S.epi.P.length?'<button data-epi="1">戰後號外</button>':''}<button data-close="1">關閉</button></div>`;
@@ -2305,9 +2316,9 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
     HIST_TAGS.forEach((t,ci)=>{let path='',pen=false,last=null;for(const r of H){const v=r.v[t];if(!v){pen=false;continue}path+=(pen?'L':'M')+X(r.d).toFixed(1)+','+Y(v[mi]).toFixed(1);pen=true;last=[r.d,v[mi]]}
       s+=`<path d="${path}" fill="none" stroke="${REP_COL[ci]}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;if(last)ends.push([t,ci,Y(last[1]),X(last[0])])});
     ends.sort((a,b)=>a[2]-b[2]);for(let i=1;i<ends.length;i++)if(ends[i][2]-ends[i-1][2]<13)ends[i][2]=ends[i-1][2]+13;
-    for(const[t,ci,y,x]of ends)s+=`<text x="${W-R+6}" y="${y+4}" fill="#ece4cf">${esc(nm(t))}</text>`;
+    for(const[t,ci,y,x]of ends)s+=`<text x="${W-R+6}" y="${y+4}" fill="#ece4cf">${esc(nm0(t))}</text>`;
     s+=`<line id="repx" y1="${T}" y2="${Ht-B}" stroke="#a9a28c" stroke-width="1" visibility="hidden"/><rect x="${L}" y="${T}" width="${W-L-R}" height="${Ht-T-B}" fill="transparent" id="rephit"/></svg>`;
-    h+=`<div class="row" style="border:0;flex-wrap:wrap;gap:12px;font-size:12px">${HIST_TAGS.map((t,ci)=>`<span><span style="display:inline-block;width:14px;height:3px;border-radius:2px;background:${REP_COL[ci]};vertical-align:middle"></span> ${flagHTML(t,'s')} ${esc(nm(t))}</span>`).join('')}</div>`;
+    h+=`<div class="row" style="border:0;flex-wrap:wrap;gap:12px;font-size:12px">${HIST_TAGS.map((t,ci)=>`<span><span style="display:inline-block;width:14px;height:3px;border-radius:2px;background:${REP_COL[ci]};vertical-align:middle"></span> ${flagHTML(t,'s')} ${repLeg(t)}</span>`).join('')}</div>`;
     h+=`<div style="position:relative">${s}<div id="reptip" class="small" style="position:absolute;pointer-events:none;background:#262b23;border:1px solid #394033;border-radius:6px;padding:6px 8px;display:none;white-space:nowrap"></div></div>`}
   // 表格
   h+=`<h2 style="font-size:16px;margin-top:14px">各大國現況</h2><div style="overflow-x:auto"><table class="rep"><thead><tr><th>國家</th><th>狀態</th><th>軍工廠</th><th>師團</th><th>勝利點</th><th>飛機</th><th>艦艇</th><th>殲敵師團</th><th>損失師團</th><th title="補充部隊用掉的人力,加上師團被消滅時剩下的兵力。比「損失師團」更能反映實際消耗:進攻方打不下來只會停下、之後補滿兵力,不會被算成損失師團。">傷亡人力</th></tr></thead><tbody>`;
@@ -2325,7 +2336,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
       const W=1080,L=46,R=70,d0=H[0].d,d1=H[H.length-1].d;for(const row of H){const x=L+(W-L-R)*(row.d-d0)/Math.max(1,d1-d0);if(Math.abs(x-px)<bd){bd=Math.abs(x-px);best=row}}
       const x=L+(W-L-R)*(best.d-d0)/Math.max(1,d1-d0);xl.setAttribute('x1',x);xl.setAttribute('x2',x);xl.setAttribute('visibility','visible');
       const rows=HIST_TAGS.map((t,ci)=>[t,ci,best.v[t]?best.v[t][mi]:null]).sort((a,b)=>(b[2]??-1)-(a[2]??-1));
-      tip.innerHTML=`<b>${dstr(best.d)}</b>`+rows.map(([t,ci,v])=>`<div><span style="display:inline-block;width:10px;height:3px;background:${REP_COL[ci]};vertical-align:middle"></span> ${esc(nm(t))} <b style="float:right;margin-left:12px">${v==null?'已投降':v}</b></div>`).join('');
+      tip.innerHTML=`<b>${dstr(best.d)}</b>`+rows.map(([t,ci,v])=>`<div><span style="display:inline-block;width:10px;height:3px;background:${REP_COL[ci]};vertical-align:middle"></span> ${esc(cityNm(t,best.d))} <b style="float:right;margin-left:12px">${v==null?'已投降':v}</b></div>`).join('');
       tip.style.display='block';const left=x/sx;tip.style.left=(left>r.width*.6?left-tip.offsetWidth-12:left+12)+'px';tip.style.top='8px'};
     hit.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
   m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(epiReturn())return;if(UI.evq.length)nextEvent();return}
