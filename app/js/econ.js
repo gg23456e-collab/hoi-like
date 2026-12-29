@@ -93,7 +93,7 @@ function initMorale(N){N.ws=WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4;N.
 // 戰爭支持與穩定度的「目標值」組成(每天往目標移動差距的 1.2% / 1%);介面上的明細也用這裡
 function moraleParts(N){const war=N.war.length>0;const attacked=war&&N.war.some(e=>{const st=S.warStart[[e,N.tag].sort().join('-')];return st!=null&&N_(e)&&N_(e).just==null})&&N.vpLost>0;
   const lostF=N.vpOwn>0?N.vpLost/N.vpOwn:0;const m=mods(N);const tw=[],ts=[];
-  tw.push([`基礎值(${WS_OVR[N.tag]!=null?nm(N.tag)+'的國家設定':'依政體'})`,WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4]);tw.push(['世界緊張度',N.ideo==='dem'?S.wt*.005:S.wt*.002]);{const x=typeof precWs==='function'?precWs(N):null;if(x)tw.push(x)}
+  tw.push([`基礎值(${WS_OVR[N.tag]!=null?nm(N.tag)+'的國家設定':'依政體'})`,WS_OVR[N.tag]!=null?WS_OVR[N.tag]:WS0[N.ideo]||.4]);tw.push(['世界緊張度',N.ideo==='dem'?S.wt*.005:S.wt*.002]);
   if(war)tw.push(['交戰中',.12]);if(attacked)tw.push(['遭到攻擊、失去領土',.12]);tw.push(['戰爭疲勞',-N.weary*.5]);if(!S.exp&&N.ltr==='堅持到底')tw.push(['領袖:堅持到底',.15]);for(const x of modSources(N,'ws'))tw.push(x);
   ts.push([`基礎值(${ST_OVR[N.tag]!=null?nm(N.tag)+'的國家設定':'依政體'})`,ST_OVR[N.tag]!=null?ST_OVR[N.tag]:ST0[N.ideo]||.55]);if(!S.exp&&advHired(N).some(a=>a.role==='pol'))ts.push(['政治顧問',.06]);
   ts.push(['戰爭疲勞',-N.weary*.4]);{const x=typeof mobOver==='function'?mobOver(N):0;if(x>=.5)ts.push([`超量動員(超過門檻 ${x.toFixed(0)} 點)`,-x*.01])}ts.push([`失去勝利點(${Math.round(lostF*100)}%)`,-lostF*.5]);if(war&&N.ws<.3)ts.push(['戰時戰爭支持低於 30%',-.1]);if(war&&(N.ideo==='fas'||N.ideo==='com'))ts.push(['威權政體戰時團結',.04]);
