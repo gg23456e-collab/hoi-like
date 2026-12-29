@@ -2050,7 +2050,13 @@ const ENC_MIN=5;
 const SURP_MIN=300,SURP_R=.25;
 function surplusOf(N){const need={},gap={};for(const u of S.units)if(u.tag===N.tag){const e=UT(u).eq||{};for(const k in e){need[k]=(need[k]||0)+e[k];gap[k]=(gap[k]||0)+e[k]*Math.max(0,1-u.str)}}
   return AID_LAND_EQ.map(k=>({k,n:Math.floor((N.stock[k]||0)-(gap[k]||0)),need:Math.round(need[k]||0)}))}
-function surplusNote(N){if(!S.exp||S.day%10)return;const R=N.surpN=N.surpN||{};for(const x of surplusOf(N)){const lim=Math.max(SURP_MIN,x.need*SURP_R);if(x.n<lim){if(x.n<lim/2)delete R[x.k];continue}if(R[x.k]!=null)continue;R[x.k]=S.day;
+/* 和平時艦艇、飛機還在照打仗的數量生產(只提醒玩家):停戰滿 PMK.D 天開始記數量,每滿一年看一次,多出 PMK.R 以上就說。CAPT=oldpmk 關閉 */
+const PMK={D:30,R:.1,SH:20,AIR:200};
+const pmkN=N=>({sh:S.fleets.reduce((a,f)=>f.tag===N.tag?a+Object.values(f.ships||{}).reduce((p,q)=>p+q,0):a,0),air:Math.round(AIR_KEYS.reduce((a,k)=>a+(N.stock[k]||0),0))});
+function peaceMk(N){if(window.CAPT==='oldpmk')return;if(N.war.length){delete N.pmk;return}const d=postLastWar(N);if(d==null||S.day-d<PMK.D)return;const o=N.pmk;if(!o){N.pmk={d:S.day,...pmkN(N)};return}if(S.day-o.d<365)return;const c=pmkN(N),T=[];N.pmk={d:S.day,...c};
+  if(c.sh-o.sh>=Math.max(PMK.SH,o.sh*PMK.R))T.push(['艦艇',`${o.sh} 艘變成 ${c.sh} 艘`,'造船廠']);if(c.air-o.air>=Math.max(PMK.AIR,o.air*PMK.R))T.push(['飛機',`${o.air.toLocaleString('en')} 架變成 ${c.air.toLocaleString('en')} 架`,'飛機生產線']);if(!T.length)return;
+  log(`和平的這一年,我國的${T.map(x=>x[0]+'從 '+x[1]).join(',')}。${T.map(x=>x[2]).join('和')}還在照設定的數量做,不需要的話,可以到生產頁減少。`,'warn','eco')}
+function surplusNote(N){if(!S.exp||S.day%10)return;peaceMk(N);const R=N.surpN=N.surpN||{};for(const x of surplusOf(N)){const lim=Math.max(SURP_MIN,x.need*SURP_R);if(x.n<lim){if(x.n<lim/2)delete R[x.k];continue}if(R[x.k]!=null)continue;R[x.k]=S.day;
     log(`倉庫裡多出 ${x.n} ${x.k==='inf'?'份':x.k==='art'?'門':'輛'}${EQ[x.k].n},${x.need?`現有的師全部補滿也用不到(全軍編制共 ${x.need})`:'目前沒有任何師使用'}。可以訓練用得到它的師,或把生產線的工廠調去做別的。`,'warn')}}
 function warNotices(N){if(!S.exp||!N.war.length)return;const hit=(k,m,p)=>{log(m,k==='opp'?'good':'bad','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(k,m,false,p)};
   if(S.day%3===0){const R=S.alyR=S.alyR||{};for(const a of allyRisk(N)){if(!a.x||R[a.t]!=null&&S.day-R[a.t]<180)continue;R[a.t]=S.day;hit('ally',allyRiskTxt(a)+'。',a.p)}}
@@ -2146,9 +2152,11 @@ const retTension=(me,t,n)=>alive(t)&&N_(t).over===me?0:Math.min(RET_WTX,n*RET_WT
 /* 全部的戰爭都結束後,列出還在外國和海外領土的部隊,自動暫停一次(人少的地方排前面,最容易忘記)。只算陸地和本土不相連的地方;正在回來的不算 */
 function awayList(N){const LD=landId(),h=N.capital!=null?LD[N.capital]:-1,F={},C={};let f=0,c=0;for(const u of S.units){if(u.tag!==N.tag||u.sea||u.path.length||LD[u.p]===h)continue;const q=S.prov[u.p];if(q.c===N.tag){if(P[u.p].tag===N.tag&&!colonial(N.tag,u.p))continue;C[u.p]=(C[u.p]||0)+1;c++}else{F[u.p]=(F[u.p]||0)+1;f++}}
   const o=X=>Object.entries(X).map(([p,n])=>[+p,n]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);return{f,c,F:o(F),C:o(C)}}
-function awayDay(N){if(!S.exp||N.ai)return;if(N.war.length){N.awW=1;return}if(!N.awW||S.conf)return;delete N.awW;const L=awayList(N);if(!L.f&&!L.c)return;
+function awayDay(N){if(!S.exp||N.ai)return;if(N.war.length){N.awW=1;return}
+  /* 和平時每年 1 月 15 日再列一次還在別國領土的部隊(離停戰或上次列出滿 180 天)。CAPT=oldaway 關閉 */const x=dateOf(S.day),yr=!N.awW&&x.m===1&&x.d===15&&window.CAPT!=='oldaway'&&(d=>d!=null&&S.day-d>=180)(postLastWar(N))&&(N.awD==null||S.day-N.awD>=180);
+  if(!N.awW&&!yr||S.conf)return;delete N.awW;const L=awayList(N);if(yr){L.c=0;L.C=[]}if(!L.f&&!L.c)return;N.awD=S.day;
   const t=(X,k)=>X.slice(0,k).map(([p,n])=>`${pname(p)}(${nm(S.prov[p].c)}) ${n} 師`).join('、')+(X.length>k?` 等 ${X.length} 處`:''),t2=(X,k)=>X.slice(0,k).map(([p,n])=>`${pname(p)} ${n} 師`).join('、')+(X.length>k?` 等 ${X.length} 處`:'');
-  const m=dtl(`戰爭結束了,還有 ${L.f+L.c} 個師在海外。${L.f?`在別國領土:${t(L.F,6)}。`:''}${L.c?`在我國海外領土:${t2(L.C,4)}。`:''}`,`想接他們回來:點選部隊,移動到本土的港口省份,會自動走海路。${L.F.length>6?`在別國領土的完整名單:${t(L.F,99)}。`:''}`);
+  const m=dtl(`${yr?`停戰以後,還有 ${L.f} 個師在別國。`:`戰爭結束了,還有 ${L.f+L.c} 個師在海外。`}${L.f?`${yr?'':'在別國領土:'}${t(L.F,6)}。`:''}${L.c?`在我國海外領土:${t2(L.C,4)}。`:''}`,`想接他們回來:點選部隊,移動到本土的港口省份,會自動走海路。${L.F.length>6?`在別國領土的完整名單:${t(L.F,99)}。`:''}`);
   log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('opp',m,false,L.F.length?L.F[0][0]:L.C[0][0])}
 /* 一個國家復國後,我國手上還有它原本的土地時提醒一次(0.58.2)。正在交戰、和會還沒結束時先等;超過 RV_MAX 天就不提 */
 const RV_MAX=180;

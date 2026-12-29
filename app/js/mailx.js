@@ -129,14 +129,14 @@ function wlPeace(W,me,m,add){wlFriends(me,add);const J=S.facJ||{},y=dateOf(S.day
 /* 陸地相鄰才算共同邊界(隔著海峽的不算) */
 function wlBord(a,b){for(let p=0;p<NL;p++)if(S.prov[p].c===a)for(const q of P[p].n)if(q<NL&&S.prov[q].c===b)return true;return false}
 /* 每局的順序由種子決定,同一局讀檔不會變 */
-function wlPick(W,c){const L=WL[c].filter(x=>!W.u[x]);return L[Math.floor(rh('wl',c,L.length)*L.length)]}
+function wlPick(W,c){const L=seenLess(WL[c].filter(x=>!W.u[x]));return L[Math.floor(rh('wl',c,L.length)*L.length)]}
 function wlFree(W,c){const Y=wlYr(W);if(!WL_P.has(c))return Y.n<WL_YR;const x=dateOf(S.day);if(x.m===12&&x.d>=10)return(Y.p||0)<WL_YR;return(Y.p||0)<WL_YR-1&&S.day>=wlOpen(x.y)}
 /* 每年第一封和平來信最早哪一天寄:2 月到 9 月之間,由種子決定,每年不同(不會開局第一天就來信,也不會每年同一天) */
 function wlOpen(y){return dayOf(y,2,1)+Math.floor(rh('wlo',y)*240)}
 function wlYr(W){const y=dateOf(S.day).y;if(!W.yr||W.yr.y!==y)W.yr={y,n:0};return W.yr}
 function wlSend(){const W=wlS(),L=ltrS(),me=S.player,Y=wlYr(W);if(Y.n>=WL_YR&&(Y.p||0)>=WL_YR||L.q.length&&S.day-L.last<LTR_GAP+5||S.day-L.last<LTR_GAP||S.hm&&S.day-S.hm.last<WL_HOME)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
-  const q=wlList().find(q=>wlFree(W,q[1]));if(!q)return;const[,c,t,w,i,x]=q;if(WL_P.has(c))Y.p=(Y.p||0)+1;else Y.n++;(W.from=W.from||{})[t]=S.day;W.u[x]=S.day;W.cat[c]=S.day;L.last=S.day;
+  const q=wlList().find(q=>wlFree(W,q[1]));if(!q)return;const[,c,t,w,i,x]=q;if(WL_P.has(c))Y.p=(Y.p||0)+1;else Y.n++;(W.from=W.from||{})[t]=S.day;W.u[x]=S.day;seenAdd(x);W.cat[c]=S.day;L.last=S.day;
   const ti=`${nm(t)}來信`;mailAdd(t,ti,x,w,i!=null?pname(i):null);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(t,ti,`${x}\n\n(${w})`)}
 /* 我國暫管的地期滿歸還:幾天後從還回去的最大城市寄來一封。不佔每年的額度;同一句一局只寄一次 */
 const ADM_DAYS=5,ADM_L=['代管的旗子今天降下來了。繩子打了死結,是貴國的士兵幫忙解開的。','代管的旗子今天降下來了。鑰匙放在桌上,旁邊有一張紙條,寫著哪一把比較難轉。'];
