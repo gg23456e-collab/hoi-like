@@ -60,7 +60,7 @@ function confBuild(t,wars,pot){const N=N_(t);
   return{t,d:S.day,parts,pts,pts0:{...pts},lots,decl:{},keep:{},round:0,hist:[],vic,ideo:N.ideo}}
 // ---- 電腦的估價、表態、出價 ----
 /* 沒有艦隊的國家:這塊地和它本國原有的海岸共用同一片海域(例如福建和台灣),算接得到,不用艦隊也送得過去。所有國家相同;CAPT=oldsea1 關閉 */
-function confNear(X,L){if(!S.exp||capOff('oldsea1'))return false;const Z=new Set();for(let i=0;i<NL;i++)if(P[i].tag===X&&S.prov[i].o===X&&S.prov[i].c===X&&!colonial(X,i))for(const z of P[i].s)Z.add(z);return Z.size>0&&L.ps.some(i=>P[i].s.some(z=>Z.has(z)))}
+function confNear(X,L){if(!S.exp||capOff('oldsea1')||confSubj(X)/* 附屬國由宗主國自己標,不算 */)return false;const Z=new Set();for(let i=0;i<NL;i++)if(P[i].tag===X&&S.prov[i].o===X&&S.prov[i].c===X&&!colonial(X,i))for(const z of P[i].s)Z.add(z);return Z.size>0&&L.ps.some(i=>P[i].s.some(z=>Z.has(z)))}
 function confVal(X,L,c){const N=N_(X);let v=L.base;
   if(L.kind==='land'){/* 吞併別國本土要駐軍、會有抵抗運動、沒有人力:打折;重要的地(平均勝利點高)比較值得 */const home=L.ps.filter(i=>!colonial(c.t,i)).length;if(home){const vpAvg=L.ps.reduce((s,i)=>s+PV[i],0)/L.ps.length;v*=1-.4*home/L.ps.length;if(vpAvg>=5)v*=1.3}
     const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));if(adj)v*=1.5;else if(!S.fleets.some(f=>f.tag===X)&&!confNear(X,L))v*=.6;
