@@ -139,9 +139,9 @@ ${L.map(x=>'・'+x).join('\n')}
 你可以接手軍事委員會,帶著這些後果繼續;也可以讓這一局停在這裡。`,[['接手軍事委員會',()=>{}],['到此結束',end]])}
 function coup(N){if(window.CAPT==='oldcoup')return coup0(N);const o={ws:N.war.filter(alive),fac:N.fac&&S.fac[N.fac]?S.fac[N.fac].n:'',debt:!!(N.bill&&N.bill.d+N.bill.mf>0),bk:coupBill(N)?Math.round(N.bill.d):0};o.txt=coupTxt(N,o.bk,o.ws);
   coup0(N);if(N.tag===S.player){S.cpP={d:S.day,bk:o.bk};if(typeof chron==='function')chron(`政府垮台,軍事委員會接管。${o.bk?`擴軍的帳單欠了 ${o.bk} 點。`:''}`,'loss')}N.stab=COUP.ST;addSpirit(N,'junta',COUP.DAYS);o.gs=coupGens(N);if(o.gs.length&&N.tag===S.player)log(`政變後離開的將領:${o.gs.map(g=>g.n).join('、')}。`,'warn','ppl');coupAsk(N,o)}
-function coup0(N){const bk=coupBill(N)?Math.round(N.bill.d):0;N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N.noLd=1;/* 政變後不照戰前的名單換回原本的領袖(所有國家相同) */N._m=null;
+function coup0(N){const bk=coupBill(N)?Math.round(N.bill.d):0,cw=bk||window.CAPT==='oldcoupw'?'':coupWhy(N);N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N.noLd=1;/* 政變後不照戰前的名單換回原本的領袖(所有國家相同) */N._m=null;
   const ws=N.war.slice(),hadF=!!N.fac;for(const e of ws)if(alive(e))makePeace(N.tag,e,true);if(N.fac)leaveFaction(N.tag);
-  /* 沒有在打仗、也沒有陣營的國家(例如投降後的中立小國)不寫「退出戰爭」 */log(`${nm(N.tag)}爆發政變!軍事委員會接管政府${ws.length?',退出戰爭':''}${hadF?',退出陣營':''}${ws.length||hadF?'並保持中立':''}。${bk?`擴軍的帳單欠了 ${bk} 點,發不出薪水。軍隊還在,國庫先空了。`:''}`,'big');
+  /* 沒有在打仗、也沒有陣營的國家(例如投降後的中立小國)不寫「退出戰爭」 */log(`${nm(N.tag)}爆發政變!軍事委員會接管政府${ws.length?',退出戰爭':''}${hadF?',退出陣營':''}${ws.length||hadF?'並保持中立':''}。${bk?`擴軍的帳單欠了 ${bk} 點,發不出薪水。軍隊還在,國庫先空了。`:cw?`${cw}。`:''}`,'big');
   /* 和投降相同:原本的政府垮了,欠條作廢,不算還清。CAPT=oldcoupb 恢復 */const B=N.bill;if(B&&window.CAPT!=='oldcoupb'){const had=B.d+B.mf>0;B.d=0;B.mx=0;B.mf=0;if(hasSpirit(N,'bill'))removeSpirit(N,'bill','政變,舊政府的欠款作廢');if(had&&N.tag===S.player)log('我國發生政變,舊政府欠的擴軍帳單作廢。','')}}
 function stabMult(N){return N.stab==null?1:.75+.25*Math.min(1,N.stab/.5)}
 function wsOrg(N){return N.ws==null?1:.7+.3*Math.min(1,N.ws/.5)}

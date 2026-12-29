@@ -40,7 +40,10 @@ const WL={
     '車站和學校的鐘一起響,響的時間不一樣。今天沒有人去校準。'],
   calm:['這一年,邊界沒有新的消息。我們第一次覺得,沒有消息也是好消息。',
     '防空洞改成放醬菜的地方了。溫度剛好。',
-    '印刷廠問,明年的地圖要不要先空著。我們說,今年不用了。'],
+    '印刷廠問,明年的地圖要不要先空著。我們說,今年不用了。',
+    '空襲警報器今天試響了一次。街上沒有人跑,只有一隻狗跟著叫。',
+    '今年有很多人把軍大衣拿去改。裁縫說,改成小孩的外套最多。',
+    '以前配給站前面排隊的人,現在還是每個星期三在那裡見面。他們改成下棋了。'],
   year:['今年兩國的會議只開了二十分鐘。剩下的時間,大家在討論午餐。',
     '大使館的院子種了一棵樹。園丁說,要很多年才看得出是什麼樹。',
     '兩國的電話線修好了。第一通是打錯的,兩邊還是聊了十分鐘。',
@@ -71,14 +74,30 @@ const WL={
   guar:['貴國的聲明,我們又讀了一次。一個字都沒有變,這樣很好。',
     '有學生問老師,保證是什麼意思。老師想了一下,說:就是有人先說好了會來。',
     '外交部換了新的檔案櫃。貴國的聲明還是放在第一格,比較好找。',
-    '今天沒有什麼事要通知貴國。我們想,這也值得寫一封信。'],
+    '今天沒有什麼事要通知貴國。我們想,這也值得寫一封信。',
+    '我們把貴國的聲明翻成了五種方言。有一種沒有「保證」這個詞,只好寫成「說話算話」。',
+    '議會今天為了預算吵了一整天。唯一沒有人反對的一條,是感謝貴國。',
+    '去年這個時候,大家都在問會不會打仗。今年他們在問會不會下雨。',
+    '新來的哨兵問,貴國離這裡多遠。班長說很遠。他又問,那為什麼還要管我們。班長想了一個晚上。'],
   study:['貴國寄來的一箱書到了。海關打開檢查,看了一個下午才放行。',
     '兩邊的學者為了一個小數點,寫了六封信。最後發現是印刷廠印錯了。',
-    '交換來的學者問,實驗室的茶為什麼是鹹的。我們才發現他拿錯了罐子。'],
+    '交換來的學者問,實驗室的茶為什麼是鹹的。我們才發現他拿錯了罐子。',
+    '兩邊的天文台約好同一晚看同一顆星。我們這邊下雨,請問它好看嗎。',
+    '交換來的學者學會了我們的話。他說的第一句是:這本字典是錯的。',
+    '貴國借去的書晚了三個月還。裡面夾著一張紙條,寫著對不起,和第兩百頁那題的答案。',
+    '貴國的學者回去以後,植物園那盆仙人掌開花了。他說過要通知他,所以寫了這封信。',
+    '學生問,為什麼兩國的尺刻度不一樣。兩位教授吵了一個下午,晚上一起去吃飯。',
+    '實驗失敗了四十次。第四十一次成功的時候大家都去吃午飯了,只有貴國的學者看到。',
+    '黑板上的公式寫滿了。清潔的人不敢擦,在旁邊貼了張紙條:這個還要用嗎?'],
   visit:['歡迎的紅毯收起來了。量過以後才知道,那天短了兩步。',
     '樂隊為了那次訪問,把貴國的國歌練了三個星期。現在還是會不小心吹出來。',
-    '貴國元首坐過的那張椅子,到現在都沒有人敢坐。清潔的人說,它特別乾淨。']};
+    '貴國元首坐過的那張椅子,到現在都沒有人敢坐。清潔的人說,它特別乾淨。',
+    '晚宴的菜單被廚師裱起來了。他說那天的湯其實太鹹,謝謝貴國元首喝完。',
+    '有個孩子那天忘了獻花,又把花抱回家了。現在那束花夾在他的課本裡。',
+    '那天的合照洗出來了。所有人都看著鏡頭,只有貴國元首在看窗外的鴿子。',
+    '司機說,貴國元首在車上問了他家裡的事。他到現在還在跟每個乘客講。']};
 /* 和平時的信(我國沒有在打仗),和打仗時的信分開算每年的額度 */
+const BOX_L=WL.aid[0],BOX_BACK='最後一班郵車把信退回來了。信封背面有人用鉛筆寫:椅子還在。';/* 寄過「木箱」那封信的盟友投降時(letters.js ltrFall) */
 const WL_P=new Set(['calm','year','bord','host','pxmas','away','guar','study','visit']);
 const wlOn=()=>ltrOn()&&!(typeof window!=='undefined'&&window.CAPT==='nowl');
 const wlS=()=>{const L=ltrS();return L.wl=L.wl||{u:{},cat:{},yr:null,camp:{},eq:{},back:{},lost:{},win:{},d0:S.day}};
@@ -128,14 +147,14 @@ function wlPeace(W,me,m,add){wlFriends(me,add);const J=S.facJ||{},y=dateOf(S.day
 /* 陸地相鄰才算共同邊界(隔著海峽的不算) */
 function wlBord(a,b){for(let p=0;p<NL;p++)if(S.prov[p].c===a)for(const q of P[p].n)if(q<NL&&S.prov[q].c===b)return true;return false}
 /* 每局的順序由種子決定,同一局讀檔不會變 */
-function wlPick(W,c){const L=WL[c].filter(x=>!W.u[x]);return L[Math.floor(rh('wl',c,L.length)*L.length)]}
+function wlPick(W,c){const L=seenLess(WL[c].filter(x=>!W.u[x]));return L[Math.floor(rh('wl',c,L.length)*L.length)]}
 function wlFree(W,c){const Y=wlYr(W);if(!WL_P.has(c))return Y.n<WL_YR;const x=dateOf(S.day);if(x.m===12&&x.d>=10)return(Y.p||0)<WL_YR;return(Y.p||0)<WL_YR-1&&S.day>=wlOpen(x.y)}
 /* 每年第一封和平來信最早哪一天寄:2 月到 9 月之間,由種子決定,每年不同(不會開局第一天就來信,也不會每年同一天) */
 function wlOpen(y){return dayOf(y,2,1)+Math.floor(rh('wlo',y)*240)}
 function wlYr(W){const y=dateOf(S.day).y;if(!W.yr||W.yr.y!==y)W.yr={y,n:0};return W.yr}
 function wlSend(){const W=wlS(),L=ltrS(),me=S.player,Y=wlYr(W);if(Y.n>=WL_YR&&(Y.p||0)>=WL_YR||L.q.length&&S.day-L.last<LTR_GAP+5||S.day-L.last<LTR_GAP||S.hm&&S.day-S.hm.last<WL_HOME)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
-  const q=wlList().find(q=>wlFree(W,q[1]));if(!q)return;const[,c,t,w,i,x]=q;if(WL_P.has(c))Y.p=(Y.p||0)+1;else Y.n++;(W.from=W.from||{})[t]=S.day;W.u[x]=S.day;W.cat[c]=S.day;L.last=S.day;
+  const q=wlList().find(q=>wlFree(W,q[1]));if(!q)return;const[,c,t,w,i,x]=q;if(WL_P.has(c))Y.p=(Y.p||0)+1;else Y.n++;(W.from=W.from||{})[t]=S.day;W.u[x]=S.day;seenAdd(x);W.cat[c]=S.day;L.last=S.day;
   const ti=`${nm(t)}來信`;mailAdd(t,ti,x,w,i!=null?pname(i):null);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(t,ti,`${x}\n\n(${w})`)}
 /* 我國暫管的地期滿歸還:幾天後從還回去的最大城市寄來一封。不佔每年的額度;同一句一局只寄一次 */
 const ADM_DAYS=5,ADM_L=['代管的旗子今天降下來了。繩子打了死結,是貴國的士兵幫忙解開的。','代管的旗子今天降下來了。鑰匙放在桌上,旁邊有一張紙條,寫著哪一把比較難轉。'];
@@ -186,7 +205,8 @@ const mailTel=q=>/來電$/.test(q.h||'');
 function postHTML(q){const d=dateOf(q.d),c=mailCity(q),dt=`${d.y}.${d.m}.${d.d}`;
   if(mailTel(q))return `<div class="mtel" title="電報">電報<br><span>${dt}</span></div>`;
   const t=q.t&&NATION_DEF[q.t]?q.t:S.player,r=stmH(q.d+q.x.slice(0,4))%25-12;
-  return `<div class="mstamp" title="${mxE(nm(t))}的郵票${c?`,${mxE(c)}寄出`:''}">${stampSVG(t)}<svg class="mpost" viewBox="0 0 60 60" width="56" height="56" style="transform:rotate(${r}deg)" aria-hidden="true"><circle cx="30" cy="30" r="26"/><circle cx="30" cy="30" r="22"/>${c?`<text x="30" y="24" font-size="${c.length>4?7:9}">${mxE(c.slice(0,7))}</text><path d="M9 29h42"/><text x="30" y="40" font-size="8">${dt}</text>`:`<text x="30" y="33" font-size="8.5">${dt}</text>`}</svg></div>`}
-/* 寄信時記下城市:國名來信用當時的首都 */
+  return `<div class="mstamp" title="${mxE(q.n||(typeof cityNm==='function'?cityNm(t,q.d):nm(t)))}的郵票${c?`,${mxE(c)}寄出`:''}">${stampSVG(t)}<svg class="mpost" viewBox="0 0 60 60" width="56" height="56" style="transform:rotate(${r}deg)" aria-hidden="true"><circle cx="30" cy="30" r="26"/><circle cx="30" cy="30" r="22"/>${c?`<text x="30" y="24" font-size="${c.length>4?7:9}">${mxE(c.slice(0,7))}</text><path d="M9 29h42"/><text x="30" y="40" font-size="8">${dt}</text>`:`<text x="30" y="33" font-size="8.5">${dt}</text>`}</svg></div>`}
+/* 寄信時記下城市:國名來信用當時的首都;首都在敵人手上時用它還控制的最大本土城市,一個都沒有就只蓋日期 */
+function mailFrom(t){const N=N_(t),c=N&&N.capital;if(!N||!N.alive)return -1;if(c!=null&&c>=0&&(S.prov[c].c===t||allied(t,S.prov[c].c)))return c;let b=-1;for(let i=0;i<NL;i++)if(PV[i]>=3&&P[i].tag===t&&S.prov[i].c===t&&(b<0||PV[i]>PV[b]))b=i;return b}
 {const o=window.mailAdd;window.mailAdd=function(t,h,x,w,c){o(t,h,x,w);const q=mailBox()[mailBox().length-1];if(!q||mailTel(q))return;
-  if(!c){const f=/^(.+)來信$/.exec(h||''),N=t&&N_(t);if(f&&f[1]!==nm(t)&&ltrP(f[1])>=0)c=f[1];else if(f&&N&&N.alive&&f[1]===nm(t)&&N.capital!=null&&N.capital>=0)c=pname(N.capital)}if(c)q.c=c}}
+  if(c==null){const f=/^(.+)來信$/.exec(h||''),N=t&&N_(t);if(f&&f[1]!==nm(t)&&ltrP(f[1])>=0)c=f[1];else if(f&&N&&f[1]===nm(t)){const i=mailFrom(t);if(i>=0)c=pname(i)}}if(c)q.c=c}}

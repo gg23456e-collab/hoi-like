@@ -176,13 +176,15 @@ function mods(N){if(N._m&&N._mv===N.done.length)return N._m;N._m=null;const h=id
   if(gx){const ad=(k,v)=>{if(v)m[k]=(m[k]||0)+v};ad('supStep',h('radio')+h('truck')+h('rail'));ad('mpm',.1*h('ms1')+.05*h('women'));ad('milOut',.03*h('women'));
     ad('consumer',-.05*h('ration'));ad('bombRed',.15*h('civd'));ad('winter',.5*h('mtn1'));ad('atkOrgLoss',-.15*h('ms3'))}
   N._m=m;N._mv=N.done.length;return m}
-function techCost(N,id){const t=TECH[id];const y=dateOf(S.day).y;const ahead=Math.max(0,t.y-y);return Math.round(90*(1+(S.exp&&!(typeof window!=='undefined'&&window.T_OFF&&T_OFF.ahead)?1:.5)*ahead)*/* 新版:每提前一年 +100% */(N.major?1:1.1)*(N.rboost&&N.rboost[t.l]||1))}
+function techCost(N,id,y0/* 用哪一年算,預設今年 */){const t=TECH[id];const y=y0||dateOf(S.day).y;const ahead=Math.max(0,t.y-y);return Math.round(90*(1+(S.exp&&!(typeof window!=='undefined'&&window.T_OFF&&T_OFF.ahead)?1:.5)*ahead)*/* 新版:每提前一年 +100% */(N.major?1:1.1)*(N.rboost&&N.rboost[t.l]||1))}
 const TECH_DONE={land1(N){S.prov.forEach((q,i)=>{if(q.o===N.tag&&P[i].tag===N.tag)q.sl++})}};
 // 測試版的科技前置(整理過:每條路線只有開頭沒有前置;學說之後另做)。開新局或讀檔時依 S.exp 套用,舊版不變。
 const TECH_REQ_EXP={art1:['inf1'],bmb1:['ftr1'],cas1:['ftr1'],navb1:['bmb1'],para1:['bmb1'],bb1:['cl1'],ss1:['dd1'],cv1:['bb1','navb1'],bb2:['bb1','nav2'],
   lnd1:['dd1'],con1:['ind1'],res1:['ind1'],aa1:['art1']};
 const TECH_REQ0=Object.fromEntries(TECHS.map(t=>[t.id,t.r.slice()]));
 function applyTechReq(){if(typeof useTechSet==='function'){useTechSet(!!(S&&S.exp));/* 讀舊存檔:研究中的科技不在這套科技樹就拿掉 */if(S&&S.nations)for(const N of Object.values(S.nations))if(N.res)N.res=N.res.filter(r=>TECH[r.id]);if(S&&S.exp)return}/* 新版規則用新科技樹(techx.js) */for(const t of TECHS)t.r=(S&&S.exp&&TECH_REQ_EXP[t.id]||TECH_REQ0[t.id]).slice()}
+/* 研究完成的自動暫停:30 天內只停一次,但槽都補上(或沒有可研究的科技)就重新算,下一次完成照常暫停 */
+function resRefill(N){if(S.apD&&S.apD.res!=null&&(N.res.length>=mods(N).slots||!Object.keys(TECH).some(id=>techAvail(N,id))))delete S.apD.res}
 function techAvail(N,id){const t=TECH[id];return !!t&&!has(N,id)&&t.r.every(r=>has(N,r))&&!N.res.some(r=>r.id===id)&&!(t.g&&docBlocked(N,id))/* 陸軍學說三選一 */}
 
 // ---------- 工業 ----------
@@ -320,7 +322,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   N.train=N.train.filter(t=>!t.done).concat(again)}
   // 研究
   /* 新年第一天:超前研究的懲罰按年份算,跨年後所需研究量變少,進度可能一下子就夠。先寫出原因,免得玩家以為是錯誤 */
-  if(N.tag===S.player&&S.day>0){const t0=dateOf(S.day),t1=dateOf(S.day-1);if(t0.y!==t1.y){const L=[];for(const r of N.res){const T=TECH[r.id];if(!T||T.y<t0.y)continue;const ah=T.y-t1.y;const c0=Math.round(90*(1+.5*ah)*(N.major?1:1.1)*(N.rboost&&N.rboost[T.l]||1)),c1=techCost(N,r.id);if(c1<c0)L.push(`${T.n||r.id}(所需研究量 ${c0} → ${c1},已累積 ${Math.floor(r.prog)})`)}
+  if(N.tag===S.player&&S.day>0){const t0=dateOf(S.day),t1=dateOf(S.day-1);if(t0.y!==t1.y){const L=[];for(const r of N.res){const T=TECH[r.id];if(!T||T.y<t0.y)continue;const c0=techCost(N,r.id,t1.y),c1=techCost(N,r.id);if(c1<c0)L.push(`${T.n||r.id}(所需研究量 ${c0} → ${c1},已累積 ${Math.floor(r.prog)})`)}
     if(L.length)log(`新的一年:超前研究的懲罰按年份計算,跨年後降低。${L.join('、')}。所以這幾項會比原本預計的早完成。`,'')}}
   for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){const gm0=N.tag===S.player&&typeof genOn==='function'&&genOn()?GEN_KEYS.map(k=>genMax(N,k)):null;N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(gm0)genLineNote(N,gm0);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player){log(`研究完成:${TECH[r.id].n}`,'good');if(typeof autoPauseHit==='function'&&Object.keys(TECH).some(id=>techAvail(N,id)))/* 已經沒有可研究的科技時不暫停 */autoPauseHit('res',`「${TECH[r.id].n}」研究完成,研究槽空出`)}if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
   N.res=N.res.filter(r=>!r.done);
@@ -670,6 +672,7 @@ function inSupply(u){const s=S.sup&&S.sup[u.tag];return !s||s[u.p]>0||supFresh(u
 // ---------- 每日推進 ----------
 function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.over)return;
+  _mfQ=_mfQ||[];
   S.day++;
   const dt=dateOf(S.day);
   rebuildIndex();
@@ -705,6 +708,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));
   if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];if(warDaysWithMajor(N)>0)N.ocD=ocMonths(N)*30+1;spiritDay(N);if(N.csWait)csDay(N);p2Day(N);if(!N.war.length||N._lwE&&!N.war.some(x=>N._lwE.includes(x)))N._lw0=N.stat.lostDiv;/* 停戰,或敵人全部換掉(例如義大利換邊):算新的戰爭 */N._lwE=N.war.slice();if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
+  if(S.player&&alive(S.player))resRefill(N_(S.player));/* 要在國策和研究結算之前:兩者都可能讓研究槽空出 */
   for(let i=0;i<NS.length;i++){const N=NS[i];focusDay(N);if(N.ai&&(S.day+i)%5===0)aiFocus(N)}
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}
@@ -724,7 +728,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
   subjWarDay();allyCallDay();
-  runEvents();
+  runEvents();moreFlush();
   mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
   if(S.day%30===0)autosave();
   if(S.day>=dayOf(1948,1,1)&&!S.over&&!S.cont)gameOver(overTxt());
@@ -958,15 +962,27 @@ function rtPool(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.
   /* 另外:有前線的集團軍裡,因為前線補給上限已滿而在後方待命的師(不在前線上、沒有任務),最多它的待命數;本來就閒著,調走不影響前線 */
   {const set=new Set(avail);for(const A of N.armies||[]){if(!A.front||A.reserve||!(A._rear>0)||mzLock(N,A))continue;const xs=armyUnits(N,A).filter(u=>set.has(u)&&!u.path.length&&u.att==null&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))).slice(0,A._rear);for(const u of xs)if(!mine.includes(u))mine.push(u)}}
   return{Ar,avail,mine}}
-/* 自動收復沒有部隊可以派到 b 時,寫出我國的師各被什麼綁住(只顯示,不改誰能調)。near = 走得到而且可以調的師數;走不到的(隔著海或敵區)取消命令也不會自動回來,分開寫 */
+/* 自動收復沒有部隊可以派到 b 時,寫出我國的師各被什麼綁住(只顯示,不改誰能調)。near = 走得到而且可以調的師數;走不到的取消命令也不會自動回來,分成兩種寫:同一塊陸地、但中間是敵佔的省份(寫出要先打下哪裡),和隔著海的 */
+/* 從我國的師到 b 的陸路,中間全是友方或敵佔的省份時:先少經過敵佔的省份,再挑守軍少的,最後才比距離。回傳 {f 第一個要打下的省份, k 要打下幾省(不含 b), n f 的守軍, at [[省份,師數]] f 旁邊我國的師, us 那些師, land 走得到的師數};沒有陸路或不用先打別處時回傳 null */
+function rtLand(tag,b){const D=new Float64Array(NL).fill(Infinity),pv=new Int16Array(NL).fill(-1),nE=x=>(S.at[x]||[]).filter(u=>!u.sea&&atWar(tag,u.tag)).length,H=[[0,b]];D[b]=0;
+  while(H.length){let j=0;for(let i=1;i<H.length;i++)if(H[i][0]<H[j][0])j=i;const[d,x]=H.splice(j,1)[0];if(d>D[x])continue;for(const y of NB[x]){if(y>=NL)continue;const en=atWar(tag,S.prov[y].c);if(!en&&!friendly(tag,y))continue;const c=d+1+(en?1e4+100*nE(y):0);if(c<D[y]){D[y]=c;pv[y]=x;H.push([c,y])}}}
+  let s=null,land=0;for(const u of S.units){if(u.tag!==tag||u.sea||u.p>=NL||D[u.p]===Infinity)continue;land++;if(!s||D[u.p]<D[s.p])s=u}if(!s)return null;
+  let f=-1,k=0;for(let x=s.p;x!==b&&x>=0;x=pv[x])if(atWar(tag,S.prov[x].c)){if(f<0)f=x;k++}if(f<0)return null;
+  const c={},us=[];for(const x of NB[f])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(u.tag===tag&&!u.sea){c[x]=(c[x]||0)+1;us.push(u)}
+  return{f,k,n:nE(f),at:Object.entries(c).map(([x,n])=>[+x,n]).sort((x,y)=>y[1]-x[1]),us,land,s:s.p,D}}
 function rtWhy(N,b){const tag=N.tag,{Ar,mine}=rtPool(N),M=new Set(mine),d=bfsHops(tag,[b],y=>y<NL&&friendly(tag,y));const G=()=>({n:0,obj:{},man:0,hold:0,mf:0,gar:0,fr:0,free:0}),A1=G(),A2=G();let near=0;
   for(const u of S.units){if(u.tag!==tag||u.sea)continue;const g=d[u.p]>0?A1:A2,A=u.army!=null&&Ar[u.army];g.n++;
     if(M.has(u)){g.free++;if(g===A1&&d[u.p]<=7)near++}else if(u.hg!=null||u.gar)g.gar++;else if(u.man)g.man++;else if(A&&A.obj!=null){/* 目標就是失地的集團軍本來就在收復,不必取消 */const mine0=S.prov[A.obj].o===tag&&atWar(tag,S.prov[A.obj].c),k=mine0?`${A.n}正要收復「${pname(A.obj)}」`:`${A.n}目標「${pname(A.obj)}」`;if(!mine0)g.can=1;g.obj[k]=(g.obj[k]||0)+1}else if(A&&A.hold)g.hold++;else if(A&&A.manFront)g.mf++;else g.fr++}
   const list=(g,nf)=>[...Object.entries(g.obj).sort((x,y)=>y[1]-x[1]).map(([k,n])=>`${k} ${n} 師`),...[[g.man,'手動指揮'],[g.hold,'固守'],[g.mf,'手動指定前線'],[g.gar,'駐守'],[g.fr,'守前線'],[nf?0:g.free,'空閒']].filter(x=>x[0]).map(([n,t])=>`${t} ${n} 師`)].join('、');
   const can=A1.can||A1.man||A1.hold||A1.mf,p=pname(b);
-  let t=!A1.n?`陸路走得到${p}的地方沒有我國的師`:A1.free?`空閒的 ${A1.free} 個師離${p}太遠(7 個省以內才會派)${A1.n>A1.free?`,其他走得到的師都有任務(${list(A1,1)})`:''}`:`沒有空閒的預備隊。陸路走得到${p}的 ${A1.n} 個師都有任務:${list(A1)}`;
-  t+=can?'。要收復本土,請取消部分命令,或自己調兵。':'。要收復本土,請自己調兵。';
-  if(A2.n)t+=`另外 ${A2.n} 個師隔著海或敵區${(e=>e?`(例如${e[0]} ${e[1]} 師)`:'')(Object.entries(A2.obj).sort((x,y)=>y[1]-x[1])[0])},取消命令也不會自動回來,要自己經海路調。`;
+  const X=A2.n?rtLand(tag,b):null,nL=X?X.land-A1.n:0,nS=A2.n-nL;let t;/* 不是海、是沒參戰的國家擋在中間 */const g0=nS>0?bfsHops(tag,[b],y=>y<NL):null,sea=nS>0&&S.units.some(u=>u.tag===tag&&!u.sea&&g0[u.p]>=0&&!(d[u.p]>=0)&&!(X&&X.D[u.p]<Infinity))?'隔著海或沒參戰的國家':'隔著海';
+  if(!A1.n&&X){const o=G();for(const u of X.us){const A=u.army!=null&&Ar[u.army];if(u.hg!=null||u.gar)o.gar++;else if(u.man)o.man++;else if(A&&A.obj!=null){const k=`${A.n}目標「${pname(A.obj)}」`;o.obj[k]=(o.obj[k]||0)+1}else if(A&&A.hold)o.hold++;else if(A&&A.manFront)o.mf++;else if(M.has(u))o.free++;else o.fr++}
+    t=`到${p}的陸路被敵軍擋住,要先打下${pname(X.f)}(${X.n?`敵軍 ${X.n} 師`:'沒有守軍'})${X.k>1?`,中間一共隔著 ${X.k} 個敵佔的省份`:''}。${X.at.length?`旁邊有我國的 ${X.us.length} 個師:${X.at.slice(0,3).map(([x,n])=>`${pname(x)} ${n} 師`).join('、')}${X.at.length>3?' 等':''}(${list(o)})。`:`最近的師在${pname(X.s)}。`}要打請自己下令,或替集團軍設定進攻目標。`;
+    if(nS>0)t+=`另外 ${nS} 個師${sea},要自己經海路調。`}
+  else{t=!A1.n?`陸路走得到${p}的地方沒有我國的師`:A1.free?`空閒的 ${A1.free} 個師離${p}太遠(7 個省以內才會派)${A1.n>A1.free?`,其他走得到的師都有任務(${list(A1,1)})`:''}`:`沒有空閒的預備隊。陸路走得到${p}的 ${A1.n} 個師都有任務:${list(A1)}`;
+    t+=can?'。要收復本土,請取消部分命令,或自己調兵。':'。要收復本土,請自己調兵。';
+    if(nL>0)t+=`另外 ${nL} 個師和${p}之間隔著敵佔的省份,取消命令也不會自動過來。`;
+    if(nS>0)t+=`另外 ${nS} 個師${sea}${nL>0?'':(e=>e?`(例如${e[0]} ${e[1]} 師)`:'')(Object.entries(A2.obj).sort((x,y)=>y[1]-x[1])[0])},取消命令也不會自動回來,要自己經海路調。`}
   return{near,t}}
 function playerRetake(N){const tag=N.tag,{Ar,avail,mine}=rtPool(N);
   if(!avail.length){/* 一個能調的都沒有:寫出部隊在做什麼(原本什麼都不說) */const L=homeLostList(tag).sort((a,b)=>PV[b]-PV[a]||a-b),R=N._rtN=N._rtN||{};if(L.length&&!(R.all>S.day)&&!(R[L[0]]>S.day)){R.all=S.day+30;R[L[0]]=S.day+180;log(`沒有派兵收復${pname(L[0])}:${rtWhy(N,L[0]).t}`,'warn')}return}
@@ -1667,13 +1683,17 @@ function guarAlly(a,b){const L=[];if(!gaOn())return L;for(const X of Object.valu
 function guarBetray(t,foes){const N=N_(t),G=N&&N.guarAly;if(!G)return 0;let k=0;const f=factionOf(t);for(const e of foes)if(G[e]!=null){delete G[e];if(!f||!f.m.some(m=>m!==t&&atWar(m,e)))continue;/* 那場戰爭已經結束:不算 */k++;N.guarBrk=S.day;(N.guarBrkT=N.guarBrkT||{})[e]=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);
     if(t===S.player)log(`我國跟著盟友進攻自己保證過的${nm(e)}:戰爭支持 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%。`,'warn')}return k}
 /* 已經一起打仗的盟友,又遭到新的國家進攻 */
+/* 問玩家「要不要再多打一國」:等當天的宣戰都處理完再問(義大利同一天先後向法國、英國宣戰時,問英國要不要對義大利宣戰沒有意義)。同一國同一天進攻好幾個盟友,合成一次問 */
+let _mfQ=null;
+function moreAsk(a,bs,al){const me=S.player;if(!me||!N_(me)||!N_(me).alive||N_(me).ai||!alive(a)||atWar(me,a)||allied(me,a))return;bs=bs.filter(b=>alive(b)&&atWar(a,b));if(!bs.length)return;const dv=x=>S.units.reduce((n,u)=>n+(u.tag===x&&!u.sea?1:0),0),E=[...new Set(bs.flatMap(b=>N_(b).war))].filter(e=>e!==a&&alive(e)&&atWar(me,e));
+  ask(me,al?'盟友又遭到進攻':'受保證的國家又遭到進攻',`${nm(a)}也向${bs.map(nm).join('、')}宣戰了。我國已經在和${E.slice(0,3).map(nm).join('、')}作戰,要不要再多打一個國家,由我國決定。\n\n・${nm(a)}有 ${dv(a)} 個師,我國有 ${dv(me)} 個師。\n・不參戰:不算毀約,沒有代價。之後想加入,可以到外交頁對${nm(a)}宣戰。\n・參戰:立刻和${nm(a)}進入戰爭。`,[
+    ['不參戰',()=>log(`我國沒有對${nm(a)}宣戰,繼續原本的戰爭。`,'')],
+    [`對${nm(a)}宣戰`,()=>{const b=bs.find(b=>alive(b)&&atWar(a,b));if(alive(a)&&b&&!atWar(me,a)&&!allied(me,a)&&acPair(me,[a]).length)acTell(b,[me],[a])}]],0)}
+function moreFlush(){const Q=_mfQ;_mfQ=null;for(const x of Q||[])moreAsk(x.a,x.b,x.al)}
 function moreFoe(a,b,p){const me=S.player,js=[],W=S.wjoin=S.wjoin||[],own=t=>t===me&&!N_(me).ai;
   for(const t of p.opt){if(own(t))continue;if((N_(t).ws||0)+1e-9>=acThr(t,[a],0)){if(acPair(t,[a]).length)js.push(t)}else if(!W.some(x=>x.t===t&&x.a===b&&x.es.includes(a)))W.push({t,a:b,es:[a],d:S.day})}
   acTell(b,js,[a]);const no=p.gu.filter(t=>!own(t));if(no.length&&me&&(a===me||b===me||no.some(t=>allied(me,t))))log(`${no.slice(0,4).map(nm).join('、')}已經在為${nm(b)}作戰,這次沒有對${nm(a)}宣戰。`,'');
-  if(me&&own(me)&&(p.opt.includes(me)||p.gu.includes(me))){const al=p.opt.includes(me),dv=x=>S.units.reduce((n,u)=>n+(u.tag===x&&!u.sea?1:0),0),E=N_(b).war.filter(e=>e!==a&&alive(e)&&atWar(me,e));
-    ask(me,al?'盟友又遭到進攻':'受保證的國家又遭到進攻',`${nm(a)}也向${nm(b)}宣戰了。我國已經在和${E.slice(0,3).map(nm).join('、')}作戰,要不要再多打一個國家,由我國決定。\n\n・${nm(a)}有 ${dv(a)} 個師,我國有 ${dv(me)} 個師。\n・不參戰:不算毀約,沒有代價。之後想加入,可以到外交頁對${nm(a)}宣戰。\n・參戰:立刻和${nm(a)}進入戰爭。`,[
-      ['不參戰',()=>log(`我國沒有對${nm(a)}宣戰,繼續原本的戰爭。`,'')],
-      [`對${nm(a)}宣戰`,()=>{if(alive(a)&&alive(b)&&atWar(a,b)&&!atWar(me,a)&&!allied(me,a)&&acPair(me,[a]).length)acTell(b,[me],[a])}]],0)}}
+  if(me&&own(me)&&(p.opt.includes(me)||p.gu.includes(me))){const al=p.opt.includes(me);if(!_mfQ)moreAsk(a,[b],al);else{const x=_mfQ.find(x=>x.a===a);if(x){x.b.push(b);x.al=x.al||al}else _mfQ.push({a,b:[b],al})}}}
 /* 已經開戰:手上或正在製造的、對同一國的戰爭藉口用不到了,清掉(所有國家相同) */function justEnd(x,y){const N=N_(x);if(N.justDone&&N.justDone.tgt===y)N.justDone=null;if(N.just&&N.just.tgt===y)N.just=null}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
@@ -2036,7 +2056,13 @@ const ENC_MIN=5;
 const SURP_MIN=300,SURP_R=.25;
 function surplusOf(N){const need={},gap={};for(const u of S.units)if(u.tag===N.tag){const e=UT(u).eq||{};for(const k in e){need[k]=(need[k]||0)+e[k];gap[k]=(gap[k]||0)+e[k]*Math.max(0,1-u.str)}}
   return AID_LAND_EQ.map(k=>({k,n:Math.floor((N.stock[k]||0)-(gap[k]||0)),need:Math.round(need[k]||0)}))}
-function surplusNote(N){if(!S.exp||S.day%10)return;const R=N.surpN=N.surpN||{};for(const x of surplusOf(N)){const lim=Math.max(SURP_MIN,x.need*SURP_R);if(x.n<lim){if(x.n<lim/2)delete R[x.k];continue}if(R[x.k]!=null)continue;R[x.k]=S.day;
+/* 和平時艦艇、飛機還在照打仗的數量生產(只提醒玩家):停戰滿 PMK.D 天開始記數量,每滿一年看一次,多出 PMK.R 以上就說。CAPT=oldpmk 關閉 */
+const PMK={D:30,R:.1,SH:20,AIR:200};
+const pmkN=N=>({sh:S.fleets.reduce((a,f)=>f.tag===N.tag?a+Object.values(f.ships||{}).reduce((p,q)=>p+q,0):a,0),air:Math.round(AIR_KEYS.reduce((a,k)=>a+(N.stock[k]||0),0))});
+function peaceMk(N){if(window.CAPT==='oldpmk')return;if(N.war.length){delete N.pmk;return}const d=postLastWar(N);if(d==null||S.day-d<PMK.D)return;const o=N.pmk;if(!o){N.pmk={d:S.day,...pmkN(N)};return}if(S.day-o.d<365)return;const c=pmkN(N),T=[];N.pmk={d:S.day,...c};
+  if(c.sh-o.sh>=Math.max(PMK.SH,o.sh*PMK.R))T.push(['艦艇',`${o.sh} 艘變成 ${c.sh} 艘`,'造船廠']);if(c.air-o.air>=Math.max(PMK.AIR,o.air*PMK.R))T.push(['飛機',`${o.air.toLocaleString('en')} 架變成 ${c.air.toLocaleString('en')} 架`,'飛機生產線']);if(!T.length)return;
+  log(`和平的這一年,我國的${T.map(x=>x[0]+'從 '+x[1]).join(',')}。${T.map(x=>x[2]).join('和')}還在照設定的數量做,不需要的話,可以到生產頁減少。`,'warn','eco')}
+function surplusNote(N){if(!S.exp||S.day%10)return;peaceMk(N);const R=N.surpN=N.surpN||{};for(const x of surplusOf(N)){const lim=Math.max(SURP_MIN,x.need*SURP_R);if(x.n<lim){if(x.n<lim/2)delete R[x.k];continue}if(R[x.k]!=null)continue;R[x.k]=S.day;
     log(`倉庫裡多出 ${x.n} ${x.k==='inf'?'份':x.k==='art'?'門':'輛'}${EQ[x.k].n},${x.need?`現有的師全部補滿也用不到(全軍編制共 ${x.need})`:'目前沒有任何師使用'}。可以訓練用得到它的師,或把生產線的工廠調去做別的。`,'warn')}}
 function warNotices(N){if(!S.exp||!N.war.length)return;const hit=(k,m,p)=>{log(m,k==='opp'?'good':'bad','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(k,m,false,p)};
   if(S.day%3===0){const R=S.alyR=S.alyR||{};for(const a of allyRisk(N)){if(!a.x||R[a.t]!=null&&S.day-R[a.t]<180)continue;R[a.t]=S.day;hit('ally',allyRiskTxt(a)+'。',a.p)}}
@@ -2132,9 +2158,11 @@ const retTension=(me,t,n)=>alive(t)&&N_(t).over===me?0:Math.min(RET_WTX,n*RET_WT
 /* 全部的戰爭都結束後,列出還在外國和海外領土的部隊,自動暫停一次(人少的地方排前面,最容易忘記)。只算陸地和本土不相連的地方;正在回來的不算 */
 function awayList(N){const LD=landId(),h=N.capital!=null?LD[N.capital]:-1,F={},C={};let f=0,c=0;for(const u of S.units){if(u.tag!==N.tag||u.sea||u.path.length||LD[u.p]===h)continue;const q=S.prov[u.p];if(q.c===N.tag){if(P[u.p].tag===N.tag&&!colonial(N.tag,u.p))continue;C[u.p]=(C[u.p]||0)+1;c++}else{F[u.p]=(F[u.p]||0)+1;f++}}
   const o=X=>Object.entries(X).map(([p,n])=>[+p,n]).sort((a,b)=>a[1]-b[1]||a[0]-b[0]);return{f,c,F:o(F),C:o(C)}}
-function awayDay(N){if(!S.exp||N.ai)return;if(N.war.length){N.awW=1;return}if(!N.awW||S.conf)return;delete N.awW;const L=awayList(N);if(!L.f&&!L.c)return;
+function awayDay(N){if(!S.exp||N.ai)return;if(N.war.length){N.awW=1;return}
+  /* 和平時每年 1 月 15 日再列一次還在別國領土的部隊(離停戰或上次列出滿 180 天)。CAPT=oldaway 關閉 */const x=dateOf(S.day),yr=!N.awW&&x.m===1&&x.d===15&&window.CAPT!=='oldaway'&&(d=>d!=null&&S.day-d>=180)(postLastWar(N))&&(N.awD==null||S.day-N.awD>=180);
+  if(!N.awW&&!yr||S.conf)return;delete N.awW;const L=awayList(N);if(yr){L.c=0;L.C=[]}if(!L.f&&!L.c)return;N.awD=S.day;
   const t=(X,k)=>X.slice(0,k).map(([p,n])=>`${pname(p)}(${nm(S.prov[p].c)}) ${n} 師`).join('、')+(X.length>k?` 等 ${X.length} 處`:''),t2=(X,k)=>X.slice(0,k).map(([p,n])=>`${pname(p)} ${n} 師`).join('、')+(X.length>k?` 等 ${X.length} 處`:'');
-  const m=dtl(`戰爭結束了,還有 ${L.f+L.c} 個師在海外。${L.f?`在別國領土:${t(L.F,6)}。`:''}${L.c?`在我國海外領土:${t2(L.C,4)}。`:''}`,`想接他們回來:點選部隊,移動到本土的港口省份,會自動走海路。${L.F.length>6?`在別國領土的完整名單:${t(L.F,99)}。`:''}`);
+  const m=dtl(`${yr?`停戰以後,還有 ${L.f} 個師在別國。`:`戰爭結束了,還有 ${L.f+L.c} 個師在海外。`}${L.f?`${yr?'':'在別國領土:'}${t(L.F,6)}。`:''}${L.c?`在我國海外領土:${t2(L.C,4)}。`:''}`,`想接他們回來:點選部隊,移動到本土的港口省份,會自動走海路。${L.F.length>6?`在別國領土的完整名單:${t(L.F,99)}。`:''}`);
   log(m,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('opp',m,false,L.F.length?L.F[0][0]:L.C[0][0])}
 /* 一個國家復國後,我國手上還有它原本的土地時提醒一次(0.58.2)。正在交戰、和會還沒結束時先等;超過 RV_MAX 天就不提 */
 const RV_MAX=180;

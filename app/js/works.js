@@ -13,7 +13,7 @@ const BW_T={
   rail:['第一班車準時到站。站長很緊張,把歡迎詞唸給了行李員聽。','有人買了票,坐到下一站,又坐回來。他說他沒有要去哪裡。','路邊的牛第一天看火車,第二天就不看了。'],
   school:['醫院第一天只來了一個人,他說沒有不舒服,想看看裡面長什麼樣子。','開學那天,老師點名點了兩次。第二次是因為她喜歡聽大家回答。','護士在牆上畫了量身高的線。第一個來量的是工頭。'],
   x:['兩邊的工人在中間碰頭,發現差了一個手掌寬。大家看了一會兒,決定吃完午餐再說。','第一班車過邊境的時候停了五分鐘。查票的人和對面查票的人交換了香菸。','車上的廣播說兩種語言。兩種都說,請不要把頭伸出窗外。']};
-function bwSay(k){const U=S.bwU=S.bwU||{},u=U[k]=U[k]||[];let A=BW_T[k].map((_,i)=>i).filter(i=>!u.includes(i));if(!A.length){u.length=0;A=BW_T[k].map((_,i)=>i)}const i=A[Math.floor(rh('bw'+k,S.day)*A.length)];u.push(i);return BW_T[k][i]}
+function bwSay(k){const U=S.bwU=S.bwU||{},u=U[k]=U[k]||[];let A=BW_T[k].map((_,i)=>i).filter(i=>!u.includes(i));if(!A.length){u.length=0;A=BW_T[k].map((_,i)=>i)}A=seenLess(A,z=>BW_T[k][z]);const i=A[Math.floor(rh('bw'+k,S.day)*A.length)];u.push(i);seenAdd(BW_T[k][i]);return BW_T[k][i]}
 /* ---------- 可以蓋在哪裡 ---------- */
 const bwMine=(t,i)=>i<NL&&S.prov[i].c===t&&S.prov[i].o===t;
 const bwCities=t=>{const L=[];for(let i=0;i<NL;i++)if(bwMine(t,i)&&PV[i]>=BW.VP)L.push(i);return L.sort((a,b)=>PV[b]-PV[a]||a-b)};
@@ -51,7 +51,7 @@ function bwDone(N){const w=N.bw,me=N.tag===S.player,nmw=bwName(w);delete N.bw;le
   else if(w.k==='rail'){for(const i of w.ps)S.prov[i].rl=1;m=`${nmw}通車。沿線 ${w.ps.length} 省補給上限 +${BW.CAP},本國部隊行軍 +${BW.SPD*100}%。`}
   else if(w.k==='school'){const s=(N.spirits||[]).find(x=>x.id==='bw_school');if(s){s.lv++;N._m=null}else addSpirit(N,'bw_school',0,1);city=N.capital;m='學校和醫院完工。穩定度 +3%,每月人力 +5%。'}
   else{(S.bwx=S.bwx||[]).push({a:N.tag,b:w.a,ps:bwXPs(N.tag,w.a),d:S.day});bwXSync(N.tag);bwXSync(w.a);m=`${nmw}通車。兩國穩定度 +1%,邊境兩側補給上限 +${BW.CAP},${nm(w.a)}的加入意願 +${BW.XINV}。`;if(w.a===S.player)log(`${nm(N.tag)}和我國之間的鐵路通車了。兩國穩定度 +1%,邊境兩側補給上限 +${BW.CAP}。`,'good')}
-  if(me){log(m,'good');if(typeof chron==='function')chron(m,'dip');if(typeof mailAdd==='function')mailAdd(N.tag,`${w.k==='x'?'邊境':pname(city)}來信`,w.k!=='x'&&pname(city)==='南京'?`${BW_N[w.k]}今天完工。`:bwSay(w.k),m)}refreshAll()}
+  if(me){log(m,'good');if(typeof chron==='function')chron(m,'dip');if(typeof mailAdd==='function'){const h=`${w.k==='x'?'邊境':pname(city)}來信`,x=w.k!=='x'&&pname(city)==='南京'?`${BW_N[w.k]}今天完工。`:bwSay(w.k);mailAdd(N.tag,h,x,m);if(window.ltrShow)window.ltrShow(N.tag,h,`${x}\n\n(${m})`)}}refreshAll()}
 /* 電腦:有三分之一以上的工廠閒著、點數夠、沒有大國在交戰(postOpen)才做;先做最缺的 */
 function bwAi(N){if(N.bw||(N.pp||0)<BW.AIPP||!postOpen(N))return;const id=idleCiv(N),c=consCiv(N);if(id<BW.F[0]||id*3<c)return;const f=BW.F.filter(x=>x<=id).pop(),t=N.tag;
   const own=[];for(let i=0;i<NL;i++)if(bwMine(t,i))own.push(i);const free=own.reduce((s,i)=>s+Math.max(0,S.prov[i].sl-S.prov[i].civ-S.prov[i].mil-S.prov[i].dock),0);const s=(N.spirits||[]).find(x=>x.id==='bw_school'),C=[];

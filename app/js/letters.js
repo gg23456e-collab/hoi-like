@@ -20,7 +20,10 @@ function ltrUnmark(k,t){if(S&&S.ltr)delete S.ltr.m[k+':'+t]}
 function ltrQ(id,who,grp,txt,why,o){const L=ltrS();if(L.seen[id]||L.done[grp])return false;L.seen[id]=S.day;L.done[grp]=id;o=o||{};L.q.push({id,t:who,x:txt,w:why,d:S.day,p:o.pri||1,e:S.day+(o.ttl||LTR_TTL),f:o.from||null});return true}
 /* 盟友投降:一局一封。大國,或和我國一起對同一個敵人打了 180 天以上的盟友才寄(開戰幾天就投降的小國不寄) */
 function ltrFall(t,wars){if(!ltrOn()||t===S.player)return;const me=S.player,N=N_(t),w=[...wars].filter(e=>atWar(me,e)).map(e=>Math.max(...[[t,e],[me,e]].map(k=>(S.warStart||{})[k.sort().join('-')]??S.day))),d=w.length?S.day-Math.min(...w):0;if(!w.length||!N.major&&d<180)return;
-  const x=dateOf(S.day),c=ltrCap(t);ltrQ('ally_fall',t,'ally_fall',`${nm(t)}的電台從${x.m}月${x.d}日起沒有再開機。最後一則是:「我們還在。」`,`${ltrYm(S.day)},盟友${nm(t)}投降了。`,{pri:3,ttl:90,from:c!=null&&c>=0?pname(c):nm(t)})}
+  const y=`${ltrYm(S.day)},盟友${nm(t)}投降了。`;
+  /* 這個盟友寄過「木箱」那封信:改寄退信那一封,也是一局一封(所有國家相同)。土地這時已經交出去,郵戳用昨天還控制的城市(L.c)。寄出時它可能已經是敵國的附屬國,照樣寄 */
+  if(typeof BOX_L!=='undefined'&&mailBox().some(q=>q.t===t&&q.x===BOX_L)){const L=ltrS(),k=Object.keys(L.c).map(Number).filter(i=>L.c[i]===t&&P[i].tag===t),i=k.includes(N.capital)?N.capital:k.sort((a,b)=>PV[b]-PV[a])[0];if(ltrQ('box_back',t,'box_back',BOX_BACK,y,{pri:3,ttl:90,from:nm(t)})){const q=L.q[L.q.length-1];q.n=nm(t);q.c=i!=null?pname(i):'';return}}
+  const x=dateOf(S.day),c=ltrCap(t);ltrQ('ally_fall',t,'ally_fall',`${nm(t)}的電台從${x.m}月${x.d}日起沒有再開機。最後一則是:「我們還在。」`,y,{pri:3,ttl:90,from:c!=null&&c>=0?pname(c):nm(t)})}
 function ltrCap(t){const N=N_(t);return N?(N.cap0!=null?N.cap0:N.capital):null}
 function ltrMine(i){const c=S.prov[i].c;return c===S.player||allied(S.player,c)}
 /* 部隊在這個省份裡或旁邊的師數(各國) */
@@ -144,9 +147,9 @@ function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filt
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   /* 寄件國現在是敵國就不寄(日本對中國的兩封本來就是敵國寄的);有政府才寄的信,政府不在了也不寄 */
   /* 復國以後、寄出以前又投降:不寄 */L.q=L.q.filter(q=>q.cn==null||q.cn===ltrCapN(q.t));if(!L.q.length)return;
-  const can=q=>q.id==='nanjing'||q.id==='chq_lost'||!atWar(me,q.t)&&(q.f||q.id==='guar_dead'||q.id==='cze_no'||q.id==='no_cap'||q.id==='man_sign'||alive(q.t));
+  const can=q=>q.id==='nanjing'||q.id==='chq_lost'||q.id==='box_back'||!atWar(me,q.t)&&(q.f||q.id==='guar_dead'||q.id==='cze_no'||q.id==='no_cap'||q.id==='man_sign'||alive(q.t));
   const q=L.q.filter(can).sort((a,b)=>b.p-a.p||a.d-b.d)[0];if(!q)return;L.q.splice(L.q.indexOf(q),1);L.last=S.day;
-  const ti=`${q.f||nm(q.t)}來信`;mailAdd(q.t,ti,q.x,q.w);chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');
+  const ti=`${q.f||nm(q.t)}來信`;mailAdd(q.t,ti,q.x,q.w,q.c);if(q.n)mailBox()[mailBox().length-1].n=q.n;chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');
   const tx=`${q.x}\n\n(${q.w})`;if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(q.t,ti,tx)}
 function ltrDaily(){if(!ltrOn())return;ltrScan();const L=ltrS();
   /* 滿洲國投降、東北收復:兩件事都成立才寄 */if(S.player==='CHI'&&!alive('MAN')){const i=ltrP('奉天');if(i>=0&&S.prov[i].c==='CHI'&&L.mk)ltrQ('man_sign','MAN','man_sign','瀋陽車站換回了舊站牌。站長說,他一直收在倉庫裡。','東北收復了。',{pri:4,from:'瀋陽'})}
