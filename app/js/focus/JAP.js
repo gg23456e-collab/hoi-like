@@ -52,7 +52,7 @@ const J_WARPREP={...J_EMB,f:N=>J_EMB.f(N)&&(!N||!N.ai||jOld()||!embargoed('USA',
 /* 南進:日本可能先被盟約拖進對美戰爭,這時「對美開戰準備」不跳過,完成後改問要不要進攻英國和荷蘭。CAPT=oldsouth 恢復 */
 const jSouthT=()=>window.CAPT==='oldsouth'?[]:['ENG','NET'].filter(t=>alive(t)&&!atWar('JAP',t)&&!allied('JAP',t));
 function jSouthAsk(){const l=jSouthT();if(!alive('JAP')||!atWar('JAP','USA')||!l.length)return;const n=l.map(nm).join('和');
-  ask('JAP','南方作戰',`我國已經和美國交戰。要進攻${n}在東南亞的屬地,奪取南方的油田嗎?\n\n・發動攻擊:立刻向${n}宣戰。美國已有戒備,沒有奇襲效果。\n・不要:只和現在的敵人作戰。`,[['發動攻擊',()=>{for(const t of jSouthT())declareWar('JAP',t);log(`日本發動南方作戰,向${n}宣戰。`,'big')}],['不要',()=>{}]],0)}
+  ask('JAP','南方作戰',`我國已經和美國交戰。要進攻${n}在東南亞的屬地,奪取南方的油田嗎?\n\n・發動攻擊:立刻向${n}宣戰。美國已有戒備,沒有奇襲效果。\n・不要:只和現在的敵人作戰。`+warWho('JAP',...jSouthT()),[['發動攻擊',()=>{for(const t of jSouthT())declareWar('JAP',t);log(`日本發動南方作戰,向${n}宣戰。`,'big')}],['不要',()=>{}]],0)}
 const J_FRA_DOWN={f:()=>!alive('FRA')||alive('VIC'),t:'德國戰勝法國'};
 const J_MOB={f:N=>CND.warMajor().f(N)||window.CAPT!=='oldmob'&&Object.values(S.nations).some(x=>x.major&&x.tag!==N.tag&&S.warStart[[x.tag,N.tag].sort().join('-')]!=null),t:'與大國交戰中,或已經和大國打過仗'},J_TAISEI={f:N=>jWarDays('CHI')>=1095||J_FRA_DOWN.f(N),t:'與中國交戰滿 3 年,或德國戰勝法國',v:()=>{const d=jWarDays('CHI');return d<0?'沒有與中國交戰':`與中國交戰 ${d} 天`}};
 const jCtrl=city=>{const p=provByCity(city);return p>=0&&(S.prov[p].c==='JAP'||allied('JAP',S.prov[p].c))};

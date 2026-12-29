@@ -1625,6 +1625,9 @@ function allyCallDay(){const W=S.wjoin;if(!W||!W.length)return;const by=new Map(
    玩家跳出視窗;電腦的盟友看戰爭支持度(和盟友主動宣戰同一套門檻);電腦只有保證、沒有結盟的,不自動多打一國。
    回傳 {now 一定參戰, opt 可以選擇的盟友, gu 可以選擇、只有保證的國家, es 其餘(已經在打、有互不侵犯條約等)} */
 const gaOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldga');
+/* 會開戰的事件:列出誰會跟著對 a 宣戰(規則同宣戰視窗)。只給文字,不改任何東西 */
+function warWho(a,...ts){if(a!==S.player)return '';const L=ts.filter(t=>alive(t)&&!atWar(a,t)),now=new Set(),mb=new Set();for(const t of L){const p=callPlan(a,t);p.now.forEach(x=>now.add(x));p.opt.forEach(x=>mb.add(x))}for(const t of L){now.delete(t);mb.delete(t)}for(const x of now)mb.delete(x);const T=s=>[...s].map(nm).join('、');
+  return L.length?`\n\n開戰的對象:${L.map(nm).join('、')}。\n${now.size?`會跟著對我國宣戰:${T(now)}。`:'沒有其他國家會因為陣營或保證跟著對我國宣戰。'}${mb.size?`\n可能之後才宣戰:${T(mb)}。`:''}`:''}
 function callPlan(a,b){const r={now:[],opt:[],gu:[],es:[]},B=N_(b),fb=factionOf(b),al=new Set(fb?fb.m.filter(t=>warRelevant(t,a)):[]),all=new Set(al);for(const N of Object.values(S.nations))if(N.alive&&N.guar.includes(b))all.add(N.tag);
   const foes=B.war.filter(e=>e!==a&&alive(e));for(const t of all){if(t===a||t===b)continue;if(!alive(t)||allied(t,a)||hasNap(t,a)||atWar(t,a)){r.es.push(t);continue}const O=N_(t).over;
     /* 宗主國護著自己的附屬國、附屬國跟著宗主國:照舊一定參戰 */if(!gaOn()||B.over===t||O===b||!foes.some(e=>atWar(t,e)))r.now.push(t);else if(O&&alive(O))continue;/* 附屬國跟著宗主國決定 */else(al.has(t)?r.opt:r.gu).push(t)}

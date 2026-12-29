@@ -8,6 +8,9 @@ const billStop=N=>N.war.some(e=>N_(e)&&N_(e).major);
 const billSt=N=>N.bill||(N.bill={d:0,mx:0,mf:0});
 /* 這個月的收支:正的是欠,負的是還 */
 function billFlow(N){return N.cMil-N.cCiv*(BILL.SUP+(hasSpirit(N,'bill_belt')?BILL.BELT:0))}
+/* 失去 c 座民用、m 座軍工廠以後,帳單每月怎麼變(歸還土地的視窗用);帳單和工廠都不會變時回傳空字串 */
+function billAfter(N,c,m){if(!billOn()||!(c||m))return '';const k=BILL.SUP+(hasSpirit(N,'bill_belt')?BILL.BELT:0),f0=billFlow(N),f1=(N.cMil-m)-(N.cCiv-c)*k,D=N.bill?N.bill.d:0;if(f1<=0&&f0<=0)return '';
+  const w=f=>f>.05?`每月多欠 ${billNum(f)} 點`:f<-.05?D?`每月還 ${billNum(-f)} 點`:'不欠':'不增不減';return `擴軍的帳單:${w(f0)} → ${w(f1)}(剩下 ${N.cCiv-c} 座民用工廠,養得起 ${billNum(Math.max(0,(N.cCiv-c)*k))} 座軍工廠;我國會有 ${N.cMil-m} 座)${billStop(N)?'。和大國交戰期間暫停計算':''}`}
 /* 壓力 = 欠款 ÷ 民用工廠 */
 const billP=N=>N.bill?N.bill.d/Math.max(1,N.cCiv):0;
 /* 效果跟著壓力走(到小數第一位),不設門檻 */

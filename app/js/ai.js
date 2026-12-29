@@ -1307,7 +1307,7 @@ const EVENTS=[
    /* 各方的回覆合併成一則通知,不要連跳好幾個視窗 */if(S.player==='CHI'&&ans.length)notify('西安事變',`各方回覆:${ans.join('、')}。`);
    if(S.player!=='CHI')notify('西安事變','蔣中正在西安被扣押後同意停止剿共,國共兩黨與各地軍閥組成抗日統一戰線。')}},
  {id:'marco',d:[1937,7,7],cond:()=>alive('JAP')&&alive('CHI')&&!atWar('JAP','CHI'),run(){
-   ask('JAP','盧溝橋事變','北平郊外的盧溝橋發生衝突。要藉機對中國發動全面戰爭嗎?',[['全面侵華',()=>declareWar('JAP','CHI',{call:true})],['就地解決',()=>{const m='盧溝橋的衝突就地解決,日本和中國沒有開戰。',me=S.player==='JAP'||S.player==='CHI';log(m,me?'big':'');if(me&&typeof chron==='function')chron(m,'dip')}]],0,'CHI')}},
+   ask('JAP','盧溝橋事變','北平郊外的盧溝橋發生衝突。要藉機對中國發動全面戰爭嗎?'+warWho('JAP','CHI'),[['全面侵華',()=>declareWar('JAP','CHI',{call:true})],['就地解決',()=>{const m='盧溝橋的衝突就地解決,日本和中國沒有開戰。',me=S.player==='JAP'||S.player==='CHI';log(m,me?'big':'');if(me&&typeof chron==='function')chron(m,'dip')}]],0,'CHI')}},
 /* 1937 年底日中沒有開戰:只有文字,沒有數值(玩家是日本或中國時) */
  {id:'quietwinter',d:[1937,12,15],cond:()=>S.exp&&alive('JAP')&&alive('CHI')&&!atWar('JAP','CHI')&&!(S.warStart&&S.warStart['CHI-JAP']!=null)&&(S.player==='JAP'||S.player==='CHI'),run(){
    if(typeof chron==='function')chron('北平的冬天:華北無異狀。這一年,日本和中國沒有開戰。','dip');
@@ -1352,23 +1352,23 @@ const EVENTS=[
    if(!N_('GER').ai)ask('GER','德蘇互不侵犯條約','與蘇聯簽訂互不侵犯條約並劃分東歐勢力範圍?',[['簽署',()=>{if(!N_('SOV').ai)ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐。',[['簽署',go],['拒絕',()=>{}]],0);else go()}],['不要',()=>{}]],0);
    else ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>{}]],0)}},
  {id:'weiss',d:[1939,9,1],cond:()=>alive('GER')&&alive('POL')&&!atWar('GER','POL')&&!everWar('GER','POL'),run(){
-   ask('GER','白色方案','進攻波蘭的計畫已就緒。英法可能因此參戰。要發動進攻嗎?',[['進攻波蘭',()=>declareWar('GER','POL')],['暫緩',()=>{}]],0)}},
+   ask('GER','白色方案','進攻波蘭的計畫已就緒。英法可能因此參戰。要發動進攻嗎?'+warWho('GER','POL'),[['進攻波蘭',()=>declareWar('GER','POL')],['暫緩',()=>{}]],0)}},
  {id:'sovpol',d:[1939,9,17],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('POL')&&atWar('GER','POL')&&!atWar('SOV','POL'),run(){
-   ask('SOV','進軍波蘭東部','依照秘密議定書,蘇聯可以進軍波蘭東部。要行動嗎?(選「進軍」會對波蘭宣戰。你的集團軍不會自己越境:要替集團軍設定進攻目標,才會進入波蘭)',[['進軍',()=>{declareWar('SOV','POL');if(S.player==='SOV')log('已對波蘭宣戰。集團軍不會自己越境:請在陸軍分頁替集團軍設定進攻目標(例如波蘭東部的城市),部隊才會進入波蘭;波蘭投降時,誰佔領的土地就歸誰。','warn')}],['不要',()=>{}]],0)}},
+   ask('SOV','進軍波蘭東部','依照秘密議定書,蘇聯可以進軍波蘭東部。要行動嗎?(選「進軍」會對波蘭宣戰。你的集團軍不會自己越境:要替集團軍設定進攻目標,才會進入波蘭)'+warWho('SOV','POL'),[['進軍',()=>{declareWar('SOV','POL');if(S.player==='SOV')log('已對波蘭宣戰。集團軍不會自己越境:請在陸軍分頁替集團軍設定進攻目標(例如波蘭東部的城市),部隊才會進入波蘭;波蘭投降時,誰佔領的土地就歸誰。','warn')}],['不要',()=>{}]],0)}},
  {id:'winter',d:[1939,11,30],cond:()=>alive('SOV')&&alive('FIN')&&!atWar('SOV','FIN')&&!N_('FIN').fac,run(){
-   ask('SOV','冬季戰爭','芬蘭拒絕了領土交換的要求。要進攻芬蘭嗎?',[['進攻',()=>declareWar('SOV','FIN')],['不要',()=>{}]],0)}},
+   ask('SOV','冬季戰爭','芬蘭拒絕了領土交換的要求。要進攻芬蘭嗎?'+warWho('SOV','FIN'),[['進攻',()=>declareWar('SOV','FIN')],['不要',()=>{}]],0)}},
  {id:'winterpeace',d:[1940,3,13],cond:()=>atWar('SOV','FIN')&&alive('FIN')&&alive('SOV'),run(){
    const go=()=>makePeace('SOV','FIN',true);
    if(!N_('FIN').ai)ask('FIN','莫斯科和約','蘇聯提議停戰,依戰況開和談(佔優勢的一方用談判點換對方的地,沒換走的地歸還)。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);
    else if(!N_('SOV').ai)ask('SOV','莫斯科和約','芬蘭願意停戰,依戰況開和談(佔優勢的一方用談判點換對方的地,沒換走的地歸還)。要接受嗎?',[['接受',go],['繼續戰鬥',()=>{}]],0);else go()}},
  {id:'weser',d:[1940,4,9],cond:()=>alive('GER')&&(atWar('GER','ENG')||atWar('GER','FRA'))&&alive('NOR')&&!everWar('GER','NOR'),run(){
-   ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。',[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
+   ask('GER','威悉演習','進攻丹麥與挪威,確保瑞典鐵礦的運輸?\n後果:德國會對丹麥與挪威宣戰。'+warWho('GER','DEN','NOR'),[['進攻',()=>{if(alive('DEN'))declareWar('GER','DEN');declareWar('GER','NOR')}],['不要',()=>{}]],0)}},
  {id:'gelb',d:[1940,5,10],cond:()=>alive('GER')&&atWar('GER','FRA'),run(){
-   ask('GER','黃色方案',`經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰${S.exp?((N_('GER').spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)?',並獲得 120 天的「閃擊攻勢」:裝甲師進攻 +60%,步兵不受影響。':'。目前沒有「閃擊戰」精神,不會有進攻加成(完成國策「機動戰的實踐」可以取得)。'):',並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。'}`,[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;if(!S.exp)log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
+   ask('GER','黃色方案',`經由荷蘭、比利時、盧森堡繞過馬其諾防線進攻法國?\n後果:德國會對荷蘭、比利時、盧森堡宣戰${S.exp?((N_('GER').spirits||[]).some(s=>SPIRITS[s.id]&&SPIRITS[s.id].blitz)?',並獲得 120 天的「閃擊攻勢」:裝甲師進攻 +60%,步兵不受影響。':'。目前沒有「閃擊戰」精神,不會有進攻加成(完成國策「機動戰的實踐」可以取得)。'):',並獲得 120 天閃電戰加成(進攻力 +30%,裝甲 +50%)。'}`+warWho('GER','NET','BEL','LUX'),[['進攻低地國家',()=>{for(const t of['NET','BEL','LUX'])if(alive(t))declareWar('GER',t);S.blitz=S.blitz||{};S.blitz.GER=S.day+120;if(!S.exp)log('閃電戰:德軍進攻力 +30%(裝甲 +50%),持續 120 天。','warn')}],['不要',()=>{}]],0)}},
  {id:'itawar',d:[1940,6,10],cond:()=>alive('ITA')&&alive('GER')&&allied('ITA','GER')&&['FRA','ENG'].some(t=>alive(t)&&atWar('GER',t)&&!atWar('ITA',t))/* 已經和英法交戰(例如玩家自己宣戰)就不再問 */,run(){
-   ask('ITA','義大利參戰',(!alive('FRA')||surrenderInfo(N_('FRA')).capLost||surrenderInfo(N_('FRA')).total>=surrenderInfo(N_('FRA')).thr*.3?'德國在西線節節勝利。':'德國和英法的戰爭已經打了一年,還沒有分出勝負。')+'義大利要對英法宣戰嗎?',[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
+   ask('ITA','義大利參戰',(!alive('FRA')||surrenderInfo(N_('FRA')).capLost||surrenderInfo(N_('FRA')).total>=surrenderInfo(N_('FRA')).thr*.3?'德國在西線節節勝利。':'德國和英法的戰爭已經打了一年,還沒有分出勝負。')+'義大利要對英法宣戰嗎?'+warWho('ITA',...['FRA','ENG'].filter(t=>atWar('GER',t))),[['宣戰',()=>{for(const t of['FRA','ENG'])if(alive(t)&&atWar('GER',t))declareWar('ITA',t)}],['保持中立',()=>{}]],0)}},
  {id:'grc',d:[1940,10,28],cond:()=>alive('ITA')&&alive('GRE')&&!atWar('ITA','GRE')&&N_('ITA').war.length>0,run(){
-   ask('ITA','進攻希臘','從阿爾巴尼亞進攻希臘?',[['進攻',()=>declareWar('ITA','GRE')],['不要',()=>{}]],0)}},
+   ask('ITA','進攻希臘','從阿爾巴尼亞進攻希臘?'+warWho('ITA','GRE'),[['進攻',()=>declareWar('ITA','GRE')],['不要',()=>{}]],0)}},
  {id:'tripartite',d:[1940,11,20],cond:()=>S.fac.AX&&alive('GER'),run(){
    for(const t of['HUN','ROM','BUL'])if(alive(t)&&!N_(t).fac&&!atWar(t,'GER')&&!N_(t).war.length)ask(t,'三國同盟條約','德國邀請你加入軸心國。',[['加入',()=>joinFaction(t,'AX')],['拒絕',()=>{}]],0)}},
  {id:'baltic',d:[1940,6,15],cond:()=>S.fired.pactOK&&alive('SOV'),run(){
@@ -1377,9 +1377,9 @@ const EVENTS=[
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='ROM'&&((P[i].lon>27.4&&P[i].lat>45.6)||(P[i].lat>47.6&&P[i].lon>25.2)))l.push(i);/* 比薩拉比亞在多瑙河口以北:加拉茨、康斯坦察是羅馬尼亞本土 */
    ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒','蘇聯要求割讓比薩拉比亞與北布科維納。',[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM')]],0)],['不要',()=>{}]],0)}},
  {id:'yugo',d:[1941,4,6],cond:()=>alive('GER')&&alive('YUG')&&!atWar('GER','YUG')&&!everWar('GER','YUG')&&N_('GER').war.length>0&&alive('ITA')&&allied('ITA','GER')/* 巴爾幹戰役是為了救援義大利:義大利和德國同陣營才觸發 */,run(){
-   ask('GER','進攻南斯拉夫','南斯拉夫發生反德政變。要進攻南斯拉夫(並支援義大利對希臘的作戰)嗎?',[['進攻',()=>{declareWar('GER','YUG',{call:true});if(alive('GRE')&&!atWar('GER','GRE'))declareWar('GER','GRE')}],['不要',()=>{}]],0)}},
+   ask('GER','進攻南斯拉夫','南斯拉夫發生反德政變。要進攻南斯拉夫(並支援義大利對希臘的作戰)嗎?'+warWho('GER','YUG','GRE'),[['進攻',()=>{declareWar('GER','YUG',{call:true});if(alive('GRE')&&!atWar('GER','GRE'))declareWar('GER','GRE')}],['不要',()=>{}]],0)}},
  {id:'barbarossa',d:[1941,6,22],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!everWar('GER','SOV'),run(){
-   ask('GER','巴巴羅薩行動','對蘇聯發動全面進攻?',[['發動進攻',()=>{declareWar('GER','SOV',{call:true});if(alive('FIN')&&!atWar('FIN','SOV')&&!N_('FIN').fac&&N_('FIN').ai)declareWar('FIN','SOV',{silent:true})}],['暫緩',()=>{}]],0)}},
+   ask('GER','巴巴羅薩行動','對蘇聯發動全面進攻?'+warWho('GER','SOV'),[['發動進攻',()=>{declareWar('GER','SOV',{call:true});if(alive('FIN')&&!atWar('FIN','SOV')&&!N_('FIN').fac&&N_('FIN').ai)declareWar('FIN','SOV',{silent:true})}],['暫緩',()=>{}]],0)}},
  {id:'usa',d:[1941,12,12],cond:()=>alive('GER')&&alive('USA')&&!atWar('USA','GER')&&!allied('USA','GER')&&(!S.exp||window.CAPT==='oldusa'||atWar('USA','JAP')&&allied('JAP','GER')||!!(S.firedD&&S.firedD.usa_atl>0))/* 新規則:美日已開戰且日德同陣營(德國依盟約對美宣戰),或美國走了「大西洋護航」路線,才觸發 */,run(){
    ask('USA','對德宣戰','德國與義大利仍在歐洲作戰。美國要加入同盟國,對軸心國宣戰嗎?',[['加入同盟國',()=>{if(S.fac.AL&&!N_('USA').fac)joinFaction('USA','AL');if(!atWar('USA','GER'))declareWar('USA','GER',{call:true});if(alive('ITA')&&!atWar('USA','ITA')&&allied('ITA','GER'))declareWar('USA','ITA')}],['維持中立',()=>{}]],0)}},
 ];

@@ -17,8 +17,10 @@ Object.assign(SPIRITS,{
   post_army:{n:'留下常備軍',d:'和平時期仍維持一支隨時能出動的軍隊。',m:{orgMax:.05,consumer:.05},...POST_END},
 });
 Object.assign(SPIRIT_TXT,{mobPeace:x=>`平時動員門檻降為 ${Math.round((1+x)*100)}%(停戰時沒超過動員門檻的話,已經有的師不受罰;原本就超過的部分照樣受罰)`});
+/* 讓他們回家:有代價的戰時動員一起結束,加成和代價都沒了(所有國家相同) */
+const POST_WARSP=['ger_totalwar','ger_labor','gl_hj','sov_labor','sl_mob','sov_227','il_ration','il_women','cl_grain','cl_draft','fl_reserve','fl_mil','ul_women','ul_bigarmy','jl_gakuto'];
 /* 復員開始時記下現在的動員率:已經有的師不受罰,之後只能往下降(和停戰後復員同一套規則) */
-function postHome(N){if(N._lw==null){const i=mobInfo(N);N._lwR=Math.min(i.thr,i.r)/* 原本就超編的,不會因此變輕鬆 */;N._lw=S.day;N._lwD=null}addSpirit(N,'post_home',POST_DAYS)}
+function postHome(N){if(N._lw==null){const i=mobInfo(N);N._lwR=Math.min(i.thr,i.r)/* 原本就超編的,不會因此變輕鬆 */;N._lw=S.day;N._lwD=null}addSpirit(N,'post_home',POST_DAYS);if(!(typeof window!=='undefined'&&window.CAPT==='oldhomesp'))for(const s of POST_WARSP)removeSpirit(N,s,'戰爭結束,動員解除')}
 // ---------- 第二組「重建」 ----------
 /* 付出的部分維持一年,再次開戰也不提早結束(不能靠宣戰賴帳) */
 const POST_CIV=4,POST_AIDN=4,POST_AIDC=2,POST_WT=5;
@@ -68,7 +70,7 @@ const L_FOES={f:N=>postFoes(N).length>0,get t(){const N=typeof S!=='undefined'&&
 /* 電腦的選擇:自己的本土被打過就公開審判,沒被打過就翻過去 */
 const L_AITRIAL={f:N=>!N.ai||postHurt(N.tag),t:''},L_AIMERCY={f:N=>!N.ai||!postHurt(N.tag),t:''};
 const POST_TREE=()=>[
-  {id:'post_home',n:'讓他們回家',branch:'pol',tier:'m',post:1,x:0,y:100,excl:['post_army'],avail:L_POST,ai:200,d:'車站的公告欄換了內容。以前貼的是名單,現在貼的是班次。',fx:[['fn',EFX.spirit.t('post_home',POST_DAYS),postHome]]},
+  {id:'post_home',n:'讓他們回家',branch:'pol',tier:'m',post:1,x:0,y:100,excl:['post_army'],avail:L_POST,ai:200,d:'車站的公告欄換了內容。以前貼的是名單,現在貼的是班次。',fx:[['fn',EFX.spirit.t('post_home',POST_DAYS)+';結束戰時動員的精神(例如總體戰、糧食配給、婦女投入生產),加成和代價都沒有了',postHome]]},
   {id:'post_army',n:'留下常備軍',branch:'mil',tier:'m',post:1,x:1,y:100,excl:['post_home'],avail:L_POST,ai:201,d:'操場的燈還是每天五點亮。只是沒有人再問,今天會不會出發。',fx:[['spirit','post_army',POST_DAYS]]},
   {id:'post_own',n:'先修好自己的家',branch:'ind',tier:'m',post:1,x:0,y:101,reqAny:['post_home','post_army'],excl:['post_aid'],avail:L_BOTH(L_POST2,L_POSTOWN),ai:202,d:'第一批玻璃送到了。大家決定先給學校。',fx:[['fn',`本土民用工廠 +${POST_CIV};`+EFX.spirit.t('post_own',POST_DAYS),postOwn]]},
   {id:'post_aid',n:'一起重建',branch:'dip',tier:'m',post:1,x:1,y:101,reqAny:['post_home','post_army'],excl:['post_own'],avail:L_BOTH(L_POST2,L_POSTAID),ai:203,d:'箱子上印著我們的字。打開箱子的人,看不懂,但知道是什麼意思。',fx:[['fn',`最多 ${POST_AIDN} 個本土曾被佔領的國家,各得到民用工廠 +${POST_AIDC},加入我國陣營的意願 +10(盟友優先,再來是離我國近的;和我國或盟友交戰的除外);世界緊張度 −${POST_WT};`+EFX.spirit.t('post_aid',POST_DAYS),postAid]]},

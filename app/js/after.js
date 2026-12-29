@@ -90,24 +90,25 @@ function afWeigh(me,t){const N=N_(me),f=afFac(me,t),all=Math.max(1,(N.cCiv||0)+(
 function afAi(me,t){const w=afWeigh(me,t);if(w.go>=w.keep)return afHand(me,t);if(w.go>=w.keep*.5)return afDate(me,t,w.go>=w.keep*.8?1:w.go>=w.keep*.65?2:3);afNo(me,t)}
 function afAiDue(me,t){const w=afWeigh(me,t),v=afP(me,t);if(!v.ext&&w.keep>w.go+.1)return afExt(me,t);if(v.ext&&w.keep>w.go+.25)return afBreak(me,t);afHand(me,t,true)}
 /* ---------- 視窗 ---------- */
+const afBill=(me,t)=>{const f=afFac(me,t),s=typeof billAfter==='function'?billAfter(N_(me),f.c,f.m):'';return s?'\n  '+s+'。':''};
 function afLose(me,t){const f=afFac(me,t),sub=afSub(me,t),L=afLand(me,t),o=[];if(L.length)o.push(`${L.slice(0,4).map(pname).join('、')}${L.length>4?` 等 ${L.length} 省`:''}`);if(f.c)o.push(`民用工廠 ${f.c}`);if(f.m)o.push(`軍工廠 ${f.m}`);
   if(sub){const D=S.units.filter(u=>u.tag===t).length;o.push(`它的 ${D} 個師不再跟著我國參戰`)}return o.join('、')||'沒有工廠'}
 const afRise=(me,t,x)=>afSub(me,t)?`獨立運動 +${Math.round(x*100)}%`:afLand(me,t).some(occupiedForeign)?`那裡的抵抗 +${Math.round(x*100)}%`:'';
 const afJ=(...L)=>L.filter(Boolean).join('、');
 function afAsk(me,t,own){const v=afP(me,t),n=v?v.n:0,brk=v&&v.brk,N=N_(me),name=afNm(t),sub=afSub(me,t),op=[['還給他們',()=>{const r=afHand(me,t);if(!r.ok)toast(`現在不能歸還:${r.why}。`,'warn')}]];
   if(!brk)for(const y of[1,2,3])op.push([`${['','一','兩','三'][y]}年後還`,()=>afDate(me,t,y)]);op.push(own?['先不談',()=>{}]:['不談',()=>afNo(me,t)]);
-  const T=[`・還給他們:${sub?'它恢復主權'+(N.fac?',留在我國的陣營':''):!alive(t)?`${name}復國${N.fac?',加入我國的陣營':''}`:'土地全部歸還'}。馬上失去:${afLose(me,t)}。${name}的加入意願 +${AF.GIVE},其他和平的國家 +${AF.OTH}(最多 +${AF.OTHX}),我國穩定度 +2%,維持一年。`];
+  const T=[`・還給他們:${sub?'它恢復主權'+(N.fac?',留在我國的陣營':''):!alive(t)?`${name}復國${N.fac?',加入我國的陣營':''}`:'土地全部歸還'}。馬上失去:${afLose(me,t)}。${name}的加入意願 +${AF.GIVE},其他和平的國家 +${AF.OTH}(最多 +${AF.OTHX}),我國穩定度 +2%,維持一年。${afBill(me,t)}`];
   if(!brk)T.push(`・訂一個日期:期間工廠和資源照舊,${sub?'獨立運動':'抵抗'}不會增加。準時還,${name}的加入意願 +${AF.KEPT},其他和平的國家 +${AF.OTH}。\n  到期不還:可以延一次、一年(${afJ(`穩定度 −${-AF.EXTS*100}%`,afRise(me,t,AF.EXT))});反悔的話,${afJ(`穩定度 −${-AF.BRKS*100}%`,`所有國家的加入意願 −${-AF.BRK}(三年)`,afRise(me,t,AF.BRI))}。又和大國開戰時,日期會暫停。`);
   if(!own)T.push(`・不談:${afRise(me,t,AF.NOM)?afRise(me,t,AF.NOM).replace(' +',' 每月 +'):`那裡沒有抵抗運動,但不談的期間,其他和平的國家加入意願 −${AF.OTH}`}。${n?'他不會再來,之後要談,可以到外交頁找他。':'一年後他會再來一次。'}`);
   const say=own?`我國請${name}的代表來一趟。`:afSay(n?'again':afCalm(me,t)?'calm':'first',me,t);
   ask(me,`${name}的代表`,`${say}\n\n${T.join('\n')}`,op,op.length-1)}
 function afAskDue(me,t){const v=afP(me,t),name=afNm(t),op=[['照約定還',()=>{const r=afHand(me,t,true);if(!r.ok)toast(`現在不能歸還:${r.why}。`,'warn')}]];if(!v.ext)op.push(['延後一年',()=>afExt(me,t)]);op.push(['不還了',()=>afBreak(me,t)]);
-  ask(me,`約定的日子:${name}`,`${afSay('due',me,t)}\n\n・照約定還:失去${afLose(me,t)}。${name}的加入意願 +${AF.KEPT},其他和平的國家 +${AF.OTH}。${v.ext?'':`\n・延後一年:${afJ(`穩定度 −${-AF.EXTS*100}%`,afRise(me,t,AF.EXT))}。只能延一次。`}\n・不還了:${afJ(`穩定度 −${-AF.BRKS*100}%`,`所有國家的加入意願 −${-AF.BRK}(三年)`,afRise(me,t,AF.BRI))}。`,op,0)}
+  ask(me,`約定的日子:${name}`,`${afSay('due',me,t)}\n\n・照約定還:失去${afLose(me,t)}。${name}的加入意願 +${AF.KEPT},其他和平的國家 +${AF.OTH}。${afBill(me,t)}${v.ext?'':`\n・延後一年:${afJ(`穩定度 −${-AF.EXTS*100}%`,afRise(me,t,AF.EXT))}。只能延一次。`}\n・不還了:${afJ(`穩定度 −${-AF.BRKS*100}%`,`所有國家的加入意願 −${-AF.BRK}(三年)`,afRise(me,t,AF.BRI))}。`,op,0)}
 /* 外交頁:約定的狀態與「談之後的事」按鈕 */
 function afHTML(t){const me=S.player;if(!me||!afOn()||N_(me).over||!afCan(me,t))return '';const v=afP(me,t),w=afWhy(me,t)||(afBig(N_(me))?'正在和大國交戰':''),d=v&&v.k==='due'?dateOf(v.due):null;
   const s=d?`約定 ${d.y}/${d.m}/${d.d} 以前歸還(還有 ${Math.max(0,v.due-S.day)} 天${afBig(N_(me))?',交戰中暫停':''})。`:v?`${v.brk?'答應過歸還,沒有做到。':'上次沒有談成。'}${afSub(me,t)?`獨立運動每月 +${AF.NOM*100}%。`:afLand(me,t).some(occupiedForeign)?`抵抗每月 +${AF.NOM*100}%。`:`其他和平的國家加入意願 −${AF.OTH}。`}`:'';
   return `<div class="row small"><span class="grow">之後的事:${s||'還沒有談過。'}</span><button class="sm" data-act="aftalk" data-k="${t}"${w?` disabled title="${w}"`:` title="${d?'可以提早歸還':'還給他們,或訂一個日期'}"`}>${d?'提早歸還':'談之後的事'}</button></div>`}
-function afTalk(t){const me=S.player;if(!afCan(me,t)||afWhy(me,t))return;const v=afP(me,t);if(v&&v.k==='due')return ask(me,`提早歸還:${afNm(t)}`,`失去:${afLose(me,t)}。\n${afNm(t)}的加入意願 +${AF.KEPT},其他和平的國家 +${AF.OTH}。`,[['現在就還',()=>afHand(me,t,true)],['再等等',()=>{}]],1);afAsk(me,t,true)}
+function afTalk(t){const me=S.player;if(!afCan(me,t)||afWhy(me,t))return;const v=afP(me,t);if(v&&v.k==='due')return ask(me,`提早歸還:${afNm(t)}`,`失去:${afLose(me,t)}。\n${afNm(t)}的加入意願 +${AF.KEPT},其他和平的國家 +${AF.OTH}。${afBill(me,t)}`,[['現在就還',()=>afHand(me,t,true)],['再等等',()=>{}]],1);afAsk(me,t,true)}
 /* ---------- 每天 ---------- */
 function afDay(){if(!afOn())return;const m1=dateOf(S.day).d===1;
   for(const N of Object.values(S.nations)){if(!N.alive)continue;const me=N.tag,A=N.af;
