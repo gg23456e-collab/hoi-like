@@ -793,6 +793,10 @@ function escDead(tag,p,q){const ok=x=>x<NL&&x!==p&&friendly(tag,x)&&!hostileAt(t
   const g=[q],seen=new Set(g);for(let i=0;i<g.length;i++){if(caps.has(g[i])||g.length>60)return'';for(const y of NB[g[i]])if(ok(y)&&!seen.has(y)){seen.add(y);g.push(y)}}
   return g.some(x=>P[x].s.length)?'sea':'none'}
 function escRouteTxt(tag,p,esc){const L=esc.slice(0,2),D=L.map(q=>escDead(tag,p,q)),dead=L.filter((q,i)=>D[i]);return`退路只剩${L.map(pname).join('、')}`+(dead.length?`(${dead.length<L.length?dead.map(pname).join('、')+'是死路:':'是死路:'}從那裡沒有陸路回到本土或盟國的主要領土,${D.includes('sea')?'只能再靠港口海運':'也沒有港口'})`:'')}
+/* 真的沒有地方可撤(旁邊的退路都是死路,自己和退路也都沒有能運兵回去的港口):不叫人撤,改寫做得到的事。只改文字 */
+function encStay(tag,p,esc){const port=x=>P[x].s.length&&!seaEvacNo(tag,[x]);/* 被圍的就是首都時,退路那邊當然連不到首都;後面還有 4 省以上就算有地方去(例如華沙旁邊還有大片波蘭) */const cap=Object.values(S.nations).some(X=>X.alive&&X.capital===p),big=q=>{const g=[q],seen=new Set([p,q]);for(let i=0;i<g.length&&g.length<4;i++)for(const y of NB[g[i]])if(y<NL&&!seen.has(y)&&friendly(tag,y)&&!hostileAt(tag,y)){seen.add(y);g.push(y)}return g.length>=4};
+  if(port(p)||esc.some(q=>{const d=escDead(tag,p,q);return!d||d==='sea'&&port(q)||cap&&big(q)}))return'';
+  return`${esc.length?`撤過去一樣會被圍住,建議守在這裡,讓累的師輪流到${esc.slice(0,2).map(pname).join('、')}休整`:'撤不出去,建議守住,等援軍打通'}。真的守不住時,集中還能打的師,往敵軍較少的方向打開缺口。`}
 function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=S.sup&&S.sup[tag];if(!sup)return;N._pk=N._pk||{};const cnt={};
   for(const u of S.units)if(u.tag===tag&&!u.sea&&!u.dead)cnt[u.p]=(cnt[u.p]||0)+1;
   for(const k in cnt){const p=+k,n=cnt[p];if(n<4||!(sup[p]>0)||(N._pk[p]!=null&&S.day-N._pk[p]<30))continue;
@@ -800,7 +804,7 @@ function pocketCheck(tag){const N=N_(tag);if(!N||!N.war.length)return;const sup=
     /* 和上次警告比:倍數沒有明顯上升(不到 1.25 倍)、通道沒有變少,只記紀錄不暫停 */const pv=PS[p];const calm=!!pv&&r<pv.r*1.25&&esc.length>=pv.e;PS[p]={r:calm?pv.r:r,e:calm?pv.e:esc.length};
     /* 最近 30 天在這一省守住過(攻方失敗):寫進警告,只記紀錄不暫停 */
     const held=(S.btLog||[]).filter(b=>b.E===p&&!b.won&&(b.dt===tag||allied(tag,b.dt))&&S.day-b.d1<=30).pop();
-    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const mTxt=`${pname(p)}的 ${n} 個${nm(tag)}師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,${esc.length?escRouteTxt(tag,p,esc):P[p].s.length?'陸上沒有退路,只靠港口海運':'已經沒有退路'}。建議趁補給線還在時撤出,或增援。`+(tag===S.player&&P[p].s.length&&esc.length<2?seaEvacNo(tag,[p]):'')+(()=>{if(tag!==S.player)return'';const m=D.filter(u=>u.tag===tag&&u.man&&u.ck==null).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})();const mDt=`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;倍數是連盟軍一起算)`:''}。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');const msg=dtl(mTxt,mDt);
+    N._pk[p]=S.day;const nA=D.filter(u=>u.tag!==tag).length;const stay=encStay(tag,p,esc);const mTxt=`${pname(p)}的 ${n} 個${nm(tag)}師有被包圍的危險:${land.length} 個相鄰省份有 ${en.length} 個是敵方,${esc.length?escRouteTxt(tag,p,esc):P[p].s.length?'陸上沒有退路,只靠港口海運':'已經沒有退路'}。${stay?stay:'建議趁補給線還在時撤出,或增援。'}`+(tag===S.player&&P[p].s.length&&esc.length<2?seaEvacNo(tag,[p]):'')+(()=>{if(tag!==S.player||stay)return'';const m=D.filter(u=>u.tag===tag&&u.man&&u.ck==null).length;return m?(m===n?'這些師都是你親自下令的,不會自動撤退,要撤請自己下令。':`其中 ${m} 個師是你親自下令的,不會自動撤退,要撤請自己下令。`):''})();const mDt=`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍${nA?`(同一省另有盟軍 ${nA} 師,我們調不動;倍數是連盟軍一起算)`:''}。`+(held?`(不過 ${S.day-held.d1} 天前這裡剛擋下${nm(held.at)} ${held.nA} 師的進攻,對方損失 ${held.la} 師、我方 ${held.ld} 師;倍數只看兵力,沒算這次戰果。)`:'');const msg=dtl(mTxt,mDt);
     if(held||calm)log(msg+(calm&&!held?'和上次警告相比局勢沒有明顯變化,不暫停。':''),'warn');else logLoss(msg,'bad');if(!held&&!calm&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,p);break}}
 // 大口袋警告(登陸場、被切斷的整塊地區):把相連的我方與盟軍省份當成一塊,連不回自己或盟國首都的就算口袋;裡面我方 4 師以上、周圍有敵軍時警告
 // 等級:1 注意(補給只靠一個港口,或周圍敵軍不比守軍弱)、2 危險(敵軍 1.5 倍以上,或只靠一個港口且敵軍不比守軍弱)、3 緊急(已經有部隊斷補給,或沒有港口)
@@ -1728,7 +1732,7 @@ function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.al
   // 保證獨立是對特定國家的承諾,照舊一定參戰
   const fb=factionOf(b),callers=new Set(cp.now.concat(cp.es));
   const jn=[];/* 跟著向玩家宣戰的國家,合成一則暫停說明 */
-  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(a===S.player&&atWar(t,a)){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&m!==S._gWith&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',S._gOwn?`${S._gOwn}${nm(a)}向${nm(b)}宣戰後,我國依照對${nm(b)}的承諾,已向${nm(a)}宣戰。${S._gWith?`${nm(S._gWith)}也一起參戰。`:''}${S._gNo||''}`:`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
+  for(const t of callers){if(t===b||t===a||allied(t,a)||hasNap(t,a))continue;if(!atWar(t,a)){pair(t,a);if(!atWar(t,a))continue;/* 已經投降或滅亡的國家沒有真的參戰:不寫「履行承諾」,也不暫停 */if(a===S.player){const fc=fb&&fb.m.includes(t);jn.push(`${nm(t)}(${fc?`${nm(b)}的同陣營盟友`:`保證${nm(b)}的獨立`})`)}if(t===S.player){const F0=factionOf(t),no=F0&&N_(t).guar.includes(b)&&!(fb&&fb.m.includes(t))?F0.m.filter(m=>m!==t&&m!==S._gWith&&alive(m)&&!atWar(m,a)&&!callers.has(m)):[];S._gNo=no.length?`\n\n同陣營的${no.slice(0,3).map(nm).join('、')}${no.length>3?` 等 ${no.length} 國`:''}沒有一起參戰:陣營只保護被攻擊的成員,這次是我國自己的保證。`:''}log(`${nm(t)}履行承諾,向${nm(a)}宣戰。${t===S.player?S._gNo.trim():''}`,(t===S.player||a===S.player||allied(S.player,t)||allied(S.player,a))?'big':'');if(t===S.player&&typeof window!=='undefined'&&window.autoPauseHit&&window.autoPauseHit)window.autoPauseHit('war',S._gOwn?`${S._gOwn}${nm(a)}向${nm(b)}宣戰後,我國依照對${nm(b)}的承諾,已向${nm(a)}宣戰。${S._gWith?`${nm(S._gWith)}也一起參戰。`:''}${S._gNo||''}`:`我國履行對${nm(b)}的承諾(陣營或保證),已向${nm(a)}宣戰。這是自動發生的,不是可以選擇的事件。${S._gNo||''}`,true)}}delete S._gNo;
   if(jn.length&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',`我國向${nm(b)}宣戰後,${jn.join('、')}依承諾向我國宣戰。這是自動發生的。`,true);
   if(cp.opt.length||cp.gu.length)moreFoe(a,b,cp);
   // 攻方盟友是否加入
@@ -2017,7 +2021,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   if(t==='FRA'&&alive('VIC'))log('法國政府遷往維琪,與德國簽訂停戰協定;海外殖民地由維琪法國管理。','big');
   if(useConf){try{confStart(t,wars0,pot,main)}catch(e){console.error(e);confFallback(t,pot,main)}}
   else if(t!==S.player&&main!==t)try{peaceConference(t,main,owned0)}catch(e){console.error(e)}
-  if(t===S.player)gameOver(`${nm(t)}已經投降。`);
+  if(t===S.player){goneClean();gameOver(`${nm(t)}已經投降。`)}
   else if(S.player&&N_(S.player).alive&&N_(S.player).war.length===0&&tally[S.player])log('目前沒有任何戰爭,你贏得了這一階段的勝利!','big')}
 // 投降國境內的盟軍:旁邊有自己或盟友的省份就退過去;在沿海或離海岸一步以內、附近海域不是敵方優勢、而且有航線回到本國(海峽沒被封)就撤回本國(重裝備丟失,兵力剩一半),其餘被俘(所有國家相同)
 // 測試版:海上撤退(所有國家相同)。沒有陸路可退、也突圍失敗時,如果在海邊,而且附近海域有我方或盟軍艦隊、敵方艦隊不比我方強,
@@ -2143,7 +2147,7 @@ function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;revMark(b);
   N_(a).stock.inf+=B.stock.inf;{const nt=a!==S.player&&S.player&&b!==S.player&&allied(S.player,b)?allyExitNote(b,`併入了${nm(a)}`):null;leaveFaction(b,false,true);if(nt)apAlly(nt)}/* 併入不寫成「退出陣營」 */B.alive=false;B.anx=a;/* 併入誰(訊息用) */B.war=[];
   const myG=S.player&&S.player!==a&&N_(S.player)&&N_(S.player).guar.includes(b);
   for(const X of Object.values(S.nations))X.guar=X.guar.filter(g=>g!==b);
-  const am=why||`${nm(a)}吞併了${nm(b)}。`;refreshAll();log(am+(myG?`我國對${nm(b)}的保證隨之失效。`:''),'big');
+  if(b===S.player)goneClean();const am=why||`${nm(a)}吞併了${nm(b)}。`;refreshAll();log(am+(myG?`我國對${nm(b)}的保證隨之失效。`:''),'big');
   /* 併入時自動暫停(「外交與世界大事」);玩家保證過它的獨立時開視窗說明 */if(S.player&&S.player!==a&&S.player!==b)guarLost(b,am,myG,`${nm(b)}接受了${nm(a)}的要求,沒有發生戰爭,所以保證沒有讓我國參戰。`)}
 function guarLost(t,msg,mine,why){if(typeof window==='undefined'||!window.autoPauseHit)return;window.autoPauseHit('world',mine?`${msg}\n\n我國曾保證${nm(t)}的獨立,這份保證已經失效。\n${why}`:msg,!!mine)}
 /* 歸還土地(0.48):把我國擁有或佔領、原本屬於對方的省份還回去。還給原主;法國已不在、只剩維琪政府時還給維琪。
@@ -2185,6 +2189,8 @@ function retLand(me,t,list){const w=retWhy(me,t);if(w)return{ok:false,why:w};con
   return{ok:true,n:L.length,mv,dw}}
 function cede(list,to){for(const p of list){const q=S.prov[p];const was=q.o;q.o=to;q.c=to;for(const u of S.units)if(u.p===p&&u.tag!==to){const p2=deployProv(N_(u.tag));if(p2>=0)u.p=p2}}refreshAll()}
 const overTxt=()=>{const d=dateOf(S.day);return `時間到了:${d.y} 年 ${d.m} 月 ${d.d} 日。`};
+/* 玩家的國家投降或被併入以後不再每天結算:做到一半的戰爭藉口永遠做不完,清掉(舊存檔讀檔時也清) */
+function goneClean(){const N=S.player&&N_(S.player);if(N&&!N.alive){N.just=null;N.justDone=null}}
 function gameOver(msg){S.over=true;S.speed=0;if(typeof showGameOver==='function')showGameOver(msg,{go:1})}
 
 // ---------- 紀錄 ----------
