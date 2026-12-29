@@ -712,6 +712,19 @@ function stkSpread(N,fr,desired,assigned,idle,pt){if(!stkOn())return;const tag=N
    首都受威脅,或人力、裝備不夠補充時不限制(留在後方也補不起來)。已經在前線的師不動。CAPT=oldstrorg 恢復 */
 const WK_STR=.3;
 function weakHold(N){if(!S.exp||window.CAPT==='oldstrorg'||capThreat(N))return()=>false;const C={};return u=>{if(u.str>=WK_STR||!inSupply(u))return false;const k=u.tp||u.type;if(C[k]==null){const tp=UT(u);C[k]=N.mp>=(tp.mp||0)*.1&&canPay(N,tp,.1)}return C[k]}}
+/* 在同一個目標旁邊的盟友一起算(所有電腦國家相同):自己打不贏時,把已經在旁邊、和對方交戰、沒有別的任務、扣掉留守的電腦盟友也算進來,打得贏就同一天一起進攻。
+   只用已經在現場的師,不調動、不集結;玩家的師不算、不指揮。小國不會自己在國外發動進攻(原本的規則),但是大國帶頭時會跟著打。CAPT=nobeside 關閉 */
+const besideOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nobeside');
+function besideUs(N,e,all,skip){const tag=N.tag,x=S.prov[e].c,out=[],on=[];
+  for(const q of NB[e]){if(q>=NL||!friendly(tag,q))continue;const by={};
+    for(const u of S.at[q]||[]){if(u.sea||u.tag===tag)continue;const X=N_(u.tag);if(!X||!X.ai||!allied(tag,u.tag)||!atWar(u.tag,x)||!canStrike(u.tag,q,e))continue;
+      if(u.att===e||u.path.length===1&&u.path[0]===e){on.push(u);continue}
+      if(skip&&skip(q)||X._stop&&X._stop[e]!=null&&S.day-X._stop[e]<20)continue;(by[u.tag]=by[u.tag]||[]).push(u)}
+    for(const t in by){const here=by[t].filter(u=>!u.path.length&&u.att==null&&u.hg==null&&!u._tr&&!(u._stg>S.day)&&!(u._rf>S.day)&&!cgStay(u)&&!rtHold(u)&&u.org>.55&&u.str>.45&&(all||!axNoFort(u,e)));if(!here.length)continue;
+      const thr=keepThr(t,q,e);here.sort((a,b)=>unitPow(a,q,false)/unitPow(a,e,true)-unitPow(b,q,false)/unitPow(b,e,true));
+      let dk=0,keep=0;for(const u of S.at[q])if(u.tag===t&&!u.sea&&!here.includes(u))dk+=unitPow(u,q,false);while(keep<here.length&&thr>0&&dk<thr*.7){dk+=unitPow(here[here.length-1-keep],q,false);keep++}
+      for(let k=0;k<here.length-keep;k++)out.push(here[k])}}
+  return{out,on}}
 function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N);
   thMove(N);
   const mine=S.units.filter(u=>u.tag===tag&&!u.sea&&u.hg==null&&!u._tr&&!(u._rf>S.day&&(u.p===u._rfP||u.path[u.path.length-1]===u._rfP)&&S.prov[u._rfP].c===tag));/* 就近增援中的師(見 aiReinforce)暫不調動 */if(!mine.length)return;
@@ -904,8 +917,12 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       let my=0,en=0;const seenE=new Set();for(const p of fr){let adj=false;for(const q of NB[p])if(q<NL&&S.prov[q].c===x){adj=true;if(!seenE.has(q)){seenE.add(q);for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag))en+=unitPow(d,q,false)}}
         if(adj)for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)my+=unitPow(u,p,false)}
       return sxC[x]=en>0&&my>=en*STALL_RATIO};
+    /* 戰線僵局的兵力比:和電腦盟友一起算 */const sxJ={};const stallJ=x=>{if(!besideOn()||!S.exp||window.CAPT==='nostall')return false;if(sxJ[x]!=null)return sxJ[x];if(stallSince(N,x)<STALL_D)return sxJ[x]=false;let my=0,en=0;const seen=new Set();
+      for(const p of fr){let adj=false;for(const q of NB[p])if(q<NL&&S.prov[q].c===x){adj=true;if(!seen.has(q)){seen.add(q);for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag))en+=unitPow(d,q,false)}}
+        if(adj)for(const u of S.at[p]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)&&N_(u.tag).ai&&atWar(u.tag,x)))my+=unitPow(u,p,false)}
+      return sxJ[x]=en>0&&my>=en*STALL_RATIO};
     const hitP=new Set();if(nearOn())for(const u of S.units)if(u.att!=null&&!u.sea)hitP.add(u.att);
-    for(const e of targets){const sx=stallOK(S.prov[e].c);if(!INT.canAtk(e)&&!sx)continue;const ds=defEstPow(tag,e,hitP);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
+    for(const e of targets){const sx=stallOK(S.prov[e].c);const jo=!INT.canAtk(e)&&!sx;if(jo&&!stallJ(S.prov[e].c))continue;const sj=sx||stallJ(S.prov[e].c);const ds=defEstPow(tag,e,hitP);let ap=0;const us=[];const spT0=spOn()&&N._sp&&N._sp.e===e;
       for(const q of NB[e]){if(!friendly(tag,q)||!canStrike(tag,q,e))continue;if(XR[q]&&S.prov[e].o!==tag&&!NB[XE[q]].includes(e))continue;/* 出口快守不住:不再往外打(可以打出口旁邊的敵軍) */const here=(S.at[q]||[]).filter(u=>u.tag===tag&&idle0(u)&&!cgStay(u)&&!resp.has(u)&&u.org>.55&&u.str>.45&&(sx||spT0||!axNoFort(u,e)));
         // 留守:足以擋住其他相鄰敵軍的兵力
         const thr=keepThr(tag,q,e);
@@ -913,25 +930,28 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
         let dk=0,keep=0;const others=(S.at[q]||[]).filter(u=>u.tag===tag&&!here.includes(u));for(const u of others)dk+=unitPow(u,q,false);
         while(keep<here.length&&thr>0&&dk<thr*.7){dk+=unitPow(here[here.length-1-keep],q,false);keep++}
         for(let k=0;k<here.length-keep;k++){us.push(here[k]);ap+=unitPow(here[k],e,true)}}
-      if(!us.length)continue;plans.push({e,ds,ap,us,sx,mf:mf&&mfAxis(N,e,fr)?1:0,score:(ap+.1)/(ds+.1)/(1+.35*(S.prov[e].fort||0))+PV[e]*.02+(S.prov[e].o===tag?4:0)})}
+      if(!us.length)continue;plans.push({e,ds,ap,us,sx,jo,sj,mf:mf&&mfAxis(N,e,fr)?1:0,score:(ap+.1)/(ds+.1)/(1+.35*(S.prov[e].fort||0))+PV[e]*.02+(S.prov[e].o===tag?4:0)})}
     /* 主攻方向的進攻先分兵(打得動才打,打不動的師照舊留給其他目標) */plans.sort((a,b)=>b.mf-a.mf||b.score-a.score);
     const DG=window.DIAG&&tag===(window.DIAGT||'JAP')?(S.dg=S.dg||{n:0,tg:0,pl:0,sent:0,rat:[],emptyT:0,rej:[]}):null;/* 測試用診斷,不影響遊戲 */if(DG){DG.n++;DG.tg+=targets.size;DG.pl+=plans.length}
     /* 已經在進攻或正在開往同一目標的師也算進寬度上限(否則每天加派,閒置的師全擠進同一場仗) */
     const pile=S.exp&&window.CAPT!=='oldpile';const onE={};if(pile)for(const u of mine){if(u.sea)continue;const t=u.att!=null?u.att:(u.path.length===1?u.path[0]:null);if(t==null||!targets.has(t))continue;(onE[t]=onE[t]||[]).push(u)}
     let spC=null;const awR={};
-    for(const pl of plans){const us=pl.us.filter(u=>!used.has(u));if(!us.length)continue;
+    for(const pl of plans){let us=pl.us.filter(u=>!used.has(u));if(!us.length)continue;
       if(!N.major&&S.prov[pl.e].o!==tag&&!NB[pl.e].some(q=>P[q].tag===tag))continue;
-      if(pl.ds<=0){const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];
+      if(pl.ds<=0){if(pl.jo)continue;const u=us.sort((a,b)=>(b.type==='arm')-(a.type==='arm'))[0];
         /* 空省份:隔壁的敵軍走一步就能回防時不派單獨一個師進去(抵達時常已有大軍,變成 0.04 的自殺攻擊) */if(S.exp){let nb=0;for(const x of NB[pl.e])if(x<NL&&!friendly(tag,x))nb=Math.max(nb,enemyFrontPow(tag,x));if(nb>unitPow(u,pl.e,true)*2)continue}
         u.path=[pl.e];mvNote(u,'at','空省份');used.add(u);if(DG)DG.emptyT++;continue}
-      const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;const capW=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,dirs,pl.e))*13;const ex=pile&&onE[pl.e]||[];const spT=spOn()&&N._sp&&N._sp.e===pl.e&&window.CAPT!=='oldspd';const dK=spT?spDepth(us.concat(ex),capW,pl.e):depthEst(us.concat(ex),capW,pl.e);const ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*dK;/* 縱深壓力:超出寬度的預備隊 */
-      const dsz=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1),aw=awNeed(N,pl.e,[...new Set(us.map(u=>u.p))],awR),need=dsz*(pl.sx?Math.min(STALL_NEED,aw):aw);if(window.AWDBG)window.AWDBG(tag,pl.e,aw,ap/Math.max(1,dsz),us);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
+      const zm=zoneMod(tag,pl.e,1),dirs=new Set(us.map(u=>u.p)).size;let capW=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,dirs,pl.e))*13,ex=pile&&onE[pl.e]||[];const spT=spOn()&&N._sp&&N._sp.e===pl.e&&window.CAPT!=='oldspd';const dK=spT?spDepth(us.concat(ex),capW,pl.e):depthEst(us.concat(ex),capW,pl.e);let ap=capPow(us.concat(ex).map(u=>[u,unitPow(u,pl.e,true)*zm]),capW)*dK;/* 縱深壓力:超出寬度的預備隊 */
+      const dsz=pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1),aw=awNeed(N,pl.e,[...new Set(us.map(u=>u.p))],awR),need0=dsz*(pl.sx?Math.min(STALL_NEED,aw):aw);let need=pl.jo?1e18:need0;if(window.AWDBG)window.AWDBG(tag,pl.e,aw,ap/Math.max(1,dsz),us);if(DG&&CHN_SET.has(S.prov[pl.e].c))DG.rat.push(ap/Math.max(1,need));
       if(spT){const rr=ap/Math.max(1,dsz*1.25);if(!(N._sp.mx>=rr))N._sp.mx=rr}if(DG&&ap<=need)DG.rej.push([pl.e,+(ap/Math.max(1,need)).toFixed(2),us.length,dirs]);
       if(ap<=need&&!pl.sx){const rr=ap/Math.max(1,dsz*1.25);if(rr>=SP_MIN&&rr<1&&(!spC||rr>spC.r)&&!spCool(N,pl.e)&&!(spCost()&&spLoss(rr)>SP_LOSS))spC={e:pl.e,r:rr}}
+      let jn=false;if(ap<=need&&besideOn()&&!spT){const{out,on}=besideUs(N,pl.e,pl.sj,q=>XR[q]&&S.prov[pl.e].o!==tag&&!NB[XE[q]].includes(pl.e));
+        if(out.length||on.length){const U=us.concat(out),X=ex.concat(on),W=Math.round((WIDTH[PT[pl.e]]||8)*flankMult(tag,new Set(U.concat(X).map(u=>u.p)).size,pl.e))*13,A=capPow(U.concat(X).map(u=>[u,unitPow(u,pl.e,true)*zm]),W)*depthEst(U.concat(X),W,pl.e),aj=awNeed(N,pl.e,[...new Set(U.map(u=>u.p))],awR),nj=dsz*(pl.sj?Math.min(STALL_NEED,aj):aj);
+          if(A>nj){jn=true;us=U;ex=X;capW=W;ap=A;need=nj}}}
       if(ap>need){
         // 測試版:每個目標只派到約戰場寬度的 1.3 倍,多的師留給其他目標(避免全部擠在同一處、超出寬度白白排隊)
         let go=us;if(S.exp){const cm=depthOn()&&(DEPTH_AI||spT)?2:1.3;/* 集中攻勢:預備隊也一起派(估計已經算了它們的縱深壓力) *//* 縱深壓力:預備隊有用,最多派到 2 倍寬度 */const sorted=us.map(u=>[u,unitPow(u,pl.e,true)]).sort((x,y)=>y[1]-x[1]);let w=0;for(const u of ex)w+=UT(u).w;go=[];if(ex.length&&w>=capW*cm)continue;for(const[u]of sorted){const uw=UT(u).w;if((go.length||ex.length)&&w+uw>capW*cm)continue;go.push(u);w+=uw}}
-        for(const u of go){u.path=[pl.e];used.add(u);mvNote(u,'at',pl.sx?'集中攻勢':'')}if(DG)DG.sent++;if(go.length&&window.ATKLOG)atkLogPred(tag,pl.e,ap/Math.max(1,pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)),pl.sx?'ai-stall':'ai',dK);if(go.length&&N._sp&&N._sp.e===pl.e){if(N._sp.n){(N._spR=N._spR||[]).push({e:pl.e,d:S.day,n:go.length,c0:N._sp.c0});if(spSee(N._sp.c0))log(`${nm(tag)}在${pname(pl.e)}發動集中攻勢(${go.length} 師)。`,'warn','mil');spOpp(N)}N._sp=null}}}
+        for(const u of go){u.path=[pl.e];used.add(u);mvNote(u,'at',jn?'和旁邊的盟友一起進攻':pl.sx?'集中攻勢':'')}if(DG)DG.sent++;if(jn&&window.BSLOG)window.BSLOG(tag,pl.e,go,ap/Math.max(1,dsz));if(go.length&&window.ATKLOG)atkLogPred(tag,pl.e,ap/Math.max(1,pl.ds*zoneMod(S.prov[pl.e].c,pl.e,1)),jn?'ai-beside':pl.sx?'ai-stall':'ai',dK);if(go.length&&N._sp&&N._sp.e===pl.e){if(N._sp.n){(N._spR=N._spR||[]).push({e:pl.e,d:S.day,n:go.length,c0:N._sp.c0});if(spSee(N._sp.c0))log(`${nm(tag)}在${pname(pl.e)}發動集中攻勢(${go.length} 師)。`,'warn','mil');spOpp(N)}N._sp=null}}}
     if(spOn()&&spC&&!N._sp&&!(window.CAPT==='newspn'&&S.day-(N._spN??-1e9)<SP_NCD)&&stallSince(N,S.prov[spC.e].c)>=SP_STALL){N._sp={e:spC.e,d:S.day,c0:S.prov[spC.e].c};N._spN=S.day;if(window.DIAG)(S.spLog=S.spLog||[]).push([tag,S.day,spC.e,+spC.r.toFixed(2)])}
   }else aiPeacetime(N,mine,idle,false);
 }
