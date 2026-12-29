@@ -199,7 +199,10 @@ function confOrph(c,L){const r={rv:{},to:{}};if(!S.exp||c.neg||typeof window!=='
 function confOrphText(c,L){const r=confOrph(c,L),n=Object.values(r.rv).concat(Object.values(r.to)).reduce((s,x)=>s+x.length,0);
   return{all:n>=L.ps.length,txt:[...Object.keys(r.rv).map(x=>`${nm(x)}復國`),...Object.keys(r.to).map(x=>`${P[r.to[x][0]].tag===x?'歸還原主':'交給'}${nm(x)}`)].join('、')}}
 /* 戰敗後成立的中立政府用誰的政體(所有國家相同):親自佔著首都的戰勝國;沒有的話,貢獻點最多的戰勝國。原本沿用戰時的政體(日本投降後還是法西斯)。CAPT=oldreg 關閉 */
-function confIdeo(c){if(!S.exp||capOff('oldreg'))return null;const g=c.lots.find(L=>L.kind==='gov'),w=g&&g.capBy&&alive(g.capBy)?g.capBy:c.parts.filter(alive).sort((a,b)=>c.pts0[b]-c.pts0[a])[0];return w?N_(w).ideo:null}
+/* 戰敗國是不是先動手的一方(和戰後「審判」同一套判斷,所有國家相同) */
+function confAgg(c){const t=c.t;return c.parts.some(w=>{const k=[t,w].sort().join('-'),d=(S.warStart||{})[k];if(d==null)return false;return(S.warBy||{})[k]===t?!postHit(w,t,d):postHit(t,w,d)})}
+/* 先動手又戰敗、變成中立小國的,政體跟著戰勝國;被侵略而戰敗的保留原本政體(例如丹麥) */
+function confIdeo(c){if(!S.exp||capOff('oldreg')||!confAgg(c))return null;const g=c.lots.find(L=>L.kind==='gov'),w=g&&g.capBy&&alive(g.capBy)?g.capBy:c.parts.filter(alive).sort((a,b)=>c.pts0[b]-c.pts0[a])[0];return w?N_(w).ideo:null}
 function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!!(N.pup&&N.pup===N.over),ov0=N.over,n0=nm(t);const out=[];S.conf=null;
   const all=c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps);
   const gov=c.lots.find(L=>L.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;

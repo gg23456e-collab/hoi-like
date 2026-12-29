@@ -3,3 +3,4 @@
 - `SAVE=… node force.js ITA SOV 60`:指定國家當天投降,往後走 60 天
 - `node force2.js`:新局,日本 1938/1 向中國投降,走到 1939/1
 - `SAVE=… node survey.js`:哪些沒有艦隊的國家多接得到哪些地
+- `SAVE=… node agg.js`:誰算先動手的一方
