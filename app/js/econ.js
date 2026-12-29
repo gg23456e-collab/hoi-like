@@ -113,10 +113,15 @@ function moraleDay(N){if(N.ws==null)initMorale(N);
   const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);
   const mp=moraleParts(N);let tw=0,ts=0;for(const x of mp.tw)tw+=x[1];for(const x of mp.ts)ts+=x[1];
   N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);
-  if(coupStab(N)<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player)log('國內穩定度極低,可能發生罷工甚至政變!','bad');
-    if(N.lowStab>90&&rh('coup',N.tag,S.day)<.01&&!hasSpirit(N,'junta')/* 軍政府期間不會再政變 */&&!(S.scw&&(N.tag==='SPA'||N.tag==='NSP')))coup(N)}else N.lowStab=0}
+  if(coupStab(N)<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player&&!coupSafe(N)){const m=coupTell(N);log(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit&&apOnce('coup',90))window.autoPauseHit('coup',m,false)}
+    if(N.lowStab>COUP_D&&rh('coup',N.tag,S.day)<COUP_P&&!coupSafe(N))coup(N)}else N.lowStab=0}
 /* 政變看的穩定度:和投降一樣,不再算「失去勝利點」造成的穩定度下降(失地已經直接算在投降進度裡,這裡不重複扣),所有國家相同 */
 function coupStab(N){return Math.min(1,(N.stab||0)+N.vpLost/Math.max(1,N.vpOwn)*.5)}
+/* 低穩定超過 COUP_D 天後,每天 COUP_P 的機率政變 */const COUP_D=90,COUP_P=.01;
+/* 軍政府期間、西班牙內戰的雙方不會政變 */const coupSafe=N=>hasSpirit(N,'junta')||!!(S.scw&&(N.tag==='SPA'||N.tag==='NSP'));
+/* 現在把穩定度壓低最多的一項(失去勝利點不算,政變本來就不看它) */function coupWhy(N){const L=moraleParts(N).ts.filter(x=>x[1]<0&&!x[0].startsWith('失去勝利點')).sort((a,b)=>a[1]-b[1]);return L.length?`最大的原因是${L[0][0]}(${Math.round(L[0][1]*100)}%)`.replace('-','−'):''}
+function coupRule(N){const n=N.lowStab||0,p=Math.round(COUP_P*100);return n<=COUP_D?`再 ${COUP_D+1-n} 天還沒回升,之後每天有 ${p}% 的機率政變`:`低穩定已經 ${n} 天,現在每天有 ${p}% 的機率政變`}
+function coupTell(N){const w=coupWhy(N);return `國內穩定度低於 15%。${coupRule(N)}。${w?w+'。':''}`}
 /* 是不是帳單壓垮的:照穩定度的目標算,扣掉帳單就不會低到政變的程度 */
 function coupBill(N){const s=(N.spirits||[]).find(x=>x.id==='bill');if(!s||typeof BILL==='undefined')return false;const v=moraleParts(N).ts.reduce((a,x)=>a+x[1],0)+N.vpLost/Math.max(1,N.vpOwn)*.5;return v<.15&&v-BILL.STB*s.lv>=.15}
 /* 政變的代價(所有國家相同):穩定度只回到 COUP.ST,三分之一的將領離開,「軍政府」兩年。玩家可以接手繼續,或到此結束。CAPT=oldcoup 恢復 */
@@ -133,7 +138,7 @@ ${L.map(x=>'・'+x).join('\n')}
 
 你可以接手軍事委員會,帶著這些後果繼續;也可以讓這一局停在這裡。`,[['接手軍事委員會',()=>{}],['到此結束',end]])}
 function coup(N){if(window.CAPT==='oldcoup')return coup0(N);const o={ws:N.war.filter(alive),fac:N.fac&&S.fac[N.fac]?S.fac[N.fac].n:'',debt:!!(N.bill&&N.bill.d+N.bill.mf>0),bk:coupBill(N)?Math.round(N.bill.d):0};o.txt=coupTxt(N,o.bk,o.ws);
-  coup0(N);N.stab=COUP.ST;addSpirit(N,'junta',COUP.DAYS);o.gs=coupGens(N);if(o.gs.length&&N.tag===S.player)log(`政變後離開的將領:${o.gs.map(g=>g.n).join('、')}。`,'warn','ppl');coupAsk(N,o)}
+  coup0(N);if(N.tag===S.player){S.cpP={d:S.day,bk:o.bk};if(typeof chron==='function')chron(`政府垮台,軍事委員會接管。${o.bk?`擴軍的帳單欠了 ${o.bk} 點。`:''}`,'loss')}N.stab=COUP.ST;addSpirit(N,'junta',COUP.DAYS);o.gs=coupGens(N);if(o.gs.length&&N.tag===S.player)log(`政變後離開的將領:${o.gs.map(g=>g.n).join('、')}。`,'warn','ppl');coupAsk(N,o)}
 function coup0(N){const bk=coupBill(N)?Math.round(N.bill.d):0;N.lowStab=0;N.stab=.45;N.ws=Math.max(0,N.ws-.15);N.pp=0;N.ltr=null;N.leader='軍事委員會';N.noLd=1;/* 政變後不照戰前的名單換回原本的領袖(所有國家相同) */N._m=null;
   const ws=N.war.slice(),hadF=!!N.fac;for(const e of ws)if(alive(e))makePeace(N.tag,e,true);if(N.fac)leaveFaction(N.tag);
   /* 沒有在打仗、也沒有陣營的國家(例如投降後的中立小國)不寫「退出戰爭」 */log(`${nm(N.tag)}爆發政變!軍事委員會接管政府${ws.length?',退出戰爭':''}${hadF?',退出陣營':''}${ws.length||hadF?'並保持中立':''}。${bk?`擴軍的帳單欠了 ${bk} 點,發不出薪水。軍隊還在,國庫先空了。`:''}`,'big');

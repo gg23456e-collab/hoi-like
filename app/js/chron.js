@@ -81,6 +81,8 @@ function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.le
   if(X.lost||X.kill)L.push(`${X.lost?`我國有 ${X.lost} 個師被殲滅,再也沒有回來`:'我國沒有整師被殲滅'}${X.kill?`;我軍殲滅敵軍 ${X.kill} 個師`:''}。`);
   if(X.gens)L.push(`${X.gens} 位將領離開後沒有再回來。`);
   if(X.hold&&X.hold.d>=180)L.push(`守得最久的是${pname(X.hold.p)}:${X.hold.a||'我軍'}在那裡擋了 ${X.hold.d>=365?(X.hold.d/365).toFixed(1)+' 年':X.hold.d+' 天'}。`);
+  /* 援助過誰:送得最多的兩國 */{const O=(S.aidOut||{})[me]||{},A=Object.entries(S.aidBy||{}).sort((a,b)=>((O[b[0]]||{}).ic||0)-((O[a[0]]||{}).ic||0)).slice(0,2);if(A.length)L.push(`我國援助過${A.map(([t,d])=>`${nm(t)}(${dstr(d)}起)`).join('、')}。`)}
+  if(S.cpP)L.push(`${dstr(S.cpP.d)},政府垮台${S.cpP.bk?`,擴軍的帳單欠了 ${S.cpP.bk} 點`:''}。`);
   L.push(`還記得${dstr(C[0].d)}嗎?回憶錄的第一頁寫著:${C[0].msg}`);return L.join('\n')}
 /* 每月 1 日從上個月的紀錄挑一件最重要的事,放在戰報最上面(只顯示,不跳視窗)。先看和我國有關的,沒有才看世界大事 */
 function chronTopW(l){const m=l.msg,pv=()=>{const i=P.findIndex((x,i)=>i<NL&&PV[i]>=CHRON_CITY_PV&&m.includes(pname(i)));return i<0?0:Math.min(9,PV[i]/3)};

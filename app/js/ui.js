@@ -452,7 +452,7 @@ function buildChrome(){
   $('spd').innerHTML=['❚❚','1','2','3','4','5','⏩'].map((s,i)=>`<button data-s="${i}" title="${i===6?'快轉:盡量快地推進,直到下一次自動暫停或事件(要停在哪些事情,可以在自動暫停設定裡勾選)':i?'速度 '+i:'暫停'}">${s}</button>`).join('');
   $('spd').onclick=e=>{const b=e.target.closest('[data-s]');if(b&&UI.started)setSpeed(+b.dataset.s)};
   // 自動暫停(存在瀏覽器;預設關閉)
-  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold','good','dec','ally','ord','world','opp','idle','mail'])if(UI.ap[k]==null)UI.ap[k]=true;for(const k of['guer','navs'])if(UI.ap[k]==null)UI.ap[k]=false;/* 這幾類太頻繁,預設只寫進戰報、不暫停;決議冷卻對舊設定也關一次,之後照玩家勾選 */try{if(!localStorage.getItem('wf-ap2')){UI.ap.dec=false;localStorage.setItem('wf-ap2','1');localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}}catch(_){UI.ap.dec=false}/* 預設開啟;新項目對舊設定也預設開啟 */
+  try{UI.ap=JSON.parse(localStorage.getItem('wf-ap')||'null')}catch(_){UI.ap=null}if(!UI.ap)UI.ap={focus:true,res:true};for(const k of['war','city','enc','gen','home','navb','inv','evhold','good','dec','ally','ord','world','opp','idle','mail','coup'])if(UI.ap[k]==null)UI.ap[k]=true;for(const k of['guer','navs'])if(UI.ap[k]==null)UI.ap[k]=false;/* 這幾類太頻繁,預設只寫進戰報、不暫停;決議冷卻對舊設定也關一次,之後照玩家勾選 */try{if(!localStorage.getItem('wf-ap2')){UI.ap.dec=false;localStorage.setItem('wf-ap2','1');localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}}catch(_){UI.ap.dec=false}/* 預設開啟;新項目對舊設定也預設開啟 */
   for(const c of $('apm').querySelectorAll('[data-ap]')){c.checked=!!UI.ap[c.dataset.ap];c.onchange=()=>{UI.ap[c.dataset.ap]=c.checked;try{localStorage.setItem('wf-ap',JSON.stringify(UI.ap))}catch(_){};apLabel()}}
   $('apb').onclick=e=>{e.stopPropagation();$('apm').hidden=!$('apm').hidden};$('apm').onclick=e=>e.stopPropagation();document.addEventListener('click',()=>{$('apm').hidden=true});apLabel();
   $('saveb').onclick=()=>showSaves()/* 選國畫面也能開(只能載入) */;
@@ -487,12 +487,12 @@ function buildChrome(){
 }
 function markModes(){for(const b of $('modes').children)b.classList.toggle('on',b.dataset.m===UI.mode)}
 // 頂端按鈕寫出勾了幾類,滑鼠移上去列出開著與關著的類別(避免「開」被當成全部都會停)
-const AP_NAMES={focus:'國策完成',res:'研究槽空出',war:'開戰',city:'城市失守',enc:'斷補給/包圍',home:'本土失守',gen:'將領',navb:'海戰',navs:'懸殊的小海戰',guer:'游擊隊切斷補給',inv:'敵軍登陸',good:'收復城市',dec:'決議冷卻',ally:'盟友投降或退出陣營',ord:'命令失效',world:'外交與世界大事',opp:'反擊機會',idle:'民用工廠閒置',mail:'各國來信'};
+const AP_NAMES={focus:'國策完成',res:'研究槽空出',war:'開戰',city:'城市失守',enc:'斷補給/包圍',home:'本土失守',gen:'將領',navb:'海戰',navs:'懸殊的小海戰',guer:'游擊隊切斷補給',inv:'敵軍登陸',good:'收復城市',dec:'決議冷卻',ally:'盟友投降或退出陣營',ord:'命令失效',world:'外交與世界大事',opp:'反擊機會',idle:'民用工廠閒置',mail:'各國來信',coup:'政變警告'};
 function apLabel(){const ks=Object.keys(AP_NAMES);const on=ks.filter(k=>UI.ap&&UI.ap[k]);const b=$('apb');b.textContent=on.length?`自動暫停:${on.length}/${ks.length} 類`:'自動暫停:關';b.classList.toggle('ghost',!on.length);
   b.title=`開著:${on.map(k=>AP_NAMES[k]).join('、')||'無'}\n關著:${ks.filter(k=>!on.includes(k)).map(k=>AP_NAMES[k]).join('、')||'無'}\n點一下調整。`}
 // 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
 /* 傀儡國在名單裡註明宗主國,例如「盧森堡(德國傀儡)」 */function nmSub(t){const X=N_(t);return nm(t)+(X&&X.over&&alive(X.over)?`(${nm(X.over)}傀儡)`:'')}
-const AP_PRI={guer:2,navs:2,idle:2,opp:3,navb:5,enc:5,home:5,city:4,war:4,ally:4,ord:3,inv:3,good:2,gen:2,world:2,dec:1,focus:1,res:1};
+const AP_PRI={guer:2,navs:2,idle:2,opp:3,navb:5,coup:5,enc:5,home:5,city:4,war:4,ally:4,ord:3,inv:3,good:2,gen:2,world:2,dec:1,focus:1,res:1};
 function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap[k])return;/* 研究完成:30 天內只暫停一次,其餘只提示 */if(k==='res'&&!apOnce('res',30)){toastQ(msg,'');return}const pr=AP_PRI[k]||1;
   const L=UI.pauseList=(UI.pauseList||[]).filter(x=>x.msg!==msg);L.push({k,msg,p,pr});L.sort((a,b)=>b.pr-a.pr);UI.pauseWhy=L[0];UI._pb=null;if(S.player)renderTop();
   if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}
@@ -643,6 +643,7 @@ function airMiss(N){if(!S.exp||!N.war.length||N.airAuto&&!Object.keys(N.airLock|
   const rc=airReach(N.tag);let w=null;for(const z in Z){const g=(N.wing||{})[z]||{};if((g.ftr||0)+(g.cas||0)>=1||!rc.has(+z)||Z[z]<3)continue;if(!w||Z[z]>w.n)w={z:+z,n:Z[z]}}if(!w)return null;
   let f=null;for(const z in N.wing||{}){const n=(N.wing[z].ftr||0)+(N.wing[z].cas||0);if(n>=1&&(!f||n>f.n))f={z:+z,n}}return{...w,f}}
 function todoItems(N){const L=[];
+  if(coupStab(N)<.15&&(N.lowStab||0)>0&&!coupSafe(N))L.push(['overview',coupTell(N)+'(點擊前往總覽頁)',true,'coup']);
   {const a=airMiss(N);if(a)L.push(['air',`${AZ[a.z].name}有 ${a.n} 個我國的師在作戰,但那裡沒有我國飛機${a.f?`(最多的在${AZ[a.f.z].name},${Math.round(a.f.n)} 架)`:''}(點擊前往空軍頁)`,false,'airMiss:'+a.z])}
   for(const x of coWarGap(N))L.push(['dip',`${nm(x.t)}正和你的盟友${x.by.slice(0,2).map(nm).join('、')}交戰,但你還沒和它開戰:你的部隊不能進入${x.h.length?`,境內卻有敵軍(${x.h.slice(0,3).map(nm).join('、')})`:''}。要打的話請宣戰(點擊前往外交頁)`,false,'coWar:'+x.t,{dip:x.t}]);
   if(N.autoDef&&(N._alyF||[]).length){const T=N._alyF.filter(t=>alive(t)&&atWar(N.tag,t)&&!(N.defPref||{})[t]);if(T.length)L.push(['army',`自動防禦沒有派兵去盟友對${T.map(nm).join('、')}的戰線。${ALLY_HINT}(點擊前往陸軍頁)`,false,'allyFr:'+T.slice().sort().join('-')])}
@@ -701,7 +702,7 @@ function todoMerge(L){const f=k=>L.find(x=>x[3]&&(x[3]===k||x[3].startsWith(k+':
   return L.filter(x=>!drop.has(x))}
 /* 提醒分級:紅色=不處理會失去東西,一定全部顯示;其他=會浪費東西,最多顯示 TODO_MAX 則,其餘收合 */
 const TODO_MAX=3,TODO_RED=new Set(['gar','weak','soon','rear','home','fdan']);
-const TODO_ORD=['empty','blk','short','focus','res','over','stall','eqOut','noGoal','mil','civ','train','trWait','idle','spare','spy','pp','dock'];
+const TODO_ORD=['coup','empty','blk','short','focus','res','over','stall','eqOut','noGoal','mil','civ','train','trWait','idle','spare','spy','pp','dock'];
 function todoRed(x){return TODO_RED.has(x[0])||!!x[2]||x[0]==='overview'}
 function todoRank(x){const k=(x[3]||x[0]).split(':')[0];const i=TODO_ORD.indexOf(k);return i<0?6.5:i}
 // 打贏但尚未佔領:最近 15 天內我方(或盟軍)打退守軍的省份,現在仍由敵方控制、裡面沒有敵軍,而且我方有師團在相鄰省份
@@ -808,7 +809,7 @@ function renderTop(){spdLock();if(!S.player){return}const N=N_(S.player);
   $('chips').innerHTML=c.map(([a,b])=>a==='政治點數'&&ppMax?`<div class="chip" title="${esc(tip[a])}"><small>${a}</small><b style="color:#e8a040">${b} <span style="font-size:11px">已滿</span></b></div>`:`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
   $('date').textContent=dstr(S.day)}
 function stabEffTxt(N){const st=N.stab||0;const m=stabMult(N);const pol=Math.min(25,Math.max(0,.5-st)*50);
-  return `目前效果:工廠與建造 ×${m.toFixed(2)}${N.war.length?`,投降進度 +${Math.round(pol)}`:''}${coupStab(N)<.15?`,低穩定已 ${N.lowStab||0} 天(超過 90 天可能政變)`:''}。`}
+  return `目前效果:工廠與建造 ×${m.toFixed(2)}${N.war.length?`,投降進度 +${Math.round(pol)}`:''}${coupStab(N)<.15?`,${coupSafe(N)?'不算失地的部分低於 15%,但現在不會政變':coupRule(N)}`:''}。`}
 function bar(v,cls){return`<div class="bar ${cls||''}"><i style="width:${clamp(v,0,1)*100}%"></i></div>`}
 // 面板定時更新時只改有變的文字與屬性,不整頁換掉:按鈕留在原位,點擊、滑鼠提示、自動化測試的點擊都不會因為重畫而失效
 function morphPane(el,html){const t=document.createElement('template');t.innerHTML=html;morphKids(el,t.content)}
@@ -883,7 +884,7 @@ function paneOverview(){const N=N_(S.player);const f=N.fac?S.fac[N.fac]:null;
   const lt=leaderTrait(N);
   h+=`<h2>${S.exp&&N.tag==='JAP'?'首相 <span class="small mut">(裕仁天皇在位)</span>':'國家首領'}</h2><div class="row"><span class="grow"><b>${esc(N.leader)}</b>${lt?` <span class="tag">${esc(N.ltr||LEADERS[N.tag])}</span><div class="small mut">${lt.d}</div>`:'<div class="small mut">沒有特殊效果</div>'}</span></div>`;
   h+=`<h2>民心</h2><div class="row"><span class="grow"><b>戰爭支持度</b> ${pct(N.ws||0)}${(N.ws||0)<.25?'<div class="small" style="color:#e8a07a">低於 25%,無法主動宣戰</div>':''}${xo('ws','說明','影響人力增長與組織恢復。民主國家要靠世界緊張度與遭受攻擊來提高;低於 25% 時無法主動宣戰。')}</span>${bar(N.ws||0,'y')}</div>
-    <div class="row"><span class="grow"><b>穩定度</b> ${pct(N.stab||0)}<div class="small mut">${stabEffTxt(N)} · 戰爭疲勞 ${pct(N.weary||0)}</div>${xo('stab','說明','影響:低於 50% 時工廠產出與民用建造變慢(最多 ×0.75),並增加戰時投降進度(最多 +25);不算失地扣分的部分低於 15% 連續 90 天可能發生政變;中國的軍閥是否服從也看穩定度。<br>戰爭疲勞:來自損失的師團(每師 +0.4%)與戰略轟炸,每天自然消退約 0.2%;會降低穩定度目標(疲勞 × 40%)與戰爭支持目標(疲勞 × 50%)。')}</span>${bar(N.stab||0,(N.stab||0)<.3?'r':'')}</div>`;
+    <div class="row"><span class="grow"><b>穩定度</b> ${pct(N.stab||0)}<div class="small mut">${stabEffTxt(N)} · 戰爭疲勞 ${pct(N.weary||0)}</div>${xo('stab','說明','影響:低於 50% 時工廠產出與民用建造變慢(最多 ×0.75),並增加戰時投降進度(最多 +25);不算失地扣分的部分低於 15% 連續超過 90 天後,每天有 1% 的機率政變;中國的軍閥是否服從也看穩定度。<br>戰爭疲勞:來自損失的師團(每師 +0.4%)與戰略轟炸,每天自然消退約 0.2%;會降低穩定度目標(疲勞 × 40%)與戰爭支持目標(疲勞 × 50%)。')}</span>${bar(N.stab||0,(N.stab||0)<.3?'r':'')}</div>`;
   {const mp=moraleParts(N);const sum=a=>a.reduce((x,y)=>x+y[1],0);const sg=v=>(v>=0?'+':'−')+Math.abs(Math.round(v*100))+'%';
     const det=(L,cur,lo,nm,rate)=>{const t=clamp(sum(L),lo,1);const dir=Math.abs(t-cur)<.005?'已接近目標':t>cur?'正在上升':'正在下降';
       return `<details class="small"><summary>${nm}目標值 ${pct(t)}(目前 ${pct(cur)},${dir})</summary><p class="mut" style="margin:2px 0">${nm}每天往目標值移動差距的 ${rate}。國策、決議的一次性加減會改變目前值,之後一樣會慢慢回到目標值;精神與顧問則會改變目標值本身。</p>${L.filter(x=>Math.abs(x[1])>=.005).map(x=>`<div class="row" style="padding:1px 0"><span class="grow">${esc(x[0])}</span><span class="num" style="color:${x[1]<0?'#e8866a':'#9fcf7f'}">${sg(x[1])}</span></div>`).join('')}</details>`};

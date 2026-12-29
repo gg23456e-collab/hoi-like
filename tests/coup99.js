@@ -1,0 +1,7 @@
+// 0.78.2 政變警告、規則文字、結局回顧(H=… APP=… node tests/coup99.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+console.log(await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=(t,h,x,op,d)=>op[d||0][1]();newGame('GER',{exp:true});UI.started=true;UI.evq=[];rebuildIndex();refreshAll();computeSupply();computeAir();const N=N_('GER');
+ N.bill={d:4300,mx:0,mf:0};billSync(N);N.stab=.13;N.lowStab=0;S.log=[];const hit=[],o=window.autoPauseHit;window.autoPauseHit=(k,m)=>hit.push([k,m]);moraleDay(N);moraleDay(N);ok('第一天暫停一次',hit.filter(x=>x[0]==='coup').length===1&&S.log.filter(l=>/穩定度低於 15%/.test(l.msg)).length===1,hit);ok('寫出原因',/帳單/.test(hit[0][1]));
+ const T=()=>todoItems(N).filter(x=>x[3]==='coup');ok('提醒列有倒數',T().length===1&&/再 89 天/.test(T()[0][1])&&T()[0][2],T());N.lowStab=100;ok('過了 90 天',/已經 100 天,現在每天有 1%/.test(coupTell(N)),coupTell(N));addSpirit(N,'junta',10);ok('軍政府期間不提醒',!T().length);removeSpirit(N,'junta');N.stab=.13;
+ S.aidBy={CHI:553};coup(N);window.autoPauseHit=o;const t=chronEndText();ok('回顧有援助和垮台',/援助過中華民國/.test(t)&&/政府垮台,擴軍的帳單欠了 4300 點/.test(t),t);N.stab=.6;N.lowStab=0;ok('穩定時不提醒',!T().length);
+ return R.join('\n')}));if(er.length)console.log('ERR',er.slice(0,4));await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,700));process.exit(1)})
