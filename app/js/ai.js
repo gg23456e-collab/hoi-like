@@ -355,7 +355,7 @@ function aiDemob(N){if(!S.exp||mobOld()||window.CAPT==='olddmb'||!N.war.length||
   const out=[];let x=0;for(const u of L){if(out.length>=max||pen(x)<=AI_MOB_CRISIS)break;out.push(u);x+=(UT(u).mp||0)*u.str}
   if(out.length){disbandUnits(N,out);N._dmbN=(N._dmbN||0)+out.length}}
 function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(confCapped(N))return;/* 和會:中立小國軍隊上限 */
-  const divs=S.units.filter(u=>u.tag===N.tag).length;
+  const divs=S.units.filter(u=>u.tag===N.tag).length;if(typeof rdtCap==='function'&&rdtCap(N,divs))return;/* 答應裁軍的期間 */
   /* 新版規則:電腦的擴軍判斷看動員率(和玩家同一條規則):平時不超過門檻,戰時練完後工業懲罰不超過 10% 才繼續練;不再有固定的同時訓練數與師數上限
      舊規則(CAPT='oldtrain' 對照用):同時訓練數平時 3、戰時 6、本土危急 15,師數上限 = 人力÷45 + 軍工廠×1.25(民主國家平時七折,戰時再加五成) */
   const mob=S.exp&&window.CAPT!=='oldtrain';

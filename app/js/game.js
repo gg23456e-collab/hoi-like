@@ -1820,7 +1820,7 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
     if(dem)p.push([`${nm(X.tag)}正在索取領土或準備宣戰`,INV_W.dem]);const v=p.reduce((a,x)=>a+x[1],0);if(!best||v>best.v)best={v,p}}
   if(best)parts.push(...best.p);
   const g=f.m.filter(m=>N_(m).guar.includes(t)&&!guarDistrust(N_(m)));if(g.length)parts.push([`${g.slice(0,2).map(nm).join('、')}保證它的獨立`,INV_W.guar]);
-  const rb=f.m.filter(m=>N_(m).retB&&N_(m).retB[t]!=null&&!(N_(m).af&&N_(m).af.b&&N_(m).af.b[t]));if(typeof afInv==='function')parts.push(...afInv(t,f));if(typeof bwInv==='function')parts.push(...bwInv(t,f));if(rb.length)parts.push([`${rb.slice(0,2).map(nm).join('、')}歸還過它的領土`,INV_W.ret]);
+  const rb=f.m.filter(m=>N_(m).retB&&N_(m).retB[t]!=null&&!(N_(m).af&&N_(m).af.b&&N_(m).af.b[t]));if(typeof afInv==='function')parts.push(...afInv(t,f));if(typeof bwInv==='function')parts.push(...bwInv(t,f));if(typeof rdtInv==='function')parts.push(...rdtInv(t,f));if(rb.length)parts.push([`${rb.slice(0,2).map(nm).join('、')}歸還過它的領土`,INV_W.ret]);
   const ab=f.m.filter(m=>N_(m).aidB&&N_(m).aidB[t]!=null);if(ab.length)parts.push([`${ab.slice(0,2).map(nm).join('、')}援助過它的重建`,INV_W.aid]);
   for(const [k,x,w] of [['trialB','公開審判過它',INV_W.trial],['mercyB','不再追究它的戰爭責任',INV_W.mercy],['visB','派人看過它的重建',INV_W.vis],['oldB','停戰後邀請過它來訪',INV_W.old]]){const l=f.m.filter(m=>N_(m)[k]&&N_(m)[k][t]!=null);if(l.length)parts.push([l.slice(0,2).map(nm).join('、')+x,w])}
   if(typeof d8Visit==='function'){const l=f.m.filter(m=>d8Visit(m,t));if(l.length)parts.push([`${l.slice(0,2).map(nm).join('、')}的國事訪問`,INV_W.sv])}
