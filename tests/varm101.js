@@ -1,0 +1,7 @@
+// 國內的聲音:沒有打得過的對象時來要軍費(H=… APP=… node tests/varm101.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+console.log(await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));let A=null,pick=0;window.ask=(t,h,x,op,d)=>{A={h,x,op:op.map(o=>o[0])};op[pick][1]()};newGame('JAP',{exp:true});UI.started=true;UI.evq=[];rebuildIndex();refreshAll();computeSupply();computeAir();const N=N_('JAP');N.pp=100;
+ ok('開局沒有對象',!vcTarget(N));N.unr=100;let m=N.cMil,c=N.cCiv,n=vcArmN(N);vcVisit(N);ok('答應',N.cMil===m+n&&N.cCiv===c-n&&N.unr===80&&!N.vcp,[A,m,N.cMil,c,N.cCiv]);
+ pick=1;vcVisit(N);ok('安撫',N.unr===65&&Math.round(N.pp)===70,A.x);pick=2;const w=N.ws;vcVisit(N);ok('拒絕',N.unr===70&&N.ws<w,A.x);ok('文字沒有漏字',!/[{}]|undefined|NaN/.test(A.x+A.h));ok('最少 2 座、5%',(()=>{const k=N.cCiv;N.cCiv=100;const a=vcArmN(N);N.cCiv=10;const b=vcArmN(N);N.cCiv=k;return a===5&&b===2})());
+ N.ai=true;N.unr=50;m=N.cMil;N.pp=0;vcVisit(N);ok('電腦養不起就不答應',N.cMil===m+(m+n-(N.cCiv-n)*.6<=0?n:0),[m,N.cMil,N.cCiv,N.unr]);window.CAPT='novarm';N.vcd=null;vcVisit(N);ok('可以關掉',N.vcd==null);
+ return R.join('\n')}));if(er.length)console.log('ERR',er.slice(0,4));await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,700));process.exit(1)})

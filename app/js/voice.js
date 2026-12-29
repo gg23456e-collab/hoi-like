@@ -2,7 +2,7 @@
 'use strict';
 /* WILL 每次前例讓別國更願意撐腰;FADE 幾天沒有新的就少一次
    WS、K 不滿每月 +(戰爭支持 − WS)× K;STB 不滿每 10 點的穩定度;WIN、YIELD、CLR 不戰而得土地、被逼退、還清帳單;GAP 隔幾天才會再有人上門;DUE 答應後的期限 */
-const VC={WILL:.25,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80};
+const VC={WILL:.25,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80,ARM:.05,ARMN:2};
 const vcOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='novoice');
 /* ---------- 前例 ---------- */
 function precN(x){if(!vcOn()||!S.prec||!S.prec[x])return 0;const p=S.prec[x];return Math.max(0,p.n-Math.floor((S.day-p.d)/VC.FADE))}
@@ -33,6 +33,20 @@ const VC_W=[
   {id:'ind',n:'鋼鐵廠老闆',nc:'工廠的黨委書記',g:'bill',x:['{人}願意先替國庫墊一筆錢。「不用利息,」他說,「只是{國}那邊有幾座礦,我一直很想去看看。」','{人}說倉庫滿了,新的砲彈只能放在走廊。「總要有個地方用。」他看著牆上的{國}。','{人}把帳本推過來。最後一頁是{國}的鐵路圖,夾得很隨意。']},
   {id:'yng',n:'幾個年輕軍官',g:'inf',x:['幾個年輕軍官在門口等了兩個小時。他們說,部隊自己湊了一批裝備,只差一個方向。最年輕的那個說:「{國}。」','年輕軍官們送來一份聯名信,簽名簽到了背面。信裡只有一個地名:{國}。','他們說士兵們已經在學{國}話了。問學了哪幾句,他們說:「舉起手來。」']},
 ];
+/* 沒有打得過的對象時,改來要軍費:答應就把 ARM 的民用工廠(最少 ARMN 座)改成軍工廠。CAPT=novarm 關閉 */
+const VC_B={
+  staff:['參謀總部的人帶了兩張表來。一張是現在的兵力,一張是他們想要的。第二張比較長。','參謀總部的人說,今年的演習取消了三次。「砲彈要省著用,」他說,「省給誰用,沒有人告訴我們。」'],
+  press:['報社主編帶了一張照片來,是空著的砲廠。「讀者會問的,」他說,「我只是先替他們問。」','主編說,明天的社論寫的是軍費。他把稿子留在桌上,沒有說能不能改。'],
+  ind:['{人}說,他的廠房可以做鍋子,也可以做砲管。「鍋子賣得很好,」他說,「可是沒有人為鍋子頒獎章。」','{人}帶了一張新廠房的圖來。圖上什麼都畫好了,只有招牌是空白的。'],
+  yng:['幾個年輕軍官說,他們連上兩個人共用一把槍。後來查了一下,是三個人。','年輕軍官們送來一份清單,寫著部隊缺什麼。最後一項是「耐心」。']};
+const vcArmN=N=>Math.max(VC.ARMN,Math.round(N.cCiv*VC.ARM));
+function vcArm(N){const x=vcArmN(N);let n=0;for(;n<x;n++){let b=-1;S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.civ>=1&&!hostileAdj(N.tag,i)&&(b<0||q.civ>S.prov[b].civ))b=i});if(b<0)break;S.prov[b].civ--;S.prov[b].mil++}if(n)refreshAll();return n}
+function vcArmDo(N,k){if(k==='yes'){N.vca='yes';vcArm(N);vcAdd(N,VC.YES)}else vcDo(N,k)}
+function vcVisitArm(N){if(typeof window!=='undefined'&&window.CAPT==='novarm')return;const n=vcArmN(N);if(N.cCiv<n*2)return;N.vcd=S.day;const W=VC_W.filter(w=>w.id!==N.vcw),w=W[Math.floor(Math.random()*W.length)];N.vcw=w.id;
+  /* 電腦:改完以後帳單還養得起就答應,否則安撫,點數不夠就拒絕 */if(N.ai)return vcArmDo(N,!billOn()||billFlow(N)+n*(1+BILL.SUP+(hasSpirit(N,'bill_belt')?BILL.BELT:0))<=0?'yes':N.pp>=VC.AIPP?'calm':'no');
+  const U=S.vcU=S.vcU||{},K='b_'+w.id,i=U[K]=U[K]||0;U[K]++;const who=vcName(N,w),x=VC_B[w.id][i%VC_B[w.id].length].replace(/\{人\}/g,who),f=billOn()?[billFlow(N),billFlow(N)+n*(1+BILL.SUP+(hasSpirit(N,'bill_belt')?BILL.BELT:0))].map(v=>`${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}`):null;
+  const op=[['答應',()=>{vcArmDo(N,'yes');log(`我國答應${who},${n} 座民用工廠改成軍工廠。`,'')}]];if((N.pp||0)>=VC.CALMPP)op.push(['安撫',()=>vcArmDo(N,'calm')]);op.push(['拒絕',()=>vcArmDo(N,'no')]);
+  ask(N.tag,`${who}來訪`,`${vcOpen(N)}${x}\n\n・答應:${n} 座民用工廠改成軍工廠、不滿 −${-VC.YES}。${f?`擴軍的帳單每月 ${f[0]} → ${f[1]}。`:''}\n・安撫:花 ${VC.CALMPP} 點政治點數、不滿 −${-VC.CALM}。\n・拒絕:不滿 +${VC.NO}、戰爭支持 −${-VC.NOWS*100}%。`,op,op.length-1)}
 const vcAgain={yes:['「上次您答應的事,您做到了,」他開口就說。','桌上還留著上次的地圖。他把它翻到背面,那裡也畫好了。'],calm:['「上次您說再等等,」他說,「我們等了。」','上次給的錢,他說已經花完了。'],no:['「上次您說不,」他說,「我想您可能改變了主意。」','他帶的文件和上次一樣厚,只換了封面。','他一進門就說,這次不會耽誤太久。上次他也是這麼說的。'],brk:['他沒有坐下。「這一次,」他說,「請您寫在紙上。」','「上次的事我們不提了,」他說。然後他提了二十分鐘。']};
 /* 開場白:不是每次都有,同一句不連說 */
 const vcOpen=N=>{const L=(vcAgain[N.vca]||[]).filter(x=>x!==N.vco);if(!L.length||Math.random()<.4)return '';return (N.vco=L[Math.floor(Math.random()*L.length)])+'\n\n'};
@@ -46,7 +60,7 @@ function vcDo(N,k,t,g){N.vca=k;
   if(k==='yes'){VC_G[g].give(N);vcAdd(N,VC.YES);N.vcp={t,g,due:S.day+VC.DUE,own:vcOwn(N.tag,t)}}
   else if(k==='calm'){N.pp=Math.max(0,(N.pp||0)-VC.CALMPP);vcAdd(N,VC.CALM)}
   else{vcAdd(N,VC.NO);FX.ws(N,VC.NOWS)}}
-function vcVisit(N){const t=vcTarget(N);if(!t)return;N.vcd=S.day;N.vcl=t;
+function vcVisit(N){const t=vcTarget(N);if(!t)return vcVisitArm(N);N.vcd=S.day;N.vcl=t;
   const W=VC_W.filter(w=>VC_G[w.g].ok(N)&&w.id!==N.vcw),w=W[Math.floor(Math.random()*W.length)];N.vcw=w.id;
   if(N.ai){const p=planTarget(N);return vcDo(N,p===t&&bkOdds(N.tag,t,bkCand(N.tag,t))*bkDice()>=1?'yes':N.pp>=VC.AIPP?'calm':'no',t,w.g)}
   /* 同一段話說過就換下一段,全部說過才重來 */const U=S.vcU=S.vcU||{},n=U[w.id]=U[w.id]||0;U[w.id]++;
@@ -64,4 +78,4 @@ function voiceDay(){if(!vcOn())return;const m1=dateOf(S.day).d===1;if(S.prec)for
     else{if(N.bill&&N.bill.clr===S.day)vcAdd(N,VC.CLR);if(m1&&!N.war.length&&!N.over){vcAdd(N,((N.ws||0)-VC.WS)*VC.K);if(!N.vcp&&!facLock(N)&&(N.vcd==null||S.day-N.vcd>=VC.GAP)&&Math.random()*100<N.unr)vcVisit(N)}}
     vcProm(N)}}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{voiceDay()}catch(e){if(!window._vcErr){window._vcErr=1;console.error(e)}}return r}}
-Object.assign(window,{precN,precAdd,vcAdd,vcVisit,vcTarget,vcDo,vcProm,voiceDay});
+Object.assign(window,{vcArm,vcArmN,vcVisitArm,precN,precAdd,vcAdd,vcVisit,vcTarget,vcDo,vcProm,voiceDay});
