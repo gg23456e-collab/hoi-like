@@ -263,7 +263,7 @@ Object.assign(SPIRITS,{
 });
 const JL_OILC=['巨港','巴里巴板','打拉根'];
 const JL_OWN=c=>({f:N=>{const p=provByCity(c);return p>=0&&S.prov[p].c===N.tag},t:`控制${c}`});
-const JL_LONG=CND.any(CND.stalemate(),CND.all(L_WAR('CHI',1095),{f:()=>alive('CHI')&&!(N_('CHI').capSI),t:'中國還沒投降'}));
+const JL_LONG=CND.any(CND.stalemate(),CND.all(L_WAR('CHI',1095),{f:()=>alive('CHI')&&!(N_('CHI').capSI),t:'中國還沒投降',off:()=>'中國已經投降'}));
 const JL_SOUTH=CND.any(CND.warGood(),CND.controls('新加坡'));
 const JL_HOME=CND.any(CND.homeDanger(),L_ENEMY_CTRL('塞班'));
 // 東南亞:原主不是日本、中國,北緯 23 度以南、東經 90~170 度

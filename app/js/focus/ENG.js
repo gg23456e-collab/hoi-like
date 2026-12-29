@@ -145,8 +145,8 @@ const EL_SOVOK={f:()=>alive('SOV')&&allied('ENG','SOV')&&atWar('SOV','GER')&&atW
 const EL_WEST={f:N=>S.prov.some((q,i)=>i<NL&&['FRA','BEL','NET','LUX'].includes(P[i].tag)&&atWar(N.tag,q.c)),t:'敵人還佔領著法國、比利時、荷蘭或盧森堡的土地'};
 const EL_USAOK={f:()=>alive('USA')&&allied('ENG','USA'),t:'美國存在,且和英國同陣營'};
 const EL_ALONE=CND.any(CND.homeDanger(),CND.all(L_FELL('FRA'),CND.atWarWith('GER')));EL_ALONE.t='本土危急,或法國已投降而且英國和德國交戰中';
-const EL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1941),CND.atWarWith('GER'),{f:N=>!homeDanger(N)&&!(N.vpLost>0),t:'英國本土沒有被佔領'}));
-const EL_LIB=CND.any(CND.warGood(),CND.all(L_YEAR(1942),EL_USAOK,{f:()=>atWar('USA','GER'),t:'美國和德國交戰中'}));
+const EL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1941),CND.atWarWith('GER'),{f:N=>!homeDanger(N)&&!(N.vpLost>0),t:'英國本土沒有被佔領',off:()=>'英國本土有地方被佔領'}));
+const EL_LIB=CND.any(CND.warGood(),CND.all(L_YEAR(1942),EL_USAOK,{f:()=>atWar('USA','GER'),t:'美國和德國交戰中',off:()=>'美國和德國沒有在交戰'}));
 // 海岸防衛:離倫敦最近的 5 個本國沿海省份
 function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];for(let i=0;i<NL;i++)if(P[i].tag==='ENG'&&S.prov[i].c===N.tag&&P[i].s.length&&km(i,L)<400)ps.push(i);return ps.sort((a,b)=>km(a,L)-km(b,L)).slice(0,5)}
 {const base=FOCUS2.ENG;FOCUS2.ENG=()=>base().concat(lateTree({y0:6,

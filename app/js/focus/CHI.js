@@ -320,7 +320,7 @@ const CL_USA={f:N=>chiPartner(N,'USA'),t:'和美國同陣營,或一起對日作�
       {id:'cl_14af',n:'第十四航空隊',branch:'mil',line:'air',tier:'m',avail:CND.all(CND.focus('chi_volair','志願航空隊'),CL_USA),d:'陳納德的第十四航空隊。',fx:[['spirit','cl_14af']]},
       {id:'cl_last',n:'最後關頭',branch:'pol',tier:'l',d:'「最後關頭一到,我們只有犧牲到底。」',fx:[['spirit','cl_last']]},
     ]},
-    {n:'反攻',cond:CND.any(CND.warGood(),CND.all(L_YEAR(1944),{f:()=>atWar('USA','JAP'),t:'日本和美國交戰中'})),items:[
+    {n:'反攻',cond:CND.any(CND.warGood(),CND.all(L_YEAR(1944),{f:()=>atWar('USA','JAP'),t:'日本和美國交戰中',off:()=>'日本和美國沒有在交戰'})),items:[
       {id:'cl_xy',n:'X/Y 部隊',branch:'mil',line:'army',tier:'l',avail:CND.all(CND.focus('chi_exped','中國遠征軍'),CL_USA),d:'美式裝備與訓練的駐印軍與遠征軍。',fx:[['ldiv','hinf','駐印軍','昆明']]},
       {id:'cl_burma',n:'滇西緬北反攻',branch:'mil',line:'army',tier:'m',avail:CND.focus('chi_exped','中國遠征軍'),d:'在高山峻嶺中反攻。',fx:[['spirit','cl_burma']]},
       {id:'cl_cacw',n:'中美空軍混合團',branch:'mil',line:'air',tier:'m',avail:CL_USA,d:'中美飛行員混編作戰。',fx:[['spirit','cl_cacw']]},

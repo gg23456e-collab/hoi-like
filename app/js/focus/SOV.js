@@ -174,7 +174,7 @@ Object.assign(SPIRITS,{
 });
 const SL_DANGER=CND.any(CND.homeDanger(),L_ENEMY_CTRL('莫斯科','列寧格勒','史達林格勒'));
 const SL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1942),S_WAR_GER,CND.controls('莫斯科')));
-const SL_BACK={f:N=>{const w=warTrend(N);return !!w&&w.lost<0},t:'過去 180 天收復的本國勝利點多於失去的'};
+const SL_BACK={adv:1,on:()=>'過去半年收復的本國領土比失去的多',off:()=>'過去半年沒有再收復本國領土',f:N=>{const w=warTrend(N);return !!w&&w.lost<0},t:'過去 180 天收復的本國勝利點多於失去的'};
 const SL_GOOD=CND.any(CND.warGood(),CND.all(L_YEAR(1943),S_WAR_GER,SL_BACK));
 const SL_AUG=CND.all(L_YEAR(1944),CND.any({f:()=>atWar('USA','JAP'),t:'日本和美國交戰中'},CND.atWarWith('JAP')));
 // 八月風暴:還沒和日本開戰時,廢除日蘇中立條約並宣戰

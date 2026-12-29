@@ -155,6 +155,61 @@ function aidReply(R,D,k){const A=S.aidRp=S.aidRp||{},L=A[D.tag]=(A[D.tag]||[]).f
 // 電腦每 30 天:有多餘就援助處境困難的共同作戰國;自己困難時向玩家請求
 // 本土安全:自己控制的本土省份沒有跟交戰國控制的陸地省份接壤
 function aidHomeSafe(D){for(let i=0;i<NL;i++){if(P[i].tag!==D.tag||S.prov[i].c!==D.tag)continue;for(const q of NB[i])if(q<NL&&atWar(D.tag,S.prov[q].c))return false}return true}
+// 求援視窗的開頭台詞(連第一封固定那句共 46 句,使用者 2026-12-29 看過並同意;文字見 docs/求援開頭台詞.md)。{首都}由遊戲填入;ok:說得通才用
+const AID_OPN={
+  no:[{x:'「上次您說不方便,我們明白。情況沒有變好,所以又來問一次。」'},
+    {x:'「我們討論過要不要再寫這封信。最後還是寫了。」'},
+    {x:'「上次的回信我們收在抽屜裡。這封寫得短一點。」'},
+    {x:'「離上次問您,已經過了半年。」',ok:x=>x.dn<=250}],
+  gave:[{x:'「上次那批收到了,箱子我們也留著。這次想再請您幫一次忙。」'},
+    {x:'「上次那批還在用。有幾件修過,修過的也還在用。」'},
+    {x:'「上次寄來的東西,現在都在前線。倉庫又空了。」',ok:x=>x.eq&&!(x.D.stock[x.k]>0)},
+    {x:'「有人問上次那批是誰送的。我們說了。這次也會說。」'}],
+  owe:[{x:'「上次是我們寄,您收。這次想反過來。」'},
+    {x:'「上次寄給您的時候,我們沒有想過會換成自己開口。」'},
+    {x:'「當時幫您裝箱的那幾個人,這次在等箱子。」'}],
+  cap:[{x:'「{首都}的倉庫鑰匙還在我身上。倉庫已經不是我們的了。」'},
+    {x:'「政府搬了。信紙上的地址還是舊的,請不要寄到那裡。」'},
+    {x:'「{首都}的電話還打得通。接電話的不是我們的人。」'},
+    {x:'「我們出來的時候只帶了公文。公文擋不住什麼。」'}],
+  fac0:[{x:'「能做這些東西的工廠,現在在前線的另一邊。」'},
+    {x:'「工廠的名冊在我們手上,工廠不在。」'},
+    {x:'「工人走出來了。機器太重。」'}],
+  inf:[{x:'「新兵到了。槍還沒有。」'},
+    {x:'「訓練的時候,他們輪流用同一支槍。」'},
+    {x:'「名字都登記好了。槍的那一欄還空著。」'},
+    {x:'「換哨的時候,槍也跟著換人。」'},
+    {x:'「軍服發下去了。有人問,還有別的嗎。」'}],
+  art:[{x:'「砲兵都在,砲不夠。他們現在幫忙挖壕溝。」'},
+    {x:'「砲兵學會了算距離。現在算的是還剩幾門。」'},
+    {x:'「砲位挖好了,偽裝網也蓋好了。底下還沒有砲。」'},
+    {x:'「對面開砲的時候,我們記下了時間。能做的先做。」'}],
+  tank:[{x:'「駕駛員比戰車多。他們排了班。」'},
+    {x:'「我們用木板做了幾輛,遠遠看很像。近看不行。」'},
+    {x:'「車庫打掃得很乾淨,因為裡面是空的。」',ok:x=>!(x.D.stock[x.k]>0)},
+    {x:'「修理班很會修。能修的已經修完了。」'}],
+  mot:[{x:'「我們有司機,有地圖,也有路。只差車。」'},
+    {x:'「東西都在車站。前線不在車站旁邊。」'},
+    {x:'「馬也很努力。可是馬要休息。」'},
+    {x:'「補給單上寫三天到。用走的,三天到不了。」'}],
+  fac:[{x:'「我們有工人,只是沒有地方讓他們上工。」'},
+    {x:'「三班輪流,機器沒有停過。還是不夠。」',ok:x=>x.D.cMil>0},
+    {x:'「圖紙畫好了,料也到了。現在排隊等機器。」',ok:x=>x.D.cMil>0},
+    {x:'「廠長說還能再擠一點。他上個月也這麼說。」',ok:x=>x.D.cMil>0}],
+  any:[{x:'「這張清單,我們已經刪過一次了。」',ok:x=>x.eq},
+    {x:'「這封信來得不是時候。是時候的話,我們也不必寫了。」'},
+    {x:'「寫這封信的人改了三次。最後一次比較短。」'},
+    {x:'「本來想等好消息一起寫,後來決定先寄。」'},
+    {x:'「郵差說這條路今天還能走,所以今天寄。」'},
+    {x:'「我們不太會開口,所以直接寫需要什麼。」'}],
+};
+/* 挑開頭:整局第一封用固定那句;之後依序看拒絕過 → 送過它 → 它送過我國 → 首都失守 → 工廠落在敵人手上 → 缺什麼 → 其他。每句一局一次,用完就不寫 */
+function aidOpen(D,Pl,best){if(!S.aidOpn){S.aidOpn=S.day;return'「我們知道貴國也在打仗。」'}
+  const U=S.aidOpU=S.aidOpU||[],out=(f,t)=>S.aidOut&&S.aidOut[f]&&S.aidOut[f][t],enemy=i=>S.prov[i].c!==D.tag&&atWar(D.tag,S.prov[i].c);
+  const no=S.aidNo&&S.aidNo[D.tag],g=out(Pl.tag,D.tag),w=out(D.tag,Pl.tag),c=D.cap0,x={D,eq:!best.fac,k:best.k,dn:S.day-(no||0)};let f0=false;for(let i=0;i<NL&&!f0;i++)f0=P[i].tag===D.tag&&S.prov[i].mil>0&&enemy(i);
+  const K=[no!=null&&'no',g&&g.ic>0&&!best.fac&&'gave',aidOwe(D.tag,Pl.tag)&&(!w||w.ic>0)&&'owe',c!=null&&enemy(c)&&'cap',f0&&'fac0',best.fac?'fac':{inf:'inf',art:'art',tank:'tank',mtank:'tank',htank:'tank',mot:'mot'}[best.k],'any'];
+  for(const k of K){if(!k)continue;const L=AID_OPN[k].map((l,i)=>[k+i,l]).filter(([id,l])=>!U.includes(id)&&(!l.ok||l.ok(x)));if(!L.length)continue;const[id,l]=L[Math.floor(rh('aidopn',D.tag,S.day)*L.length)];U.push(id);return l.x.replace('{首都}',c!=null?pname(c):'')}
+  return''}
 /* 剛投降的前敵國:和玩家打過仗、投降未滿一年,不會來請求援助(已經是玩家自己附屬國的除外) */
 const AID_EXFOE=365;
 function aidExFoe(t,pl){const X=N_(t);if(!X||X.over===pl)return false;const w=S.warStart&&S.warStart[[t,pl].sort().join('-')];if(w==null)return false;return (S.caps||[]).some(c=>c.t===t&&c.d>=w&&S.day-c.d<AID_EXFOE)}
@@ -184,6 +239,6 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
     const O=L.filter(e=>oc[e]).sort((a,b)=>oc[b]-oc[a]);const R=O.length?O:L;return R.slice(0,4).map(nm).join('、')+(R.length>4?` 等 ${R.length} 國`:'')})();
   const want=best.fac?`借 ${best.n} 座軍工廠 3 個月(你有 ${Pl.cMil} 座)`:`${EQ[best.k].n} ${best.n}(約 ${Math.round(aidIC(best.k,best.n))} 工廠日)。${(()=>{const sh=Math.round(ndD.d[best.k]||0),rs=Math.round(eqKeep(D,best.k,ndD)-(ndD.d[best.k]||0)),st=Math.round(D.stock[best.k]||0),tr=Math.round(aidTransit(D.tag,best.k));return `對方的算法:部隊缺額 ${sh}${rs>0?` + 戰時備用 ${rs}(全軍編制的一成)`:''}${st?` − 庫存 ${st}`:''}${tr?` − 運送中 ${tr}`:''}${best.n<Math.floor(eqKeep(D,best.k,ndD)-(D.stock[best.k]||0)-aidTransit(D.tag,best.k))?`,最多只開口要你可送量的一半`:''}。`})()}\n你目前的庫存:${aidFree(Pl,best.k)}(你自己的部隊缺額 ${eqShortTxt(ndP,best.k)})`;
   const yes=()=>{const r=best.fac?aidLend(Pl,D,best.n,3):aidSendEq(Pl,D,best.k,best.n);if(r.ok)log(best.fac?`你借給${nm(D.tag)} ${r.n} 座軍工廠,約 ${r.days} 天後開始生產。`:`你送出${EQ[best.k].n} ${r.n} 給${nm(D.tag)},約 ${r.days} 天後送達。${r.back>0?`(對方這段時間已補上一些,只收 ${r.n},其餘 ${r.back} 留在你的庫存)`:''}`,'good');else log(`援助${nm(D.tag)}沒有成功:${r.why}。`,'warn')};
-  /* 開頭這句一局只說一次(原本每一國每次都是同一句);CAPT=oldopn 恢復 */const opn=!aidHomeSafe(Pl)&&(window.CAPT==='oldopn'||!S.aidOpn);if(opn)S.aidOpn=S.day;
+  /* 開頭:每一句一局只說一次(aidOpen);CAPT=oldopn 恢復每次同一句 */const opn=aidHomeSafe(Pl)?'':window.CAPT==='oldopn'?'「我們知道貴國也在打仗。」':aidOpen(D,Pl,best);
   /* 下次請求的間隔:答應後 60 天(先讓物資送到),拒絕後 180 天(被拒絕不會下個月又來) */
-  const vic=en?'':victimAid(Pl,D);(typeof showEvent==='function'&&!Pl.ai?(t,ti,tx,o)=>showEvent(D.tag/* 視窗顯示請求國的國旗(玩家才會收到請求) */,ti,tx,o):ask)(Pl.tag,`${nm(D.tag)}請求援助`,`${opn?'「我們知道貴國也在打仗。」\n\n':''}${why},${en?`正和我們一起對抗${en}`:`正遭到${nm(vic)}攻擊`}。${owe?`${nm(D.tag)}曾經援助過我國。`:''}\n他們希望得到:${want}。${best.fac?'':'\n答應時會照對方當下的缺額重算,別國也送了的話,實收會比較少,其餘留在你的庫存。'}\n(答應後 60 天、拒絕後 180 天內不會再來請求)`,[['答應',()=>{S.aidCd[key]=S.day-AID_CD+60;yes();if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國答應了。`,'ask')}],['拒絕',()=>{if(typeof ltrMark==='function'){const c=N_(D.tag).cap0;ltrMark('aidno',D.tag,{al:allied(Pl.tag,D.tag)?1:0,cl:c!=null&&S.prov[c].c!==D.tag&&!allied(D.tag,S.prov[c].c)?1:0})}S.aidCd[key]=S.day-AID_CD+180;if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國拒絕了。`,'ask');log(`你拒絕了${nm(D.tag)}的援助請求。`)}]],1)}
+  const vic=en?'':victimAid(Pl,D);(typeof showEvent==='function'&&!Pl.ai?(t,ti,tx,o)=>showEvent(D.tag/* 視窗顯示請求國的國旗(玩家才會收到請求) */,ti,tx,o):ask)(Pl.tag,`${nm(D.tag)}請求援助`,`${opn?opn+'\n\n':''}${why},${en?`正和我們一起對抗${en}`:`正遭到${nm(vic)}攻擊`}。${owe?`${nm(D.tag)}曾經援助過我國。`:''}\n他們希望得到:${want}。${best.fac?'':'\n答應時會照對方當下的缺額重算,別國也送了的話,實收會比較少,其餘留在你的庫存。'}\n(答應後 60 天、拒絕後 180 天內不會再來請求)`,[['答應',()=>{if(S.aidNo)delete S.aidNo[D.tag];S.aidCd[key]=S.day-AID_CD+60;yes();if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國答應了。`,'ask')}],['拒絕',()=>{if(typeof ltrMark==='function'){const c=N_(D.tag).cap0;ltrMark('aidno',D.tag,{al:allied(Pl.tag,D.tag)?1:0,cl:c!=null&&S.prov[c].c!==D.tag&&!allied(D.tag,S.prov[c].c)?1:0})}S.aidCd[key]=S.day-AID_CD+180;(S.aidNo=S.aidNo||{})[D.tag]=S.day/* 下次開口的台詞用 */;if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國拒絕了。`,'ask');log(`你拒絕了${nm(D.tag)}的援助請求。`)}]],1)}
