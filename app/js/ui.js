@@ -493,11 +493,11 @@ function apLabel(){const ks=Object.keys(AP_NAMES);const on=ks.filter(k=>UI.ap&&U
 // 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
 /* 傀儡國在名單裡註明宗主國,例如「盧森堡(德國傀儡)」 */function nmSub(t){const X=N_(t);return nm(t)+(X&&X.over&&alive(X.over)?`(${nm(X.over)}傀儡)`:'')}
 const AP_PRI={guer:2,navs:2,idle:2,opp:3,navb:5,coup:5,enc:5,home:5,city:4,war:4,ally:4,ord:3,inv:3,good:2,gen:2,world:2,dec:1,focus:1,res:1,route:3};
-function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap[k])return;/* 研究完成:30 天內只暫停一次,其餘只提示 */if(k==='res'&&!apOnce('res',30)){toastQ(msg,'');return}const pr=AP_PRI[k]||1;
+function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap[k])return;/* 研究完成:空槽沒補上時 30 天內只暫停一次,其餘只提示;補上了就重新算(game.js resRefill) */if(k==='res'&&!apOnce('res',30)){toastQ(msg,'');return}const pr=AP_PRI[k]||1;
   const L=UI.pauseList=(UI.pauseList||[]).filter(x=>x.msg!==msg);L.push({k,msg,p,pr});L.sort((a,b)=>b.pr-a.pr);UI.pauseWhy=L[0];UI._pb=null;if(S.player)renderTop();
   if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}
   // 已經有事件視窗開著:重要的暫停(海戰、包圍、失地)排到下一個視窗,不會被後面的事件蓋掉
-  if(pr>=4&&UI.evOpen&&!$('modal').hidden&&UI.evq){UI.evq.unshift({tag:null,title:'自動暫停',text:msg,opts:[['了解',()=>{}]],d0:S.day});evMore();return}
+  if(pr>=4&&UI.evOpen&&!$('modal').hidden&&UI.evq){const nd=NAV_K.has(k)?navPull(p):null;UI.evq.unshift({tag:null,title:'自動暫停',text:msg,opts:[['了解',()=>{}],...(nd&&nd.to!=null?[[`撤退到${SEA(nd.to).name}`,()=>{const d=navPull(p);if(d&&d.to!=null)fleetPullGo(d)}]]:[])],d0:S.day});evMore();return}
   const was=S.speed;if(was)setSpeed(0);if(was||pr>=4)toastQ(`自動暫停:${msg}`,'warn')}
 window.autoPauseHit=autoPauseHit;
 /* 各國來信(letters.js):開著時暫停並開視窗,關掉後只在側邊提示 */window.ltrShow=function(t,title,text,quiet/* 只在側邊提示,不暫停 */){if(!UI.started)return;if(!quiet&&UI.ap&&UI.ap.mail){if(S.speed)setSpeed(0);const q=mailBox()[mailBox().length-1];showEvent(t,title,text,[['收下',()=>{}]],q&&q.h===title&&text.startsWith(q.x)?{mail:q,html:''}:undefined)}else toastQ(text.split('\n')[0],'')};
@@ -615,11 +615,12 @@ function setSpeed(s){if(S.over){/* 時間到而結束的存檔(包括舊存檔):
 // 暫停提示:手動暫停,或開著視窗(國策、科技樹、事件)時時間也不走
 // 自動暫停時寫出原因(國策完成、研究完成、斷補給、城市失守…),有地點的附「定位」按鈕;恢復時間後清除
 function pauseBadge(){const pb=$('pausebadge');if(!pb)return;const win=UI.evOpen&&S&&S.speed;const key=!UI.started?'':!S.speed?'p':win?'w':'';
-  if(S&&S.speed){UI.pauseWhy=null;UI.pauseList=null}const W=key==='p'&&UI.pauseWhy;const more=W&&UI.pauseList?UI.pauseList.length-1:0;const k2=key+(W?'|'+W.msg+'|'+more:'');
+  if(S&&S.speed){UI.pauseWhy=null;UI.pauseList=null}const W=key==='p'&&UI.pauseWhy;const more=W&&UI.pauseList?UI.pauseList.length-1:0;/* 打不過的海戰:直接附「撤退」按鈕(會先問) */const NX=W?(UI.pauseList||[W]).find(x=>NAV_K.has(x.k)&&navPull(x.p)):null,ND=NX?navPull(NX.p):null;const k2=key+(W?'|'+W.msg+'|'+more+(ND?`|${ND.z}>${ND.to}x${ND.fs.length}`:''):'');
   if(k2===UI._pb)return;UI._pb=k2;pb.hidden=!key;
   if(key==='w'){pb.textContent='❚❚ 視窗開啟中,時間暫停';return}
   const FC=more?UI.pauseList.slice(1).filter(x=>x.k==='focus'||x.k==='res'):[],m2=more-FC.length;/* 國策完成、研究完成不能只藏在「另有 N 則」裡 */
-  pb.title=more?'這次暫停期間的其他通知:\n'+UI.pauseList.slice(1).map(x=>'・'+x.msg).join('\n'):'';const LW=W&&(W.p!=null?W:(UI.pauseList||[]).find(x=>x.p!=null));pb.innerHTML=W?`❚❚ ${LW?`<button class="sm" data-pz="1" style="pointer-events:auto;margin-right:6px" title="${esc(LW.msg)}">定位</button>`:''}自動暫停:${esc(W.msg)}${FC.map(x=>`<br><span class="small">${esc(x.msg)}</span>`).join('')}${FC.length&&m2?'<br>':''}${m2?`<span class="small">(另有 ${m2} 則,滑鼠移到這裡查看)</span>`:''} · 空白鍵繼續`:'❚❚ 已暫停 · 空白鍵繼續';
+  pb.title=more?'這次暫停期間的其他通知:\n'+UI.pauseList.slice(1).map(x=>'・'+x.msg).join('\n'):'';const LW=W&&(W.p!=null?W:(UI.pauseList||[]).find(x=>x.p!=null));pb.innerHTML=W?`❚❚ ${LW?`<button class="sm" data-pz="1" style="pointer-events:auto;margin-right:6px" title="${esc(LW.msg)}">定位</button>`:''}${ND&&ND.to!=null?`<button class="sm" data-nvp="1" style="pointer-events:auto;margin-right:6px" title="把${esc(SEA(ND.z).name)}的我方艦隊撤到${esc(SEA(ND.to).name)}(會先問你)">撤退${NX===W?'':`(${esc(SEA(ND.z).name)})`}</button>`:''}自動暫停:${esc(W.msg)}${ND&&ND.to==null?'<br><span class="small">附近沒有能安全撤到的海域</span>':''}${FC.map(x=>`<br><span class="small">${esc(x.msg)}</span>`).join('')}${FC.length&&m2?'<br>':''}${m2?`<span class="small">(另有 ${m2} 則,滑鼠移到這裡查看)</span>`:''} · 空白鍵繼續`:'❚❚ 已暫停 · 空白鍵繼續';
+  {const v=pb.querySelector('[data-nvp]');if(v)v.onclick=e=>{e.stopPropagation();const d=navPull(ND.z);if(d&&d.to!=null)fleetPull(d);else{UI._pb=null;pauseBadge()}}}
   const b=pb.querySelector('[data-pz]');if(b)b.onclick=e=>{e.stopPropagation();const p=LW.p;if(p>=NL){const z=SEA(p);if(z)centerOn(z.x,z.y,Math.max(UI.k,.9));UI.dirty=true;return}if(!P[p])return;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.3));/* 那裡有我方師團(被包圍、斷補給等)就直接選取,方便下令撤退 */const mu=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);if(mu.length){UI.units=mu;UI.fleet=null;UI.prov=-1;renderSel();renderPinfo()}else{UI.prov=p;renderPinfo()}UI.dirty=true}}
 // 待辦提醒:常駐在地圖右上角,點一下開啟對應分頁
 // 訓練佇列卡住的原因:缺人力或缺哪些裝備
@@ -644,6 +645,20 @@ function airMiss(N){if(!S.exp||!N.war.length||N.airAuto&&!Object.keys(N.airLock|
   const Z={};for(const b of S.battles||[]){if(b.E==null)continue;const z=PAZ[b.E],n=S.units.filter(u=>u.tag===N.tag&&!u.sea&&(u.att===b.E||u.p===b.E)).length;if(n)Z[z]=(Z[z]||0)+n}
   const rc=airReach(N.tag);let w=null;for(const z in Z){const g=(N.wing||{})[z]||{};if((g.ftr||0)+(g.cas||0)>=1||!rc.has(+z)||Z[z]<3)continue;if(!w||Z[z]>w.n)w={z:+z,n:Z[z]}}if(!w)return null;
   let f=null;for(const z in N.wing||{}){const n=(N.wing[z].ftr||0)+(N.wing[z].cas||0);if(n>=1&&(!f||n>f.n))f={z:+z,n}}return{...w,f}}
+/* 政治點數現在能買的東西(只列現在按得下去的):決議(現在最有用的在前,和電腦用同一套估計)、特工、反情報、顧問。同一個決議有好幾個對象時算一項。
+   short 是提醒上寫的三項:空著的顧問職位、最有用的決議、特工;tip 是全部,滑鼠移上去看 */
+let _PPB={};
+function ppBuys(N){const pp=Math.floor(N.pp||0),k=S.day+'|'+pp+'|'+N.tag+'|'+(N.adv||[]).length+'|'+JSON.stringify(N.decCd||0).length+'|'+spyOf(N).ag+spyOf(N).ci;if(_PPB.k===k&&_PPB.s===S)return _PPB.v;
+  const dec=[],by={};for(const{id,t,D}of decList(N)){if(!decCheck(N,id,t).ok)continue;if(by[id]){by[id].m++;continue}let n=decName(D,t||'');if(D.targets)n=n.replace(/[::].*$/,'');let e='';try{e=fxText(decFx(D,t)).replace(/\(一次性[^)]*\)/g,'').replace(/[;;]移除條件[^;;]*/g,'').replace(/^獲得精神「[^」]*」(\(\d+ 天\))[::]/,'$1:')}catch(x){}dec.push(by[id]={id,n,c:decCost(N,D,t),e,m:1})}
+  let rk=[];try{rk=N.war.length?ppRank(N).filter(x=>!x.w).map(x=>x.id):[]}catch(x){}const ix=x=>{const i=rk.indexOf(x.id);return i<0?99:i};dec.sort((a,b)=>ix(a)-ix(b));
+  const adv=[],swp=[];if(p2On(N)){for(const a of p2Adv(N.tag)){const c=p2Cost(N,a);if(p2AdvState(N,a)!=='avail'||p2St(N).lock[a.role]>S.day||pp<c)continue;const cur=p2Role(N,a.role);(cur?swp:adv).push({n:a.n,c,e:p2AdvEffects(N.tag,a).join('、')+(cur?`(要換掉${cur.n})`:''),r:ADV_ROLE2[a.role]})}}
+  else if(pp>=ADV_COST)for(const a of advList(N.tag)){if(!advHired(N).some(x=>x.role===a.role))adv.push({n:a.n,c:ADV_COST,e:ADV_TRAIT[a.tr].d,r:ADV_ROLE[a.role]})}
+  const sp=spyOf(N),spy=[];if(sp.ag<SPY_MAX&&pp>=SPY_COST)spy.push({n:'特工',c:SPY_COST,e:`現在 ${sp.ag} / ${SPY_MAX} 名,可以派去收集情報、破壞工業、支援抵抗`});if(sp.ci<3&&pp>=CI_COST)spy.push({n:'反情報',c:CI_COST,e:`現在 ${sp.ci} / 3 級,降低敵方間諜的成功率`});
+  const all=[...adv,...dec,...spy,...swp],pick=[...adv.slice(0,1),...dec.slice(0,adv.length?1:2),...spy.slice(0,1)];for(const x of all)if(pick.length<3&&!pick.includes(x))pick.push(x);
+  const row=x=>`・${x.r?`顧問 `:''}${x.n}${x.m>1?`(${x.m} 個對象)`:''} ${x.c} 點${x.e?(x.e[0]==='('?x.e:`:${x.e}`):''}`;
+  const v={n:all.length,short:pick.map(x=>x.r?`顧問${x.n}`:x.n).join('、'),tip:all.map(row).join('\n')};_PPB={k,s:S,v};return v}
+const ppIdle=(N,b)=>b.n?`現在能買:${b.short}${b.n>3?`等 ${b.n} 項`:''}`:'決議都在冷卻或條件還沒到,可以先存著';
+window.ppBuys=ppBuys;/* 測試用 */
 function todoItems(N){const L=[];
   if(coupStab(N)<.15&&(N.lowStab||0)>0&&!coupSafe(N))L.push(['overview',coupTell(N)+'(點擊前往總覽頁)',true,'coup']);
   {const a=airMiss(N);if(a)L.push(['air',`${AZ[a.z].name}有 ${a.n} 個我國的師在作戰,但那裡沒有我國飛機${a.f?`(最多的在${AZ[a.f.z].name},${Math.round(a.f.n)} 架)`:''}(點擊前往空軍頁)`,false,'airMiss:'+a.z])}
@@ -673,7 +688,7 @@ function todoItems(N){const L=[];
     const nl=[...miss].filter(k=>EQ[k]&&!N.lines.some(l=>l.eq===k&&l.f>0));if(nl.length)L.push(['prod',`缺${nl.map(k=>EQ[k].n).join('、')},沒有生產線在做(訓練或補充需要)`,false,'noLine:'+nl.join(),{nl}])}
   if(typeof mpShort==='function'&&mpShort(N)){const h=mpHelp(N);L.push(['dec',`人力快用完了(剩 ${Math.floor(N.mp)}k,每月 +${mpMonthly(N)}k)${h.length?':還有 '+h.length+' 個辦法,詳見日誌':''}`,true])}
   {const lk=lockLow(N)[0];if(lk)L.push(['airz',`${AZ[lk.z].name}已鎖定,自動部署不會補飛機:我國戰鬥機只剩 ${lk.my} 架,敵方 ${lk.en} 架`,true,'airz:'+lk.z,{z:lk.z}])}
-  if((N.pp||0)>=500)L.push(['dec',`政治點數 ${Math.floor(N.pp)} 點閒置,可以用在決議或顧問`,false,'pp']);
+  if((N.pp||0)>=500){const b=ppBuys(N);L.push(['dec',`政治點數 ${Math.floor(N.pp)} 點閒置,${ppIdle(N,b)}`,false,'pp',{tip:b.tip?`${b.tip}\n\n點擊前往決議;特工和顧問在同一頁(總覽)`:''}])}
   {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',dockTxt(N,idleD),false,'dock'])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr&&subjBound(N))L.unshift(['overview',`投降進度 ${siN(si)}/${Math.round(si.thr)}:已達門檻,但我國是${nm(N.over)}的附屬國,宗主國還在作戰時不會單獨投降`]);else if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${siN(si)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${siN(si)}/${Math.round(si.thr)},接近投降`])}
   if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
@@ -773,7 +788,12 @@ function weakAt(N,p){if(S.prov[p].c!==N.tag||!N.war.length)return null;const w=w
 // 提醒的識別碼:種類 + 去掉數字的文字(數字變動仍算同一項;省份或內容不同就算新的提醒)
 /* 艦隊危險警告的「撤回」:確認後把那片海域的我方艦隊開到最近的安全海域 */
 /* 艦隊危險的原因:敵方艦隊、敵方海軍轟炸機,或兩者都有 */function fleetWhy(d){const a=[];if(d.ez!=null)a.push(`${d.ez===d.z?'同一海域':'旁邊的'+SEA(d.ez).name}的敵方艦隊約 ${d.r.toFixed(1)} 倍`);if(d.air)a.push(`敵方海軍轟炸機正在攻擊,約 ${d.air.days} 天會全部沉沒`);return a.join(';')}
-function fleetPull(d){if(!d||d.to==null)return;askYes(`把${SEA(d.z).name}的 ${d.fs.length} 支艦隊撤到${SEA(d.to).name}?\n・目前:${fleetWhy(d)}\n・${SEA(d.to).name}目前沒有比我方強的敵艦、沒有大批敵方海軍轟炸機,也不緊鄰敵方海岸${SEA(d.to).n.some(q=>q>=NL&&seaStrong(S.player,q,d.fs.reduce((a,f)=>a+navStr(f),0)))?'\n・注意:旁邊的海域還有較強的敵艦,附近沒有更安全的地方':''}`,'撤回','取消').then(y=>{if(!y)return;let n=0;const own=d.fs.reduce((a,f)=>a+navStr(f),0);for(const f of d.fs)if(S.fleets.includes(f)&&orderFleetSafe(f,d.to,own))n++;toast(n?`${n} 支艦隊撤往${SEA(d.to).name}。`:'艦隊無法抵達安全海域。'+straitTxt(S.player),n?'good':'warn');UI.dirty=true;renderTodo();renderSel();renderPane(true)})}
+/* 正在打、而且打不過的海戰:這片海域可以撤的我方艦隊(停著的;已經下令離開的不算)。格式同 fleetDangerList;沒有這種海戰時回傳 null,附近沒有安全海域時 to 是 null */
+function navPull(z){z=+z;const me=S&&S.player;if(!me||!(z>=NL))return null;const fs=[];let fr=0,en=0;for(const f of S.fleets){if(f.z!==z)continue;if(atWar(me,f.tag))en+=navStr(f);else if(allied(me,f.tag)){fr+=navStr(f);if(f.tag===me&&!(f.path&&f.path.length)&&navStr(f)>0)fs.push(f)}}if(!fs.length||!(en>fr))return null;
+  return{z,fs,to:fleetSafeZone(me,z,fs.reduce((a,f)=>a+fleetHP(f),0),fs.reduce((a,f)=>a+navStr(f),0)),ez:z,r:en/Math.max(1,fr),air:null,bt:1}}
+const NAV_K=new Set(['navb','navs']);
+function fleetPullGo(d){let n=0;const own=d.fs.reduce((a,f)=>a+navStr(f),0);for(const f of d.fs)if(S.fleets.includes(f)&&orderFleetSafe(f,d.to,own))n++;toast(n?`${n} 支艦隊撤往${SEA(d.to).name}。`:'艦隊無法抵達安全海域。'+straitTxt(S.player),n?'good':'warn');UI.dirty=true;UI._pb=null;pauseBadge();renderTodo();renderSel();renderPane(true)}
+function fleetPull(d){if(!d||d.to==null)return;askYes(`把${SEA(d.z).name}的 ${d.fs.length} 支艦隊撤到${SEA(d.to).name}?\n・目前:${fleetWhy(d)}\n・${SEA(d.to).name}目前沒有比我方強的敵艦、沒有大批敵方海軍轟炸機,也不緊鄰敵方海岸${SEA(d.to).n.some(q=>q>=NL&&seaStrong(S.player,q,d.fs.reduce((a,f)=>a+navStr(f),0)))?'\n・注意:旁邊的海域還有較強的敵艦,附近沒有更安全的地方':''}${d.bt?'\n・離開這片海域要 2 天,走之前還會再挨打 1 天':''}`,d.bt?'撤退':'撤回','取消').then(y=>{if(y)fleetPullGo(d)})}
 window.fleetPull=fleetPull;/* 測試用 */
 /* 閒置越久,說法越有感覺;佇列裡還有船在造(只有一部分閒置)時不誇張 */function dockTxt(N,n){const d=N.dockD==null?0:S.day-N.dockD,y=Math.floor(d/365);if(d<182)return `閒置造船廠 ${n} 座`;const t=y>=1?`${y} 年`:'半年';if(N.ships.length)return `閒置造船廠 ${n} 座,已經${y>=1?' '+t:t}沒有用上`;return y<1?`閒置造船廠 ${n} 座,已經半年沒開工`:y<2?`閒置造船廠 ${n} 座:船塢長滿雜草(已閒置 1 年)`:`閒置造船廠 ${n} 座:工人開始在船塢種番茄(已閒置 ${y} 年)`}
 const TODO_IC={focus:'📜',res:'🔬',prod:'🏭',build:'🏗️',army:'🪖',idle:'🪖',air:'✈️',airz:'✈️',navy:'⚓',yard:'⚓',dip:'✉️',dec:'📌'};
@@ -791,7 +811,7 @@ function renderTodo0(){const el=$('todo');if(!el||!S.player||!UI.started)return;
   /* 收合成一行:收合之後才出現的緊急提醒會讓這一行變紅 */
   if(UI.todoMin&&V.length){const ids=red.map(todoSid);UI.todoSeen=(UI.todoSeen||ids/* 剛開遊戲或讀檔:當時已有的不算新的 */).filter(i=>ids.includes(i));const nw=red.filter(x=>!UI.todoSeen.includes(todoSid(x)));
     const h=`<button class="sm tdc${nw.length?' alarm':''}" data-tdc="1" title="點擊展開">${nw.length?`新的緊急提醒:${esc(nw[0][1].slice(0,16))}${nw[0][1].length>16?'…':''}(共 ${V.length} 則)`:`${V.length} 則提醒(點擊展開)`}</button>`;if(el.innerHTML!==h)el.innerHTML=h;return}
-  const h=(V.length?'<button class="sm ghost tdr" data-tdc="1" title="把提醒收成一行,不擋住地圖;有新的緊急提醒時會變紅">收合提醒</button>':'')+L.map(x=>{const[k,t]=x;return `<span class="tdw">${k==='overview'?'':`<button class="sm tdx" data-tdx="${esc(todoSid(x))}" title="不再提醒這一項(可以選多久,之後隨時能恢復)">×</button>`}<button class="sm${todoRed(x)?' alarm':''}" data-todo="${k}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} title="${k==='gar'||k==='weak'||k==='soon'||k==='rear'||k==='home'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>${k==='fdan'&&UI.fdList&&UI.fdList[0]&&UI.fdList[0].to!=null?'<button class="sm" data-fwd="1" title="把這片海域的我方艦隊開到最近的安全海域(會先問你)">撤回</button>':''}${k==='idle'?'<button class="sm" data-idk="1" title="這些師留在現在的省份,不再提醒閒置。只影響提醒,部隊照常受命令;移動到別的省份後會重新提醒">是我留的</button>':''}${k==='airz'?`<button class="sm" data-azu="${x[4].z}" title="解除鎖定,讓自動部署重新分配這個空域的飛機">交還自動部署</button>`:''}</span>`}).join('')
+  const h=(V.length?'<button class="sm ghost tdr" data-tdc="1" title="把提醒收成一行,不擋住地圖;有新的緊急提醒時會變紅">收合提醒</button>':'')+L.map(x=>{const[k,t]=x;return `<span class="tdw">${k==='overview'?'':`<button class="sm tdx" data-tdx="${esc(todoSid(x))}" title="不再提醒這一項(可以選多久,之後隨時能恢復)">×</button>`}<button class="sm${todoRed(x)?' alarm':''}" data-todo="${k}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} title="${x[4]&&x[4].tip?esc(x[4].tip):k==='gar'||k==='weak'||k==='soon'||k==='rear'||k==='home'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>${k==='fdan'&&UI.fdList&&UI.fdList[0]&&UI.fdList[0].to!=null?'<button class="sm" data-fwd="1" title="把這片海域的我方艦隊開到最近的安全海域(會先問你)">撤回</button>':''}${k==='idle'?'<button class="sm" data-idk="1" title="這些師留在現在的省份,不再提醒閒置。只影響提醒,部隊照常受命令;移動到別的省份後會重新提醒">是我留的</button>':''}${k==='airz'?`<button class="sm" data-azu="${x[4].z}" title="解除鎖定,讓自動部署重新分配這個空域的飛機">交還自動部署</button>`:''}</span>`}).join('')
     +(more?`<button class="sm ghost tdr" data-tdm="1">${UI.todoAll?'收起':`還有 ${more} 則(點擊展開)`}</button>`:'')+(IC.length?`<span class="tdw" style="flex-wrap:wrap;justify-content:flex-end">${IC.map(x=>`<button class="sm ghost tdi" data-todo="${x[0]}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} style="width:auto;padding:2px 7px" title="${esc(x[1])}(你關掉過這項提醒,所以只留小圖示。點擊照樣會帶你過去;要恢復文字,點「已忽略」)" aria-label="${esc(x[1])}">${TODO_IC[x[0]]||'❗'}</button>`).join('')}</span>`:'')+(nSn||IC.length?`<button class="sm ghost tdr" data-tdr="1" title="查看並恢復忽略的提醒">已忽略 ${nSn+IC.length} 項(點擊查看、恢復)</button>`:'');if(el.innerHTML!==h){if(el.childNodes.length)morphPane(el,h);else el.innerHTML=h}}/* 只改有變的部分,按鈕不會在點擊途中被換掉 */
 /* 已忽略的提醒:列出每一項和期限,可以逐項或全部恢復 */
 function todoMuted(){const N=N_(S.player),sn=N.todoSn=N.todoSn||{},ic=N.todoIc||{};/* 小圖示的也列在這裡 */const at={};for(const x of todoItems(N))at[todoSid(x)]=x[1];const ks=[...Object.keys(sn),...Object.keys(ic).filter(k=>!sn[k]&&at[k])];if(!ks.length)return;
@@ -807,7 +827,7 @@ function renderTop(){spdLock();if(!S.player){return}const N=N_(S.player);
     const ts=clamp(sm(mp.ts),0,1),tw=clamp(sm(mp.tw),.02,1);
     tip['穩定度']=`目標值 ${pct(ts)},${tr(ts,N.stab||0)}(每天移動差距的 1%)。\n${stabEffTxt(N)}\n詳細來源見「總覽」分頁。`;
     tip['戰爭支持']=`目標值 ${pct(tw)},${tr(tw,N.ws||0)}(每天移動差距的 1.2%)。\n詳細來源見「總覽」分頁。`}
-  /* 政治點數到上限 999:換顏色並寫明再累積會浪費 */const ppMax=(N.pp||0)>=999;if(ppMax)tip['政治點數']='政治點數已達上限 999,之後每天增加的點數都會浪費。可以用在決議、顧問或外交。';
+  /* 政治點數到上限 999:換顏色並寫明再累積會浪費 */const ppMax=(N.pp||0)>=999;if(ppMax)tip['政治點數']='政治點數已達上限 999,之後每天增加的點數都會浪費。'+(b=>ppIdle(N,b)+(b.tip?'\n'+b.tip:''))(ppBuys(N));
   $('chips').innerHTML=c.map(([a,b])=>a==='政治點數'&&ppMax?`<div class="chip" title="${esc(tip[a])}"><small>${a}</small><b style="color:#e8a040">${b} <span style="font-size:11px">已滿</span></b></div>`:`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
   $('date').textContent=dstr(S.day)}
 function stabEffTxt(N){const st=N.stab||0;const m=stabMult(N);const pol=Math.min(25,Math.max(0,.5-st)*50);
@@ -1484,7 +1504,9 @@ function confClick(e){const b=e.target.closest('[data-cf]');const c=S.conf;if(!b
   if(a==='go'||a==='skip'){
     if(c.stage==='decl'){/* 先兌現、再付扶植傀儡的錢;首都地區要保留給傀儡,不能兌現 */const gl=cf.gov&&c.lots.find(L=>L.kind==='gov');c.decl[me]={...cf.decl};c.keep[me]={};for(const L of c.lots)if(L.hold[me]>0){c.keep[me][L.id]=true;if(cf.cash[L.id]&&!(gl&&gl.capLot===L.id))confCash(c,me,L)}if(gl&&!confGovBuy(c,me))toast('點數不足,沒有扶植傀儡。','warn');c.stage='bid';confDealsAI(c);confRender();return}
     if(c.stage==='bid'){/* 不出價會放掉自己表態想要的拍品:先問一次 */if(!cf._ok&&c.pts[me]>0&&(a==='skip'||!Object.values(cf.bids).some(x=>+x>0))){const W=c.lots.filter(L=>confInRound(L,c.round+1)&&(c.decl[me]||{})[L.id]>0&&confCan(me,L,c));
-        if(W.length){askYes(`第 ${c.round+1} 輪不出價?\n這一輪有你表態想要的:${W.map(L=>L.n).join('、')}。\n不出價的話,這些可能會被別國拿走。`,'不出價','回去出價').then(ok=>{if(!ok)return;cf._ok=1;try{confClick(e)}finally{cf._ok=0}});return}}
+        if(W.length){askYes(`第 ${c.round+1} 輪不出價?\n這一輪有你表態想要的:${W.map(L=>L.n).join('、')}。\n不出價的話,這些可能會被別國拿走。`,'不出價','回去出價').then(ok=>{if(!ok)return;cf._ok=1;try{confClick(e)}finally{cf._ok=0}});return}
+        /* 沒有特別想要的,但這一輪還有標得起的(底價付得出來、沒有表態「不要」):也問一次,免得連按兩下就跳過兩輪。都標不起就不問 */const A=c.lots.filter(L=>confInRound(L,c.round+1)&&(c.decl[me]||{})[L.id]!==0&&confCan(me,L,c)&&c.keep[me]?.[L.id]!==false&&Math.ceil(L.base*CONF_MIN)<=c.pts[me]).sort((x,y)=>y.base-x.base);
+        if(A.length){askYes(`第 ${c.round+1} 輪不出價?\n你有 ${c.pts[me]} 點,這一輪還有 ${A.length} 件標得起:\n${A.slice(0,5).map(L=>`・${L.n}(底價 ${Math.ceil(L.base*CONF_MIN)} 點)`).join('\n')}${A.length>5?`\n・其他 ${A.length-5} 件`:''}\n${c.round+1>=CONF_ROUNDS?'這是最後一輪,沒用完的點數會作廢。':'沒用完的點數會留到下一輪。'}`,'不出價','回去出價').then(ok=>{if(!ok)return;cf._ok=1;try{confClick(e)}finally{cf._ok=0}});return}}
       const mine={};if(a==='go')for(const k in cf.bids){const x=Math.floor(+cf.bids[k]||0);if(x>0)mine[k]=x}
       const w=confCheck(c,me,mine);if(w){toast(w,'warn');return}
       const bids={[me]:mine};for(const X of c.parts)if(X!==me)bids[X]=confBidsAI(c,X);const won=confRound(c,bids);cf.bids={};
@@ -2301,6 +2323,8 @@ function repSumHTML(){const t=S.player,N=t&&N_(t);if(!N)return'';const z=S.pl0&&
 const REP_COL=['#338ced','#e76624','#00a888','#d28e05','#e24d8b','#0aac23','#9887ef','#eb6263'];
 /* 圖表的線從開局畫起:標本名;投降後成為附屬國而改名的,圖例註明從什麼時候起叫什麼(原本整條線都用現在的名字)。提示框用那一天的國名 */
 const repLeg=t=>{const n0=nm0(t),n1=nm(t);if(n1===n0)return esc(n0);const c=(S.caps||[]).filter(c=>c.t===t).pop(),x=c?dateOf(c.d):null;return `${esc(n0)}<span class="mut">(${x?`${x.y}/${x.m} 起:`:'現在是'}${esc(n1)})</span>`};
+/* 各大國現況:投降後改了名的,補上原本是哪一國(殲敵、損失、傷亡從開局算起,包含改名以前) */
+const repOld=t=>{const n0=nm0(t);if(nm(t)===n0)return'';const c=(S.caps||[]).filter(c=>c.t===t).pop(),x=c?dateOf(c.d):null;return `<br><span class="small mut">原本是${esc(n0)}${x?`,${x.y}/${x.m} 投降`:''}</span>`};
 const REP_M=[['軍工廠',0],['師團',1],['勝利點',2],['飛機',3]];
 function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];const mi=REP_M[UI.repM][1];
   let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2>${S.epi&&S.epi.P&&S.epi.P.length?'<button data-epi="1">戰後號外</button>':''}<button data-close="1">關閉</button></div>`;
@@ -2324,8 +2348,8 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
   // 表格
   h+=`<h2 style="font-size:16px;margin-top:14px">各大國現況</h2><div style="overflow-x:auto"><table class="rep"><thead><tr><th>國家</th><th>狀態</th><th>軍工廠</th><th>師團</th><th>勝利點</th><th>飛機</th><th>艦艇</th><th>殲敵師團</th><th>損失師團</th><th title="補充部隊用掉的人力,加上師團被消滅時剩下的兵力。比「損失師團」更能反映實際消耗:進攻方打不下來只會停下、之後補滿兵力,不會被算成損失師團。">傷亡人力</th></tr></thead><tbody>`;
   for(const t of HIST_TAGS){const N=N_(t);if(!N)continue;const ships=S.fleets.filter(f=>f.tag===t).reduce((a,f)=>a+Object.values(f.ships).reduce((x,y)=>x+y,0),0);
-    h+=`<tr${t===S.player?' style="background:#2f3a28"':''}><td>${flagHTML(t,'s')} ${esc(nm(t))}</td><td>${N.alive?(N.war.length?'<span style="color:#e8a07a">交戰中</span>':'和平'):'<span class="mut">已投降</span>'}</td><td>${N.alive?N.cMil+(lendOf(N)?`<span class="small mut">(${lendOf(N)>0?'+':'−'}${Math.abs(lendOf(N))} ${lendOf(N)>0?'外援':'援外'})</span>`:''):'—'}</td><td>${N.alive?S.units.filter(u=>u.tag===t).length:'—'}</td><td>${N.alive?N.vp:'—'}</td><td>${N.alive?fmt(N.stock.ftr+N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp):'—'}</td><td>${N.alive?ships:'—'}</td><td>${N.stat.killDiv}</td><td>${N.stat.lostDiv}</td><td>${N.stat.mpLoss!=null?fmt(Math.round(N.stat.mpLoss))+'k':'—'}</td></tr>`}
-  h+='</tbody></table></div><p class="small mut">「損失師團」只算整個師被消滅(通常是被包圍);「傷亡人力」是補充兵力與被消滅部隊的人力合計,較能反映雙方真正的消耗。舊存檔從 0.33.1 起才開始累計傷亡人力。</p>';
+    h+=`<tr${t===S.player?' style="background:#2f3a28"':''}><td>${flagHTML(t,'s')} ${esc(nm(t))}${repOld(t)}</td><td>${N.alive?(N.war.length?'<span style="color:#e8a07a">交戰中</span>':'和平'):'<span class="mut">已投降</span>'}</td><td>${N.alive?N.cMil+(lendOf(N)?`<span class="small mut">(${lendOf(N)>0?'+':'−'}${Math.abs(lendOf(N))} ${lendOf(N)>0?'外援':'援外'})</span>`:''):'—'}</td><td>${N.alive?S.units.filter(u=>u.tag===t).length:'—'}</td><td>${N.alive?N.vp:'—'}</td><td>${N.alive?fmt(N.stock.ftr+N.stock.cas+N.stock.bmb+N.stock.nav+N.stock.trp):'—'}</td><td>${N.alive?ships:'—'}</td><td>${N.stat.killDiv}</td><td>${N.stat.lostDiv}</td><td>${N.stat.mpLoss!=null?fmt(Math.round(N.stat.mpLoss))+'k':'—'}</td></tr>`}
+  h+=`</tbody></table></div><p class="small mut">「損失師團」只算整個師被消滅(通常是被包圍);「傷亡人力」是補充兵力與被消滅部隊的人力合計,較能反映雙方真正的消耗。舊存檔從 0.33.1 起才開始累計傷亡人力。${HIST_TAGS.some(t=>N_(t)&&repOld(t))?'投降後改名的國家,殲敵、損失和傷亡從開局算起,包含改名以前。':''}</p>`;
   const caps=S.caps||[];
   h+=`<h2 style="font-size:16px;margin-top:14px">投降紀錄(${caps.length})</h2>`+(caps.length?caps.map(c=>`<div class="small">${dstr(c.d)} · ${flagHTML(c.t,'s')} ${c.t==='SPA'&&c.main==='NSP'?'西班牙共和政府向佛朗哥的國民軍投降':esc(c.n||NATION_DEF[c.t][0])+'向'+esc(c.mn||nm(c.main))+'投降'}</div>`).join(''):'<p class="small mut">目前還沒有國家投降。</p>');
   const big=S.log.filter(l=>(l.kind==='big'||l.kind==='lead')&&!/投降了!/.test(l.msg)).slice(0,25);

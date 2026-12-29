@@ -62,7 +62,7 @@ const AF_T={
 /* 對方的土地是不是沒有打過仗就拿來的:附屬國不算,對方投降過或和我國打過也不算 */
 const afCalm=(me,t)=>!afSub(me,t)&&!(S.warStart&&S.warStart[[me,t].sort().join('-')]!=null)&&!(S.caps||[]).some(c=>c.t===t);
 /* 同一類輪完才重來 */
-function afSay(k,a,t){const U=S.afU=S.afU||{},u=U[k]=U[k]||[],L=AF_T[k].map((x,i)=>typeof x==='string'?{x,i}:{x:x.x,i,ok:x.ok}).filter(x=>!x.ok||x.ok(a,t));let A=L.filter(x=>!u.includes(x.i));if(!A.length){u.length=0;A=L}const x=A[Math.floor(rh('af'+k,S.day+u.length)*A.length)];u.push(x.i);return x.x}
+function afSay(k,a,t){const U=S.afU=S.afU||{},u=U[k]=U[k]||[],L=AF_T[k].map((x,i)=>typeof x==='string'?{x,i}:{x:x.x,i,ok:x.ok}).filter(x=>!x.ok||x.ok(a,t));let A=L.filter(x=>!u.includes(x.i));if(!A.length){u.length=0;A=L}A=seenLess(A,z=>z.x);const x=A[Math.floor(rh('af'+k,S.day+u.length)*A.length)];u.push(x.i);seenAdd(x.x);return x.x}
 const afNm=t=>alive(t)?nm(t):(NATION_DEF[t]||[t])[0];
 /* ---------- 四種結果 ---------- */
 function afRec(me,t,k){(S.afL=S.afL||[]).push([S.day,me,t,k]);if(S.afL.length>200)S.afL.shift()}

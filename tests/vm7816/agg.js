@@ -1,0 +1,1 @@
+require('../vm789/lib')((G,ev)=>{G.load();for(const [t,p] of [['JAP',['CHI','ENG','USA']],['GER',['ENG','SOV']],['DEN',['GER']],['ITA',['ENG','GRE']],['POL',['GER','SOV']],['YUG',['GER','ITA']],['ROM',['SOV']],['ENG',['GER']]])console.log(t,p.map(x=>x+':'+ev(`confAgg({t:'${t}',parts:['${x}']})`)).join(' '))})
