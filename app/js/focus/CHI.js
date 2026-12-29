@@ -264,7 +264,7 @@ EXP_EVENTS.push(
 // 蘇聯援助中國
 const SOV_AID_F=6;
 /* 蘇聯志願航空隊:援助期間每 30 天再送 SOV_AIR_M 架戰鬥機,從蘇聯自己的庫存拿,不夠就少給;援助停止就跟著停。CAPT=nosovair 關閉 */
-const SOV_AIR_M=10;
+const SOV_AIR_M=5;
 function sovAirTick(){if(!S.exp||!S.sovAid||window.CAPT==='nosovair'||sovAidOver())return;if(S.sovAirD==null){S.sovAirD=S.day;return}if(S.day-S.sovAirD<30)return;S.sovAirD=S.day;
   const C=N_('CHI'),V=N_('SOV'),f=Math.min(SOV_AIR_M,Math.floor(V.stock.ftr||0));if(f<1)return;V.stock.ftr-=f;C.stock.ftr=(C.stock.ftr||0)+f;S.sovAirN=(S.sovAirN||0)+f;clipWings(V);
   if(S.player==='CHI')eqFlow(C,'re','ftr',f);if(S.player==='CHI'||S.player==='SOV')logAgg('sovair','','mil',A=>{A.k=(A.k||0)+f},A=>`蘇聯送來 ${A.k} 架戰鬥機給中華民國(志願航空隊,累計 ${S.sovAirN} 架)。`)}
