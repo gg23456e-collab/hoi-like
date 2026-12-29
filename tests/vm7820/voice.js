@@ -1,4 +1,4 @@
-// 不滿扣掉一半世界緊張度:SAVE=<英國第二次 1945/12/31 匯出檔> node tests/vm7817/v17.js
+// 不滿扣掉一半世界緊張度:SAVE=<英國第二次 1945/12/31 匯出檔> node tests/vm7820/voice.js
 require('./lib')((G,ev,w)=>{G.load();let ok=0,no=0;const T=(n,c,x)=>{c?ok++:no++;console.log(c?'過':'沒過',n,x==null?'':x)};
  ev(`window.tx=t=>SPIRITS.voice.txtF(N_(t));window.AK=[];window.ask=ask=function(t,ti,tx,o,d){AK.push([ti,tx])}`);
  const n=t=>ev(`JSON.stringify([N_('${t}').ws,N_('${t}').ideo,S.wt,vcMon(N_('${t}'))])`);
