@@ -72,8 +72,11 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   return R}
 /* 今年寄過幾封一般的信。舊存檔沒有這個紀錄:最後一封在今年就算 1 封 */
 function hmYr(H){const y=dateOf(S.day).y;if(!H.yr)H.yr={y,n:H.n>0&&H.last>=0&&dateOf(H.last).y===y?1:0};if(H.yr.y!==y)H.yr={y,n:0};return H.yr}
+/* 信裡沒有寫地點的,郵戳蓋哪座城:首都,不在手上就換還控制著的最大本土城市(mailFrom)。信裡說人在鄉下、山裡的不蓋城市;做機翼的蓋軍工廠最多的城市。只影響郵戳 */
+const HM_RURAL=['村裡以前','我們把學校搬到山裡','媽媽在我的外套上'],hmRural=x=>HM_RURAL.some(s=>x.startsWith(s));
+function hmCity(x){if(hmRural(x)||typeof mailFrom!=='function')return null;const me=S.player;if(x.includes('現在做機翼')){let b=-1;for(let i=0;i<NL;i++)if(PV[i]>=3&&hmHome(i)&&S.prov[i].c===me&&(b<0||S.prov[i].mil>S.prov[b].mil))b=i;if(b>=0)return pname(b)}const i=mailFrom(me);return i>=0?pname(i):null}
 function hmSend(){const H=hmS();if(S.day-H.last<HM_PGAP||S.ltr&&S.day-S.ltr.last<HM_FOREIGN)return;
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   const Y=hmYr(H);const q=hmList().filter(x=>x[1]==='peace'||x[1]==='bill'||S.day-H.last>=HM_GAP).filter(x=>hmFree(x[1])||Y.n<HM_YR).filter(x=>x[1]==='back'||H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;if(!hmFree(c))Y.n++;const quiet=c==='back'&&H.pop!=null&&S.day-H.pop<HM_POP;if(c==='back'&&!quiet)H.pop=S.day;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
-  const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`,quiet)}
+  const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w,f?null:hmCity(x));chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`,quiet)}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(hmOn()){hmTrack();hmSend()}}catch(e){if(!window._hmErr){window._hmErr=1;console.error(e)}}return r}}
