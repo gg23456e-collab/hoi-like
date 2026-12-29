@@ -2,7 +2,7 @@
 'use strict';
 /* WILL 每次前例讓別國更願意撐腰;FADE 幾天沒有新的就少一次
    WS、K 不滿每月 +(戰爭支持 − WS)× K;STB 不滿每 10 點的穩定度;WIN、YIELD、CLR 不戰而得土地、被逼退、還清帳單;GAP 隔幾天才會再有人上門;DUE 答應後的期限 */
-const VC={WILL:.25,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80,WT:1};/* WT 計算不滿時,戰爭支持裡來自世界緊張度的部分扣掉多少(0 照舊、1 全扣)。CAPT=oldvcwt 關閉 */
+const VC={WILL:.25,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80,WT:.5};/* WT 計算不滿時,戰爭支持裡來自世界緊張度的部分扣掉多少(0 照舊、1 全扣)。CAPT=oldvcwt 關閉 */
 const vcOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='novoice');
 /* ---------- 前例 ---------- */
 function precN(x){if(!vcOn()||!S.prec||!S.prec[x])return 0;const p=S.prec[x];return Math.max(0,p.n-Math.floor((S.day-p.d)/VC.FADE))}
@@ -21,7 +21,7 @@ function precSync(x){const N=N_(x),n=precN(x),s=N&&(N.spirits||[]).find(k=>k.id=
 function vcSync(N){const lv=Math.round((N.unr||0))/10,s=(N.spirits||[]).find(x=>x.id==='voice');if(lv<=0){if(s)removeSpirit(N,'voice',vcBig(N)?'和大國交戰':'聲音小了下去');return}if(!s)addSpirit(N,'voice',0,lv);else if(s.lv!==lv){s.lv=lv;N._m=null}}
 Object.assign(SPIRITS,{prec:{n:'又一次讓步',d:'每個人都說這是最後一次。上次他們也這麼說。',m:{},tagF:(N,s)=>`前例 ${s.lv}`,txtF:N=>{const n=precN(N.tag);return `不戰而得土地 ${n} 次:別國替受威脅的國家撐腰的意願 +${Math.round(n*VC.WILL*100)}%。同一個月算一次;一年沒有新的,就少一次。`}}});
 Object.assign(SPIRITS,{voice:{n:'國內的聲音',d:'酒館裡有人在畫地圖。每一次畫的邊界都不一樣,每一次都比現在大。',dF:N=>N.ideo==='com'?'會議上又有人問起邊境。紀錄寫「討論熱烈」,沒有寫是誰先鼓掌的。':N.ideo==='dem'?'議會裡又有人問,軍隊養著是要做什麼。記者席比平常滿。':null,
-  m:{stab:VC.STB},tagF:(N,s)=>`不滿 ${Math.round(s.lv*10)}`,txtF:N=>{const v=vcMon(N),w=Math.round(vcWt(N)*100),p=Math.round((N.ws||0)*100);return `${N.war.length?'交戰中,不增不減':`戰爭支持 ${p}%${w?`,扣掉世界緊張度帶來的 ${w}%,剩 ${p-w}%`:''}:每月 ${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}`}。${w?'扣掉以後':'戰爭支持'}低於 ${VC.WS*100}% 就會慢慢減少;和大國交戰時歸零。${N.vcp?`\n答應過對${nm(N.vcp.t)}動手,還有 ${Math.max(0,N.vcp.due-S.day)} 天。`:''}`}}});
+  m:{stab:VC.STB},tagF:(N,s)=>`不滿 ${Math.round(s.lv*10)}`,txtF:N=>{const v=vcMon(N),w=Math.round(vcWt(N)*100),p=Math.round((N.ws||0)*100);return `${N.war.length?'交戰中,不增不減':`戰爭支持 ${p}%${w?`,扣掉世界緊張度帶來的${VC.WT<1?'一半':''} ${w}%,剩 ${p-w}%`:''}:每月 ${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}`}。${w?'扣掉以後':'戰爭支持'}低於 ${VC.WS*100}% 就會慢慢減少;和大國交戰時歸零。${N.vcp?`\n答應過對${nm(N.vcp.t)}動手,還有 ${Math.max(0,N.vcp.due-S.day)} 天。`:''}`}}});
 /* 帶什麼東西來。give 先給,back 沒做到時退回(不夠就扣到 0) */
 const VC_G={
   pp:{t:'政治點數 +50',b:'退回 50 點政治點數',ok:()=>true,give:N=>FX.pp(N,50),back:N=>{N.pp=Math.max(0,(N.pp||0)-50)}},
