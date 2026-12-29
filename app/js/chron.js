@@ -71,6 +71,19 @@ function chronHold(){const me=S.player,W=S.chronW;const H=W.h=W.h||{};const seen
     const cnt={};for(const d of b.ds)if(d.tag===me&&d.army!=null)cnt[d.army]=(cnt[d.army]||0)+1;const aid=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0];if(aid!=null){const A=(N_(me).armies||[]).find(a=>String(a.id)===aid);if(A)h.a=A.n}
     const days=S.day-h.s;{const X=chronX();if(days>(X.hold?X.hold.d:0))X.hold={d:days,p:E,a:h.a||''}}if(h.m<CHRON_HOLD.length&&days>=CHRON_HOLD[h.m]){h.m++;chron(`${h.a||'我軍'}在${pname(E)}擋住${nm(b.at)}的進攻已經 ${days>=365?Math.floor(days/365)+' 年':days+' 天'}。`,'hold')}}
   for(const k of Object.keys(H))if(!seen.has(+k)&&(S.day-H[k].l>30||!chronCtl(+k,me)))delete H[k]}
+/* 反覆易手(只改顯示,紀錄都留著):同一國每次投降相隔不到一年、連續 3 次以上時,第一次照舊單獨寫,之後的合成一行。所有國家同一條規則,玩家自己的國家不合併。
+   回傳 [{t, N:用過的國名, d0:第一次投降, a:第二次, b:最後一次, n:第二次起共幾次, D:那些日子}] */
+const FLIP_GAP=365,FLIP_MIN=3;
+function chronReps(){const by={},R=[];for(const c of S.caps||[])if(c.t!==S.player)(by[c.t]=by[c.t]||[]).push(c);
+  for(const t in by){const L=by[t].slice().sort((x,y)=>x.d-y.d);let g=[];const end=()=>{if(g.length>=FLIP_MIN){const r=g.slice(1);R.push({t,N:[...new Set([nm0(t),nm(t),...g.map(c=>c.n).filter(Boolean)])],d0:g[0].d,a:r[0].d,b:r[r.length-1].d,n:r.length,D:new Set(r.map(c=>c.d))})}g=[]};
+    for(const c of L){if(g.length&&c.d-g[g.length-1].d>FLIP_GAP)end();g.push(c)}end()}return R}
+function chronRepTxt(r){const f=d=>{const x=dateOf(d);return`${x.y} 年 ${x.m} 月`},a=f(r.a),b=f(r.b);return`${a===b?a:`${a}到 ${b}`},${nm0(r.t)}在兩邊之間易手 ${r.n} 次。`}
+/* 編年史和回憶錄:合併投降和「參加和會」 */
+function chronFold(C){const R=chronReps();if(!R.length)return C;const hit=new Set();const O=C.filter(l=>{const r=R.find(r=>l.d>=r.a&&l.d<=r.b&&r.N.some(n=>l.msg===`盟國${n}投降。`||l.msg===`敵國${n}投降。`||l.msg===`曾經並肩作戰的${n}投降。`||l.msg===`參加${n}和會。`));if(r)hit.add(r);return!r});
+  for(const r of hit){let i=O.findIndex(l=>l.d>r.b);if(i<0)i=O.length;O.splice(i,0,{d:r.b,msg:chronRepTxt(r),k:'flip'})}return O}
+/* 世界大事記(新的在前):合併首都被攻佔、傀儡政府被推翻、重整後參戰。最後一次投降後 60 天內的重整也算 */
+function chronFoldBig(L){const R=chronReps();if(!R.length)return L;const hit=new Set();const O=L.filter(l=>{const r=R.find(r=>l.d>r.d0&&l.d<=r.b+60&&r.N.some(n=>l.msg.includes(`攻佔了${n}的首都`)||l.msg.startsWith(`${n}被推翻:`)||l.msg.startsWith(n)&&l.msg.includes('重整完畢,跟著')));if(r)hit.add(r);return!r});
+  for(const r of hit){let i=O.findIndex(l=>l.d<=r.b);if(i<0)i=O.length;O.splice(i,0,{d:r.b,msg:chronRepTxt(r),kind:'big'})}return O}
 // 結束畫面用的統計(只從紀錄算):重要城市易手次數(只算牽涉我方或盟友的易手)、被殲滅與殲滅的師、一去不回的將領、守最久的省份
 function chronX(){const W=S.chronW=S.chronW||{c:{},a:{}};return W.x=W.x||{own:{},flip:{},lost:0,kill:0,gens:0,hold:null}}
 function chronFlips(){const me=S.player,X=chronX();for(let i=0;i<NL;i++){if(PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,o=X.own[i];if(o==null){X.own[i]=c;continue}

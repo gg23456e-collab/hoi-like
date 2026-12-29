@@ -199,7 +199,10 @@ const stmH=t=>[...String(t)].reduce((a,c)=>a*31+c.charCodeAt(0)>>>0,7);
 /* 底色用國家在地圖上的顏色;票面只是裝飾 */
 function stampSVG(t){const D=NATION_DEF[t],c=D?D[1]:'#8a8468',k=STM_OF[t]||STM_GEN[stmH(t)%STM_GEN.length];return `<svg viewBox="0 0 40 48" width="40" height="48" aria-hidden="true"><rect x="1.5" y="1.5" width="37" height="45" fill="#f3ead2" stroke="#1b1e18" stroke-width="3" stroke-dasharray="0 4.1" stroke-linecap="round"/><rect x="4.5" y="4.5" width="31" height="39" fill="${c}"/><g transform="translate(6 6) scale(.875)" fill="none" stroke="#f8f1dc" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round">${STM[k]}</g><text x="20" y="40.5" text-anchor="middle" font-size="7.5" fill="#f8f1dc" font-weight="700">${[1,2,3,5,8,10][stmH(t+'v')%6]}</text></svg>`}
 /* 寄出的城市:記下來的優先;舊信從標題「國內來信(城市)」找,找不到就只寫日期 */
-const mailCity=q=>q.c||(/^國內來信\((.+)\)$/.exec(q.h||'')||[])[1]||'';
+const mailCity=q=>q.c||(/^國內來信\((.+)\)$/.exec(q.h||'')||[])[1]||(q.h==='國內來信'?mailOld(q):'');
+/* 0.78.17 以前沒有寫地點的國內來信沒有記城市:從城市歷史查寄信那天首都(或遷都後的首都)在不在我國手上,在才蓋;查不到就照舊只有日期 */
+function mailOld(q){const N=N_(q.t);if(!N||typeof hmRural!=='function'||hmRural(q.x)||q.x.includes('現在做機翼'))return'';const at=i=>{const L=(S.city&&S.city.L&&S.city.L[i])||[],b=L.filter(l=>l[0]<=q.d).pop();return b?b[1]:L.length?L[0][3]:S.prov[i].c};
+  const i=[N.cap0,N.capital].find(i=>i!=null&&i>=0&&at(i)===q.t);return i==null?'':pname(i)}
 const mailTel=q=>/來電$/.test(q.h||'');
 /* 戳上的日期:日 月 年 */
 function postHTML(q){const d=dateOf(q.d),c=mailCity(q),dt=`${d.y}.${d.m}.${d.d}`;
