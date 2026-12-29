@@ -54,7 +54,7 @@ const jSouthT=()=>window.CAPT==='oldsouth'?[]:['ENG','NET'].filter(t=>alive(t)&&
 function jSouthAsk(){const l=jSouthT();if(!alive('JAP')||!atWar('JAP','USA')||!l.length)return;const n=l.map(nm).join('和');
   ask('JAP','南方作戰',`我國已經和美國交戰。要進攻${n}在東南亞的屬地,奪取南方的油田嗎?\n\n・發動攻擊:立刻向${n}宣戰。美國已有戒備,沒有奇襲效果。\n・不要:只和現在的敵人作戰。`,[['發動攻擊',()=>{for(const t of jSouthT())declareWar('JAP',t);log(`日本發動南方作戰,向${n}宣戰。`,'big')}],['不要',()=>{}]],0)}
 const J_FRA_DOWN={f:()=>!alive('FRA')||alive('VIC'),t:'德國戰勝法國'};
-const J_TAISEI={f:N=>jWarDays('CHI')>=1095||J_FRA_DOWN.f(N),t:'與中國交戰滿 3 年,或德國戰勝法國',v:()=>{const d=jWarDays('CHI');return d<0?'沒有與中國交戰':`與中國交戰 ${d} 天`}};
+const J_MOB={f:N=>CND.warMajor().f(N)||window.CAPT!=='oldmob'&&Object.values(S.nations).some(x=>x.major&&x.tag!==N.tag&&S.warStart[[x.tag,N.tag].sort().join('-')]!=null),t:'與大國交戰中,或已經和大國打過仗'},J_TAISEI={f:N=>jWarDays('CHI')>=1095||J_FRA_DOWN.f(N),t:'與中國交戰滿 3 年,或德國戰勝法國',v:()=>{const d=jWarDays('CHI');return d<0?'沒有與中國交戰':`與中國交戰 ${d} 天`}};
 const jCtrl=city=>{const p=provByCity(city);return p>=0&&(S.prov[p].c==='JAP'||allied('JAP',S.prov[p].c))};
 const J_SPHERE={f:N=>(atWar(N.tag,'USA')||atWar(N.tag,'ENG'))&&(jCtrl('新加坡')||jCtrl('馬尼拉')),t:'與美國或英國交戰中,且佔領新加坡或馬尼拉'};
 const jNetCtrl=()=>{let n=0;for(let i=0;i<NL;i++)if(P[i].tag==='NET'&&P[i].lon>90&&(S.prov[i].c==='JAP'||allied('JAP',S.prov[i].c)))n++;return n};
@@ -84,7 +84,7 @@ FOCUS2.JAP=()=>[
   {id:'jap_tosei',n:'統制派主導',branch:'pol',tier:'m',x:0,y:1,req:['jap_kokutai'],excl:['jap_kodo'],ai:3,d:'二二六事件後,主張總體戰體制的統制派掌握陸軍。',fx:[['stab',.05],['fn','「國家總動員法」「戰時體制」國策天數 −25%',N=>{jFdm(N,'jap_mob',.75);jFdm(N,'jap_senji',.75)}]]},
   {id:'jap_kodo',n:'皇道派',branch:'pol',tier:'m',x:1,y:1,req:['jap_kokutai'],excl:['jap_tosei'],hist:false,d:'主張以精神與天皇親政改造國家,視蘇聯為頭號敵人。',
     fx:[['ws',.1],['stab',-.05],['fn','「北進」國策天數 −25%',N=>jFdm(N,'jap_north',.75)]]},
-  {id:'jap_mob',n:'國家總動員法',branch:'pol',tier:'m',x:0,y:2,reqAny:['jap_tosei','jap_kodo'],avail:CND.warMajor(),ai:9,d:'政府可以不經議會調度人力與物資。',fx:[['ws',.1],['spirit','jap_mob'],['decision','jap_seishin','解鎖決議「國民精神總動員運動」:「國際譴責」−1 級(有「國際譴責」時才能用)']]},
+  {id:'jap_mob',n:'國家總動員法',branch:'pol',tier:'m',x:0,y:2,reqAny:['jap_tosei','jap_kodo'],avail:J_MOB,ai:9,d:'政府可以不經議會調度人力與物資。',fx:[['ws',.1],['spirit','jap_mob'],['decision','jap_seishin','解鎖決議「國民精神總動員運動」:「國際譴責」−1 級(有「國際譴責」時才能用)']]},
   {id:'jap_ighq',n:'大本營統合',branch:'pol',tier:'l',x:0,y:3,req:['jap_mob'],ai:14,d:'陸海軍在大本營之下協調作戰與資源分配。',fx:[JLH('jap_rivalry',-.5)]},
   {id:'jap_taisei',n:'大政翼贊會',branch:'pol',tier:'m',x:1,y:3,req:['jap_mob'],avail:J_TAISEI,ai:16,d:'解散政黨,建立舉國一致的新體制。',fx:[['stab',.1],['spirit','jap_taisei']]},
   {id:'jap_tojo',n:'東條內閣',branch:'pol',tier:'s',x:1,y:4,req:['jap_taisei'],avail:J_WARPREP,ai:19,d:'陸軍大臣東條英機組閣,準備對美開戰。',

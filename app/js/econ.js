@@ -32,6 +32,7 @@ function resProd(N,raw){const o={};for(const k of RES_KEYS)o[k]=0;
   if(S.resSup)for(const r of S.resSup){if(r.until<=S.day||r.rta&&atWar(r.from,r.to))continue;if(r.to===N.tag)o[r.k]+=r.amt;if(r.from===N.tag)o[r.k]=Math.max(0,o[r.k]-r.amt)}/* 和會:資源供應 */
   if(has(N,'steel1'))o.steel*=1.2;if(has(N,'steel2'))o.steel*=1.2;if(has(N,'rare')){o.chromium*=1.2;o.tungsten*=1.2}if(has(N,'oil1'))o.oil*=1.2;
   if(has(N,'synth')){const sx=has(N,'synth2')?2:1;/* 合成燃料 II:上限加倍 */o.oil+=Math.min(12*sx,N.cCiv*.12);o.rubber+=Math.min(6*sx,N.cCiv*.06)}
+  if(typeof bwSteel==='function')o.steel+=bwSteel(N);
   {const m=mods(N);for(const k of RES_KEYS){const v=m['add_'+k];if(v)o[k]=v<0&&window.CAPT!=='oldpay'?Math.max(Math.min(o[k],0),o[k]+v):o[k]+v}}/* 國家精神給的資源;要交出去的(例如用鎢砂還貸款)最多交到產量歸零。CAPT=oldpay 恢復 */
   if(!raw&&typeof tribRes==='function')tribRes(N,o);/* 傀儡國的徵收 */
   return o}

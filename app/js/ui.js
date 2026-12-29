@@ -953,7 +953,7 @@ function paneBuild(){const N=N_(S.player);const civ=Math.max(0,consCiv(N));const
   {const ic=idleCiv(N);if(ic>0)h+=`<div class="row" style="border:0"><span class="grow small" style="color:#e8c27a">閒置民用工廠 ${ic} 座${(N.tradeCiv|0)>0?`<span class="mut">(進口貿易用掉 ${N.tradeCiv|0} 座;自動貿易增減進口時,閒置數也會跟著變)</span>`:''}</span><button class="sm pri" data-act="fillcons">填滿:排 ${Math.ceil(ic/10)} 項${consN(N)}</button></div>`}
   h+=`<div class="row" style="border:0"><label class="grow small" style="cursor:pointer"><input type="checkbox" data-act="autocons"${N.autoCons?' checked':''}> 自動排建造:民用工廠閒置時,自動排入${consN(N)}(地點自動選)</label></div><div class="row" style="border:0"><span class="grow small">填滿和自動排建造要蓋</span>${[['mil','軍工廠'],['civ','民用工廠']].map(([k,n])=>`<button class="sm${(N.consK==='civ'?'civ':'mil')===k?' pri':''}" data-act="consk" data-k="${k}">${n}</button>`).join('')}</div>`;
   h+=`<div class="btns">${Object.entries(BUILD).map(([k,b])=>`<button data-act="build" data-k="${k}">+ ${b.n}</button>`).join('')}</div><p class="small mut">要塞不佔建築格,每級讓守軍防禦 +22%,最多 3 級,適合蓋在邊境。防空砲也不佔建築格,最多 5 級,能削弱敵方轟炸與近接支援並擊落敵機。</p>`;
-  h+='<h2>建造佇列</h2>';
+  if(typeof bwHTML==='function')h+=bwHTML();h+='<h2>建造佇列</h2>';
   if(!N.cons.length)h+='<p class="mut">沒有進行中的工程。</p>';
   /* 照現在的順序分配民用工廠(和每天結算同一個算法),調整後馬上看得到 */{let cv=consCiv(N);for(const c of N.cons){c.f=Math.max(0,Math.min(10,cv));cv-=c.f}}
   N.cons.forEach((c,i)=>{const rate=(c.f||0)*mods(N).cons*.11*(1+(c.bst||0));const left=rate?Math.ceil((BUILD[c.b].cost-c.prog)/rate):'—';h+=`<div class="row"><span class="grow"><b>${BUILD[c.b].n}</b><div class="small mut">${esc(pname(c.p))}${c.want!=null?`<span style="color:#e0c070">(原本選${esc(pname(c.want))},${c.wy?`那裡${esc(c.wy)}`:'無法建造'},改建在此)</span>`:''} · ${c.f||0} 座工廠 · ${left==='—'?'還沒分到民用工廠,有空閒的工廠時開始':`約 ${left} 天`}</div></span>${bar(c.prog/BUILD[c.b].cost)}<label class="small" title="完工後自動再排一座同樣的建築(原地蓋滿就換到其他省份)"><input type="checkbox" data-act="crep" data-i="${i}" ${c.rep?'checked':''}> 重複</label><button class="sm ghost" data-act="cup" data-i="${i}" aria-label="往前移" title="往前移" ${i?'':'disabled'}>▲</button><button class="sm ghost" data-act="cdn" data-i="${i}" aria-label="往後移" title="往後移" ${i<N.cons.length-1?'':'disabled'}>▼</button><button class="sm ghost" data-act="cdel" data-i="${i}" aria-label="取消">✕</button></div>`});
@@ -1483,7 +1483,7 @@ function confHover(e){const L=e.target.closest('[data-lot]');const c=S.conf;cons
 // 援助區塊(外交頁選取的國家)
 function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:'inf',n:'',f:'',m:3,rk:'inf',rn:'',rf:''};
   const why=aidWhy(N,T),r=aidRoute(N.tag,T.tag);const dis=why?' disabled':'';
-  let h=`<h2>援助:${esc(nm(T.tag))}</h2>${aidResultHTML(N,T)}<p class="small mut">${r.days?`路線:${r.land?'陸路':'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>。下面的送裝備、借軍工廠要等條件符合才能按;請求援助不受影響。`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
+  let h=`<h2>援助:${esc(nm(T.tag))}</h2>${aidResultHTML(N,T)}<p class="small mut">${r.days?`路線:${r.land?'陸路':r.via!=null?`海路到${esc(pname(r.via))},再走陸路`:'海路'},約 ${r.days} 天送達。`:''}${why?`<span style="color:#e8a07a">不能援助:${esc(why)}</span>。下面的送裝備、借軍工廠要等條件符合才能按;請求援助不受影響。`:'對方只會收下用得到的量(補滿部隊缺額,加約 60 天戰損),多的退回。收到的援助不能轉送。'}</p>`;
   /* 送裝備的清單列出所有種類(庫存 0 的也列,標明可送數量),和請求援助的清單一致 */const kinds=Object.keys(EQ);
   /* 每種裝備寫出對方現在收多少(受援國只收用得到的量),免得送了才知道被婉拒 */const tw2=k=>aidAccept(T,k,1e9);const opt=(k,sel,f)=>{const w=tw2(k);return `<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}${f!=null?`(可送 ${f} · 對方${w>0?(AID_LAND_EQ.includes(k)?`要 ${w}`:`最多收 ${w}`):'不需要'})`:''}</option>`};
   const free=aidFree(N,A.e);
@@ -1531,7 +1531,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="
     /* 歸還土地 */{const L=retList(S.player,t);if(L.length){const w=retWhy(S.player,t);h+=w?`<button disabled title="${esc(w)}">歸還土地(${L.length} 省)</button><div class="small mut" style="flex-basis:100%">現在不能歸還:${esc(w)}</div>`:`<button data-act="retland" title="把我國擁有或佔領、原本屬於對方的省份還回去;按下後先列出會失去什麼">歸還土地(${L.length} 省)</button>`}}
     h+='</div>';
     if(S.exp&&T.war.length)h+=surrenderHTML(T,true);
-    h+=tribHTML(N,T)+aidHTML(N,T)+ctbHTML(T.tag)}
+    h+=tribHTML(N,T)+(typeof afHTML==='function'?afHTML(T.tag):'')+aidHTML(N,T)+ctbHTML(T.tag)}
   else h+='<p class="mut small">在下方清單或地圖上點選一個國家,查看外交選項。</p>';
   if(t){const sp=spyOf(N);h+=`<h2>間諜任務:${esc(nm(t))}</h2><p class="small mut">空閒特工 ${spyFree(N)} 名。${N_(t).spy&&N_(t).spy.ci?`對方反情報等級 ${N_(t).spy.ci},成功率降低。`:''}失敗會損失特工。</p>`;
     for(const[k,O]of Object.entries(SPY_OPS)){const ok=opAllowed(N,t,k);h+=`<div class="row"><span class="grow"><b>${O.n}</b> <span class="small mut">${O.days} 天</span><div class="small mut">${O.d}${ok!==true?` · <span style="color:#e8a07a">${esc(ok)}</span>`:''}</div></span><button class="sm" data-act="spyop" data-k="${k}" ${ok!==true?'disabled':''}>派遣</button></div>`}}
@@ -1622,6 +1622,9 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'selall':UI.units=S.units.filter(u=>u.tag===S.player&&!u.sea);UI.fleet=null;renderSel();UI.dirty=true;break;
     case'gop':{const p=+k;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderPinfo();UI.dirty=true;break}
     case'mail':showMail(0);return;
+    case'aftalk':afTalk(k);return;
+    case'bw':showBw();return;
+    case'bwcancel':askYes('取消這項大工程?已經做的進度不會保留,退回 '+BW.PP+' 政治點數。','取消工程','繼續做').then(y=>{if(y){bwCancel(N_(S.player),'依照指示');UI.dirty=true;renderPane(true)}});return;
     case'retland':showRet(k||UI.dipSel);return;
     case'selsea':UI.units=S.units.filter(u=>u.tag===S.player&&u.sea&&!u.sea.para&&u.sea.dst===+k);UI.fleet=null;UI.prov=-1;renderSel();UI.dirty=true;break;
     case'selp':{const p=+k;UI.units=S.units.filter(u=>u.tag===S.player&&u.p===p&&!u.sea);UI.fleet=null;UI.prov=p;centerOn(P[p].x,P[p].y,Math.max(UI.k,1.2));renderSel();renderPinfo();break}
@@ -1991,7 +1994,7 @@ function decisionsHTML(N){const L=decListUI(N);let h=`<h2 id="decH">決議</h2><
 function spiritsHTML(N){const L=N.spirits||[];let h='<h2>國家精神</h2>';if(!L.length)return h+'<p class="small mut">目前沒有國家精神。</p>';
   for(const s of L){const D=SPIRITS[s.id];if(!D)continue;
     const lvE=+spiritEff(N,s).lv.toFixed(3);const rf=s.id==='chi_raw'&&refOn(N)?refInfo(N):null;const fx=rf?`<span style="color:${rf.atk||rf.def?'#e8866a':'#8fcf6f'}">${refNum([rf.atk,rf.def])}</span><br><span style="color:#e0c070">${esc(refTxt(N))}</span>`:Object.entries(D.m).map(([k,v])=>{const x=v*lvE;const t=spiritEffectText(s.id,lvE).split(',')[Object.keys(D.m).indexOf(k)];return `<span style="color:${spiritIsBad(k,x)?'#e8866a':'#8fcf6f'}">${esc(t)}</span>`}).join(' · ')||(D.txt?`<span style="color:#e0c070">${esc(D.txt)}</span>`:'');
-    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(D.n)}</b>${D.tagF?` <span class="tag">${esc(D.tagF(N,s))}</span>`:lvE!==1?` <span class="tag">強度 ×${lvE}${s.tmp&&s.tmp.length?'(暫時加重,逐漸消退)':''}${s.id==='purge'&&lvE<spiritLvEff(s)?'(開戰後逐漸消退)':''}</span>`:''}${s.until?` <span class="small mut">剩 ${s.until-S.day} 天</span>`:''}<div class="small mut">${esc(D.dF&&D.dF(N)||D.d)}</div><div class="small">${fx}</div>${D.txtF?`<div class="small" style="color:#e0c070">${esc(D.txtF(N))}</div>`:''}${D.endTxt?`<div class="small mut">移除條件:${esc(D.endTxt)}</div>`:''}</span></div>`}
+    h+=`<div class="row" style="align-items:flex-start"><span class="grow"><b>${esc(D.n)}</b>${D.tagF?` <span class="tag">${esc(D.tagF(N,s))}</span>`:lvE!==1?` <span class="tag">強度 ×${lvE}${s.tmp&&s.tmp.length?'(暫時加重,逐漸消退)':''}${s.id==='purge'&&lvE<spiritLvEff(s)?'(培養出新指揮官後逐漸消退)':''}</span>`:''}${s.until?` <span class="small mut">剩 ${s.until-S.day} 天</span>`:''}<div class="small mut">${esc(D.dF&&D.dF(N)||D.d)}</div><div class="small">${fx}</div>${D.txtF?`<div class="small" style="color:#e0c070">${esc(D.txtF(N))}</div>`:''}${D.endTxt?`<div class="small mut">移除條件:${esc(D.endTxt)}</div>`:''}</span></div>`}
   return h}
 // 城市的歷史紀錄:平常顯示最近 3 筆,按鈕展開全部
 function cityHTML(p){const L=typeof cityLog==='function'?cityLog(p):[];if(!L.length)return'';const all=UI.pcAll===p,R=all?L:L.slice(-3);
@@ -2323,7 +2326,7 @@ const CHRON_IC={war:'⚔️',win:'🏳️',loss:'💀',aid:'🤝',dip:'🕊️',
 const MEMO_SUM=[['win','勝利'],['loss','損失'],['war','開戰'],['hold','堅守'],['gen','將領離開'],['aid','援助'],['ask','求援'],['mail','來信'],['dip','外交'],['focus','國策']];
 /* 歸還土地:勾選要還的省份,先列出會失去什麼 */
 /* 可以讓它復國的亡國:原本的首都在我國手上 */
-function retDeadHTML(){const L=retDead(S.player);return L.length?'<div class="small mut" style="margin:6px 0 2px">可以歸還土地、讓它復國的國家</div>'+L.map(t=>`<div class="row small">${flagHTML(t,'s')}<span class="grow"><b>${esc(nm(t))}</b> <span class="mut">已滅亡 · 我國手上有 ${retList(S.player,t).length} 省</span></span><button class="sm" data-act="retland" data-k="${t}">歸還土地</button></div>`).join(''):''}
+function retDeadHTML(){const L=retDead(S.player);return L.length?'<div class="small mut" style="margin:6px 0 2px">可以歸還土地、讓它復國的國家</div>'+L.map(t=>`<div class="row small">${flagHTML(t,'s')}<span class="grow"><b>${esc(nm(t))}</b> <span class="mut">已滅亡 · 我國手上有 ${retList(S.player,t).length} 省</span></span><button class="sm" data-act="retland" data-k="${t}">歸還土地</button></div>${typeof afHTML==='function'?afHTML(t):''}`).join(''):''}
 function showRet(t){const m=$('modal'),me=S.player,L=retList(me,t);if(!L.length)return;const on=new Set(L);
   const close=()=>{m.hidden=true;UI.evOpen=false;m.onclick=null;m.onchange=null;UI.dirty=true;renderPane(true);if(UI.evq.length)nextEvent()};
   const sum=()=>{const A=[...on];let civ=0,mil=0,dock=0,vp=0,n=0;const rs={};for(const i of A){const q=S.prov[i];civ+=q.civ||0;mil+=q.mil||0;dock+=q.dock||0;vp+=PV[i]||0;for(const k in PR[i]||{})rs[k]=(rs[k]||0)+PR[i][k]}for(const u of S.units)if(u.tag===me&&!u.sea&&on.has(u.p))n++;

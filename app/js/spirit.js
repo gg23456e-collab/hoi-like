@@ -25,8 +25,8 @@ const SPIRITS={
   dec_req_rubber:{n:'徵用:橡膠',d:'回收民間橡膠製品。',m:{add_rubber:3}},
   dec_req_tungsten:{n:'徵用:鎢',d:'擴大鎢礦開採。',m:{add_tungsten:3}},
   dec_req_chromium:{n:'徵用:鉻',d:'擴大鉻礦開採。',m:{add_chromium:3}},
-  purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。和大國開戰後,實戰經驗逐步培養出新的指揮官:效果在一年內線性消退到零。',m:{allAtk:-.3,allDef:-.15,stab:-.08},
-    end:N=>warDaysWithMajor(N)>=365,endTxt:'與大國交戰滿一年(戰爭淘汰出新一代指揮官)'},
+  purge:{n:'大清洗',d:'軍官團遭到整肅,紅軍指揮體系殘破。新的指揮官要從實戰裡長出來:在陸上和大國真的打起來,每天算 1 天;1939 年起沒有和大國交戰時,每 3 天算 1 天。滿 365 天就完全恢復。',dF:N=>window.CAPT==='oldpgday'?'':`${SPIRITS.purge.d}(目前 ${Math.floor(purgeDays(N))} 天)`,m:{allAtk:-.3,allDef:-.15,stab:-.08},
+    sync:(N,s)=>purgeDay(N,s),end:N=>purgeDays(N)>=PURGE_N,endTxt:'新一代指揮官已經培養出來'},
   junta:{n:'軍政府',d:'軍事委員會用命令治理國家。報紙每天都說局勢穩定。',m:{stab:-.1}},
   winter_exp:{n:'寒地作戰經驗',d:'熟悉嚴寒氣候下的作戰與後勤。',m:{winter:.5}},
   fra_weary:{n:'戰間期的厭戰',d:'一戰的創傷讓民眾和軍隊都不願再戰。',m:{ws:-.1,qual:-.08},
@@ -78,8 +78,12 @@ function refTxt(N){const r=refInfo(N);if(r.c)return'整軍完成,已經發動大
 // 精神實際生效的數值(含大清洗消退、閃擊攻勢新舊規則);spiritMods 與修正值明細共用
 function spiritEff(N,s){const D=SPIRITS[s.id];let lv=spiritLvEff(s),dm=D.m;if(s.id==='blitz_off'&&window.CAPT==='oldblitz')dm={allAtk:.2,armAtk:.4};if(s.id==='purge'&&window.CAPT!=='oldpurge')lv*=purgeFade(N);if(s.id==='chi_raw'&&refOn(N)){const r=refInfo(N);dm={allAtk:r.atk,allDef:r.def}}return{dm,lv}}
 function spiritMods(N,m){if(!N.spirits)return;for(const s of N.spirits){if(!SPIRITS[s.id])continue;const{dm,lv}=spiritEff(N,s);for(const[k,v]of Object.entries(dm))m[k]=(m[k]||0)+v*lv}}
-// 大清洗消退:和大國開戰後一年內線性消退(滿一年時精神本身也結束)
-function purgeFade(N){return Math.max(0,1-(typeof warDaysWithMajor==='function'?warDaysWithMajor(N):0)/365)}
+// 大清洗消退:累積 PURGE_N 天經驗就完全恢復。只有當天在陸上和大國真的有戰鬥才算 1 天;1939 年起沒有和大國交戰時每 3 天算 1 天。CAPT=oldpgday 恢復「開戰滿一年」
+const PURGE_N=365,PURGE_Y=1096/* 1939/1/1 */,PURGE_REST=1/3;
+function landFightMajor(N){for(const b of S.battles||[]){const us=(b.us||[]).some(u=>u.tag===N.tag),ds=(b.ds||[]).some(u=>u.tag===N.tag);if(!us&&!ds)continue;const f=us?b.dt:b.at;if(N_(f)&&N_(f).major&&atWar(N.tag,f))return true}return false}
+function purgeDays(N){const s=(N.spirits||[]).find(x=>x.id==='purge');return !s?PURGE_N:window.CAPT==='oldpgday'||s.xp==null/* 舊存檔 */?warDaysWithMajor(N):s.xp}
+function purgeDay(N,s){if(window.CAPT==='oldpgday')return;if(s.xp==null)s.xp=warDaysWithMajor(N);const a=landFightMajor(N)?1:S.day>=PURGE_Y&&!N.war.some(e=>N_(e)&&N_(e).major)?PURGE_REST:0;if(a){s.xp=+(s.xp+a).toFixed(3);N._m=null}}
+function purgeFade(N){return Math.max(0,1-purgeDays(N)/PURGE_N)}
 // 實際強度 = 基本強度 + 暫時加重(隨時間線性消退)
 function spiritLvEff(s){let lv=s.lv==null?1:s.lv;for(const b of s.tmp||[])lv+=b.a*Math.max(0,1-(S.day-b.t0)/b.d);return +lv.toFixed(3)}
 // 暫時加重:amt 在 days 天內逐步消退到 0(例如整編軍閥讓「派系林立」暫時加重)。精神不存在時以基本強度 0 建立。
