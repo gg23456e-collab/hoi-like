@@ -669,6 +669,7 @@ function inSupply(u){const s=S.sup&&S.sup[u.tag];return !s||s[u.p]>0||supFresh(u
 // ---------- 每日推進 ----------
 function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   if(S.over)return;
+  _mfQ=_mfQ||[];
   S.day++;
   const dt=dateOf(S.day);
   rebuildIndex();
@@ -723,7 +724,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   // AI
   for(let i=0;i<NS.length;i++){const N=NS[i];if(N.ai&&(S.day+i)%4===0)aiTick(N)}
   subjWarDay();allyCallDay();
-  runEvents();
+  runEvents();moreFlush();
   mvAudit();/* 測試用(MVCHECK):檢查調動有沒有漏記來源 */
   if(S.day%30===0)autosave();
   if(S.day>=dayOf(1948,1,1)&&!S.over&&!S.cont)gameOver(overTxt());
@@ -1666,13 +1667,17 @@ function guarAlly(a,b){const L=[];if(!gaOn())return L;for(const X of Object.valu
 function guarBetray(t,foes){const N=N_(t),G=N&&N.guarAly;if(!G)return 0;let k=0;const f=factionOf(t);for(const e of foes)if(G[e]!=null){delete G[e];if(!f||!f.m.some(m=>m!==t&&atWar(m,e)))continue;/* 那場戰爭已經結束:不算 */k++;N.guarBrk=S.day;(N.guarBrkT=N.guarBrkT||{})[e]=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);
     if(t===S.player)log(`我國跟著盟友進攻自己保證過的${nm(e)}:戰爭支持 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%。`,'warn')}return k}
 /* 已經一起打仗的盟友,又遭到新的國家進攻 */
+/* 問玩家「要不要再多打一國」:等當天的宣戰都處理完再問(義大利同一天先後向法國、英國宣戰時,問英國要不要對義大利宣戰沒有意義)。同一國同一天進攻好幾個盟友,合成一次問 */
+let _mfQ=null;
+function moreAsk(a,bs,al){const me=S.player;if(!me||!N_(me)||!N_(me).alive||N_(me).ai||!alive(a)||atWar(me,a)||allied(me,a))return;bs=bs.filter(b=>alive(b)&&atWar(a,b));if(!bs.length)return;const dv=x=>S.units.reduce((n,u)=>n+(u.tag===x&&!u.sea?1:0),0),E=[...new Set(bs.flatMap(b=>N_(b).war))].filter(e=>e!==a&&alive(e)&&atWar(me,e));
+  ask(me,al?'盟友又遭到進攻':'受保證的國家又遭到進攻',`${nm(a)}也向${bs.map(nm).join('、')}宣戰了。我國已經在和${E.slice(0,3).map(nm).join('、')}作戰,要不要再多打一個國家,由我國決定。\n\n・${nm(a)}有 ${dv(a)} 個師,我國有 ${dv(me)} 個師。\n・不參戰:不算毀約,沒有代價。之後想加入,可以到外交頁對${nm(a)}宣戰。\n・參戰:立刻和${nm(a)}進入戰爭。`,[
+    ['不參戰',()=>log(`我國沒有對${nm(a)}宣戰,繼續原本的戰爭。`,'')],
+    [`對${nm(a)}宣戰`,()=>{const b=bs.find(b=>alive(b)&&atWar(a,b));if(alive(a)&&b&&!atWar(me,a)&&!allied(me,a)&&acPair(me,[a]).length)acTell(b,[me],[a])}]],0)}
+function moreFlush(){const Q=_mfQ;_mfQ=null;for(const x of Q||[])moreAsk(x.a,x.b,x.al)}
 function moreFoe(a,b,p){const me=S.player,js=[],W=S.wjoin=S.wjoin||[],own=t=>t===me&&!N_(me).ai;
   for(const t of p.opt){if(own(t))continue;if((N_(t).ws||0)+1e-9>=acThr(t,[a],0)){if(acPair(t,[a]).length)js.push(t)}else if(!W.some(x=>x.t===t&&x.a===b&&x.es.includes(a)))W.push({t,a:b,es:[a],d:S.day})}
   acTell(b,js,[a]);const no=p.gu.filter(t=>!own(t));if(no.length&&me&&(a===me||b===me||no.some(t=>allied(me,t))))log(`${no.slice(0,4).map(nm).join('、')}已經在為${nm(b)}作戰,這次沒有對${nm(a)}宣戰。`,'');
-  if(me&&own(me)&&(p.opt.includes(me)||p.gu.includes(me))){const al=p.opt.includes(me),dv=x=>S.units.reduce((n,u)=>n+(u.tag===x&&!u.sea?1:0),0),E=N_(b).war.filter(e=>e!==a&&alive(e)&&atWar(me,e));
-    ask(me,al?'盟友又遭到進攻':'受保證的國家又遭到進攻',`${nm(a)}也向${nm(b)}宣戰了。我國已經在和${E.slice(0,3).map(nm).join('、')}作戰,要不要再多打一個國家,由我國決定。\n\n・${nm(a)}有 ${dv(a)} 個師,我國有 ${dv(me)} 個師。\n・不參戰:不算毀約,沒有代價。之後想加入,可以到外交頁對${nm(a)}宣戰。\n・參戰:立刻和${nm(a)}進入戰爭。`,[
-      ['不參戰',()=>log(`我國沒有對${nm(a)}宣戰,繼續原本的戰爭。`,'')],
-      [`對${nm(a)}宣戰`,()=>{if(alive(a)&&alive(b)&&atWar(a,b)&&!atWar(me,a)&&!allied(me,a)&&acPair(me,[a]).length)acTell(b,[me],[a])}]],0)}}
+  if(me&&own(me)&&(p.opt.includes(me)||p.gu.includes(me))){const al=p.opt.includes(me);if(!_mfQ)moreAsk(a,[b],al);else{const x=_mfQ.find(x=>x.a===a);if(x){x.b.push(b);x.al=x.al||al}else _mfQ.push({a,b:[b],al})}}}
 /* 已經開戰:手上或正在製造的、對同一國的戰爭藉口用不到了,清掉(所有國家相同) */function justEnd(x,y){const N=N_(x);if(N.justDone&&N.justDone.tgt===y)N.justDone=null;if(N.just&&N.just.tgt===y)N.just=null}
 function declareWar(a,b,opt={}){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||a===b||atWar(a,b)||allied(a,b))return;
   // 傀儡國跟著宗主國參戰(syncSubjects),不能自行宣戰
