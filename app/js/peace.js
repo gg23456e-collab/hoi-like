@@ -124,7 +124,22 @@ function pnHeld(a,b){const A=new Set(pnSide(a)),v=pnVP(a);let r=0;for(const L of
 function pnWait(a,b,cost,kind){const d=pnS().no[pnNK(a,b)];if(!d)return 0;const w=PN.GAP-(S.day-d[0]);if(w>0&&kind==='keep'&&d[2]!=null&&window.CAPT!=='oldgap')cost+=Math.max(0,pnHeld(a,b)-d[2]);return w>0&&cost>d[1]-PN.SOFT?w:0}
 const pnRefuse=(a,b,cost)=>{pnS().no[pnNK(a,b)]=[S.day,+cost.toFixed(1),+pnHeld(a,b).toFixed(1)]};
 // 執行:a 是提議的一方
-function pnDo(a,b,kind,pick,bl0,name){/* name:條件的名稱(重慶和談「以黃河為界」) */const bl1=bl0||pnBlocks(a,b),no=pnNo(a,b,bl1,kind,pick),bl=bl1.filter(L=>!no.has(L.o)&&!no.has(L.c)),A=pnSide(a).filter(x=>!no.has(x)),B=pnSide(b).filter(x=>!no.has(x)),out=[],lv=[[a,b],[b,a]].filter(([x,y])=>pnLeaves(x,y)).map(x=>x[0]);
+/* 我國單獨停戰時,留下來繼續打的盟友裡最大的一國(大國優先,再看勝利點):[盟友, 它最大的敵國] */
+function pnStayTop(me,t,no){if(pnIn(me))return null;const L=pnStay(me,t,no).filter(([x])=>!(N_(x).over===me||N_(me).over===x)).sort((p,q)=>!!N_(q[0]).major-!!N_(p[0]).major||N_(q[0]).vpOwn-N_(p[0]).vpOwn||(p[0]<q[0]?-1:1));if(!L.length)return null;const [x,E]=L[0];return[x,E.slice().sort((p,q)=>!!N_(q).major-!!N_(p).major||N_(q).vpOwn-N_(p).vpOwn||(p<q?-1:1))[0]]}
+/* 盟友那一邊的兵力是敵國那一邊的幾倍:現在,和我國(連同跟著停戰的附屬國)退出以後 */
+function pnStayPow(me,t,x,e){const C={},A=pnForce(x,e,C),B=Math.max(1,pnForce(e,x,C));let m=0;for(const z of pnSide(me))if(z!==x&&atWar(z,e)&&allied(z,x))m+=C[z]||0;return[A/B,Math.max(0,A-m)/B]}
+const pnPct=f=>f>=10?`${Math.round(f)} 倍`:`${Math.max(1,Math.round(f*100))}%`;
+function pnStayWhy(me,t,no){const s=pnStayTop(me,t,no);if(!s)return '';const [x,e]=s,[f0,f1]=pnStayPow(me,t,x,e);return f1<f0-.005?`少了我國,${nm(x)}這一邊的兵力從${nm(e)}那一邊的 ${pnPct(f0)} 降到 ${pnPct(f1)},會更想自己停戰`:''}
+/* 簽字以後,那個盟友發來的電報:照它當時的處境說話。只有文字,沒有加減分;同一個盟友半年最多一封 */
+const WIRE={home:(c,q)=>`你們停戰的消息,是和${c}的戰報一起送到的。${q?'你們那邊今晚可以開燈了。我們還不行。':'這裡的燈,今晚還是不能開。'}`,
+  weak:()=>'參謀今天早上把地圖上你們的旗子拔下來了。剩下的旗子不夠插滿整條線,他在地圖前面站了很久。',
+  even:()=>'民眾在報紙上讀到了你們停戰的消息。他們問我,我們還要打多久。我還沒有答案。',
+  strong:()=>'我們會繼續打下去。只是拍勝利那張照片的時候,本來有一個位置是留給你們的。'};
+function pnWire(me,x,e){if(!alive(x)||!alive(e)||!atWar(x,e)||N_(me).ai)return;const p=pnS(),W=p.wire=p.wire||{};if(W[x]!=null&&S.day-W[x]<180)return;W[x]=S.day;
+  let c=-1;for(let i=0;i<NL;i++)if(P[i].tag===x&&!colonial(x,i)&&S.prov[i].o===x&&atWar(x,S.prov[i].c)&&(c<0||PV[i]>PV[c]))c=i;const C={},f=pnForce(x,e,C)/Math.max(1,pnForce(e,x,C)),k=c>=0?'home':f<.8?'weak':f>1.25?'strong':'even';
+  const h=`${nm(x)}的電報`,t=`「${WIRE[k](c>=0?pname(c):'',!N_(me).war.length)}」\n\n${nm(x)}還在和${nm(e)}交戰。${c>=0?`${pname(c)}在${nm(S.prov[c].c)}手上。`:''}${nm(x)}這一邊的兵力,現在是${nm(e)}那一邊的 ${pnPct(f)}。`;ask(me,h,t,[['收下電報',()=>{}]],0);if(typeof mailAdd==='function')mailAdd(x,h,t)}
+function pnDo(a,b,kind,pick,bl0,name){const hu=[a,b].find(z=>z===S.player&&N_(z)&&!N_(z).ai),sv=hu?pnStayTop(hu,hu===a?b:a,pnNo(a,b,bl0||pnBlocks(a,b),kind,pick)):null;pnDo0(a,b,kind,pick,bl0,name);if(sv)pnWire(hu,sv[0],sv[1])}
+function pnDo0(a,b,kind,pick,bl0,name){/* name:條件的名稱(重慶和談「以黃河為界」) */const bl1=bl0||pnBlocks(a,b),no=pnNo(a,b,bl1,kind,pick),bl=bl1.filter(L=>!no.has(L.o)&&!no.has(L.c)),A=pnSide(a).filter(x=>!no.has(x)),B=pnSide(b).filter(x=>!no.has(x)),out=[],lv=[[a,b],[b,a]].filter(([x,y])=>pnLeaves(x,y)).map(x=>x[0]);
   const pals=S.player?[a,b].filter(x=>x!==S.player&&allied(S.player,x)):[];let back=0;const got={};
   for(const L of bl){const k=pnKeeps(L,kind,pick);if(k)(got[L.c]=got[L.c]||[]).push(L.n);
     for(const i of L.ps){const q=S.prov[i];if(q.o!==L.o||q.c!==L.c)continue;delete q.hs;delete q.adm;if(k){q.o=q.c;q.trt=S.day}else{const by=q.c;q.c=q.o;back++;/* 部隊由下面的 nearSweep 撤到最近、還有補給空位的省份;原本一律先送回首都,不管補給上限(CAPT=oldev) */if(typeof window!=='undefined'&&window.CAPT==='oldev')confEvict(i,by)}}}
