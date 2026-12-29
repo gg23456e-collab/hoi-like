@@ -79,6 +79,7 @@ const WL={
     '樂隊為了那次訪問,把貴國的國歌練了三個星期。現在還是會不小心吹出來。',
     '貴國元首坐過的那張椅子,到現在都沒有人敢坐。清潔的人說,它特別乾淨。']};
 /* 和平時的信(我國沒有在打仗),和打仗時的信分開算每年的額度 */
+const BOX_L=WL.aid[0],BOX_BACK='最後一班郵車把信退回來了。信封背面有人用鉛筆寫:椅子還在。';/* 寄過「木箱」那封信的盟友投降時(letters.js ltrFall) */
 const WL_P=new Set(['calm','year','bord','host','pxmas','away','guar','study','visit']);
 const wlOn=()=>ltrOn()&&!(typeof window!=='undefined'&&window.CAPT==='nowl');
 const wlS=()=>{const L=ltrS();return L.wl=L.wl||{u:{},cat:{},yr:null,camp:{},eq:{},back:{},lost:{},win:{},d0:S.day}};
@@ -186,7 +187,8 @@ const mailTel=q=>/來電$/.test(q.h||'');
 function postHTML(q){const d=dateOf(q.d),c=mailCity(q),dt=`${d.y}.${d.m}.${d.d}`;
   if(mailTel(q))return `<div class="mtel" title="電報">電報<br><span>${dt}</span></div>`;
   const t=q.t&&NATION_DEF[q.t]?q.t:S.player,r=stmH(q.d+q.x.slice(0,4))%25-12;
-  return `<div class="mstamp" title="${mxE(nm(t))}的郵票${c?`,${mxE(c)}寄出`:''}">${stampSVG(t)}<svg class="mpost" viewBox="0 0 60 60" width="56" height="56" style="transform:rotate(${r}deg)" aria-hidden="true"><circle cx="30" cy="30" r="26"/><circle cx="30" cy="30" r="22"/>${c?`<text x="30" y="24" font-size="${c.length>4?7:9}">${mxE(c.slice(0,7))}</text><path d="M9 29h42"/><text x="30" y="40" font-size="8">${dt}</text>`:`<text x="30" y="33" font-size="8.5">${dt}</text>`}</svg></div>`}
-/* 寄信時記下城市:國名來信用當時的首都 */
+  return `<div class="mstamp" title="${mxE(q.n||(typeof cityNm==='function'?cityNm(t,q.d):nm(t)))}的郵票${c?`,${mxE(c)}寄出`:''}">${stampSVG(t)}<svg class="mpost" viewBox="0 0 60 60" width="56" height="56" style="transform:rotate(${r}deg)" aria-hidden="true"><circle cx="30" cy="30" r="26"/><circle cx="30" cy="30" r="22"/>${c?`<text x="30" y="24" font-size="${c.length>4?7:9}">${mxE(c.slice(0,7))}</text><path d="M9 29h42"/><text x="30" y="40" font-size="8">${dt}</text>`:`<text x="30" y="33" font-size="8.5">${dt}</text>`}</svg></div>`}
+/* 寄信時記下城市:國名來信用當時的首都;首都在敵人手上時用它還控制的最大本土城市,一個都沒有就只蓋日期 */
+function mailFrom(t){const N=N_(t),c=N&&N.capital;if(!N||!N.alive)return -1;if(c!=null&&c>=0&&(S.prov[c].c===t||allied(t,S.prov[c].c)))return c;let b=-1;for(let i=0;i<NL;i++)if(PV[i]>=3&&P[i].tag===t&&S.prov[i].c===t&&(b<0||PV[i]>PV[b]))b=i;return b}
 {const o=window.mailAdd;window.mailAdd=function(t,h,x,w,c){o(t,h,x,w);const q=mailBox()[mailBox().length-1];if(!q||mailTel(q))return;
-  if(!c){const f=/^(.+)來信$/.exec(h||''),N=t&&N_(t);if(f&&f[1]!==nm(t)&&ltrP(f[1])>=0)c=f[1];else if(f&&N&&N.alive&&f[1]===nm(t)&&N.capital!=null&&N.capital>=0)c=pname(N.capital)}if(c)q.c=c}}
+  if(c==null){const f=/^(.+)來信$/.exec(h||''),N=t&&N_(t);if(f&&f[1]!==nm(t)&&ltrP(f[1])>=0)c=f[1];else if(f&&N&&f[1]===nm(t)){const i=mailFrom(t);if(i>=0)c=pname(i)}}if(c)q.c=c}}
