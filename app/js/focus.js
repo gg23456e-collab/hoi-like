@@ -386,7 +386,7 @@ const SCW_EVENTS=[
 // ---------- 和平會議 ----------
 /* 復國後加入我方陣營:照規則不會自動參加進行中的戰爭,寫清楚 */
 function reviveNote(t){if(!S.player||t===S.player||!allied(S.player,t))return;const W=N_(S.player).war.filter(e=>e!==t&&alive(e)&&!N_(e).over&&!atWar(t,e));if(W.length)log(`${nm(t)}復國後是我們的盟友,但還沒有和${W.slice(0,3).map(nm).join('、')}${W.length>3?'等國':''}交戰:加入陣營不會自動參加已經在打的戰爭。它參戰以前,我軍可以通過它的領土,不能從那裡發動進攻。`,'')}
-function reviveNation(t,provs,over,ideo,fac,quiet/* 呼叫的地方馬上會讓它參戰:由那邊再說明 */){const N=makeNation(t);N.alive=true;N.war=[];delete N.anx;N.guar=[];N.over=over||null;N.overD=over?S.day:null;delete N.pup;delete N.noLd;N._sjw=0;/* 傀儡成立的日子:滿 SUBJ_WAIT 天後跟著宗主國參戰 */if(ideo)N.ideo=ideo;else if(!over&&fac&&S.fac[fac]&&alive(S.fac[fac].leader))N.ideo=N_(S.fac[fac].leader).ideo;/* 復國後加入陣營:政體跟著陣營領袖(原本留著當傀儡時的政體) */N.leader=over?'臨時政府':N.leader;N.ltr=null;N._m=null;if(over)N.p2rev=true;
+function reviveNation(t,provs,over,ideo,fac,quiet/* 呼叫的地方馬上會讓它參戰:由那邊再說明 */){const N=makeNation(t);N.alive=true;N.war=[];delete N.anx;N.guar=[];N.over=over||null;N.overD=over?S.day:null;delete N.pup;delete N.noLd;delete N.exitD;delete N.tmpG;N._sjw=0;/* 傀儡成立的日子:滿 SUBJ_WAIT 天後跟著宗主國參戰 */if(ideo)N.ideo=ideo;else if(!over&&fac&&S.fac[fac]&&alive(S.fac[fac].leader))N.ideo=N_(S.fac[fac].leader).ideo;/* 復國後加入陣營:政體跟著陣營領袖(原本留著當傀儡時的政體) */N.leader=over?'臨時政府':N.leader;N.ltr=null;N._m=null;if(over)N.p2rev=true;
   N.pp=N.pp||0;N.adv=[];N.lines=[];N.cons=[];N.train=[];N.ships=[];N.just=null;N.justDone=null;N.tpl=N.tpl||defaultTpls();N.trade=[];N.armies=[];N.wing={};N.focus=N.focus||{cur:null,prog:0,done:[]};initMorale(N);
   for(const i of provs){S.prov[i].o=t;S.prov[i].c=t}
   const ps=provs.slice().sort((a,b)=>PV[b]-PV[a]);N.capital=ps.includes(MAP.caps[t])?MAP.caps[t]:ps[0];

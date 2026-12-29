@@ -140,6 +140,7 @@ function N_(t){return S.nations[t]}
 function alive(t){const n=S.nations[t];return n&&n.alive}
 function atWar(a,b){const n=S.nations[a];return !!n&&n.war.includes(b)}
 function allied(a,b){if(a===b)return true;const A=S.nations[a],B=S.nations[b];return !!(A&&B&&A.fac&&A.fac===B.fac)}
+/* 測試開關可以一次關好幾條:CAPT='a,b' */const capOff=k=>typeof window!=='undefined'&&!!window.CAPT&&String(window.CAPT).split(',').includes(k);
 function friendly(tag,p){const c=S.prov[p].c;return c===tag||allied(tag,c)}
 // 新版:斷補給的部隊不能進入敵方控制的省份(不能推進、佔領或進攻);例外:目標省份緊鄰我方有補給的省份(往自己的防線突圍)。所有國家相同
 function noSupBlock(u,nx){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nosupadv'))return false;if(!atWar(u.tag,S.prov[nx].c)&&!hostileAt(u.tag,nx))return false;if(inSupply(u))return false;
@@ -1741,7 +1742,7 @@ function subjWait(X){return subjWaitOn()&&X.over&&X.overD!=null?Math.max(0,SUBJ_
 function subjWarDay(){if(!subjWaitOn())return;for(const X of Object.values(S.nations)){if(!X.alive||!X.over||X.overD==null||X._sjw||subjWait(X)>0)continue;X._sjw=1;const O=N_(X.over);if(!O||!O.alive||!O.war.length)continue;
   const w0=new Set(X.war);syncSubjects();const nw=X.war.filter(e=>!w0.has(e));if(!nw.length)continue;const pl=S.player;for(const e of nw)S.warStart[[X.tag,e].sort().join('-')]=S.day;
   if(pl&&(X.over===pl||allied(pl,X.over)||nw.some(e=>e===pl||allied(pl,e)))){const m=`${nm(X.tag)}(${nm(X.over)}的傀儡國)重整完畢,跟著${nm(X.over)}參戰,與${nw.map(nm).join('、')}進入戰爭。`;log(m,nw.includes(pl)||X.over===pl?'big':'');if(nw.includes(pl)&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('war',m,true)}}}
-function syncSubjects(){for(let k=0;k<2;k++)for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;if(subjWait(X)>0)continue;const O=S.nations[X.over];if(!O||!O.alive){X.over=null;continue}
+function syncSubjects(){for(let k=0;k<2;k++)for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;if(subjWait(X)>0)continue;const O=S.nations[X.over];if(!O||!O.alive){X.over=null;if(typeof subRestore==='function')subRestore(X);continue}
   for(const e of O.war)if(!atWar(X.tag,e)&&!allied(X.tag,e)&&alive(e)&&e!==X.tag){X.war.push(e);N_(e).war.push(X.tag)}}}
 /* stay:先不搬走停在對方領土上的部隊(停戰提議用,等對方決定要不要加入我方陣營後再由 nearSweep 處理) */
 function makePeace(a,b,neg,stay){if(neg&&typeof confNegStart==='function'&&confNegStart(a,b))return;const A=N_(a),B=N_(b);A.war=A.war.filter(x=>x!==b);B.war=B.war.filter(x=>x!==a);
@@ -1795,7 +1796,7 @@ function joinAsk(t,fk,yes){const N=N_(t),f=S.fac[fk];if(!N||!f||N.fac===fk)retur
   if(L.ai){const bad=f.m.some(m=>atWar(m,t))||N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com'||foughtWith(t,f.leader);if(bad){log(`${nm(f.leader)}拒絕${nm(t)}加入${f.n}。`,t===S.player?'warn':'');return}return go()}
   const w=N.war.filter(e=>alive(e)&&N_(e).major),dv=S.units.filter(u=>u.tag===t).length;
   ask(f.leader,`${nm(t)}希望加入${f.n}`,`${nm(t)}要求加入我們的陣營。${nm(t)}有 ${dv} 個師${w.length?`,正在和${w.map(nm).join('、')}交戰`:',目前沒有和大國交戰'}。\n\n・同意:${nm(t)}成為盟友,之後任何一方遭到攻擊,其他成員都會參戰;已經在為它打仗時,要不要再多打一國由各國自己決定。不會自動加入它現在的戰爭。${yes?`\n・${nm(t)}加入後會立刻參加我們正在打的戰爭。`:''}\n・拒絕:${nm(t)}留在陣營外,不影響數值。之後仍可以在外交頁邀請。`,[['同意',go],['拒絕',()=>log(`我國拒絕${nm(t)}加入${f.n}。`,'')]],0)}
-function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk)return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
+function joinFaction(t,fk,quiet){const N=N_(t);if(!N||!S.fac[fk]||N.fac===fk||exitLock(t))return;const ov=N.over;if(ov&&alive(ov)&&N_(ov).fac!==fk)return;
   const old=N.fac?S.fac[N.fac].m.slice():null;if(N.fac)leaveFaction(t,true);S.fac[fk].m.push(t);N.fac=fk;
   /* 傀儡國的外交跟著宗主國:宗主國加入陣營,傀儡國一起加入 */for(const X of Object.values(S.nations))if(X.alive&&X.over===t&&X.fac!==fk)joinFaction(X.tag,fk,true);
   // 防禦性同盟:加入陣營不會自動加入盟友進行中的戰爭(之後遭到攻擊時盟友才會參戰);要不要參戰由國策或事件決定
@@ -1867,6 +1868,8 @@ const guarDistrust=N=>N.guarBrk!=null&&S.day-N.guarBrk<GUAR_BRK;
 function guarThreat(t){return Object.values(S.nations).some(X=>X.alive&&X.tag!==t&&!atWar(X.tag,t)&&(demandsOn(X.tag,t)||planTarget(X)===t))}
 /* 不能主動宣戰的國家,也不能自己按「保證獨立」(0.50,所有國家相同):保證等於預先答應參戰,原本可以繞過宣戰限制。國策與事件給的保證不受影響 */
 /* 同一條規則也管加入陣營:不能自己申請,也不能被邀請(國策與事件直接加入的不受影響) */
+/* 單獨停戰而退出陣營:EXIT_CD 天內不能再加入任何陣營(原本還有共同敵人就會馬上被拉回去;成為附屬國時跟著宗主國,不受限)。所有國家相同;CAPT=oldexit4 關閉。回傳還有幾天 */
+const EXIT_CD=180;function exitLock(t){const N=N_(t);return !S.exp||!N||N.exitD==null||N.over&&alive(N.over)||capOff('oldexit4')?0:Math.max(0,EXIT_CD-(S.day-N.exitD))}
 const facLock=N=>!!(S.exp&&mods(N).noDeclare);
 const noDecN=N=>{const L=(N.spirits||[]).filter(x=>SPIRITS[x.id]&&SPIRITS[x.id].m&&SPIRITS[x.id].m.noDeclare).map(x=>SPIRITS[x.id].n);return L.length?`「${L.join('、')}」`:'國家精神'};
 /* 附屬國沒有獨立可以保證(0.67.1,所有國家相同):不能新增;保證之後才變成附屬國的自動失效,不算毀約。CAPT=oldguar 恢復 */
@@ -1892,7 +1895,7 @@ const invScoreText=r=>`加入意願 ${r.s} / ${INV_NEED}(${r.parts.map(([n,v])=>
 function foughtWith(t,m){const d=S.warStart&&S.warStart[[m,t].sort().join('-')];if(d==null)return false;if(!S.exp||window.CAPT==='oldjoin')return true;return !(N_(m).over||(S.caps||[]).some(c=>c.t===m&&c.d>=d)||defected(m))}
 /* 倒戈(0.48.4,所有國家相同):和現在陣營的領袖打過仗,後來卻加入同一陣營(例如 1943 年的義大利)。CAPT=olddef 恢復 */
 function defected(m){const f=N_(m).fac&&S.fac[N_(m).fac];return !!f&&f.leader!==m&&window.CAPT!=='olddef'&&!!S.warStart&&S.warStart[[m,f.leader].sort().join('-')]!=null}
-function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;if(facLock(N))return false;const L=N_(f.leader);
+function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.war.some(e=>f.m.includes(e)))return false;if(facLock(N)||exitLock(t))return false;const L=N_(f.leader);
   // 共產與法西斯互不結盟;曾和陣營成員交戰過的國家不加入(例如政變後的蘇聯被拉進軸心國)
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return false;
   if(f.m.some(m=>foughtWith(t,m)))return false;
@@ -1910,7 +1913,7 @@ function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.wa
 const INVITE_PP=25;
 function inviteCost(t,fk){const f=S.fac[fk];if(!S.exp||window.CAPT==='oldinv'||!f||N_(t).war.some(e=>f.m.some(m=>atWar(m,e))))return INVITE_PP;return INVITE_PP+S.units.filter(u=>u.tag===t).length}
 // 對方不接受的原因(空字串 = 會接受)
-function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;
+function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;{const d=exitLock(t);if(d)return `${nm(t)}剛單獨停戰、退出陣營,還要 ${d} 天才能再加入陣營`}
   if(facLock(N))return `${noDecN(N)}期間不能主動宣戰,也不能加入陣營`;const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `正在和陣營成員${ew.map(nm).join('、')}交戰`;const L=N_(f.leader);
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return '共產與法西斯互不結盟';
   const fought=f.m.filter(m=>foughtWith(t,m));if(fought.length)return `曾經和${fought.map(nm).join('、')}交戰`;
@@ -1919,7 +1922,7 @@ function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣�
   if(!apply&&S.exp&&window.CAPT!=='oldinv')return `還沒有感到足夠的威脅。${invScoreText(inviteScore(t,fk))}。和我方有共同的敵人時會直接答應`;
   return `意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)`}
 function payInvite(N,t){N.pp=(N.pp||0)-inviteCost(t,N.fac);S.wt=Math.min(100,S.wt+2)}
-function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;
+function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;{const d=exitLock(t);if(d)return `我國剛單獨停戰、退出陣營,還要 ${d} 天才能再加入陣營。`}
   const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;if(facLock(N))return `${noDecN(N)}期間不能主動宣戰,也不能自己加入陣營。`;const w=inviteWhy(t,fk,true);if(!w)return '';
   return `${nm(f.leader)}(陣營領袖)不接受:${w}。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
@@ -1990,7 +1993,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   {const oc=[...new Set([N.capital!=null&&S.prov[N.capital]?S.prov[N.capital].c:null,main,...Object.keys(tally).sort((a,b)=>tally[b]-tally[a])])].filter(x=>x&&x!==t&&alive(x));/* 投降過的小國又投降:一般的一行,不列入大事 */const again=(S.caps||[]).some(c=>c.t===t);log(`${nm(t)}${again?'再次':''}投降了!領土由${oc.slice(0,3).map(nm).join('、')}${oc.length>3?'等佔領國':''}接管。`,again&&!N.major?'':'big')}/* 同一國一年內再次投降:只寫進戰報,不暫停也不跳視窗 */if((S.caps||[]).some(c=>c.t===t&&(S.day-c.d<365||!N.major&&!allyMsg))){if(allyMsg)log(allyMsg)}else if(allyMsg)apAlly(allyMsg);else if(t!==S.player)apWorld(`${nm(t)}投降了。`);
   (S.caps=S.caps||[]).push({d:S.day,t,main,n:nm(t),mn:nm(main)});/* 存當時的國名:之後可能改名成傀儡政府 */if(typeof aidCap==='function')aidCap(t);if(allyMsg&&typeof ltrFall==='function')ltrFall(t,wars0);
   // 宗主國投降:附庸國跟著停戰,恢復獨立
-  for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null}
+  for(const X of Object.values(S.nations))if(X.over===t){if(X.alive)for(const e of wars0)if(atWar(X.tag,e))makePeace(X.tag,e);X.over=null;if(typeof subRestore==='function')subRestore(X)}
   if(t==='FRA'&&alive('VIC'))log('法國政府遷往維琪,與德國簽訂停戰協定;海外殖民地由維琪法國管理。','big');
   if(useConf){try{confStart(t,wars0,pot,main)}catch(e){console.error(e);confFallback(t,pot,main)}}
   else if(t!==S.player&&main!==t)try{peaceConference(t,main,owned0)}catch(e){console.error(e)}

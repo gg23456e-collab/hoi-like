@@ -59,16 +59,18 @@ function confBuild(t,wars,pot){const N=N_(t);
   const pts=confPoints(t,parts);
   return{t,d:S.day,parts,pts,pts0:{...pts},lots,decl:{},keep:{},round:0,hist:[],vic,ideo:N.ideo}}
 // ---- 電腦的估價、表態、出價 ----
+/* 沒有艦隊的國家:這塊地和它本國原有的海岸共用同一片海域(例如福建和台灣),算接得到,不用艦隊也送得過去。所有國家相同;CAPT=oldsea1 關閉 */
+function confNear(X,L){if(!S.exp||capOff('oldsea1'))return false;const Z=new Set();for(let i=0;i<NL;i++)if(P[i].tag===X&&S.prov[i].o===X&&S.prov[i].c===X&&!colonial(X,i))for(const z of P[i].s)Z.add(z);return Z.size>0&&L.ps.some(i=>P[i].s.some(z=>Z.has(z)))}
 function confVal(X,L,c){const N=N_(X);let v=L.base;
   if(L.kind==='land'){/* 吞併別國本土要駐軍、會有抵抗運動、沒有人力:打折;重要的地(平均勝利點高)比較值得 */const home=L.ps.filter(i=>!colonial(c.t,i)).length;if(home){const vpAvg=L.ps.reduce((s,i)=>s+PV[i],0)/L.ps.length;v*=1-.4*home/L.ps.length;if(vpAvg>=5)v*=1.3}
-    const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));if(adj)v*=1.5;else if(!S.fleets.some(f=>f.tag===X))v*=.6;
+    const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));if(adj)v*=1.5;else if(!S.fleets.some(f=>f.tag===X)&&!confNear(X,L))v*=.6;
     if(N.rp&&N.rd){for(const k in RES)if(L.ps.some(i=>PR[i]&&PR[i][k]>0)&&N.rd[k]>N.rp[k]){v*=1.3;break}}}
   else if(L.kind==='gov'){/* 傀儡政府管的是沒被標走的地:自己想要的地越多,政府越不值錢 */const land=c.lots.filter(x=>x.kind==='land'&&!(x.win&&x.win!==X));const tb=land.reduce((s,x)=>s+x.base,0)||1;const rest=land.filter(x=>!x.win&&confVal(X,x,c)/x.base<1).reduce((s,x)=>s+x.base,0);v*=(N.ideo===c.ideo?1.4:.9)*(N.major?1.1:1)*(.25+.75*rest/tb)*1.2/* 傀儡可以徵收產出 */}
   else if(L.kind==='fac')v*=N.major?1.1:.9;
   else if(L.kind==='res')v*=N.rp&&N.rd&&N.rd[L.k]>N.rp[L.k]?1.3:.8;
   return v}
 // 領土的出價門檻:自己實際佔著(有持有權)、接壤或有艦隊能送兵過去的地 0.8,和其他拍賣品相同(點數用不完就作廢;原本一律要 1.0,蘇聯佔著利沃夫、維爾諾卻 500 點一點都不出);其他地照舊 1.0。CAPT='oldconfth' 回到舊版
-function confLandTh(c,X,L){if(window.CAPT==='oldconfth')return 1;if(L.hold&&L.hold[X]>0)return .8;/* 拿得到手(接壤或有艦隊)的地:門檻 0.8,和其他拍賣品相同;拿不到手的地維持 1.0 */const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));return adj||S.fleets.some(f=>f.tag===X)?.8:1}
+function confLandTh(c,X,L){if(window.CAPT==='oldconfth')return 1;if(L.hold&&L.hold[X]>0)return .8;/* 拿得到手(接壤或有艦隊)的地:門檻 0.8,和其他拍賣品相同;拿不到手的地維持 1.0 */const adj=L.ps.some(i=>S.prov[i].c===X||[...NB[i]].some(y=>y<NL&&S.prov[y].o===X));return adj||S.fleets.some(f=>f.tag===X)||confNear(X,L)?.8:1}
 function confDeclAI(c,X){const d={};for(const L of c.lots){if(!confCan(X,L,c)){d[L.id]=0;continue}const r=confVal(X,L,c)/L.base;const th=L.kind==='land'?confLandTh(c,X,L):1;d[L.id]=r>=1.3?2:r>=th?1:0}return d}
 // 佔領的地:不太想要就兌現
 function confKeepAI(c,X){const k={};for(const L of c.lots)if(L.hold[X]>0&&!L.resv)k[L.id]=confCan(X,L,c)&&confVal(X,L,c)/L.base>=.8;return k}
@@ -196,6 +198,8 @@ function confOrph(c,L){const r={rv:{},to:{}};if(!S.exp||c.neg||typeof window!=='
   for(const i of L.ps){const X=P[i].tag;if(!X||X===c.t||!NATION_DEF[X])continue;if(alive(X)){if(c.keep[X]?.[L.id]===false||h&&h!==X&&atWar(X,h))continue;(r.to[X]=r.to[X]||[]).push(i);continue}const a=N_(X)&&N_(X).anx;const k=a&&a!==c.t&&alive(a)?'to':'rv',t=k==='to'?a:X;(r[k][t]=r[k][t]||[]).push(i)}return r}
 function confOrphText(c,L){const r=confOrph(c,L),n=Object.values(r.rv).concat(Object.values(r.to)).reduce((s,x)=>s+x.length,0);
   return{all:n>=L.ps.length,txt:[...Object.keys(r.rv).map(x=>`${nm(x)}復國`),...Object.keys(r.to).map(x=>`${P[r.to[x][0]].tag===x?'歸還原主':'交給'}${nm(x)}`)].join('、')}}
+/* 戰敗後成立的中立政府用誰的政體(所有國家相同):親自佔著首都的戰勝國;沒有的話,貢獻點最多的戰勝國。原本沿用戰時的政體(日本投降後還是法西斯)。CAPT=oldreg 關閉 */
+function confIdeo(c){if(!S.exp||capOff('oldreg'))return null;const g=c.lots.find(L=>L.kind==='gov'),w=g&&g.capBy&&alive(g.capBy)?g.capBy:c.parts.filter(alive).sort((a,b)=>c.pts0[b]-c.pts0[a])[0];return w?N_(w).ideo:null}
 function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!!(N.pup&&N.pup===N.over),ov0=N.over,n0=nm(t);const out=[];S.conf=null;
   const all=c.lots.filter(L=>L.kind==='land').flatMap(L=>L.ps);
   const gov=c.lots.find(L=>L.kind==='gov');const gw=gov&&gov.win&&alive(gov.win)?gov.win:null;
@@ -237,7 +241,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);
   if(c.free){for(const i of rump)if(P[i].tag===t&&!c.free.home.includes(i))c.free.home.push(i);out.unshift(confFreeDo(t,c.free))}
   else if(c.vic){for(const i of rump){S.prov[i].o='VIC';S.prov[i].c='VIC'}for(const i of all)if(S.prov[i].o===t){S.prov[i].o='VIC'}}
-  else if(rump.length){const R=reviveNation(t,rump,gw||null,gw?N_(gw).ideo:null,gw?N_(gw).fac:null);R.leader='臨時政府';if(!gw)R.noLd=1;/* 投降後重建的政府不沿用戰前的領袖名單(原本東條英機投降隔天又上任;所有國家相同) */
+  else if(rump.length){const R=reviveNation(t,rump,gw||null,gw?N_(gw).ideo:confIdeo(c),gw?N_(gw).fac:null);R.leader='臨時政府';if(!gw){R.noLd=1;R.tmpG=S.day}/* 投降後重建的政府不沿用戰前的領袖名單(原本東條英機投降隔天又上任;所有國家相同) */
     if(gw){R.trib=1;out.push(`${nm(t)}成為${nm(gw)}的傀儡(${gov.price} 點${gov.refund?`,退回 ${gov.refund} 點`:''}),徵收程度預設「一般」,可在外交頁調整;國名改稱「${pupName(t,gw)}」`)}else{R.armyCap={n:CONF_CAP_N,until:S.day+CONF_CAP_D};out.push(`${nm(t)}成為中立小國,5 年內軍隊不能超過 ${CONF_CAP_N} 個師`)}}
   else{// 沒有剩下的本土:暫管的地直接歸暫管國
     for(const i of all){const q=S.prov[i];if(q.o===t){q.o=q.adm?q.adm.by:q.c;delete q.adm}}if(!stay)out.push(`${nm(t)}的領土全部被瓜分,不再存在`)}
@@ -301,6 +305,7 @@ function confMonthly(){const bk={};for(let i=0;i<NL;i++){const q=S.prov[i];if(!q
   /* 同一天歸還的合成一則,自動暫停一次 */for(const k in bk){const[by,o]=k.split('|'),L=bk[k].sort((a,b)=>PV[b]-PV[a]),c=L.filter(i=>PV[i]>0),nl=(c.length?c:L).slice(0,5),me=t=>t===S.player?'我國':nm(t),m=`${me(by)}暫管期滿,${nl.map(pname).join('、')}${L.length>nl.length?` 等 ${L.length} 個省份`:''}歸還${me(o)}。`;
     log(m,'big');if(typeof window!=='undefined'){if(window.autoPauseHit)window.autoPauseHit('world',m,false,L[0]);if(by===S.player&&window.admLtr)window.admLtr(o,L)}}
   for(const N of Object.values(S.nations))if(N.armyCap&&S.day>=N.armyCap.until)delete N.armyCap;
+  /* 中立政府滿一年:不再叫臨時政府 */if(!capOff('oldreg'))for(const N of Object.values(S.nations))if(N.tmpG!=null&&S.day-N.tmpG>=365){if(N.alive&&!N.over)tribGov(N);delete N.tmpG}
   if(S.resSup)S.resSup=S.resSup.filter(r=>r.until>S.day&&alive(r.from)&&alive(r.to));
   S.dirtyMap=true}
 /* 訓練中的師也算(原本只算已經成軍的,快滿時同時練好幾個師就會超過) */
