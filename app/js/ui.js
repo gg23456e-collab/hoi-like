@@ -645,6 +645,20 @@ function airMiss(N){if(!S.exp||!N.war.length||N.airAuto&&!Object.keys(N.airLock|
   const Z={};for(const b of S.battles||[]){if(b.E==null)continue;const z=PAZ[b.E],n=S.units.filter(u=>u.tag===N.tag&&!u.sea&&(u.att===b.E||u.p===b.E)).length;if(n)Z[z]=(Z[z]||0)+n}
   const rc=airReach(N.tag);let w=null;for(const z in Z){const g=(N.wing||{})[z]||{};if((g.ftr||0)+(g.cas||0)>=1||!rc.has(+z)||Z[z]<3)continue;if(!w||Z[z]>w.n)w={z:+z,n:Z[z]}}if(!w)return null;
   let f=null;for(const z in N.wing||{}){const n=(N.wing[z].ftr||0)+(N.wing[z].cas||0);if(n>=1&&(!f||n>f.n))f={z:+z,n}}return{...w,f}}
+/* 政治點數現在能買的東西(只列現在按得下去的):決議(現在最有用的在前,和電腦用同一套估計)、特工、反情報、顧問。同一個決議有好幾個對象時算一項。
+   short 是提醒上寫的三項:空著的顧問職位、最有用的決議、特工;tip 是全部,滑鼠移上去看 */
+let _PPB={};
+function ppBuys(N){const pp=Math.floor(N.pp||0),k=S.day+'|'+pp+'|'+N.tag+'|'+(N.adv||[]).length+'|'+JSON.stringify(N.decCd||0).length+'|'+spyOf(N).ag+spyOf(N).ci;if(_PPB.k===k&&_PPB.s===S)return _PPB.v;
+  const dec=[],by={};for(const{id,t,D}of decList(N)){if(!decCheck(N,id,t).ok)continue;if(by[id]){by[id].m++;continue}let n=decName(D,t||'');if(D.targets)n=n.replace(/[::].*$/,'');let e='';try{e=fxText(decFx(D,t)).replace(/\(一次性[^)]*\)/g,'').replace(/[;;]移除條件[^;;]*/g,'').replace(/^獲得精神「[^」]*」(\(\d+ 天\))[::]/,'$1:')}catch(x){}dec.push(by[id]={id,n,c:decCost(N,D,t),e,m:1})}
+  let rk=[];try{rk=N.war.length?ppRank(N).filter(x=>!x.w).map(x=>x.id):[]}catch(x){}const ix=x=>{const i=rk.indexOf(x.id);return i<0?99:i};dec.sort((a,b)=>ix(a)-ix(b));
+  const adv=[],swp=[];if(p2On(N)){for(const a of p2Adv(N.tag)){const c=p2Cost(N,a);if(p2AdvState(N,a)!=='avail'||p2St(N).lock[a.role]>S.day||pp<c)continue;const cur=p2Role(N,a.role);(cur?swp:adv).push({n:a.n,c,e:p2AdvEffects(N.tag,a).join('、')+(cur?`(要換掉${cur.n})`:''),r:ADV_ROLE2[a.role]})}}
+  else if(pp>=ADV_COST)for(const a of advList(N.tag)){if(!advHired(N).some(x=>x.role===a.role))adv.push({n:a.n,c:ADV_COST,e:ADV_TRAIT[a.tr].d,r:ADV_ROLE[a.role]})}
+  const sp=spyOf(N),spy=[];if(sp.ag<SPY_MAX&&pp>=SPY_COST)spy.push({n:'特工',c:SPY_COST,e:`現在 ${sp.ag} / ${SPY_MAX} 名,可以派去收集情報、破壞工業、支援抵抗`});if(sp.ci<3&&pp>=CI_COST)spy.push({n:'反情報',c:CI_COST,e:`現在 ${sp.ci} / 3 級,降低敵方間諜的成功率`});
+  const all=[...adv,...dec,...spy,...swp],pick=[...adv.slice(0,1),...dec.slice(0,adv.length?1:2),...spy.slice(0,1)];for(const x of all)if(pick.length<3&&!pick.includes(x))pick.push(x);
+  const row=x=>`・${x.r?`顧問 `:''}${x.n}${x.m>1?`(${x.m} 個對象)`:''} ${x.c} 點${x.e?(x.e[0]==='('?x.e:`:${x.e}`):''}`;
+  const v={n:all.length,short:pick.map(x=>x.r?`顧問${x.n}`:x.n).join('、'),tip:all.map(row).join('\n')};_PPB={k,s:S,v};return v}
+const ppIdle=(N,b)=>b.n?`現在能買:${b.short}${b.n>3?`等 ${b.n} 項`:''}`:'決議都在冷卻或條件還沒到,可以先存著';
+window.ppBuys=ppBuys;/* 測試用 */
 function todoItems(N){const L=[];
   if(coupStab(N)<.15&&(N.lowStab||0)>0&&!coupSafe(N))L.push(['overview',coupTell(N)+'(點擊前往總覽頁)',true,'coup']);
   {const a=airMiss(N);if(a)L.push(['air',`${AZ[a.z].name}有 ${a.n} 個我國的師在作戰,但那裡沒有我國飛機${a.f?`(最多的在${AZ[a.f.z].name},${Math.round(a.f.n)} 架)`:''}(點擊前往空軍頁)`,false,'airMiss:'+a.z])}
@@ -674,7 +688,7 @@ function todoItems(N){const L=[];
     const nl=[...miss].filter(k=>EQ[k]&&!N.lines.some(l=>l.eq===k&&l.f>0));if(nl.length)L.push(['prod',`缺${nl.map(k=>EQ[k].n).join('、')},沒有生產線在做(訓練或補充需要)`,false,'noLine:'+nl.join(),{nl}])}
   if(typeof mpShort==='function'&&mpShort(N)){const h=mpHelp(N);L.push(['dec',`人力快用完了(剩 ${Math.floor(N.mp)}k,每月 +${mpMonthly(N)}k)${h.length?':還有 '+h.length+' 個辦法,詳見日誌':''}`,true])}
   {const lk=lockLow(N)[0];if(lk)L.push(['airz',`${AZ[lk.z].name}已鎖定,自動部署不會補飛機:我國戰鬥機只剩 ${lk.my} 架,敵方 ${lk.en} 架`,true,'airz:'+lk.z,{z:lk.z}])}
-  if((N.pp||0)>=500)L.push(['dec',`政治點數 ${Math.floor(N.pp)} 點閒置,可以用在決議或顧問`,false,'pp']);
+  if((N.pp||0)>=500){const b=ppBuys(N);L.push(['dec',`政治點數 ${Math.floor(N.pp)} 點閒置,${ppIdle(N,b)}`,false,'pp',{tip:b.tip?`${b.tip}\n\n點擊前往決議;特工和顧問在同一頁(總覽)`:''}])}
   {const idleD=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(N.cDock>0&&idleD>0)L.push(['prod',dockTxt(N,idleD),false,'dock'])}
   if(S.exp&&N.war.length){const si=surrenderInfo(N);if(si.total>=si.thr&&subjBound(N))L.unshift(['overview',`投降進度 ${siN(si)}/${Math.round(si.thr)}:已達門檻,但我國是${nm(N.over)}的附屬國,宗主國還在作戰時不會單獨投降`]);else if(si.total>=si.thr){const d=((3-S.day%7)+7)%7;L.unshift(['overview',`投降進度 ${siN(si)}/${Math.round(si.thr)}:已達投降門檻,${d?`${d} 天後`:'今天'}結算(每週一次;結算前降回門檻以下就不會投降)`])}else if(si.total>=si.thr*.8)L.unshift(['overview',`投降進度 ${siN(si)}/${Math.round(si.thr)},接近投降`])}
   if(S.exp){const tag=N.tag,seen=new Set(),ov=[];for(const u of S.units){if(u.sea||u.tag!==tag||seen.has(u.p))continue;seen.add(u.p);if(sideCount(tag,u.p)>provCap(u.p))ov.push(u.p)}UI.ovList=ov;if(ov.length)L.unshift(['over',`${ov.length} 個省份超出補給上限${ov.length===1?':'+pname(ov[0]):''}(組織度恢復變慢)`])}
@@ -797,7 +811,7 @@ function renderTodo0(){const el=$('todo');if(!el||!S.player||!UI.started)return;
   /* 收合成一行:收合之後才出現的緊急提醒會讓這一行變紅 */
   if(UI.todoMin&&V.length){const ids=red.map(todoSid);UI.todoSeen=(UI.todoSeen||ids/* 剛開遊戲或讀檔:當時已有的不算新的 */).filter(i=>ids.includes(i));const nw=red.filter(x=>!UI.todoSeen.includes(todoSid(x)));
     const h=`<button class="sm tdc${nw.length?' alarm':''}" data-tdc="1" title="點擊展開">${nw.length?`新的緊急提醒:${esc(nw[0][1].slice(0,16))}${nw[0][1].length>16?'…':''}(共 ${V.length} 則)`:`${V.length} 則提醒(點擊展開)`}</button>`;if(el.innerHTML!==h)el.innerHTML=h;return}
-  const h=(V.length?'<button class="sm ghost tdr" data-tdc="1" title="把提醒收成一行,不擋住地圖;有新的緊急提醒時會變紅">收合提醒</button>':'')+L.map(x=>{const[k,t]=x;return `<span class="tdw">${k==='overview'?'':`<button class="sm tdx" data-tdx="${esc(todoSid(x))}" title="不再提醒這一項(可以選多久,之後隨時能恢復)">×</button>`}<button class="sm${todoRed(x)?' alarm':''}" data-todo="${k}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} title="${k==='gar'||k==='weak'||k==='soon'||k==='rear'||k==='home'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>${k==='fdan'&&UI.fdList&&UI.fdList[0]&&UI.fdList[0].to!=null?'<button class="sm" data-fwd="1" title="把這片海域的我方艦隊開到最近的安全海域(會先問你)">撤回</button>':''}${k==='idle'?'<button class="sm" data-idk="1" title="這些師留在現在的省份,不再提醒閒置。只影響提醒,部隊照常受命令;移動到別的省份後會重新提醒">是我留的</button>':''}${k==='airz'?`<button class="sm" data-azu="${x[4].z}" title="解除鎖定,讓自動部署重新分配這個空域的飛機">交還自動部署</button>`:''}</span>`}).join('')
+  const h=(V.length?'<button class="sm ghost tdr" data-tdc="1" title="把提醒收成一行,不擋住地圖;有新的緊急提醒時會變紅">收合提醒</button>':'')+L.map(x=>{const[k,t]=x;return `<span class="tdw">${k==='overview'?'':`<button class="sm tdx" data-tdx="${esc(todoSid(x))}" title="不再提醒這一項(可以選多久,之後隨時能恢復)">×</button>`}<button class="sm${todoRed(x)?' alarm':''}" data-todo="${k}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} title="${x[4]&&x[4].tip?esc(x[4].tip):k==='gar'||k==='weak'||k==='soon'||k==='rear'||k==='home'||k==='idle'||k==='empty'||k==='blk'?'點擊依序查看這些省份':'點擊開啟'}">${esc(t)}</button>${k==='fdan'&&UI.fdList&&UI.fdList[0]&&UI.fdList[0].to!=null?'<button class="sm" data-fwd="1" title="把這片海域的我方艦隊開到最近的安全海域(會先問你)">撤回</button>':''}${k==='idle'?'<button class="sm" data-idk="1" title="這些師留在現在的省份,不再提醒閒置。只影響提醒,部隊照常受命令;移動到別的省份後會重新提醒">是我留的</button>':''}${k==='airz'?`<button class="sm" data-azu="${x[4].z}" title="解除鎖定,讓自動部署重新分配這個空域的飛機">交還自動部署</button>`:''}</span>`}).join('')
     +(more?`<button class="sm ghost tdr" data-tdm="1">${UI.todoAll?'收起':`還有 ${more} 則(點擊展開)`}</button>`:'')+(IC.length?`<span class="tdw" style="flex-wrap:wrap;justify-content:flex-end">${IC.map(x=>`<button class="sm ghost tdi" data-todo="${x[0]}"${x[4]&&x[4].dip?` data-dip="${x[4].dip}"`:''} style="width:auto;padding:2px 7px" title="${esc(x[1])}(你關掉過這項提醒,所以只留小圖示。點擊照樣會帶你過去;要恢復文字,點「已忽略」)" aria-label="${esc(x[1])}">${TODO_IC[x[0]]||'❗'}</button>`).join('')}</span>`:'')+(nSn||IC.length?`<button class="sm ghost tdr" data-tdr="1" title="查看並恢復忽略的提醒">已忽略 ${nSn+IC.length} 項(點擊查看、恢復)</button>`:'');if(el.innerHTML!==h){if(el.childNodes.length)morphPane(el,h);else el.innerHTML=h}}/* 只改有變的部分,按鈕不會在點擊途中被換掉 */
 /* 已忽略的提醒:列出每一項和期限,可以逐項或全部恢復 */
 function todoMuted(){const N=N_(S.player),sn=N.todoSn=N.todoSn||{},ic=N.todoIc||{};/* 小圖示的也列在這裡 */const at={};for(const x of todoItems(N))at[todoSid(x)]=x[1];const ks=[...Object.keys(sn),...Object.keys(ic).filter(k=>!sn[k]&&at[k])];if(!ks.length)return;
@@ -813,7 +827,7 @@ function renderTop(){spdLock();if(!S.player){return}const N=N_(S.player);
     const ts=clamp(sm(mp.ts),0,1),tw=clamp(sm(mp.tw),.02,1);
     tip['穩定度']=`目標值 ${pct(ts)},${tr(ts,N.stab||0)}(每天移動差距的 1%)。\n${stabEffTxt(N)}\n詳細來源見「總覽」分頁。`;
     tip['戰爭支持']=`目標值 ${pct(tw)},${tr(tw,N.ws||0)}(每天移動差距的 1.2%)。\n詳細來源見「總覽」分頁。`}
-  /* 政治點數到上限 999:換顏色並寫明再累積會浪費 */const ppMax=(N.pp||0)>=999;if(ppMax)tip['政治點數']='政治點數已達上限 999,之後每天增加的點數都會浪費。可以用在決議、顧問或外交。';
+  /* 政治點數到上限 999:換顏色並寫明再累積會浪費 */const ppMax=(N.pp||0)>=999;if(ppMax)tip['政治點數']='政治點數已達上限 999,之後每天增加的點數都會浪費。'+(b=>ppIdle(N,b)+(b.tip?'\n'+b.tip:''))(ppBuys(N));
   $('chips').innerHTML=c.map(([a,b])=>a==='政治點數'&&ppMax?`<div class="chip" title="${esc(tip[a])}"><small>${a}</small><b style="color:#e8a040">${b} <span style="font-size:11px">已滿</span></b></div>`:`<div class="chip"${tip[a]?` title="${esc(tip[a])}"`:''}><small>${a}</small><b>${b}</b></div>`).join('');renderTodo();
   $('date').textContent=dstr(S.day)}
 function stabEffTxt(N){const st=N.stab||0;const m=stabMult(N);const pol=Math.min(25,Math.max(0,.5-st)*50);
@@ -1490,7 +1504,9 @@ function confClick(e){const b=e.target.closest('[data-cf]');const c=S.conf;if(!b
   if(a==='go'||a==='skip'){
     if(c.stage==='decl'){/* 先兌現、再付扶植傀儡的錢;首都地區要保留給傀儡,不能兌現 */const gl=cf.gov&&c.lots.find(L=>L.kind==='gov');c.decl[me]={...cf.decl};c.keep[me]={};for(const L of c.lots)if(L.hold[me]>0){c.keep[me][L.id]=true;if(cf.cash[L.id]&&!(gl&&gl.capLot===L.id))confCash(c,me,L)}if(gl&&!confGovBuy(c,me))toast('點數不足,沒有扶植傀儡。','warn');c.stage='bid';confDealsAI(c);confRender();return}
     if(c.stage==='bid'){/* 不出價會放掉自己表態想要的拍品:先問一次 */if(!cf._ok&&c.pts[me]>0&&(a==='skip'||!Object.values(cf.bids).some(x=>+x>0))){const W=c.lots.filter(L=>confInRound(L,c.round+1)&&(c.decl[me]||{})[L.id]>0&&confCan(me,L,c));
-        if(W.length){askYes(`第 ${c.round+1} 輪不出價?\n這一輪有你表態想要的:${W.map(L=>L.n).join('、')}。\n不出價的話,這些可能會被別國拿走。`,'不出價','回去出價').then(ok=>{if(!ok)return;cf._ok=1;try{confClick(e)}finally{cf._ok=0}});return}}
+        if(W.length){askYes(`第 ${c.round+1} 輪不出價?\n這一輪有你表態想要的:${W.map(L=>L.n).join('、')}。\n不出價的話,這些可能會被別國拿走。`,'不出價','回去出價').then(ok=>{if(!ok)return;cf._ok=1;try{confClick(e)}finally{cf._ok=0}});return}
+        /* 沒有特別想要的,但這一輪還有標得起的(底價付得出來、沒有表態「不要」):也問一次,免得連按兩下就跳過兩輪。都標不起就不問 */const A=c.lots.filter(L=>confInRound(L,c.round+1)&&(c.decl[me]||{})[L.id]!==0&&confCan(me,L,c)&&c.keep[me]?.[L.id]!==false&&Math.ceil(L.base*CONF_MIN)<=c.pts[me]).sort((x,y)=>y.base-x.base);
+        if(A.length){askYes(`第 ${c.round+1} 輪不出價?\n你有 ${c.pts[me]} 點,這一輪還有 ${A.length} 件標得起:\n${A.slice(0,5).map(L=>`・${L.n}(底價 ${Math.ceil(L.base*CONF_MIN)} 點)`).join('\n')}${A.length>5?`\n・其他 ${A.length-5} 件`:''}\n${c.round+1>=CONF_ROUNDS?'這是最後一輪,沒用完的點數會作廢。':'沒用完的點數會留到下一輪。'}`,'不出價','回去出價').then(ok=>{if(!ok)return;cf._ok=1;try{confClick(e)}finally{cf._ok=0}});return}}
       const mine={};if(a==='go')for(const k in cf.bids){const x=Math.floor(+cf.bids[k]||0);if(x>0)mine[k]=x}
       const w=confCheck(c,me,mine);if(w){toast(w,'warn');return}
       const bids={[me]:mine};for(const X of c.parts)if(X!==me)bids[X]=confBidsAI(c,X);const won=confRound(c,bids);cf.bids={};

@@ -958,15 +958,27 @@ function rtPool(N){const tag=N.tag;const Ar={};for(const A of N.armies||[])Ar[A.
   /* 另外:有前線的集團軍裡,因為前線補給上限已滿而在後方待命的師(不在前線上、沒有任務),最多它的待命數;本來就閒著,調走不影響前線 */
   {const set=new Set(avail);for(const A of N.armies||[]){if(!A.front||A.reserve||!(A._rear>0)||mzLock(N,A))continue;const xs=armyUnits(N,A).filter(u=>set.has(u)&&!u.path.length&&u.att==null&&!NB[u.p].some(q=>q<NL&&atWar(tag,S.prov[q].c))).slice(0,A._rear);for(const u of xs)if(!mine.includes(u))mine.push(u)}}
   return{Ar,avail,mine}}
-/* 自動收復沒有部隊可以派到 b 時,寫出我國的師各被什麼綁住(只顯示,不改誰能調)。near = 走得到而且可以調的師數;走不到的(隔著海或敵區)取消命令也不會自動回來,分開寫 */
+/* 自動收復沒有部隊可以派到 b 時,寫出我國的師各被什麼綁住(只顯示,不改誰能調)。near = 走得到而且可以調的師數;走不到的取消命令也不會自動回來,分成兩種寫:同一塊陸地、但中間是敵佔的省份(寫出要先打下哪裡),和隔著海的 */
+/* 從我國的師到 b 的陸路,中間全是友方或敵佔的省份時:先少經過敵佔的省份,再挑守軍少的,最後才比距離。回傳 {f 第一個要打下的省份, k 要打下幾省(不含 b), n f 的守軍, at [[省份,師數]] f 旁邊我國的師, us 那些師, land 走得到的師數};沒有陸路或不用先打別處時回傳 null */
+function rtLand(tag,b){const D=new Float64Array(NL).fill(Infinity),pv=new Int16Array(NL).fill(-1),nE=x=>(S.at[x]||[]).filter(u=>!u.sea&&atWar(tag,u.tag)).length,H=[[0,b]];D[b]=0;
+  while(H.length){let j=0;for(let i=1;i<H.length;i++)if(H[i][0]<H[j][0])j=i;const[d,x]=H.splice(j,1)[0];if(d>D[x])continue;for(const y of NB[x]){if(y>=NL)continue;const en=atWar(tag,S.prov[y].c);if(!en&&!friendly(tag,y))continue;const c=d+1+(en?1e4+100*nE(y):0);if(c<D[y]){D[y]=c;pv[y]=x;H.push([c,y])}}}
+  let s=null,land=0;for(const u of S.units){if(u.tag!==tag||u.sea||u.p>=NL||D[u.p]===Infinity)continue;land++;if(!s||D[u.p]<D[s.p])s=u}if(!s)return null;
+  let f=-1,k=0;for(let x=s.p;x!==b&&x>=0;x=pv[x])if(atWar(tag,S.prov[x].c)){if(f<0)f=x;k++}if(f<0)return null;
+  const c={},us=[];for(const x of NB[f])if(x<NL&&friendly(tag,x))for(const u of S.at[x]||[])if(u.tag===tag&&!u.sea){c[x]=(c[x]||0)+1;us.push(u)}
+  return{f,k,n:nE(f),at:Object.entries(c).map(([x,n])=>[+x,n]).sort((x,y)=>y[1]-x[1]),us,land,s:s.p,D}}
 function rtWhy(N,b){const tag=N.tag,{Ar,mine}=rtPool(N),M=new Set(mine),d=bfsHops(tag,[b],y=>y<NL&&friendly(tag,y));const G=()=>({n:0,obj:{},man:0,hold:0,mf:0,gar:0,fr:0,free:0}),A1=G(),A2=G();let near=0;
   for(const u of S.units){if(u.tag!==tag||u.sea)continue;const g=d[u.p]>0?A1:A2,A=u.army!=null&&Ar[u.army];g.n++;
     if(M.has(u)){g.free++;if(g===A1&&d[u.p]<=7)near++}else if(u.hg!=null||u.gar)g.gar++;else if(u.man)g.man++;else if(A&&A.obj!=null){/* 目標就是失地的集團軍本來就在收復,不必取消 */const mine0=S.prov[A.obj].o===tag&&atWar(tag,S.prov[A.obj].c),k=mine0?`${A.n}正要收復「${pname(A.obj)}」`:`${A.n}目標「${pname(A.obj)}」`;if(!mine0)g.can=1;g.obj[k]=(g.obj[k]||0)+1}else if(A&&A.hold)g.hold++;else if(A&&A.manFront)g.mf++;else g.fr++}
   const list=(g,nf)=>[...Object.entries(g.obj).sort((x,y)=>y[1]-x[1]).map(([k,n])=>`${k} ${n} 師`),...[[g.man,'手動指揮'],[g.hold,'固守'],[g.mf,'手動指定前線'],[g.gar,'駐守'],[g.fr,'守前線'],[nf?0:g.free,'空閒']].filter(x=>x[0]).map(([n,t])=>`${t} ${n} 師`)].join('、');
   const can=A1.can||A1.man||A1.hold||A1.mf,p=pname(b);
-  let t=!A1.n?`陸路走得到${p}的地方沒有我國的師`:A1.free?`空閒的 ${A1.free} 個師離${p}太遠(7 個省以內才會派)${A1.n>A1.free?`,其他走得到的師都有任務(${list(A1,1)})`:''}`:`沒有空閒的預備隊。陸路走得到${p}的 ${A1.n} 個師都有任務:${list(A1)}`;
-  t+=can?'。要收復本土,請取消部分命令,或自己調兵。':'。要收復本土,請自己調兵。';
-  if(A2.n)t+=`另外 ${A2.n} 個師隔著海或敵區${(e=>e?`(例如${e[0]} ${e[1]} 師)`:'')(Object.entries(A2.obj).sort((x,y)=>y[1]-x[1])[0])},取消命令也不會自動回來,要自己經海路調。`;
+  const X=A2.n?rtLand(tag,b):null,nL=X?X.land-A1.n:0,nS=A2.n-nL;let t;/* 不是海、是沒參戰的國家擋在中間 */const g0=nS>0?bfsHops(tag,[b],y=>y<NL):null,sea=nS>0&&S.units.some(u=>u.tag===tag&&!u.sea&&g0[u.p]>=0&&!(d[u.p]>=0)&&!(X&&X.D[u.p]<Infinity))?'隔著海或沒參戰的國家':'隔著海';
+  if(!A1.n&&X){const o=G();for(const u of X.us){const A=u.army!=null&&Ar[u.army];if(u.hg!=null||u.gar)o.gar++;else if(u.man)o.man++;else if(A&&A.obj!=null){const k=`${A.n}目標「${pname(A.obj)}」`;o.obj[k]=(o.obj[k]||0)+1}else if(A&&A.hold)o.hold++;else if(A&&A.manFront)o.mf++;else if(M.has(u))o.free++;else o.fr++}
+    t=`到${p}的陸路被敵軍擋住,要先打下${pname(X.f)}(${X.n?`敵軍 ${X.n} 師`:'沒有守軍'})${X.k>1?`,中間一共隔著 ${X.k} 個敵佔的省份`:''}。${X.at.length?`旁邊有我國的 ${X.us.length} 個師:${X.at.slice(0,3).map(([x,n])=>`${pname(x)} ${n} 師`).join('、')}${X.at.length>3?' 等':''}(${list(o)})。`:`最近的師在${pname(X.s)}。`}要打請自己下令,或替集團軍設定進攻目標。`;
+    if(nS>0)t+=`另外 ${nS} 個師${sea},要自己經海路調。`}
+  else{t=!A1.n?`陸路走得到${p}的地方沒有我國的師`:A1.free?`空閒的 ${A1.free} 個師離${p}太遠(7 個省以內才會派)${A1.n>A1.free?`,其他走得到的師都有任務(${list(A1,1)})`:''}`:`沒有空閒的預備隊。陸路走得到${p}的 ${A1.n} 個師都有任務:${list(A1)}`;
+    t+=can?'。要收復本土,請取消部分命令,或自己調兵。':'。要收復本土,請自己調兵。';
+    if(nL>0)t+=`另外 ${nL} 個師和${p}之間隔著敵佔的省份,取消命令也不會自動過來。`;
+    if(nS>0)t+=`另外 ${nS} 個師${sea}${nL>0?'':(e=>e?`(例如${e[0]} ${e[1]} 師)`:'')(Object.entries(A2.obj).sort((x,y)=>y[1]-x[1])[0])},取消命令也不會自動回來,要自己經海路調。`}
   return{near,t}}
 function playerRetake(N){const tag=N.tag,{Ar,avail,mine}=rtPool(N);
   if(!avail.length){/* 一個能調的都沒有:寫出部隊在做什麼(原本什麼都不說) */const L=homeLostList(tag).sort((a,b)=>PV[b]-PV[a]||a-b),R=N._rtN=N._rtN||{};if(L.length&&!(R.all>S.day)&&!(R[L[0]]>S.day)){R.all=S.day+30;R[L[0]]=S.day+180;log(`沒有派兵收復${pname(L[0])}:${rtWhy(N,L[0]).t}`,'warn')}return}
