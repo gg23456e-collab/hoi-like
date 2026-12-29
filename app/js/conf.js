@@ -150,9 +150,10 @@ function confFree(t,parts,pot){if(!S.exp||window.CAPT==='oldfree'||!parts.length
 /* 真正恢復:回傳要寫進和會結果的句子 */
 function confFreeDo(t,F){const N=N_(t),D=NATION_DEF[t],foe=new Set(pupFoes(t)),L=N_(F.lib),ov2=N.pupOv&&alive(N.pupOv)&&(N.pupOv===F.lib||allied(N.pupOv,F.lib))?N.pupOv:null,fk=L&&L.fac||null;
   for(const i of F.home){const q=S.prov[i];delete q.hs;delete q.adm}
-  const R=reviveNation(t,F.home,ov2,D[2],fk);R.leader=D[3];delete R.trib;delete R.armyCap;delete R.pupFoe;delete R.pupOv;if(!ov2)delete R.p2rev;
+  const R=reviveNation(t,F.home,ov2,D[2],fk,true);R.leader=D[3];delete R.trib;delete R.armyCap;delete R.pupFoe;delete R.pupOv;if(!ov2)delete R.p2rev;
   /* 傀儡時期的交戰紀錄不算在原本的國家頭上(否則之後不能和解放它的國家同陣營) */for(const X in S.nations)if(X!==t&&!foe.has(X))delete S.warStart[[X,t].sort().join('-')];
   /* 和原本扶植傀儡的一方繼續作戰:只算解放它的國家正在打的敵人 */const en=[];if(L)for(const e of L.war)if(alive(e)&&(e===F.ov||F.ov&&allied(e,F.ov))&&!allied(t,e)&&!atWar(t,e)){R.war.push(e);N_(e).war.push(t);S.warStart[[e,t].sort().join('-')]=S.day;en.push(e)}
+  if(fk&&!ov2)reviveNote(t);/* 參戰以後才說明還沒有和誰交戰(原本在參戰前就寫,和下一句矛盾) */
   refreshAll();evictStranded();
   return `${nm(t)}恢復${ov2?`為${nm(ov2)}的附屬國`:'獨立'}(${F.home.length} 個省份${fk&&S.fac[fk]?`,加入${S.fac[fk].n}`:''}${en.length?`,繼續和${en.slice(0,3).map(nm).join('、')}作戰`:''})`}
 /* 沒有別的土地要分:不開和會,裝備交給貢獻最多的國家 */

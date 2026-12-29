@@ -115,6 +115,13 @@ function pnLeaves(x,y){const N=N_(x);if(!N.fac||!S.fac[N.fac]||pnLead(x)||N.over
 const pnLeft=(x,y)=>{const o=new Set(pnSide(y));return N_(x).war.filter(e=>alive(e)&&!o.has(e))};
 /* 簽字後還會繼續和對方那一邊打的盟友:[[盟友,[敵國]]] */
 function pnStay(me,t,no){const A=new Set(pnSide(me).filter(x=>!no||!no.has(x))),B=pnSide(t);return Object.values(S.nations).filter(X=>X.alive&&!A.has(X.tag)&&allied(me,X.tag)).map(X=>[X.tag,B.filter(b=>alive(b)&&atWar(X.tag,b))]).filter(x=>x[1].length)}
+/* 交還給對方的省份裡,停戰後盟友馬上走得進去的(盟友還在和它作戰,而且部隊就在那裡或隔壁):[[省份,[盟友]]],勝利點高的在前 */
+function pnOpen(me,t,bl,kind,pick,no){const st=pnStay(me,t,no);if(!st.length)return[];const A=new Set(pnSide(me)),out=[];
+  for(const L of bl){if(pnKeeps(L,kind,pick)||!A.has(L.c)||A.has(L.o))continue;const xs=st.filter(([x,e])=>e.includes(L.o)).map(x=>x[0]);if(!xs.length)continue;
+    for(const i of L.ps){const w=xs.filter(x=>[i,...NB[i]].some(q=>q<NL&&((S.at[q]||[]).some(u=>u.tag===x&&!u.sea)||q!==i&&S.prov[q].c===x)));if(w.length)out.push([i,w])}}
+  return out.sort((a,b)=>PV[b[0]]-PV[a[0]])}
+/* 寫成一句 */
+function pnOpenT(me,t,bl,kind,pick,no){const L=pnOpen(me,t,bl,kind,pick,no);if(!L.length)return'';const w=[...new Set(L.flatMap(x=>x[1]))];return`${L.slice(0,3).map(x=>pname(x[0])).join('、')}${L.length>3?` 等 ${L.length} 省`:''}旁邊就有${w.slice(0,3).map(nm).join('、')}${w.length>3?'等國':''}的部隊,而且還在作戰:停戰後它們可以馬上進去佔領`}
 const pnStayT=l=>l.map(([x,e])=>`${nm(x)}(對${e.map(nm).join('、')})`).join('、');
 /* 條件對 x 有多苛刻(付出減得到,1 = 1% 勝利點,不封頂) */
 function pnCost(x,y,bl,kind,pick){const X=new Set(pnSide(x)),rv=pnRevOf(X,bl),vx=pnVP(x),vy=pnVP(y);bl=pnReal(x,y,bl,kind,pick);let c=rv.reduce((s,r)=>s+r.v/vx+PN.REV/100,0);for(const L of bl){const k=pnKeeps(L,kind,pick);if(X.has(L.o)){if(k)c+=L.v/vx}else c+=(k?-1:1)*L.v/vy}return c*100}
