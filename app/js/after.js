@@ -66,10 +66,10 @@ function afSay(k,a,t){const U=S.afU=S.afU||{},u=U[k]=U[k]||[],L=AF_T[k].map((x,i
 const afNm=t=>alive(t)?nm(t):(NATION_DEF[t]||[t])[0];
 /* ---------- 四種結果 ---------- */
 function afRec(me,t,k){(S.afL=S.afL||[]).push([S.day,me,t,k]);if(S.afL.length>200)S.afL.shift()}
-function afTell(me,t,sayK,m){if(me===S.player){log(m,'big');if(typeof chron==='function')chron(m,'dip');const x=afSay(sayK,me,t);if(typeof mailAdd==='function')mailAdd(me,`${afNm(t)}的代表`,x,m)}else if(t===S.player)notify(`${nm(me)}的答覆`,m);else log(m)}
+function afTell(me,t,sayK,m){if(me===S.player){log(m,'big');if(typeof chron==='function')chron(m,'dip');const x=afSay(sayK,me,t);if(typeof mailAdd==='function')mailAdd(me,`${afNm(t)}的代表`,x,m);if(window.ltrShow)window.ltrShow(me,`${afNm(t)}的代表`,`${x}\n\n(${m})`)}else if(t===S.player)notify(`${nm(me)}的答覆`,m);else log(m)}
 /* 真的交出去:附屬國恢復主權、留在原本的陣營;土地全部歸還 */
 function afHand(me,t,kept){const w=afWhy(me,t);if(w)return{ok:false,why:w};const N=N_(me),A=afS(N),sub=afSub(me,t),L=afLand(me,t),name=afNm(t);
-  if(sub){const X=N_(t);X.over=null;X.overD=null;X.trib=0;X.indep=0;X.stab=Math.max(X.stab||0,.5);X._m=null}
+  if(sub){const X=N_(t);X.over=null;X.overD=null;X.trib=0;X.indep=0;X.stab=Math.max(X.stab||0,.5);X._m=null;tribGov(X)}
   if(L.length){const r=retLand(me,t,L);if(!r.ok&&!sub)return r}
   (A.b=A.b||{})[t]=kept?AF.KEPT:AF.GIVE;A.c=(A.c||0)+1;delete A.v[t];
   if(!kept)addSpirit(N,'af_give',365);afRec(me,t,kept?'kept':'give');
