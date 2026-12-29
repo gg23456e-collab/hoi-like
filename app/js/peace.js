@@ -27,7 +27,7 @@ function pnAlly(J,z,bl,kind,pick){return pnJ(J,()=>{const y=J.y,Z=N_(z),r=[],A=n
   r.push([`${nm(y)}離投降的進度 ${Math.round(py*100)}%`,-Math.round(PNA.FOE*py)||0]);r.push([`${nm(z)}離投降的進度 ${Math.round(pz*100)}%`,Math.round(pz*100)]);
   /* 僵持看整條戰線:交戰滿 PN.NEWD 天的盟友裡,最近還在變動的那一條 */
   const len=m=>S.day-(S.warStart[pnKey(m,y)]||0),l=len(z);if(l<PN.NEWD)r.push([`開戰才 ${l} 天`,PN.NEW]);else{const d=Math.min(...J.L.filter(m=>atWar(m,y)&&len(m)>=PN.NEWD).map(m=>pnStall(m,y)),pnStall(z,y));r.push([`整條戰線僵持 ${d} 天`,Math.min(PN.STMAX,PN.STP*Math.floor(d/PN.STD))])}
-  r.push(...pnWs(Z));const loss=Math.min(PN.LOSS,Math.round((give+back)*100)),gain=Math.min(PN.GAIN,Math.round(get*100));
+  r.push(...pnWs(Z));if(typeof rdtPn==='function')r.push(...rdtPn(z,y));const loss=Math.min(PN.LOSS,Math.round((give+back)*100)),gain=Math.min(PN.GAIN,Math.round(get*100));
   if(loss)r.push([[give?`${nm(z)}讓出 ${Math.max(1,Math.round(give*100))}% 的勝利點`:'',back?`${nm(z)}吐回已經佔到的地(${nm(y)}的 ${Math.max(1,Math.round(back*100))}%)`:''].filter(Boolean).join('、'),-loss]);
   if(gain)r.push([`${nm(z)}得到${nm(y)} ${Math.round(get*100)}% 的勝利點`,gain]);const tot=pnSum(r);return{m:z,rows:r,tot,ok:tot>=PN.OK}})}
 /* 要同意的盟友:交戰的大國、要割地的國家(附屬國跟著宗主國);skip = 提議的玩家 */
@@ -98,7 +98,7 @@ function pnBase(x,y,C){const X=N_(x),r=[];const si=surrenderInfo(X),pr=Math.max(
   r.push([f<1?`${nm(x)}的兵力(含一起作戰的盟友)只有${nm(y)}的 ${Math.max(1,Math.round(f*100))}%`:`${nm(x)}的兵力(含一起作戰的盟友)是${nm(y)}的 ${f>=10?Math.round(f):f.toFixed(1)} 倍`,fs]);
   const len=S.day-(S.warStart[pnKey(x,y)]||0);
   if(len<PN.NEWD)r.push([`開戰才 ${len} 天`,PN.NEW]);else{const d=pnStall(x,y);r.push([`戰線僵持 ${d} 天`,Math.min(PN.STMAX,PN.STP*Math.floor(d/PN.STD))])}
-  r.push(...pnWs(X));
+  r.push(...pnWs(X));if(typeof rdtPn==='function')r.push(...rdtPn(x,y));
   if(farPeace(x,y))r.push([warReach(x,y)?'隔著海,戰線一年沒有動過':'交戰滿一年,而且雙方互相打不到',PN.FAR]);return r}
 // 條件的部分:自己的地讓給對方、把佔到的地吐回去都是付出;留下對方的地是得到
 function pnTerms(x,y,bl,kind,pick){const X=new Set(pnSide(x)),rv=pnRevOf(X,bl);bl=pnReal(x,y,bl,kind,pick);const vx=pnVP(x),vy=pnVP(y);let give=0,back=0,get=0;
