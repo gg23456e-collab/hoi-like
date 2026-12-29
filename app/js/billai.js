@@ -18,7 +18,7 @@ function baCiv(N){if(!billOn()||window.CAPT==='nobillai'||window.CAPT==='oldbbld
 /* 往後 H 個月的代價(分):壓力的民生與穩定度損失、決議本身的代價、少掉的軍工產出;還清有獎勵。o.cut = 每 3 個月縮減一次,一共幾次;o.belt = 現在勒緊褲帶一年
    軍工值多少見 baArm */
 function baCost(N,o,th){const c0=Math.max(1,N.cCiv),m0=Math.max(1,N.cMil),n=o.cut||0,w=baArm(th),B=billSt(N),bs=(N.spirits||[]).find(s=>s.id==='bill_belt'),left=bs&&bs.until?(bs.until-S.day)/30:0;
-  let d=B.d,mx=B.mx||0,s=(n+(o.belt?1:0))*BA.DEC,free=0;for(let i=0;i<BA.H;i++){const k=Math.min(m0,BILL.CUT*Math.min(n,1+Math.floor(i/3))),belt=o.belt?i<12:i<left;d=Math.max(0,d+(m0-k)-(c0+k)*(BILL.SUP+(belt?BILL.BELT:0)));const p=d/(c0+k);mx=Math.max(mx,p);if(!d&&mx>=BILL.FREE&&!free){free=1;s-=12*(BILL.FCON+BILL.FSTB)*100}
+  let d=B.d,mx=B.mx||0,s=(n+(o.belt?1:0))*BA.DEC,free=0;let k=0,kn=0;for(let i=0;i<BA.H;i++){if(kn<n&&i%3===0){k=Math.min(m0,k+billCutN(m0-k));kn++}const belt=o.belt?i<12:i<left;d=Math.max(0,d+(m0-k)-(c0+k)*(BILL.SUP+(belt?BILL.BELT:0)));const p=d/(c0+k);mx=Math.max(mx,p);if(!d&&mx>=BILL.FREE&&!free){free=1;s-=12*(BILL.FCON+BILL.FSTB)*100}
     s+=p*(BILL.CON-BILL.STB)*100+(o.belt&&belt?(BILL.BCON-BILL.BSTB)*100:0)+k/m0*100*w}return s}
 /* 現在最划算的做法:比較「都不做」和各種搭配,最好的搭配裡有縮減就先縮減,否則勒緊褲帶。回傳 null、'belt'、'cut' */
 function baBest(N){if(!billOn()||window.CAPT==='nobillai'||!N.bill||billStop(N)||billP(N)<=0||baWar(N))return null;const th=baThreat(N),had=hasSpirit(N,'bill_belt');let b=null,v=baCost(N,{},th)-BA.EDGE;

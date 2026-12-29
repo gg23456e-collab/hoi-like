@@ -1,7 +1,7 @@
 // 擴軍的帳單(推力一):軍工廠超過經濟養得起的部分,每月欠帳;欠款越重,民生消費越高、穩定度越低。所有國家同一條規則。設計:docs/待辦.md「推力一」。CAPT=nobill 關閉
 'use strict';
 /* SUP 每座民用工廠養得起幾座軍工廠;BELT 勒緊褲帶時多養得起幾座;CON、STB 壓力每 1 點的效果;MEFO 梅福券每月借多少(軍工廠數的比例,和它的軍工產出加成相同) */
-const BILL={SUP:.6,BELT:.2,CON:.01,STB:-.005,BD:365,BCON:.05,BSTB:-.05,CUT:3,CUTCD:90,FREE:5,FD:365,FCON:.1,FSTB:.05,MEFO:.15};
+const BILL={SUP:.6,BELT:.2,CON:.01,STB:-.005,BD:365,BCON:.05,BSTB:-.05,CUT:3,CUTR:.1,CUTCD:90,FREE:5,FD:365,FCON:.1,FSTB:.05,MEFO:.15};
 const billOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nobill');
 /* 和大國交戰時暫停:不增不減,效果也停;停戰後帳還在 */
 const billStop=N=>N.war.some(e=>N_(e)&&N_(e).major);
@@ -31,10 +31,11 @@ Object.assign(SPIRITS,{
 });
 /* 縮減軍備:把本國的軍工廠改成民用,先改軍工最多的省份 */
 const billCutP=N=>{let b=-1;S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.mil>=1&&!hostileAdj(N.tag,i)&&(b<0||q.mil>S.prov[b].mil))b=i});return b};
-function billCut(N){let n=0;for(;n<BILL.CUT;n++){const p=billCutP(N);if(p<0)break;S.prov[p].mil--;S.prov[p].civ++}if(n)refreshAll();return n}
+/* 一次改幾座:軍工廠的 CUTR,最少 CUT 座(所有國家相同)。CAPT=oldcut 恢復固定 CUT 座 */const billCutN=m=>typeof window!=='undefined'&&window.CAPT==='oldcut'?BILL.CUT:Math.max(BILL.CUT,Math.round(m*BILL.CUTR));
+function billCut(N){const x=billCutN(N.cMil);let n=0;for(;n<x;n++){const p=billCutP(N);if(p<0)break;S.prov[p].mil--;S.prov[p].civ++}if(n)refreshAll();return n}
 const BILL_V={f:N=>billOn()&&(billP(N)>0||billFlow(N)>0),t:'有擴軍的帳單'},BILL_A={f:N=>billP(N)>0&&!billStop(N),t:'有擴軍的帳單,而且沒有和大國交戰'};
 Object.assign(DECISIONS,{
-  bill_cut:{n:'縮減軍備',d:`把 ${BILL.CUT} 座軍工廠改成民用工廠。軍工產出變少,但每月欠的帳也變少。`,cat:'eco',cost:40,cd:BILL.CUTCD,open:true,vis:BILL_V,avail:{f:N=>BILL_A.f(N)&&billCutP(N)>=0,t:BILL_A.t+',本國還有軍工廠可以改'},note:(t,N)=>billTxt(N),fx:[['fn',`${BILL.CUT} 座軍工廠改成民用工廠`,N=>{billCut(N)}]]},
+  bill_cut:{n:'縮減軍備',d:`把 ${Math.round(BILL.CUTR*100)}% 的軍工廠(最少 ${BILL.CUT} 座)改成民用工廠。軍工產出變少,但每月欠的帳也變少。`,cat:'eco',cost:40,cd:BILL.CUTCD,open:true,vis:BILL_V,avail:{f:N=>BILL_A.f(N)&&billCutP(N)>=0,t:BILL_A.t+',本國還有軍工廠可以改'},note:(t,N)=>`這次會改 ${billCutN(N.cMil)} 座。`+billTxt(N),fx:[['fn',`${Math.round(BILL.CUTR*100)}% 的軍工廠(最少 ${BILL.CUT} 座)改成民用工廠`,N=>{billCut(N)}]]},
   bill_belt:{n:'勒緊褲帶',d:`增稅、減少進口、凍結薪資。${BILL.BD} 天內,每 10 座民用工廠多養得起 ${BILL.BELT*10} 座軍工廠(還帳更快),但民生消費 +${pB(BILL.BCON)}、穩定度 −${pB(-BILL.BSTB)}。`,cat:'eco',cost:40,cd:BILL.BD,open:true,vis:BILL_V,avail:BILL_A,note:(t,N)=>billTxt(N),fx:[['spirit','bill_belt',BILL.BD]]},
 });
 /* 梅福券:到期後算進帳單,取代原本固定的一年懲罰;關閉帳單時照舊 */
