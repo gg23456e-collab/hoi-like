@@ -1,0 +1,7 @@
+// 0.82.0:電腦法國用共用的和談分數決定要不要停戰(H=… APP=… node tests/arm106.js)
+const {open}=require(process.env.H||'./sim/h.js');(async()=>{const{b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message));p.on('console',m=>m.type()==='error'&&er.push(m.text()));
+console.log(await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+' '+JSON.stringify(x===undefined?0:x));window.ask=()=>{};
+ newGame('SWI',{exp:true});UI.started=true;rebuildIndex();refreshAll();computeSupply();computeAir();declareWar('GER','FRA',{force:true});S.day+=200;for(let i=0;i<NL;i++)if(P[i].tag==='FRA'&&!colonial('FRA',i)&&S.prov[i].c==='FRA'&&['巴黎','里爾','梅斯','漢斯','史特拉斯堡','南錫','勒哈佛爾','盧昂','亞眠','貝爾福','馬賽'].includes(pname(i)))S.prov[i].c='GER';rebuildIndex();refreshAll();
+ const si=surrenderInfo(N_('FRA'));ok('條件成立',fraArmisticeReady(),Math.round(si.total));const s=fraPeaceScore();ok('對佔著首都的國家算',s.y==='GER',s);S.log=[];
+ const g=()=>EVX.armistice.trig();const pb=window.pnBase;const set=v=>{pnBase=()=>[['x',v]]};set(PN.OK-1);ok('不到門檻不停戰',!g());ok('寫進日誌',S.log.some(l=>/不請求停戰/.test(l.msg)));set(PN.OK);ok('30 天內不重問',!g());S.day+=30;ok('滿門檻就停戰',g());
+ S.fraArm=null;set(0);window.CAPT='oldarm';ok('關掉時照舊',g());window.CAPT=undefined;N_('FRA').ai=false;ok('玩家照舊自己選',g());return R.join('\n')}));if(er.length)console.log('ERR',er.slice(0,4));await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,900));process.exit(1)})
