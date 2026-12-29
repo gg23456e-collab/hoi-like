@@ -222,7 +222,7 @@ function aidCost(v){return Math.max(1,Math.floor(v/2))}
 function lendOutOf(N){let s=0;for(const t in N.lendOut||{})if(alive(t))s+=N.lendOut[t];return s}
 function availMil(N){return N.cMil+lendOf(N)}
 // 可用於建造的民用工廠數(扣除貿易、消費品,受穩定度影響)
-function consCiv(N){return Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N))}
+function consCiv(N){const v=Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N));return N.bw&&typeof bwUse==='function'?v-bwUse(N,v):v/* 大工程占用的工廠 */}
 // 沒有分配到建造項目的民用工廠(每個項目最多 10 座)
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
 /* 對手的坦克多不多:正在交戰的敵國裝甲師總數 ÷ 自己的裝甲師數,最多 1(電腦決定坦克工廠用,所有國家相同) */
@@ -598,7 +598,7 @@ function navSup(u,E){if(!S.exp||u.tag!=='JAP'||!P[E].s.length)return false;const
   if(NAVSUP_P==null)NAVSUP_P=provByCity('上海');return NAVSUP_P>=0&&km(E,NAVSUP_P)<=300}
 // 測試版:省份補給上限。一省最多補給「戰場寬度 × 2.5 + 勝利點的一半」個師(同一陣營合計,盟軍一起算);
 // 超過時,這一省同陣營所有師的組織度恢復 × 上限/實際師數(最低 ×0.7),戰力不受影響:堆兵的好處是輪替,補給不足就輪替不起來。所有國家一樣
-function provCap(p){return Math.floor((WIDTH[PT[p]]||8)*2.5)+Math.floor(PV[p]/2)}
+function provCap(p){return Math.floor((WIDTH[PT[p]]||8)*2.5)+Math.floor(PV[p]/2)+(typeof bwCap==='function'?bwCap(p):0)}
 function sideCount(tag,p){let n=0;for(const u of S.at[p]||[])if(!u.sea&&(u.tag===tag||allied(tag,u.tag)))n++;return n}
 function stackF(u){if(!S.exp||u.sea||(typeof window!=='undefined'&&window.CAPT==='nopen'))return 1;/* CAPT:測試用開關 */if(u._skD===S.day&&u._skP===u.p)return u._skF;const n=sideCount(u.tag,u.p),c=provCap(u.p);const f=n>c?Math.max(.7,c/n):1;u._skD=S.day;u._skP=u.p;u._skF=f;return f}
 // 遠洋運力:離本國首都 5000 公里以上、陸路不相連、又不是本國(含開局附屬國)原有領土的師要靠遠洋船隊供應。
@@ -978,7 +978,7 @@ function playerRetake(N){const tag=N.tag;const Ar={};for(const A of N.armies||[]
 function dockIdle(N,n0){if(N.tag!==S.player)return;const idle=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(!(N.cDock>0&&idle>0)){N.dockD=null;return}if(N.dockD==null)N.dockD=S.day;
   if(n0>0&&!N.ships.length)log(`造艦佇列空了,${N.cDock} 座造船廠停工。要繼續造艦,請到生產頁排入新的艦艇,或按「自動分配」。`,'warn','eco')}
 // 走進下一省:每天的進度(marchRate)與需要天數的倍率(marchTm);moveUnits 和「進佔中」的天數顯示共用
-function marchRate(u,nx){return armMoveMult(u,nx)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1)}/* 國策「內線機動」、「沙漠機動」(北非沙漠) */
+function marchRate(u,nx){return armMoveMult(u,nx)*(typeof bwSpd==='function'?bwSpd(u,nx):1)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1)}/* 國策「內線機動」、「沙漠機動」(北非沙漠) */
 function marchTm(u,nx){const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
@@ -1820,7 +1820,7 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
     if(dem)p.push([`${nm(X.tag)}正在索取領土或準備宣戰`,INV_W.dem]);const v=p.reduce((a,x)=>a+x[1],0);if(!best||v>best.v)best={v,p}}
   if(best)parts.push(...best.p);
   const g=f.m.filter(m=>N_(m).guar.includes(t)&&!guarDistrust(N_(m)));if(g.length)parts.push([`${g.slice(0,2).map(nm).join('、')}保證它的獨立`,INV_W.guar]);
-  const rb=f.m.filter(m=>N_(m).retB&&N_(m).retB[t]!=null);if(rb.length)parts.push([`${rb.slice(0,2).map(nm).join('、')}歸還過它的領土`,INV_W.ret]);
+  const rb=f.m.filter(m=>N_(m).retB&&N_(m).retB[t]!=null&&!(N_(m).af&&N_(m).af.b&&N_(m).af.b[t]));if(typeof afInv==='function')parts.push(...afInv(t,f));if(typeof bwInv==='function')parts.push(...bwInv(t,f));if(rb.length)parts.push([`${rb.slice(0,2).map(nm).join('、')}歸還過它的領土`,INV_W.ret]);
   const ab=f.m.filter(m=>N_(m).aidB&&N_(m).aidB[t]!=null);if(ab.length)parts.push([`${ab.slice(0,2).map(nm).join('、')}援助過它的重建`,INV_W.aid]);
   for(const [k,x,w] of [['trialB','公開審判過它',INV_W.trial],['mercyB','不再追究它的戰爭責任',INV_W.mercy],['visB','派人看過它的重建',INV_W.vis],['oldB','停戰後邀請過它來訪',INV_W.old]]){const l=f.m.filter(m=>N_(m)[k]&&N_(m)[k][t]!=null);if(l.length)parts.push([l.slice(0,2).map(nm).join('、')+x,w])}
   if(typeof d8Visit==='function'){const l=f.m.filter(m=>d8Visit(m,t));if(l.length)parts.push([`${l.slice(0,2).map(nm).join('、')}的國事訪問`,INV_W.sv])}

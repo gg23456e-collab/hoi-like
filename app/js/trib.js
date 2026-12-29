@@ -11,17 +11,24 @@ function tribNet(N){if(!S.exp)return 0;let v=-tribF(N);for(const X of puppetsOf(
 function tribRes(N,o){if(!S.exp)return o;const r=TRIB[tribLv(N)].r;if(r)for(const k in o)o[k]*=(1-r);
   for(const X of puppetsOf(N.tag)){const rx=TRIB[tribLv(X)].r;if(!rx)continue;const x=resProd(X,true);for(const k in x)o[k]=(o[k]||0)+x[k]*rx}return o}
 // 每月:獨立運動、電腦宗主國調整徵收
-function tribMonthly(){if(!S.exp)return;for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;const O=N_(X.over);if(!O||!O.alive)continue;
+function tribMonthly(){if(!S.exp)return;tribNote();for(const X of Object.values(S.nations)){if(!X.alive||!X.over)continue;const O=N_(X.over);if(!O||!O.alive)continue;
     // 電腦宗主國:傀儡國不穩就放鬆,穩定又在打仗就加重
     if(O.ai){const p=X.indep||0;let lv=X.trib||0;if(X.stab<.35||p>0)lv=Math.max(0,lv-1);else if(O.war.length&&X.stab>.55)lv=Math.min(2,lv+1);else if(!O.war.length&&lv>1)lv=1;X.trib=lv}
     // 獨立運動
     const troops=S.units.some(u=>u.tag===O.tag&&!u.sea&&S.prov[u.p].c===X.tag);const bad=typeof coreLost==='function'&&coreLost(O)>.1;
     const was=X.indep||0;
-    if(X.stab<TRIB_INDEP)X.indep=Math.min(1,was+.08*(bad?1.5:1)*(troops?.6:1.3));else X.indep=Math.max(0,was-.05);
+    if(X.stab<TRIB_INDEP)X.indep=Math.min(1,was+.08*(bad?1.5:1)*(troops?.6:1.3));else X.indep=Math.max(0,was-.05);if(typeof afIndep==='function')X.indep=afIndep(X,was,X.indep);
     const me=O.tag===S.player||X.tag===S.player;
     for(const th of[.5,.8])if(was<th&&X.indep>=th&&me)log(`${nm(X.tag)}的獨立運動已達 ${Math.round(th*100)}%:${O.tag===S.player?'降低徵收或派兵進駐可以讓它退回去':'宗主國的控制正在鬆動'}。`,'warn');
     if(X.indep>=1)tribFree(X)}}
-function tribFree(X){const O=X.over;X.over=null;X.trib=0;X.indep=0;leaveFaction(X.tag);for(const e of X.war.slice())makePeace(X.tag,e,true);X.stab=Math.max(X.stab,.4);
+/* 恢復主權:不再叫臨時政府(所有國家相同) */
+function tribGov(X){if(X.leader!=='臨時政府')return;X.leader=`${(NATION_DEF[X.tag]||[nm(X.tag)])[0]}政府`;X.noLd=1}
+/* 新的附屬國第一次到月初:單獨告訴玩家現在徵收多少、在哪裡改(每個附屬國一次);舊存檔裡已經恢復主權的補改名稱(一次) */
+function tribNote(){if(!S.exp)return;
+  if(!S.tgv){S.tgv=1;for(const r of S.afL||[])if((r[3]==='give'||r[3]==='kept')&&alive(r[2])&&!N_(r[2]).over)tribGov(N_(r[2]))}
+  for(const X of puppetsOf(S.player)){const k=tribLv(X);if(!k||X.tribT===S.player)continue;X.tribT=S.player;const f=tribF(X);
+    log(`${nm(X.tag)}要交出 ${Math.round(TRIB[k].r*100)}% 的軍工廠和資源給我國(徵收「${TRIB[k].n}」${f?`,目前是 ${f} 座軍工廠`:''}),它的穩定度會因此降低。可以在外交頁${nm(X.tag)}那裡調整。`,'big')}}
+function tribFree(X){const O=X.over;X.over=null;X.trib=0;X.indep=0;tribGov(X);leaveFaction(X.tag);for(const e of X.war.slice())makePeace(X.tag,e,true);X.stab=Math.max(X.stab,.4);
   log(`${nm(X.tag)}宣布脫離${nm(O)}獨立!`,O===S.player||X.tag===S.player?'big':'');refreshAll()}
 // 介面用:改成某個程度後,傀儡國穩定度長期會趨向多少
 function tribStabTarget(X,lv){const mp=moraleParts(X);let ts=0;for(const x of mp.ts)ts+=x[1];return Math.max(0,Math.min(1,ts+TRIB[tribLv(X)].st-TRIB[lv].st))}
