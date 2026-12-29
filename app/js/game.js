@@ -175,13 +175,15 @@ function mods(N){if(N._m&&N._mv===N.done.length)return N._m;N._m=null;const h=id
   if(gx){const ad=(k,v)=>{if(v)m[k]=(m[k]||0)+v};ad('supStep',h('radio')+h('truck')+h('rail'));ad('mpm',.1*h('ms1')+.05*h('women'));ad('milOut',.03*h('women'));
     ad('consumer',-.05*h('ration'));ad('bombRed',.15*h('civd'));ad('winter',.5*h('mtn1'));ad('atkOrgLoss',-.15*h('ms3'))}
   N._m=m;N._mv=N.done.length;return m}
-function techCost(N,id){const t=TECH[id];const y=dateOf(S.day).y;const ahead=Math.max(0,t.y-y);return Math.round(90*(1+(S.exp&&!(typeof window!=='undefined'&&window.T_OFF&&T_OFF.ahead)?1:.5)*ahead)*/* 新版:每提前一年 +100% */(N.major?1:1.1)*(N.rboost&&N.rboost[t.l]||1))}
+function techCost(N,id,y0/* 用哪一年算,預設今年 */){const t=TECH[id];const y=y0||dateOf(S.day).y;const ahead=Math.max(0,t.y-y);return Math.round(90*(1+(S.exp&&!(typeof window!=='undefined'&&window.T_OFF&&T_OFF.ahead)?1:.5)*ahead)*/* 新版:每提前一年 +100% */(N.major?1:1.1)*(N.rboost&&N.rboost[t.l]||1))}
 const TECH_DONE={land1(N){S.prov.forEach((q,i)=>{if(q.o===N.tag&&P[i].tag===N.tag)q.sl++})}};
 // 測試版的科技前置(整理過:每條路線只有開頭沒有前置;學說之後另做)。開新局或讀檔時依 S.exp 套用,舊版不變。
 const TECH_REQ_EXP={art1:['inf1'],bmb1:['ftr1'],cas1:['ftr1'],navb1:['bmb1'],para1:['bmb1'],bb1:['cl1'],ss1:['dd1'],cv1:['bb1','navb1'],bb2:['bb1','nav2'],
   lnd1:['dd1'],con1:['ind1'],res1:['ind1'],aa1:['art1']};
 const TECH_REQ0=Object.fromEntries(TECHS.map(t=>[t.id,t.r.slice()]));
 function applyTechReq(){if(typeof useTechSet==='function'){useTechSet(!!(S&&S.exp));/* 讀舊存檔:研究中的科技不在這套科技樹就拿掉 */if(S&&S.nations)for(const N of Object.values(S.nations))if(N.res)N.res=N.res.filter(r=>TECH[r.id]);if(S&&S.exp)return}/* 新版規則用新科技樹(techx.js) */for(const t of TECHS)t.r=(S&&S.exp&&TECH_REQ_EXP[t.id]||TECH_REQ0[t.id]).slice()}
+/* 研究完成的自動暫停:30 天內只停一次,但槽都補上(或沒有可研究的科技)就重新算,下一次完成照常暫停 */
+function resRefill(N){if(S.apD&&S.apD.res!=null&&(N.res.length>=mods(N).slots||!Object.keys(TECH).some(id=>techAvail(N,id))))delete S.apD.res}
 function techAvail(N,id){const t=TECH[id];return !!t&&!has(N,id)&&t.r.every(r=>has(N,r))&&!N.res.some(r=>r.id===id)&&!(t.g&&docBlocked(N,id))/* 陸軍學說三選一 */}
 
 // ---------- 工業 ----------
@@ -319,7 +321,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   N.train=N.train.filter(t=>!t.done).concat(again)}
   // 研究
   /* 新年第一天:超前研究的懲罰按年份算,跨年後所需研究量變少,進度可能一下子就夠。先寫出原因,免得玩家以為是錯誤 */
-  if(N.tag===S.player&&S.day>0){const t0=dateOf(S.day),t1=dateOf(S.day-1);if(t0.y!==t1.y){const L=[];for(const r of N.res){const T=TECH[r.id];if(!T||T.y<t0.y)continue;const ah=T.y-t1.y;const c0=Math.round(90*(1+.5*ah)*(N.major?1:1.1)*(N.rboost&&N.rboost[T.l]||1)),c1=techCost(N,r.id);if(c1<c0)L.push(`${T.n||r.id}(所需研究量 ${c0} → ${c1},已累積 ${Math.floor(r.prog)})`)}
+  if(N.tag===S.player&&S.day>0){const t0=dateOf(S.day),t1=dateOf(S.day-1);if(t0.y!==t1.y){const L=[];for(const r of N.res){const T=TECH[r.id];if(!T||T.y<t0.y)continue;const c0=techCost(N,r.id,t1.y),c1=techCost(N,r.id);if(c1<c0)L.push(`${T.n||r.id}(所需研究量 ${c0} → ${c1},已累積 ${Math.floor(r.prog)})`)}
     if(L.length)log(`新的一年:超前研究的懲罰按年份計算,跨年後降低。${L.join('、')}。所以這幾項會比原本預計的早完成。`,'')}}
   for(const r of N.res){r.prog+=m.res*Math.max(.2,1+(m['res_'+TECH[r.id].l]||0));if(r.prog>=techCost(N,r.id)){const gm0=N.tag===S.player&&typeof genOn==='function'&&genOn()?GEN_KEYS.map(k=>genMax(N,k)):null;N.done.push(r.id);r.done=true;if(TECH_DONE[r.id])TECH_DONE[r.id](N);if(gm0)genLineNote(N,gm0);if(N.rboost&&N.rboost[TECH[r.id].l]){delete N.rboost[TECH[r.id].l];if(N.tag===S.player)log('國策的研究加成已用掉。','')}if(N.tag===S.player){log(`研究完成:${TECH[r.id].n}`,'good');if(typeof autoPauseHit==='function'&&Object.keys(TECH).some(id=>techAvail(N,id)))/* 已經沒有可研究的科技時不暫停 */autoPauseHit('res',`「${TECH[r.id].n}」研究完成,研究槽空出`)}if(r.id==='res2'&&N.tag===S.player)log('研究槽 +1','good')}}
   N.res=N.res.filter(r=>!r.done);
@@ -705,6 +707,7 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
   if(S.player&&alive(S.player)&&S.day%2===0)plansTick(N_(S.player));
   if(S.exp){for(let i=0;i<NS.length;i++){const N=NS[i];if(warDaysWithMajor(N)>0)N.ocD=ocMonths(N)*30+1;spiritDay(N);if(N.csWait)csDay(N);p2Day(N);if(!N.war.length||N._lwE&&!N.war.some(x=>N._lwE.includes(x)))N._lw0=N.stat.lostDiv;/* 停戰,或敵人全部換掉(例如義大利換邊):算新的戰爭 */N._lwE=N.war.slice();if(N.ai&&(S.day+i)%10===0)aiDecisions(N)}if(S.day%7===3)surrenderWeekly()}
+  if(S.player&&alive(S.player))resRefill(N_(S.player));/* 要在國策和研究結算之前:兩者都可能讓研究槽空出 */
   for(let i=0;i<NS.length;i++){const N=NS[i];focusDay(N);if(N.ai&&(S.day+i)%5===0)aiFocus(N)}
   if(S.day%10===0)volTick();
   for(let i=0;i<NS.length;i++){const N=NS[i];spyDay(N);if(N.ai&&(S.day+i)%20===0)aiSpy(N)}

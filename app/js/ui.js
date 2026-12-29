@@ -493,7 +493,7 @@ function apLabel(){const ks=Object.keys(AP_NAMES);const on=ks.filter(k=>UI.ap&&U
 // 自動暫停的重要程度:戰鬥、失地、包圍優先;同時有好幾則時,頂部顯示最重要的,並寫出另有幾則
 /* 傀儡國在名單裡註明宗主國,例如「盧森堡(德國傀儡)」 */function nmSub(t){const X=N_(t);return nm(t)+(X&&X.over&&alive(X.over)?`(${nm(X.over)}傀儡)`:'')}
 const AP_PRI={guer:2,navs:2,idle:2,opp:3,navb:5,coup:5,enc:5,home:5,city:4,war:4,ally:4,ord:3,inv:3,good:2,gen:2,world:2,dec:1,focus:1,res:1,route:3};
-function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap[k])return;/* 研究完成:30 天內只暫停一次,其餘只提示 */if(k==='res'&&!apOnce('res',30)){toastQ(msg,'');return}const pr=AP_PRI[k]||1;
+function autoPauseHit(k,msg,modal,p){msg=dtS(msg);if(!UI.started||!UI.ap||!UI.ap[k])return;/* 研究完成:空槽沒補上時 30 天內只暫停一次,其餘只提示;補上了就重新算(game.js resRefill) */if(k==='res'&&!apOnce('res',30)){toastQ(msg,'');return}const pr=AP_PRI[k]||1;
   const L=UI.pauseList=(UI.pauseList||[]).filter(x=>x.msg!==msg);L.push({k,msg,p,pr});L.sort((a,b)=>b.pr-a.pr);UI.pauseWhy=L[0];UI._pb=null;if(S.player)renderTop();
   if(modal){if(S.speed)setSpeed(0);if(typeof showEvent==='function')showEvent(null,'自動暫停',msg,[['了解',()=>{}]]);return}
   // 已經有事件視窗開著:重要的暫停(海戰、包圍、失地)排到下一個視窗,不會被後面的事件蓋掉
