@@ -17,6 +17,7 @@ let asked=0;const t=Date.now();for(let i=0;i<max;i++){ev('step();if(S.conf&&S.co
   ev(`{const x=W[${k}];W.length=0;PH.length=0;x.o[${how==='yes'?0:1}][1]()}`);p('選了 '+(how==='yes'?'接受':'拒絕')+' '+st());p('視窗 '+ev(`W.map(x=>x.h+'|'+x.x+'|'+x.o.map(o=>o[0])).join('\\n')`));p('暫停 '+ev(`PH.join(' / ')`));
   if(how==='yes'){ev('W[0].o[0][1]()');p('結局 '+ev('JSON.stringify(GO)'));p('回憶錄 '+ev(`S.chron.slice(-3).map(l=>l.k+l.msg).join(' / ')`));p('信箱 '+ev(`JSON.stringify(mailBox().slice(-1))`));ev('for(let i=0;i<40;i++)step()');p('繼續看 40 天 '+st());break}
   p('戰報 '+ev(`S.log.slice(${ev('S.log[0]&&S.log[S.log.length-1].d>=S.log[0].d')?'-6':'0,6'}).map(l=>l.msg).join(' / ')`));}
+ {const n=ev(`mailBox().filter(q=>/多烤了一爐/.test(q.x)).map(q=>dstr(q.d)+JSON.stringify(q)).join()`);if(n&&!G.nt){G.nt=1;p('信 '+n)}}
  if(asked&&i%5===0)p(ev(`dstr(S.day)+' 師 '+dzDivT()+' 兵力 '+S.units.filter(u=>u.tag==='DAN').reduce((s,u)=>s+u.str,0).toFixed(1)+' 組織 '+S.units.filter(u=>u.tag==='DAN').map(u=>u.org.toFixed(1)).slice(0,3)+' 周圍 '+NB[563].filter(q=>q<NL).map(q=>pname(q)+':'+S.prov[q].c+(S.at[q]||[]).filter(u=>!u.sea).length).join(' ')+' 進攻中 '+S.units.filter(u=>u.att===563||u.path&&u.path[0]===563).length+' 補給 '+(S.sup.DAN&&S.sup.DAN[563])`));
  if(asked&&!ev(`alive('DAN')`)){p('滅亡 '+st()+ev('JSON.stringify(GO)'));break}}
 p('結束 '+st()+' 問了 '+asked+' 次 '+Math.round((Date.now()-t)/1000)+'s');},seed)

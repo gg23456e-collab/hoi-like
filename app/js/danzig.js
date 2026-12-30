@@ -1,8 +1,8 @@
 // 德國來要但澤(劇情,只給玩但澤自由市的人):德國和波蘭開戰那天,德國來要求併入;波蘭在那之前就不在(或成了別國的附屬國),德國直接來要。德國一直沒打波蘭,就不會來。
 // 電腦操控的但澤、玩家是別國時完全不作用。規則和史實在 docs/但澤.md。CAPT=nodanzig 關閉
-// 狀態 S.dz={ask:等玩家回答, g:第一次發現波蘭不在的日子, end:'yes'|'no'}
+// 狀態 S.dz={ask:等玩家回答, g:第一次發現波蘭不在的日子, end:'yes'|'no', nd:拒絕的日子(信寄出後清掉)}
 'use strict';
-const DZ={GONE:30/* 波蘭不在滿幾天才來 */,G0:[1939,6,1]/* 波蘭不在時最早的日子,和「白色方案」最早的日子相同 */,BORN:[1920,11]/* 自由市成立 */};
+const DZ={GONE:30/* 波蘭不在滿幾天才來 */,G0:[1939,6,1]/* 波蘭不在時最早的日子,和「白色方案」最早的日子相同 */,BORN:[1920,11]/* 自由市成立 */,NOTE:5/* 拒絕後幾天寄信 */,NOTEX:45/* 超過就不寄 */};
 const dzOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nodanzig')&&S.player==='DAN'&&alive('DAN')&&!N_('DAN').ai;
 /* 德國來得了嗎:德國還在、不是附屬國、走的是原本的擴張路線;雙方還沒開戰,也不是盟友;但澤沒有宗主國 */
 const dzCan=()=>alive('GER')&&!eventBlocked('weiss')&&!N_('DAN').over&&!atWar('GER','DAN')&&!allied('GER','DAN')&&!S.conf;
@@ -32,12 +32,17 @@ function dzYes(){const T=S.dz,x=dateOf(S.day),c=N_('DAN').capital;T.ask=false;T.
   const q=mailBox()[mailBox().length-1];annex('GER','DAN','但澤自由市接受德國的要求,併入德國。');S.over=true;S.speed=0;
   const m=(x.y-DZ.BORN[0])*12+x.m-DZ.BORN[1],end=()=>showGameOver(`但澤自由市在${dstr(S.day)}併入德國。從1920年11月成立算起,一共 ${Math.floor(m/12)} 年${m%12?` ${m%12} 個月`:''}。`,{go:1,h:'但澤併入德國',sub:'這一局的回顧'});
   showEvent('DAN',ti,`${DZ_MAIL}\n\n(${w})`,[['收下',end]],{mail:q,html:''})}
-function dzNo(){const T=S.dz;T.ask=false;T.end='no';if(!alive('GER')||!alive('DAN')||atWar('GER','DAN'))return;
+function dzNo(){const T=S.dz;T.ask=false;T.end='no';T.nd=S.day;if(!alive('GER')||!alive('DAN')||atWar('GER','DAN'))return;
   const m='我國拒絕併入德國。德國的代表把文件收回公事包,筆留在桌上。';log(m,'big');chron(m,'dip');
   /* 先加入陣營再開戰:開戰的規則就和一般的盟國遭到攻擊相同 */const k=dzFac();if(k)joinFaction('DAN',k);
   if(hasNap('GER','DAN')){S.nap=S.nap.filter(x=>!(x.a==='GER'&&x.b==='DAN'||x.a==='DAN'&&x.b==='GER'));log('德國撕毀與但澤自由市的互不侵犯條約。','big')}
   declareWar('GER','DAN',{force:true})}
-function dzDay(){if(!dzOn())return;const T=S.dz=S.dz||{};if(T.end)return;
+/* 拒絕以後麵包店的信:還在和德國打仗、但澤還守著、城裡有要塞才寄(信裡說的事要在當天成立);同一天已經有別的信或視窗就延後 */
+const DZ_NOTE='麵包店今天多烤了一爐,送去要塞。門口貼了一張紙:今天賣完了,明天還有。';
+function dzNote(){const T=S.dz,D=N_('DAN'),c=D.capital,q=S.prov[c];if(T.nd==null||S.day<T.nd+DZ.NOTE)return;if(S.day>T.nd+DZ.NOTEX||!atWar('GER','DAN')||q.c!=='DAN'){delete T.nd;return}
+  if(!(q.fort>0)||S.hm&&S.hm.last===S.day||S.ltr&&S.ltr.last===S.day)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
+  const x=dateOf(T.nd),ti='國內來信',w=`${x.y}年${x.m}月,我國拒絕併入德國。`;delete T.nd;mailAdd('DAN',ti,DZ_NOTE,w,pname(c));chron(`${ti}:${DZ_NOTE}`,'mail');log(`${ti}:${DZ_NOTE}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow('DAN',ti,`${DZ_NOTE}\n\n(${w})`)}
+function dzDay(){if(!dzOn())return;const T=S.dz=S.dz||{};if(T.end){if(T.end==='no')dzNote();return}
   if(T.ask){if(!alive('GER')||atWar('GER','DAN')||allied('GER','DAN')){T.ask=false;return}if(_dzS!==S)dzShow();return}
   if(!dzCan())return;
   if(!atWar('GER','POL')){if(!dzPolGone()){delete T.g;return}if(T.g==null)T.g=S.day;if(S.day<T.g+DZ.GONE||S.day<dayOf(...DZ.G0))return}
