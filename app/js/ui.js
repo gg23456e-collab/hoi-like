@@ -315,8 +315,8 @@ function bindMap(){let st=null;
       const ks=Object.keys(cnt);if(!ks.length){nameTip();return}UI._pvR=null;
       tip.innerHTML=`<b>${esc(pname(r))}的盟軍</b>\n`+ks.sort((a,b)=>cnt[b]-cnt[a]).map(t=>`${esc(nm(t))} ${cnt[t]} 個師`).join('、');tip.style.borderColor='#5a7fc0';place();return}
     if(!us.length||r<0||r>=NL||!atWar(S.player,S.prov[r].c)){nameTip();return}
-    if(UI._pvR!==r||UI._pvD!==S.day||UI._pvN!==us.length){UI._pvR=r;UI._pvD=S.day;UI._pvN=us.length;const v=attackPreview(S.player,us,r);
-      tip.innerHTML=v?`<b>進攻${esc(pname(r))}</b>\n`+esc(previewTxt(v)):`<b>${esc(pname(r))}</b>\n目前沒有敵軍,可以直接佔領`;tip.style.borderColor=!v?'#6a8a5a':v.r>=1?'#6a8a5a':v.r>=.6?'#8a7a44':'#a0503c'}
+    if(UI._pvR!==r||UI._pvD!==S.day||UI._pvN!==us.length){UI._pvR=r;UI._pvD=S.day;UI._pvN=us.length;const v=attackPreview(S.player,us,r),od=S.exp?crOrderTxt(us,r,undefined,true):'';
+      tip.innerHTML=(v?`<b>進攻${esc(pname(r))}</b>\n`+esc(previewTxt(v)):`<b>${esc(pname(r))}</b>\n目前沒有敵軍,可以直接佔領`)+(od?'\n'+esc(od):'');tip.style.borderColor=!v?'#6a8a5a':v.r>=1?'#6a8a5a':v.r>=.6?'#8a7a44':'#a0503c'}
     place()});
   cv.addEventListener('pointerleave',()=>{attackTip().hidden=true});
   cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*.0015))},{passive:false});
@@ -393,7 +393,7 @@ function orderFeedback(us,r,res){if(!res.ok)return;
   else if(land){const L=us.filter(u=>!u.sea).map(u=>u.path.length);const mx=Math.max(0,...L);if(mx)m+=`,最遠的需走 ${mx} 個省份`;if(us._via&&us._via.size){m+=`(已避開敵方控制的${[...us._via.keys()].slice(0,2).map(pname).join('、')},改走我方控制的路線)`;us._via=null}}
   if(us._emk)m+=`。沒有陸路可到:${Object.entries(us._emk).map(([p,n])=>`${n} 個師先走到${pname(+p)}`).join('、')},到港口後自動上船`;
   // 多批部隊抵達時間不同:先到的會單獨開打
-  if(enemy){const eta=u=>{if(u.sea&&u.sea.dst===r)return u.sea.days;let d=0,a=u.p;for(const b of u.path){if(b===r)break;d+=travelDays(a,b,u.type,UT(u).spd)-(a===u.p?u.prog||0:0);a=b}return Math.max(0,Math.round(d))};
+  if(enemy){const eta=u=>{if(u.sea&&u.sea.dst===r)return u.sea.days;const e=crEta(u,r);if(e!=null)return e;/* 和「約幾天後開打」同一套算法 */let d=0,a=u.p;for(const b of u.path){if(b===r)break;d+=travelDays(a,b,u.type,UT(u).spd)-(a===u.p?u.prog||0:0);a=b}return Math.max(0,Math.round(d))};
     const all=S.units.filter(u=>u.tag===S.player&&(u.sea?u.sea.dst===r:(u.att===r||u.path.includes(r)||NB[u.p].includes(r)&&us.includes(u))));
     if(all.length>1){const L=all.map(eta).sort((a,b)=>a-b);const first=L[0],late=L.filter(x=>x-first>=3);if(late.length){const nF=L.length-late.length;
       wr.push(`抵達時間不同:${nF} 個師約 ${first} 天後先到、會先開打,另外 ${late.length} 個師要再晚 ${late[0]===late[late.length-1]?late[0]-first:`${late[0]-first}~${late[late.length-1]-first}`} 天。先到的部隊會單獨作戰,可以晚一點再讓先到的部隊出發。`)}}}
@@ -410,6 +410,7 @@ function orderFeedback(us,r,res){if(!res.ok)return;
       else rw.push(`途中會先打仗:${g.length} 個師的路線要先經過${pname(q)}(${nm(S.prov[q].c)}控制,有敵軍 ${nD} 師),會在那裡先開打${v?`,那一仗的預估戰力比 ${v.r.toFixed(2)}${v.r<.9?'(偏低)':''}`:''}。上面的預估只算${pname(r)}。可以先打下${pname(q)},或把部隊移到港口改走海路。`)}
     if(mid.size>2)rw.push(`另有 ${mid.size-2} 處途中省份也要先打。`)}
   let pv=null;if(enemy&&S.exp){pv=attackPreview(S.player,us.filter(u=>!u.sea),r);if(pv){m+=`。預估戰力比 ${pv.r.toFixed(2)}${pv.r2!=null?`(只算省內守軍;旁邊 ${pv.reinf} 師敵軍增援時約 ${pv.r2.toFixed(2)})`:''},可上場 ${pv.nA} / ${pv.nAll} 師`;predNote(S.player,r,pv.r)}}
+  /* 約幾天後開打、敵軍最快幾天能來增援(credit.js) */if(enemy&&S.exp){const o=us.filter(u=>!u.sea&&(u.att===r||u.path.includes(r))),x=crOrderTxt(o.length?o:us,r,o.length||!sea.length?undefined:Math.max(...sea.map(u=>u.sea.days)));if(x)m+='。'+x.replace(/。$/,'')}
   if(pv&&pv.r<.6)wr.unshift(`勝算偏低:${previewTxt(pv).split('\n').slice(1).join(';')}`);wr.unshift(...rw);toast(m+'。',pv&&pv.r<.6?'warn':'good');if(wr.length)toast(wr.join('\n'),'warn');attackTip().hidden=true;UI.ping={p:r,t:performance.now(),enemy}}
 function drawPing(){const g=UI.ping;if(!g)return;const a=(performance.now()-g.t)/1400;if(a>=1){UI.ping=null;return}
   const[x,y]=toS(P[g.p].x,P[g.p].y);ctx.strokeStyle=g.enemy?`rgba(235,90,60,${1-a})`:`rgba(255,241,194,${1-a})`;ctx.lineWidth=3;
