@@ -305,7 +305,7 @@ const FOCUS={
   ['n_neutral2','中立外交','政治點數 +100,穩定度 +5%',3,4,['n_neutral'],[],N=>{FX.pp(N,100);FX.stab(N,.05)},{days:35}],
   ['n_ax','靠攏軸心國','加入德國的陣營(會立刻加入它的戰爭)',4,3,['n_fort'],['n_neutral','n_al','n_com'],N=>{const f=alive('GER')&&N_('GER').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag))){joinAsk(N.tag,f,()=>FX.joinWars(N))}else FX.pp(N,100)},{days:35,alt:1}],
   ['n_al','靠攏同盟國','加入英法所在的陣營(會立刻加入它們的戰爭)',5,3,['n_fort'],['n_neutral','n_ax','n_com'],N=>FX.joinAllies(N,()=>FX.joinWars(N)),{days:35,alt:1}],
-  ['n_com','靠攏蘇聯','轉為共產政體,獲得蘇聯 2 座軍工廠的援助;蘇聯有陣營時加入',6,3,['n_fort'],['n_neutral','n_ax','n_al'],N=>{FX.ideo(N,'com');N.lend+=2;const f=alive('SOV')&&N_('SOV').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag)))joinAsk(N.tag,f)},{days:35,alt:1}],
+  ['n_com','靠攏蘇聯','轉為共產政體,獲得蘇聯 2 座軍工廠的援助;蘇聯有陣營時加入',6,3,['n_fort'],['n_neutral','n_ax','n_al'],N=>{FX.ideo(N,'com');N.lend+=2;if(N.cnStay){/* 做到一半時加入了抗日統一戰線:留在統一戰線(0.78.24) */delete N.cnStay;if(N.fac==='CN'){log('「靠攏蘇聯」完成:得到 2 座軍工廠的援助,我國留在統一戰線。','');return}}const f=alive('SOV')&&N_('SOV').fac;if(f&&!S.fac[f].m.some(m=>atWar(m,N.tag)))joinAsk(N.tag,f)},{days:35,alt:1}],
   ['n_aid','盟國軍援','獲得 2 座軍工廠的援助,戰鬥機 +50',5,4,[['n_ax','n_al','n_com']],[],N=>{N.lend+=2;aidGift(N,'ftr',50)},{alt:1}],
  ],
 };

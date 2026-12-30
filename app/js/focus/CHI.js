@@ -242,8 +242,12 @@ Object.assign(EVX,{
   nanjing:{early:[1937,1,1],trig:()=>{const C=N_('CHI');return C&&C.alive&&cEnemyCtrl(C,'南京')},lapse:()=>!alive('CHI')},
 });
 EXP_EVENTS.push(
-  {id:'kmt_ccp',cond:()=>alive('PRC')&&alive('CHI')&&!atWar('CHI','PRC'),run(){
-    ask('PRC','第二次國共合作','國民政府提議國共合作、共同抗日。要加入統一戰線嗎?',[['加入統一戰線',()=>{if(S.fac.CN&&!N_('PRC').fac)joinFaction('PRC','CN');if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
+  /* 中共已經在別的陣營(例如玩家先加入共產國際):接受時離開原陣營再加入(0.78.24;原本只寫戰報,沒有真的加入)。沒有加入成功就不寫戰報。視窗寫出兩個選擇的後果 */
+  {id:'kmt_ccp',cond:()=>alive('PRC')&&alive('CHI')&&!atWar('CHI','PRC'),run(){const P0=N_('PRC'),F=S.fac.CN,f0=P0.fac&&P0.fac!=='CN'&&S.fac[P0.fac]?S.fac[P0.fac]:null,war=alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'),cs=()=>!!(N_('PRC').focus&&N_('PRC').focus.cur==='n_com');/* 正在做「靠攏蘇聯」:照常做完、拿到援助,但不再把我國拉進共產國際 */
+    let tx='國民政府提議國共合作、共同抗日。要加入統一戰線嗎?';
+    if(F&&P0.fac!=='CN'){const ms=F.m.filter(t=>t!=='PRC'&&alive(t)).map(nm),x=f0?exitPreview('PRC'):null;
+      tx+=`\n\n後果:\n・加入統一戰線:${f0?`離開${f0.n},`:''}和${ms.join('、')}成為同一個陣營,軍隊可以進出彼此的土地、一起防守。${f0?`不再是${f0.m.filter(t=>t!=='PRC'&&alive(t)).map(nm).join('、')}的盟友。`:''}${war?'我國同時對日本宣戰。':''}${x&&x.n?`留在原盟友領土上的 ${x.n} 個師要撤離${x.lost?`,其中 ${x.lost} 個師沒有路回來,會被俘`:''}。`:''}${cs()?'進行中的國策「靠攏蘇聯」照常做完,仍會得到 2 座軍工廠的援助,但不會再加入蘇聯的陣營。':''}\n・拒絕:${f0?`留在${f0.n}`:'維持現狀'}。國軍和我國的部隊不能進出彼此的土地。這個提議只有這一次。`}
+    ask('PRC','第二次國共合作',tx,[['加入統一戰線',()=>{if(S.fac.CN&&N_('PRC').fac!=='CN')joinFaction('PRC','CN');if(N_('PRC').fac==='CN'&&cs())N_('PRC').cnStay=1;if(alive('JAP')&&atWar('CHI','JAP')&&!atWar('PRC','JAP'))declareWar('PRC','JAP',{silent:true});if(N_('PRC').fac==='CN')log('中共加入抗日統一戰線。','big')}],['拒絕',()=>{}]],0,'CHI')}},
   {id:'lushan',cond:()=>alive('CHI'),run(){const C=N_('CHI');addSpirit(C,'chi_survival');
     notifyT('CHI','廬山談話','蔣中正在廬山發表談話:「地無分南北,人無分老幼,無論何人,皆有守土抗戰之責任。」中華民國獲得精神「中華民族存亡之際」(抗戰意志 +30:投降門檻 +30)。')}},
   {id:'sinosov',cond:()=>alive('CHI')&&alive('SOV'),run(){
