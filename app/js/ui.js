@@ -2144,7 +2144,7 @@ function nextEvent(){const ev=UI.evq.shift();const m=$('modal');if(!ev){UI.evOpe
     {const PN=S.player&&N_(S.player);const nw=PN?PN.war.filter(t=>alive(t)&&(S.warStart[[S.player,t].sort().join('-')]??-1)>=(ev.d0??S.day)):[];/* 事件出現當天起開始的戰爭(含別國對我宣戰的通知):關掉後維持暫停 */if(nw.length){if(S.speed)setSpeed(0);toast(`已與${nw.map(nm).join('、')}開戰,遊戲維持暫停。`,'warn')}}
     if(!UI.evq.length&&UI.ap&&UI.ap.evhold&&S.speed){UI.lastSpd=S.speed;setSpeed(0);/* 選項:關閉事件視窗後維持暫停(預設開);前 3 次提示可以在選單裡關掉 */
       let c=0;try{c=+(localStorage.getItem('wf-evhint')||0)}catch(_){}if(c<3){toast('事件看完了,遊戲維持暫停(按空白鍵繼續)。想讓關掉事件後自動繼續,可以在上方「自動暫停」選單取消勾選「關閉事件視窗後維持暫停」。');try{localStorage.setItem('wf-evhint',c+1)}catch(_){}}}
-    UI.dirty=true;renderPane(true);renderTop();if(UI.evq.length)nextEvent()};
+    UI.dirty=true;renderPane(true);renderTop();/* 選項本身又開了視窗時先看那一個,不要被後面排隊的蓋掉 */if(UI.evq.length&&!UI.evOpen)nextEvent()};
   if(ev.ext&&ev.ext.init)try{ev.ext.init(m)}catch(e){console.error(e)}const b=m.querySelector('.btns button[data-i]')||m.querySelector('button');/* 和談視窗不先選任何按鈕,按 Enter 不會直接停戰 */if(ev.ext&&ev.ext.confirm){const c=m.querySelector('.card');c.tabIndex=-1;c.style.outline='none';c.focus()}else if(b)b.focus()}
 /* 時間到的時候,世界上還有誰在打:照實寫 */function overWar(){const N=N_(S.player),M=Object.values(S.nations).filter(x=>x.alive&&x.major&&x.war.some(e=>N_(e)&&N_(e).alive&&N_(e).major)).map(x=>x.tag);if(!N)return'';const mine=N.war.filter(alive);
   if(mine.length)return `我國還在和${mine.slice(0,4).map(nm).join('、')}${mine.length>4?` 等 ${mine.length} 國`:''}交戰。`;if(M.length)return `我國沒有戰爭,但${M.map(nm).join('、')}還在打仗。`;return Object.keys(S.warStart||{}).some(k=>k.split('-').every(t=>N_(t)&&N_(t).major))?'戰爭結束了。':'這一局沒有發生大國之間的戰爭。'}
