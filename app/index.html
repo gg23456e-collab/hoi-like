@@ -216,6 +216,9 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 .ev h2{margin:0 0 8px;font:900 24px/1.15 "Noto Serif TC",serif;text-wrap:balance;display:flex;gap:10px;align-items:center}
 .ev p{margin:0 0 16px;font-size:15px}
 .ev .btns{justify-content:flex-end}
+/* 蘇芬談判:勾選清單放在最左邊、按鈕固定在視窗底部,打開不用往下捲(0.78.21) */
+.ftw>p{margin-bottom:8px}.ftw .ftv{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}.ftw .ftv>div{min-width:0}.ftw .ftv label.row{padding:3px 0;gap:8px;cursor:pointer}.ftw .fttag{white-space:nowrap}
+.ftw>.btns{position:sticky;bottom:0;z-index:2;margin:6px 0 0;padding:8px 0;background:#1f241c;border-top:1px solid #4a5440}
 #start{position:absolute;left:14px;top:14px;bottom:14px;width:min(430px,calc(100% - 28px));background:rgba(22,26,20,.97);border:1px solid #4a5440;border-radius:10px;padding:20px 20px;overflow-y:auto;box-shadow:0 20px 50px rgba(0,0,0,.6);z-index:5}
 #start h1{font:900 40px/1.05 "Noto Serif TC",serif;margin:0 0 4px;color:#f1e6c8}
 #start .sub{color:var(--mute);margin:0 0 14px}
@@ -294,74 +297,74 @@ table.rep{width:100%;border-collapse:collapse;font-size:12px}table.rep th,table.
 <div id="toasts"></div>
 <div class="modal" id="modal" hidden></div>
 <div id="conf" hidden></div>
-<script>window.PAGE_V='0.78.19'</script>
-<script src="js/topojson-client.min.js?v=0.78.19"></script>
-<script src="js/data.js?v=0.78.19"></script>
-<script src="js/flags.js?v=0.78.19"></script>
-<script src="js/game.js?v=0.78.19"></script>
-<script src="js/air.js?v=0.78.19"></script>
-<script src="js/people.js?v=0.78.19"></script>
-<script src="js/army.js?v=0.78.19"></script>
-<script src="js/spo.js?v=0.78.19"></script>
-<script src="js/gen.js?v=0.78.19"></script>
-<script src="js/techx.js?v=0.78.19"></script>
-<script src="js/econ.js?v=0.78.19"></script>
-<script src="js/spirit.js?v=0.78.19"></script>
-<script src="js/cond.js?v=0.78.19"></script>
-<script src="js/focus.js?v=0.78.19"></script>
-<script src="js/focus2.js?v=0.78.19"></script>
-<script src="js/decision.js?v=0.78.19"></script>
-<script src="js/late.js?v=0.78.19"></script>
+<script>window.PAGE_V='0.78.21'</script>
+<script src="js/topojson-client.min.js?v=0.78.21"></script>
+<script src="js/data.js?v=0.78.21"></script>
+<script src="js/flags.js?v=0.78.21"></script>
+<script src="js/game.js?v=0.78.21"></script>
+<script src="js/air.js?v=0.78.21"></script>
+<script src="js/people.js?v=0.78.21"></script>
+<script src="js/army.js?v=0.78.21"></script>
+<script src="js/spo.js?v=0.78.21"></script>
+<script src="js/gen.js?v=0.78.21"></script>
+<script src="js/techx.js?v=0.78.21"></script>
+<script src="js/econ.js?v=0.78.21"></script>
+<script src="js/spirit.js?v=0.78.21"></script>
+<script src="js/cond.js?v=0.78.21"></script>
+<script src="js/focus.js?v=0.78.21"></script>
+<script src="js/focus2.js?v=0.78.21"></script>
+<script src="js/decision.js?v=0.78.21"></script>
+<script src="js/late.js?v=0.78.21"></script>
 <!-- 新版國策:各國檔案 -->
-<script src="js/focus/GER.js?v=0.78.19"></script>
-<script src="js/focus/GER2.js?v=0.78.19"></script>
-<script src="js/focus/CHI.js?v=0.78.19"></script>
-<script src="js/focus/JAP.js?v=0.78.19"></script>
-<script src="js/focus/FRA.js?v=0.78.19"></script>
-<script src="js/focus/ITA.js?v=0.78.19"></script>
-<script src="js/focus/SOV.js?v=0.78.19"></script>
-<script src="js/focus/ENG.js?v=0.78.19"></script>
-<script src="js/focus/USA.js?v=0.78.19"></script>
-<script src="js/route.js?v=0.78.19"></script>
-<script src="js/post.js?v=0.78.19"></script>
-<script src="js/rebuild.js?v=0.78.19"></script>
-<script src="js/mz.js?v=0.78.19"></script>
-<script src="js/people2.js?v=0.78.19"></script>
-<script src="js/people_data.js?v=0.78.19"></script>
-<script src="js/people_story.js?v=0.78.19"></script>
-<script src="js/intel.js?v=0.78.19"></script>
-<script src="js/ai.js?v=0.78.19"></script>
-<script src="js/aid.js?v=0.78.19"></script>
-<script src="js/ctb.js?v=0.78.19"></script>
-<script src="js/conf.js?v=0.78.19"></script>
-<script src="js/peace.js?v=0.78.19"></script>
-<script src="js/quotes.js?v=0.78.19"></script>
-<script src="js/trib.js?v=0.78.19"></script>
-<script src="js/version.js?v=0.78.19"></script>
-<script src="js/save.js?v=0.78.19"></script>
-<script src="js/chron.js?v=0.78.19"></script>
-<script src="js/letters.js?v=0.78.19"></script>
-<script src="js/home.js?v=0.78.19"></script>
-<script src="js/mailx.js?v=0.78.19"></script>
-<script src="js/epi.js?v=0.78.19"></script>
-<script src="js/quiet.js?v=0.78.19"></script>
-<script src="js/dec58.js?v=0.78.19"></script>
-<script src="js/bill.js?v=0.78.19"></script>
-<script src="js/billai.js?v=0.78.19"></script>
-<script src="js/griev.js?v=0.78.19"></script>
-<script src="js/oilres.js?v=0.78.19"></script>
-<script src="js/took.js?v=0.78.19"></script>
-<script src="js/back.js?v=0.78.19"></script>
-<script src="js/voice.js?v=0.78.19"></script>
-<script src="js/fintalk.js?v=0.78.19"></script>
-<script src="js/after.js?v=0.78.19"></script>
-<script src="js/works.js?v=0.78.19"></script>
-<script src="js/table.js?v=0.78.19"></script>
-<script src="js/guest.js?v=0.78.19"></script>
-<script src="js/keep.js?v=0.78.19"></script>
-<script src="js/cvt.js?v=0.78.19"></script>
-<script src="js/help.js?v=0.78.19"></script>
-<script src="js/egg.js?v=0.78.19"></script>
-<script src="js/ui.js?v=0.78.19"></script>
+<script src="js/focus/GER.js?v=0.78.21"></script>
+<script src="js/focus/GER2.js?v=0.78.21"></script>
+<script src="js/focus/CHI.js?v=0.78.21"></script>
+<script src="js/focus/JAP.js?v=0.78.21"></script>
+<script src="js/focus/FRA.js?v=0.78.21"></script>
+<script src="js/focus/ITA.js?v=0.78.21"></script>
+<script src="js/focus/SOV.js?v=0.78.21"></script>
+<script src="js/focus/ENG.js?v=0.78.21"></script>
+<script src="js/focus/USA.js?v=0.78.21"></script>
+<script src="js/route.js?v=0.78.21"></script>
+<script src="js/post.js?v=0.78.21"></script>
+<script src="js/rebuild.js?v=0.78.21"></script>
+<script src="js/mz.js?v=0.78.21"></script>
+<script src="js/people2.js?v=0.78.21"></script>
+<script src="js/people_data.js?v=0.78.21"></script>
+<script src="js/people_story.js?v=0.78.21"></script>
+<script src="js/intel.js?v=0.78.21"></script>
+<script src="js/ai.js?v=0.78.21"></script>
+<script src="js/aid.js?v=0.78.21"></script>
+<script src="js/ctb.js?v=0.78.21"></script>
+<script src="js/conf.js?v=0.78.21"></script>
+<script src="js/peace.js?v=0.78.21"></script>
+<script src="js/quotes.js?v=0.78.21"></script>
+<script src="js/trib.js?v=0.78.21"></script>
+<script src="js/version.js?v=0.78.21"></script>
+<script src="js/save.js?v=0.78.21"></script>
+<script src="js/chron.js?v=0.78.21"></script>
+<script src="js/letters.js?v=0.78.21"></script>
+<script src="js/home.js?v=0.78.21"></script>
+<script src="js/mailx.js?v=0.78.21"></script>
+<script src="js/epi.js?v=0.78.21"></script>
+<script src="js/quiet.js?v=0.78.21"></script>
+<script src="js/dec58.js?v=0.78.21"></script>
+<script src="js/bill.js?v=0.78.21"></script>
+<script src="js/billai.js?v=0.78.21"></script>
+<script src="js/griev.js?v=0.78.21"></script>
+<script src="js/oilres.js?v=0.78.21"></script>
+<script src="js/took.js?v=0.78.21"></script>
+<script src="js/back.js?v=0.78.21"></script>
+<script src="js/voice.js?v=0.78.21"></script>
+<script src="js/fintalk.js?v=0.78.21"></script>
+<script src="js/after.js?v=0.78.21"></script>
+<script src="js/works.js?v=0.78.21"></script>
+<script src="js/table.js?v=0.78.21"></script>
+<script src="js/guest.js?v=0.78.21"></script>
+<script src="js/keep.js?v=0.78.21"></script>
+<script src="js/cvt.js?v=0.78.21"></script>
+<script src="js/help.js?v=0.78.21"></script>
+<script src="js/egg.js?v=0.78.21"></script>
+<script src="js/ui.js?v=0.78.21"></script>
 </body>
 </html>

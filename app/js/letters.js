@@ -29,7 +29,7 @@ function ltrMine(i){const c=S.prov[i].c;return c===S.player||allied(S.player,c)}
 /* 部隊在這個省份裡或旁邊的師數(各國) */
 function ltrNear(i){const z=new Set([i,...NB[i]]),n={};for(const u of S.units)if(!u.sea&&z.has(u.p))n[u.tag]=(n[u.tag]||0)+1;return n}
 
-function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations),first=L.d0==null;if(first)L.d0=S.day;
+function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations),first=L.d0==null,c0=Object.assign({},L.c)/* 昨天各城市在誰手上 */;if(first)L.d0=S.day;
   const foe=t=>!!L.foe[t]||atWar(me,t);          // 昨天或今天的敵國(同一天投降的也算)
   const ok=t=>alive(t)&&!atWar(me,t);
   const since=(k,t,s)=>`${ltrYm(L.m[k+':'+t].d)},${s}`;
@@ -91,7 +91,10 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
       L.sw=null}}
   // ---- 我國拒絕過的援助請求 ----
   for(const k in L.m){if(!k.startsWith('aidno:')||L.done[k])continue;const t=k.slice(6),T=N_(t),m=L.m[k];if(!T)continue;const w=since('aidno',t,`我國拒絕了${nm(t)}的援助請求。`),c=ltrCap(t),cl=c!=null&&S.prov[c].c!==t&&!allied(t,S.prov[c].c);
-    if(L.fw[t]!=null)continue;/* 後來和我國交戰的不算 */if(!m.cl&&(cl||!T.alive)){ltrQ('no_cap',t,k,`${nm(t)}最後一封電報沒有提到我們拒絕的那批物資。它只是報告了時間。`,w,{pri:2});continue}
+    if(L.fw[t]!=null)continue;/* 後來和我國交戰的不算 */
+    /* 「最後一封」等它真的投降或滅亡才寄(0.78.21;原本首都一失守就寄,德國還會再打 25 天)。首都失守不另外寄。投降後可能當天就變成別國的附屬國:國名用投降時的,郵戳用前一天還在手上的城市。讀舊存檔時,30 天以前的不補寄 */
+    const cp=(S.caps||[]).filter(x=>x.t===t&&x.d>=m.d).pop(),end=cp?cp.d:T.alive?null:L.dead[t]?L.dead[t].d:-999;
+    if(end!=null){const n=cp&&cp.n||nm(t);if(S.day-end<=30&&ltrQ('no_cap',t,k,`${n}最後一封電報沒有提到我們拒絕的那批物資。它只是報告了時間。`,w,{pri:2,from:n})){const q=L.q[L.q.length-1],i=Object.keys(c0).map(Number).filter(i=>c0[i]===t&&P[i].tag===t).sort((a,b)=>(b===c)-(a===c)||PV[b]-PV[a])[0];q.n=n;q.c=i!=null?pname(i):''}continue}
     if(!T.alive||atWar(me,t))continue;if(T.war.length)m.w=1;
     if(!m.al&&allied(me,t))ltrQ('no_ally',t,k,'兩國代表握手時都笑了。沒有人提起那件事,所以大家都知道對方記得。',w);
     else if(m.w&&!T.war.length&&!cl&&S.day-m.d>=180)ltrQ('no_live',t,k,`${nm(t)}來電:「我們撐過來了。只是告訴你們一聲。」`,w,{pri:2})}

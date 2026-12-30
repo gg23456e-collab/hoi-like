@@ -2097,6 +2097,9 @@ function mpTarget(N){if(typeof window!=='undefined'&&window.CAPT==='oldmp')retur
   return (C[tag]?N.mpm*own:N.mpm)+add}/* 沒有本土資料的國家(維琪等)照原數字 */
 function mpTick(N){const t=mpTarget(N);N.mpE=N.mpE==null?t:N.mpE+(t-N.mpE)/3}
 const mpNow=N=>N.mpE==null?N.mpm:N.mpE;
+/* 本土為什麼少了人力(只給文字用,算法不變):還是我國的地、被別人控制 = 被佔;條約、和會劃出去的地 = 已經不是我國的(0.78.21,原本都寫「本土被佔」) */
+function mpLostTxt(N,lost){if(!(lost>0))return'';const{w}=mpW();let c=0;for(let i=0;i<NL;i++){const q=S.prov[i];if(P[i].tag===N.tag&&q.c!==N.tag&&q.o!==N.tag)c+=w[i]}c=Math.min(lost,Math.round(c*100));const o=lost-c;
+  return c<=0?`本土被佔約 ${o}%,被佔的地區不能徵兵`:o<=0?`已經劃給別國的土地約占本土 ${c}%,那裡不能再徵兵`:`本土被佔約 ${o}%,另有約 ${c}% 已經劃給別國,都不能徵兵`}
 const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N)*Math.max(0,1-.04*mobOver(N)));/* 超量動員:勞動力被抽走,每超過門檻 1 點人力增長 −4% */
 // ---------- 動員率:徵兵把工人從工廠抽走(所有國家同一條規則,新版規則) ----------
 // 動員率 = 陸軍現役兵力(編制人數 × 目前兵力比例,訓練中的師也算) ÷ 可動員人口(每月徵兵量 × 100,國策的徵兵加成也算)
