@@ -24,6 +24,7 @@ function hmTrack(){const H=hmS(),me=S.player,N=N_(me);
 /* 首都兩省之內有敵軍控制的本土陸地省份,而且有敵軍的師 */
 function hmCapNear(N){const c=N.capital;if(c==null||P[c].tag!==N.tag||S.prov[c].c!==N.tag)return null;let best=null;const seen=new Set([c]);let L=[c];for(let k=1;k<=2;k++){const M=[];for(const x of L)for(const y of NB[x]){if(y>=NL||seen.has(y))continue;seen.add(y);M.push(y);if(atWar(N.tag,S.prov[y].c)&&(S.at[y]||[]).some(u=>!u.sea&&atWar(N.tag,u.tag))){const d=km(c,y);if(d<=250&&(!best||d<best.d))best={d,k,p:y}}}L=M}return best}
 /* 今天成立的信:[優先, 類別, 內文, 寄件地, 事實說明] */
+const HM_DOOR='他出門前,在門框上刻了孩子的身高。孩子今天高過那條線了。';
 function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=N.war.length>0,add=(p,c,x,f,w)=>{if(!H.u[x])R.push([p,c,x,f,w])};
   const w0=war?Math.min(...N.war.map(t=>S.warStart[[me,t].sort().join('-')]??S.day)):S.day,ws=S.day-w0/* 現在還在打的戰爭裡最早的那一場 */,big=t=>N.war.includes(t);const since=t=>S.day-(S.warStart[[me,t].sort().join('-')]??S.day);
   const lostHome=Object.keys(H.lost).map(Number).filter(i=>atWar(me,S.prov[i].c)&&pname(i)!=='南京').sort((a,b)=>PV[b]-PV[a]);
@@ -51,10 +52,11 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   if(war&&(N.bombDmg||0)>=.05)add(4,'bomb','地下室的椅子,大家都有固定的位子了。空著的那一張,沒有人去坐。',null,`敵機轟炸讓我國工業減少 ${Math.round(N.bombDmg*100)}%。`);
   // 戰爭打了三年以上
   if(war&&ws>=1095){const w=`戰爭從${hmYm(w0)}打到現在。`;if((N.bombDmg||0)>.01)add(3,'long','孩子問我,戰爭以前的晚上是什麼樣子。我說,窗戶是亮的。',null,w);
-    add(3,'long','他出門前,在門框上刻了孩子的身高。孩子今天高過那條線了。',null,w)}
+    add(3,'long',HM_DOOR,null,w)}
   // 停戰:打了一年以上的戰爭結束 10~60 天,沒有新的戰爭
-  if(!war&&!N.over&&H.pe!=null&&S.day-H.pe>=10&&S.day-H.pe<=60&&H.pe-H.ws>=365&&(N.stat.mpLoss||0)-(H.wl||0)>=50){const w=`我國的戰爭在${hmYm(H.pe)}結束。`;
-    add(8,'peace','我把他的椅子搬回桌邊了。請問,他們什麼時候可以回家?',null,w);add(8,'peace','今天的晚報沒有地圖。大家都不太會看了。',null,w)}
+  if(!war&&!N.over&&H.pe!=null&&S.day-H.pe>=10&&S.day-H.pe<=60&&H.pe-H.ws>=365){const w=`我國的戰爭在${hmYm(H.pe)}結束。`;
+    /* 門框那家人的第二封:這一局收過第一封才寄,排在另外兩封前面(0.78.21)。不看傷亡門檻:小國打滿四年也到不了 50k(芬蘭 1945 年只有 11k),會永遠收不到 */if(H.u[HM_DOOR])add(9,'peace','他回來了。他站在門框前,重新刻了一條線。這次,手得舉得比自己還高。',null,w);
+    if((N.stat.mpLoss||0)-(H.wl||0)>=50){add(8,'peace','我把他的椅子搬回桌邊了。請問,他們什麼時候可以回家?',null,w);add(8,'peace','今天的晚報沒有地圖。大家都不太會看了。',null,w)}}
   // 沒有靠打仗,把擴軍的帳還清了:「帳還清了」還有效、今天也沒有欠款才寄。不佔一年一封的額度
   if(N.bill&&N.bill.clr!=null&&hasSpirit(N,'bill_free')&&!(N.bill.d>0)&&!(N.bill.mf>0))add(8,'bill','帳本上最後一行是零。我又算了一遍,還是零。沒有人來慶祝,會計科只多煮了一壺咖啡。',null,`${hmYm(N.bill.clr)},我國還清了擴軍的帳單。`);
   // ---- 各國自己的信 ----

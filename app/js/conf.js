@@ -196,8 +196,12 @@ function confLandDest(c,L){const cz=x=>c.keep[x]?.[L.id]===false;const h=L.by&&a
 function confOrph(c,L){const r={rv:{},to:{}};if(!S.exp||c.neg||typeof window!=='undefined'&&window.CAPT==='oldorph')return r;
   /* 原主國還在的,直接歸還(例如丹麥的哥本哈根);原主國自己兌現放棄了這塊,或正在和佔著它的國家交戰,就照舊規則 */const h=L.by&&alive(L.by)?L.by:(Object.entries(L.hold).filter(([x,v])=>v>0&&alive(x)&&c.keep[x]?.[L.id]!==false).sort((a,b)=>b[1]-a[1])[0]||[])[0];
   for(const i of L.ps){const X=P[i].tag;if(!X||X===c.t||!NATION_DEF[X])continue;if(alive(X)){if(c.keep[X]?.[L.id]===false||h&&h!==X&&atWar(X,h))continue;(r.to[X]=r.to[X]||[]).push(i);continue}const a=N_(X)&&N_(X).anx;const k=a&&a!==c.t&&alive(a)?'to':'rv',t=k==='to'?a:X;(r[k][t]=r[k][t]||[]).push(i)}return r}
+/* 哪些省份(勝利點最高的寫出名字,只給文字用):「布拉格等 3 個省份」 */
+function confPl(ps){const s=ps.slice().sort((a,b)=>PV[b]-PV[a]||a-b);return s.length>2?`${pname(s[0])}等 ${s.length} 個省份`:s.map(pname).join('、')}
+/* 一塊地裡哪幾省給誰(0.78.21):寫在同一處,才不會以為整塊都還給戰敗國 */
+function confOrphSeg(r){return[...Object.keys(r.rv).map(x=>`${confPl(r.rv[x])}交給復國的${nm(x)}`),...Object.keys(r.to).map(x=>`${confPl(r.to[x])}${P[r.to[x][0]].tag===x?'歸還原主':'交給'}${nm(x)}`)].join(',')}
 function confOrphText(c,L){const r=confOrph(c,L),n=Object.values(r.rv).concat(Object.values(r.to)).reduce((s,x)=>s+x.length,0);
-  return{all:n>=L.ps.length,txt:[...Object.keys(r.rv).map(x=>`${nm(x)}復國`),...Object.keys(r.to).map(x=>`${P[r.to[x][0]].tag===x?'歸還原主':'交給'}${nm(x)}`)].join('、')}}
+  return{all:n>=L.ps.length,rest:`其餘 ${L.ps.length-n} 個省份`,seg:confOrphSeg(r),txt:[...Object.keys(r.rv).map(x=>`${nm(x)}復國`),...Object.keys(r.to).map(x=>`${P[r.to[x][0]].tag===x?'歸還原主':'交給'}${nm(x)}`)].join('、')}}
 /* 戰敗後成立的中立政府用誰的政體(所有國家相同):親自佔著首都的戰勝國;沒有的話,貢獻點最多的戰勝國。原本沿用戰時的政體(日本投降後還是法西斯)。CAPT=oldreg 關閉 */
 /* 戰敗國是不是先動手的一方(和戰後「審判」同一套判斷,所有國家相同) */
 function confAgg(c){const t=c.t;return c.parts.some(w=>{const k=[t,w].sort().join('-'),d=(S.warStart||{})[k];if(d==null)return false;return(S.warBy||{})[k]===t?!postHit(w,t,d):postHit(t,w,d)})}
@@ -213,7 +217,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
     for(const i of own){if(g<=0)break;const q=S.prov[i];const free=q.sl-q.civ-q.mil-q.dock;const k=Math.min(Math.max(0,free),g);q.mil+=k;g-=k}if(g>0&&own.length){S.prov[own[0]].mil+=g}
     out.push(`${nm(fl.win)}拆走 ${fl.f-n} 座軍工廠,運回後得到 ${got} 座`)}
   // 領土
-  const adm={},rv={};const held=!gw&&confHeld(c),front=confFront(c,all);let stay=false;
+  const adm={},rv={},pa=[]/* 一部分復國或歸還、其餘由佔領國管的地:其餘怎麼處理要到後面才確定,再補進同一行 */;const held=!gw&&confHeld(c),front=confFront(c,all);let stay=false;
   for(const L of c.lots){if(L.kind!=='land')continue;
     if(L.win&&alive(L.win)){for(const i of L.ps){const q=S.prov[i];q.o=L.win;q.c=L.win;delete q.hs;delete q.adm;q.trt=S.day}out.push(`${nm(L.win)}得到${L.n}(${L.price} 點)`);continue}
     // 流標的地:實際佔著的國家暫管;傀儡政府只收回自己陣營佔著(或沒人佔)的地
@@ -222,24 +226,26 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
     const orp=confOrph(c,L),og=new Set();
     for(const X in orp.rv){const e=rv[X]=rv[X]||{ps:[],f:{}};e.ps.push(...orp.rv[X]);const f=h&&N_(h[0]).fac;if(f)e.f[f]=(e.f[f]||0)+orp.rv[X].length;for(const i of orp.rv[X])og.add(i)}
     for(const X in orp.to){for(const i of orp.to[X]){const q=S.prov[i];delete q.hs;delete q.adm;q.o=X;q.c=X;og.add(i)}
-      /* 不能待在那裡的部隊撤回本土 */for(const i of orp.to[X])for(const g of new Set(S.units.filter(u=>u.p===i&&!u.sea&&!canEnter(u.tag,i)).map(u=>u.tag)))confEvict(i,g);
-      out.push(`${L.n}流標,${orp.to[X].length} 個省份${P[orp.to[X][0]].tag===X?'歸還原主':'交給'}${nm(X)}`)}
-    if(og.size>=L.ps.length)continue;
+      /* 不能待在那裡的部隊撤回本土 */for(const i of orp.to[X])for(const g of new Set(S.units.filter(u=>u.p===i&&!u.sea&&!canEnter(u.tag,i)).map(u=>u.tag)))confEvict(i,g)}
+    const seg=confOrphSeg(orp);
+    if(og.size>=L.ps.length){const T=Object.keys(orp.to),R=Object.keys(orp.rv);if(T.length===1&&!R.length)out.push(`${L.n}流標,${og.size} 個省份${P[orp.to[T[0]][0]].tag===T[0]?'歸還原主':'交給'}${nm(T[0])}`);else if(T.length)out.push(`${L.n}流標:${seg}`);continue}
     const back=gw&&(!h||h[0]===gw||allied(gw,h[0]))&&vicOK(c,L);
     /* 維琪:北部沒人佔著的地也由佔領國(標到政府的國家)暫管,不交給維琪 */const hh=h||(!vicOK(c,L)&&vicOcc(c,gw)?[vicOcc(c,gw)]:null);
-    const rest=og.size?`其餘 ${L.ps.length-og.size} 個省份`:'';/* 一部分已經復國或歸還原主 */
-    if(cs.length)out.push(`${L.n}(${cs.map(nm).join('、')}已兌現):${rest}${hh&&!back?`由${nm(hh[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
-    else if(!hh||back)out.push(`${L.n}流標,${rest}歸還${nm(t)}${gw?'(傀儡政府)':''}`);
+    const rest=`其餘 ${L.ps.length-og.size} 個省份`,cn=cs.length?`(${cs.map(nm).join('、')}已兌現)`:'';/* 一部分已經復國或歸還原主:兩邊寫在同一行 */
+    if(og.size){if(hh&&!back)pa.push({k:out.length,by:hh[0],n:L.n+rest,rest});out.push(`${L.n}${cn||'流標'}:${seg}${hh&&!back?'':`,${rest}歸還${nm(t)}${gw?'(傀儡政府)':''}`}`)}
+    else if(cs.length)out.push(`${L.n}${cn}:${hh&&!back?`由${nm(hh[0])}暫管 3 年`:`歸還${nm(t)}${gw?'(傀儡政府)':''}`}`);
+    else if(!hh||back)out.push(`${L.n}流標,歸還${nm(t)}${gw?'(傀儡政府)':''}`);
     for(const i of L.ps){if(og.has(i))continue;const q=S.prov[i];delete q.hs;q.o=t;if(hh&&!back){const h=hh;q.c=h[0];q.adm={by:h[0],until:S.day+CONF_ADM}}else{q.c=t;delete q.adm}}
-    if(hh&&!back)(adm[hh[0]]=adm[hh[0]]||[]).push(L.n)}
-  for(const X in rv){const e=rv[X],f=Object.keys(e.f).sort((a,b)=>e.f[b]-e.f[a])[0]||null;for(const i of e.ps){const q=S.prov[i];delete q.hs;delete q.adm}reviveNation(X,e.ps,null,null,f);out.push(`${nm(X)}復國(${e.ps.length} 個省份${f?`,加入${S.fac[f].n}`:''})`)}
+    if(hh&&!back)(adm[hh[0]]=adm[hh[0]]||[]).push(og.size?L.n+rest:L.n)}
+  for(const X in rv){const e=rv[X],f=Object.keys(e.f).sort((a,b)=>e.f[b]-e.f[a])[0]||null;for(const i of e.ps){const q=S.prov[i];delete q.hs;delete q.adm}reviveNation(X,e.ps,null,null,f);out.push(`${nm(X)}復國(${confPl(e.ps)}${f?`,加入${S.fac[f].n}`:''})`)}
   /* 只剩暫管地,而戰敗國的盟友還在和暫管國作戰:不成立中立政府(原本會擋在兩軍中間,誰都進不去),地留在佔領國手上,盟友可以直接打回來(0.49,所有國家相同)。CAPT=oldrump 關閉 */
   if(held&&Object.keys(adm).length&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){stay=true;for(const x in adm){out.push(`${nm(x)}繼續佔領${adm[x].join('、')}(${front.slice(0,3).map(nm).join('、')}還在作戰,不成立中立政府)`);delete adm[x]}}
   // 暫管會讓戰敗國一塊地都不剩時,不暫管:地直接還給它(戰敗國一定存在,除非土地全被永久拿走)
   if(Object.keys(adm).length&&!c.free&&!c.vic/* 維琪法國已經有南部的領土,不會一塊地都不剩 */&&!all.some(i=>S.prov[i].o===t&&S.prov[i].c===t)){
     for(const i of all){const q=S.prov[i];if(q.o!==t||!q.adm)continue;const by=q.adm.by;delete q.adm;q.c=t;confEvict(i,by)}
     out.push(`原本要暫管的${Object.values(adm).flat().join('、')}改為直接歸還${nm(t)}(否則${nm(t)}會一塊地都不剩)`);for(const x in adm)delete adm[x]}
-  for(const x in adm)out.push(`${nm(x)}暫管${adm[x].join('、')} 3 年`);
+  for(const x of pa)out[x.k]+=`,${x.rest}${stay?`由${nm(x.by)}繼續佔領`:adm[x.by]?`由${nm(x.by)}暫管 3 年`:`歸還${nm(t)}`}`;
+  for(const x in adm){const a=adm[x].filter(n=>!pa.some(p=>p.n===n));/* 只管其餘省份的已經寫在那塊地的那一行 */if(a.length)out.push(`${nm(x)}暫管${a.join('、')} 3 年`)}
   // 政府:有標到 → 傀儡;沒有 → 中立小國(軍隊上限)
   const rump=all.filter(i=>S.prov[i].o===t&&S.prov[i].c===t);
   if(c.free){for(const i of rump)if(P[i].tag===t&&!c.free.home.includes(i))c.free.home.push(i);out.unshift(confFreeDo(t,c.free))}

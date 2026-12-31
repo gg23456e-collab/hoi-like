@@ -1,0 +1,3 @@
+// 真的走下令的程式(orderGo),印出跳出來的提示。SAVE=芬蘭 1939/12/31
+require('../vm789/lib')((G,ev)=>{console.log(G.load());const T=[];G.w.document.getElementById('toasts').prepend=t=>T.push(t.textContent);
+ console.log(ev(`(()=>{const me=S.player,o=[];window.askYes=()=>Promise.resolve(true);for(const [a,b] of [['維堡','列寧格勒'],['凱基薩爾米','金吉謝普'],['蘇奧穆薩爾米','沃德洛澤羅'],['貝柴摩','莫曼斯克']]){const p=P.findIndex((x,i)=>i<NL&&pname(i)===a),r=P.findIndex((x,i)=>i<NL&&pname(i)===b);const us=S.units.filter(u=>u.tag===me&&u.p===p&&!u.sea).slice(0,3);if(!us.length||r<0){o.push(a+' 沒有師');continue}UI.units=us;orderGo(r)}return o.join()})()`));console.log(T.join('\n---\n'))},9)
