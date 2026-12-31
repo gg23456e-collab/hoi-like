@@ -1,0 +1,9 @@
+// node tests/vm7827/price.js   兩封物價信的條件;寄完以後別的信不用重新等 120 天
+require('../vm789/lib')((G,ev)=>{let f=0;const ok=(c,m,x)=>{console.log(c?'ok  ':'FAIL',m,x==null?'':x);if(!c)f++};
+ const set=(t,e,d,lost)=>ev(`(()=>{__reseed(3);newGame('${t}',{exp:true});UI.started=true;const N=N_('${t}');N.war=['${e}'];if(!N_('${e}').war.includes('${t}'))N_('${e}').war.push('${t}');S.day=${d};S.warStart[['${t}','${e}'].sort().join('-')]=0;S.city={s:[],L:{}};if(${lost}){const i=P.findIndex((p,i)=>i<NL&&p.tag==='${t}'&&i!==N.capital&&!colonial('${t}',i));S.city.L[i]=[[100,'${e}',0,'${t}','f'],[200,'${t}',0,'${e}','f']]}S.hm=null;hmS();window.ltrShow=()=>{};return hmList().filter(x=>x[1]==='price').map(x=>x[2]).join('|')})()`);
+ let r;ok((r=set('CHI','JAP',729,1))==='','不到兩年沒有',r);ok((r=set('CHI','JAP',730,1))==='米店的價錢牌改用粉筆寫了。老闆說,這樣比較好擦。','中國滿兩年',r);ok(/^麵包店的/.test(r=set('FRA','GER',900,1)),'法國寫麵包店',r);
+ ok(!/一碗/.test(r=set('CHI','JAP',1500,0)),'本土沒丟過,沒有第二封',r);ok(!/一碗/.test(r=set('FRA','GER',1500,1)),'法國沒有第二封',r);ok(/^昨天能買一袋米,今天能買一碗。\|米店/.test(r=set('CHI','JAP',1500,1)),'中國滿四年、丟過省份',r);
+ // 真的寄:今年額度用完也寄得出去,不加額度;之後別的信只隔 30 天
+ set('CHI','JAP',900,1);const U=()=>ev('JSON.stringify([S.hm.last,S.hm.g0,S.hm.yr&&S.hm.yr.n,Object.keys(S.hm.u).join("|")])');ev(`window.__L=hmList;hmList=()=>__L().filter(x=>x[1]==='price');S.hm.last=700;S.hm.yr={y:dateOf(S.day).y,n:1};S.ltr=null;UI.evq=[];UI.evOpen=false;UI.pauseList=[];hmSend();1`);ok(/粉筆/.test(U())&&ev('S.hm.yr.n')===1&&ev('S.hm.g0')===700,'額度用完也寄、不加額度',U());
+ ev(`S.hm.yr.n=0;hmList=()=>[[5,'cas','甲',null,'']];S.day=925;hmSend();1`);ok(!/甲/.test(U()),'25 天後還不寄別的');ev('S.day=930;hmSend()');ok(/甲/.test(U())&&ev('S.hm.g0')==null&&ev('S.hm.last')===930,'30 天後照常寄別的',U());
+ ev(`hmList=__L;S.day=1100;S.hm.last=930;hmSend();1`);ok(!/一碗/.test(U()),'同一句不會再寄');console.log(f?`有 ${f} 項沒過`:'全部通過')},9);
