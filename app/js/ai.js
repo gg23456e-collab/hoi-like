@@ -365,6 +365,10 @@ function aiDemob(N){if(!S.exp||mobOld()||window.CAPT==='olddmb'||!N.war.length||
   const L=us.filter(u=>!u.sea&&!u.cv&&u.type==='inf'&&u.hg==null&&u.og==null&&!u.vol&&!u.elite&&!u._xf&&!(u._stg>S.day)&&!(u._rf>S.day)&&!cgLock(u)&&!disbandWhy(u)).sort((a,b)=>a.str-b.str||a.id-b.id);
   const out=[];let x=0;for(const u of L){if(out.length>=max||pen(x)<=AI_MOB_CRISIS)break;out.push(u);x+=(UT(u).mp||0)*u.str}
   if(out.length){disbandUnits(N,out);N._dmbN=(N._dmbN||0)+out.length}}
+/* 0.89:練新的步兵師前,步兵裝備先留給現有的師(電腦,所有國家相同):現有部隊的缺額 + 60 天補損失的用量,本土危急時 20 天。CAPT=oldrsv 恢復 */
+const RFL_DAYS=60,RFL_CRISIS=20;
+function rflNeed(N){let g=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea&&u.str<1)g+=(UT(u).eq.inf||0)*(1-u.str);return g+(N._infR||0)*(homeDanger(N)?RFL_CRISIS:RFL_DAYS)}
+function rflOk(N,tp){return !S.exp||window.CAPT==='oldrsv'||!tp.eq.inf||(N.stock.inf||0)>=rflNeed(N)+tp.eq.inf}
 function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))return;if(confCapped(N))return;/* 和會:中立小國軍隊上限 */
   const divs=S.units.filter(u=>u.tag===N.tag).length;if(typeof rdtCap==='function'&&rdtCap(N,divs))return;/* 答應裁軍的期間 */
   /* 新版規則:電腦的擴軍判斷看動員率(和玩家同一條規則):平時不超過門檻,戰時練完後工業懲罰不超過 10% 才繼續練;不再有固定的同時訓練數與師數上限
@@ -375,6 +379,7 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
   while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&(u.type==='arm'||u.cv&&u.cv.t==='arm')).length;
     const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?armPick(N)||'inf':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
+    if(war&&!isArmT(t)&&!rflOk(N,tp))break;
     if(confCapped(N))break;if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war&&!mobOld()&&(homeDanger(N)||capThreat(N))?AI_MOB_CRISIS:war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}

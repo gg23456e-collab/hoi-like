@@ -249,13 +249,13 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
      需求 = 每日用量 × 60 天 + 現有部隊的缺額 + 動員上限還能練的師所需裝備的 1/3(分攤到 180 天);可用 = 庫存 + 目前產量 × 60 天。
      需求大於可用時,把步兵裝備的工廠數調高到補得上缺口,最多占軍工廠的 75%;每次只往新目標走一半,其他既有產線至少留 1 座(不會被關掉重開)。CAPT=oldinfw 恢復 */
   if(infDyn){const st=N.stock.inf||0,pc=N._pInf||0,L=N._infL;
-    if(!L||S.day-L.d>=20){N._infL={d:S.day,s:st,p:pc};const t0=N._infT||0;let tn=0,t1=0;N._infS=0;
+    if(!L||S.day-L.d>=20){N._infL={d:S.day,s:st,p:pc,r:N._rInf||0};/* 0.89:每天補損失用掉的步兵裝備(平滑) */if(L&&L.r!=null){const x=Math.max(0,(N._rInf||0)-L.r)/(S.day-L.d);N._infR=N._infR==null?x:(N._infR+x)/2}const t0=N._infT||0;let tn=0,t1=0;N._infS=0;
       if(L&&N.war.length){const dd=S.day-L.d,use=Math.max(0,(L.s+(pc-L.p)-st)/dd),prod=(pc-L.p)/dd;
         let gap=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq.inf;if(e)gap+=e*(1-u.str)}
         const tp=tplStats(N,'inf');let room=0;if(typeof mobInfo==='function'){const mi=mobInfo(N);room=Math.max(0,Math.floor((mi.thr*mi.pop-mi.sol)/Math.max(1,tp.mp||1)))}
         const need=use*60+gap+room*((tp.eq&&tp.eq.inf)||0)/3,short=need-st-prod*60;N._infS=short>0?1:0;/* 步兵裝備不夠用(坦克工廠看這個決定要不要擴編) */
         if(m>0){let fI=0;for(const l of N.lines)if(l.eq==='inf')fI+=l.f;const perF=fI>0&&prod>0?prod/fI:.5/eqCost(N,'inf');
-          if(short>0)tn=Math.min(.75,(fI+short/60/perF)/m);/* 坦克工廠要留給步兵裝備的下限,只算現有部隊(不算新練的師):庫存要撐得過 180 天的消耗;庫存連缺額都補不滿時,缺的在 60 天內補 */t1=Math.max(0,Math.min(.75,(use+Math.max((gap-st)/180,(gap-st)/60))/perF/m))}}
+          if(short>0)tn=Math.min(.75,(fI+short/60/perF)/m);/* 坦克工廠要留給步兵裝備的下限,只算現有部隊(不算新練的師):庫存要撐得過 180 天的消耗;庫存連缺額都補不滿時,缺的在 60 天內補 *//* 0.89:下限只算補損失用掉的,練新師用掉的不算(CAPT=oldrfl 恢復) */const useR=window.CAPT!=='oldrfl'&&N._infR!=null?Math.min(use,N._infR):use;t1=Math.max(0,Math.min(.75,(useR+Math.max((gap-st)/180,(gap-st)/60))/perF/m))}}
       N._infN=((N._infN||0)+t1)/2;N._infT=(t0+tn)/2/* 平滑:每次只往新目標走一半,避免產線大起大落 */}
     const tg=N._infT||0;if(tg>0){const oth=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0);const wi=tg/(1-tg)*oth;if(wi>w.inf)w.inf=wi}}
   /* 坦克也依需要(電腦,所有國家相同):算法和步兵裝備相同,每 20 天以上量一次。需求 = 實際用量 × 60 天 + 現役裝甲師的缺額的 1/3(分攤到 180 天);步兵裝備夠用時,再加上還能練的新裝甲師所需坦克的 1/3,
@@ -333,7 +333,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
 // 裝備:火砲為選配(有庫存才扣),其餘必須足夠
 const OPT_EQ={art:1,mot:1};
 function canPay(N,tp,f){for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&(N.stock[k]||0)<v*f)return false;return true}
-function pay(N,tp,f,kind){const gs={};for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);if(isGenEq(k)){const g=genTake(N,k,v*f);if(g!=null)gs[k]=g}else N.stock[k]=Math.max(0,N.stock[k]-v*f);if(N.rcv)aidUse(N,k,v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}return gs/* 拿到的各項裝備平均代數 */}
+function pay(N,tp,f,kind){const gs={};for(const[k,v]of Object.entries(tp.eq)){const x=Math.min(N.stock[k],v*f);if(k==='inf'&&kind==='re')N._rInf=(N._rInf||0)+x;if(isGenEq(k)){const g=genTake(N,k,v*f);if(g!=null)gs[k]=g}else N.stock[k]=Math.max(0,N.stock[k]-v*f);if(N.rcv)aidUse(N,k,v*f);if(kind&&N.tag===S.player)eqFlow(N,kind,k,x)}return gs/* 拿到的各項裝備平均代數 */}
 // 玩家的裝備流向:每 30 天一期,顯示上一期(生產/補充/訓練)
 function eqFlow(N,kind,k,x){let F=N.eqF;if(!F||S.day-F.d0>=30){if(F)N.eqFL={d:S.day-F.d0,pr:F.pr,re:F.re,tr:F.tr};F=N.eqF={d0:S.day,pr:{},re:{},tr:{}}}F[kind][k]=(F[kind][k]||0)+x}
 function deployProv(N){const q=S.prov[N.capital];if(q&&q.c===N.tag)return N.capital;let b=-1,bv=-1;S.prov.forEach((x,i)=>{if(x.c===N.tag&&x.o===N.tag&&PV[i]>bv&&!hostileAdj(N.tag,i)){bv=PV[i];b=i}});if(b<0)S.prov.forEach((x,i)=>{if(x.c===N.tag&&PV[i]>bv){bv=PV[i];b=i}});return b}
