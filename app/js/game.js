@@ -297,7 +297,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   {const tot0=N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);let over=tot0-Math.max(N.cDock,N.ships.length);if(over>0){const chg=[];for(let i=N.ships.length-1;i>=0&&over>0;i--){const s=N.ships[i],d=Math.min(10,s.d||5),cut=Math.min(over,d-1);if(cut>0){if(s.d0==null)s.d0=d;s.d=d-cut;over-=cut;chg.unshift(`第 ${i+1} 項${SHIPS[s.t].n} ${d}→${s.d} 座`)}}
     if(N.tag===S.player)log(`造艦分配合計 ${tot0} 座,超過現有的 ${N.cDock} 座造船廠,已從最後一項往前縮減:${chg.slice(0,6).join('、')}${chg.length>6?` 等 ${chg.length} 項`:''}。造船廠增加時照原本的數量補回;想先保住哪一項,到造船廠清單按 ↑ 往前排。`,'warn')}
    else if(over<0)for(const s of N.ships){if(over>=0)break;if(s.d0!=null&&s.d<s.d0){const add=Math.min(-over,s.d0-s.d);s.d+=add;over+=add;if(s.d>=s.d0)s.d0=null}}}
-  let docks=N.cDock;
+  let docks=Math.max(0,N.cDock-(shpOn()?N.repD||0:0));/* 修船用掉的 */
   for(const s of N.ships){if(docks<=0)break;const d=Math.min(docks,s.d||5);docks-=d;s.prog+=d*mult*dockResMult(N)*(1+(m.shipOut||0));
     if(s.prog>=SHIPS[s.t].cost){
       // 沒有安全的本國海域時,完工的船留在港內,等到有安全海域才下水(這段期間這條船台不再累積進度)
@@ -458,8 +458,8 @@ function seaRoute(from,to,tag){const A=P[from].s,B=new Set(P[to].s);if(!A.length
 // 每個海域到目標省份沿岸海域的距離(格數;0 = 目標沿岸海域本身)
 function seaDistTo(to,tag){const d=new Map();const q=[];for(const z of P[to].s){d.set(z,0);q.push(z)}
   for(let i=0;i<q.length;i++){const z=q[i],v=d.get(z);for(const y of seaNb(z,tag))if(!d.has(y)){d.set(y,v+1);q.push(y)}}return d}
-function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow;return s*m.nav*p2MedNav(f)}
-function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow;return s*m.nav*p2MedNav(f)}
+function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow*shipMul(f,k);return s*m.nav*p2MedNav(f)}
+function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow*shipMul(f,k);return s*m.nav*p2MedNav(f)}
 /* 制海權不足的原因:雙方戰力(相鄰海域的艦隊算四成)與敵艦在哪片海域 */function seaCtlTxt(tag,z){const c=seaControl(tag,z),at={};for(const f of S.fleets)if(atWar(tag,f.tag)&&(f.z===z||SEA(z).n.includes(f.z))&&surfStr(f)>0)at[f.z]=(at[f.z]||0)+surfStr(f)*(f.z===z?1:.4);
   const L=Object.keys(at).sort((a,b)=>at[b]-at[a]).slice(0,3).map(x=>SEA(+x).name);return `我方戰力 ${Math.round(c.mine)}、敵方 ${Math.round(c.en)}${L.length?`(敵艦在${L.join('、')})`:''}${c.mine<=0?',要先派水面艦隊過去':',要不低於敵方'};旁邊海域的艦隊算四成`}
 function seaControl(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const s=surfStr(f)*w;if(allied(tag,f.tag))mine+=s;else if(atWar(tag,f.tag))en+=s}return{mine,en}}
@@ -1604,10 +1604,10 @@ function navalDay(){
     f.prog+=1;if(f.prog>=(isSubFleet(f)?1.6:1.3)){mv.push([f,f.z]);f.z=f.path.shift();f.prog=0}}
   /* 交錯而過的敵對艦隊(同一天互換位置)視為相遇:後者退回原海域,雙方在同一海域交戰(所有國家相同;CAPT=oldcross 恢復) */
   if(S.exp&&window.CAPT!=='oldcross'&&mv.length>1)for(const[f,a]of mv)for(const[g,b]of mv){if(g===f||f.z!==b||g.z!==a||a===b||!atWar(f.tag,g.tag))continue;if(isSubFleet(f)&&isSubFleet(g))continue;g.path.unshift(g.z);g.z=b}
-  const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
+  const fought=new Set();/* 當天交戰的艦隊:不修船 */const byZ=new Map();for(const f of S.fleets){if(!byZ.has(f.z))byZ.set(f.z,[]);byZ.get(f.z).push(f)}
   for(const[z,fl]of byZ){if(fl.length<2)continue;
     /* 只有潛艇的艦隊之間不交戰(潛艇彼此幾乎無法發現、攻擊;所有國家相同) */const subVs=(a,b)=>S.exp&&window.CAPT!=='oldss'&&isSubFleet(a)&&isSubFleet(b);
-    for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag)&&!subVs(f,g));if(!en.length)continue;
+    for(const f of fl){const en=fl.filter(g=>atWar(f.tag,g.tag)&&!subVs(f,g));if(!en.length)continue;fought.add(f.id);for(const g of en)fought.add(g.id);
       S.navB=S.navB||{};if(!S.navB[z]){S.navB[z]={d:S.day,loss:{},tags:[],seen:S.day};/* 我國艦隊在場、而且有和我國交戰的艦隊時才算我方海戰(第三國之間的海戰只寫紀錄,不暫停) */if(fl.some(x=>x.tag===S.player)&&fl.some(x=>atWar(S.player,x.tag))){const pl=S.player;let mine=0,en2=0;for(const x of fl){if(x.tag===pl||allied(pl,x.tag))mine+=navStr(x);else if(atWar(pl,x.tag))en2+=navStr(x)}S.navB[z].p0=mine;/* 懸殊的小海戰(弱的一方不到 30,強的一方 3 倍以上):自動暫停另成一類。1 = 我方弱,2 = 我方強 */const sm=S.navB[z].sm=mine<30&&en2>=mine*3?1:en2<30&&mine>=en2*3?2:0;
           const msg=`${SEA(z).name}爆發海戰:我方戰力 ${Math.round(mine)}、敵方 ${Math.round(en2)}${en2>mine?`(敵方約為我方的 ${(en2/Math.max(1,mine)).toFixed(1)} 倍)`:''}。${en2>mine?'打不贏可以在海軍頁把艦隊調走,':''}海戰會持續到一方離開或全滅`;
           log(msg,'warn');/* 懸殊的小海戰:同一片海域 30 天內只暫停一次(原本對方每次離開再回來都重新暫停);戰報照寫 */const P0=S.navP=S.navP||{},rep=sm&&P0[z]&&P0[z].s===sm&&S.day-P0[z].d<NAVS_CD;if(sm&&!rep)P0[z]={d:S.day,s:sm};if(!rep&&typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit(sm?'navs':'navb',msg,false,+z)}else if(fl.some(x=>allied(S.player,x.tag)))log(`盟軍在${SEA(z).name}與敵軍交戰(我國艦隊未參戰)。`,'');else if(fl.some(x=>x.tag===S.player)){const ts=[...new Set(fl.filter(x=>x.tag!==S.player).map(x=>nm(x.tag)))];log(`${SEA(z).name}有其他國家的海戰(${ts.join('、')}),我國艦隊沒有參與。`,'')}}const nb=S.navB[z];nb.seen=S.day;for(const x of fl)if(!nb.tags.includes(x.tag)&&fl.some(y=>atWar(x.tag,y.tag)))nb.tags.push(x.tag);if(S.player){const w=nb.pw=nb.pw||[];for(const x of fl)if(!w.includes(x.tag)&&atWar(S.player,x.tag))w.push(x.tag)}/* 只記真的在交戰的國家:同一海域停著的中立國艦隊不算 */
@@ -1622,7 +1622,7 @@ function navalDay(){
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
   navalNews();flushAnnih();flushBtStart();
   if(S.fleets.length!==before)S.dirtyMap=true;
-  for(const f of S.fleets){if(P.length&&SEA(f.z).p.some(p=>S.prov[p].c===f.tag))for(const k of SHIP_KEYS)f.dmg[k]*=.97}
+  if(shpOn())shipRepair(fought);else for(const f of S.fleets){if(P.length&&SEA(f.z).p.some(p=>S.prov[p].c===f.tag))for(const k of SHIP_KEYS)f.dmg[k]*=.97}
 }
 // 海戰結束(該海域當天沒有交火)時,發出雙方損失的總結
 function navalNews(){if(!S.navB)return;for(const z of Object.keys(S.navB)){const nb=S.navB[z];if(nb.seen===S.day)continue;delete S.navB[z];
@@ -1644,8 +1644,8 @@ function wipeTxt(fs){const c={},b={};let nw=0;for(const f of fs){for(const[k,n]o
   const tx=o=>SHIP_KEYS.filter(k=>o[k]).map(k=>`${SHIPS[k].n} ${o[k]} 艘`).join('、');const tc=tx(c),tb=tx(b);const t=tb&&tb!==tc?`這場海戰損失 ${tb};成軍以來累計損失 ${tc}`:tb?`損失 ${tb}`:tc?`成軍以來累計損失 ${tc}`:'';
   return t?`(${t}${nw?(fs.length>1?`;其中 ${nw} 支是剛下水、正前往主力艦隊的新艦`:',剛下水、正前往主力艦隊途中'):''})`:''}
 function fleetHP(f){let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].hp;return s}
-function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;g.dmg[k]+=dmg*g.ships[k]*SHIPS[k].hp/tot;
-  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp){g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;(g._lost=g._lost||{})[k]=(g._lost[k]||0)+1;/* 全軍覆沒時寫出損失了哪些船 */if(by)ctbAdd(g.tag,by,CTB_NAV,SHIPS[k].cost);{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1;const bk=g.z+'|'+nb.d;if(!g._lb||g._lb.k!==bk)g._lb={k:bk,c:{}};g._lb.c[k]=(g._lb.c[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))logLoss(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
+function applyNavDmg(g,dmg,by){const tot=fleetHP(g)||1;for(const k of SHIP_KEYS){if(!g.ships[k])continue;const x=dmg*g.ships[k]*SHIPS[k].hp/tot;g.dmg[k]+=x;/* 0.91:傷害一半打沉、一半留在船上 */let q=shpOn()?sinkQuota(g,k,x):1e9;
+  while(g.ships[k]>0&&g.dmg[k]>=SHIPS[k].hp&&(q>0||g.dmg[k]>=g.ships[k]*SHIPS[k].hp)){q--;g.dmg[k]-=SHIPS[k].hp;g.ships[k]--;(g._lost=g._lost||{})[k]=(g._lost[k]||0)+1;/* 全軍覆沒時寫出損失了哪些船 */if(by)ctbAdd(g.tag,by,CTB_NAV,SHIPS[k].cost);{const nb=S.navB&&S.navB[g.z];if(nb){const L=nb.loss[g.tag]=nb.loss[g.tag]||{};L[k]=(L[k]||0)+1;const bk=g.z+'|'+nb.d;if(!g._lb||g._lb.k!==bk)g._lb={k:bk,c:{}};g._lb.c[k]=(g._lb.c[k]||0)+1}}if(g.tag===S.player&&(k==='bb'||k==='cv'))logLoss(`我方一艘${SHIPS[k].n}在${SEA(g.z).name}被擊沉!`,'bad');else if(by===S.player&&(k==='bb'||k==='cv'))log(`擊沉${nm(g.tag)}一艘${SHIPS[k].n}!`,'good')}}}
 // 艦隊路線上的危險海域:敵方水面戰力大於「我方在該海域的戰力 + 這支艦隊」
 function fleetDanger(f,path){const own=surfStr(f);const out=[];for(const z of path){if(z<NL)continue;const c=seaControl(f.tag,z);if(c.en>0&&c.en>c.mine+own)out.push({z,r:c.en/Math.max(1,own)})}return out}
 // 避開危險海域的路線(找不到時回傳 null);目的地本身不避開

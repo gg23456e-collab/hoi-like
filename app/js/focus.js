@@ -22,7 +22,7 @@ const FX={
     if(N.tag===S.player&&LZ.moved!=null)log(`國策獲得的艦艇:${SEA(LZ.moved).name}有較強的敵方艦隊,改在${SEA(z).name}下水。`,'warn');else if(N.tag===S.player&&LZ.danger)log(`國策獲得的艦艇在${SEA(z).name}下水,但附近沒有安全的本國海域,請盡快調離。`,'warn')},
   // 把本國艦艇交給別國:從艦艇最多的艦隊扣起,交出的數量以實際擁有的為準,在對方的下水海域成軍
   giveShips(N,t,o){if(!alive(t)||lendFoe(N.tag,t))return;const got={};for(const[k,v]of Object.entries(o)){let need=v;const fs=S.fleets.filter(f=>f.tag===N.tag&&(f.ships[k]||0)>0).sort((a,b)=>b.ships[k]-a.ships[k]);
-      for(const f of fs){if(need<=0)break;const x=Math.min(need,f.ships[k]);f.ships[k]-=x;if(f.dmg&&!f.ships[k])f.dmg[k]=0;need-=x;got[k]=(got[k]||0)+x}}
+      for(const f of fs){if(need<=0)break;const x=Math.min(need,f.ships[k]);if(f.dmg&&f.ships[k])f.dmg[k]*=1-x/f.ships[k];f.ships[k]-=x;if(f.dmg&&!f.ships[k])f.dmg[k]=0;need-=x;got[k]=(got[k]||0)+x}}
     S.fleets=S.fleets.filter(f=>Object.values(f.ships).some(v=>v>0));const n=Object.values(got).reduce((a,b)=>a+b,0);
     if(n)FX.ships(N_(t),got);if(N.tag===S.player||t===S.player)log(n?`${nm(N.tag)}交給${nm(t)} ${Object.entries(got).map(([k,v])=>SHIPS[k].n+' '+v+' 艘').join('、')}。`:`${nm(N.tag)}沒有可以交出的艦艇。`,n?'good':'warn')},
   claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){const o=justOld(N,t);N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。${o?`原本對${nm(o)}的戰爭藉口作廢。`:''}`,'good')}},
