@@ -1288,7 +1288,8 @@ function btCause(t,o){const s=t.sn;if(!s)return null;const more=n=>t.maxD>=n+2&&
 // 開始交戰寫進日誌:我方進攻每天合併成一則;敵軍進攻我方的重要城市(勝利點 5 以上或首都)個別寫
 function btStart(b){const pl=S.player;if(!pl)return;const q=S._bs=S._bs&&S._bs.d===S.day?S._bs:{d:S.day,a:[],dd:[]};
   if(b.at===pl)q.a.push(`${pname(b.E)}(${b.nAall} 對 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)})`);
-  else if(b.dt===pl&&(PV[b.E]>=5||N_(pl).capital===b.E))q.dd.push(`${nm(b.at)}開始進攻${pname(b.E)}:敵軍 ${b.nAall} 師對我方 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)}。`)}
+  else if(b.dt===pl&&(PV[b.E]>=5||N_(pl).capital===b.E))q.dd.push(`${nm(b.at)}開始進攻${pname(b.E)}:敵軍 ${b.nAall} 師對我方 ${b.nDall} 師,戰力比 ${b.r.toFixed(2)}。`);
+  /* 首都被進攻:記下來給每月「最重要的事」用(戰報只留 300 則,會被擠掉) */if(b.dt===pl&&N_(pl).capital===b.E){const L=S.capAt=S.capAt||[];L.push([S.day,b.at,b.E]);if(L.length>60)L.shift()}}
 function flushBtStart(){const q=S._bs;if(!q||q.d!==S.day)return;S._bs=null;
   if(q.a.length)log(`開始進攻 ${q.a.length} 處:${q.a.slice(0,5).join('、')}${q.a.length>5?` 等`:''}。`,'','mil');for(const m of q.dd.slice(0,3))log(m,'warn','mil')}
 function btFinish(){for(const[E,t]of BT){if(t.seen===S.day)continue;BT.delete(E);

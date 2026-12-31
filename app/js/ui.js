@@ -1555,8 +1555,8 @@ function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:
     <select data-aidv="rk">${Object.keys(EQ).map(k=>opt(k,A.rk)).join('')}<option value="fac"${A.rk==='fac'?' selected':''}>軍工廠(3 個月)</option></select><input type="number" min="1" data-aidv="rn" value="${esc(String(A.rn))}" style="width:70px"><button class="sm" data-act="aidreq"${left>0?' disabled':''}>請求</button></div>`}
   const L=aidS().filter(a=>(a.f===N.tag&&a.t===T.tag)||(a.f===T.tag&&a.t===N.tag));
   for(const a of L){const out=a.f===N.tag;const txt=a.k==='eq'?`${out?'送往':'來自'}${esc(nm(out?a.t:a.f))}:${EQ[a.e].n} ${a.n},約 ${Math.max(0,a.arr-S.day)} 天後送達`:
-      `${out?'借給':'借自'}${esc(nm(out?a.t:a.f))}:軍工廠 ${a.n} 座,${a.on?`剩 ${Math.max(0,a.end-S.day)} 天`:`約 ${Math.max(0,a.arr-S.day)} 天後開始生產`}`;
-    h+=`<div class="row"><span class="grow small">${txt}</span>${a.k==='fac'&&out?`<button class="sm" data-act="aidrecall" data-k="${a.id}">提前收回</button>`:''}</div>`}
+      `${out?'借給':'借自'}${esc(nm(out?a.t:a.f))}:軍工廠 ${a.n} 座,${a.on?`剩 ${Math.max(0,a.end-S.day)} 天`:`約 ${Math.max(0,a.arr-S.day)} 天後開始生產`}`,gt=aidGateTxt(a);
+    h+=`<div class="row"><span class="grow small">${txt}${gt?'。'+linkPlaces(esc(gt)):''}</span>${a.k==='fac'&&out?`<button class="sm" data-act="aidrecall" data-k="${a.id}">提前收回</button>`:''}</div>`}
   return h}
 // 同陣營盟友正在交戰、但我國還沒參戰的對象(用來提示「加入盟友的戰爭」)
 function allyWarFoes(N){if(!N.fac||!S.fac[N.fac])return[];const o=new Set();for(const m of S.fac[N.fac].m)if(m!==N.tag&&alive(m))for(const e of N_(m).war)if(alive(e)&&!atWar(N.tag,e)&&!allied(N.tag,e))o.add(e);return[...o]}

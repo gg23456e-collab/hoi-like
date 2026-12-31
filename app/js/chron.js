@@ -101,7 +101,20 @@ function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.le
 function chronTopW(l){const m=l.msg,pv=()=>{const i=P.findIndex((x,i)=>i<NL&&PV[i]>=CHRON_CITY_PV&&m.includes(pname(i)));return i<0?0:Math.min(9,PV[i]/3)};
   if(l.k==='mail')return 0;if(m==='我國投降。')return 100;if(l.k==='war')return /宣戰。$/.test(m)?95:70;if(/停戰。$/.test(m))return 92;if(/^敵國.*投降。$/.test(m))return 90;if(/的首都/.test(m))return 88;
   if(/失守/.test(m))return 75+pv();if(/^盟國.*投降。$/.test(m))return 74;if(/^收復/.test(m))return 65+pv();if(/攻佔/.test(m))return 60+pv();if(/被殲滅。$/.test(m))return 62;if(/殲滅/.test(m))return 58;return{dip:50,loss:48,win:46,hold:35,gen:30,ask:28,aid:20,focus:15}[l.k]||10}
+/* 本土省份的得失和首都被進攻(0.78.27):編年史只記勝利點 5 以上的城市,小國丟了省份月報會寫「沒有大事」。所有國家同一套;從城市歷史紀錄算,不靠戰報。回傳 {w:重要程度, msg} */
+function chronHomeMon(a,b){const me=S.player,N=N_(me),ours=c=>c===me||allied(me,c),lost=[],rec=[],fl=[],lf=[],occ=[];
+  for(const k in S.city&&S.city.L||{}){const i=+k;if(!homeLand0(me,i))continue;const E=S.city.L[k].filter(l=>l[0]>=a&&l[0]<b&&l[4]==='f'&&ours(l[3])!==ours(l[1]));if(!E.length)continue;const z=E[E.length-1],was=ours(E[0][3]),now=ours(z[1]);
+    if(was&&!now){lost.push(i);if(!occ.includes(z[1]))occ.push(z[1])}else(was?fl:now?rec:lf).push(i)}
+  const dl=i=>S.city.L[i].filter(l=>l[0]<b).pop()[0],/* 最多寫四個:挑勝利點高的,照發生的先後列 */J=L=>{return L.slice().sort((x,y)=>PV[y]-PV[x]).slice(0,4).sort((x,y)=>dl(x)-dl(y)).map(pname).join('、')+(L.length>4?` 等 ${L.length} 個省份`:'')};
+  const cap=lost.find(i=>i===N.cap0||i===N.capital),at=(S.capAt||[]).find(x=>x[0]>=a&&x[0]<b&&x[2]===N.capital);
+  const T=[];let w=0;const rest=L=>{const x=[L.length&&`丟了${J(L)}`,rec.length&&`收復了${J(rec)}`].filter(Boolean).join(',');if(x)T.push(`這個月還${x}。`)};
+  if(cap!=null){w=85;T.push(`首都${pname(cap)}失守,被${nm(S.city.L[cap].filter(l=>l[0]<b).pop()[1])}佔領。`);rest(lost.filter(i=>i!==cap))}
+  else if(at){w=68;const w0=(S.warStart||{})[[me,at[1]].sort().join('-')]??0;T.push(`${nm(at[1])}${S.capAt.some(x=>x[0]<a&&x[0]>=w0&&x[1]===at[1]&&x[2]===at[2])?'再次':'開始'}進攻首都${pname(at[2])}。`);rest(lost)}
+  else if(lost.length){w=Math.min(60,46+2*lost.length);T.push(`${J(lost)}被${occ.map(nm).join('、')}佔領${rec.length?`,收復了${J(rec)}`:''}。`)}
+  else if(rec.length){w=Math.min(56,45+2*rec.length);T.push(`收復了${J(rec)}。`)}
+  if(fl.length)T.push(`${J(fl)}一度失守,又收復了。`);if(lf.length)T.push(`${J(lf)}收復以後又失守。`);if(!w&&T.length)w=46;return T.length?{w,msg:T.join('')}:null}
 function chronTop(){const x=dateOf(S.day),y=x.m===1?x.y-1:x.y,m=x.m===1?12:x.m-1,a=dayOf(y,m,1),b=S.day-x.d+1,inM=l=>l.d>=a&&l.d<b;let best=null,w=0;for(const l of S.chron||[])if(inM(l)){const v=chronTopW(l);if(v>w){w=v;best=l}}
+  {const h=chronHomeMon(a,b);if(h&&h.w>w){S.mTop={y,m,msg:h.msg};return}}
   if(w<30){const g=S.log.filter(l=>l.kind==='big'&&inM(l)).pop();if(g)best=g}
   S.mTop={y,m,msg:best?best.msg.length>90?best.msg.slice(0,best.msg.indexOf('。')>0&&best.msg.indexOf('。')<90?best.msg.indexOf('。')+1:88)+(best.msg.indexOf('。')>0&&best.msg.indexOf('。')<90?'':'…'):best.msg:'沒有大事。'}}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily();if(chronOn()&&dateOf(S.day).d===1)chronTop();if(chronOn()&&S.chronW){chronHold();chronFlips()}}catch(e){}return r}}
