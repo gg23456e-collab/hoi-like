@@ -208,6 +208,7 @@ const mailTel=q=>/來電$/.test(q.h||'');
 function postHTML(q){const d=dateOf(q.d),c=mailCity(q),dt=`${d.y}.${d.m}.${d.d}`;
   if(mailTel(q))return `<div class="mtel" title="電報">電報<br><span>${dt}</span></div>`;
   const t=q.t&&NATION_DEF[q.t]?q.t:S.player,r=stmH(q.d+q.x.slice(0,4))%25-12;
+  if(q.ns)return `<div class="mstamp" title="${mxE(q.n||cityNm(t,q.d))}的郵票,沒有寄出">${stampSVG(t)}</div>`;/* 沒有寄出的信:沒有郵戳 */
   return `<div class="mstamp" title="${mxE(q.n||(typeof cityNm==='function'?cityNm(t,q.d):nm(t)))}的郵票${c?`,${mxE(c)}寄出`:''}">${stampSVG(t)}<svg class="mpost" viewBox="0 0 60 60" width="56" height="56" style="transform:rotate(${r}deg)" aria-hidden="true"><circle cx="30" cy="30" r="26"/><circle cx="30" cy="30" r="22"/>${c?`<text x="30" y="24" font-size="${c.length>4?7:9}">${mxE(c.slice(0,7))}</text><path d="M9 29h42"/><text x="30" y="40" font-size="8">${dt}</text>`:`<text x="30" y="33" font-size="8.5">${dt}</text>`}</svg></div>`}
 /* 寄信時記下城市:國名來信用當時的首都;首都在敵人手上時用它還控制的最大本土城市,一個都沒有就只蓋日期 */
 function mailFrom(t){const N=N_(t),c=N&&N.capital;if(!N||!N.alive)return -1;if(c!=null&&c>=0&&(S.prov[c].c===t||allied(t,S.prov[c].c)))return c;let b=-1;for(let i=0;i<NL;i++)if(PV[i]>=3&&P[i].tag===t&&S.prov[i].c===t&&(b<0||PV[i]>PV[b]))b=i;return b}

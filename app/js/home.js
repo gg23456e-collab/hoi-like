@@ -89,4 +89,15 @@ function hmSend(){const H=hmS();if(S.day-H.last<HM_PGAP||S.ltr&&S.day-S.ltr.last
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   const Y=hmYr(H),g0=H.g0??H.last/* 上一封不是物價信的日子 */;const q=hmList().filter(x=>x[1]==='peace'||x[1]==='bill'||S.day-(x[1]==='price'?H.last:g0)>=HM_GAP).filter(x=>hmFree(x[1])||Y.n<HM_YR).filter(x=>x[1]==='back'||H.cat[x[1]]==null||S.day-H.cat[x[1]]>=HM_CAT).sort((a,b)=>b[0]-a[0])[0];if(!q)return;const[,c,x,f,w]=q;H.n++;if(!hmFree(c))Y.n++;const quiet=c==='back'&&H.pop!=null&&S.day-H.pop<HM_POP;if(c==='back'&&!quiet)H.pop=S.day;if(c==='price')H.g0=g0;else delete H.g0;H.last=S.day;H.u[x]=1;H.cat[c]=S.day;
   const me=S.player,ti=f?`國內來信(${f})`:'國內來信';mailAdd(me,ti,x,w,f?null:hmCity(x));chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(me,ti,`${x}\n\n(${w})`,quiet)}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(hmOn()){hmTrack();hmSend()}}catch(e){if(!window._hmErr){window._hmErr=1;console.error(e)}}return r}}
+/* 敵國士兵沒寄出的家書(0.84.1):我軍殲滅一個離家很遠的敵國師以後,在戰場上撿到。所有國家規則相同,一局最多一封,只有文字。CAPT=nofar 關閉。
+   離家很遠 = 離那一國首都 FAR.KM 公里以上,而且 FAR.NEAR 公里內沒有它原本的土地或它附屬國的土地(蘇聯師在滿洲不算);志願軍算派出國。S.far={d,p,t:哪一國} 等著寄,{end:1} 寄過了 */
+const FAR={KM:4000,NEAR:1500,WAIT:3,TTL:60};
+const FAR_L=['親愛的媽媽,我也不知道這裡是哪裡。地圖上有,但是我們沒有人會唸。','這裡的人問我從哪裡來。我指給他看,地圖不夠大。','出發的時候說只是站崗。沒有人說,是站在這麼遠的地方。'];
+function farLoss(d,by){if(!hmOn()||by!==S.player||S.far||window.CAPT==='nofar')return;const t=d.vol||d.tag,N=N_(t),c=N&&(N.cap0!=null?N.cap0:N.capital);if(c==null||c<0||km(c,d.p)<FAR.KM)return;
+  for(let q=0;q<NL;q++){const o=P[q].tag;if((o===t||o&&N_(o)&&N_(o).over===t)&&km(q,d.p)<FAR.NEAR)return}
+  S.far={d:S.day,p:d.p,t,n:nm(t)}}
+function farSend(){const F=S.far;if(!F||F.end||S.day<F.d+FAR.WAIT)return;if(S.day>F.d+FAR.TTL){delete S.far;return}/* 一直有別的信:這次不寄,以後再撿到還可以 */
+  if(S.hm&&S.hm.last===S.day||S.ltr&&S.ltr.last===S.day)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
+  const x=FAR_L[Math.floor(rh('farltr')*FAR_L.length)%FAR_L.length],ti='沒有寄出的信',w=`${hmYm(F.d)},我軍在${pname(F.p)}殲滅了${F.n}的部隊。這封信是在那裡撿到的。`;S.far={end:1};
+  mailAdd(F.t,ti,x,w);mailBox()[mailBox().length-1].ns=1;chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(F.t,ti,`${x}\n\n(${w})`)}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(hmOn()){hmTrack();hmSend();farSend()}}catch(e){if(!window._hmErr){window._hmErr=1;console.error(e)}}return r}}

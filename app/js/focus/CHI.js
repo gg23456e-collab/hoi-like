@@ -141,9 +141,11 @@ const WL_SAY={SHX:['太原的倉庫,鑰匙有兩把。一把先給你,另一把�
   GXC:['番號可以改。開飯的時間,還是照廣西的。','路可以一起走,隊伍我們自己帶。'],
   YUN:['鐵路的時刻表一起送上。火車要是晚了,那是它本來就會晚。','昆明太遠了。請帖走到的時候,菜已經涼了。'],
   XSM:['馬交給你們。名字請不要改,牠們只聽原來的。','草原上沒有圍牆,我們也不打算現在蓋。'],
-  PRC:['行李很少,書比較多。搬進去以前,先借一張桌子開會。','仗一起打,窯洞還是我們自己住。','上次說的還算數。茶可以再喝一杯。'/* 第二次以後的婉拒 */]};
+  PRC:['行李很少,書比較多。搬進去以前,先借一張桌子開會。','仗一起打,窯洞還是我們自己住。','上次說的還算數。茶可以再喝一杯。','您上次問的時候,窯洞還有空房。現在住滿了。'/* 第二次、第三次以後的婉拒 */]};
 /* 玩家是國民政府、對方由電腦決定:視窗寫出對方的話和實際結果(數字取併入前後的差,不另外算) */
-function wlReply(C,t,ev){const T=N_(t),n=nm(t),q=`${T.leader||n}回覆:「${WL_SAY[t][ev.ok?0:WL_SAY[t][2]&&S.ltr&&S.ltr.m&&S.ltr.m['annex:'+t]?2:1]}」`,cnt=()=>{const o={p:0,civ:0,mil:0,dock:0,u:0};for(let i=0;i<NL;i++){const x=S.prov[i];if(x.c===C.tag){o.p++;o.civ+=x.civ;o.mil+=x.mil;o.dock+=x.dock}}for(const u of S.units)if(u.tag===C.tag&&!u.dead)o.u++;return o};
+/* 第幾次婉拒:S.wlNo[t] = 之前婉拒過幾次(0.84.1 以前的存檔只知道有沒有婉拒過) */
+function wlNo(t){const M=S.wlNo=S.wlNo||{},n=M[t]!=null?M[t]:S.ltr&&S.ltr.m&&S.ltr.m['annex:'+t]?1:0;M[t]=n+1;return WL_SAY[t][Math.min(1+n,WL_SAY[t].length-1)]}
+function wlReply(C,t,ev){const T=N_(t),n=nm(t),q=`${T.leader||n}回覆:「${ev.ok?WL_SAY[t][0]:wlNo(t)}」`,cnt=()=>{const o={p:0,civ:0,mil:0,dock:0,u:0};for(let i=0;i<NL;i++){const x=S.prov[i];if(x.c===C.tag){o.p++;o.civ+=x.civ;o.mil+=x.mil;o.dock+=x.dock}}for(const u of S.units)if(u.tag===C.tag&&!u.dead)o.u++;return o};
   const out=(ti,h,L)=>{log(`${h}${q}`,ev.ok?'good':'warn','dip');if(typeof showEvent==='function')showEvent(null,ti,`${h}\n\n${q}\n\n${L.map(x=>'・'+x).join('\n')}`,[['了解',()=>{}]])};
   if(!ev.ok){ltrMark('annex',t);const cd=(C.decCd||{})['chi_invite:'+t]-S.day,dd=DECISIONS.chi_invite.cd;out(`${n}的回覆`,`${n}婉拒了國民政府的邀請。`,[`主要原因:${ev.why.join('、')||'整體條件不足'}。`,'領土、部隊、工廠都沒有變化。',`${cd>0?cd:dd} 天後可以再邀請;原因沒有改變的話,再次邀請也會被婉拒。`]);return}
   const a=cnt(),s0=C.stab||0;integrateWarlord(C,t);if(T.alive)return;const b=cnt(),pc=x=>Math.round(x*100),f=[['民用',b.civ-a.civ],['軍工',b.mil-a.mil],['船塢',b.dock-a.dock]].filter(x=>x[1]>0).map(x=>`${x[0]} ${x[1]} 座`).join('、');

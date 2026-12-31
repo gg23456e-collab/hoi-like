@@ -108,8 +108,8 @@ function aidTrack(f,t,ic,fd){const o=((S.aidOut=S.aidOut||{})[f]=S.aidOut[f]||{}
 function aidLendMonthly(){for(const N of Object.values(S.nations)){if(!N.alive||!N.lendOut)continue;for(const t in N.lendOut)if(alive(t)&&N.lendOut[t]>0)aidTrack(N.tag,t,0,N.lendOut[t]*30)}}
 const _aEsc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
 function aidResultHTML(N,T){const r=S.aidOut&&S.aidOut[N.tag]&&S.aidOut[N.tag][T.tag];if(!r)return'';const dv=S.units.filter(u=>u.tag===T.tag&&!u.sea).length,en=aidEnFront(T.tag);const d=dateOf(r.d0);
-  const sent=[];if(r.ic>=1)sent.push(`裝備約 ${Math.round(r.ic)} 工業點`);if(r.fd>=1)sent.push(`借出軍工廠共 ${Math.round(r.fd)} 座·天`);
-  return `<div class="small" style="margin:4px 0 8px;padding:6px 8px;border:1px solid #4a5a44;border-radius:6px"><b>援助成果</b>(從 ${d.y}/${d.m}/${d.d} 第一次援助到現在):${sent.join('、')||'還沒有送達的援助'}。<br>${_aEsc(nm(T.tag))}的師團:${r.div0} → ${dv}。和它接壤的敵軍:${r.en0} → ${en} 個師${T.war.length?'':'(目前沒有交戰)'}。<br><span class="mut">這些是同一段時間的變化,不全是援助造成的;敵軍增加代表它牽制了更多敵人。</span></div>`}
+  const sent=[];if(r.ic>=1)sent.push(`裝備和借出的工廠約 ${Math.round(r.ic).toLocaleString('en')} 工廠日`);if(r.fd>=1)sent.push(`國策或事件借出的軍工廠約 ${Math.round(r.fd).toLocaleString('en')} 工廠日`);
+  return `<div class="small" style="margin:4px 0 8px;padding:6px 8px;border:1px solid #4a5a44;border-radius:6px"><b>援助成果</b>(從 ${d.y}/${d.m}/${d.d} 第一次援助到現在):${sent.join('、')||'還沒有送達的援助'}。<br>${_aEsc(nm(T.tag))}的師團:${r.div0} → ${dv}。和它接壤的敵軍:${r.en0} → ${en} 個師${T.war.length?'':'(目前沒有交戰)'}。<br><span class="mut">這些是同一段時間的變化,不全是援助造成的;敵軍增加代表它牽制了更多敵人。<br>1 工廠日 = 1 座軍工廠做一天。戰爭貢獻會平均算在${_aEsc(nm(T.tag))}的每個敵人身上,飛機只算一半。</span></div>`}
 function aidCredit(f,t,ic,k=1){aidTrack(f,t,ic,0);const en=N_(t).war.filter(alive);if(!en.length||!(ic>0))return;for(const e of en)ctbAdd(e,f,CTB_AID,ic*k/en.length)}
 const aidNewId=()=>(S.aidId=(S.aidId||0)+1);
 /* 盟友之間的援助:每月合併成一行(依收到的國家);和我國有關的照舊逐筆寫 */
