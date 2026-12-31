@@ -15,7 +15,7 @@ const blkGot=(N,t)=>{const v=blkOf(N);return v>0&&roadTo(N.tag,t.from)===0?1-v:1
 function blkTxt(N){const r=blkInfo(N);if(!r.v)return'';const pc=x=>Math.round(x*100)+'%',sea=(N.trade||[]).filter(t=>roadTo(N.tag,t.from)===0);
   const w=r.lost?'本土的海岸全被敵軍佔領':`本國外海 ${r.n} 片中有 ${r.b.length} 片被敵方水面艦隊控制(${r.b.slice(0,4).map(z=>SEA(z).name).join('、')}${r.b.length>4?` 等 ${r.b.length} 片`:''})`;
   const g={};for(const t of sea)g[t.r]=(g[t.r]||0)+t.amt*(1-(N.raid||0))*r.v;const L=RES_KEYS.filter(k=>g[k]>=.05).map(k=>`${RES[k]} −${g[k].toFixed(1)}`);
-  return `海上封鎖:${w},走海路的進口少 ${pc(r.v)}(最多 ${pc(BLK.MAX)})。${L.length?`現在少收到:${L.join('、')}。`:'目前沒有走海路的進口。'}陸路不受影響;派水面艦隊奪回外海的控制就能恢復。`}
+  return `海上封鎖:${w},走海路的進口少 ${pc(r.v)}(最多 ${pc(BLK.MAX)})。${L.length?`現在少收到:${L.join('、')}。`:'目前沒有走海路的進口。'}陸路不受影響;${r.lost?'收復本土的海岸,外海又沒有被敵方控制,就能恢復':'派水面艦隊奪回外海的控制就能恢復'}。`}
 /* 玩家:封鎖加重時寫進日誌,不暫停 */
 function blkDay(){const N=N_(S.player);if(!N||!N.alive||!blkOn()||S.day%5)return;const v=blkOf(N);if(v<BLK.LOG||!(N.trade||[]).some(t=>roadTo(N.tag,t.from)===0)||N.blkL!=null&&S.day-N.blkL<BLK.CD&&v<=(N.blkV||0)+.2)return;N.blkL=S.day;N.blkV=v;log(blkTxt(N),'warn','eco')}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{blkDay()}catch(e){if(!window._blkErr){window._blkErr=1;console.error(e)}}return r}}
