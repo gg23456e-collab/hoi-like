@@ -136,7 +136,20 @@ const WL_GAP=90;
 function warlordTell(){const C=N_('CHI');if(S.player!=='CHI'||!S.exp||!C||!C.alive||S.day%5||!decUnlocked(C,'chi_invite'))return;const M=S._wl=S._wl||{},L=[];
   for(const t of['SHX','GXC','YUN','XSM','PRC']){if(!alive(t)||atWar('CHI',t)||!annexOK('CHI',t))continue;const ok=warlordEval(C,N_(t)).ok,r=M[t]||(M[t]={ok:0,d:-999});if(ok&&!r.ok&&S.day-r.d>=WL_GAP){r.d=S.day;L.push(t)}r.ok=ok?1:0}
   if(!L.length)return;const m=`${L.map(nm).join('、')}現在會接受「邀請加入國民政府」了。可以到「決議」發出邀請;情況改變後,意願也可能再變回來。`;log(m,'good');if(typeof apWorld==='function')apWorld(m)}
+/* 地方軍對「加入國民政府」的回覆:[接受, 婉拒](遊戲寫的,不是史料原文) */
+const WL_SAY={SHX:['太原的倉庫,鑰匙有兩把。一把先給你,另一把我找一找。','算盤打過了,今年不合算。明年再打一次。'],
+  GXC:['番號可以改。開飯的時間,還是照廣西的。','路可以一起走,隊伍我們自己帶。'],
+  YUN:['鐵路的時刻表一起送上。火車要是晚了,那是它本來就會晚。','昆明太遠了。請帖走到的時候,菜已經涼了。'],
+  XSM:['馬交給你們。名字請不要改,牠們只聽原來的。','草原上沒有圍牆,我們也不打算現在蓋。'],
+  PRC:['行李很少,書比較多。搬進去以前,先借一張桌子開會。','仗一起打,窯洞還是我們自己住。']};
+/* 玩家是國民政府、對方由電腦決定:視窗寫出對方的話和實際結果(數字取併入前後的差,不另外算) */
+function wlReply(C,t,ev){const T=N_(t),n=nm(t),q=`${T.leader||n}回覆:「${WL_SAY[t][ev.ok?0:1]}」`,cnt=()=>{const o={p:0,civ:0,mil:0,dock:0,u:0};for(let i=0;i<NL;i++){const x=S.prov[i];if(x.c===C.tag){o.p++;o.civ+=x.civ;o.mil+=x.mil;o.dock+=x.dock}}for(const u of S.units)if(u.tag===C.tag&&!u.dead)o.u++;return o};
+  const out=(ti,h,L)=>{log(`${h}${q}`,ev.ok?'good':'warn','dip');if(typeof showEvent==='function')showEvent(null,ti,`${h}\n\n${q}\n\n${L.map(x=>'・'+x).join('\n')}`,[['了解',()=>{}]])};
+  if(!ev.ok){ltrMark('annex',t);const cd=(C.decCd||{})['chi_invite:'+t]-S.day,dd=DECISIONS.chi_invite.cd;out(`${n}的回覆`,`${n}婉拒了國民政府的邀請。`,[`主要原因:${ev.why.join('、')||'整體條件不足'}。`,'領土、部隊、工廠都沒有變化。',`${cd>0?cd:dd} 天後可以再邀請;原因沒有改變的話,再次邀請也會被婉拒。`]);return}
+  const a=cnt(),s0=C.stab||0;integrateWarlord(C,t);if(T.alive)return;const b=cnt(),pc=x=>Math.round(x*100),f=[['民用',b.civ-a.civ],['軍工',b.mil-a.mil],['船塢',b.dock-a.dock]].filter(x=>x[1]>0).map(x=>`${x[0]} ${x[1]} 座`).join('、');
+  out(`${n}的回覆`,`${n}接受了邀請,併入國民政府。`,[`${b.p-a.p} 個省份、${b.u-a.u} 個師歸中央${f?`,工廠也是(${f})`:''}。`,`穩定度從 ${pc(s0)}% 降到 ${pc(C.stab)}%。`,'「派系林立」加重 20%,180 天內慢慢消退;這段時間全軍的組織度會低一點。',...(b.mil>a.mil?['併入的軍工廠先有一半產能,180 天後完全恢復。']:[])])}
 function inviteWarlord(C,t){const T=N_(t);if(!T||!T.alive)return;const ev=warlordEval(C,T),ok=ev.ok;
+  if(C.tag===S.player&&T.ai&&WL_SAY[t]){wlReply(C,t,ev);return}
   ask(t,'國民政府的邀請',`${nm(C.tag)}邀請你併入國民政府:領土、部隊與工廠都將歸中央指揮。要接受嗎?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・婉拒:沒有任何變化。`,
     [['接受併入',()=>integrateWarlord(C,t)],['婉拒',()=>{if(C.tag===S.player)ltrMark('annex',t);if(C.tag===S.player||t===S.player)log(`${nm(t)}婉拒了國民政府的邀請。`+(C.tag===S.player&&ev.why.length?`主要原因:${ev.why.join('、')}。條件沒有改變前,再次邀請也會被婉拒。`:''),'warn')}]],ok?0:1,C.tag)}
 // 併入:只併入未被佔領的地盤(被佔領的省份歸屬改變,控制權不變);穩定度一次下降 5~10%;

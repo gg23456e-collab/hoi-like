@@ -742,6 +742,19 @@ function supLaneTxt(tag,ps){if(!seaSupOn()||!SAZ)return'';if(ps.some(i=>{const t
   const out=[];for(const[z,v]of[...cache]){if(v!==2)continue;const a=SAZ[z-NL];if(a==null||a<0)continue;const c=new Map(cache);c.set(z,1);if(hit(seaLane(tag,R.src,c)))out.push([z,a,seaControl(tag,z)])}
   if(!out.length)return'';out.sort((x,y)=>supAt(tag,y[1])-supAt(tag,x[1]));
   return `打通${out.length>1?'下面任何一個':'這個'}海域就會恢復補給:${out.slice(0,2).map(([z,a,c])=>`${SEA(z).name}(把${AZ[a].name}的制空權拉到 ${Math.round(SEA_AIR*100)}%,現在 ${supPct(tag,a)}%;或把艦隊戰力提高到 ${Math.ceil(c.en/2)} 以上,現在 ${Math.round(c.mine)})`).join('、')}。`}
+/* 敵方補給的說明:tag 這塊地(含 p)和它的首都陸路不通、靠海路補給時,回傳靠哪幾片海域。和 supRegions、pktFind 同一套規則,只給文字用;陸路通、已經算口袋、不靠海、那裡沒有部隊時回傳 null。
+   old=遠方的原有領土:只要有一片沿岸海域的敵艦不比它強就有補給;其餘要有連過來的航線 */
+let _SF={d:-1};function seaFed(tag,p){if(!seaSupOn()||typeof SEA!=='function')return null;if(_SF.d!==S.day||_SF.s!==S)_SF={d:S.day,s:S,R:{}};const R=tag in _SF.R?_SF.R[tag]:_SF.R[tag]=supRegions(tag);if(!R||!R.comp)return null;
+  const k=R.comp[p];if(k<0||R.hc[k]||R.pkt&&R.pkt[p]!=null)return null;const Z=new Set(),src=new Set(),ports=[];let old=false,inl=0;
+  for(let i=0;i<NL;i++){const c=R.comp[i];if(c===k){const t=P[i].tag;if(t&&(t===tag||allied(tag,t)))old=true;if(P[i].s.length){ports.push(i);for(const z of P[i].s)Z.add(z)}else inl++}else if(c>=0&&R[i]&&!(R.pkt&&R.pkt[i]!=null))for(const z of P[i].s)src.add(z)}
+  /* 沒有敵軍要補給的地方不寫 */if(!Z.size||!S.units.some(u=>!u.sea&&!u.dead&&R.comp[u.p]===k&&(u.tag===tag||allied(tag,u.tag))))return null;old=old&&!R.h6[k];const cache=new Map(),lane=old?null:seaLane(tag,src,cache);const st=z=>{if(!old)return seaZoneSt(tag,z,cache);const c=seaControl(tag,z);return c.en>c.mine?2:0};
+  const open=[],shut=[];for(const z of Z){const v=st(z);if(old?v===0:lane.has(z))open.push([z,v]);else if(v===2)shut.push(z)}
+  let air=0;if(!old&&SAZ)for(const[z]of open){const a=SAZ[z-NL];if(a!=null&&a>=0&&supAt(tag,a)>=SEA_AIR)air=Math.max(air,supAt(tag,a))}
+  return{open,shut,ports:inl?ports:[],old,pk:!!R.h6[k],air}}
+function seaFedTxt(tag,p){const F=seaFed(tag,p);if(!F)return null;const nz=z=>SEA(z).name,few=L=>L.slice(0,4).join('、')+(L.length>4?` 等 ${L.length} 片海域`:''),s=S.sup&&S.sup[tag]&&S.sup[tag][p],sh=F.shut.length?`${few(F.shut.map(nz))}已經被艦隊封住。`:'';
+  if(!F.open.length)return s>0?null:['中斷,海路過不去',sh];if(!(s>0))return['沒有,離港口和補給中心太遠',''];
+  const m=supMult({tag,p}),one=F.open.length===1;return[`${m<.995?`有,但離補給點遠(戰力 ×${m.toFixed(2)})`:'正常'},從海路來(${few(F.open.map(([z,v])=>nz(z)+(v===1?'・爭奪中':'')))})`,
+    `${sh}要切斷得靠艦隊:在${one?'這片海域':'這些海域都'}要${F.old?'比對方強':'有對方 2 倍以上的戰力'}${F.air?`,也要先壓低對方的制空權(現在 ${Math.round(F.air*100)}%,要低於 ${Math.round(SEA_AIR*100)}%)`:''}${F.ports.length?`;或拿下這一帶的港口(${F.ports.slice(0,3).map(pname).join('、')}${F.ports.length>3?` 等 ${F.ports.length} 個`:''})`:''}。${F.pk?`切斷後第 ${PKT_HALF+1} 天起恢復減半,第 ${PKT_END+1} 天起斷補給。`:'切斷後就沒有補給。'}`]}
 /* 從能補給的港口(src:旁邊的海域)到這些省份的沿岸要過幾片海、路上有哪些被切斷的海域:先比片數在不在上限內,再比被切斷的少。走不到回傳 null */
 function supSeaPath(tag,src,ps){const Z=new Set();for(const i of ps)for(const z of P[i].s)Z.add(z);const cache=new Map(),cut=z=>seaZoneSt(tag,z,cache)===2;
   let fr=new Map();for(const z of src)fr.set(z,cut(z)?[z]:[]);const seen=new Set(fr.keys());let best=null;
@@ -852,10 +865,17 @@ function acapCheck(pl){if(!S.exp||!pl||!N_(pl)||!N_(pl).war.length)return;const 
     if(o&&(o.on||S.day-o.d<30))continue;A[t]={d:S.day,on:1};const s=surrenderInfo(N);
     const msg=`盟友${nm(t)}的首都${pname(r.c)}被敵軍包圍${r.rest?',和國內其他地方斷開':''}。${r.n?`圈裡有 ${r.n} 個師`:'圈裡沒有守軍'},${r.sup?'目前還有補給':'已經斷補給'}。${nm(t)}的投降進度是 ${Math.round(s.total)}/${Math.round(s.thr)}。`;
     log(msg,'warn','mil');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,r.c)}}
+/* N._cor[通道]={d 上次說的日子,s 最後一天還有危險,n、r 上次「暫停」時會被困的師和敵我比}。第一次暫停;之後同一條通道 30 天說一次,要比上次暫停時明顯更糟
+   (師多一半以上,或敵我比多三成以上)才再暫停,否則只寫進戰報。危險消失滿 30 天後再出現,當作新的。沒有守軍時敵我比是無限大,存成 COR_MAX(存檔不能存無限大) */
+const COR_GAP=30,COR_N=1.5,COR_R=1.3,COR_MAX=999;
 function corridorCheck(tag){const N=N_(tag);if(!S.exp||!N||!N.war.length)return;const W=N._cor=N._cor||{};
-  for(const x of corridorInfo(tag)){if(W[x.c]!=null&&S.day-W[x.c]<30)continue;W[x.c]=S.day;const m=pname(x.c);
-    const msg=`注意:${pname(x.main)}一帶的 ${x.n} 個${nm(tag)}師,只靠${m}這一個省份和後方相連。${m}${x.nD?`只有 ${x.nD} 個師防守,旁邊的敵軍約為守軍的 ${x.r.toFixed(1)} 倍`:'沒有守軍,旁邊就有敵軍'};一旦失守,這 ${x.n} 個師會整批被包圍、斷補給。可以增援${m},或趁現在把部隊撤回來。`;
-    logLoss(msg,'bad');if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,x.c);return}}
+  for(const x of corridorInfo(tag)){const r=Math.min(COR_MAX,x.r);let w=W[x.c];
+    if(typeof w==='number')/* 舊存檔只記日子:30 天內說過的,用現在的情況當基準;更早的當作新的 */w=S.day-w<COR_GAP?W[x.c]={d:w,s:S.day,n:x.n,r}:null;
+    if(w&&S.day-w.s>=COR_GAP)w=null;if(w){w.s=S.day;if(S.day-w.d<COR_GAP)continue}
+    const up=w?[x.n>w.n*COR_N?`會被困的師從 ${w.n} 個變成 ${x.n} 個`:'',r>w.r*COR_R?(x.nD?`敵軍從守軍的 ${w.r.toFixed(1)} 倍變成 ${r.toFixed(1)} 倍`:'這個省份已經沒有守軍了'):''].filter(Boolean):[],stop=!w||up.length>0;
+    W[x.c]=stop?{d:S.day,s:S.day,n:x.n,r}:{...w,d:S.day};const m=pname(x.c);
+    const msg=`注意:${pname(x.main)}一帶的 ${x.n} 個${nm(tag)}師,只靠${m}這一個省份和後方相連。${m}${x.nD?`只有 ${x.nD} 個師防守,旁邊的敵軍約為守軍的 ${x.r.toFixed(1)} 倍`:'沒有守軍,旁邊就有敵軍'};一旦失守,這 ${x.n} 個師會整批被包圍、斷補給。可以增援${m},或趁現在把部隊撤回來。${up.length?`比上次暫停時更危險:${up.join(',')}。`:''}`;
+    logLoss(msg,'bad');if(!stop)continue;if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('enc',msg,false,x.c);return}}
 // 美軍第一次在歐洲登陸或抵達(英國本土也算)時,通知同陣營的玩家一次:參戰後先看到的多半是太平洋的戰報,歐洲的玩家要等很久才知道美軍來了
 function usaEuropeNews(pl){if(!S.exp||S._usEu||pl==='USA'||!alive('USA')||!atWar('USA','GER')||!allied(pl,'USA'))return;
   const at={};for(const u of S.units){if(u.tag!=='USA'||u.sea)continue;const p=u.p;if(p>=NL||P[p].lon<-12||P[p].lon>45||P[p].lat<34)continue;at[p]=(at[p]||0)+1}
@@ -1525,7 +1545,7 @@ function supRegions(tag){if(!S.exp||window.CAPT==='nosupsea'||window.CAPT==='nob
         if(m<99){okC[c]=true;regLv[c]=m;addSrc(c);grew=true}}if(!grew)break;lane=seaLane(tag,src,cache)}
     r.src=src;r.lv=new Uint8Array(NL);r.sea=new Uint8Array(NL);
     for(let i=0;i<NL;i++){const c=comp[i];if(c<0||!okC[c])continue;if(dep[c])r.lv[i]=regLv[c];if(P[i].s.length){let m=99;for(const z of P[i].s){const v=lane.get(z);if(v!=null&&v<m)m=v}if(m<=10)r.sea[i]=m}}}
-  for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;if(pk){r.pkt={};for(let i=0;i<NL;i++)if(comp[i]>=0&&pk[comp[i]]!=null)r.pkt[i]=pk[comp[i]]}return r}
+  for(let i=0;i<NL;i++)r[i]=comp[i]>=0&&okC[comp[i]]?1:0;if(pk){r.pkt={};for(let i=0;i<NL;i++)if(comp[i]>=0&&pk[comp[i]]!=null)r.pkt[i]=pk[comp[i]]}r.comp=comp;r.hc=capC;r.h6=home6;/* 只給說明文字用(seaFed) */return r}
 /* 哪幾塊是口袋、從哪天開始(回傳 {塊: 第一天}):離本土 6 省內、不含首都,而且沿海沒有從別塊連過來的航線。兩個口袋合併時用比較晚的那天 */
 function pktFind(tag,comp,k,okC,capC,home6){const cand=[];for(let c=0;c<k;c++)if(home6[c]&&!capC[c])cand.push(c);if(!cand.length)return{};
   const Q=new Set(cand),Z={},src=new Set();for(let i=0;i<NL;i++){const c=comp[i];if(c<0||!P[i].s.length)continue;if(Q.has(c)){Z[c]=Z[c]||new Set();for(const z of P[i].s)Z[c].add(z)}else if(okC[c])for(const z of P[i].s)src.add(z)}
@@ -1557,10 +1577,11 @@ function computeSupply(){S.sup={};S.supPen={};const RS=S.exp&&S.resist&&typeof o
   S.sup[tag]=s;S.supPen[tag]=pen}}
 // 測試版:補給距離的戰力修正。離補給中心 3 格內不受影響,之後每格 −6%,最低 ×0.6(斷補給另外計算);補給路線經過抵抗 ≥60% 的佔領省份,每省多算 1 格(S.supPen)
 function supMult(u){if(!S.exp)return 1;const s=S.sup&&S.sup[u.tag];if(!s||!s[u.p])return 1;const pn=!mods(N_(u.tag)).noSupPen&&S.supPen&&S.supPen[u.tag];/* 鐵道修復 */const d=s[u.p]-1+(pn?pn[u.p]:0)-(mods(N_(u.tag)).supStep||0)-(mods(N_(u.tag)).supStepChi&&CHINA_AIR.has(P[u.p].tag)?mods(N_(u.tag)).supStepChi:0);/* 國策:補給距離少算 N 格(以戰養戰:只在中國境內) */return Math.max(mods(N_(u.tag)).supFloor||.6,1-.06*Math.max(0,d-3))}/* 野戰補給站 */
+const RAID_T={asw1:.75,convoy:.75,de1:.9};/* 科技:受到的通商破壞剩幾成(生產頁的說明也用這個) */
 function computeRaid(){for(const N of Object.values(S.nations)){if(!N.alive)continue;let ss=0;const zones=new Set();S.prov.forEach((q,i)=>{if(q.c===N.tag)for(const z of P[i].s)zones.add(z)});
   for(const f of S.fleets)if(zones.has(f.z)&&atWar(N.tag,f.tag)){const fm=mods(N_(f.tag));ss+=f.ships.ss*fm.sub*(1+(S.exp?fm.raidMul||0:0))*(N.ultra===f.tag?.9:1)}/* 國策「通商破壞」;英國「超級機密」 */
   let dd=0;for(const f of S.fleets)if(allied(N.tag,f.tag))dd+=f.ships.dd+f.ships.cl*.5;
-  N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?.75:1)*(has(N,'convoy')?.75:1)*(has(N,'de1')?.9:1)*(S.exp?1-Math.min(.9,mods(N).raidDef||0):1)}}/* 國策「護航船團」 */
+  N.raid=Math.min(.25,ss/(dd*2+40)*.25)*(has(N,'asw1')?RAID_T.asw1:1)*(has(N,'convoy')?RAID_T.convoy:1)*(has(N,'de1')?RAID_T.de1:1)*(S.exp?1-Math.min(.9,mods(N).raidDef||0):1)}}/* 國策「護航船團」 */
 const NAVS_CD=30;
 function navalDay(){
   const mv=[];for(const f of S.fleets){if(!f.path.length)continue;
