@@ -15,7 +15,7 @@ function rosDay(){const N=rosPl();if(!N)return;const me=N.tag,R=S.ros=S.ros||{d0
 function rosList(){const R=S&&S.ros;if(!R)return[];const c={};for(const id in R.u)c[R.u[id]]=(c[R.u[id]]||0)+1;
   return Object.entries(R.T).map(([n,t])=>{const lost=Object.values(t.l).reduce((a,b)=>a+b,0);return{n,made:t.n,here:c[n]||0,lost,o:t.o,x:t.x,at:Object.entries(t.l).sort((a,b)=>b[1]-a[1]).map(([p,k])=>[+p,k])}}).sort((a,b)=>b.made-a.made||b.here-a.here)}
 function rosHTML(){const L=rosList(),R=S.ros;if(!L.length)return'';const td='style="padding:7px 10px;border-top:1px solid #4a5a44;text-align:left;vertical-align:top"';
-  const w=r=>{const a=[];if(r.at.length)a.push(r.at.slice(0,3).map(([p,k])=>`${pname(p)} ${k} 個`).join('、')+(r.at.length>3?`,還有 ${r.at.length-3} 個地方`:''));else a.push(r.o||r.x?'沒有被殲滅過':'全部都在');
+  const w=r=>{const a=[];if(r.at.length)a.push(r.at.slice(0,3).map(([p,k])=>`${pname(p)} ${k} 個`).join('、')+(r.at.length>3?`,還有 ${r.at.length-3} 個地方`:''));else a.push(R.d0>30?'開始記以後都沒有丟':r.o||r.x?'沒有被殲滅過':'全部都在');
     if(r.o)a.push(`<span class="small mut">${r.o} 個改編成別的師</span>`);if(r.x)a.push(`<span class="small mut">${r.x} 個解散或移交</span>`);return a.join('<br>')};
   return `<p class="small mut">你自己取名的師。從${dstr(R.d0)}開始記${R.d0>30?',那天已經在的也算':''}。</p><table style="width:100%;border-collapse:collapse"><tr>${['師名','練過','還在','沒有回來的地方'].map(x=>`<th ${td}>${x}</th>`).join('')}</tr>${L.map(r=>`<tr><td ${td}><b>${rosE(r.n)}</b></td><td ${td}>${r.made}</td><td ${td}>${r.here}</td><td ${td}>${w(r)}</td></tr>`).join('')}</table>`}
 /* ---------- 撤回來的信(句子是測試員寫的,使用者 2026-12-31 同意) ----------
