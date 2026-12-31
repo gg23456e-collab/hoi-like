@@ -120,7 +120,7 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;if(window.CAPT!=='o
   const done=s.ops.filter(o=>o.d<=0);s.ops=s.ops.filter(o=>o.d>0);
   for(const o of done){const T=N_(o.t);if(!T||!T.alive)continue;const O=SPY_OPS[o.k];
     const ch=Math.max(.1,O.base-.12*((T.spy&&T.spy.ci)||0)+(o.k==='coup'?(.4-(T.stab||0)):0)+(o.k==='intel'&&N.ultra===o.t?.2:0));/* 超級機密:對德國的情報行動成功率 +20% */const me=N.tag===S.player,them=o.t===S.player;
-    if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them){const w=nm(N.tag);logAgg('ci','good','intel',A=>aggAdd(A,w),A=>`本月反情報單位破獲了 ${A.n} 次間諜行動(${aggList(A)})。`)}continue}
+    if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(me&&o.k==='steal')spyTea(o.t);if(them){const w=nm(N.tag);logAgg('ci','good','intel',A=>aggAdd(A,w),A=>`本月反情報單位破獲了 ${A.n} 次間諜行動(${aggList(A)})。`)}continue}
     if(o.k==='intel'){N.intel=N.intel||{};N.intel[o.t]=S.day+365;if(me)logI(`已取得${nm(o.t)}的軍事情報:一年內進攻其省份攻擊 +10%。${eqStateTxt(o.t)}(外交頁可以查看動員率和裝備,一年內隨時更新)。`,'good')}
     else if(o.k==='sabot'){let n=1;const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c===o.t&&S.prov[i].mil+S.prov[i].civ>0).sort((a,b)=>(S.prov[b].mil+S.prov[b].civ)-(S.prov[a].mil+S.prov[a].civ));
       for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();

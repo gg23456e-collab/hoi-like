@@ -39,4 +39,30 @@ function manIdleDay(){const me=S.player,N=me&&N_(me);if(!N||!N.alive||N.ai)retur
   log(`有 ${hit.length} 個師還由你手動指揮,在${w.slice(0,3).map(pname).join('、')}${w.length>3?'等地':''}停了 ${MAN_IDLE} 天,自動防禦不會調動它們。要交還的話,選取後按「交還集團軍」。`,'warn','mil')}
 /* ---------- 有了軍工廠,卻沒有生產線 ---------- */
 function noLine(N){if(N._noL||N.autoFac||(N.lines||[]).some(l=>l.f>0))return;N._noL=1;log('軍工廠蓋好了,但是還沒有生產線。到生產頁新增一條,它才會開始做裝備。','warn','eco')}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{manIdleDay()}catch(e){if(!window._smErr){window._smErr=1;console.error(e)}}return r}}
+/* ---------- 信和台詞 ---------- */
+/* 直接寄出的一封:放進信箱、寫進回憶錄,依設定跳出來 */
+function smMail(t,ti,x,w,city){mailAdd(t,ti,x,w,city||null);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(t,ti,`${x}\n\n(${w})`)}
+/* 工廠很少的國家第一次蓋好工廠:佇列空了寫工頭,還有別的工地寫試車。走國內來信的額度 */
+const FAC_FEW=10,FAC_WAIT=[3,60];
+function facNote(N,p){if(N.major||S.smFac)return;let n=0;for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag)n+=S.prov[i].civ+S.prov[i].mil;if(n<=FAC_FEW)S.smFac={d:S.day,p}}
+function facLetter(){const q=S.smFac;if(!q)return null;const k=S.day-q.d;if(k<FAC_WAIT[0]||k>FAC_WAIT[1]||S.prov[q.p].c!==S.player||q.s)return null;
+  const x=N_(S.player).cons.length?'工廠蓋好了。試車的時候,全鎮的狗都叫了。':'工廠蓋好了。工頭站在門口,不知道明天要去哪裡。',H=hmS();if(H.cat.fac!=null)return null;return[x,pname(q.p),`${ltrYm(q.d)},${pname(q.p)}的工廠完工。`]}
+/* 偷盟友的科技被抓:對方寄來一封,一局一次 */
+function spyTea(t){if(!allied(S.player,t)||S.smTea||!ltrOn())return;S.smTea=1;smMail(t,`${nm(t)}來信`,'我們在檔案室找到貴國的一位同志。他說他迷路了。我們給了他一杯茶。他說不急著回去。',`我國派去${nm(t)}竊取科技的特工被發現了。`)}
+/* 盟友又多一個敵人:開頭多兩封電報,一局一次。方向看新敵人的首都在盟友的哪一邊;兩國不相鄰就不寫方向 */
+function twoWire(a,bs){if(S.smWire)return'';const b=bs.find(b=>allied(S.player,b)&&N_(b).war.some(e=>e!==a&&alive(e)));if(!b)return'';const A=P[N_(a).capital],B=P[N_(b).capital];if(!A||!B)return'';S.smWire=1;
+  const dx=((A.lon-B.lon+540)%360-180)*Math.cos(B.lat*Math.PI/180),dy=A.lat-B.lat,w=Math.abs(dx)>=Math.abs(dy)?(dx>0?'東邊':'西邊'):dy>0?'北邊':'南邊';let near=false;for(let i=0;i<NL&&!near;i++)if(S.prov[i].c===b)near=NB[i].some(q=>q<NL&&S.prov[q].c===a);
+  return`${nm(b)}的電報今天來了兩封。第一封說${near?w+'也打起來了':'又多了一個敵人'},第二封只問:你們還在嗎?\n\n`}
+/* 巴多格里奧辭職:照義大利在希臘實際打成什麼樣子說 */
+function badoLine(){if(!atWar('ITA','GRE'))return'';for(let i=0;i<NL;i++)if(P[i].tag==='ALB'&&(S.prov[i].c==='GRE'))return'巴多格里奧辭職。前線本來在希臘,今天看地圖,要往回翻一頁。';
+  const gr=i=>P[i]&&P[i].tag==='GRE';let went=!!S.smGre||(S.btLog||[]).some(b=>b.at==='ITA'&&gr(b.E));for(let i=0;i<NL&&!went;i++)if(gr(i)&&S.prov[i].c==='ITA')went=true;
+  return went?'巴多格里奧辭職。希臘的山,比羅馬的地圖上難走得多。':'巴多格里奧辭職。和希臘打了三個月,羅馬還有人在問,部隊什麼時候出發。'}
+/* 投降以後,飛到英國的飛行員來信。投降前一天還有 PLT_MIN 架以上、首都離倫敦夠近、英國還在打同一個敵人才有;要按「繼續玩」才收得到 */
+const PLT_MIN=10,PLT_KM=2600,PLT_WAIT=14,PLT_KEYS=['ftr','cas','bmb','nav'];
+function pltFit(foes){return alive('ENG')&&S.prov[provByCity('倫敦')].c==='ENG'&&foes.some(e=>atWar('ENG',e))}
+function pltWatch(){const me=S.player,N=me&&N_(me);if(!N||N.ai)return null;return N.alive?{n:PLT_KEYS.reduce((s,k)=>s+Math.floor(N.stock[k]||0),0),f:N.war.slice(),c:N.capital}:null}
+function pltDay(b){const me=S.player,N=me&&N_(me);if(!N||N.alive)return;
+  if(b&&!S.smPlt){const lon=provByCity('倫敦');if(b.n>=PLT_MIN&&b.f.length&&me!=='ENG'&&me!=='IRE'&&!(typeof afSame==='function'&&afSame(me,'ENG'))&&b.c!=null&&km(b.c,lon)<=PLT_KM&&pltFit(b.f))S.smPlt={d:S.day+PLT_WAIT,f:b.f}}
+  const q=S.smPlt;if(!q||q.s||S.day<q.d||typeof UI!=='undefined'&&UI.evOpen)return;q.s=1;if(!pltFit(q.f))return;
+  smMail(me,'英國來信','我們飛到英國了。這裡的人聽不懂我們說的話,但聽得懂引擎的聲音。',`我國投降以後,一部分飛行員到了英國。英國還在和${q.f.filter(e=>atWar('ENG',e)).slice(0,2).map(nm).join('、')}作戰。`,'倫敦')}
+{const o=window.step;window.step=function(){let b=null;try{b=pltWatch()}catch(e){}const r=o.apply(this,arguments);try{manIdleDay();pltDay(b);if(S.player==='ITA'&&!S.smGre&&(S.battles||[]).some(x=>x.at==='ITA'&&P[x.E]&&P[x.E].tag==='GRE'))S.smGre=1}catch(e){if(!window._smErr){window._smErr=1;console.error(e)}}return r}}
