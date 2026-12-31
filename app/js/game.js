@@ -606,7 +606,7 @@ function orderSea(u,dest,src,why){
   let danger=false;if(convoyOld()){for(const z of route){const sc=seaControl(u.tag,z);if(sc.en>sc.mine)danger=true}}else danger=routeThreat(u.tag,route)>0;
   u.sea={dst:dest,days:Math.round(3+route.length*1.4+(inv?3:0)),inv,danger,from:u.p,route,d0:S.day};/* d0:下令的日子。同一天(例如暫停中)還沒出港,可以取消 */
   /* 玩家的海運(不是登陸):出發與抵達寫進日誌(同一天、同一起訖合併一行,在下一次 seaMoves 寫出) */if(u.tag===S.player&&!inv){const E=S._emb=S._emb||{};const k=u.p+'>'+dest;const e=E[k]=E[k]||{n:0,d:0};e.n++;e.d=Math.max(e.d,u.sea.days);e.rt=u.sea.route||[]}
-  u.path=[];u.att=null;mvNote(u,src||'sea',why);return true}
+  u.path=[];u.att=null;mvNote(u,src||'sea',why);if(typeof evcOut==='function')evcOut(u);return true}
 
 const CHN_SET=new Set(['CHI','PRC','SHX','GXC','YUN','XSM']);
 // 日本海軍支援(第二次上海事變登陸時取得的精神):上海 300 公里內的沿海省份,日軍攻防 +20%、戰鬥組織度損失 −25%
@@ -2087,7 +2087,7 @@ function seaEvac(d){if(!S.exp||window.CAPT==='oldsea'||d.sea||!P[d.p].s.length)r
   const N=N_(d.tag);const p=deployProv(N);if(p<0||p===d.p||hostileAt(d.tag,p))return false;
   /* 要有一條航線回到本國(和手動海運相同,例如丹麥海峽封閉時波羅的海的部隊撤不出去) */if(window.CAPT!=='oldevac'&&!seaEvacRoute(d.tag,d.p,p))return false;
   S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);const from=d.p;d.p=p;(S.at[p]=S.at[p]||[]).push(d);d.path=[];d.att=null;d.entr=0;d.org=0;d.str*=.5;N.stat.seaEv=(N.stat.seaEv||0)+1;
-  if(d.tag===S.player){S.sevQ=S.sevQ||{};S.sevQ[from]=(S.sevQ[from]||0)+1}else evacEnemyNote(d,from);return true}
+  if(d.tag===S.player){if(typeof evcSaved==='function'&&!inSupply({tag:d.tag,p:from}))evcSaved(d,from);S.sevQ=S.sevQ||{};S.sevQ[from]=(S.sevQ[from]||0)+1}else evacEnemyNote(d,from);return true}
 /* 敵軍被包圍後從海上撤走(玩家旁邊的省份):寫進日誌,免得部隊憑空消失。同一天同一省合併成一則 */
 function evacEnemyNote(d,from){const pl=S.player;if(!pl||!atWar(pl,d.tag)||!NB[from].some(q=>q<NL&&S.prov[q].c===pl))return;const k=from+':'+d.tag;(S.sevE=S.sevE||{})[k]=(S.sevE[k]||0)+1}
 /* 0.50(所有國家相同;CAPT=oldevn 恢復成只有緊鄰的省份能退):有補給、而且沿著沒有敵軍的友方領土走得回自己或其他盟友省份的師,也退得回去。

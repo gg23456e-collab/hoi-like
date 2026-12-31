@@ -153,7 +153,7 @@ function paraTxt(v){const x=v.ap/Math.max(1,v.dp*.8);return `空降戰力 ${Math
 function orderPara(u,dest){const e=paraCheck(u,dest);if(e)return e;const N=N_(u.tag);const w=N.wing[PAZ[dest]];
   const lost=Math.min(w.trp,PARA_LOSS);w.trp-=lost;N.stock.trp=Math.max(0,N.stock.trp-lost);
   N.paraOut=(N.paraOut||[]).filter(o=>o.d>S.day);N.paraOut.push({z:PAZ[dest],n:PARA_TR-PARA_LOSS,d:S.day+PARA_BUSY});u.paraD=S.day;
-  u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');return true}
+  u.sea={dst:dest,days:2,inv:atWar(u.tag,S.prov[dest].c),danger:false,from:u.p,route:[],para:true};u.path=[];u.att=null;mvNote(u,'pa');if(typeof evcOut==='function')evcOut(u);return true}
 // ---------- 自動部署(AI 與玩家的自動模式) ----------
 const HM_IDLE=.25;
 /* 每個前線空域的戰鬥機上限:敵機(轟炸機、支援機算一半)的 FT_K 倍,最少 FT_MIN 架再加上戰鬥規模 × FT_V;多的先去支援盟軍有敵機的前線,再剩的留在後方。所有國家和玩家的自動部署相同;CAPT=oldftr 恢復 */
