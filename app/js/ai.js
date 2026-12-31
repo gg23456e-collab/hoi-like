@@ -1091,7 +1091,7 @@ function aiPeacetime(N,mine,idle,assist){const tag=N.tag;if(S.day-(N._pd||-99)<2
 // 電腦的艦隊:同一海域、沒有在航行的同類艦隊(潛艇 / 水面)合併成一支,避免地圖上滿是單艘船的艦隊
 function aiMergeFleets(tag){const by=new Map();let mg=false;
   for(const f of S.fleets){if(f.tag!==tag||f.path.length)continue;const k=f.z+(isSubFleet(f)?'s':'f');const g=by.get(k);if(!g){by.set(k,f);continue}
-    for(const s of SHIP_KEYS){g.ships[s]+=f.ships[s];g.dmg[s]=(g.dmg[s]||0)+(f.dmg[s]||0)}f.ships={dd:0,cl:0,bb:0,cv:0,ss:0};mg=true}
+    for(const s of SHIP_KEYS){g.ships[s]+=f.ships[s];g.dmg[s]=(g.dmg[s]||0)+(f.dmg[s]||0)}f.ships={dd:0,cl:0,bb:0,cv:0,ss:0};if(!f.det){delete g.det;if(f._inv>(g._inv||0))g._inv=f._inv}/* 追擊小隊和主力合併後就是主力 */mg=true}
   if(mg)S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0))}
 const AI_SUB_GROUP=4,AI_SUB_WAIT=60;
 /* 海軍航線安全(所有國家相同;CAPT=oldnav 恢復):艦隊航線上(含出發海域與航線旁一格)最強的敵方水面艦隊戰力,相鄰海域算四成 */
@@ -1130,6 +1130,23 @@ function homeCovered(N,f,z){if(!S.exp||typeof window!=='undefined'&&window.CAPT=
   const E=[];for(const g of S.fleets){if(!atWar(tag,g.tag)||isSubFleet(g))continue;const X=N_(g.tag);if(!X)continue;const r=navRange(X);if(![...H].some(y=>r.has(y)))continue;const d=homeSeaDist(N,g.tag).get(g.z);if(d!=null&&d<to)E.push([d,surfStr(g)])}
   if(!E.length)return true;E.sort((a,b)=>a[0]-b[0]);const mine=S.fleets.filter(g=>g.tag===tag&&g!==f&&!isSubFleet(g)).map(g=>[D(g.path.length?g.path[g.path.length-1]:g.z),surfStr(g)]),me=surfStr(f);let en=0;
   for(const [d,v] of E){en+=v;let own=0;for(const [a,b] of mine)if(a<=d)own+=b;if(own<en&&own+me>=en)return false}return true}
+/* 追擊小隊(0.85.0,所有國家相同;CAPT=olddet 恢復整支去追):追小船時不必整支艦隊出動。需要的戰力 = 目標附近與航線上敵方戰力的 DET_X 倍;不到這支艦隊的 DET_R,就從小船開始挑出一支小隊去,主力留在原地。
+   f.det = 目標海域;打完或目標跑掉就回主力那裡(主力在航行就回母港)合併。同一個目標只派一支 */
+const DET_X=2,DET_R=1/3;
+const detOn=()=>S.exp&&!(typeof window!=='undefined'&&window.CAPT==='olddet');
+const detEn=(tag,z)=>{let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);return en};
+/* 這片海域已經有小隊去追,而且打得贏 */function detCover(tag,z,en){return S.fleets.some(g=>g.tag===tag&&g.det===z&&navStr(g)>en*1.3)}
+/* 派出小隊;不適合(要用到三分之一以上、航線走不通)回傳 false,由整支艦隊去 */
+function detSend(f,z){const need=Math.max(detEn(f.tag,z),seaControl(f.tag,z).en,fleetPathEnemy(f,z))*DET_X,my=navStr(f);if(!(need>0)||need>my*DET_R)return false;
+  let raw=0;for(const k of SHIP_KEYS)raw+=f.ships[k]*SHIPS[k].pow;const mul=my/raw,take={dd:0,cl:0,bb:0,cv:0,ss:0};let got=0;
+  for(const k of['dd','cl','bb','cv'])while(got<need&&take[k]<f.ships[k]){take[k]++;got+=SHIPS[k].pow*mul}
+  if(got<need||got>my*DET_R*1.5)return false;const g=addFleet(f.tag,f.z,take,f.mis);
+  for(const k of SHIP_KEYS)if(take[k]){const d=(f.dmg[k]||0)*take[k]/f.ships[k];g.dmg[k]=d;f.dmg[k]-=d;f.ships[k]-=take[k]}
+  if(!orderFleet(g,z)){for(const k of SHIP_KEYS){f.ships[k]+=g.ships[k];f.dmg[k]+=g.dmg[k]}S.fleets=S.fleets.filter(x=>x!==g);return false}
+  g.det=z;return true}
+/* 小隊停著的時候:眼前的敵艦打得贏就打完,否則回主力那裡。回傳 true = 這一天處理完了 */
+function detDay(N,f){const en=detEn(f.tag,f.z);if(en>0&&navStr(f)>en*1.3)return true;f.det=-1;/* 任務結束,只剩歸隊 */
+  const m=S.fleets.find(x=>x.id===N._hMain),to=m&&!m.path.length?m.z:N.homeZone;if(to==null)return false;if(f.z===to)return en<=0;return fleetGoBack(f,to)}
 function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
   {let m=null,mv=0;for(const f of fl)if(!isSubFleet(f)){const v=surfStr(f);if(v>mv){mv=v;m=f}}N._hMain=m?m.id:null;if(m&&homeThreat(N))for(const f of fl)f._inv=0}
   for(const f of fl){if(f.path.length){/* 主力航行途中,家裡變得守不住:掉頭 */if(S.exp&&N.war.length&&N._hMain===f.id&&N.homeZone!=null&&f.path[f.path.length-1]!==N.homeZone&&!homeCovered(N,f,f.path[f.path.length-1])&&fleetGoBack(f,N.homeZone))f._inv=0;continue}
@@ -1143,6 +1160,7 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
         if(tz.has(f.z)&&safe(f.z))continue;const prev=new Map([[f.z,-1]]);const q=[f.z];let hit=-1;
         for(let i=0;i<q.length&&hit<0;i++){for(const y of seaNb(q[i],tag))if(!prev.has(y)){prev.set(y,q[i]);q.push(y);if(tz.has(y)&&safe(y)){hit=y;break}}}
         if(hit>=0)orderFleet(f,hit);else if(navSafeOn()&&!safe(f.z)&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone);continue}
+      if(f.det!=null){if(N._hMain===f.id||!detOn())delete f.det;/* 主力沒了:自己就是主力 */else if(detDay(N,f))continue}
       const my=navStr(f);let cand=[f.z,...seaNb(f.z,tag)];
       /* 活動範圍:離我國控制的港口(我國沿海省份旁的海域)3 個海域以內(盟國港口不算:法國投降後德國控制大西洋沿岸,義大利艦隊就能一路開到英國);範圍外的不追,已經在範圍外就回母港(史實義大利艦隊不出地中海) */
       if(S.exp){const dz=navRange(N);cand=cand.filter(z=>dz.has(z));if(!dz.has(f.z)&&N.homeZone!=null&&!(f._inv>S.day)){/* 為登陸去爭制海權的艦隊 90 天內不叫回(原本一出範圍就被叫回母港,來回空跑) */let en=0;for(const g of S.fleets)if(g.z===f.z&&atWar(tag,g.tag))en+=navStr(g);if(!en){orderFleet(f,N.homeZone);continue}}}
@@ -1155,10 +1173,10 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
       const homeZ=new Set();S.prov.forEach((q,i)=>{if(q.o===tag&&q.c===tag&&PV[i]>=5)for(const z of P[i].s)homeZ.add(z)});
       for(const g of S.fleets)if(atWar(tag,g.tag)&&homeZ.has(g.z))cand.push(g.z);
       /* homeZ 也含新加坡這類遠方領土,所以要等全部加完才檢查 */if(N._hMain===f.id){const hcv=new Map();cand=cand.filter(z=>{if(z===f.z)return true;if(!hcv.has(z))hcv.set(z,homeCovered(N,f,z));return hcv.get(z)})}
-      let best=-1,bs=0;
+      let best=-1,bs=0;const dOn=detOn()&&f.det==null;
       /* 主動攻擊落單的敵艦時,也要打得過目標附近(相鄰海域四成)與航線上的敵方主力,不追進敵方主力艦隊旁邊(所有國家相同;CAPT=oldnav 恢復) */
-      for(const z of cand){let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);if(en>0&&my>en*1.3&&en>bs&&(!navSafeOn()||my>Math.max(seaControl(tag,z).en,fleetPathEnemy(f,z))*1.3)){bs=en;best=z}}
-      if(best>=0&&best!==f.z){orderFleet(f,best);continue}
+      if(f.det==null)for(const z of cand){let en=0;for(const g of S.fleets)if(g.z===z&&atWar(tag,g.tag))en+=navStr(g);if(dOn&&z!==f.z&&en>0&&detCover(tag,z,en))continue;if(en>0&&my>en*1.3&&en>bs&&(!navSafeOn()||my>Math.max(seaControl(tag,z).en,fleetPathEnemy(f,z))*1.3)){bs=en;best=z}}
+      if(best>=0&&best!==f.z){if(!(dOn&&detSend(f,best)))orderFleet(f,best);continue}
       const here=seaControl(tag,f.z);if(here.en>here.mine*1.2){
         /* 打不過時退到本國沿岸最安全的海域(所有國家相同;CAPT=oldnav 恢復):原本只會退回母港,母港本身被敵方主力壓著時(例如 1939 年的斯卡格拉克海峽)就留在原地被打光 */
         if(navSafeOn()&&N._navR){let bz=-1,bv=here.en;for(const [z,d] of N._navR.dz){if(d!==0||z===f.z)continue;const v=Math.max(seaControl(tag,z).en,fleetPathEnemy(f,z)*.5);if(v<bv){bv=v;bz=z}}if(bz>=0){orderFleet(f,bz);continue}}
