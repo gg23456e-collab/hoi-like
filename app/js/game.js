@@ -240,6 +240,8 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
     const si=S.exp?genAiStock(N,'inf'):N.stock.inf,sa=S.exp?genAiStock(N,'art'):N.stock.art;/* 新版:部隊沒換上最新一代時只算新一代庫存 */
     if(si>ti)w.inf=.08;else if(S.exp&&N.stock.inf>ti)w.inf=.2;/* 新版:總庫存夠用、只是想換新一代時,用約一半的產能慢慢換裝 */
     if(sa>ta)w.art=.03;else if(S.exp&&N.stock.art>ta)w.art=.08;if(S.exp&&typeof tankFull==='function'&&tkOn()?tankFull(N):N.stock.tank>900)w.tank*=.4;/* 新版:看新裝甲師要用的型號夠不夠(gen.js tankFull),不看輕坦堆了多少 */if((si>ti||S.exp&&N.stock.inf>ti)&&w.tank)w.tank+=.1}
+  /* 0.87:卡車看需要(電腦,所有國家相同):庫存 ≥ 現有部隊的缺額 + 全軍滿編用量的一半(至少 300)時,不再多做;有部隊用卡車時仍留 1 座工廠。CAPT=oldmot 恢復 */
+  if(S.exp&&N.ai&&w.mot&&window.CAPT!=='oldmot'){let full=0,gap=0;for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq.mot;if(e){full+=e;gap+=e*(1-u.str)}}if((N.stock.mot||0)>=gap+Math.max(300,full*.5))w.mot=0}
   // 補充優先:戰時部隊平均兵力不足、步兵裝備庫存又補不滿缺額時,生產線往步兵裝備集中(兵力 85% 以下開始,50% 以下全力)
   if(N.war.length){const us=S.units.filter(u=>u.tag===N.tag&&!u.sea);if(us.length){const gap=us.reduce((a,u)=>a+(1-u.str),0),avg=1-gap/us.length;
     const sev=Math.max(0,Math.min(1,(.85-avg)/.35));if(sev>0&&N.stock.inf<gap*100){w.inf+=1.2*sev;for(const k in w)if(k!=='inf')w[k]*=k==='art'?1-.4*sev:1-.85*sev}}}
