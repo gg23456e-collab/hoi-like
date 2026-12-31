@@ -11,7 +11,7 @@ const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+
  {const g=mk();const x=g.path[g.path.length-2];/* 主力隔壁的海域有德國艦隊,比主力弱、比新艦強 */const nb=g.path.length;const e=foe(x,2);const old=seaControl('JAP',x);ok('隔壁的主力不算在內',old.en<=old.mine&&!joinOK(g,x),old);day();ok('不從那裡過',!g.path.includes(x)||!g.join,[g.join,nb,g.path.length])}
  {const g=mk();/* 把下一站之後全部堵住 */g.prog=.7;const nx=g.path[0];day();ok('路線沒變:進度不歸零',g.prog===.7,g.prog);
   for(const z of SEA(g.z).n)if(z>=NL)foe(z,3);day();ok('四面都是強敵:停下等候,寫明原因',!g.join&&g.jw&&!g.path.length&&S.log.some(l=>/沒有安全的繞路/.test(l.msg)),S.log[0].msg);
-  S.fleets=S.fleets.filter(f=>f.tag!=='GER');for(let i=0;i<6;i++)day();ok('安全了自動再出發',!!g.join&&g.path.length>0&&S.log.some(l=>/航線安全了/.test(l.msg)))}
+  S.fleets=S.fleets.filter(f=>f.tag!=='GER');for(let i=0;i<6;i++)day();ok('安全了自動再出發',!!g.join&&g.path.length>0&&S.log.some(l=>/出發加入主力艦隊/.test(l.msg)))}
  {const g=mk();while(g.path.length>6){g.z=g.path.shift()}const at=g.z;const tgt=g.path.slice();for(const z of tgt)foe(z,3);foe(at,3);const es=S.fleets.filter(f=>f.tag==='GER').length;day();ok('所在海域也有強敵:退往安全海域或繞路',g.join?g.path.every(z=>joinOK(g,z)):g.jb!=null?g.path[g.path.length-1]===g.jb&&joinOK(g,g.jb):true,[g.join,g.jb!=null&&nm_(g.jb),S.log[0].msg]);
   if(g.jb!=null){const jb=g.jb;day();ok('退避途中不取消等候',g.jw===1&&g.path.length>0);g.z=jb;g.path=[];S.day+=5-S.day%5;day();ok('到了就等候',!!(g.jw||g.join))}}
  /* 主力那邊被強敵圍住,母港安全 */{const g=mk();foe(far,12);day();ok('主力那邊有強敵:留在母港',g.z===home&&g.jw&&!g.path.length,S.log[0].msg);launchShip(N,'cl');const h=S.fleets.filter(f=>f.tag==='JAP'&&f!==main);day();const h2=S.fleets.filter(f=>f.tag==='JAP'&&f!==main);ok('等候的新艦併成一支',h2.length===1&&h2[0].ships.dd+h2[0].ships.cl===2,[h.length,h2.length])}
