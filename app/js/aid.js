@@ -52,9 +52,10 @@ function aidNoEnemy(D,R){const en=R.war.filter(alive).map(nm).join('、');const 
 let _AR={d:-1,s:null,m:null};
 function aidHub(N){const p=deployProv(N);if(p>=0)return p;for(let i=0;i<NL;i++)if(S.prov[i].c===N.tag)return i;return -1}
 function aidCoast(t){for(let i=0;i<NL;i++)if(S.prov[i].c===t&&P[i].s&&P[i].s.length)return true;return false}
+/* 援助能不能經過這一省:路線和入口用同一個條件 */function aidPass(a,b){return i=>{const c=S.prov[i].c;if(!c||atWar(a,c)||atWar(b,c))return false;return c===a||c===b||allied(a,c)||allied(b,c)}}
 function aidRoute(a,b){if(_AR.d!==S.day||_AR.s!==S)_AR={d:S.day,s:S,m:new Map()};const key=a+'>'+b;if(_AR.m.has(key))return _AR.m.get(key);
   const r=(()=>{const pa=aidHub(N_(a)),pb=aidHub(N_(b));if(pa<0)return{days:0,why:`${nm(a)}沒有可以出貨的領土`};if(pb<0)return{days:0,why:`${nm(b)}沒有可以收貨的領土`};
-    const ok=i=>{const c=S.prov[i].c;if(!c||atWar(a,c)||atWar(b,c))return false;return c===a||c===b||allied(a,c)||allied(b,c)};
+    const ok=aidPass(a,b);
     const seen=new Uint8Array(NL);const q=[pa];seen[pa]=1;for(let k=0;k<q.length;k++){const x=q[k];if(x===pb)return{days:AID_LAND,land:1};for(const y of NB[x])if(y<NL&&!seen[y]&&ok(y)){seen[y]=1;q.push(y)}}
     const ca=aidCoast(a),cb=aidCoast(b);if(ca&&cb)return{days:Math.min(AID_SEA_MAX,Math.round(AID_SEA+5*aidKm(pa,pb)/1000))};
     /* 先海路、再陸路:有港口的一方運到友方港口,從那裡走友方陸地(反過來也一樣:內陸國先走到友方港口)。天數 = 海運 + 陸運。CAPT=oldaidrt 恢復 */
@@ -62,6 +63,32 @@ function aidRoute(a,b){if(_AR.d!==S.day||_AR.s!==S)_AR={d:S.day,s:S,m:new Map()}
       const x=ca?hop(pb):cb?hop(pa):-1;if(x>=0)return{days:Math.min(AID_SEA_MAX,Math.round(AID_SEA+5*aidKm(ca?pa:pb,x)/1000))+AID_LAND,via:x}}
     return{days:0,why:`兩國之間沒有友方陸地相連,${!ca&&!cb?'雙方':!ca?nm(a):nm(b)}也沒有港口${ca||cb?',走陸路也到不了友方的港口':''}`}})();
   _AR.m.set(key,r);return r}
+/* 入口(0.78.27,只給說明和提醒用,不影響到貨):受援國 b 自己控制、接得到收貨地的省份裡,外面直接連著通往援助國 a(或 a 的船到得了的友方港口)的路的那幾省。走法和 aidRoute 相同,所以有入口 = 路線通。
+   b 自己有港口時回傳 null:貨直接到自己的港口,沒有「入口」可說。不用當天的快取:省份當天易手要馬上看得出來 */
+function aidGates(a,b){if(aidCoast(b))return null;const pa=aidHub(N_(a)),pb=aidHub(N_(b));if(pa<0||pb<0)return[];const ok=aidPass(a,b),A=new Uint8Array(NL),V=new Uint8Array(NL),q=[pb];A[pb]=1;
+  for(let k=0;k<q.length;k++)for(const y of NB[q[k]])if(y<NL&&!A[y]&&S.prov[y].c===b){A[y]=1;q.push(y)}
+  const o=[];if(!A[pa]){V[pa]=1;o.push(pa)}if(window.CAPT!=='oldaidrt'&&aidCoast(a))for(let i=0;i<NL;i++)if(!A[i]&&!V[i]&&P[i].s&&P[i].s.length&&ok(i)){V[i]=1;o.push(i)}
+  for(let k=0;k<o.length;k++)for(const y of NB[o[k]])if(y<NL&&!A[y]&&!V[y]&&ok(y)){V[y]=1;o.push(y)}
+  return q.filter(x=>NB[x].some(y=>y<NL&&V[y])).sort((x,y)=>PV[y]-PV[x]||x-y)}
+/* 運送清單後面那一句。還在路上的才寫;有自己港口的不寫 */
+function aidGateTxt(a){if(a.k==='fac'&&a.on||!alive(a.f)||!alive(a.t))return'';const g=aidGates(a.f,a.t),v=a.f===S.player?'進去':'進來';if(!g)return'';if(!g.length)return'目前沒有入口,到貨日前打通任何一個就還收得到。';
+  if(g.length===1)return`目前從${pname(g[0])}${v},只剩這一個入口。`;return`目前能從${g.slice(0,4).map(pname).join('、')}${g.length>4?` 等 ${g.length} 個入口${v}`:`${v},共 ${g.length} 個入口`}。`}
+const AID_GTD=30;/* 超過這麼多天沒有東西在路上,重新算起 */
+function aidMd(d){const x=dateOf(d);return`${x.y!==dateOf(S.day).y?`${x.y} 年 `:''}${x.m} 月 ${x.d} 日`}
+function aidOnWay(L){const o={};for(const a of L){const k=a.k==='fac'?'fac':a.e;o[k]=(o[k]||0)+a.n}return Object.entries(o).map(([k,n])=>k==='fac'?`軍工廠 ${n} 座`:`${EQ[k].n} ${Math.round(n)}`).join('、')}
+/* 每天結束時看送往我國的援助還有幾個入口:剩一個寫進戰報;全斷那天暫停一次(重新打通以後再斷才會再停)。只斷了一部分國家的,寫進戰報 */
+function aidGateDay(){const me=S.player,M=me&&N_(me);if(!M||!M.alive||M.capSI||!S.aidQ)return;const L=S.aidQ.filter(a=>a.t===me&&!(a.k==='fac'&&a.on)&&a.arr>S.day&&alive(a.f)&&!atWar(a.f,me));if(!L.length)return;
+  const G=S.aidGt=S.aidGt||{};for(const f in G)if(S.day-G[f].d>AID_GTD)delete G[f];const F=[...new Set(L.map(a=>a.f))],now={},of=T=>L.filter(a=>T.includes(a.f));for(const f of F){const g=aidGates(f,me);now[f]=g?{n:g.length,p:g.length===1?g[0]:-1}:{n:-1,p:-1}}
+  const known=new Set(Object.values(G).filter(x=>x.n===1).map(x=>x.p)),one={},cut=F.filter(f=>now[f].n===0&&!(G[f]&&G[f].n===0));for(const f of F)if(now[f].n===1&&!known.has(now[f].p))(one[now[f].p]=one[now[f].p]||[]).push(f);
+  for(const p in one){const all=F.every(f=>now[f].n===1&&now[f].p===+p);log(`${all?'':one[p].map(nm).join('、')+'的'}援助只剩${pname(+p)}一個入口了。路上還有${aidOnWay(of(one[p]))},都要從那裡進來。`,'warn')}
+  if(cut.length){const all=F.every(f=>now[f].n===0),W=of(all?F:cut),D=W.map(a=>a.arr),d0=Math.min(...D),d1=Math.max(...D),Q=[...new Set(cut.map(f=>G[f]&&G[f].n===1?G[f].p:-1))],p=Q.length===1?Q[0]:-1,c=p>=0&&S.prov[p].c;
+    const why=p<0?'對外的路都斷了':`最後的入口${pname(p)}${c!==me?(atWar(me,c)?'失守':'不在我國手上了'):aidLinked(p,me)?'外面的路斷了':'和後方的路斷了'}`;
+    const m=`${all?'':cut.map(nm).join('、')+'的'}援助進不來了:${why}。路上還有${aidOnWay(W)}${d0===d1?`,${aidMd(d0)}前打通任何一個入口就還收得到,不然會退回。`:`。第一批 ${aidMd(d0)}到,最後一批 ${aidMd(d1)}到;到貨日前打通任何一個入口,那一批就還收得到,不然會退回。`}`;
+    log(m,all?'bad':'warn');if(all&&window.autoPauseHit)window.autoPauseHit('enc',m,false,p>=0?p:M.capital)}
+  for(const f of F)G[f]={n:now[f].n,p:now[f].n===0&&G[f]?G[f].p:now[f].p,d:S.day}}
+/* p 和收貨地之間,走自己控制的省份連不連得到 */
+function aidLinked(p,t){const h=aidHub(N_(t)),s=new Uint8Array(NL),q=[p];s[p]=1;for(let k=0;k<q.length;k++){if(q[k]===h)return true;for(const y of NB[q[k]])if(y<NL&&!s[y]&&S.prov[y].c===t){s[y]=1;q.push(y)}}return false}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{aidGateDay()}catch(e){if(!window._agErr){window._agErr=1;console.error(e)}}return r}}
 function aidKm(i,j){const R=Math.PI/180,a=P[i],b=P[j];const x=Math.sin((b.lat-a.lat)*R/2)**2+Math.cos(a.lat*R)*Math.cos(b.lat*R)*Math.sin((b.lon-a.lon)*R/2)**2;return 12742*Math.asin(Math.sqrt(x))}
 // 能不能援助對方(送裝備/借工廠共用)
 function aidWhy(D,R){if(!R||!R.alive)return '對方已經不存在';if(D.tag===R.tag)return '不能援助自己';if(atWar(D.tag,R.tag))return '我們正在交戰';
@@ -147,14 +174,72 @@ function aidAsk(R,D,kind,k,n,months){S.aidCd=S.aidCd||{};const key=R.tag+'>'+D.t
   if(aidWeak(D))return{ok:false,why:'我們自己也撐不住'};
   if(kind==='eq'){const s=aidSurplus(D,k);if(s<=0)return{ok:false,why:`${EQ[k].n}沒有多餘`};const g=Math.min(n,s);return{ok:true,n:g,part:g<n}}
   const room=aidFacRoom(D,AID_AI_FAC_CAP);if(room<=0)return{ok:false,why:'工廠不能再借了'};const g=Math.min(n,room);return{ok:true,n:g,part:g<n}}
+// 一年內第 5、6 次的回話(使用者 2026-12-31 同意):同一個月裡每國說的不一樣,第一個開口的說「又是您。」;六句用完就只說後面那句。S.aidRpM = 這個月說過幾句
+const AID_AGAIN=['不用報國名,我們認得。','表格先幫您填好了,只差日期。','經辦的人看到開頭,就去拿箱子了。','上次的收據還沒歸檔,正好放一起。','這次也是同一位經辦,他說您好。'];
+function aidAgain(){const x=dateOf(S.day),m=x.y*12+x.m,M=S.aidRpM&&S.aidRpM.m===m?S.aidRpM:(S.aidRpM={m,n:0}),i=M.n++,z=AID_AGAIN.length;return i===0?'又是您。':i<=z?AID_AGAIN[(i-1+m)%z]:''}
 // 玩家求援成功時對方回的一句話(0.49):看一年內向同一國要到幾次。只有文字,接在戰報那一行後面,不寄信、不暫停。先呼叫再寫戰報
 function aidReply(R,D,k){const A=S.aidRp=S.aidRp||{},L=A[D.tag]=(A[D.tag]||[]).filter(d=>S.day-d<365);L.push(S.day);const n=L.length,fac=k==='fac';
   if(k==='inf'&&Object.values(R.lines||{}).some(l=>TANK_EQ[l.eq]&&l.f>0)&&!(S.aidRpT!=null&&S.day-S.aidRpT<365)){S.aidRpT=S.day;return '槍在路上。請問坦克可以借我們看一下嗎?'}
-  const on=fac?'工廠已經在安排了。':'東西在路上。';if(n<=2)return '樂意協助。';if(n<=4)return fac?'工廠已經安排好,請查收。':'東西已經寄出,請查收。';if(n<=6)return '又是您。'+on;
+  const on=fac?'工廠已經在安排了。':'東西在路上。';if(n<=2)return '樂意協助。';if(n<=4)return fac?'工廠已經安排好,請查收。':'東西已經寄出,請查收。';if(n<=6)return aidAgain()+on;
   return `來電已收到,前${'零一二三四五六七八九十'[n-1]||(n-1<20?'十'+'一二三四五六七八九'[n-12]:n-1)}封也收到了。${on}`}
 // 電腦每 30 天:有多餘就援助處境困難的共同作戰國;自己困難時向玩家請求
 // 本土安全:自己控制的本土省份沒有跟交戰國控制的陸地省份接壤
 function aidHomeSafe(D){for(let i=0;i<NL;i++){if(P[i].tag!==D.tag||S.prov[i].c!==D.tag)continue;for(const q of NB[i])if(q<NL&&atWar(D.tag,S.prov[q].c))return false}return true}
+// 求援視窗的開頭台詞(連第一封固定那句共 46 句,使用者 2026-12-29 看過並同意;文字見 docs/求援開頭台詞.md)。{首都}由遊戲填入;ok:說得通才用
+const AID_OPN={
+  no:[{x:'「上次您說不方便,我們明白。情況沒有變好,所以又來問一次。」'},
+    {x:'「我們討論過要不要再寫這封信。最後還是寫了。」'},
+    {x:'「上次的回信我們收在抽屜裡。這封寫得短一點。」'},
+    {x:'「離上次問您,已經過了半年。」',ok:x=>x.dn<=250}],
+  gave:[{x:'「上次那批收到了,箱子我們也留著。這次想再請您幫一次忙。」'},
+    {x:'「上次那批還在用。有幾件修過,修過的也還在用。」'},
+    {x:'「上次寄來的東西,現在都在前線。倉庫又空了。」',ok:x=>x.eq&&!(x.D.stock[x.k]>0)},
+    {x:'「有人問上次那批是誰送的。我們說了。這次也會說。」'}],
+  owe:[{x:'「上次是我們寄,您收。這次想反過來。」'},
+    {x:'「上次寄給您的時候,我們沒有想過會換成自己開口。」'},
+    {x:'「當時幫您裝箱的那幾個人,這次在等箱子。」'}],
+  cap:[{x:'「{首都}的倉庫鑰匙還在我身上。倉庫已經不是我們的了。」'},
+    {x:'「政府搬了。信紙上的地址還是舊的,請不要寄到那裡。」'},
+    {x:'「{首都}的電話還打得通。接電話的不是我們的人。」'},
+    {x:'「我們出來的時候只帶了公文。公文擋不住什麼。」'}],
+  fac0:[{x:'「能做這些東西的工廠,現在在前線的另一邊。」'},
+    {x:'「工廠的名冊在我們手上,工廠不在。」'},
+    {x:'「工人走出來了。機器太重。」'}],
+  inf:[{x:'「新兵到了。槍還沒有。」'},
+    {x:'「訓練的時候,他們輪流用同一支槍。」'},
+    {x:'「名字都登記好了。槍的那一欄還空著。」'},
+    {x:'「換哨的時候,槍也跟著換人。」'},
+    {x:'「軍服發下去了。有人問,還有別的嗎。」'}],
+  art:[{x:'「砲兵都在,砲不夠。他們現在幫忙挖壕溝。」'},
+    {x:'「砲兵學會了算距離。現在算的是還剩幾門。」'},
+    {x:'「砲位挖好了,偽裝網也蓋好了。底下還沒有砲。」'},
+    {x:'「對面開砲的時候,我們記下了時間。能做的先做。」'}],
+  tank:[{x:'「駕駛員比戰車多。他們排了班。」'},
+    {x:'「我們用木板做了幾輛,遠遠看很像。近看不行。」'},
+    {x:'「車庫打掃得很乾淨,因為裡面是空的。」',ok:x=>!(x.D.stock[x.k]>0)},
+    {x:'「修理班很會修。能修的已經修完了。」'}],
+  mot:[{x:'「我們有司機,有地圖,也有路。只差車。」'},
+    {x:'「東西都在車站。前線不在車站旁邊。」'},
+    {x:'「馬也很努力。可是馬要休息。」'},
+    {x:'「補給單上寫三天到。用走的,三天到不了。」'}],
+  fac:[{x:'「我們有工人,只是沒有地方讓他們上工。」'},
+    {x:'「三班輪流,機器沒有停過。還是不夠。」',ok:x=>x.D.cMil>0},
+    {x:'「圖紙畫好了,料也到了。現在排隊等機器。」',ok:x=>x.D.cMil>0},
+    {x:'「廠長說還能再擠一點。他上個月也這麼說。」',ok:x=>x.D.cMil>0}],
+  any:[{x:'「這張清單,我們已經刪過一次了。」',ok:x=>x.eq},
+    {x:'「這封信來得不是時候。是時候的話,我們也不必寫了。」'},
+    {x:'「寫這封信的人改了三次。最後一次比較短。」'},
+    {x:'「本來想等好消息一起寫,後來決定先寄。」'},
+    {x:'「郵差說這條路今天還能走,所以今天寄。」'},
+    {x:'「我們不太會開口,所以直接寫需要什麼。」'}],
+};
+/* 挑開頭:整局第一封用固定那句;之後依序看拒絕過 → 送過它 → 它送過我國 → 首都失守 → 工廠落在敵人手上 → 缺什麼 → 其他。每句一局一次,用完就不寫 */
+function aidOpen(D,Pl,best){if(!S.aidOpn){S.aidOpn=S.day;return'「我們知道貴國也在打仗。」'}
+  const U=S.aidOpU=S.aidOpU||[],out=(f,t)=>S.aidOut&&S.aidOut[f]&&S.aidOut[f][t],enemy=i=>S.prov[i].c!==D.tag&&atWar(D.tag,S.prov[i].c);
+  const no=S.aidNo&&S.aidNo[D.tag],g=out(Pl.tag,D.tag),w=out(D.tag,Pl.tag),c=D.cap0,x={D,eq:!best.fac,k:best.k,dn:S.day-(no||0)};let f0=false;for(let i=0;i<NL&&!f0;i++)f0=P[i].tag===D.tag&&S.prov[i].mil>0&&enemy(i);
+  const K=[no!=null&&'no',g&&g.ic>0&&!best.fac&&'gave',aidOwe(D.tag,Pl.tag)&&(!w||w.ic>0)&&'owe',c!=null&&enemy(c)&&'cap',f0&&'fac0',best.fac?'fac':{inf:'inf',art:'art',tank:'tank',mtank:'tank',htank:'tank',mot:'mot'}[best.k],'any'];
+  for(const k of K){if(!k)continue;const L=AID_OPN[k].map((l,i)=>[k+i,l]).filter(([id,l])=>!U.includes(id)&&(!l.ok||l.ok(x)));if(!L.length)continue;const[id,l]=L[Math.floor(rh('aidopn',D.tag,S.day)*L.length)];U.push(id);return l.x.replace('{首都}',c!=null?pname(c):'')}
+  return''}
 /* 剛投降的前敵國:和玩家打過仗、投降未滿一年,不會來請求援助(已經是玩家自己附屬國的除外) */
 const AID_EXFOE=365;
 function aidExFoe(t,pl){const X=N_(t);if(!X||X.over===pl)return false;const w=S.warStart&&S.warStart[[t,pl].sort().join('-')];if(w==null)return false;return (S.caps||[]).some(c=>c.t===t&&c.d>=w&&S.day-c.d<AID_EXFOE)}
@@ -184,5 +269,6 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
     const O=L.filter(e=>oc[e]).sort((a,b)=>oc[b]-oc[a]);const R=O.length?O:L;return R.slice(0,4).map(nm).join('、')+(R.length>4?` 等 ${R.length} 國`:'')})();
   const want=best.fac?`借 ${best.n} 座軍工廠 3 個月(你有 ${Pl.cMil} 座)`:`${EQ[best.k].n} ${best.n}(約 ${Math.round(aidIC(best.k,best.n))} 工廠日)。${(()=>{const sh=Math.round(ndD.d[best.k]||0),rs=Math.round(eqKeep(D,best.k,ndD)-(ndD.d[best.k]||0)),st=Math.round(D.stock[best.k]||0),tr=Math.round(aidTransit(D.tag,best.k));return `對方的算法:部隊缺額 ${sh}${rs>0?` + 戰時備用 ${rs}(全軍編制的一成)`:''}${st?` − 庫存 ${st}`:''}${tr?` − 運送中 ${tr}`:''}${best.n<Math.floor(eqKeep(D,best.k,ndD)-(D.stock[best.k]||0)-aidTransit(D.tag,best.k))?`,最多只開口要你可送量的一半`:''}。`})()}\n你目前的庫存:${aidFree(Pl,best.k)}(你自己的部隊缺額 ${eqShortTxt(ndP,best.k)})`;
   const yes=()=>{const r=best.fac?aidLend(Pl,D,best.n,3):aidSendEq(Pl,D,best.k,best.n);if(r.ok)log(best.fac?`你借給${nm(D.tag)} ${r.n} 座軍工廠,約 ${r.days} 天後開始生產。`:`你送出${EQ[best.k].n} ${r.n} 給${nm(D.tag)},約 ${r.days} 天後送達。${r.back>0?`(對方這段時間已補上一些,只收 ${r.n},其餘 ${r.back} 留在你的庫存)`:''}`,'good');else log(`援助${nm(D.tag)}沒有成功:${r.why}。`,'warn')};
+  /* 開頭:每一句一局只說一次(aidOpen);CAPT=oldopn 恢復每次同一句 */const opn=aidHomeSafe(Pl)?'':window.CAPT==='oldopn'?'「我們知道貴國也在打仗。」':aidOpen(D,Pl,best);
   /* 下次請求的間隔:答應後 60 天(先讓物資送到),拒絕後 180 天(被拒絕不會下個月又來) */
-  const vic=en?'':victimAid(Pl,D);(typeof showEvent==='function'&&!Pl.ai?(t,ti,tx,o)=>showEvent(D.tag/* 視窗顯示請求國的國旗(玩家才會收到請求) */,ti,tx,o):ask)(Pl.tag,`${nm(D.tag)}請求援助`,`${aidHomeSafe(Pl)?'':'「我們知道貴國也在打仗。」\n\n'}${why},${en?`正和我們一起對抗${en}`:`正遭到${nm(vic)}攻擊`}。${owe?`${nm(D.tag)}曾經援助過我國。`:''}\n他們希望得到:${want}。${best.fac?'':'\n答應時會照對方當下的缺額重算,別國也送了的話,實收會比較少,其餘留在你的庫存。'}\n(答應後 60 天、拒絕後 180 天內不會再來請求)`,[['答應',()=>{S.aidCd[key]=S.day-AID_CD+60;yes();if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國答應了。`,'ask')}],['拒絕',()=>{if(typeof ltrMark==='function'){const c=N_(D.tag).cap0;ltrMark('aidno',D.tag,{al:allied(Pl.tag,D.tag)?1:0,cl:c!=null&&S.prov[c].c!==D.tag&&!allied(D.tag,S.prov[c].c)?1:0})}S.aidCd[key]=S.day-AID_CD+180;if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國拒絕了。`,'ask');log(`你拒絕了${nm(D.tag)}的援助請求。`)}]],1)}
+  const vic=en?'':victimAid(Pl,D);(typeof showEvent==='function'&&!Pl.ai?(t,ti,tx,o)=>showEvent(D.tag/* 視窗顯示請求國的國旗(玩家才會收到請求) */,ti,tx,o):ask)(Pl.tag,`${nm(D.tag)}請求援助`,`${opn?opn+'\n\n':''}${why},${en?`正和我們一起對抗${en}`:`正遭到${nm(vic)}攻擊`}。${owe?`${nm(D.tag)}曾經援助過我國。`:''}\n他們希望得到:${want}。${best.fac?'':'\n答應時會照對方當下的缺額重算,別國也送了的話,實收會比較少,其餘留在你的庫存。'}\n(答應後 60 天、拒絕後 180 天內不會再來請求)`,[['答應',()=>{if(S.aidNo)delete S.aidNo[D.tag];S.aidCd[key]=S.day-AID_CD+60;yes();if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國答應了。`,'ask')}],['拒絕',()=>{if(typeof ltrMark==='function'){const c=N_(D.tag).cap0;ltrMark('aidno',D.tag,{al:allied(Pl.tag,D.tag)?1:0,cl:c!=null&&S.prov[c].c!==D.tag&&!allied(D.tag,S.prov[c].c)?1:0})}S.aidCd[key]=S.day-AID_CD+180;(S.aidNo=S.aidNo||{})[D.tag]=S.day/* 下次開口的台詞用 */;if(typeof chron==='function')chron(`${nm(D.tag)}向我國請求援助(${best.fac?`借 ${best.n} 座軍工廠`:`${EQ[best.k].n} ${best.n}`}),我國拒絕了。`,'ask');log(`你拒絕了${nm(D.tag)}的援助請求。`)}]],1)}

@@ -1,0 +1,3 @@
+const fs=require('fs');module.exports=(fn,seed)=>{const G=require('./open').open(process.env.APP||require('path').join(__dirname,'../../app'),seed);const {w,ev}=G;const E=[];process.on('unhandledRejection',e=>E.push('UR '+(e&&e.stack||e).toString().slice(0,300)));
+ if(process.env.SAVE){const o=JSON.parse(fs.readFileSync(process.env.SAVE,'utf8'));w.__sv=JSON.stringify(o.data||o)};G.load=()=>ev('applySaveText(__sv);UI.started=true;UI.evq=[];S.player+dstr(S.day)');
+ setTimeout(()=>{try{fn(G,ev,w)}catch(e){console.log('ERR',e.stack)}if(E.length||G.errs.length)console.log('errs',[...G.errs,...E].slice(0,5));process.exit()},3000)};

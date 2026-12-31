@@ -74,19 +74,19 @@ function lateTree(spec){const out=[];const E=spec.entry,y0=spec.y0;let ai=spec.a
   const eDone=CND.focus(E.id,E.n);
   (spec.shared||[]).forEach((f,i)=>out.push({...f,late:1,x:SX[i%3],y:y0+1+Math.floor(i/3),req:i<3?[E.id]:undefined,...(i<3?{}:{avail:f.avail?CND.all(eDone,f.avail):eDone})/* 第 4 項起排在下一列,不畫線 */,route:'共通',ai:f.ai!=null?f.ai:ai++}));
   spec.routes.forEach((R,ri)=>{const h0=R.items[0];R.items.forEach((f,k)=>{const head=k===0;let av;
-      if(head)av=f.avail?CND.all(R.cond,f.avail):R.cond;
-      else{/* 路線條件只在第一項寫完整,其餘寫「路線已開放」,卡片才不會擠滿重複的文字 *//* 前置是同一條路線裡的國策、而且已經做完:路線收起了也能接著選(CAPT=oldrt 關閉) */const up=lateReq(f.avail).filter(id=>R.items.some(z=>z.id===id)),went=N=>up.length>0&&window.CAPT!=='oldrt'&&up.every(id=>N.focus&&N.focus.done.includes(id));const rt={f:N=>eDone.f(N)&&(R.cond.f(N)||went(N)),t:`「${R.n}」路線的條件:${R.cond.t}${up.length?'(前一項已經完成就不再看)':''}`,ps:[eDone,R.cond]}/* 直接寫路線條件:原本寫「條件見第一項」,第一項另有自己的條件(例如藍色方案要和蘇聯交戰),玩家會以為整條路線都要 */;av=f.avail?CND.all(rt,f.avail):rt}
-    out.push({...f,late:1,x:RX[ri]+(k%2),y:y0+1+Math.floor(k/2),req:head?[E.id]:undefined,avail:av,route:R.n,rcond:R.cond,theater:f.theater||R.theater,ai:f.ai!=null?f.ai:ai++})})});
+      let rw;if(head)av=f.avail?CND.all(R.cond,f.avail):R.cond;
+      else{/* 路線條件只在第一項寫完整,其餘寫「路線已開放」,卡片才不會擠滿重複的文字 *//* 前置是同一條路線裡的國策、而且已經做完:路線收起了也能接著選(CAPT=oldrt 關閉) */const up=lateReq(f.avail).filter(id=>R.items.some(z=>z.id===id)),went=N=>up.length>0&&window.CAPT!=='oldrt'&&up.every(id=>N.focus&&N.focus.done.includes(id));rw=went;const rt={f:N=>eDone.f(N)&&(R.cond.f(N)||went(N)),t:`「${R.n}」路線的條件:${R.cond.t}${up.length?'(前一項已經完成就不再看)':''}`,ps:[eDone,R.cond]}/* 直接寫路線條件:原本寫「條件見第一項」,第一項另有自己的條件(例如藍色方案要和蘇聯交戰),玩家會以為整條路線都要 */;av=f.avail?CND.all(rt,f.avail):rt}
+    out.push({...f,late:1,x:RX[ri]+(k%2),y:y0+1+Math.floor(k/2),req:head?[E.id]:undefined,avail:av,route:R.n,rcond:R.cond,rwent:rw/* 前一項做完了,路線收起也能選(route.js) */,theater:f.theater||R.theater,ai:f.ai!=null?f.ai:ai++})})});
   return out}
 
 // ---------- 共用條件 ----------
 function warDaysWith(N,t){const st=S.warStart&&S.warStart[[t,N.tag].sort().join('-')];return atWar(N.tag,t)&&st!=null?S.day-st:0}
-const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${days} 天`,v:N=>{const d=warDaysWith(N,t);return allied(N.tag,t)?'同一陣營的盟友,不會交戰':d<0?`沒有與${nm(t)}交戰`:`${d} 天`}});
+const L_WAR=(t,days)=>({f:N=>warDaysWith(N,t)>=days,t:`與${nm(t)}交戰滿 ${days} 天`,off:()=>`已經沒有和${nm(t)}交戰`,v:N=>{const d=warDaysWith(N,t);return allied(N.tag,t)?'同一陣營的盟友,不會交戰':d<0?`沒有與${nm(t)}交戰`:`${d} 天`}});
 const L_YEAR=y=>({f:()=>dateOf(S.day).y>=y,t:`${y} 年以後`,v:()=>`${dateOf(S.day).y} 年`});
 const L_FELL=t=>({f:()=>!alive(t)||!!(N_(t)&&N_(t).capSI),t:`${nm(t)}已投降`});
-const L_ENEMY_CTRL=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&atWar(N.tag,S.prov[p].c)}),t:`敵人控制${cs.join('或')}`});
-const L_OWN=c=>({f:N=>{const p=provByCity(c);return p>=0&&S.prov[p].c===N.tag},t:`本國控制${c}`});
-const L_CTRL_ANY=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))}),t:`我方控制${cs.join('或')}`});
+const L_ENEMY_CTRL=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&atWar(N.tag,S.prov[p].c)}),t:`敵人控制${cs.join('或')}`,/* 路線提醒用:寫出真的在敵人手上的城市 */on:N=>`敵人佔領了${cs.filter(c=>{const p=provByCity(c);return p>=0&&atWar(N.tag,S.prov[p].c)}).join('、')}`,off:()=>`${cs.join('、')}${cs.length>1?'都':''}不在敵人手上了`});
+const L_OWN=c=>({f:N=>{const p=provByCity(c);return p>=0&&S.prov[p].c===N.tag},t:`本國控制${c}`,off:()=>`我國失去了${c}`});
+const L_CTRL_ANY=(...cs)=>({f:N=>cs.some(c=>{const p=provByCity(c);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))}),t:`我方控制${cs.join('或')}`,on:N=>`我方控制了${cs.filter(c=>{const p=provByCity(c);return p>=0&&(S.prov[p].c===N.tag||allied(N.tag,S.prov[p].c))}).join('、')}`,off:()=>`我方失去了${cs.join('和')}`});
 // 在離首都 minKm 以外、自己擁有的省份蓋工廠(避開本土的轟炸;英國「帝國工業」)
 function buildAway(N,k,n,minKm){const c=N.capital;const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&q.o===N.tag&&!hostileAdj(N.tag,i)&&(c==null||km(i,c)>=minKm))ps.push(i)});
   if(!ps.length){FX.build(N,k,n);return}ps.sort((a,b)=>PV[b]-PV[a]);const used=[];for(let j=0;j<n;j++){const i=ps[j%ps.length];const q=S.prov[i];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q[k]++;used.push(i)}

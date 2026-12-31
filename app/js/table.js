@@ -129,7 +129,7 @@ const RDT_T={
 const rdtOrd=n=>['零','一','二','三','四','五','六','七','八','九','十'][n]||String(n);
 /* 用過的先不重複,輪完才重來 */
 function rdtSay(k,f){const U=rdtS().U,u=U[k]=U[k]||[],L=RDT_T[k].map((z,i)=>({...z,i})).filter(z=>!z.ok||z.ok(f));let A=L.filter(z=>!u.includes(z.i));if(!A.length){U[k]=u.filter(i=>!L.some(z=>z.i===i));A=L}
-  /* 有根據實際情況的先用 */const B=A.filter(z=>z.ok),T=B.length?B:A,z=T[Math.floor(rh('rdt'+k,S.day+U[k].length)*T.length)];U[k].push(z.i);return typeof z.x==='function'?z.x(f):z.x}
+  /* 有根據實際情況的先用 */const B=A.filter(z=>z.ok),f0=z=>typeof z.x==='function'?'rdt'+k+z.i:z.x,T=seenLess(B.length?B:A,f0),z=T[Math.floor(rh('rdt'+k,S.day+U[k].length)*T.length)];U[k].push(z.i);seenAdd(f0(z));return typeof z.x==='function'?z.x(f):z.x}
 const rdtLang=P0=>{const s=[];for(const t of P0)if(!s.some(y=>afSame(y,t)))s.push(t);return s.length};
 function rdtF(c,x){const s=rdtS(),L=s.L;return{P:c.P,g:c.g,me:c.me,x:x||c.h,n:c.n,l:L[L.length-1]||null,q:[...L].reverse().find(z=>z.id===c.g.id)||null,lang:rdtLang(c.P),w:!!c.w||c.g.k==='med',last:s.kept||[],ref:c.ref}}
 /* ---------- 開會 ---------- */
@@ -183,8 +183,16 @@ function rdtArmDay(s){const a=s.arm,d=dateOf(S.day);
   const m=`裁軍的期限到了。${s.kept.length?`做到的:${rdtJ(s.kept)}。`:''}${bad.length?`沒做到的:${rdtJ(bad)}(穩定度 −${-RDT.BRKS*100}%,別國的加入意願 −${-RDT.BRK},三年)。`:''}`;if(s.kept.length||bad.length)log(m,s.kept.concat(bad).includes(me)?'big':'')}
 function rdtDay(){if(!rdtOn())return;const s=S.rdt;if(s&&s.arm)rdtArmDay(s);if(s&&s.last!=null&&S.day-s.last<RDT.YEAR)return;if(S.day%7)return;const P0=rdtOpen();if(P0)rdtBegin(P0)}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{rdtDay()}catch(e){if(!window._rdtErr){window._rdtErr=1;console.error(e)}}return r}}
+/* 調停中的戰爭,雙方離停戰還差幾分:用和談本來的分數,只是顯示。兩種條件、由哪一邊提,挑最接近談成的那一種。每天算一次。CAPT=oldmed 關閉 */
+let _medC={};
+function rdtNear(z){const k=z.id+'|'+S.day+'|'+S.seed;if(_medC.k===k)return _medC.v;const g=rdtWars().find(w=>w.id===z.id);let best=null;if(g)for(const[a,b]of[[g.a,g.b],[g.b,g.a]]){const J=pnJoint(a,b);pnJ(J,()=>{const bl=pnBlocks(a,b);for(const c of PN_AI){
+    const X=t=>{const r=[...pnBase(t,t===b?a:b,{}),...pnTerms(t,t===b?a:b,bl,c)];return{m:t,rows:r,tot:pnSum(r)}},V=[X(b),...(J?pnNeed(J,bl,c).map(m=>pnAlly(J,m,bl,c)):[X(a)])],gap=V.reduce((s,v)=>s+Math.max(0,PN.OK-v.tot),0);if(!best||gap<best.gap)best={gap,c,V}}})}
+  _medC={k,v:best};return best}
+function rdtNearTxt(z){const n=rdtNear(z);if(!n)return '';const lo=n.V.filter(v=>v.tot<PN.OK),L=[...n.V].sort((p,q)=>p.tot-q.tot);
+  return `調停進度:要同意的國家都滿 ${PN.OK} 分就會停戰。最接近的條件是「${PN_NAME[n.c].split(/[:：,,(（]/)[0]}」:${L.map(v=>`${nm(v.m)} ${v.tot} 分${v.tot<PN.OK?`(還差 ${PN.OK-v.tot})`:''}`).join('、')}。${lo.map(v=>{const w=v.rows.filter(r=>r[1]<0).sort((p,q)=>p[1]-q[1]).slice(0,2);return w.length?`拖住${nm(v.m)}的是:${w.map(r=>`${r[0]}(−${-r[1]})`).join('、')}。`:''}).join('')}調停的加分到 ${(d=>`${d.y}/${d.m}/${d.d}`)(dateOf(z.e))} 為止。`}
 /* 外交頁:下一次、上一次、裁軍進度 */
 function rdtHTML(){const s=S.rdt,me=S.player;if(!s||!s.n||!rdtOn())return '';const l=s.L[s.L.length-1],d=dateOf(s.last+RDT.YEAR),P0=rdtSeats(),E=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));let h='<h2>會議桌</h2>';
   h+=`<p class="small">${l?`上一次:${E(l.t)},${l.ok?'談成了':'沒有談成'}(贊成 ${E(l.yes.length?rdtJ(l.yes):'沒有')})。`:''}<span class="mut">下一次約 ${d.y}/${d.m}。${P0.length<2?'現在和平的大國不到兩個,可能開不成。':P0.includes(me)?`現在會出席:${E(rdtJ(P0))}。`:'我國不在出席名單(要是沒有戰爭的大國)。'}</span></p>`;
+  if(window.CAPT!=='oldmed')for(const z of s.med)if(z.e>S.day){const t=rdtNearTxt(z);if(t)h+=`<p class="small">${E(t)}</p>`}
   if(s.arm&&s.arm.who[me]!=null){const g=rdtGoal(s.arm.who[me]),n=rdtDiv(me);h+=`<p class="small${n>g?'':' mut'}">裁軍的約定:現在 ${n} 師,${s.arm.due-S.day} 天內要降到 ${g} 師以下${n<=g?'(已經做到)':`(還要減 ${n-g} 師)`}。</p>`}return h}
-Object.assign(window,{RDT,RDT_T,rdtOpen,rdtBegin,rdtAtt,rdtPn,rdtInv,rdtCap,rdtHTML,rdtDay,rdtEnd,rdtTopics,rdtSay,rdtF,rdtSeats,rdtPick,rdtAsk,rdtGoal});
+Object.assign(window,{RDT,RDT_T,rdtOpen,rdtBegin,rdtAtt,rdtPn,rdtInv,rdtCap,rdtHTML,rdtDay,rdtEnd,rdtTopics,rdtSay,rdtF,rdtSeats,rdtPick,rdtAsk,rdtGoal,rdtNear,rdtNearTxt});

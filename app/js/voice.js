@@ -2,7 +2,7 @@
 'use strict';
 /* WILL 每次前例讓別國更願意撐腰;FADE 幾天沒有新的就少一次
    WS、K 不滿每月 +(戰爭支持 − WS)× K;STB 不滿每 10 點的穩定度;WIN、YIELD、CLR 不戰而得土地、被逼退、還清帳單;GAP 隔幾天才會再有人上門;DUE 答應後的期限 */
-const VC={WILL:.25,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80};
+const VC={WILL:.25,FADE:365,WS:.5,K:20,STB:-.01,WIN:-30,YIELD:15,CLR:-20,GAP:180,DUE:180,YES:-20,CALM:-15,CALMPP:30,NO:5,NOWS:-.03,BRK:30,BRKSTB:-.05,AIPP:80,WT:.5};/* WT 計算不滿時,戰爭支持裡來自世界緊張度的部分扣掉多少(0 照舊、1 全扣)。CAPT=oldvcwt 關閉 */
 const vcOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='novoice');
 /* ---------- 前例 ---------- */
 function precN(x){if(!vcOn()||!S.prec||!S.prec[x])return 0;const p=S.prec[x];return Math.max(0,p.n-Math.floor((S.day-p.d)/VC.FADE))}
@@ -12,13 +12,16 @@ function precAdd(x){if(!vcOn())return;const P0=S.prec=S.prec||{},n=precN(x),d=da
 {const o=window.cede;window.cede=function(list,to){const hit=N_(to)&&list.some(p=>{const w=S.prov[p].o;return w!==to&&P[p].tag!==to&&N_(w)&&!atWar(w,to)&&!allied(w,to)}),r=o.apply(this,arguments);if(hit){precAdd(to);vcAdd(N_(to),VC.WIN)}return r}}
 /* ---------- 國內的聲音 ---------- */
 const vcBig=N=>N.war.some(e=>N_(e)&&N_(e).major);
+/* 每月不滿的變化:別國在打仗(世界緊張度)撐高的戰爭支持不算國內想打仗 */
+const vcWt=N=>typeof window!=='undefined'&&window.CAPT==='oldvcwt'?0:VC.WT*S.wt*(N.ideo==='dem'?.005:.002);
+const vcMon=N=>((N.ws||0)-vcWt(N)-VC.WS)*VC.K;
 function vcAdd(N,v){if(!vcOn()||!N)return;N.unr=clamp((N.unr||0)+v,0,100);vcSync(N)}
 /* 前例寫成國家精神,自己和別國都看得到 */
 function precSync(x){const N=N_(x),n=precN(x),s=N&&(N.spirits||[]).find(k=>k.id==='prec');if(!N)return;if(!n){if(s)removeSpirit(N,'prec','一年沒有新的,別國漸漸忘了');return}if(!s)addSpirit(N,'prec',0,n);else if(s.lv!==n){s.lv=n;N._m=null}}
 function vcSync(N){const lv=Math.round((N.unr||0))/10,s=(N.spirits||[]).find(x=>x.id==='voice');if(lv<=0){if(s)removeSpirit(N,'voice',vcBig(N)?'和大國交戰':'聲音小了下去');return}if(!s)addSpirit(N,'voice',0,lv);else if(s.lv!==lv){s.lv=lv;N._m=null}}
 Object.assign(SPIRITS,{prec:{n:'又一次讓步',d:'每個人都說這是最後一次。上次他們也這麼說。',m:{},tagF:(N,s)=>`前例 ${s.lv}`,txtF:N=>{const n=precN(N.tag);return `不戰而得土地 ${n} 次:別國替受威脅的國家撐腰的意願 +${Math.round(n*VC.WILL*100)}%。同一個月算一次;一年沒有新的,就少一次。`}}});
 Object.assign(SPIRITS,{voice:{n:'國內的聲音',d:'酒館裡有人在畫地圖。每一次畫的邊界都不一樣,每一次都比現在大。',dF:N=>N.ideo==='com'?'會議上又有人問起邊境。紀錄寫「討論熱烈」,沒有寫是誰先鼓掌的。':N.ideo==='dem'?'議會裡又有人問,軍隊養著是要做什麼。記者席比平常滿。':null,
-  m:{stab:VC.STB},tagF:(N,s)=>`不滿 ${Math.round(s.lv*10)}`,txtF:N=>{const v=((N.ws||0)-VC.WS)*VC.K;return `${N.war.length?'交戰中,不增不減':`戰爭支持 ${Math.round((N.ws||0)*100)}%:每月 ${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}`}。戰爭支持低於 ${VC.WS*100}% 就會慢慢減少;和大國交戰時歸零。${N.vcp?`\n答應過對${nm(N.vcp.t)}動手,還有 ${Math.max(0,N.vcp.due-S.day)} 天。`:''}`}}});
+  m:{stab:VC.STB},tagF:(N,s)=>`不滿 ${Math.round(s.lv*10)}`,txtF:N=>{const v=vcMon(N),w=Math.round(vcWt(N)*100),p=Math.round((N.ws||0)*100);return `${N.war.length?'交戰中,不增不減':`戰爭支持 ${p}%${w?`,扣掉世界緊張度帶來的${VC.WT<1?'一半':''} ${w}%,剩 ${p-w}%`:''}:每月 ${v>=0?'+':'−'}${Math.abs(v).toFixed(1)}`}。${w?'扣掉以後':'戰爭支持'}低於 ${VC.WS*100}% 就會慢慢減少;和大國交戰時歸零。${N.vcp?`\n答應過對${nm(N.vcp.t)}動手,還有 ${Math.max(0,N.vcp.due-S.day)} 天。`:''}`}}});
 /* 帶什麼東西來。give 先給,back 沒做到時退回(不夠就扣到 0) */
 const VC_G={
   pp:{t:'政治點數 +50',b:'退回 50 點政治點數',ok:()=>true,give:N=>FX.pp(N,50),back:N=>{N.pp=Math.max(0,(N.pp||0)-50)}},
@@ -61,7 +64,7 @@ function vcProm(N){const p=N.vcp;if(!p)return;const t=p.t,end=()=>{delete N.vcp}
   if(N.tag===S.player)notify('答應過的事',`${VC.DUE} 天過去了,我國沒有對${nm(t)}動手。\n\n${VC_G[p.g].b}、不滿 +${VC.BRK}、穩定度 −${-VC.BRKSTB*100}%。`)}
 function voiceDay(){if(!vcOn())return;const m1=dateOf(S.day).d===1;if(S.prec)for(const x in S.prec)precSync(x);for(const N of Object.values(S.nations)){if(!N.alive)continue;
     if(vcBig(N)){if(N.unr)vcAdd(N,-100)}
-    else{if(N.bill&&N.bill.clr===S.day)vcAdd(N,VC.CLR);if(m1&&!N.war.length&&!N.over){vcAdd(N,((N.ws||0)-VC.WS)*VC.K);if(!N.vcp&&!facLock(N)&&(N.vcd==null||S.day-N.vcd>=VC.GAP)&&Math.random()*100<N.unr)vcVisit(N)}}
+    else{if(N.bill&&N.bill.clr===S.day)vcAdd(N,VC.CLR);if(m1&&!N.war.length&&!N.over){vcAdd(N,vcMon(N));if(!N.vcp&&!facLock(N)&&(N.vcd==null||S.day-N.vcd>=VC.GAP)&&Math.random()*100<N.unr)vcVisit(N)}}
     vcProm(N)}}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{voiceDay()}catch(e){if(!window._vcErr){window._vcErr=1;console.error(e)}}return r}}
 Object.assign(window,{precN,precAdd,vcAdd,vcVisit,vcTarget,vcDo,vcProm,voiceDay});

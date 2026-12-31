@@ -1,0 +1,8 @@
+// 強迫德國投降,看和會戰報;同一份存檔用 APP=舊版 跑,土地和部隊的雜湊要相同。用法:SAVE=<存檔> [T=GER M=USA GOV=0 OCC=經度(這條線以東先讓戰勝國佔著) NEAR=布拉格,300(這座城市附近先讓戰勝國佔著) BY=布拉格|漢堡(這幾塊當成戰勝國佔著) ALONE=1(沒有盟友還在打)] node tests/vm7821/conf.js
+const {T='GER',M='USA',GOV,OCC,NEAR,ALONE,BY}=process.env;require('./lib')((G,ev)=>{G.load();ev(`__reseed(77);S.player='SWI';for(const N of Object.values(S.nations))N.ai=true;UI.ap={};
+ window.HS=()=>{let h=0;const f=s=>{for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0};for(const u of S.units)f(u.id+u.tag+u.p+'/'+u.str.toFixed(4));for(const q of S.prov)f((q.o||'')+(q.c||'')+q.civ+q.mil+(q.adm?q.adm.by+q.adm.until:''));for(const N of Object.values(S.nations))f(N.tag+N.alive+N.over+N.fac+N.war+N.ideo);return h};
+ window.OT=[];{const o=confApply;confApply=function(c){/* GOV=0:沒有人標到政府,看暫管的寫法 */if('${GOV||''}'==='0')for(const L of c.lots)if(L.kind==='gov')L.win=null;
+  if('${BY||''}')for(const L of c.lots)if(L.kind==='land'&&!L.win&&/${BY||'^$'}/.test(L.n))L.by='${M}';
+  const pre=c.lots.filter(L=>L.kind==='land'&&!L.win).map(L=>[L.n,confOrphText(c,L)]).filter(x=>x[1].txt).map(x=>x[0]+' '+JSON.stringify(x[1]));const r=o.apply(this,arguments);OT.push('【'+c.t+' 前】'+pre.join(' | '));OT.push('【'+c.t+' 後】'+(c.out||[]).join('\\n  '));return r}}1`);
+ if(OCC)ev(`S.prov.forEach((q,i)=>{if(i<NL&&q.c==='${T}'&&P[i].lon>${OCC})q.c='${M}'});rebuildIndex();refreshAll()`);if(ALONE)ev(`for(const N of Object.values(S.nations))if(N.tag!=='${T}'&&N.fac&&N.fac===N_('${T}').fac){for(const e of N.war.slice())makePeace(N.tag,e)}`);
+ console.log(ev(`capitulate('${T}','${M}');for(let i=0;i<3;i++){step();if(S.conf&&!OT.length)OT.push('和會還開著')};OT.join('\\n')`));console.log('雜湊',ev('HS()'),dst=ev('dstr(S.day)'))},9);

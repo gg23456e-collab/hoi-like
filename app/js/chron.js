@@ -23,7 +23,7 @@ function chronStand(r){const me=S.player;if(!chronOn()||r.won||r.d1-r.d0<3||PV[r
 /* 離開陣營時,記下當時一起打仗的盟友:之後一年內對方投降,回憶錄照樣記 */
 {const o=window.leaveFaction;window.leaveFaction=function(t){try{const me=S.player,F=me&&t===me&&N_(me).fac&&S.fac[N_(me).fac];if(F){const X=S.exAl=S.exAl||{};for(const m of F.m)if(m!==me&&N_(m)&&N_(m).over!==me&&N_(m).war.some(e=>atWar(me,e)))X[m]=S.day}}catch(e){}return o.apply(this,arguments)}}
 {const o=window.joinFaction;window.joinFaction=function(t,fk){const was=N_(t)&&N_(t).fac;const r=o.apply(this,arguments);try{if(t===S.player&&N_(t).fac===fk&&was!==fk)chron(`加入「${S.fac[fk].n}」陣營。`,'dip')}catch(e){}return r}}
-{const o=window.capitulate;window.capitulate=function(t){const me=S.player,n0=nm(t);/* 投降前的國名(和會可能立刻把它改成傀儡政府) */const en=me&&atWar(me,t),al=me&&t!==me&&allied(me,t),ex=me&&!al&&!en&&S.exAl&&S.exAl[t]!=null&&S.day-S.exAl[t]<=365;const pupT=N_(t)&&N_(t).pup&&N_(t).pup===N_(t).over;/* 傀儡政府投降不說「最困難的時候」 */const aidedEn=S.aidBy&&!pupT?Object.keys(S.aidBy).filter(x=>x!==t&&alive(x)&&atWar(x,t)):[];const r=o.apply(this,arguments);
+{const o=window.capitulate;window.capitulate=function(t){const me=S.player,n0=nm(t);/* 投降前的國名(和會可能立刻把它改成傀儡政府) */const en=me&&atWar(me,t),al=me&&t!==me&&allied(me,t),ex=me&&!al&&!en&&S.exAl&&S.exAl[t]!=null&&S.day-S.exAl[t]<=365;const pupT=N_(t)&&N_(t).pup&&N_(t).pup===N_(t).over;/* 傀儡政府投降不說「最困難的時候」 *//* 起義復國不到 180 天又被打倒的(例如捷克起義 4 天):不算「最困難的時候」的敵人,不說,也不用掉那一次(0.78.21,所有國家相同)。起義一局一次,日子看它現在這些戰爭最早哪天開始 */const upT=t!==me&&S.revived&&S.revived[t]&&N_(t)&&S.day-Math.min(S.day,...N_(t).war.map(e=>(S.warStart||{})[[t,e].sort().join('-')]??S.day))<=180;const aidedEn=S.aidBy&&!pupT&&!upT?Object.keys(S.aidBy).filter(x=>x!==t&&alive(x)&&atWar(x,t)):[];const r=o.apply(this,arguments);
   try{if(t===me)chron('我國投降。','loss');else if(en)chron(`敵國${n0}投降。`,'win');else if(al)chron(`盟國${n0}投降。`,'loss');else if(ex)chron(`曾經並肩作戰的${n0}投降。`,'loss');
     /* 只在受援國現在還不是我國的敵人、投降的也不是我國盟友時才提(原本法國投降時會說「波蘭的敵人法國投降了,我國曾援助波蘭」,而波蘭已經是敵國) */if(!al&&t!==me)for(const x of aidedEn)if(alive(x)&&x!==me&&!atWar(me,x)&&!chronAidSaid(x)){const m=`${nm(x)}的敵人${n0}投降了。${chronAidLine(x)}`;chron(m,'aid');log(m,'good')}}catch(e){}return r}}
 {const o=window.confApply;window.confApply=function(c){const me=S.player;const before=new Set();if(me)for(let i=0;i<NL;i++)if(S.prov[i].o===me)before.add(i);const t=c&&c.t;const r=o.apply(this,arguments);
@@ -71,6 +71,19 @@ function chronHold(){const me=S.player,W=S.chronW;const H=W.h=W.h||{};const seen
     const cnt={};for(const d of b.ds)if(d.tag===me&&d.army!=null)cnt[d.army]=(cnt[d.army]||0)+1;const aid=Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x])[0];if(aid!=null){const A=(N_(me).armies||[]).find(a=>String(a.id)===aid);if(A)h.a=A.n}
     const days=S.day-h.s;{const X=chronX();if(days>(X.hold?X.hold.d:0))X.hold={d:days,p:E,a:h.a||''}}if(h.m<CHRON_HOLD.length&&days>=CHRON_HOLD[h.m]){h.m++;chron(`${h.a||'我軍'}在${pname(E)}擋住${nm(b.at)}的進攻已經 ${days>=365?Math.floor(days/365)+' 年':days+' 天'}。`,'hold')}}
   for(const k of Object.keys(H))if(!seen.has(+k)&&(S.day-H[k].l>30||!chronCtl(+k,me)))delete H[k]}
+/* 反覆易手(只改顯示,紀錄都留著):同一國每次投降相隔不到一年、連續 3 次以上時,第一次照舊單獨寫,之後的合成一行。所有國家同一條規則,玩家自己的國家不合併。
+   回傳 [{t, N:用過的國名, d0:第一次投降, a:第二次, b:最後一次, n:第二次起共幾次, D:那些日子}] */
+const FLIP_GAP=365,FLIP_MIN=3;
+function chronReps(){const by={},R=[];for(const c of S.caps||[])if(c.t!==S.player)(by[c.t]=by[c.t]||[]).push(c);
+  for(const t in by){const L=by[t].slice().sort((x,y)=>x.d-y.d);let g=[];const end=()=>{if(g.length>=FLIP_MIN){const r=g.slice(1);R.push({t,N:[...new Set([nm0(t),nm(t),...g.map(c=>c.n).filter(Boolean)])],d0:g[0].d,a:r[0].d,b:r[r.length-1].d,n:r.length,D:new Set(r.map(c=>c.d))})}g=[]};
+    for(const c of L){if(g.length&&c.d-g[g.length-1].d>FLIP_GAP)end();g.push(c)}end()}return R}
+function chronRepTxt(r){const f=d=>{const x=dateOf(d);return`${x.y} 年 ${x.m} 月`},a=f(r.a),b=f(r.b);return`${a===b?a:`${a}到 ${b}`},${nm0(r.t)}在兩邊之間易手 ${r.n} 次。`}
+/* 編年史和回憶錄:合併投降和「參加和會」 */
+function chronFold(C){const R=chronReps();if(!R.length)return C;const hit=new Set();const O=C.filter(l=>{const r=R.find(r=>l.d>=r.a&&l.d<=r.b&&r.N.some(n=>l.msg===`盟國${n}投降。`||l.msg===`敵國${n}投降。`||l.msg===`曾經並肩作戰的${n}投降。`||l.msg===`參加${n}和會。`));if(r)hit.add(r);return!r});
+  for(const r of hit){let i=O.findIndex(l=>l.d>r.b);if(i<0)i=O.length;O.splice(i,0,{d:r.b,msg:chronRepTxt(r),k:'flip'})}return O}
+/* 世界大事記(新的在前):合併首都被攻佔、傀儡政府被推翻、重整後參戰。最後一次投降後 60 天內的重整也算 */
+function chronFoldBig(L){const R=chronReps();if(!R.length)return L;const hit=new Set();const O=L.filter(l=>{const r=R.find(r=>l.d>r.d0&&l.d<=r.b+60&&r.N.some(n=>l.msg.includes(`攻佔了${n}的首都`)||l.msg.startsWith(`${n}被推翻:`)||l.msg.startsWith(n)&&l.msg.includes('重整完畢,跟著')));if(r)hit.add(r);return!r});
+  for(const r of hit){let i=O.findIndex(l=>l.d<=r.b);if(i<0)i=O.length;O.splice(i,0,{d:r.b,msg:chronRepTxt(r),kind:'big'})}return O}
 // 結束畫面用的統計(只從紀錄算):重要城市易手次數(只算牽涉我方或盟友的易手)、被殲滅與殲滅的師、一去不回的將領、守最久的省份
 function chronX(){const W=S.chronW=S.chronW||{c:{},a:{}};return W.x=W.x||{own:{},flip:{},lost:0,kill:0,gens:0,hold:null}}
 function chronFlips(){const me=S.player,X=chronX();for(let i=0;i<NL;i++){if(PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,o=X.own[i];if(o==null){X.own[i]=c;continue}
@@ -88,7 +101,20 @@ function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.le
 function chronTopW(l){const m=l.msg,pv=()=>{const i=P.findIndex((x,i)=>i<NL&&PV[i]>=CHRON_CITY_PV&&m.includes(pname(i)));return i<0?0:Math.min(9,PV[i]/3)};
   if(l.k==='mail')return 0;if(m==='我國投降。')return 100;if(l.k==='war')return /宣戰。$/.test(m)?95:70;if(/停戰。$/.test(m))return 92;if(/^敵國.*投降。$/.test(m))return 90;if(/的首都/.test(m))return 88;
   if(/失守/.test(m))return 75+pv();if(/^盟國.*投降。$/.test(m))return 74;if(/^收復/.test(m))return 65+pv();if(/攻佔/.test(m))return 60+pv();if(/被殲滅。$/.test(m))return 62;if(/殲滅/.test(m))return 58;return{dip:50,loss:48,win:46,hold:35,gen:30,ask:28,aid:20,focus:15}[l.k]||10}
+/* 本土省份的得失和首都被進攻(0.78.27):編年史只記勝利點 5 以上的城市,小國丟了省份月報會寫「沒有大事」。所有國家同一套;從城市歷史紀錄算,不靠戰報。回傳 {w:重要程度, msg} */
+function chronHomeMon(a,b){const me=S.player,N=N_(me),ours=c=>c===me||allied(me,c),lost=[],rec=[],fl=[],lf=[],occ=[];
+  for(const k in S.city&&S.city.L||{}){const i=+k;if(!homeLand0(me,i))continue;const E=S.city.L[k].filter(l=>l[0]>=a&&l[0]<b&&l[4]==='f'&&ours(l[3])!==ours(l[1]));if(!E.length)continue;const z=E[E.length-1],was=ours(E[0][3]),now=ours(z[1]);
+    if(was&&!now){lost.push(i);if(!occ.includes(z[1]))occ.push(z[1])}else(was?fl:now?rec:lf).push(i)}
+  const dl=i=>S.city.L[i].filter(l=>l[0]<b).pop()[0],/* 最多寫四個:挑勝利點高的,照發生的先後列 */J=L=>{return L.slice().sort((x,y)=>PV[y]-PV[x]).slice(0,4).sort((x,y)=>dl(x)-dl(y)).map(pname).join('、')+(L.length>4?` 等 ${L.length} 個省份`:'')};
+  const cap=lost.find(i=>i===N.cap0||i===N.capital),at=(S.capAt||[]).find(x=>x[0]>=a&&x[0]<b&&x[2]===N.capital);
+  const T=[];let w=0;const rest=L=>{const x=[L.length&&`丟了${J(L)}`,rec.length&&`收復了${J(rec)}`].filter(Boolean).join(',');if(x)T.push(`這個月還${x}。`)};
+  if(cap!=null){w=85;T.push(`首都${pname(cap)}失守,被${nm(S.city.L[cap].filter(l=>l[0]<b).pop()[1])}佔領。`);rest(lost.filter(i=>i!==cap))}
+  else if(at){w=68;const w0=(S.warStart||{})[[me,at[1]].sort().join('-')]??0;T.push(`${nm(at[1])}${S.capAt.some(x=>x[0]<a&&x[0]>=w0&&x[1]===at[1]&&x[2]===at[2])?'再次':'開始'}進攻首都${pname(at[2])}。`);rest(lost)}
+  else if(lost.length){w=Math.min(60,46+2*lost.length);T.push(`${J(lost)}被${occ.map(nm).join('、')}佔領${rec.length?`,收復了${J(rec)}`:''}。`)}
+  else if(rec.length){w=Math.min(56,45+2*rec.length);T.push(`收復了${J(rec)}。`)}
+  if(fl.length)T.push(`${J(fl)}一度失守,又收復了。`);if(lf.length)T.push(`${J(lf)}收復以後又失守。`);if(!w&&T.length)w=46;return T.length?{w,msg:T.join('')}:null}
 function chronTop(){const x=dateOf(S.day),y=x.m===1?x.y-1:x.y,m=x.m===1?12:x.m-1,a=dayOf(y,m,1),b=S.day-x.d+1,inM=l=>l.d>=a&&l.d<b;let best=null,w=0;for(const l of S.chron||[])if(inM(l)){const v=chronTopW(l);if(v>w){w=v;best=l}}
+  {const h=chronHomeMon(a,b);if(h&&h.w>w){S.mTop={y,m,msg:h.msg};return}}
   if(w<30){const g=S.log.filter(l=>l.kind==='big'&&inM(l)).pop();if(g)best=g}
   S.mTop={y,m,msg:best?best.msg.length>90?best.msg.slice(0,best.msg.indexOf('。')>0&&best.msg.indexOf('。')<90?best.msg.indexOf('。')+1:88)+(best.msg.indexOf('。')>0&&best.msg.indexOf('。')<90?'':'…'):best.msg:'沒有大事。'}}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{chronDaily();if(chronOn()&&dateOf(S.day).d===1)chronTop();if(chronOn()&&S.chronW){chronHold();chronFlips()}}catch(e){}return r}}

@@ -1,0 +1,5 @@
+// 新局 473,1938/1/1 讓日本向中國投降,再走到 1939/1/1:看和會與之後各戰場
+require('../vm789/lib')((G,ev)=>{ev("newGame('SWI',{exp:true});__reseed(473);UI.started=true;computeSupply();rebuildIndex();computeAir();window.ask=function(t,ti,tx,o,d){try{(o[d||0]||o[0])[1]()}catch(e){}}");let e=0;const go=y=>{while(ev('dateOf(S.day).y')<y)try{ev('step()')}catch(x){if(!e++)console.log('ERR',String(x).slice(0,200))}};
+go(1938);ev(`window.CR=[];{const o=confApply;confApply=function(c){const l={};for(const X of c.parts)if(c.pts[X]>0)l[X]=c.pts[X];const r=o.apply(this,arguments);CR.push(dstr(S.day)+c.t+': '+c.lots.filter(L=>L.win).map(L=>L.n+':'+L.win+L.price).join(' ')+' 剩'+JSON.stringify(l)+' '+N_(c.t).ideo+N_(c.t).leader+(N_(c.t).over||''));return r}}`);
+console.log('前',ev("JSON.stringify(N_('JAP').war)"));ev("capitulate('JAP','CHI')");go(1939);
+console.log(ev("CR.join('\\n')"));console.log('1939',ev("JSON.stringify(['JAP','CHI','MAN','SOV','GER','ENG','USA'].map(t=>{const N=N_(t);return[t,N.alive&&N.ideo,N.leader,N.over,S.units.filter(u=>u.tag===t).length,S.prov.slice(0,NL).filter(p=>p.c===t).length,N.war.join('+')]}))"),'錯',e)})
