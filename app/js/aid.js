@@ -14,7 +14,7 @@ function aidS(){return S.aidQ||(S.aidQ=[])}
 function coreLost(N){if(N._clD===S.day&&N._clS===S)return N._cl;let a=0,b=0;for(let i=0;i<NL;i++){if(P[i].tag!==N.tag)continue;const w=(PV[i]||0)+1,c=S.prov[i].c;b+=w;if(c!==N.tag&&!allied(N.tag,c))a+=w}
   Object.defineProperty(N,'_clD',{value:S.day,writable:true,configurable:true,enumerable:false});Object.defineProperty(N,'_clS',{value:S,writable:true,configurable:true,enumerable:false});Object.defineProperty(N,'_cl',{value:b?a/b:0,writable:true,configurable:true,enumerable:false});return N._cl}
 // 部隊的裝備需求:d=缺額,full=滿編總量
-function eqNeed(N){const d={},full={},ns={};for(const u of S.units){if(u.tag!==N.tag)continue;const tp=UT(u);const out=u.str<1&&!u.sea&&typeof inSupply==='function'&&!inSupply(u);for(const k in tp.eq){full[k]=(full[k]||0)+tp.eq[k];if(u.str<1){const x=tp.eq[k]*(1-u.str);d[k]=(d[k]||0)+x;if(out)ns[k]=(ns[k]||0)+x}}}return{d,full,ns}}
+function eqNeed(N){const d={},full={},ns={};for(const u of S.units){if(u.tag!==N.tag)continue;const tp=UT(u);const out=u.str<1&&!u.sea&&typeof inSupply==='function'&&!inSupply(u);for(const k in tp.eq){full[k]=(full[k]||0)+tp.eq[k];if(u.str<1){const x=tp.eq[k]*(1-u.str);d[k]=(d[k]||0)+x;if(out)ns[k]=(ns[k]||0)+x}}if(u.ga!=null&&tp.eq.art){const x=tp.eq.art*u.str*(1-u.ga);d.art=(d.art||0)+x;if(!u.sea&&typeof inSupply==='function'&&!inSupply(u))ns.art=(ns.art||0)+x}}return{d,full,ns}}
 // 缺額文字:其中缺乏補給的師(補給恢復前補不了)占多少
 function eqShortTxt(nd,k){const d=Math.round(nd.d[k]||0),o=Math.round(nd.ns[k]||0);return o>0?`${d}(其中 ${o} 來自缺乏補給的師,補給恢復前補不了)`:`${d}`}
 // 自己需要保留的量:缺額 + 交戰中約 60 天戰損(滿編需求的 10%)

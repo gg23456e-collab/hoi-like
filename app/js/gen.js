@@ -48,12 +48,12 @@ function genMix(u,k,held,add,gx){if(gx==null||!(add>0))return;const g0=genU(u,k)
 // 範本的戰力權重:每個營的攻防算在它的主要裝備上(步兵營 → 步兵裝備、砲兵營 → 火砲、戰車營 → 該型坦克)
 function genW(T){if(T._gw)return T._gw;return null}
 // 戰力乘數:各營攻擊(或防禦)按代數係數加權
-function genMult(u,t,attack){if(!genOn()||!t.gw)return 1;const W=attack?t.gw.a:t.gw.d;let s=W._||0,tot=W._||0;for(const k in W){if(k==='_')continue;s+=W[k]*genF(k,genU(u,k));tot+=W[k]}let m=tot>0?s/tot:1;/* 火砲:有砲兵的師,火砲每新一代全師攻擊再 +8%(只加攻擊) */if(attack&&t.eq&&t.eq.art)m*=1+.08*genU(u,'art');return m}
+function genMult(u,t,attack){if(!genOn()||!t.gw)return 1;const W=attack?t.gw.a:t.gw.d;let s=W._||0,tot=W._||0;for(const k in W){if(k==='_')continue;s+=W[k]*genF(k,genU(u,k));tot+=W[k]}let m=tot>0?s/tot:1;/* 火砲:有砲兵的師,火砲每新一代全師攻擊再 +8%(只加攻擊) */if(attack&&t.eq&&t.eq.art)m*=1+.08*genU(u,'art')*(ayOn()&&window.CAPT!=='ayfree'?ayG(u):1);return m}
 // 換裝:每 5 天,有較新一代庫存時,換掉約一成舊裝備(換下的回到庫存,記成部隊原本最舊的那一代)
 function genSwapTick(){if(!genOn()||S.day%GEN_SWAP_D)return;
   for(const u of S.units){if(u.sea||u.str<.05)continue;const N=N_(u.tag);if(!N||!N.alive)continue;const tp=UT(u);
     for(const k in tp.eq){if(!GEN_EQ[k])continue;const a=genArr(N,k);const g=genU(u,k);let top=-1;for(let i=a.length-1;i>=0;i--)if(a[i]>=1){top=i;break}if(top<0||top<=g+.05)continue;
-      const held=tp.eq[k]*u.str;const x=Math.min(held*GEN_SWAP,a[top]);if(x<.5)continue;const back=Math.floor(g);
+      const held=tp.eq[k]*u.str*(k==='art'?ayG(u):1);const x=Math.min(held*GEN_SWAP,a[top]);if(x<.5)continue;const back=Math.floor(g);
       a[top]-=x;a[back]+=x;u.g[k]=Math.min(top,(g*held-back*x+top*x)/held)}}}
 // 開局(新版規則)的裝備代數:七個列強與波蘭、捷克、瑞典、西班牙用步兵裝備 I;中國七成舊式;其他國家舊式
 const GEN_START_I=new Set(['GER','SOV','ENG','FRA','USA','ITA','JAP','POL','CZE','SWE','SPA']);

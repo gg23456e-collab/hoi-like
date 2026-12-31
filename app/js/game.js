@@ -268,6 +268,7 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
     const tw0=Object.values(w).reduce((a,b)=>a+b,0),t0=w.tank/tw0,i0=w.inf/tw0,tt=t0+Math.max(0,(N._tkT||0)-t0)*(N._tkK??1),it=N._infT||0;
     if(tt>t0){if(it>.05){const pool=i0+t0,t=Math.max(t0,Math.min(tt,pool-(N._infN||0)));w.tank=t*tw0;w.inf=(pool-t)*tw0}
       else{const nf=N._infN||0,t=Math.min(tt,Math.max(t0,.75-Math.max(i0,nf)));if(t>t0){w.tank=t/(1-t)*(tw0-w.tank);/* 步兵裝備也不能被坦克擠到低於下限 */const o=Object.keys(w).reduce((a,k)=>a+(k==='inf'?0:w[k]),0),wi=nf/(1-nf)*o;if(nf<1&&wi>w.inf)w.inf=wi}}}}
+  ayWant(N,w,m);
   const tw=Object.values(w).reduce((a,b)=>a+b,0);let used=0;const keys=Object.keys(w).filter(k=>w[k]>0);
   const want={};keys.forEach(k=>{want[k]=Math.floor(m*w[k]/tw);used+=want[k]});let left=m-used;while(left-->0)want[keys[left%keys.length]]++;
   // 現役部隊或訓練中的師要用到的裝備,至少留 1 座工廠(例如補充優先把戰車線縮成 0,裝甲師就再也補不到戰車)
@@ -286,7 +287,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
     const W=N.lineW,tw=Object.values(W).reduce((a,b)=>a+b,0)||1;let sum=tot;
     while(sum>avail){let best=null,bd=-1e9;for(const l of N.lines){if(l.f<=0)continue;const d=l.f-(W[lineKey(l)]||0)/tw*avail;if(d>bd){bd=d;best=l}}if(!best)break;best.f--;sum--}}
   const mult=(1-N.raid)*(1-N.bombDmg)*stabMult(N)*mobMult(N);/* 動員率太高:工人被徵走 */
-  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(l.eq==='inf')N._pInf=(N._pInf||0)+g;if(TANK_EQ[l.eq]){const q=N._pTk=N._pTk||{};q[l.eq]=(q[l.eq]||0)+g}if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
+  for(const l of N.lines){if(!l.f)continue;const ic=l.f*l.eff*mult*lineResMult(N,l.eq)*(1+(m.milOut||0)+(AIR_EQ[l.eq]?(m.airOut||0):(m.nonAirOut||0)));{const g=ic/eqCost(N,l.eq,m,l.g);if(isGenEq(l.eq))genAdd(N,l.eq,g,l.g!=null?l.g:genDef(N,l.eq));else N.stock[l.eq]+=g;if(l.eq==='inf')N._pInf=(N._pInf||0)+g;if(l.eq==='art')N._pAr=(N._pAr||0)+g;if(TANK_EQ[l.eq]){const q=N._pTk=N._pTk||{};q[l.eq]=(q[l.eq]||0)+g}if(N.tag===S.player)eqFlow(N,'pr',l.eq,g)}l.eff=Math.min(m.prodCap,l.eff+.004*(1+(m.effGrow||0)))}
   if(typeof tankUseTick==='function')tankUseTick(N);
   // 造船
   // 造船廠變少(失地、轟炸):分配超過現有造船廠時,從排在後面的項目往前縮減(每項至少 1 座),畫面與實際一致
@@ -316,8 +317,8 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
   N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const me=N.tag===S.player;/* 玩家:原地蓋滿時只在相連的領土(隔著盟國也算)找下一個,不會跑到海外 */const p=consSpot(N,c.b,c.p,me?bfsHops(N.tag,[c.p],y=>friendly(N.tag,y)):null);if(p<0){if(me)log(`${BUILD[c.b].n}的重複建造已停止:${S.prov[c.p].c===N.tag?`${pname(c.p)}和相連的領土都沒有可以再建的地方`:`${pname(c.p)}已經失守,相連的領土也沒有可以建的地方`}。要建在其他地區,請點選省份後再排。`,'warn','eco');return[]}const o={b:c.b,p,prog:0,f:0,rep:true};if(me&&p!==c.p){o.want=c.p;log(`${BUILD[c.b].n}的重複建造:${pname(c.p)}${S.prov[c.p].c===N.tag?'已經蓋滿':'已經失守'},接著建在${pname(p)}。`,'','eco')}return[o]});
   // 訓練
   for(const t of N.train){
-    if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;t.g=pay(N,tp,1,'tr');t.paid=true;delete t.w0}else{if(t.w0==null)t.w0=S.day;continue}}/* w0:開始等待人力或裝備的日子(待辦提醒用) */
-    t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){const nu=addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(t.g)nu.g=Object.assign({},t.g);if(N.tag===S.player){const tn=tplStats(N,t.t).n;logAgg('dep','good','eco',A=>{aggAdd(A,tn);A.p=p},A=>`本月新部署:${aggList(A,' 個')}(最近一批在${pname(A.p)}完成部署)。`)}}t.done=true}}
+    if(!t.paid){const tp=tplStats(N,t.t);if(N.ai&&typeof aiUnderstrength==='function'){if(N._ushD!==S.day){N._ushD=S.day;N._ushV=aiUnderstrength(N)}if(N._ushV)continue}if(N.mp>=tp.mp&&canPay(N,tp,1)){N.mp-=tp.mp;{const a0=N.stock.art||0;t.g=pay(N,tp,1,'tr');const e=tp.eq.art;if(e&&ayOn()&&a0<e)t.ga=+(a0/e).toFixed(4)}t.paid=true;delete t.w0}else{if(t.w0==null)t.w0=S.day;continue}}/* w0:開始等待人力或裝備的日子(待辦提醒用) */
+    t.days-=1+(mods(N).trainSpd||0);if(t.days<=0){const p=deployProv(N);if(p>=0){const nu=addUnit(N.tag,tplStats(N,t.t).cat,p,1,.7,t.t);if(t.g)nu.g=Object.assign({},t.g);if(t.ga!=null&&ayOn())aySet(nu,t.ga);if(N.tag===S.player){const tn=tplStats(N,t.t).n;logAgg('dep','good','eco',A=>{aggAdd(A,tn);A.p=p},A=>`本月新部署:${aggList(A,' 個')}(最近一批在${pname(A.p)}完成部署)。`)}}t.done=true}}
   {const again=N.train.filter(t=>t.done&&t.rep).map(t=>({t:t.t,days:tplStats(N,t.t).days,paid:false,rep:true}));/* 持續訓練:完成後自動再排同一個範本 */
   N.train=N.train.filter(t=>!t.done).concat(again)}
   // 研究
@@ -647,9 +648,9 @@ let _BAR=null;function barrierAt(a,b){if(!_BAR){_BAR=new Map();const id=n=>{for(
 function barMult(from,E){if(!S.exp||from===E||(typeof window!=='undefined'&&window.CAPT==='nobar'))return 1;const d=barrierAt(from,E);return d?d.m:1}
 const MTN_T={mountain:1.1,hills:1.05};/* 山地步兵營眼中的地形防禦倍率 */
 var ENG_FORT=.5;function engFortOn(){return S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldeng')}
-function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org)*(t.gw?genMult(u,t,attack):1);/* 裝備代數 */
+function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t.atk:t.def)*u.str*(.55+.45*u.org)*(t.gw?genMult(u,t,attack):1);/* 裝備代數 */if(u.ga!=null)v*=ayMul(u,t,attack);/* 火砲沒到齊(arty.js) */
   if(u.type==='inf')v*=m.infAD*(attack&&m.infAtk?1+m.infAtk:1);else{v*=m.armAD;if(attack)v*=m.armAtk*TERRAIN[PT[E]].arm;else if(S.exp&&m.armDef&&u.type==='arm')v*=1+m.armDef/* B1 重戰車 */}
-  v*=attack?m.allAtk*barMult(u.p,E):m.allDef;/* 天險 */if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk;/* 火力計畫 */
+  v*=attack?m.allAtk*barMult(u.p,E):m.allDef;/* 天險 */if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk*(window.CAPT==='ayfree'?1:ayG(u));/* 火力計畫 */
   if(attack&&u.type==='arm'&&S.exp&&S.prov[E].fort&&!(typeof window!=='undefined'&&window.CAPT==='oldfa'))v*=1-.1*S.prov[E].fort*(t.eng?.5:1);/* 裝甲打要塞:每級要塞攻擊 −10%,有工兵只扣一半 */
   if(attack&&t.eng&&engFortOn()&&S.prov[E].fort){const L=S.prov[E].fort;v*=(1+.22*L)/(1+.22*L*(1-ENG_FORT))}/* 工兵破要塞:要塞對有工兵的進攻師效果減半(以攻方倍率抵消) */
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
@@ -709,8 +710,8 @@ function step(){if(S.conf&&S.conf.wait)return;/* 和會進行中:暫停 */
     if(!u.sea&&P[u.p]&&P[u.p].tag!==u.tag&&weather(u.p)==='winter'&&(atWar(u.tag,P[u.p].tag)||hostileAdj(u.tag,u.p)))u.str=Math.max(.1,u.str-WINTER_ATT*(inSupply(u)?1:2)*Math.max(0,1-(mods(N_(u.tag)).winter||0)));/* 「嚴冬懲罰減輕」也減少冬季損耗 */
     // 補充
     if(u.str<1&&!u.sea&&inSupply(u)){const N=N_(u.tag),tp=UT(u),rm=mods(N);const need=Math.min(.03*(1+(rm.reinf||0))*ocF(u)*pktF(u),1-u.str),mpc=tp.mp*need*(1-(rm.reinfMp||0));/* 人海戰術、標準化零件、盤尼西林 */
-      if(N.mp>=mpc&&canPay(N,tp,need)){N.mp-=mpc;const gs=pay(N,tp,need,'re');if(u.type==='arm'&&S.exp){const W=N._tkW=N._tkW||{e:0,x:0};W.r=(W.r||0)+tkOf(tp.eq)*need}for(const k in gs)genMix(u,k,u.str*tp.eq[k],need*tp.eq[k],gs[k]);u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+mpc/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
-  if(typeof cvTick==='function')cvTick();if(typeof tankWearTick==='function')tankWearTick();
+      if(N.mp>=mpc&&canPay(N,tp,need)){N.mp-=mpc;const ha=u.str*(tp.eq.art||0),wa=need*(tp.eq.art||0),a0=N.stock.art||0;const gs=pay(N,tp,need,'re');if(u.type==='arm'&&S.exp){const W=N._tkW=N._tkW||{e:0,x:0};W.r=(W.r||0)+tkOf(tp.eq)*need}for(const k in gs)genMix(u,k,k==='art'?ha*ayG(u):u.str*tp.eq[k],k==='art'?Math.min(wa,a0):need*tp.eq[k],gs[k]);if(wa)ayMix(u,ha,wa,a0);u.str+=need;N.stat.mpLoss=(N.stat.mpLoss||0)+mpc/* 統計:補充用掉的人力 ≈ 傷亡 */}}}
+  ayTick();if(typeof cvTick==='function')cvTick();if(typeof tankWearTick==='function')tankWearTick();
   if(S.day%5===0)resTick();
   if(S.exp){genSwapTick();if(S.day%10===0)for(const N of NS)genSync(N)}/* 裝備代數:換裝;庫存各代合計對齊 */
   for(let i=0;i<NS.length;i++){const N=NS[i];ppDay(N);moraleDay(N);if((S.day+i)%15===0)organize(N);if((S.day+i)%30===0&&(N.ai||N.tradeAuto!==false))aiTrade(N)}
@@ -1389,7 +1390,7 @@ function battles(){S.battles=[];
     const pa=fit(A.map(a=>[a,unitPow(a,E,true)]).sort((x,y)=>y[1]-x[1]),wA*13);armMass(pa);const pd=fit(D.map(d=>[d,unitPow(d,E,false)]).sort((x,y)=>y[1]-x[1]),wD*13);
     const apA=pa.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pa.length),apD=pd.reduce((s,x)=>s+UT(x[0]).ap,0)/Math.max(1,pd.length);
     A=pa.map(x=>x[0]);const Dall=D;D=pd.map(x=>x[0]);
-    /* 砲兵持續轟擊:投入戰鬥的攻方師平均每師幾個砲兵營,每天削掉守軍的塹壕(省內所有守軍) */let bomb=0;if(bombOn()){let an=0;for(const a of A)an+=UT(a).art||0;bomb=Math.min(BOMB_MAX,BOMB_K*an/Math.max(1,A.length));/* 要塞減少砲兵對塹壕的破壞:每級 −25%(CAPT=oldfb 回到舊版) */if(window.CAPT!=='oldfb')bomb*=Math.max(0,1-.25*fl)}
+    /* 砲兵持續轟擊:投入戰鬥的攻方師平均每師幾個砲兵營,每天削掉守軍的塹壕(省內所有守軍) */let bomb=0;if(bombOn()){let an=0;for(const a of A)an+=(UT(a).art||0)*(ayOn()&&window.CAPT!=='ayfree'?ayG(a):1);bomb=Math.min(BOMB_MAX,BOMB_K*an/Math.max(1,A.length));/* 要塞減少砲兵對塹壕的破壞:每級 −25%(CAPT=oldfb 回到舊版) */if(window.CAPT!=='oldfb')bomb*=Math.max(0,1-.25*fl)}
     let ap=0,dp=0;for(const x of pa)ap+=x[1];for(const x of pd)dp+=x[1];
     const nbz=zb.get(PAZ[E])||1;ap*=zoneMod(at,E,nbz);dp*=zoneMod(dt,E,nbz);
     const r=ap/Math.max(.1,dp);
@@ -2159,8 +2160,8 @@ const mpMonthly=N=>Math.round(mpNow(N)*(1+(mods(N).mpm||0))*wsMP(N)*Math.max(0,1
 const MOB_POP=100,MOB_T0=.2,MOB_TW=.2,MOB_SLOPE=.5;
 // 解散師團(玩家):人力與裝備按這個師目前的兵力退回。交戰中、斷補給、緊鄰敵軍、在海上或不在我方與盟友領土的師不能解散(不能用來逃避被殲滅)
 function disbandWhy(u){if(u.sea)return '在海上';if(!friendly(u.tag,u.p))return '不在我方或盟友的領土';if(u.att!=null||(S.battles||[]).some(b=>b.E===u.p))return '交戰中';if(hostileUnits(u.tag,u.p).length||NB[u.p].some(q=>q<NL&&(atWar(u.tag,S.prov[q].c)||hostileUnits(u.tag,q).length)))return '緊鄰敵軍';if(!inSupply(u))return '沒有補給(被包圍)';return ''}
-function disbandGain(us){let mp=0;const eq={};for(const u of us){const T=UT(u);mp+=(T.mp||0)*u.str;for(const k in T.eq)eq[k]=(eq[k]||0)+T.eq[k]*u.str}return{mp,eq}}
-function disbandUnits(N,us){us=us.filter(u=>u.tag===N.tag&&!u.dead&&!disbandWhy(u));for(const u of us)if(u.cv)cvCancel(N,u);const G=disbandGain(us);for(const u of us){if(u.type==='arm'&&N._tkW)(N._tkW.x0=N._tkW.x0||{})[u.id]=1;const T=UT(u);for(const k in T.eq)genAdd(N,k,T.eq[k]*u.str,isGenEq(k)&&genOn()?Math.max(0,Math.min(GEN_EQ[k].f.length-1,Math.floor(genU(u,k)+1e-6))):null)}
+function disbandGain(us){let mp=0;const eq={};for(const u of us){const T=UT(u);mp+=(T.mp||0)*u.str;for(const k in T.eq)eq[k]=(eq[k]||0)+T.eq[k]*u.str*(k==='art'?ayG(u):1)}return{mp,eq}}
+function disbandUnits(N,us){us=us.filter(u=>u.tag===N.tag&&!u.dead&&!disbandWhy(u));for(const u of us)if(u.cv)cvCancel(N,u);const G=disbandGain(us);for(const u of us){if(u.type==='arm'&&N._tkW)(N._tkW.x0=N._tkW.x0||{})[u.id]=1;const T=UT(u);for(const k in T.eq)genAdd(N,k,T.eq[k]*u.str*(k==='art'?ayG(u):1),isGenEq(k)&&genOn()?Math.max(0,Math.min(GEN_EQ[k].f.length-1,Math.floor(genU(u,k)+1e-6))):null)}
   N.mp+=G.mp;const X=new Set(us);for(const u of us){u.dead=true;S.at[u.p]=(S.at[u.p]||[]).filter(x=>x!==u)}S.units=S.units.filter(u=>!X.has(u));N._mobD=null;return{n:us.length,...G}}
 function mobSoldiers(N){let s=0;for(const u of S.units)if(u.tag===N.tag/* 海運中的師也是現役(0.51) */)s+=(UT(u).mp||0)*u.str;for(const t of N.train||[])s+=(tplStats(N,t.t).mp||0);return s}
 // 失地緩衝(所有國家相同):被敵軍佔領的本土,計算動員率時仍按一半算入可動員人口(難民西遷、當地早已徵召過的兵);每月人力增長照舊不算

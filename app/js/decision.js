@@ -55,7 +55,7 @@ function decFortBusy(N,tag){return N.cons.some(c=>c.dec===tag)}
 // 決議組建的師:跟正常訓練一樣從庫存扣裝備與人力(只省下訓練時間);不夠時以不滿編成軍(最少一成)
 function decDiv(N,n,p){const tp=N.tpl&&N.tpl.inf?tplStats(N,'inf'):{eq:{inf:100,art:12},mp:10};const out=[];if(p==null)p=deployProv(N);if(p<0)return out;n=confFit(N,n);let short=false;
   for(let i=0;i<n;i++){let f=1;for(const[k,v]of Object.entries(tp.eq))if(!OPT_EQ[k]&&v>0)f=Math.min(f,(N.stock[k]||0)/v);if(tp.mp>0)f=Math.min(f,(N.mp||0)/tp.mp);f=Math.max(0,f);
-    let gs=null;if(f>0){gs=pay(N,tp,f,'tr');N.mp=Math.max(0,(N.mp||0)-tp.mp*f)}if(f<1)short=true;{const nu=addUnit(N.tag,'inf',p,Math.max(.1,f),.8,'inf');if(gs&&Object.keys(gs).length)nu.g=gs;out.push(nu)}}
+    let gs=null;const a0=N.stock.art||0;if(f>0){gs=pay(N,tp,f,'tr');N.mp=Math.max(0,(N.mp||0)-tp.mp*f)}if(f<1)short=true;{const nu=addUnit(N.tag,'inf',p,Math.max(.1,f),.8,'inf');if(gs&&Object.keys(gs).length)nu.g=gs;if(tp.eq.art&&ayOn())aySet(nu,Math.min(1,a0/(tp.eq.art*Math.max(.1,f))));out.push(nu)}}
   if(short&&N.tag===S.player)log(`裝備或人力不夠,新組建的師未滿編,之後會從庫存慢慢補齊。`,'warn');rebuildIndex();return out}
 /* 會組建新師的決議:和會的軍隊上限滿了就不能用 */const DEC_DIV=new Set(['el_hg','ger_waffenss','ger_volks','ita_mvsn_mob','il_arm','jl_giyu','sov_militia','fra_colconsc','fl_arm','cl_mil']);
 function decKey(id,t){return t?id+':'+t:id}
