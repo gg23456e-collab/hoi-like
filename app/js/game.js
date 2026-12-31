@@ -1721,11 +1721,11 @@ function nbDay(){const Q=S.nbq;if(!Q||!Q.length)return;S.nbq=[];if(!nbOn())retur
 /* 每天檢查觀望中的盟友。戰爭已經結束、離開陣營、已經參戰:不再觀望 */
 function allyCallDay(){nbDay();const W=S.wjoin;if(!W||!W.length)return;const by=new Map();S.wjoin=W.filter(x=>{if(!alive(x.t)||!alive(x.a)||!allied(x.t,x.a)||N_(x.t).over)return false;
     const live=N_(x.a).war.filter(e=>x.es.includes(e)||x.es.some(k=>allied(k,e)));const f=acFoes(x.t,live);if(!f.length)return live.length>0&&!live.some(e=>atWar(x.t,e));
-    const k=S.day-x.d;if(k<=0||k%AC_DAYS)return true;if((N_(x.t).ws||0)+1e-9<acThr(x.t,f,k/AC_DAYS))return true;if(acPair(x.t,f).length){const g=by.get(x.a)||{t:[],e:new Set()};g.t.push(x.t);f.forEach(e=>g.e.add(e));by.set(x.a,g)}return false});
+    const k=S.day-x.d;if(k<=0||k%AC_DAYS)return true;if((N_(x.t).ws||0)+1e-9<acThr(x.t,f,k/AC_DAYS))return true;if(x.m&&f.some(e=>!moreOk(x.t,e)))return true;if(acPair(x.t,f).length){const g=by.get(x.a)||{t:[],e:new Set()};g.t.push(x.t);f.forEach(e=>g.e.add(e));by.set(x.a,g)}return false});
   for(const[a,g]of by)acTell(a,g.t,[...g.e],true)}
 /* 盟友和保證的參戰規則(0.56,所有國家相同;CAPT=oldga 恢復):
    盟友或保證國第一次被進攻,一定參戰。已經在和它一起打仗(有共同的敵人)時,又有別國加入進攻:要不要多打一國自己決定,不打不算毀約、沒有代價。
-   玩家跳出視窗;電腦的盟友看戰爭支持度(和盟友主動宣戰同一套門檻);電腦只有保證、沒有結盟的,不自動多打一國。
+   玩家跳出視窗;電腦的盟友看戰爭支持度(和盟友主動宣戰同一套門檻),還要打得過(moreOk);電腦只有保證、沒有結盟的,不自動多打一國。
    回傳 {now 一定參戰, opt 可以選擇的盟友, gu 可以選擇、只有保證的國家, es 其餘(已經在打、有互不侵犯條約等)} */
 const gaOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldga');
 /* 會開戰的事件:列出誰會跟著對 a 宣戰(規則同宣戰視窗)。只給文字,不改任何東西 */
@@ -1740,6 +1740,11 @@ function guarAlly(a,b){const L=[];if(!gaOn())return L;for(const X of Object.valu
     if(X.tag===S.player){log(`同陣營的${nm(a)}進攻我國保證過的${nm(b)}:我國不會和盟友開戰,這份保證自動結束,沒有懲罰。`,'warn')}}return L}
 function guarBetray(t,foes){const N=N_(t),G=N&&N.guarAly;if(!G)return 0;let k=0;const f=factionOf(t);for(const e of foes)if(G[e]!=null){delete G[e];if(!f||!f.m.some(m=>m!==t&&atWar(m,e)))continue;/* 那場戰爭已經結束:不算 */k++;N.guarBrk=S.day;(N.guarBrkT=N.guarBrkT||{})[e]=S.day;N.ws=Math.max(0,(N.ws||0)-GUAR_WS);N.stab=Math.max(0,(N.stab||0)-GUAR_STAB);
     if(t===S.player)log(`我國跟著盟友進攻自己保證過的${nm(e)}:戰爭支持 −${Math.round(GUAR_WS*100)}%、穩定度 −${Math.round(GUAR_STAB*100)}%。`,'warn')}return k}
+/* 電腦要不要多打一國,先看打不打得過(0.84,所有國家相同;CAPT=oldmore 恢復):正在和這些敵人作戰的所有國家(含自己)的師數,要不少於現有敵人加上新敵人的師數。
+   新敵人是現有敵人的盟友:同一場戰爭,不用再衡量(例如已經在打德國時,義大利參戰)。自己被進攻不走這裡,一定應戰。打不過就繼續觀望,每 AC_DAYS 天再看一次 */
+function moreOk(t,a){if(typeof window!=='undefined'&&window.CAPT==='oldmore')return true;const fo=N_(t).war.filter(e=>e!==a&&alive(e));if(!fo.length||fo.some(e=>allied(e,a)))return true;
+  const E=new Set([...fo,a]),F=new Set([t]);for(const X of Object.values(S.nations))if(X.alive&&!E.has(X.tag)&&X.war.some(e=>E.has(e)))F.add(X.tag);
+  let en=0,us=0;for(const u of S.units){if(E.has(u.tag))en++;else if(F.has(u.tag))us++}return us>=en}
 /* 已經一起打仗的盟友,又遭到新的國家進攻 */
 /* 問玩家「要不要再多打一國」:等當天的宣戰都處理完再問(義大利同一天先後向法國、英國宣戰時,問英國要不要對義大利宣戰沒有意義)。同一國同一天進攻好幾個盟友,合成一次問 */
 let _mfQ=null;
@@ -1749,7 +1754,7 @@ function moreAsk(a,bs,al){const me=S.player;if(!me||!N_(me)||!N_(me).alive||N_(m
     [`對${nm(a)}宣戰`,()=>{const b=bs.find(b=>alive(b)&&atWar(a,b));if(alive(a)&&b&&!atWar(me,a)&&!allied(me,a)&&acPair(me,[a]).length)acTell(b,[me],[a])}]],0)}
 function moreFlush(){const Q=_mfQ;_mfQ=null;for(const x of Q||[])moreAsk(x.a,x.b,x.al)}
 function moreFoe(a,b,p){const me=S.player,js=[],W=S.wjoin=S.wjoin||[],own=t=>t===me&&!N_(me).ai;
-  for(const t of p.opt){if(own(t))continue;if((N_(t).ws||0)+1e-9>=acThr(t,[a],0)){if(acPair(t,[a]).length)js.push(t)}else if(!W.some(x=>x.t===t&&x.a===b&&x.es.includes(a)))W.push({t,a:b,es:[a],d:S.day})}
+  for(const t of p.opt){if(own(t))continue;if((N_(t).ws||0)+1e-9>=acThr(t,[a],0)&&moreOk(t,a)){if(acPair(t,[a]).length)js.push(t)}else if(!W.some(x=>x.t===t&&x.a===b&&x.es.includes(a)))W.push({t,a:b,es:[a],d:S.day,m:1})}
   acTell(b,js,[a]);const no=p.gu.filter(t=>!own(t));if(no.length&&me&&(a===me||b===me||no.some(t=>allied(me,t))))log(`${no.slice(0,4).map(nm).join('、')}已經在為${nm(b)}作戰,這次沒有對${nm(a)}宣戰。`,'');
   if(me&&own(me)&&(p.opt.includes(me)||p.gu.includes(me))){const al=p.opt.includes(me);if(!_mfQ)moreAsk(a,[b],al);else{const x=_mfQ.find(x=>x.a===a);if(x){x.b.push(b);x.al=x.al||al}else _mfQ.push({a,b:[b],al})}}}
 /* 已經開戰:手上或正在製造的、對同一國的戰爭藉口用不到了,清掉(所有國家相同) */function justEnd(x,y){const N=N_(x);if(N.justDone&&N.justDone.tgt===y)N.justDone=null;if(N.just&&N.just.tgt===y)N.just=null}
