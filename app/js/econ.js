@@ -109,8 +109,13 @@ function modSources(N,key){const out=[];const add=(n,v)=>{if(v&&Math.abs(v)>=.00
   else{const lt=leaderTrait(N);if(lt)add('領袖 '+N.leader,lt.m[key]||0);for(const a of advHired(N))add('顧問 '+a.n,ADV_TRAIT[a.tr].m[key]||0)}
   for(const s of N.spirits||[]){const D=SPIRITS[s.id];if(!D)continue;const{dm,lv}=spiritEff(N,s);if(typeof dm[key]==='number')add('精神「'+D.n+'」'+(s.id==='purge'&&lv<spiritLvEff(s)-.001?`(已消退 ${Math.round((1-purgeFade(N))*100)}%)`:''),dm[key]*lv)}
   const tot=out.reduce((a,x)=>a+x[1],0),all=mods(N)[key]||0;if(Math.abs(all-tot)>=.0005)add('其他',all-tot);return out}
+/* 0.92:傷亡 → 戰爭疲勞(所有國家相同;CAPT=oldcas 關閉)。每傷亡可動員人口的 1%,疲勞 +1%。人口用開戰時和現在較多的那個,丟了土地不會讓比例暴增 */
+const CAS_W=1;
+function casWear(N){const c=N.stat.mpLoss||0,d=N.casL==null?0:Math.max(0,c-N.casL);N.casL=c;
+  if(!N.war.length)N.casPop=null;else if(N.casPop==null)N.casPop=mobPop(N);
+  if(!S.exp||window.CAPT==='oldcas'||!(d>0))return 0;const pop=Math.max(N.casPop||0,mobPop(N));return pop>0?CAS_W*d/pop:0}
 function moraleDay(N){if(N.ws==null)initMorale(N);
-  const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002,0,1);
+  const lost=N.stat.lostDiv-(N._lost||0);N._lost=N.stat.lostDiv;N.weary=clamp((N.weary||0)*.998+lost*.004+N.bombDmg*.002+casWear(N),0,1);
   const mp=moraleParts(N);let tw=0,ts=0;for(const x of mp.tw)tw+=x[1];for(const x of mp.ts)ts+=x[1];
   N.ws=clamp(N.ws+(clamp(tw,.02,1)-N.ws)*.012,0,1);N.stab=clamp(N.stab+(clamp(ts,0,1)-N.stab)*.01,0,1);
   if(coupStab(N)<.15){N.lowStab=(N.lowStab||0)+1;if(N.lowStab===1&&N.tag===S.player&&!coupSafe(N)){const m=coupTell(N);log(m,'bad');if(typeof window!=='undefined'&&window.autoPauseHit&&apOnce('coup',90))window.autoPauseHit('coup',m,false)}
