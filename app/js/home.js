@@ -34,6 +34,7 @@ function hmList(){const H=hmS(),me=S.player,N=N_(me),R=[],m=dateOf(S.day).m,war=
   const w0=war?Math.min(...N.war.map(t=>S.warStart[[me,t].sort().join('-')]??S.day)):S.day,ws=S.day-w0/* 現在還在打的戰爭裡最早的那一場 */,big=t=>N.war.includes(t);const since=t=>S.day-(S.warStart[[me,t].sort().join('-')]??S.day);
   const lostHome=Object.keys(H.lost).map(Number).filter(i=>atWar(me,S.prov[i].c)&&pname(i)!=='南京').sort((a,b)=>PV[b]-PV[a]);
   const mine=Object.keys(N.lines||{}).length?N.lines:[];const plane=mine.some(l=>['ftr','cas','bmb','nav'].includes(l.eq)&&l.f>0);
+  /* 小國的工廠完工,一局一次(small.js) */{const q=facLetter();if(q)add(4,'fac',...q)}
   // 部隊被殲滅:同一個集團軍,最近 25~70 天內
   if(war){const g={};for(const x of H.loss){const a=S.day-x.d;if(a>=HM_LOSS_D[0]&&a<=HM_LOSS_D[1]){const k=x.a||'';(g[k]=g[k]||[]).push(x)}}
     const k=Object.keys(g).filter(k=>g[k].length>=HM_LOSS).sort((a,b)=>g[b].length-g[a].length)[0];if(k!=null){const z=g[k],cnt={};for(const x of z)cnt[x.p]=(cnt[x.p]||0)+1;const p=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],w=`${hmYm(z[0].d)},${k||'我軍'}有 ${z.length} 個師被殲滅,多數在${pname(p)}。`;

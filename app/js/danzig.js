@@ -23,7 +23,7 @@ function dzText(){const w=atWar('GER','POL'),d=(S.warStart||{})[['GER','POL'].so
   const a=w?(S.day-(d??S.day)<=1?'德國和波蘭開戰了。中午以前,':'德國正在和波蘭打仗。今天早上,'):alive('POL')&&P0&&P0.over?`波蘭現在聽${nm(P0.over)}的。今天早上,`:'波蘭已經不在了。今天早上,';
   return `${a}德國的代表到了市政廳,帶來一份文件。\n\n文件很短,有一條寫著:但澤立刻成為德國的一部分。日期已經填好了,簽名的地方是空的。`}
 function dzFoot(){const D=N_('DAN'),n=dzDiv('DAN'),pl=['ftr','cas','bmb','nav'].reduce((s,k)=>s+Math.round(D.stock[k]||0),0),one=S.prov.filter(q=>q.c==='DAN').length===1,sp=!D.war.some(alive)&&(D.ws||0)<.5;/* 通用規則:遭到突襲 */
-  return `後果:\n・接受併入:但澤成為德國的一部分,不會打仗。我國的 ${n} 個師${pl?`和 ${pl} 架飛機`:''}交給德國,這一局到這裡結束。\n・拒絕:德國立刻向我國宣戰。德國有 ${dzDiv('GER')} 個師,我國有 ${n} 個師。\n${dzSide()}${one?`\n我國只有${pname(D.capital)}這一個省份,被攻下就會投降,這一局也會結束。`:''}${sp?`\n戰爭支持不到 50%,開戰後 90 天會「遭到突襲」(${spiritEffectText('surprised',D.deepDef?.5:1)})。`:''}`}
+  return `後果:\n・接受併入:但澤成為德國的一部分,不會打仗。我國的 ${n} 個師${pl?`和 ${pl} 架飛機`:''}交給德國,這一局到這裡結束。\n・拒絕:德國立刻向我國宣戰。德國有 ${dzDiv('GER')} 個師,我國有 ${n} 個師。\n${dzSide()}${one?`\n我國只有${pname(D.capital)}這一個省份,被攻下就會投降,這一局也會結束。`:''}${sp?`\n戰爭支持不到 50%,開戰後的前 90 天會「遭到突襲」(${spiritEffectText('surprised',D.deepDef?.5:1)})。`:''}`}
 let _dzS=null;/* 這一局的視窗已經開過;讀檔後會重開 */
 function dzShow(){_dzS=S;showEvent('GER','德國來要但澤',dzText()+'\n\n'+dzFoot().replace(/\n(?!・)/g,'\n　 '),[['接受併入',dzYes],['拒絕',dzNo]],{html:'',w:760,ok:'接受併入',confirm:'但澤會成為德國的一部分,這一局到這裡結束。\n\n確定要接受嗎?'})}
 const DZ_MAIL='今天麵包照常出爐。客人問該用哪種錢付,我說,先吃吧。';

@@ -33,7 +33,7 @@ function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR
 // 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
 /* 隔著海的佔領地、原主國已經不存在(例如義屬東非):守軍一直留著。原本抵抗一降下來就調回本土,之後抵抗再升高,本土的師卻派不過去(所有國家相同;CAPT=oldogs 恢復) */
 function occStay(tag,i){return !(typeof window!=='undefined'&&window.CAPT==='oldogs')&&!alive(P[i].tag)&&colonial(tag,i)}
-/* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&((R[i]||0)>OCC_KEEP_R+.001||occStay(tag,i))))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
+/* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&((R[i]||0)>OCC_KEEP_R+.001||occStay(tag,i))))||!occupiedForeign(i)||hostileAdj(tag,i)||skipDef(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計達 occNeed 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
 function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null){gqOld(u);u.army=null}}else u.hg=p};
@@ -120,7 +120,7 @@ function spyDay(N){const s=N.spy;if(!s||!s.ops.length)return;if(window.CAPT!=='o
   const done=s.ops.filter(o=>o.d<=0);s.ops=s.ops.filter(o=>o.d>0);
   for(const o of done){const T=N_(o.t);if(!T||!T.alive)continue;const O=SPY_OPS[o.k];
     const ch=Math.max(.1,O.base-.12*((T.spy&&T.spy.ci)||0)+(o.k==='coup'?(.4-(T.stab||0)):0)+(o.k==='intel'&&N.ultra===o.t?.2:0));/* 超級機密:對德國的情報行動成功率 +20% */const me=N.tag===S.player,them=o.t===S.player;
-    if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(them){const w=nm(N.tag);logAgg('ci','good','intel',A=>aggAdd(A,w),A=>`本月反情報單位破獲了 ${A.n} 次間諜行動(${aggList(A)})。`)}continue}
+    if(rh('spy',N.tag,o.t,o.k,S.day)>ch){s.ag=Math.max(0,s.ag-1);if(me)logI(`特工任務「${O.n}」(${nm(o.t)})失敗,特工被捕。`,'bad');if(me&&o.k==='steal')spyTea(o.t);if(them){const w=nm(N.tag);logAgg('ci','good','intel',A=>aggAdd(A,w),A=>`本月反情報單位破獲了 ${A.n} 次間諜行動(${aggList(A)})。`)}continue}
     if(o.k==='intel'){N.intel=N.intel||{};N.intel[o.t]=S.day+365;if(me)logI(`已取得${nm(o.t)}的軍事情報:一年內進攻其省份攻擊 +10%。${eqStateTxt(o.t)}(外交頁可以查看動員率和裝備,一年內隨時更新)。`,'good')}
     else if(o.k==='sabot'){let n=1;const ps=S.prov.map((q,i)=>i).filter(i=>S.prov[i].c===o.t&&S.prov[i].mil+S.prov[i].civ>0).sort((a,b)=>(S.prov[b].mil+S.prov[b].civ)-(S.prov[a].mil+S.prov[a].civ));
       for(const i of ps){const q=S.prov[i];while(n>0&&(q.mil>0||q.civ>0)){if(q.mil>0)q.mil--;else q.civ--;n--}if(n<=0)break}refreshAll();

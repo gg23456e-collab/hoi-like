@@ -376,7 +376,7 @@ window.landPlan=landPlan;window.orderGo=orderGo;window.idleRear=idleRear;window.
 function convoyAsk(us,r){const L=us.filter(u=>u.sea&&!u.sea.inv&&!u.sea.para&&(u.sea.dst===r||u.sea.then===r)&&u.sea.d0===S.day&&routeThreat(S.player,u.sea.route)>0);if(!L.length)return;L.sort((a,b)=>routeLoss(S.player,b.sea.route)-routeLoss(S.player,a.sea.route));const rt=L[0].sea.route,ls=Math.max(...L.map(u=>routeLoss(S.player,u.sea.route)));
   askYes(`${L.length} 個師要經海路前往${pname(r)},但航線上有優勢的敵方艦隊。\n\n照現在的情況,抵達時大約會損失 ${Math.round(ls*100)}% 的兵力。${routeWorstTxt(S.player,rt)}。\n損失依抵達那天的艦隊計算,先派水面艦護航可以減少。`,'照樣出發','先不要出發').then(y=>{if(y)return;const cx=[];for(const u of L)if(u.sea){const q=seaGoal(u);if(seaCancel(u))cx.push(q)}seaCxLog(cx);toast(`${L.length} 個師留在原本的港口。`,'');UI.dirty=true;renderSel()})}
 function orderGo(r,keep,opt){const cv=UI.units.filter(u=>u.cv);if(cv.length&&!(opt&&opt.cvk)){askYes(`選取的師裡有 ${cv.length} 個正在改編。要取消改編、讓它們移動嗎?\n已經補的裝備會退回倉庫,做過的天數不保留。`,'取消改編並移動','繼續改編').then(y=>{if(y){for(const u of cv)cvCancel(N_(S.player),u)}else UI.units=UI.units.filter(u=>!u.cv);if(UI.units.length)orderGo(r,keep,Object.assign({},opt,{cvk:1}));UI.dirty=true;renderSel()});return}
-  if(opt&&opt.cvk){opt=Object.assign({},opt);delete opt.cvk;if(!Object.keys(opt).length)opt=undefined}const res=orderUnits(UI.units,r,opt||undefined);markManual(UI.units.filter(u=>!(res.bad||[]).includes(u)));if(!res.ok)toast(res.fail||`選取的師團無法前往${pname(r)}。`,'warn');else{orderFeedback(UI.units,r,res);convoyAsk(UI.units,r);if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}else if(!keep)UI.units=[]}UI.dirty=true;renderSel()}
+  if(opt&&opt.cvk){opt=Object.assign({},opt);delete opt.cvk;if(!Object.keys(opt).length)opt=undefined}const res=orderUnits(UI.units,r,opt||undefined);markManual(UI.units.filter(u=>!(res.bad||[]).includes(u)));if(!res.ok)toast(res.fail||`選取的師團無法前往${pname(r)}。`,'warn');else{orderFeedback(UI.units,r,res);convoyAsk(UI.units,r);{const m=portLeave(UI.units,r);if(m){toast(m,'warn');log(m,'warn')}}if(res.fail){const b=res.bad||[];const where=[...new Set(b.map(u=>pname(u.p)))].slice(0,3).join('、');toast(`${b.length} 個師團無法前往${where?'(位於'+where+')':''}:${res.fail} 這些師團仍保持選取。`,'warn');if(b.length)UI.units=b.slice()}else if(!keep)UI.units=[]}UI.dirty=true;renderSel()}
 // 手動下令的集團軍師團:記下當時的前線與目標,集團軍不再把它拉回,直到玩家交還
 function markManual(us){const N=N_(S.player);markManual._og=0;for(const u of us){if(u.tag!==S.player||!u.path.length&&u.att==null)continue;if(u.spA!=null)spoFree(N,u,true);/* 玩家另外下令:退出集中攻勢 */kpDrop(u);const A=u.army!=null?(N.armies||[]).find(a=>a.id===u.army):null;/* 自動防禦派去佔領區駐守的師:玩家另外下令就解除這項守備任務,否則抵達後會被送回原守備省份 */if(u.og!=null){u.og=null;u.ogk=null;u.gar=false;markManual._og=(markManual._og||0)+1}u.man=true;u.manK=A?(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj:null;{const d=u.att!=null?u.att:u.path[u.path.length-1];u.mDst=d!=null?d:null;/* 玩家命令的目的地:抵達前,自動編組、集團軍換前線或目標都不會改派 */u.manAtk=d!=null&&d<NL&&atWar(S.player,S.prov[d].c)?d:null/* 手動進攻:打完自動交還 */}}if(markManual._og){const fr=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null).length;log(`${markManual._og} 個原本派去佔領區或港口駐守的師改聽你的命令,守備任務已解除。`+(N.autoDef?(fr?`自動防禦會從可調的師(預備隊、未編組的師、沒有前線的集團軍、前線補給已滿而在後方待命的師,目前 ${fr} 個步兵師)另派。`:'目前沒有可調的師(自動防禦只從預備隊、未編組的師、沒有前線的集團軍、前線補給已滿而在後方待命的師調兵),那裡暫時會沒有守軍;要補上請把一些師移出集團軍或設成預備隊。'):'沒有開「持續自動防禦」,不會自動另派。'),'','mil')}}
 // 下令成功的回饋:提示訊息 + 目標省份閃爍標記
@@ -465,7 +465,7 @@ function buildChrome(){
   // 空軍:直接輸入部署數量;閒置不夠時從其他空域調(由部署最多的空域開始)
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-mz]');if(!r||!S.player)return;const N=N_(S.player),k=r.dataset.mz;N.mz=N.mz||{};if(r.value)N.mz[k]={z:r.value,lock:1};else delete N.mz[k];renderPane(true)});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-decsel]');if(!r||!S.player)return;UI.decSel=UI.decSel||{};UI.decSel[r.dataset.decsel]=r.value;renderPane(true)});
-  $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-aidv]');if(!r||!S.player)return;UI.aid=UI.aid||{};UI.aid[r.dataset.aidv]=r.value;if(r.tagName==='SELECT')renderPane(true)});
+  $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-aidv]');if(!r||!S.player)return;UI.aid=UI.aid||{};UI.aid[r.dataset.aidv]=r.value;if(r.tagName==='SELECT'||r.dataset.aidv==='n')renderPane(true)});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-joinmain]');if(!r||!S.player)return;N_(S.player).joinMain=r.checked;toast(r.checked?'新艦下水後會開往主力艦隊。':'新艦下水後留在下水海域。','good')});
   $('pane').addEventListener('change',e=>{const r=e.target.closest('[data-rally]');if(!r||!S.player)return;const N=N_(S.player);N.rally=r.value===''?null:+r.value;toast(N.rally==null?'新艦改回在母港下水。':`新艦將在${SEA(N.rally).name}下水。`,'good');renderPane(true)});
   $('pane').addEventListener('change',e=>{const el=e.target.closest('[data-lfn]');if(!el||!S.player)return;const N=N_(S.player);const l=lineByKey(N,el.dataset.lfn);if(!l)return;setLineF(N,l,+el.value);el.blur();renderPane(true)});
@@ -792,7 +792,7 @@ function weakGarrison(N){if(!N.war.length)return[];const tag=N.tag;const navy=S.
     else if(navy&&P[i].s.length&&(PV[i]>=8||cap)&&D.length<PORT_N)out.push({p:i,v:PV[i],why:`沿海,只有 ${D.length} 師,可能遭到登陸`})}
   return out.sort((a,b)=>b.v-a.v)}
 // 可以按「派兵增援」的省份:守軍不足的重要城市,或完全沒有守軍、會被直接走進去的城市(勝利點 3 以上或首都,旁邊有敵軍控制區,或沿海而敵方有艦隊)
-function weakAt(N,p){if(S.prov[p].c!==N.tag||!N.war.length)return null;const w=weakGarrison(N).find(x=>x.p===p);if(w)return w;if(PV[p]<3&&p!==N.capital)return null;
+function weakAt(N,p){if(S.prov[p].c!==N.tag||!N.war.length||skipDef(N.tag,p))return null;const w=weakGarrison(N).find(x=>x.p===p);if(w)return w;if(PV[p]<3&&p!==N.capital)return null;
   if((S.at[p]||[]).some(u=>!u.sea&&(u.tag===N.tag||allied(N.tag,u.tag))&&u.str>=.3&&u.org>=.2))return null;
   const front=NB[p].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)),coast=P[p].s.length&&S.fleets.some(f=>atWar(N.tag,f.tag));if(front||coast)return{p,v:PV[p],why:'沒有守軍,敵軍可以直接開進來'};const s=soonWhy(N,p);return s?{p,v:PV[p],why:`城裡沒有守軍,敵軍只隔 1 個省份(${s.why})`}:null}
 // 提醒的識別碼:種類 + 去掉數字的文字(數字變動仍算同一項;省份或內容不同就算新的提醒)
@@ -1544,7 +1544,7 @@ function aidHTML(N,T){if(atWar(N.tag,T.tag))return '';const A=UI.aid=UI.aid||{e:
   /* 送裝備的清單列出所有種類(庫存 0 的也列,標明可送數量),和請求援助的清單一致 */const kinds=Object.keys(EQ);
   /* 每種裝備寫出對方現在收多少(受援國只收用得到的量),免得送了才知道被婉拒 */const tw2=k=>aidAccept(T,k,1e9);const opt=(k,sel,f)=>{const w=tw2(k);return `<option value="${k}"${k===sel?' selected':''}>${EQ[k].n}${f!=null?`(可送 ${f} · 對方${w>0?(AID_LAND_EQ.includes(k)?`要 ${w}`:`最多收 ${w}`):'不需要'})`:''}</option>`};
   const free=aidFree(N,A.e);
-  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>送裝備</b><div class="small mut">可送 ${free}${aidDutyTxt(N,A.e)}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · ${esc(nm(T.tag))}目前收${EQ[A.e].n} ${tw2(A.e)>0?tw2(A.e)+(AID_LAND_EQ.includes(A.e)?'':'(飛機是上限:每 60 天最多 50 架或對方庫存的 30%,不代表對方用得到)'):'0(用不到,送了會被婉拒)'} · 我方自己的部隊缺額 ${eqShortTxt(eqNeed(N),A.e)}</div></span>
+  h+=`<div class="row" style="flex-wrap:wrap;gap:6px"><span class="grow" style="flex-basis:100%"><b>送裝備</b><div class="small mut">可送 ${free}${aidDutyTxt(N,A.e)}${aidRcv(N,A.e)>0?`(另有收到的 ${Math.floor(aidRcv(N,A.e))} 不能轉送)`:''} · ${esc(nm(T.tag))}目前收${EQ[A.e].n} ${tw2(A.e)>0?tw2(A.e)+(AID_LAND_EQ.includes(A.e)?'':'(飛機是上限:每 60 天最多 50 架或對方庫存的 30%,不代表對方用得到)'):'0(用不到,送了會被婉拒)'} · 我方自己的部隊缺額 ${eqShortTxt(eqNeed(N),A.e)}${aidDayTxt(T,A.e,+A.n||0)}</div></span>
     <select data-aidv="e">${kinds.map(k=>opt(k,A.e,aidFree(N,k))).join('')}</select><input type="number" min="0" data-aidv="n" value="${esc(String(A.n))}" style="width:56px">
     ${[.1,.25,.5].map(x=>`<button class="sm" data-act="aidpct" data-k="${x}">${x*100}%</button>`).join('')}<button class="sm pri" data-act="aideq"${dis}>送出</button></div>`;
   const fw=why?'':aidFacWhy(N,T),room=Math.min(aidFacRoom(N),aidFacRouteRoom(N,T));
@@ -1581,7 +1581,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="
       else h+=allyWarFoes(N).includes(t)?`<button data-act="justify" title="同陣營盟友正在和${esc(nm(t))}作戰,準備 7 天後可以宣戰">加入盟友對${esc(nm(t))}的戰爭(準備 7 天)</button>`:`<button data-act="justify">製造戰爭藉口</button>`;
       h+=N.guar.includes(t)?`<button data-act="unguar" title="${guarPaid(N,t)?`維持中:每天 −${GUAR_PP} 政治點數。`:'國策或事件給的保證,不扣政治點數。'}取消要付代價,按下後會先說明">取消保證</button>`:guarWhy(N,t)?`<button disabled title="${esc(guarWhy(N,t))}">保證獨立</button><div class="small mut" style="flex-basis:100%">不能保證獨立:${esc(guarWhy(N,t))}</div>`:`<button data-act="guar" title="它第一次被攻擊時,我國一定參戰。按下後會先列出誰會一起參戰與代價">保證獨立</button>`;
       h+=sellDip(N,t);
-      if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}
+      if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}h+=volHTML(t);
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac){const c=inviteCost(t,N.fac),iw=inviteWhy(t,N.fac);h+=`<button data-act="invite" title="花費政治點數 ${c}(25 + 對方的師數;已有共同敵人的國家只要 25)、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${c})</button><div class="small mut" style="flex-basis:100%">${iw?`不會接受邀請:${esc(iw)}`:'會接受邀請'}</div>`}
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
@@ -1771,6 +1771,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'seacx':{let cx=0;const cl=[];for(const u of S.units)if(u.tag===S.player&&u.sea){const q=seaGoal(u);if(seaCancel(u)){cx++;cl.push(q)}}seaCxLog(cl);toast(cx?`已取消 ${cx} 個師今天下的海運,部隊留在原本的港口。`:'沒有可以取消的海運(已經出港的不能取消)。',cx?'good':'warn');UI.dirty=true;renderPane(true);break}
     case'moveto':movePicker();return;
     case'reinf':if(UI.prov>=0)reinfGo(UI.prov);return;
+    case'pskip':if(UI.prov>=0){toast(skipToggle(N,UI.prov),'good');renderPinfo();renderTodo();UI.dirty=true}return;
     case'ahold':{const A=(N.armies||[]).find(a=>a.id===+k);if(!A)break;A.hold=!A.hold;if(A.hold)for(const u of armyUnits(N,A))if(!u.man){u.path=[];u.att=null}toast(A.hold?`${A.n}改為固守:留在原地,保留將領加成,不執行前線與進攻計畫。`:`${A.n}解除固守,恢復原本的前線與進攻計畫。`,'good');renderPane(true);UI.dirty=true;break}
     case'garr':{const mine=(k==null||k===''||k==='sel'?UI.units:S.units.filter(u=>u.army===+k)).filter(u=>u.tag===S.player);const on=!mine.every(u=>u.gar);
       const doIt=()=>{for(const u of mine){kpFree(u);if(on){u.gar=true;gqOld(u);u.army=null;u.path=[];u.att=null}else{u.gar=false;u.og=null;u.ogk=null}}if(!on)organize(N);toast(on?`${mine.length} 個師團改為駐守:已離開集團軍,留在原地。`:`${mine.length} 個師團解除駐守,已編回集團軍。`,'good');renderSel();renderPane(true);UI.dirty=true};
@@ -2070,7 +2071,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}${(()=>{const mine=us.filter(u=>u.tag===S.player);if(!mine.length)return'';const N=N_(S.player);const g={};
     for(const u of mine){const A=u.army!=null&&(N.armies||[]).find(a=>a.id===u.army);const k=u.gar?'守備部隊':A?A.n:'未編入集團軍';g[k]=(g[k]||0)+1}
     return `<br><span class="small mut">${Object.entries(g).map(([k,n])=>`${esc(k)} ${n} 師`).join('、')}</span>`})()}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
-  ${walkInHTML(p)}${battleHTML(p)||lastBattleHTML(p)}${cityHTML(p)}
+  ${walkInHTML(p)}${battleHTML(p)||lastBattleHTML(p)}${skipHTML(p)}${cityHTML(p)}
   ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}${(()=>{if(!S.player||q.c!==S.player)return'';const w=weakAt(N_(S.player),p);return w?`<div class="small" style="color:#e8a07a;margin-top:6px">守軍不足:${esc(w.why)}</div><div class="btns"><button class="sm pri" data-act="reinf">派兵增援</button></div>`:''})()}`;el.hidden=false}
 
 
@@ -2078,7 +2079,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
 // 移動到…:選取部隊或艦隊後,從清單選目的地;和地圖上按右鍵走同一套命令
 // 地圖上沒有單獨省份的常見地名:搜尋時換成所在省份的城市
 const PALIAS={'加萊':'敦克爾克','布洛涅':'敦克爾克','迪耶普':'勒哈佛爾','多佛':'倫敦','檀香山':'珍珠港','夏威夷':'珍珠港','烏蘭巴托':'庫倫'};
-function movePicker(find){const fl=!find&&UI.fleet&&S.fleets.includes(UI.fleet)?UI.fleet:null;const us=fl||find?[]:UI.units.filter(u=>S.units.includes(u));if(!find&&!fl&&!us.length)return;
+function movePicker(find){if(!S||!S.player||!N_(S.player)){toast('先選一個國家,再查看省份。','warn');return}const fl=!find&&UI.fleet&&S.fleets.includes(UI.fleet)?UI.fleet:null;const us=fl||find?[]:UI.units.filter(u=>S.units.includes(u));if(!find&&!fl&&!us.length)return;
   /* find:查看省份(不下命令),列出全部省份,依離首都的距離排序 */
   const pos=i=>i<NL?P[i]:SEA(i);const cap=N_(S.player).capital;const o=pos(find?(cap!=null?cap:0):fl?fl.z:us[0].p);const dist=i=>{const a=pos(i);return kmLL(o.lat,o.lon,a.lat,a.lon)};
   const ids=[];if(fl){for(let i=NL;i<RP.length;i++)if(SEA(i))ids.push(i)}else for(let i=0;i<NL;i++)ids.push(i);

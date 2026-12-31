@@ -1340,8 +1340,8 @@ const EVENTS=[
    const doIt=()=>{cede(sud,'GER');if(window.CAPT!=='oldczmp')for(const i of sud)S.prov[i].an='GER';/* 史實:蘇台德的德裔居民被徵召入伍 */S.fired.munichOK=true;S.wt+=6;log('慕尼黑協定:蘇台德地區割讓給德國。','big')};
    ask('GER','蘇台德危機','德國可以要求捷克斯洛伐克割讓蘇台德地區。要提出要求嗎?',[['提出要求',()=>{
      const ap=['ENG','FRA'].find(t=>alive(t)&&!N_(t).ai);
-     if(ap)ask(ap,'慕尼黑會議','德國要求取得蘇台德地區。是否同意以換取和平?',[['同意',()=>{if(!N_('CZE').ai)ask('CZE','慕尼黑協定','列強決定把蘇台德割讓給德國。你要接受嗎?',[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);else doIt()}],['拒絕,保證捷克獨立',()=>{N_(ap).guar.push('CZE');log(`${nm(ap)}保證捷克斯洛伐克的獨立。`,'big')}]],0);
-     else if(!N_('CZE').ai)ask('CZE','慕尼黑協定','英法同意把蘇台德割讓給德國。你要接受嗎?',[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);
+     if(ap)ask(ap,'慕尼黑會議','德國要求取得蘇台德地區。是否同意以換取和平?',[['同意',()=>{if(!N_('CZE').ai)ask('CZE','慕尼黑協定','列強決定把蘇台德割讓給德國。你要接受嗎?'+ultNote('GER','CZE'),[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);else doIt()}],['拒絕,保證捷克獨立',()=>{N_(ap).guar.push('CZE');log(`${nm(ap)}保證捷克斯洛伐克的獨立。`,'big')}]],0);
+     else if(!N_('CZE').ai)ask('CZE','慕尼黑協定','英法同意把蘇台德割讓給德國。你要接受嗎?'+ultNote('GER','CZE'),[['接受',doIt],['拒絕並抵抗',()=>declareWar('GER','CZE')]],0);
      else doIt()}],['放棄要求',()=>{}]],0)}},
  {id:'prague',d:[1939,3,15],cond:()=>alive('GER')&&alive('CZE')&&!atWar('GER','CZE')&&annexOK('GER','CZE')&&S.fired.munichOK,run(){
    ask('GER','佔領捷克',`德國可以佔領捷克斯洛伐克的剩餘部分。${Object.values(S.nations).some(n=>n.alive&&n.guar.includes('CZE'))?'\n後果:已有國家保證捷克獨立('+Object.values(S.nations).filter(n=>n.alive&&n.guar.includes('CZE')).map(n=>nm(n.tag)).join('、')+(backOn()?')。它們會先決定要不要替捷克撐腰:有人撐腰的話,你再決定退讓或開戰。':'),選擇佔領會直接對捷克宣戰,保證國會一起參戰。'):'\n後果:捷克會收到最後通牒,屈服就整個併入德國;若選擇抵抗則會開戰。'}要行動嗎?`,[['佔領',()=>{

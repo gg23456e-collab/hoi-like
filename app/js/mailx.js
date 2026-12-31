@@ -130,7 +130,7 @@ function wlList(){const W=wlS(),me=S.player,R=[],m=dateOf(S.day).m,L=wlPals(),ad
   /* 和平:雙方都打過仗、都已經一年沒有交戰,而且同陣營滿一年 */{const ok=t=>{const d=typeof postLastWar==='function'?postLastWar(N_(t)):null;return d!=null&&S.day-d>=WL_YEAR};
     if(ok(me)){const J=S.facJ||{},c=Object.values(S.nations).filter(N=>N.alive&&N.tag!==me&&!N.over&&allied(me,N.tag)&&(J[N.tag]==null||S.day-J[N.tag]>=WL_YEAR)&&ok(N.tag)).sort((a,b)=>(J[b.tag]!=null)-(J[a.tag]!=null)||b.vp-a.vp)[0];if(c)add(3,'calm',c.tag,`我國和${nm(c.tag)}都已經超過一年沒有打仗。`)}}
   if(!N_(me).war.length)wlPeace(W,me,m,add);
-  return R.map(r=>[...r,wlPick(W,r[1])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0]||(W.cat[a[1]]??-1)-(W.cat[b[1]]??-1))}
+  return R.map(r=>[...r,wlPick(W,r[1],r[2])]).filter(r=>r[5]&&(W.cat[r[1]]==null||S.day-W.cat[r[1]]>=WL_CAT)).sort((a,b)=>b[0]-a[0]||(W.cat[a[1]]??-1)-(W.cat[b[1]]??-1))}
 /* 和平時的信:每一類挑最久沒來信的盟友,一樣久就挑勝利點多的 */
 /* 寄信的非盟友:還在、不是附屬國、沒有交戰、我國沒有在索取它的領土或製造對它的戰爭藉口。guar 有日期的要滿 WL_CAMP 天(國策給的保證沒有日期) */
 function wlFriends(me,add){if(typeof window!=='undefined'&&window.CAPT==='oldwlf')return;const M=N_(me),ok=t=>{const T=N_(t);return T&&T.alive&&!T.over&&!T.war.length&&!allied(me,t)&&!demandsOn(me,t)&&!(M.just&&M.just.tgt===t)&&!(M.justDone&&M.justDone.tgt===t)};
@@ -147,7 +147,7 @@ function wlPeace(W,me,m,add){wlFriends(me,add);const J=S.facJ||{},y=dateOf(S.day
 /* 陸地相鄰才算共同邊界(隔著海峽的不算) */
 function wlBord(a,b){for(let p=0;p<NL;p++)if(S.prov[p].c===a)for(const q of P[p].n)if(q<NL&&S.prov[q].c===b)return true;return false}
 /* 每局的順序由種子決定,同一局讀檔不會變 */
-function wlPick(W,c){const L=seenLess(WL[c].filter(x=>!W.u[x]));return L[Math.floor(rh('wl',c,L.length)*L.length)]}
+function wlPick(W,c,t){/* 說同一種話的兩國不需要翻譯官 */const same=t&&sameTongue(S.player,t);if(c==='long'&&t&&cpPair(S.player,t)&&!W.u[CP_TR])return CP_TR;const L=seenLess(WL[c].filter(x=>!W.u[x]&&!(same&&x.includes('翻譯官'))));return L[Math.floor(rh('wl',c,L.length)*L.length)]}
 function wlFree(W,c){const Y=wlYr(W);if(!WL_P.has(c))return Y.n<WL_YR;const x=dateOf(S.day);if(x.m===12&&x.d>=10)return(Y.p||0)<WL_YR;return(Y.p||0)<WL_YR-1&&S.day>=wlOpen(x.y)}
 /* 每年第一封和平來信最早哪一天寄:2 月到 9 月之間,由種子決定,每年不同(不會開局第一天就來信,也不會每年同一天) */
 function wlOpen(y){return dayOf(y,2,1)+Math.floor(rh('wlo',y)*240)}
