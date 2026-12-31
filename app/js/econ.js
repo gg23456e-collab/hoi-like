@@ -57,7 +57,7 @@ function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
         if(from===S.player&&cut>=.5)log(`本國${RES[r]}產量不足以供應出口,對${nm(N.tag)}的${RES[r]}出口自動減少 ${cut.toFixed(1)},優先滿足自己的需求。`,'warn')}}
     for(const N of NS)N.trade=N.trade.filter(t=>t.amt>.01)}
   const exp={};for(const N of NS)for(const t of N.trade){exp[t.from]=exp[t.from]||{};exp[t.from][t.r]=(exp[t.from][t.r]||0)+t.amt}
-  for(const N of NS){const imp={};for(const t of N.trade)imp[t.r]=(imp[t.r]||0)+t.amt*(1-(N.raid||0));
+  for(const N of NS){const imp={};for(const t of N.trade)imp[t.r]=(imp[t.r]||0)+t.amt*(1-(N.raid||0))*blkGot(N,t);
     N.rx=exp[N.tag]||{};N.ri=imp;N.rr={};
     for(const k of RES_KEYS){const sup=N.rp[k]+(imp[k]||0)-(N.rx[k]||0);N.rr[k]=N.rd[k]>0?clamp((sup+(k==='oil'?oilDraw(N,sup):0))/N.rd[k],0,1):1}
     if(N._oaD!==S.day&&S.day%5===0){N._oaD=S.day;N.oilAvg=N.oilAvg==null?1:N.oilAvg*.95+N.rr.oil*.05}/* 石油供應比的長期平均(每 5 天更新一次,約 3 個月):國策條件看長期缺油,不看開局或貿易換手時的短暫斷油 */

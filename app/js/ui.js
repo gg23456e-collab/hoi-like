@@ -984,6 +984,7 @@ function paneResources(N){if(!N.rp)return '';let h=`<h2>戰略資源</h2><p clas
   if(N.oilStk>0)h+=`<div class="small" style="color:#e8c98a">${oilTxt(N)}</div>`;
   {const w=N.tradeAuto!==false&&N.tradeWhy?RES_KEYS.filter(k=>N.rr[k]<1&&N.tradeWhy[k]):[];if(w.length)h+=`<div class="small" style="color:#e8a07a">${w.map(k=>`${RES[k]}沒有補足:${esc(N.tradeWhy[k])}`).join('<br>')}</div>`}
   if(N.trade.length)h+=`<div class="small mut">貿易夥伴:${N.trade.map(t=>`<span style="white-space:nowrap">${flagHTML(t.from,'s')} ${RES[t.r]} ${Math.round(t.amt*10)/10}</span>`).join('、')}</div>`;
+  {const b=blkTxt(N);if(b)h+=`<div class="small" style="color:#e8a07a">${esc(b)}</div>`}
   h+=grvPane(N);
   h+=`<div class="row"><span class="grow"><b>自動貿易</b><div class="small mut">每 30 天自動補足短缺的資源(缺口 0.25 以上就進口;貿易最多占用 30% 的民用工廠)。</div></span><button class="sm${N.tradeAuto!==false?' pri':''}" data-act="tradeauto" style="${tw('自動中','改為自動')}">${N.tradeAuto!==false?'自動中':'改為自動'}</button></div>`;
   return h}
