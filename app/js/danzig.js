@@ -1,5 +1,5 @@
 // 德國來要但澤(劇情,只給玩但澤自由市的人):德國和波蘭開戰那天,德國來要求併入;波蘭在那之前就不在(或成了別國的附屬國),德國直接來要。德國一直沒打波蘭,就不會來。
-// 電腦操控的但澤、玩家是別國時完全不作用。規則和史實在 docs/但澤.md。CAPT=nodanzig 關閉
+// 電腦操控的但澤(0.84.0):德國和波蘭開戰那天宣布併入德國(史實 1939/9/1)。CAPT=olddan 恢復以前不併入。規則和史實在 docs/但澤.md。CAPT=nodanzig 關閉
 // 狀態 S.dz={ask:等玩家回答, g:第一次發現波蘭不在的日子, end:'yes'|'no', nd:拒絕的日子(信寄出後清掉)}
 'use strict';
 const DZ={GONE:30/* 波蘭不在滿幾天才來 */,G0:[1939,6,1]/* 波蘭不在時最早的日子,和「白色方案」最早的日子相同 */,BORN:[1920,11]/* 自由市成立 */,NOTE:5/* 拒絕後幾天寄信 */,NOTEX:45/* 超過就不寄 */};
@@ -47,5 +47,17 @@ function dzDay(){if(!dzOn())return;const T=S.dz=S.dz||{};if(T.end){if(T.end==='n
   if(!dzCan())return;
   if(!atWar('GER','POL')){if(!dzPolGone()){delete T.g;return}if(T.g==null)T.g=S.day;if(S.day<T.g+DZ.GONE||S.day<dayOf(...DZ.G0))return}
   T.ask=true;dzShow()}
-{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{dzDay()}catch(e){if(!window._dzErr){window._dzErr=1;console.error(e)}}return r}}
+/* 電腦操控的但澤:德國和波蘭開戰那天併入德國。已經有陣營(不是德國那邊)、有宗主國、正和德國打仗、德國不走原本的路線時不會。S.dza={d:併入的日子, x:信} */
+const DZ_AI=['以前排隊買麵包,大家講好幾種話。今天很安靜。','招牌沒有換。換的是每天早上來買麵包的人。','價目表上寫了兩種錢。老闆娘說,先都收。'];
+function dzAuto(){if(!S.exp||typeof window!=='undefined'&&(window.CAPT==='nodanzig'||window.CAPT==='olddan'))return;if(S.dza){dzBread();return}
+  const D=N_('DAN');if(S.player==='DAN'||!D||!D.alive||!alive('GER')||!atWar('GER','POL'))return;
+  const w=(S.warStart||{})[['GER','POL'].sort().join('-')];if(w==null||S.day-w>1)return;/* 只在開戰那天;讀到已經打了一陣子的存檔不補 */
+  if(eventBlocked('weiss')||D.over||D.war.includes('GER')||S.conf||D.fac&&D.fac!==N_('GER').fac)return;
+  const m='德國和波蘭開戰當天,但澤自由市宣布併入德國。',c=D.capital;S.dza={d:S.day,c};annex('GER','DAN',m);chron(m,'dip');
+  if(S.player==='GER'){S.dza.x=DZ_AI[Math.floor(rh('dzbread')*DZ_AI.length)%DZ_AI.length];if(typeof window!=='undefined'&&window.autoPauseHit)window.autoPauseHit('world',m)}}
+/* 玩家是德國:幾天後收到麵包店的信(三句隨機一句,一局一封)。但澤還在德國手上才寄 */
+function dzBread(){const T=S.dza;if(!T.x||S.day<T.d+DZ.NOTE)return;if(S.player!=='GER'||S.day>T.d+DZ.NOTEX||S.prov[T.c].c!=='GER'){delete T.x;return}
+  if(S.hm&&S.hm.last===S.day||S.ltr&&S.ltr.last===S.day)return;if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
+  const x=dateOf(T.d),t=T.x,city=pname(T.c),ti=`國內來信(${city})`,w=`${x.y}年${x.m}月,但澤自由市併入德國。`;delete T.x;mailAdd('GER',ti,t,w,city);chron(`${ti}:${t}`,'mail');log(`${ti}:${t}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow('GER',ti,`${t}\n\n(${w})`)}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{dzAuto();dzDay()}catch(e){if(!window._dzErr){window._dzErr=1;console.error(e)}}return r}}
 Object.assign(window,{dzDay,dzShow,dzSide,dzYes,dzNo});
