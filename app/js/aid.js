@@ -174,10 +174,13 @@ function aidAsk(R,D,kind,k,n,months){S.aidCd=S.aidCd||{};const key=R.tag+'>'+D.t
   if(aidWeak(D))return{ok:false,why:'我們自己也撐不住'};
   if(kind==='eq'){const s=aidSurplus(D,k);if(s<=0)return{ok:false,why:`${EQ[k].n}沒有多餘`};const g=Math.min(n,s);return{ok:true,n:g,part:g<n}}
   const room=aidFacRoom(D,AID_AI_FAC_CAP);if(room<=0)return{ok:false,why:'工廠不能再借了'};const g=Math.min(n,room);return{ok:true,n:g,part:g<n}}
+// 一年內第 5、6 次的回話(使用者 2026-12-31 同意):同一個月裡每國說的不一樣,第一個開口的說「又是您。」;六句用完就只說後面那句。S.aidRpM = 這個月說過幾句
+const AID_AGAIN=['不用報國名,我們認得。','表格先幫您填好了,只差日期。','經辦的人看到開頭,就去拿箱子了。','上次的收據還沒歸檔,正好放一起。','這次也是同一位經辦,他說您好。'];
+function aidAgain(){const x=dateOf(S.day),m=x.y*12+x.m,M=S.aidRpM&&S.aidRpM.m===m?S.aidRpM:(S.aidRpM={m,n:0}),i=M.n++,z=AID_AGAIN.length;return i===0?'又是您。':i<=z?AID_AGAIN[(i-1+m)%z]:''}
 // 玩家求援成功時對方回的一句話(0.49):看一年內向同一國要到幾次。只有文字,接在戰報那一行後面,不寄信、不暫停。先呼叫再寫戰報
 function aidReply(R,D,k){const A=S.aidRp=S.aidRp||{},L=A[D.tag]=(A[D.tag]||[]).filter(d=>S.day-d<365);L.push(S.day);const n=L.length,fac=k==='fac';
   if(k==='inf'&&Object.values(R.lines||{}).some(l=>TANK_EQ[l.eq]&&l.f>0)&&!(S.aidRpT!=null&&S.day-S.aidRpT<365)){S.aidRpT=S.day;return '槍在路上。請問坦克可以借我們看一下嗎?'}
-  const on=fac?'工廠已經在安排了。':'東西在路上。';if(n<=2)return '樂意協助。';if(n<=4)return fac?'工廠已經安排好,請查收。':'東西已經寄出,請查收。';if(n<=6)return '又是您。'+on;
+  const on=fac?'工廠已經在安排了。':'東西在路上。';if(n<=2)return '樂意協助。';if(n<=4)return fac?'工廠已經安排好,請查收。':'東西已經寄出,請查收。';if(n<=6)return aidAgain()+on;
   return `來電已收到,前${'零一二三四五六七八九十'[n-1]||(n-1<20?'十'+'一二三四五六七八九'[n-12]:n-1)}封也收到了。${on}`}
 // 電腦每 30 天:有多餘就援助處境困難的共同作戰國;自己困難時向玩家請求
 // 本土安全:自己控制的本土省份沒有跟交戰國控制的陸地省份接壤
