@@ -4,7 +4,7 @@ const {open}=require(process.env.H);(async()=>{const{b,p}=await open(66);const R
   billMonth(N);billMonth(U);ok('德國開局每月多欠:軍工 − 民用×0.6',near(N.bill.d,N.cMil-.6*N.cCiv),N.bill);ok('美國不欠',U.bill.d===0);
   N.bill.d=N.cCiv*8;billSync(N);const m0=mods(N);N.spirits=N.spirits.filter(s=>s.id!=='bill');N._m=null;const m1=mods(N);ok('壓力 8:民生 +8%、穩定度 −4%',near(m0.consumer-(m1.consumer||0),.08)&&near((m0.stab||0)-(m1.stab||0),-.04),[m0.consumer,m1.consumer,m0.stab,m1.stab]);
   billSync(N);const d=N.bill.d;const f0=billFlow(N);addSpirit(N,'bill_belt',365);ok('勒緊褲帶:每月少欠民用×0.2',near(f0-billFlow(N),.2*N.cCiv));removeSpirit(N,'bill_belt');
-  const c0=N.cCiv,a0=N.cMil;N.pp=200;const e=execDecision(N,'bill_cut');ok('縮減軍備:3 座改民用',N.cMil===a0-3&&N.cCiv===c0+3,[e,a0,N.cMil,c0,N.cCiv]);ok('90 天內不能再按',!decCheck(N,'bill_cut').ok);
+  const c0=N.cCiv,a0=N.cMil;N.pp=200;const e=execDecision(N,'bill_cut');ok('縮減軍備:3 座改民用',N.cMil===a0-3&&N.cCiv===c0+3,[e,a0,N.cMil,c0,N.cCiv]);ok('90 天內不能再按',!decCheck(N,'bill_cut').ok);ok('一次改一成、最少 3 座',billCutN(133)===13&&billCutN(68)===7&&billCutN(10)===3,[billCutN(133),billCutN(10)]);
   ok('中國算大國',N_('CHI').major);declareWar('GER','FRA',{silent:true});billMonth(N);billSync(N);ok('和大國交戰:不增不減、效果停',N.bill.d===d&&!hasSpirit(N,'bill'),N.bill);ok('交戰中不能按',!decCheck(N,'bill_belt').ok);
   const J=N_('ITA');J.war=['ETH'].filter(alive);J.bill={d:0,mx:0,mf:0};billMonth(J);ok('只和小國交戰:照算',J.bill.d>0);
   J.war=[];J.bill={d:1,mx:6,mf:0};const s0=S.prov.map(q=>q.mil);S.prov.forEach(q=>{if(q.c==='ITA')q.mil=0});refreshAll();billMonth(J);ok('還清而且壓力到過 5:有回報',hasSpirit(J,'bill_free')&&J.bill.d===0,J.bill);

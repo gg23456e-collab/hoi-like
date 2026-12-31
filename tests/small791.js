@@ -1,4 +1,4 @@
-// 0.78.30 小國試玩回報:不要了的省份、志願軍、最後通牒說明、援助天數、撤港口、手動指揮、結局師數、首都失守、放大鏡、翻譯官
+// 0.79.1 小國試玩回報:不要了的省份、志願軍、最後通牒說明、援助天數、撤港口、手動指揮、結局師數、首都失守、放大鏡、翻譯官
 const {open}=require(process.env.H);(async()=>{const {b,p}=await open(7);
 const r=await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+(x!==undefined?' '+JSON.stringify(x):''));let A=[];const ask0=window.ask;window.showEvent=()=>{};window.ask=(t,h,x)=>{A.push([t,h,x])};window.ltrShow=()=>{};const pv=provByCity;
  const init=t=>{newGame(t,{exp:true});UI.started=true;UI.evq=[];rebuildIndex();refreshAll();computeSupply();computeAir()};const war=(a,b,ago)=>{for(const[x,y]of[[a,b],[b,a]])if(!N_(x).war.includes(y))N_(x).war.push(y);S.warStart[[a,b].sort().join('-')]=S.day-(ago||0)};
