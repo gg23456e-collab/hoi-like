@@ -124,7 +124,8 @@ function tankSplit(N,n,ks){if(!tkOn()||!N._tkU||n<1)return null;const T=tankTpl(
     const want=Math.max(1,f+short/TK_DAYS/per);if(st||F[k]==null)F[k]=(f+want)/2;o[k]=Math.max(1,want<f?Math.floor(F[k]):Math.round(F[k]));sum+=o[k]}
   /* 主力型號至少分到一半(和原本相同);只有 1 座時給缺的那一種 */
   const cap=Math.floor(n/2);if(n===1){const s=old.find(k=>(N.stock[k]||0)<g[k]);return{[s||nw[0]]:1}}
-  if(sum>cap){let left=cap;const by=old.slice().sort((a,b)=>o[b]-o[a]);by.forEach((k,i)=>{const v=i===by.length-1?left:Math.min(left,Math.round(cap*o[k]/sum));o[k]=v;left-=v})}
+  if(sum>cap){let left=cap;const by=old.slice().sort((a,b)=>o[b]-o[a]);by.forEach((k,i)=>{const v=i===by.length-1?left:Math.min(left,Math.round(cap*o[k]/sum));o[k]=v;left-=v});
+    /* 0.87:每一種還在用的型號至少留 1 座(從分到最多的那一種扣) */if(!hvOld()&&cap>=old.length)for(const k of old)if(!o[k]){const m=old.reduce((a,b)=>o[b]>o[a]?b:a);if(o[m]>1){o[m]--;o[k]=1}}}
   o[mn]=n-old.reduce((a,k)=>a+o[k],0);return o}
 // 自動分配(新版規則):want 是各項裝備的工廠數。坦克按部隊與訓練中範本實際用到的型號分配;各項再依需求分到各代
 function autoLinesGen(N,want){const w=Object.assign({},want);

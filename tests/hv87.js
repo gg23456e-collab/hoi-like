@@ -13,7 +13,7 @@ const {open}=require(process.env.H);let bad=0;const ok=(c,m,x)=>{console.log((c?
  {const N=mk(undefined,()=>{});N.stock.mot=0;autoLines(N);o.lowmot=lines(N).mot}
  window.CAPT=undefined;for(let i=0;i<30;i++)step();return o});
  ok(r.new.eq.htank===15,'範本要 15 輛重坦',r.new.eq);ok(!r.oldhv.l.htank&&r.new.l.htank>0,'重坦有產線',[r.oldhv.l,r.new.l]);
- ok(!r.oldhv.t.length,'舊版:重坦 0 時什麼都不練',r.oldhv.t);ok(/^p_marm/.test(r.new.t[0]||''),'新版:先練中坦裝甲師',r.new.t);ok(r.new.t2[0]==='arm','有重坦:照原本範本',r.new.t2);ok(r.new.t3.length&&!/arm/.test(r.new.t3[0]),'坦克不夠:改練步兵',r.new.t3);
+ ok(r.new.l.tank>=1,'舊師用的輕坦仍有產線',r.new.l);ok(!r.oldhv.t.length,'舊版:重坦 0 時什麼都不練',r.oldhv.t);ok(/^p_marm/.test(r.new.t[0]||''),'新版:先練中坦裝甲師',r.new.t);ok(r.new.t2[0]==='arm','有重坦:照原本範本',r.new.t2);ok(r.new.t3.length&&!/arm/.test(r.new.t3[0]),'坦克不夠:改練步兵',r.new.t3);
  ok(r.st.n==='裝甲師(中坦)'&&r.type==='arm'&&r.same&&r.ueq===0,'中坦範本是裝甲師',[r.id,r.st.n,r.type,r.ueq]);
  ok(r.new.mot2<=1&&r.oldmot>r.new.mot2,'卡車夠了就停',[r.oldmot,r.new.mot2]);ok(r.lowmot===r.oldmot,'卡車不夠照舊',[r.oldmot,r.lowmot]);ok(!er.length,'沒有錯誤',er.slice(0,2));
  await b.close();process.exit(bad?1:0)})().catch(e=>{console.log('錯 '+e.message.slice(0,500));process.exit(1)});
