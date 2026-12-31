@@ -25,6 +25,9 @@ for(;;){const done=await p.evaluate(()=>{const e=dayOf(1944,1,1);const R=_R;cons
   if(S.day%15===0)for(const t of['GER','ENG','FRA','SOV','USA','JAP','ITA','CHI']){const N=N_(t);if(!N)continue;for(const k of['inf2','inf3','inf4','art2','art3','arm1b','arm2','arm2b','arm4','arm3','ftr2','ftr2b','ftr3','res2','res3']){const key=t+':'+k;if(!R.tech[key]&&N.done.includes(k))R.tech[key]=ds()}if(!R.doc[t]&&typeof docOf==='function'&&docOf(N))R.doc[t]=docOf(N)+'@'+ds();const fd=(N.focus&&N.focus.done)||[];const fl=R.foc[t]=R.foc[t]||[];if(fd.length>fl.length)for(const id of fd.slice(fl.length))fl.push(id+'@'+ds())}
   /* EFLOG=1:德蘇戰線紀錄(只讀,不改遊戲)。1941 年起每 90 天一筆,開戰後第一次檢查與之後每 30 天到滿一年各一筆。
      軸心=和蘇聯交戰的國家(at 分國別);front=離敵方省份 1 步以內的師,near=3 步以內。p*=目前(兵力、組織度、補給都算)的平均單師戰力,f*=滿兵力滿組織度的單師戰力(平原) */
+  /* 民心:每半年記一次大國的 戰爭支持/穩定度/疲勞/傷亡(k)。coupAll:所有國家政變的日子(R.coups 只記中國) */
+  if(typeof coup==='function'&&!window._cpW){window._cpW=1;const o=coup;coup=function(N){(R.coupAll=R.coupAll||[]).push([ds(),N.tag]);return o.apply(this,arguments)}}
+  if(S.day%180===0){R.mor=R.mor||{};const x=R.mor[ds()]={};for(const t of['GER','ITA','JAP','ENG','FRA','USA','SOV','CHI']){const N=N_(t);if(N&&N.alive)x[t]=[N.ws,N.stab,N.weary].map(v=>+(v||0).toFixed(3)).concat(Math.round(N.stat.mpLoss||0))}}
   if(window.EFLOG&&S.day>=dayOf(1941,1,1)){const war=atWar('GER','SOV');if(war&&R.efW==null)R.efW=S.day;const due=war&&(S.day-R.efW)%30===0&&S.day-R.efW<=360||S.day%90===0;if(due){R.ef=R.ef||[];
     const ax=t=>t==='SOV'?false:war?atWar(t,'SOV'):t==='GER';const F0=new Set(),F1=new Set();
     const own=(i,s)=>s?S.prov[i].c==='SOV':ax(S.prov[i].c);
