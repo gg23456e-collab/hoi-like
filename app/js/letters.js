@@ -155,6 +155,6 @@ function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filt
   const ti=`${q.f||nm(q.t)}來信`;mailAdd(q.t,ti,q.x,q.w,q.c);if(q.n)mailBox()[mailBox().length-1].n=q.n;chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');
   const tx=`${q.x}\n\n(${q.w})`;if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(q.t,ti,tx)}
 function ltrDaily(){if(!ltrOn())return;ltrScan();const L=ltrS();
-  /* 滿洲國投降、東北收復:兩件事都成立才寄 */if(S.player==='CHI'&&!alive('MAN')){const i=ltrP('奉天');if(i>=0&&S.prov[i].c==='CHI'&&L.mk)ltrQ('man_sign','MAN','man_sign','瀋陽車站換回了舊站牌。站長說,他一直收在倉庫裡。','東北收復了。',{pri:4,from:'瀋陽'})}
+  /* 滿洲國投降、東北收復:兩件事都成立才寄 */if(S.player==='CHI'&&!alive('MAN')){const i=ltrP('奉天');if(i>=0&&S.prov[i].c==='CHI'&&L.mk&&ltrQ('man_sign','CHI','man_sign','瀋陽車站換回了舊站牌。站長說,他一直收在倉庫裡。','東北收復了。',{pri:4,from:'瀋陽'}))L.q[L.q.length-1].c='瀋陽'}
   ltrSend()}
 {const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{if(typeof warlordTell==='function')warlordTell();ltrDaily()}catch(e){if(!window._ltrErr){window._ltrErr=1;console.error(e)}}return r}}

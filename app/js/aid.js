@@ -256,11 +256,11 @@ function aiAid(D){if(!D.alive||!D.ai||!D.war.length||hasSpirit(D,'usa_neutral'))
         .sort((a,b)=>(dv[b.tag]||0)*(1+coreLost(b))-(dv[a.tag]||0)*(1+coreLost(a)));
       if(F[0])aidLend(D,F[0],n,3)}}
   // 向玩家請求
-  const Pl=S.player&&N_(S.player);if(!Pl||!Pl.alive||Pl.ai||aidWeak(Pl)/* 玩家自己也撐不住時不來要(和電腦援助方同一條規則) */||aidExFoe(D.tag,Pl.tag)||!aidNeedy(D)||!aidOK(D.tag,Pl.tag)||!aidRoute(Pl.tag,D.tag).days)return;
+  const Pl=S.player&&N_(S.player);if(!Pl||!Pl.alive||Pl.ai||aidWeak(Pl)/* 玩家自己也撐不住時不來要(和電腦援助方同一條規則) */||aidExFoe(D.tag,Pl.tag)||!aidNeedy(D)||!aidOK(Pl.tag,D.tag)/* 玩家援助它:方向和答應時的檢查相同 */||!aidRoute(Pl.tag,D.tag).days)return;
   S.aidCd=S.aidCd||{};const key=D.tag+'>'+Pl.tag;if(S.aidCd[key]!=null&&S.day-S.aidCd[key]<AID_CD)return;
   /* 所有國家合計 90 天內最多請求玩家一次;同時有好幾國缺,由本土被佔最多(其次部隊缺額最多)的那一國開口 */
   if(S.aidAskPl!=null&&S.day-S.aidAskPl<90)return;
-  {const top=Object.values(S.nations).filter(X=>X.alive&&X.ai&&X.tag!==Pl.tag&&!aidExFoe(X.tag,Pl.tag)&&aidNeedy(X)&&aidOK(X.tag,Pl.tag)&&!(S.aidCd[X.tag+'>'+Pl.tag]!=null&&S.day-S.aidCd[X.tag+'>'+Pl.tag]<AID_CD)&&aidRoute(Pl.tag,X.tag).days).sort((a,b)=>coreLost(b)-coreLost(a)||S.units.filter(u=>u.tag===b.tag).length-S.units.filter(u=>u.tag===a.tag).length)[0];if(top&&top.tag!==D.tag)return}
+  {const top=Object.values(S.nations).filter(X=>X.alive&&X.ai&&X.tag!==Pl.tag&&!aidExFoe(X.tag,Pl.tag)&&aidNeedy(X)&&aidOK(Pl.tag,X.tag)&&!(S.aidCd[X.tag+'>'+Pl.tag]!=null&&S.day-S.aidCd[X.tag+'>'+Pl.tag]<AID_CD)&&aidRoute(Pl.tag,X.tag).days).sort((a,b)=>coreLost(b)-coreLost(a)||S.units.filter(u=>u.tag===b.tag).length-S.units.filter(u=>u.tag===a.tag).length)[0];if(top&&top.tag!==D.tag)return}
   const ndP=eqNeed(Pl),owe=aidOwe(D.tag,Pl.tag);let best=null;
   for(const k of AID_LAND_EQ){const want=Math.floor(eqKeep(D,k,ndD)-(D.stock[k]||0)-aidTransit(D.tag,k));const s=Math.max(0,Math.floor(aidFree(Pl,k)-eqKeep(Pl,k,ndP)));const n=Math.min(want,Math.floor(s/2));if(n>0&&aidIC(k,n)>=(owe?AID_ASK_OWE:AID_ASK_IC)&&(!best||aidIC(k,n)>aidIC(best.k,best.n)))best={k,n}}
   if(!best){if(coreLost(D)>.2&&!aidS().some(a=>a.k==='fac'&&a.f===Pl.tag&&a.t===D.tag)){const n=Math.min(3,aidFacRoom(Pl),typeof chiRouteRoom==='function'?chiRouteRoom(D,Pl.tag):3/* 援華路線滿了就不來借(原本答應後才說運不進去) */);if(n>0)best={fac:1,n}}}
