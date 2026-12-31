@@ -40,6 +40,11 @@ function manIdleDay(){const me=S.player,N=me&&N_(me);if(!N||!N.alive||N.ai)retur
 /* ---------- 有了軍工廠,卻沒有生產線 ---------- */
 function noLine(N){if(N._noL||N.autoFac||(N.lines||[]).some(l=>l.f>0))return;N._noL=1;log('軍工廠蓋好了,但是還沒有生產線。到生產頁新增一條,它才會開始做裝備。','warn','eco')}
 /* ---------- 信和台詞 ---------- */
+/* 說同一種話的兩國(中國各地方軍也算);國共之間一起作戰夠久時,專用的一句,一局一次 */
+const CP_TR='兩邊說的是同一種話。翻譯官還是來了,他負責翻譯「原則上同意」。';
+const cpPair=(a,b)=>a==='CHI'&&b==='PRC'||a==='PRC'&&b==='CHI';
+const cnTongue=t=>t==='CHI'||t==='PRC'||typeof WL_SAY!=='undefined'&&t in WL_SAY;
+const sameTongue=(a,b)=>cnTongue(a)&&cnTongue(b)||typeof afSame==='function'&&afSame(a,b);
 /* 直接寄出的一封:放進信箱、寫進回憶錄,依設定跳出來 */
 function smMail(t,ti,x,w,city){mailAdd(t,ti,x,w,city||null);chron(`${ti}:${x}`,'mail');log(`${ti}:${x}`,'');if(window.ltrShow)window.ltrShow(t,ti,`${x}\n\n(${w})`)}
 /* 工廠很少的國家第一次蓋好工廠:佇列空了寫工頭,還有別的工地寫試車。走國內來信的額度 */

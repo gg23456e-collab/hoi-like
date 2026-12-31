@@ -26,7 +26,7 @@ const r=await p.evaluate(()=>{const R=[];const ok=(n,c,x)=>R.push((c?'過 ':'錯
  // 結局師數
  {S.annQ={L1:{p:1,tag:'PRC',mine:true,n:{'步兵師':2}}};chronX().lost=9;const t=chronEndText();ok('當天的也算',t.includes('11 個師被殲滅'),t.slice(0,60));ok('不改紀錄',chronX().lost===9);S.annQ=null}
  // 翻譯官
- {const W={u:{}};let k=0;for(const x of WL.long)if(!x.includes('翻譯官'))W.u[x]=1;ok('國共之間沒有翻譯官',!wlPick(W,'long','CHI'));ok('別國有',(wlPick(W,'long','SOV')||'').includes('翻譯官'))}
+ {const W={u:{}};let k=0;for(const x of WL.long)if(!x.includes('翻譯官'))W.u[x]=1;ok('國共專用的一句',wlPick(W,'long','CHI')===CP_TR);W.u[CP_TR]=1;ok('寄過就沒有,也不抽別的翻譯官',!wlPick(W,'long','CHI'));ok('延安和山西也不抽',!wlPick(W,'long','SHX'));ok('別國有',(wlPick(W,'long','SOV')||'').includes('翻譯官'))}
  // 總動員
  ok('總動員寫人力',/會得到 [\d.]+k 人力/.test(DECISIONS.war_mob.note('',N_('PRC'))),DECISIONS.war_mob.note('',N_('PRC')));
  return R.join('\n')});console.log(r);await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,900));process.exit(1)});

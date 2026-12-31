@@ -147,7 +147,7 @@ function wlPeace(W,me,m,add){wlFriends(me,add);const J=S.facJ||{},y=dateOf(S.day
 /* 陸地相鄰才算共同邊界(隔著海峽的不算) */
 function wlBord(a,b){for(let p=0;p<NL;p++)if(S.prov[p].c===a)for(const q of P[p].n)if(q<NL&&S.prov[q].c===b)return true;return false}
 /* 每局的順序由種子決定,同一局讀檔不會變 */
-function wlPick(W,c,t){/* 說同一種話的兩國不需要翻譯官 */const same=t&&typeof afSame==='function'&&afSame(S.player,t);const L=seenLess(WL[c].filter(x=>!W.u[x]&&!(same&&x.includes('翻譯官'))));return L[Math.floor(rh('wl',c,L.length)*L.length)]}
+function wlPick(W,c,t){/* 說同一種話的兩國不需要翻譯官 */const same=t&&sameTongue(S.player,t);if(c==='long'&&t&&cpPair(S.player,t)&&!W.u[CP_TR])return CP_TR;const L=seenLess(WL[c].filter(x=>!W.u[x]&&!(same&&x.includes('翻譯官'))));return L[Math.floor(rh('wl',c,L.length)*L.length)]}
 function wlFree(W,c){const Y=wlYr(W);if(!WL_P.has(c))return Y.n<WL_YR;const x=dateOf(S.day);if(x.m===12&&x.d>=10)return(Y.p||0)<WL_YR;return(Y.p||0)<WL_YR-1&&S.day>=wlOpen(x.y)}
 /* 每年第一封和平來信最早哪一天寄:2 月到 9 月之間,由種子決定,每年不同(不會開局第一天就來信,也不會每年同一天) */
 function wlOpen(y){return dayOf(y,2,1)+Math.floor(rh('wlo',y)*240)}
