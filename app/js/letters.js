@@ -20,13 +20,16 @@ function ltrUnmark(k,t){if(S&&S.ltr)delete S.ltr.m[k+':'+t]}
 function ltrQ(id,who,grp,txt,why,o){const L=ltrS();if(L.seen[id]||L.done[grp])return false;L.seen[id]=S.day;L.done[grp]=id;o=o||{};L.q.push({id,t:who,x:txt,w:why,d:S.day,p:o.pri||1,e:S.day+(o.ttl||LTR_TTL),f:o.from||null});return true}
 /* 盟友投降:一局一封。大國,或和我國一起對同一個敵人打了 180 天以上的盟友才寄(開戰幾天就投降的小國不寄) */
 function ltrFall(t,wars){if(!ltrOn()||t===S.player)return;const me=S.player,N=N_(t),w=[...wars].filter(e=>atWar(me,e)).map(e=>Math.max(...[[t,e],[me,e]].map(k=>(S.warStart||{})[k.sort().join('-')]??S.day))),d=w.length?S.day-Math.min(...w):0;if(!w.length||!N.major&&d<180)return;
-  const x=dateOf(S.day),c=ltrCap(t);ltrQ('ally_fall',t,'ally_fall',`${nm(t)}的電台從${x.m}月${x.d}日起沒有再開機。最後一則是:「我們還在。」`,`${ltrYm(S.day)},盟友${nm(t)}投降了。`,{pri:3,ttl:90,from:c!=null&&c>=0?pname(c):nm(t)})}
+  const y=`${ltrYm(S.day)},盟友${nm(t)}投降了。`;
+  /* 這個盟友寄過「木箱」那封信:改寄退信那一封,也是一局一封(所有國家相同)。土地這時已經交出去,郵戳用昨天還控制的城市(L.c)。寄出時它可能已經是敵國的附屬國,照樣寄 */
+  if(typeof BOX_L!=='undefined'&&mailBox().some(q=>q.t===t&&q.x===BOX_L)){const L=ltrS(),k=Object.keys(L.c).map(Number).filter(i=>L.c[i]===t&&P[i].tag===t),i=k.includes(N.capital)?N.capital:k.sort((a,b)=>PV[b]-PV[a])[0];if(ltrQ('box_back',t,'box_back',BOX_BACK,y,{pri:3,ttl:90,from:nm(t)})){const q=L.q[L.q.length-1];q.n=nm(t);q.c=i!=null?pname(i):'';return}}
+  const x=dateOf(S.day),c=ltrCap(t);ltrQ('ally_fall',t,'ally_fall',`${nm(t)}的電台從${x.m}月${x.d}日起沒有再開機。最後一則是:「我們還在。」`,y,{pri:3,ttl:90,from:c!=null&&c>=0?pname(c):nm(t)})}
 function ltrCap(t){const N=N_(t);return N?(N.cap0!=null?N.cap0:N.capital):null}
 function ltrMine(i){const c=S.prov[i].c;return c===S.player||allied(S.player,c)}
 /* 部隊在這個省份裡或旁邊的師數(各國) */
 function ltrNear(i){const z=new Set([i,...NB[i]]),n={};for(const u of S.units)if(!u.sea&&z.has(u.p))n[u.tag]=(n[u.tag]||0)+1;return n}
 
-function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations),first=L.d0==null;if(first)L.d0=S.day;
+function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations),first=L.d0==null,c0=Object.assign({},L.c)/* 昨天各城市在誰手上 */;if(first)L.d0=S.day;
   const foe=t=>!!L.foe[t]||atWar(me,t);          // 昨天或今天的敵國(同一天投降的也算)
   const ok=t=>alive(t)&&!atWar(me,t);
   const since=(k,t,s)=>`${ltrYm(L.m[k+':'+t].d)},${s}`;
@@ -81,14 +84,17 @@ function ltrScan(){const L=ltrS(),me=S.player,M=N_(me),A=Object.values(S.nations
       else if(L.thr!=null&&S.day-L.thr>=20){const t=Object.keys(L.grd).filter(x=>L.grd[x]>=30&&ok(x)).sort((a,b)=>L.grd[b]-L.grd[a])[0];if(t)ltrQ('ally_guard',t,'ally_guard',`換防時,${nm(t)}的士兵把崗哨掃乾淨才離開。`,`${ltrYm(L.thr)},${nm(t)}的部隊和我們一起守住${pname(hc)}。`,{pri:2,ttl:90});L.grd={};L.thr=null}}
     // ---- 我國的戰爭結束 ----
     if(M.war.length){if(L.ws==null)L.ws=S.day;const sw=N_('SWE');if(L.sw==null&&sw&&sw.alive&&(M.trade||[]).some(t=>t.from==='SWE'))L.sw=S.day}
-    else if(L.ws!=null){const len=S.day-L.ws,w=`${ltrYm(L.ws)}開始的戰爭,我國已經停戰。`;L.ws=null;
+    else if(L.ws!=null){const len=S.day-L.ws,w=`${ltrYm(L.ws)}開始的戰爭,在${ltrYm(S.day)}結束。`;L.ws=null;
       if(len>=365){const X=best(N=>helped(N.tag));if(X)ltrQ('helped_end',X.tag,'street',`${nm(X.tag)}把一條街改成我國的名字。地圖還沒印好,居民已經這樣叫了。`,w,{pri:2});
         if(L.sw!=null&&ok('SWE')&&(M.trade||[]).some(t=>t.from==='SWE'))ltrQ('swe_bill','SWE','swe_bill','斯德哥爾摩寄來結清的帳單,並附上一句:「和平時期也歡迎。」',w);
         const Y=best(N=>N.major&&allied(me,N.tag)&&borders(me,N.tag));if(Y&&len>=730)ltrQ('ally_map',Y.tag,'ally_map','慶功宴上大家都很客氣。地圖被人收走了,沒有人問是誰收的。',w)}
       L.sw=null}}
   // ---- 我國拒絕過的援助請求 ----
   for(const k in L.m){if(!k.startsWith('aidno:')||L.done[k])continue;const t=k.slice(6),T=N_(t),m=L.m[k];if(!T)continue;const w=since('aidno',t,`我國拒絕了${nm(t)}的援助請求。`),c=ltrCap(t),cl=c!=null&&S.prov[c].c!==t&&!allied(t,S.prov[c].c);
-    if(L.fw[t]!=null)continue;/* 後來和我國交戰的不算 */if(!m.cl&&(cl||!T.alive)){ltrQ('no_cap',t,k,`${nm(t)}最後一封電報沒有提到我們拒絕的那批物資。它只是報告了時間。`,w,{pri:2});continue}
+    if(L.fw[t]!=null)continue;/* 後來和我國交戰的不算 */
+    /* 「最後一封」等它真的投降或滅亡才寄(0.78.21;原本首都一失守就寄,德國還會再打 25 天)。首都失守不另外寄。投降後可能當天就變成別國的附屬國:國名用投降時的,郵戳用前一天還在手上的城市。讀舊存檔時,30 天以前的不補寄 */
+    const cp=(S.caps||[]).filter(x=>x.t===t&&x.d>=m.d).pop(),end=cp?cp.d:T.alive?null:L.dead[t]?L.dead[t].d:-999;
+    if(end!=null){const n=cp&&cp.n||nm(t);if(S.day-end<=30&&ltrQ('no_cap',t,k,`${n}最後一封電報沒有提到我們拒絕的那批物資。它只是報告了時間。`,w,{pri:2,from:n})){const q=L.q[L.q.length-1],i=Object.keys(c0).map(Number).filter(i=>c0[i]===t&&P[i].tag===t).sort((a,b)=>(b===c)-(a===c)||PV[b]-PV[a])[0];q.n=n;q.c=i!=null?pname(i):''}continue}
     if(!T.alive||atWar(me,t))continue;if(T.war.length)m.w=1;
     if(!m.al&&allied(me,t))ltrQ('no_ally',t,k,'兩國代表握手時都笑了。沒有人提起那件事,所以大家都知道對方記得。',w);
     else if(m.w&&!T.war.length&&!cl&&S.day-m.d>=180)ltrQ('no_live',t,k,`${nm(t)}來電:「我們撐過來了。只是告訴你們一聲。」`,w,{pri:2})}
@@ -144,9 +150,9 @@ function ltrSend(){const L=ltrS(),me=S.player;if(!L.q.length)return;L.q=L.q.filt
   if(typeof UI!=='undefined'&&(UI.evOpen||UI.evq&&UI.evq.length||(UI.pauseList||[]).some(x=>x.pr>=4)))return;
   /* 寄件國現在是敵國就不寄(日本對中國的兩封本來就是敵國寄的);有政府才寄的信,政府不在了也不寄 */
   /* 復國以後、寄出以前又投降:不寄 */L.q=L.q.filter(q=>q.cn==null||q.cn===ltrCapN(q.t));if(!L.q.length)return;
-  const can=q=>q.id==='nanjing'||q.id==='chq_lost'||!atWar(me,q.t)&&(q.f||q.id==='guar_dead'||q.id==='cze_no'||q.id==='no_cap'||q.id==='man_sign'||alive(q.t));
+  const can=q=>q.id==='nanjing'||q.id==='chq_lost'||q.id==='box_back'||!atWar(me,q.t)&&(q.f||q.id==='guar_dead'||q.id==='cze_no'||q.id==='no_cap'||q.id==='man_sign'||alive(q.t));
   const q=L.q.filter(can).sort((a,b)=>b.p-a.p||a.d-b.d)[0];if(!q)return;L.q.splice(L.q.indexOf(q),1);L.last=S.day;
-  const ti=`${q.f||nm(q.t)}來信`;mailAdd(q.t,ti,q.x,q.w);chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');
+  const ti=`${q.f||nm(q.t)}來信`;mailAdd(q.t,ti,q.x,q.w,q.c);if(q.n)mailBox()[mailBox().length-1].n=q.n;chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');
   const tx=`${q.x}\n\n(${q.w})`;if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(q.t,ti,tx)}
 function ltrDaily(){if(!ltrOn())return;ltrScan();const L=ltrS();
   /* 滿洲國投降、東北收復:兩件事都成立才寄 */if(S.player==='CHI'&&!alive('MAN')){const i=ltrP('奉天');if(i>=0&&S.prov[i].c==='CHI'&&L.mk)ltrQ('man_sign','MAN','man_sign','瀋陽車站換回了舊站牌。站長說,他一直收在倉庫裡。','東北收復了。',{pri:4,from:'瀋陽'})}

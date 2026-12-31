@@ -28,7 +28,7 @@ swe_bill:['ENG',H=>{N_('ENG').trade=[{from:'SWE',r:'st',amt:5}];H.war('ENG','GER
 ally_map:['FRA',H=>{H.fac('ENG','AL');H.fac('FRA','AL');H.own('里爾','ENG');const q=NB[ltrP('巴黎')].find(x=>x<NL);S.prov[q].c='ENG';H.war('FRA','GER');H.day(1);H.day(800);H.peace('FRA','GER');H.day(1)}],
 addr:['FRA',H=>{H.war('FRA','GER');H.own('巴黎','GER');H.day(1);H.day(31)}],
 ally_guard:['FRA',H=>{H.fac('ENG','AL');H.fac('FRA','AL');H.war('FRA','GER');H.unit('ENG','巴黎',2);const Q=NB[ltrP('巴黎')].filter(x=>x<NL);for(const q of Q)S.prov[q].c='GER';for(let i=0;i<20;i++)H.day(1);for(const q of Q)S.prov[q].c='FRA';H.day(25)}],
-no_cap:['ENG',H=>{ltrMark('aidno','POL',{al:0,cl:0});H.war('POL','GER');H.own('華沙','GER');H.day(1)}],
+no_cap:['ENG',H=>{ltrMark('aidno','POL',{al:0,cl:0});H.war('POL','GER');H.day(1);H.own('華沙','GER');H.day(1);if(H.L.seen.no_cap!=null)throw Error('首都失守就寄了');H.kill('POL','GER');H.day(1)}],
 no_ally:['ENG',H=>{H.fac('POL',null);ltrMark('aidno','POL',{al:0,cl:0});H.fac('POL',N_('ENG').fac);H.day(1)}],
 no_live:['ENG',H=>{H.fac('POL',null);ltrMark('aidno','POL',{al:0,cl:0});H.war('POL','GER');H.day(200);H.peace('POL','GER');H.day(1)}],
 no_need:['ENG',H=>{ltrMark('aidno','POL',{al:0,cl:0});ltrNeed('POL')}],

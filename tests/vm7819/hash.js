@@ -1,0 +1,4 @@
+// node h.js 天數 種子;全電腦,存檔往後跑
+require('../vm789/lib.js')((G,ev)=>{G.load();ev(`__reseed(${process.argv[3]});S.player='${process.env.PL||'SWI'}';for(const N of Object.values(S.nations))N.ai=true;window.autoPauseHit=()=>{};UI.evq=[];1`);
+for(let i=0;i<+process.argv[2];i++)ev('step();if(S.conf)S.conf=null;UI.evq=[];UI.evOpen=false');
+console.log(process.env.APP,process.env.PL||'SWI',process.argv[3],ev(`(()=>{let h=0;const f=s=>{for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0};for(const u of S.units)f(u.id+u.tag+u.p+'/'+u.str.toFixed(4)+u.org.toFixed(4));for(const q of S.prov)f((q.o||'')+(q.c||'')+q.civ+q.mil);for(const N of Object.values(S.nations))f(N.tag+(N.stab||0).toFixed(5)+(N.pp||0).toFixed(3)+N.ideo+N.fac+N.war);return h+' '+dstr(S.day)+' 芬蘇交戰 '+atWar('SOV','FIN')+' 芬蘭省 '+S.prov.filter(q=>q.c==='FIN').length+' 下個亂數 '+Math.random()})()`))},9)

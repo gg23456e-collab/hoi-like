@@ -52,7 +52,7 @@ FOCUS2.ENG=()=>[
   {id:'e_pref',n:'帝國特惠制',branch:'ind',tier:'m',x:5,y:2,req:['e_ind'],ai:11,d:'從帝國屬地優先取得原料。',fx:[['spirit','eng_pref']]},
   {id:'e_arsenal',n:'戰時生產部',branch:'ind',tier:'l',x:6,y:2,req:['e_ind'],avail:CND.atWar(),ai:15,d:'把全國工業轉為戰時生產。',fx:[['build','mil',2],['spirit','el_arsenal']]},
   {id:'e_tizard',n:'蒂澤德科研代表團',branch:'ind',tier:'s',x:5,y:3,avail:E_YEAR(1940),ai:16,d:'把英國的科技成果交給美國,換取工業支援。',fx:[[(typeof window!=='undefined'&&window.T_OFF&&T_OFF.slot)?'slot':'resx',.1],['fn','美國立即得到「雷達」科技',N=>{const U=N_('USA');if(U&&U.alive)FX.tech(U,'radar')}]]},
-  {id:'e_ultra',n:'超級機密',branch:'ind',tier:'m',x:5,y:4,req:['e_tizard'],ai:17,d:'布萊切利園破解敵方密碼。',fx:[['tech','crypto'],['fn','特工 +1',N=>FX.spy(N)],['fn','破譯 Enigma:看得到德國集結登陸部隊;對德國的情報行動成功率 +20%;德國潛艇的通商破壞 −10%',N=>{N.ultra='GER'}]]},
+  {id:'e_ultra',n:'超級機密',branch:'ind',tier:'m',x:5,y:4,req:['e_tizard'],ai:17,d:'布萊切利園破解敵方密碼。',now:()=>alive('GER')&&!N_('GER').over&&!allied('ENG','GER')?'':'柏林的發報機已經停了。德國不再是對手,「德國」那三項用不到:只剩密碼破譯和特工 +1 有用',fx:[['tech','crypto'],['fn','特工 +1',N=>FX.spy(N)],['fn','破譯 Enigma:看得到德國集結登陸部隊;對德國的情報行動成功率 +20%;德國潛艇的通商破壞 −10%',N=>{N.ultra='GER'}]]},
   // 軍事:先選主力
   {id:'e_air',n:'空軍優先',branch:'mil',tier:'m',x:8,y:0,excl:['e_navy','e_army'],ai:5,d:'優先擴張戰鬥機部隊與雷達預警。',fx:[['spirit','eng_air_first'],['main','air']]},
   {id:'e_navy',n:'海軍優先',branch:'mil',tier:'m',x:10,y:0,excl:['e_air','e_army'],hist:false,d:'優先擴大艦隊與護航。',fx:[['spirit','eng_navy_first'],['build','dock',2],['ships',{dd:4}],['main','navy']]},
@@ -145,8 +145,8 @@ const EL_SOVOK={f:()=>alive('SOV')&&allied('ENG','SOV')&&atWar('SOV','GER')&&atW
 const EL_WEST={f:N=>S.prov.some((q,i)=>i<NL&&['FRA','BEL','NET','LUX'].includes(P[i].tag)&&atWar(N.tag,q.c)),t:'敵人還佔領著法國、比利時、荷蘭或盧森堡的土地'};
 const EL_USAOK={f:()=>alive('USA')&&allied('ENG','USA'),t:'美國存在,且和英國同陣營'};
 const EL_ALONE=CND.any(CND.homeDanger(),CND.all(L_FELL('FRA'),CND.atWarWith('GER')));EL_ALONE.t='本土危急,或法國已投降而且英國和德國交戰中';
-const EL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1941),CND.atWarWith('GER'),{f:N=>!homeDanger(N)&&!(N.vpLost>0),t:'英國本土沒有被佔領'}));
-const EL_LIB=CND.any(CND.warGood(),CND.all(L_YEAR(1942),EL_USAOK,{f:()=>atWar('USA','GER'),t:'美國和德國交戰中'}));
+const EL_LONG=CND.any(CND.stalemate(),CND.all(L_YEAR(1941),CND.atWarWith('GER'),{f:N=>!homeDanger(N)&&!(N.vpLost>0),t:'英國本土沒有被佔領',off:()=>'英國本土有地方被佔領'}));
+const EL_LIB=CND.any(CND.warGood(),CND.all(L_YEAR(1942),EL_USAOK,{f:()=>atWar('USA','GER'),t:'美國和德國交戰中',off:()=>'美國和德國沒有在交戰'}));
 // 海岸防衛:離倫敦最近的 5 個本國沿海省份
 function engCoast(N){const L=provByCity('倫敦');if(L<0)return[];const ps=[];for(let i=0;i<NL;i++)if(P[i].tag==='ENG'&&S.prov[i].c===N.tag&&P[i].s.length&&km(i,L)<400)ps.push(i);return ps.sort((a,b)=>km(a,L)-km(b,L)).slice(0,5)}
 {const base=FOCUS2.ENG;FOCUS2.ENG=()=>base().concat(lateTree({y0:6,

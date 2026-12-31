@@ -115,6 +115,13 @@ function pnLeaves(x,y){const N=N_(x);if(!N.fac||!S.fac[N.fac]||pnLead(x)||N.over
 const pnLeft=(x,y)=>{const o=new Set(pnSide(y));return N_(x).war.filter(e=>alive(e)&&!o.has(e))};
 /* 簽字後還會繼續和對方那一邊打的盟友:[[盟友,[敵國]]] */
 function pnStay(me,t,no){const A=new Set(pnSide(me).filter(x=>!no||!no.has(x))),B=pnSide(t);return Object.values(S.nations).filter(X=>X.alive&&!A.has(X.tag)&&allied(me,X.tag)).map(X=>[X.tag,B.filter(b=>alive(b)&&atWar(X.tag,b))]).filter(x=>x[1].length)}
+/* 交還給對方的省份裡,停戰後盟友馬上走得進去的(盟友還在和它作戰,而且部隊就在那裡或隔壁):[[省份,[盟友]]],勝利點高的在前 */
+function pnOpen(me,t,bl,kind,pick,no){const st=pnStay(me,t,no);if(!st.length)return[];const A=new Set(pnSide(me)),out=[];
+  for(const L of bl){if(pnKeeps(L,kind,pick)||!A.has(L.c)||A.has(L.o))continue;const xs=st.filter(([x,e])=>e.includes(L.o)).map(x=>x[0]);if(!xs.length)continue;
+    for(const i of L.ps){const w=xs.filter(x=>[i,...NB[i]].some(q=>q<NL&&((S.at[q]||[]).some(u=>u.tag===x&&!u.sea)||q!==i&&S.prov[q].c===x)));if(w.length)out.push([i,w])}}
+  return out.sort((a,b)=>PV[b[0]]-PV[a[0]])}
+/* 寫成一句 */
+function pnOpenT(me,t,bl,kind,pick,no){const L=pnOpen(me,t,bl,kind,pick,no);if(!L.length)return'';const w=[...new Set(L.flatMap(x=>x[1]))];return`${L.slice(0,3).map(x=>pname(x[0])).join('、')}${L.length>3?` 等 ${L.length} 省`:''}旁邊就有${w.slice(0,3).map(nm).join('、')}${w.length>3?'等國':''}的部隊,而且還在作戰:停戰後它們可以馬上進去佔領`}
 const pnStayT=l=>l.map(([x,e])=>`${nm(x)}(對${e.map(nm).join('、')})`).join('、');
 /* 條件對 x 有多苛刻(付出減得到,1 = 1% 勝利點,不封頂) */
 function pnCost(x,y,bl,kind,pick){const X=new Set(pnSide(x)),rv=pnRevOf(X,bl),vx=pnVP(x),vy=pnVP(y);bl=pnReal(x,y,bl,kind,pick);let c=rv.reduce((s,r)=>s+r.v/vx+PN.REV/100,0);for(const L of bl){const k=pnKeeps(L,kind,pick);if(X.has(L.o)){if(k)c+=L.v/vx}else c+=(k?-1:1)*L.v/vy}return c*100}
@@ -145,7 +152,7 @@ function pnDo0(a,b,kind,pick,bl0,name){/* name:條件的名稱(重慶和談「�
     for(const i of L.ps){const q=S.prov[i];if(q.o!==L.o||q.c!==L.c)continue;delete q.hs;delete q.adm;if(k){q.o=q.c;q.trt=S.day}else{const by=q.c;q.c=q.o;back++;/* 部隊由下面的 nearSweep 撤到最近、還有補給空位的省份;原本一律先送回首都,不管補給上限(CAPT=oldev) */if(typeof window!=='undefined'&&window.CAPT==='oldev')confEvict(i,by)}}}
   for(const x in got)out.push(`${nm(x)}得到${got[x].join('、')}`);if(back)out.push(`${back} 個佔領的省份歸還原本的國家`);
   for(const x of A)for(const y of B)if(alive(x)&&alive(y)&&atWar(x,y)){makePeace(x,y,false,true);if(S.ctb){if(S.ctb[x])delete S.ctb[x][y];if(S.ctb[y])delete S.ctb[y][x]}}
-  for(const x of lv)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}單獨談和,退出${f}`)}
+  for(const x of lv)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);N_(x).exitD=S.day;out.push(`${nm(x)}單獨談和,退出${f}`)}
   /* 不簽字的地方勢力:退出統一戰線,自己繼續打 */for(const x of no)if(alive(x)&&N_(x).fac){const f=S.fac[N_(x).fac].n;leaveFaction(x,false,true);out.push(`${nm(x)}不接受,退出${f},繼續和${nm(pnSide(a).includes(x)?b:a)}作戰`)}
   /* 要求復國:停戰後才成立,保持中立;各國部隊由下面的 nearSweep 撤走 */if(bl1.rev)for(const r of bl1.rev.L){if(alive(r.t))continue;const set=new Set(r.ps);for(const i of r.ps){const q=S.prov[i];delete q.hs;delete q.adm;delete q.an}
     for(const N of Object.values(S.nations))if((N.cons||[]).some(c=>set.has(c.p)))N.cons=N.cons.filter(c=>!set.has(c.p));reviveNation(r.t,r.ps,null,null,null);out.push(`${nm(r.t)}復國,保持中立`);if(S.player&&[a,b].includes(S.player)&&typeof chron==='function')chron(`${nm(r.t)}依照和約復國。`,'dip')}

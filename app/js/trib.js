@@ -28,7 +28,10 @@ function tribNote(){if(!S.exp)return;
   if(!S.tgv){S.tgv=1;for(const r of S.afL||[])if((r[3]==='give'||r[3]==='kept')&&alive(r[2])&&!N_(r[2]).over)tribGov(N_(r[2]))}
   for(const X of puppetsOf(S.player)){const k=tribLv(X);if(!k||X.tribT===S.player)continue;X.tribT=S.player;const f=tribF(X);
     log(`${nm(X.tag)}要交出 ${Math.round(TRIB[k].r*100)}% 的軍工廠和資源給我國(徵收「${TRIB[k].n}」${f?`,目前是 ${f} 座軍工廠`:''}),它的穩定度會因此降低。可以在外交頁${nm(X.tag)}那裡調整。`,'big')}}
-function tribFree(X){const O=X.over;X.over=null;X.trib=0;X.indep=0;tribGov(X);leaveFaction(X.tag);for(const e of X.war.slice())makePeace(X.tag,e,true);X.stab=Math.max(X.stab,.4);
+/* 和會扶植的附屬國不是宗主國讓它走,而是宗主國倒了、或自己爭取到獨立:扶植的政府下台,恢復原本的政體和領袖(和「扶植的政府被打敗」的 confFreeDo 相同)。
+   開局就有的附屬國、宗主國主動恢復主權的不變。所有國家相同;CAPT=oldreg 關閉 */
+function subRestore(X){const D=NATION_DEF[X.tag];if(!S.exp||capOff('oldreg')||!D||!X.pup)return false;X.ideo=D[2];X.leader=D[3];delete X.pup;delete X.pupFoe;delete X.pupOv;delete X.noLd;delete X.p2rev;X._m=null;S.dirtyMap=true;return true}
+function tribFree(X){const O=X.over;X.over=null;subRestore(X);X.trib=0;X.indep=0;tribGov(X);leaveFaction(X.tag);for(const e of X.war.slice())makePeace(X.tag,e,true);X.stab=Math.max(X.stab,.4);
   log(`${nm(X.tag)}宣布脫離${nm(O)}獨立!`,O===S.player||X.tag===S.player?'big':'');refreshAll()}
 // 介面用:改成某個程度後,傀儡國穩定度長期會趨向多少
 function tribStabTarget(X,lv){const mp=moraleParts(X);let ts=0;for(const x of mp.ts)ts+=x[1];return Math.max(0,Math.min(1,ts+TRIB[tribLv(X)].st-TRIB[lv].st))}

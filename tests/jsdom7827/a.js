@@ -1,0 +1,5 @@
+// NODE_PATH=<jsdom> SAVES=<隨便一個資料夾> node tests/jsdom7827/a.js   衣索比亞新局:外交頁的運送清單寫出入口
+require('../jsdom7817/lib')(async(G,ev,w,ok,wait)=>{const $=s=>w.document.querySelector(s),click=e=>e.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));w.Element.prototype.scrollTo=()=>{};w.Element.prototype.scrollIntoView=()=>{};
+ ev(`autosave=()=>{};__reseed(7);newGame('ETH',{exp:true});UI.started=true;computeSupply();rebuildIndex();S.aidQ=[{id:1,k:'eq',f:'RAJ',t:'ETH',e:'inf',n:200,arr:S.day+11}];UI.dipSel='RAJ';1`);
+ const t=()=>{click($('[data-tab="prod"]'));click($('[data-tab="dip"]'));const r=[...w.document.querySelectorAll('#pane .row')].find(x=>/來自英屬印度/.test(x.textContent));return r?r.textContent:''};let x=t();ok(/來自英屬印度:步兵裝備 200,約 11 天後送達。目前能從.*等 5 個入口進來。/.test(x),x);
+ ev(`for(const n of['馬卡萊','德塞','季馬','內格勒'])S.prov[P.findIndex((p,i)=>i<NL&&pname(i)===n)].c='ITA';1`);x=t();ok(/約 11 天後送達。目前從哈勒爾進來,只剩這一個入口。/.test(x),x);ok([...w.document.querySelectorAll('#pane .plk')].some(a=>a.textContent==='哈勒爾'),'地名可以按');});

@@ -1,0 +1,3 @@
+// 人力說明:劃給別國的地和被佔的地分開寫,每月人力的數字不變。SAVE = 芬蘭 1939/11 的存檔;APP=舊版 對照數字
+require('./lib')((G,ev)=>{G.load();ev(`UI.ap={};UI.evq=[];1`);const has=ev('typeof mpLostTxt')==='function';const show=n=>console.log(n,ev(`(()=>{const N=N_('FIN'),g=mpTarget(N);for(let i=0;i<40;i++)mpTick(N);const l=Math.round((1-g/N.mpm)*100);return '目標 '+g.toFixed(6)+' 每月 '+mpMonthly(N)+(typeof mpLostTxt==='function'?' '+mpLostTxt(N,l):' 少 '+l+'%')})()`));
+ show('原本');ev(`{const a=ftId('凱基薩爾米'),b=ftId('貝柴摩');for(const i of[a,b]){S.prov[i].o=S.prov[i].c='SOV'}}1`);show('條約讓出兩省');ev(`S.prov[ltrP('維堡')].c='SOV';1`);show('再被佔一省');ev(`for(const n of['凱基薩爾米','貝柴摩'])S.prov[ftId(n)].o=S.prov[ftId(n)].c='FIN';1`);show('只有被佔')},9);

@@ -22,7 +22,16 @@ const QT={
 };
 const qtOn=()=>!!S.exp&&window.CAPT!=='noquiet'&&rbOn();
 const qtS=()=>S.qt=S.qt||{u:{},n:0};
-function qtPick(k,L){const Q=qtS(),u=Q.u[k]=Q.u[k]||[];let A=L.filter(x=>!u.includes(x));if(!A.length){u.length=0;A=L}const x=A[Math.floor(rh('qt',k,Q.n++)*A.length)];u.push(x);return x}
+/* 以前的局看過的句子:記在瀏覽器裡(每句最近 5 局的種子),這一局還沒用過的句子裡,先挑以前最少看到的。同一局重新讀檔會得到同樣的結果。只影響玩家收到的文字。CAPT=oldseen 關閉 */
+const SEEN_K='wf-seen';let _seen=null;
+const seenMap=()=>{if(!_seen){try{_seen=JSON.parse(localStorage.getItem(SEEN_K)||'{}')||{}}catch(e){_seen={}}}return _seen};
+const seenKey=x=>{let h=5381;const s=String(x);for(let i=0;i<s.length;i++)h=(h*33^s.charCodeAt(i))>>>0;return h.toString(36)};
+const seenN=x=>(seenMap()[seenKey(x)]||[]).filter(s=>s!==S.seed).length;
+/* L 可以挑的;f 取出那一句的文字 */
+function seenLess(L,f){if(L.length<2||window.CAPT==='oldseen')return L;const N=L.map(x=>seenN(f?f(x):x)),m=Math.min(...N);return L.filter((x,i)=>N[i]===m)}
+function seenAdd(x){if(window.CAPT==='oldseen')return;const M=seenMap(),k=seenKey(x),o=M[k]=M[k]||[];if(o.includes(S.seed))return;o.push(S.seed);if(o.length>5)o.shift();try{localStorage.setItem(SEEN_K,JSON.stringify(M))}catch(e){}}
+Object.assign(window,{seenLess,seenAdd});
+function qtPick(k,L){const Q=qtS(),u=Q.u[k]=Q.u[k]||[];let A=L.filter(x=>!u.includes(x));if(!A.length){u.length=0;A=L}A=seenLess(A);const x=A[Math.floor(rh('qt',k,Q.n++)*A.length)];u.push(x);seenAdd(x);return x}
 /* 進信箱、編年史,側邊提示一行,不暫停 */
 function qtMail(t,h,x,w){if(!x)return;mailAdd(t,h,x,w);chron(`${h}:${x}`,'mail');if(window.ltrShow)window.ltrShow(t,h,`${h}:${x}`,true)}
 
