@@ -405,8 +405,16 @@ function bfsHops(tag,srcs,passFn){const d=new Int16Array(NL).fill(-1);const q=[]
 /* 突圍方向(所有國家相同):每個省份離「有補給的己方/盟友領土」幾步。被包圍的部隊只往比現在更接近己方的方向突圍,不往更深的敵後打 */
 const _BRK={};function brkDist(tag){const k=tag+'|'+S.day;if(_BRK[tag]&&_BRK[tag].k===k)return _BRK[tag].d;const sup=S.sup&&S.sup[tag];const src=[];
   for(let i=0;i<NL;i++)if(friendly(tag,i)&&!hostileAt(tag,i)&&(!sup||sup[i]>0))src.push(i);const d=bfsHops(tag,src,y=>y<NL);_BRK[tag]={k,d};return d}
+/* 突圍要有地方可去(0.82,所有國家相同):算每個省份離「包圍圈外面、有補給的己方或盟友土地」幾步(中立國的地不能走)。
+   包圍圈 = 從 p 走己方和盟友土地到得了的範圍。圈外沒有接得上的土地,或整個國家(含首都)都在圈裡、突圍等於丟掉國家時回傳 null:留下來固守。
+   原本剛被圍、還有補給的省份自己也算「有補給的己方土地」,於是往任何方向都能突圍(但澤 8 個師有 6 個跑去死路海爾半島)。CAPT=oldbrk2 恢復 */
+const _BRO={};function brkOut(tag,p){const k=tag+'|'+S.day+'|'+S.seed,C=_BRO[tag]&&_BRO[tag].k===k?_BRO[tag]:(_BRO[tag]={k,m:{}});if(C.m[p]!==undefined)return C.m[p];
+  const my=y=>y<NL&&friendly(tag,y)&&!hostileAt(tag,y),R=bfsHops(tag,[p],my),cap=N_(tag).capital,sup=S.sup&&S.sup[tag];const src=[];let own=false;
+  for(let i=0;i<NL;i++){if(R[i]>=0||!my(i))continue;if(S.prov[i].c===tag)own=true;if((!sup||sup[i]>0)&&pktAge(tag,i)<0)src.push(i)}
+  const out=!src.length||(cap!=null&&R[cap]>=0&&!own)?null:bfsHops(tag,src,y=>y<NL&&(friendly(tag,y)||atWar(tag,S.prov[y].c)));return C.m[p]=out&&out[p]>=0?out:null}
 /* 從被包圍的省份 p 挑突圍方向:ex 是可以進攻的敵方鄰省,dM 是舊的「離主戰線幾步」(沒有時為 null)。回傳省份或 -1(四周都是更深的敵後) */
 function brkPick(tag,p,ex,dM){if(window.CAPT==='oldbrk'){ex.sort((a,b)=>((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));return ex[0]}
+  if(window.CAPT!=='oldbrk2'){const B=brkOut(tag,p);if(!B)return -2;const g=x=>B[x]>=0?B[x]:999,k=ex.filter(q=>g(q)<g(p));if(!k.length)return -1;k.sort((a,b)=>g(a)-g(b)||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));return k[0]}
   const d=brkDist(tag),h=x=>d[x]>=0?d[x]:999;const c=h(p)>0&&h(p)<999?ex.filter(q=>h(q)<h(p)):ex.slice();if(!c.length)return -1;
   c.sort((a,b)=>h(a)-h(b)||((dM&&dM[a]>=0?dM[a]:99)-(dM&&dM[b]>=0?dM[b]:99))||enemyPowerAt(tag,a)-enemyPowerAt(tag,b));return c[0]}
 // 海路:回傳經過的海域
@@ -933,8 +941,10 @@ const PCG_PV=10;
 function bigCityNear(tag,i){if(PV[i]<PCG_PV||P[i].tag!==tag||S.prov[i].c!==tag||colonial(tag,i)||window.CAPT==='oldpcg')return 0;if(hostileAdj(tag,i))return 2;return NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0}
 function portGuardList(tag){const N=N_(tag);if(!S.exp||!N||N.autoPort===false||!N.war.length)return[];const fl=S.fleets.some(f=>atWar(tag,f.tag)&&navStr(f)>0);const L=[],bc={};
   for(let i=0;i<NL;i++){/* 佔領來的大城市(勝利點 10 以上):沿海或敵軍靠近時也留守 */if(P[i].tag!==tag){if(PV[i]>=PCG_PV&&S.prov[i].c===tag){const h=hostileAdj(tag,i)?2:NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0;if(h){bc[i]=h;L.push(i)}else if(fl&&P[i].s.length)L.push(i)}continue}const b=bigCityNear(tag,i);if(b){bc[i]=b;L.push(i)}else if(fl&&P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i)}return L.filter(i=>!skipDef(tag,i)).sort((a,b)=>(bc[b]||0)-(bc[a]||0)||PV[b]-PV[a])}
-function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L);let n=0,all=0;
+function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),IL=N.autoPort===false?[]:isleList(tag).filter(i=>!skipDef(tag,i)&&!L.includes(i)),need=new Set([...L,...IL]);let n=0,all=0;
   for(const u of S.units){if(u.tag!==tag)continue;if(!u.sea)all++;if(u.og==null||u.ogk!=='port')continue;if(need.has(u.og))n++;else{u.og=null;u.ogk=null;u.gar=false}}
+  /* 打下的離島:最後一個師留下(ai.js isleList) */for(const p of IL){const H=(S.at[p]||[]).filter(u=>u.tag===tag&&!u.sea);if(!H.length||H.some(u=>u.og===p||u.gar||u.man))continue;
+    const u=H.filter(u=>{if(u.og!=null||u.hg!=null||u.vol||u.str<.1)return false;const A=u.army!=null&&(N.armies||[]).find(A=>A.id===u.army);return !(A&&(A.obj!=null||A.hold||A.manFront))}).sort((a,b)=>a.org*a.str-b.org*b.str)[0];if(u){u.og=p;u.ogk='port';u.gar=true;gqOld(u);u.army=null;u.path=[];u.att=null}}
   if(!L.length)return;const cap=Math.ceil(all*PORT_MAX),pool=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null&&!u.path.length&&u.att==null&&u.str>=.3),used=new Set(),by={};
   const have=p=>S.units.filter(u=>!u.sea&&(u.og===p&&u.tag===tag||u.p===p&&!u.path.length&&u.att==null&&u.tag===tag/* 只算本國的師:盟軍隨時會調走 */&&u.str>=.3)).length;
   /* 前線上的大城市:只算已經指定駐守的師(前線的師隨時會移走),先把城裡現有的師留下來,不夠再從後方派 */

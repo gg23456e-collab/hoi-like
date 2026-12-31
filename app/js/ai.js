@@ -260,7 +260,15 @@ const rearOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldrear'
 function rearOwn(tag,i){return S.prov[i].c===tag&&(P[i].tag===tag||rearOn()&&S.prov[i].an===tag)}
 /* 空城:緊鄰敵軍、城裡沒有我方或盟軍的師的本土大城。前線沒有人守到這裡,所以也算進後方大城留守,而且先派(玩家和電腦相同);CAPT=oldempty 恢復 */
 function rearEmpty(tag,i){return rearOn()&&!(typeof window!=='undefined'&&window.CAPT==='oldempty')&&hostileAdj(tag,i)&&!(S.at[i]||[]).some(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)))}
-function aiHomeGuard(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
+/* 打下的離島留一個師(0.82,所有國家相同):交戰國有艦隊時,佔領來、勝利點 ISLE_PV 以上、整塊陸地不超過 3 省的島,最後一個師不調走。
+   只用本來就在島上的師,不從別處派,不佔港口守備的名額。原本名額先給本土港口,打下的島常常整省沒有人(例如義大利打下克里特四次、四次都走光)。CAPT=oldisle 關閉 */
+const ISLE_PV=3;let _isl=null;const isleOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldisle');
+function isles(){if(_isl)return _isl;const L=landId(),n={};for(let i=0;i<NL;i++)n[L[i]]=(n[L[i]]||0)+1;_isl=[];for(let i=0;i<NL;i++)if(n[L[i]]<=3&&PV[i]>=ISLE_PV)_isl.push(i);return _isl}
+function isleList(tag){const N=N_(tag);if(!isleOn()||!N.war.length||!S.fleets.some(f=>atWar(tag,f.tag)&&navStr(f)>0))return[];const L=landId(),c=N.capital;return isles().filter(i=>S.prov[i].c===tag&&P[i].tag!==tag&&S.prov[i].an!==tag&&(c==null||L[c]!==L[i]))}
+function isleHold(N){const tag=N.tag;for(const i of isleList(tag)){const L=(S.at[i]||[]).filter(u=>u.tag===tag&&!u.sea);if(!L.length||L.some(u=>u.hg===i))continue;
+  const u=L.filter(u=>u.hg==null&&u.og==null&&!u.man&&!u.vol).sort((a,b)=>unitPow(a,i,false)-unitPow(b,i,false))[0];if(u){u.hg=i;u.path=[];u.att=null}}}
+function aiHomeGuard(N){aiHomeGuard0(N);isleHold(N)}
+function aiHomeGuard0(N){const tag=N.tag;const us=S.units.filter(u=>u.tag===tag&&!u.sea);const cw=S.exp?colonyWant(N):[];
   if(!N.war.length&&coastOn()){const h=new Set(cw.map(w=>w[0]));for(const w of coastWant(N,us.length))if(!h.has(w[0]))cw.push(w)}
   if(!N.war.length||us.length<2||(isIsland(N)&&!N.major)){const keep=new Set(cw.map(w=>w[0]));for(const u of us)if(!keep.has(u.hg)){u.hg=null;u.og=null}if(cw.length&&us.length>=2)guardAssign(N,cw);return}
   for(const u of us)if(u.hg!=null&&S.prov[u.hg].c!==tag&&!(bwOn()&&N_(S.prov[u.hg].c)&&N_(S.prov[u.hg].c).over===tag)){u.hg=null;u.og=null}
