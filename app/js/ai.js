@@ -384,14 +384,14 @@ function aiMtnShare(N){if(N._mtS&&S.day-N._mtS.d<30)return N._mtS.v;let n=0,m=0;
   const v=n?m/n:0;N._mtS={d:S.day,v};return v}
 function aiWantMtn(N,divs){if(!S.exp||window.CAPT==='nomtnai'||N.tag===S.player||!N.war.length||!has(N,'mtn1')||!batOf('mtn'))return false;
   const sh=Math.min(.3,aiMtnShare(N));if(sh<.05)return false;N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_mtn)N.tpl.p_mtn={n:'山地師',b:{mtn:5,art:1}};
-  const cur=S.units.filter(u=>u.tag===N.tag&&u.tp==='p_mtn').length+N.train.filter(x=>x.t==='p_mtn').length;return cur<sh*divs}
+  const cur=S.units.filter(u=>u.tag===N.tag&&(u.cv?u.cv.t:u.tp)==='p_mtn').length+N.train.filter(x=>x.t==='p_mtn').length;return cur<sh*divs}
 // 電腦的工兵師:交戰前線對面有要塞的省份佔多少,就讓多少比例的新步兵師加編工兵連(最多三成);和玩家同一套工兵規則
 function aiEngShare(N){if(N._enS&&S.day-N._enS.d<30)return N._enS.v;let n=0,m=0;const seen=new Set();
   for(let p=0;p<NL;p++){if(S.prov[p].c!==N.tag)continue;for(const q of NB[p]){if(q>=NL||seen.has(q))continue;const c=S.prov[q].c;if(!c||!atWar(N.tag,c))continue;seen.add(q);n++;if(S.prov[q].fort)m++}}
   const v=n?m/n:0;N._enS={d:S.day,v};return v}
 function aiWantEng(N,divs){if(!engFortOn()||window.CAPT==='noengai'||N.tag===S.player||!N.war.length)return false;
   const sh=Math.min(.3,aiEngShare(N));if(sh<.05)return false;N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_eng)N.tpl.p_eng={n:'步兵師(工兵)',b:Object.assign({},tplOf(N,'inf').b,{eng:1})};
-  const cur=S.units.filter(u=>u.tag===N.tag&&u.tp==='p_eng').length+N.train.filter(x=>x.t==='p_eng').length;return cur<sh*divs}
+  const cur=S.units.filter(u=>u.tag===N.tag&&(u.cv?u.cv.t:u.tp)==='p_eng').length+N.train.filter(x=>x.t==='p_eng').length;return cur<sh*divs}
 const AI_MOB_CRISIS=.2;/* 本土危急或首都受威脅:電腦也會超量動員,但只到產出 −20%(約超過門檻 8 點);玩家用同一套代價 */
 const AI_MOB_WAR=0;/* 電腦戰時也是一有動員懲罰就停止訓練(B 方案,24 局測試通過);這是電腦的判斷習慣,不是規則 */
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}

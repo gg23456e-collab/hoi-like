@@ -2,8 +2,19 @@
 // 現有的師換成另一個範本:只補差額,多的裝備完成時退回。師名、集團軍、將領不變。
 // u.cv={t:新範本, d:還要幾天, d0:總天數, s0:開始時兵力, pd:{裝備:[數量,代數]}, mp:已付人力, m0:原本是不是手動指揮}
 // 期間:不能移動和進攻、組織度最高 CV_ORG;被攻擊、斷補給時暫停;用舊編制防守。
-/* 總開關:還沒開放(玩家和電腦一起關)。16 局測試時莫斯科太常失守,原因查清楚、修好後再一起打開;測試用 window.CVTON=1 */
-const cvOn=()=>typeof window!=='undefined'&&!!window.CVTON;
+/* 開關(玩家和電腦同一個):沒設=只開放沒有戰車營的編制互相改編(0.86.0);window.CVTON=1 全部開放、0 全部關閉。
+   含戰車營的還不開放:電腦改裝甲師的 48 局莫斯科失守 10 次(沒有改編 64 局 4 次),要單獨重測 */
+const cvOn=()=>typeof window!=='undefined'&&(window.CVTON==null||!!window.CVTON);
+const cvAll=()=>typeof window!=='undefined'&&!!window.CVTON;
+const cvTk=T=>!!T&&Object.keys(T.b||{}).some(k=>T.b[k]&&CV_FAM[k]==='t');
+/* 編制本身能不能改(空字串=可以) */
+function cvBar(N,from,to){if(cvAll())return'';if(to!=null&&cvTk(N.tpl&&N.tpl[to]))return '還不能改成有戰車營的編制';if(from!=null&&cvTk(N.tpl&&N.tpl[from]))return '有戰車營的師還不能改編';return''}
+/* 按鈕按不下去的原因(空字串=可以按)。us=選取的師;從範本卡片來的 us=null */
+function cvNo(N,us,to){if(to!=null){const w=cvBar(N,null,to);if(w)return w;if(!tplCanUse(N,N.tpl[to]))return '這個範本需要的科技還沒研究'}
+  const L=(us||S.units.filter(u=>u.tag===N.tag&&!u.sea)).filter(u=>(UT(u),to==null||u.tp!==to));if(!L.length)return us?'沒有選取自己的師':'沒有其他編制的師';
+  if(to==null&&!Object.keys(N.tpl||{}).some(k=>!cvBar(N,null,k)&&tplCanUse(N,N.tpl[k])&&L.some(u=>u.tp!==k)))return '沒有別的編制可以改';
+  const no={};for(const u of L){const w=u.cv?'已經在改編':cvBar(N,u.tp,to)||(u.path.length?'正在移動':disbandWhy(u));if(!w)return'';no[w]=(no[w]||0)+1}
+  return Object.entries(no).sort((a,b)=>b[1]-a[1])[0][0]}
 const CV_ORG=.5,CV_MIN=7;
 const CV_FAM={inf:'i',mot:'i',mech:'i',mtn:'i',arm:'t',marm:'t',harm:'t'};
 /* 改了多少:新範本裡有幾成的營不一樣。同類的營(輕坦換中坦、步兵換機械化)算一半 */
@@ -11,7 +22,7 @@ function cvShare(A,B){let tot=0,ch=0;const fa={},fb={};for(const k of new Set([.
   for(const f in fb)ch-=Math.min(fb[f],fa[f]||0)*.5;return tot?ch/tot:0}
 function cvDays(N,u,t){const B=N.tpl[t];if(!B)return CV_MIN;const A=N.tpl[u.tp]||N.tpl[u.type]||B;return Math.max(CV_MIN,Math.round(tplStats(N,t).days*cvShare(A.b,B.b)))}
 /* 不能改編的原因(和解散同一組條件) */
-function cvWhy(u,t){if(u.cv)return '已經在改編';if((UT(u),u.tp)===t)return '已經是這個編制';if(u.path.length)return '正在移動';return disbandWhy(u)}
+function cvWhy(u,t){if(u.cv)return '已經在改編';if((UT(u),u.tp)===t)return '已經是這個編制';const w=cvBar(N_(u.tag),u.tp,t);if(w)return w;if(u.path.length)return '正在移動';return disbandWhy(u)}
 /* 一個師的差額:need 要補的、back 退回的(照目前兵力) */
 function cvDiff(N,u,t,s){s=s==null?u.str:s;const a=UT(u),b=tplStats(N,t),need={},back={};for(const k of new Set([...Object.keys(a.eq),...Object.keys(b.eq)])){const d=((b.eq[k]||0)-(a.eq[k]||0))*s;if(d>1e-6)need[k]=d;else if(d<-1e-6)back[k]=-d}return{need,back,mp:(b.mp-a.mp)*s}}
 /* 整批的估算:兵力最完整的先改;n = 庫存和人力夠改幾個 */
@@ -50,9 +61,16 @@ function cvTxt(u){return u.cv?`改編成${(N_(u.tag).tpl[u.cv.t]||{}).n||'新編
    只動後方:兩省以內沒有敵方省份或敵軍;守軍、待命登陸、志願軍、精銳、增援中的師不動。倉庫先留現有的師要補的。每 10 天最多全軍 3%。
    首都受威脅時全部停下;本土丟掉 5% 以上時不拿步兵換裝甲。CAPT='nocv' 關閉 */
 const CV_STEP=10,CV_R=.03;
-function cvRear(u){if(cvWhy(u,'arm')||u.hg!=null||u.og!=null||u.gar||u.vol||u.elite||u._xf||u._stg>S.day||u._rf>S.day||cgLock(u))return false;
+function cvRear(u,t){if(cvWhy(u,t||'arm')||u.hg!=null||u.og!=null||u.gar||u.vol||u.elite||u._xf||u._stg>S.day||u._rf>S.day||cgLock(u))return false;
   for(const q of NB[u.p])if(q<NL)for(const r of NB[q])if(r<NL&&(atWar(u.tag,S.prov[r].c)||hostileUnits(u.tag,r).length))return false;return true}
-function aiConvert(N){if(!cvOn()||!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.day-N._cvd<CV_STEP)return;N._cvd=S.day;const T=N.tpl&&N.tpl.arm;if(!T||!has(N,'arm1')||!tplCanUse(N,T))return;
+/* 步兵師改成山地師、工兵師:想要幾成照練新師的同一個判斷(aiWantMtn、aiWantEng),已經有的不夠時,把後方的步兵師改過去。只在戰時;首都受威脅時全部停下,本土危急時不開始新的 */
+function aiCvInf(N){if(!N.war.length)return;const us=S.units.filter(u=>u.tag===N.tag&&(UT(u),true));if(capThreat(N)){for(const u of us)if(u.cv)cvCancel(N,u);return}
+  if(homeDanger(N)||aiUnderstrength(N))return;const want=[[aiWantMtn,'p_mtn'],[aiWantEng,'p_eng']];if(!want.some(([f])=>f(N,us.length)))return;
+  const gap={};for(const u of us)if(!u.sea&&u.str<1){const e=UT(u).eq;for(const k in e)gap[k]=(gap[k]||0)+e[k]*(1-u.str)}
+  let left=Math.max(1,Math.round(us.length*CV_R));const L=us.filter(u=>u.tp==='inf'&&cvRear(u,'p_mtn')).sort((a,b)=>a.str-b.str||a.id-b.id),W=N._cvN=N._cvN||{i:0,t:0};
+  for(const[f,t]of want)for(const u of L){if(left<=0||!f(N,us.length))break;if(u.cv||!tplCanUse(N,N.tpl[t]))continue;const d=cvDiff(N,u,t,1);if(d.mp>0&&N.mp<d.mp+5)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)<d.need[k]+(gap[k]||0)))continue;
+    const m=cvStart(N,[u],t);left-=m;W[t]=(W[t]||0)+m}}
+function aiConvert(N){if(!cvOn()||!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.day-N._cvd<CV_STEP)return;N._cvd=S.day;aiCvInf(N);if(!cvAll())return;const T=N.tpl&&N.tpl.arm;if(!T||!has(N,'arm1')||!tplCanUse(N,T))return;
   const us=S.units.filter(u=>u.tag===N.tag&&(UT(u),true));if(capThreat(N)){for(const u of us)if(u.cv)cvCancel(N,u);return}
   if(aiUnderstrength(N)||confCapped(N))return;
   const tp=tplStats(N,'arm'),mn=Object.keys(TANK_EQ).filter(k=>tp.eq[k]).sort((a,b)=>tp.eq[b]-tp.eq[a])[0];if(!mn||!((N.stock[mn]||0)>0))return;
@@ -62,4 +80,4 @@ function aiConvert(N){if(!cvOn()||!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.
   const W=N._cvN=N._cvN||{i:0,t:0};const main=u=>{const e=UT(u).eq;return Object.keys(TANK_EQ).filter(k=>e[k]).sort((a,b)=>e[b]-e[a])[0]};
   if(full&&N.war.length&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id);W.i+=go(L,true)}
   /* 新裝甲師優先:還練得出新裝甲師時,坦克先留給新師,舊的不換 */if(left>0&&(room<=0||full&&N.war.length))W.t+=go(us.filter(u=>u.type==='arm'&&u.tp!=='arm'&&main(u)!==mn&&cvRear(u)).sort((a,b)=>b.str-a.str||a.id-b.id),false)}
-if(typeof window!=='undefined')Object.assign(window,{cvOn,aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});
+if(typeof window!=='undefined')Object.assign(window,{cvOn,cvAll,cvBar,cvNo,aiCvInf,aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});
