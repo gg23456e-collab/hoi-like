@@ -374,7 +374,7 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
   while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&(u.type==='arm'||u.cv&&u.cv.t==='arm')).length;
-    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?'arm':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
+    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?armPick(N)||'inf':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
     if(confCapped(N))break;if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war&&!mobOld()&&(homeDanger(N)||capThreat(N))?AI_MOB_CRISIS:war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}

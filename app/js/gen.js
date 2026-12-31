@@ -124,13 +124,14 @@ function tankSplit(N,n,ks){if(!tkOn()||!N._tkU||n<1)return null;const T=tankTpl(
     const want=Math.max(1,f+short/TK_DAYS/per);if(st||F[k]==null)F[k]=(f+want)/2;o[k]=Math.max(1,want<f?Math.floor(F[k]):Math.round(F[k]));sum+=o[k]}
   /* 主力型號至少分到一半(和原本相同);只有 1 座時給缺的那一種 */
   const cap=Math.floor(n/2);if(n===1){const s=old.find(k=>(N.stock[k]||0)<g[k]);return{[s||nw[0]]:1}}
-  if(sum>cap){let left=cap;const by=old.slice().sort((a,b)=>o[b]-o[a]);by.forEach((k,i)=>{const v=i===by.length-1?left:Math.min(left,Math.round(cap*o[k]/sum));o[k]=v;left-=v})}
+  if(sum>cap){let left=cap;const by=old.slice().sort((a,b)=>o[b]-o[a]);by.forEach((k,i)=>{const v=i===by.length-1?left:Math.min(left,Math.round(cap*o[k]/sum));o[k]=v;left-=v});
+    /* 0.87:每一種還在用的型號至少留 1 座(從分到最多的那一種扣) */if(!hvOld()&&cap>=old.length)for(const k of old)if(!o[k]){const m=old.reduce((a,b)=>o[b]>o[a]?b:a);if(o[m]>1){o[m]--;o[k]=1}}}
   o[mn]=n-old.reduce((a,k)=>a+o[k],0);return o}
 // 自動分配(新版規則):want 是各項裝備的工廠數。坦克按部隊與訓練中範本實際用到的型號分配;各項再依需求分到各代
 function autoLinesGen(N,want){const w=Object.assign({},want);
   if(w.tank){const nd={tank:0,mtank:0,htank:0};for(const u of S.units)if(u.tag===N.tag&&!u.sea){const e=UT(u).eq;for(const k in nd)if(e[k])nd[k]+=e[k]}
     for(const t of N.train){const e=tplStats(N,t.t).eq||{};for(const k in nd)if(e[k])nd[k]+=e[k]}
-    {const t0=Object.keys(tplStats(N,'arm').eq||{}).find(k=>TANK_EQ[k]);if(t0&&!nd[t0])nd[t0]=.001}/* 新範本的坦克還沒人用時也要開線 */
+    {const ta=Object.keys(tplStats(N,'arm').eq||{}).filter(k=>TANK_EQ[k]);for(const k of hvOld()?ta.slice(0,1):ta)if(!nd[k])nd[k]=.001}/* 0.87:範本要用的每一種坦克都開線(以前只看第一種,重坦永遠沒有產線) *//* 新範本的坦克還沒人用時也要開線 */
     const ks=Object.keys(nd).filter(k=>nd[k]>0&&genMax(N,k)>=0);const sp=ks.length>1?tankSplit(N,w.tank,ks):null;if(sp){w.tank=0;for(const k in sp)w[k]=(w[k]||0)+sp[k]}else if(ks.length){const tot=ks.reduce((a,k)=>a+nd[k],0);let left=w.tank;w.tank=0;
       /* 現在裝甲師範本要用的坦克至少分一半(否則舊師都用舊坦克時,新型號永遠存不到開訓的量) */
       const tt=Object.keys(tplStats(N,'arm').eq||{}).find(k=>TANK_EQ[k]);const sh={};for(const k of ks)sh[k]=nd[k]/tot;
@@ -143,6 +144,12 @@ function autoLinesGen(N,want){const w=Object.assign({},want);
   N.lines=N.lines.filter(l=>l.f>0||!N.ai);N.lineW=null}
 // 電腦的裝甲師範本(新版規則):有中坦就用中坦為主力,有重坦時加 1 個重坦營;有機械化 / 摩托化步兵時用它們當步兵
 // 換範本時,已成軍的師保留舊範本(繼續用舊坦克),新訓練的師用新範本
+/* 0.87:重坦還不夠時,新裝甲師先照中坦範本練(所有電腦國家相同;CAPT=oldhv 恢復) */
+const hvOld=()=>typeof window!=='undefined'&&window.CAPT==='oldhv';
+const isArmT=t=>t==='arm'||/^p_marm/.test(t);
+function marmTpl(N){const T=N.tpl&&N.tpl.arm;if(hvOld()||!T||!T.b.harm||!T.b.marm)return null;const b=Object.assign({},T.b);b.marm+=b.harm;delete b.harm;const id='p_marm'+(b.mech?'_h':b.mot?'_m':'');if(!N.tpl[id])N.tpl[id]={n:'裝甲師(中坦)',b};return id}
+/* 練得起哪一種裝甲師:現在的範本 → 中坦範本 → 都練不起(null,改練步兵) */
+function armPick(N){if(hvOld()||canPay(N,tplStats(N,'arm'),1))return'arm';const m=marmTpl(N);return m&&canPay(N,tplStats(N,m),1)?m:null}
 function aiTplGen(N,T){const mk=has(N,'arm2'),hv=has(N,'arm3');const inf=has(N,'mech1')?{mech:2}:has(N,'mot1')?{mot:1}:{inf:1};
   const b=Object.assign(mk?(hv?{marm:3,harm:1}:{marm:4}):{arm:4},inf,{art:1});if(JSON.stringify(b)===JSON.stringify(T.b))return;
   /* 已成軍的師保留舊範本(繼續用舊坦克、兵力不變),新訓練的師才用新範本 */
