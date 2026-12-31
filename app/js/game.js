@@ -312,7 +312,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
       /* 完工時原地已經蓋滿(例如國策送的工廠先佔了最後一格):帶著完成的進度改建在下一個可建的省份,不再作廢(所有國家相同)。CAPT=oldslot 恢復 */
       if(c.b!=='fort'&&c.b!=='aa'&&window.CAPT!=='oldslot'){const q0=S.prov[c.p];if(q0.c===N.tag&&q0.civ+q0.mil+q0.dock>=q0.sl){const me=N.tag===S.player;let p=consSpot(N,c.b,c.p,me?bfsHops(N.tag,[c.p],y=>friendly(N.tag,y)):null);if(p<0&&me)p=consSpot(N,c.b,c.p,null);
         if(p>=0){if(me)log(`${pname(c.p)}已經沒有空的建築格,快完工的${BUILD[c.b].n}改建在${pname(p)},進度保留。`,'','eco');if(c.rep&&c.want==null)c.want=c.p;c.p=p}else if(me)log(`${pname(c.p)}和其他地區都沒有空的建築格,${BUILD[c.b].n}無法完工。`,'bad','eco')}}
-      const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。${pname(c.p)==='比爾馬'?'駱駝現在很安全。':''}`,'good')/* 彩蛋:紀念馬賽的要塞曾經蓋到撒哈拉 */}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player){const bn=BUILD[c.b].n;logAgg('bld','good','eco',A=>{aggAdd(A,bn);(A.pl=A.pl||[]).includes(c.p)||A.pl.push(c.p)},A=>`本月完工:${aggList(A,' 座')}(${A.pl.slice(-4).map(pname).join('、')}${A.pl.length>4?' 等地':''})。`)}}else c.done=true;if(N.tag===S.player&&q.c!==N.tag)log(`${pname(c.p)}在敵方手上,在那裡完工的${BUILD[c.b].n}作廢。`,'bad','eco');refreshAll()}}
+      const q=S.prov[c.p];if(c.b==='fort'){if(q.c===N.tag){q.fort=Math.min(3,(q.fort||0)+1);if(N.tag===S.player)log(`要塞已在${pname(c.p)}完工(等級 ${q.fort})。${pname(c.p)==='比爾馬'?'駱駝現在很安全。':''}`,'good')/* 彩蛋:紀念馬賽的要塞曾經蓋到撒哈拉 */}c.done=true}else if(c.b==='aa'){if(q.c===N.tag){q.aa=Math.min(5,(q.aa||0)+1);if(N.tag===S.player)log(`防空砲已在${pname(c.p)}完工(等級 ${q.aa})。`,'good')}c.done=true}else if(q.c===N.tag&&q.civ+q.mil+q.dock<q.sl){q[c.b]++;c.done=true;if(N.tag===S.player){if(c.b==='mil')noLine(N);const bn=BUILD[c.b].n;logAgg('bld','good','eco',A=>{aggAdd(A,bn);(A.pl=A.pl||[]).includes(c.p)||A.pl.push(c.p)},A=>`本月完工:${aggList(A,' 座')}(${A.pl.slice(-4).map(pname).join('、')}${A.pl.length>4?' 等地':''})。`)}}else c.done=true;if(N.tag===S.player&&q.c!==N.tag)log(`${pname(c.p)}在敵方手上,在那裡完工的${BUILD[c.b].n}作廢。`,'bad','eco');refreshAll()}}
   N.cons=N.cons.flatMap(c=>{if(!c.done)return[c];if(!c.rep)return[];const me=N.tag===S.player;/* 玩家:原地蓋滿時只在相連的領土(隔著盟國也算)找下一個,不會跑到海外 */const p=consSpot(N,c.b,c.p,me?bfsHops(N.tag,[c.p],y=>friendly(N.tag,y)):null);if(p<0){if(me)log(`${BUILD[c.b].n}的重複建造已停止:${S.prov[c.p].c===N.tag?`${pname(c.p)}和相連的領土都沒有可以再建的地方`:`${pname(c.p)}已經失守,相連的領土也沒有可以建的地方`}。要建在其他地區,請點選省份後再排。`,'warn','eco');return[]}const o={b:c.b,p,prog:0,f:0,rep:true};if(me&&p!==c.p){o.want=c.p;log(`${BUILD[c.b].n}的重複建造:${pname(c.p)}${S.prov[c.p].c===N.tag?'已經蓋滿':'已經失守'},接著建在${pname(p)}。`,'','eco')}return[o]});
   // 訓練
   for(const t of N.train){
@@ -931,7 +931,7 @@ const PORT_PV=4,PORT_N=2,PORT_MAX=.05;
 const PCG_PV=10;
 function bigCityNear(tag,i){if(PV[i]<PCG_PV||P[i].tag!==tag||S.prov[i].c!==tag||colonial(tag,i)||window.CAPT==='oldpcg')return 0;if(hostileAdj(tag,i))return 2;return NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0}
 function portGuardList(tag){const N=N_(tag);if(!S.exp||!N||N.autoPort===false||!N.war.length)return[];const fl=S.fleets.some(f=>atWar(tag,f.tag)&&navStr(f)>0);const L=[],bc={};
-  for(let i=0;i<NL;i++){/* 佔領來的大城市(勝利點 10 以上):沿海或敵軍靠近時也留守 */if(P[i].tag!==tag){if(PV[i]>=PCG_PV&&S.prov[i].c===tag){const h=hostileAdj(tag,i)?2:NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0;if(h){bc[i]=h;L.push(i)}else if(fl&&P[i].s.length)L.push(i)}continue}const b=bigCityNear(tag,i);if(b){bc[i]=b;L.push(i)}else if(fl&&P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i)}return L.sort((a,b)=>(bc[b]||0)-(bc[a]||0)||PV[b]-PV[a])}
+  for(let i=0;i<NL;i++){/* 佔領來的大城市(勝利點 10 以上):沿海或敵軍靠近時也留守 */if(P[i].tag!==tag){if(PV[i]>=PCG_PV&&S.prov[i].c===tag){const h=hostileAdj(tag,i)?2:NB[i].some(x=>x<NL&&hostileAdj(tag,x))?1:0;if(h){bc[i]=h;L.push(i)}else if(fl&&P[i].s.length)L.push(i)}continue}const b=bigCityNear(tag,i);if(b){bc[i]=b;L.push(i)}else if(fl&&P[i].tag===tag&&S.prov[i].c===tag&&PV[i]>=PORT_PV&&!colonial(tag,i)&&P[i].s.length&&!hostileAdj(tag,i))L.push(i)}return L.filter(i=>!skipDef(tag,i)).sort((a,b)=>(bc[b]||0)-(bc[a]||0)||PV[b]-PV[a])}
 function playerPortGuard(N){const tag=N.tag,L=portGuardList(tag),need=new Set(L);let n=0,all=0;
   for(const u of S.units){if(u.tag!==tag)continue;if(!u.sea)all++;if(u.og==null||u.ogk!=='port')continue;if(need.has(u.og))n++;else{u.og=null;u.ogk=null;u.gar=false}}
   if(!L.length)return;const cap=Math.ceil(all*PORT_MAX),pool=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null&&!u.path.length&&u.att==null&&u.str>=.3),used=new Set(),by={};
@@ -952,7 +952,7 @@ function rearGuardList(tag){const N=N_(tag);if(!rearOn()||!N||N.autoPort===false
   const fr=[],held=new Set();for(let i=0;i<NL;i++)if(friendly(tag,i)&&hostileAdj(tag,i))fr.push(i);if(!fr.length)return[];let all=0;for(const u of S.units)if(u.tag===tag&&!u.sea){all++;if(u.ogk==='rear')held.add(u.og)}
   let b=Math.round(all*REAR_MAX);b=Math.max(0,b-Math.max(1,Math.min(2,b)));if(!b)return[];
   const D=bfsHops(tag,fr,y=>friendly(tag,y)),pt=new Set(portGuardList(tag));let L=[];
-  for(let i=0;i<NL;i++)if(rearOwn(tag,i)&&PV[i]>=REAR_PV&&i!==N.capital&&!pt.has(i)&&(held.has(i)||!hostileAdj(tag,i)&&D[i]>=1&&D[i]<=REAR_HOP||rearEmpty(tag,i)))L.push(i);
+  for(let i=0;i<NL;i++)if(rearOwn(tag,i)&&PV[i]>=REAR_PV&&!skipDef(tag,i)&&i!==N.capital&&!pt.has(i)&&(held.has(i)||!hostileAdj(tag,i)&&D[i]>=1&&D[i]<=REAR_HOP||rearEmpty(tag,i)))L.push(i);
   const E=new Set(L.filter(i=>rearEmpty(tag,i)));L=L.sort((x,y)=>E.has(y)-E.has(x)||PV[y]-PV[x]||x-y).slice(0,b);if(!L.length)return[];
   const tv=L.reduce((a,i)=>a+PV[i],0),left=b-L.length,n={};let used=0;for(const i of L){n[i]=1+Math.floor(left*PV[i]/tv);used+=n[i]}for(const i of L){if(used>=b)break;n[i]++;used++}
   return L.map(i=>[i,n[i]])}
@@ -1011,7 +1011,7 @@ function rtWhy(N,b){const tag=N.tag,{Ar,mine}=rtPool(N),M=new Set(mine),d=bfsHop
 function playerRetake(N){const tag=N.tag,{Ar,avail,mine}=rtPool(N);
   if(!avail.length){/* 一個能調的都沒有:寫出部隊在做什麼(原本什麼都不說) */const L=homeLostList(tag).sort((a,b)=>PV[b]-PV[a]||a-b),R=N._rtN=N._rtN||{};if(L.length&&!(R.all>S.day)&&!(R[L[0]]>S.day)){R.all=S.day+30;R[L[0]]=S.day+180;log(`沒有派兵收復${pname(L[0])}:${rtWhy(N,L[0]).t}`,'warn')}return}
   const RT=rtTrack(N);
-  const stopped=e=>(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)||(RT[e]&&((RT[e].give!=null)||(RT[e].lastF!=null&&S.day-RT[e].lastF<20)));
+  const stopped=e=>skipDef(tag,e)||(N.armies||[]).some(A=>A._stop&&A._stop[e]!=null&&S.day-A._stop[e]<20)||(RT[e]&&((RT[e].give!=null)||(RT[e].lastF!=null&&S.day-RT[e].lastF<20)));
   const before=new Map(mine.map(u=>[u,u.path.length]));const resp=retakeHome(N,mine,stopped,{stage:true,max:1});
   // 進攻:被佔省份旁邊待命的師(集結到的援軍,以及緊鄰的前線部隊)勝算夠才一起進攻;一次最多 3 處
   let nb=0;for(let b=0;b<NL&&nb<3;b++){const q=S.prov[b];if(q.o!==tag||!atWar(tag,q.c)||stopped(b))continue;if(avail.some(u=>u.att===b||(u.path.length&&u.path[u.path.length-1]===b)))continue;
@@ -1454,7 +1454,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d,by)){}
   else if(seaEvac(d)){}
-  else{d.dead=true;if(typeof hmLoss==='function')hmLoss(d);p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;/* 協助殲滅(只是統計):被殲滅時,部隊就在隔壁圍著的其他交戰國 */{const h=new Set();for(const q of NB[d.p])if(q<NL)for(const v of S.at[q]||[])if(!v.sea&&v.tag!==by&&atWar(v.tag,d.tag))h.add(v.tag);for(const t of h)N_(t).stat.asKill=(N_(t).stat.asKill||0)+1}
+  else{d.dead=true;if(d.vol)volLost(d);if(typeof hmLoss==='function')hmLoss(d);p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;/* 協助殲滅(只是統計):被殲滅時,部隊就在隔壁圍著的其他交戰國 */{const h=new Set();for(const q of NB[d.p])if(q<NL)for(const v of S.at[q]||[])if(!v.sea&&v.tag!==by&&atWar(v.tag,d.tag))h.add(v.tag);for(const t of h)N_(t).stat.asKill=(N_(t).stat.asKill||0)+1}
     if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};if(by===S.player&&q.cr==null&&typeof p2Credit==='function')q.cr=p2Credit(by,d.p);if(by===S.player&&typeof p2Rec==='function')p2Rec(by,d.p,'k');const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
 // 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
 function flushAnnih(){if(S.brkQ){for(const q of Object.values(S.brkQ)){const me=q.t===S.player,N=q.n>1?q.n+' 個師':'一個師';
@@ -1712,8 +1712,8 @@ function guarBetray(t,foes){const N=N_(t),G=N&&N.guarAly;if(!G)return 0;let k=0;
 /* 已經一起打仗的盟友,又遭到新的國家進攻 */
 /* 問玩家「要不要再多打一國」:等當天的宣戰都處理完再問(義大利同一天先後向法國、英國宣戰時,問英國要不要對義大利宣戰沒有意義)。同一國同一天進攻好幾個盟友,合成一次問 */
 let _mfQ=null;
-function moreAsk(a,bs,al){const me=S.player;if(!me||!N_(me)||!N_(me).alive||N_(me).ai||!alive(a)||atWar(me,a)||allied(me,a))return;bs=bs.filter(b=>alive(b)&&atWar(a,b));if(!bs.length)return;const dv=x=>S.units.reduce((n,u)=>n+(u.tag===x&&!u.sea?1:0),0),E=[...new Set(bs.flatMap(b=>N_(b).war))].filter(e=>e!==a&&alive(e)&&atWar(me,e));
-  ask(me,al?'盟友又遭到進攻':'受保證的國家又遭到進攻',`${nm(a)}也向${bs.map(nm).join('、')}宣戰了。我國已經在和${E.slice(0,3).map(nm).join('、')}作戰,要不要再多打一個國家,由我國決定。\n\n・${nm(a)}有 ${dv(a)} 個師,我國有 ${dv(me)} 個師。\n・不參戰:不算毀約,沒有代價。之後想加入,可以到外交頁對${nm(a)}宣戰。\n・參戰:立刻和${nm(a)}進入戰爭。`,[
+function moreAsk(a,bs,al){const me=S.player;if(!me||!N_(me)||!N_(me).alive||N_(me).ai||!alive(a)||atWar(me,a)||allied(me,a))return;bs=bs.filter(b=>alive(b)&&atWar(a,b));if(!bs.length)return;const dv=x=>S.units.reduce((n,u)=>n+(u.tag===x?1:0),0),sea=x=>S.units.filter(u=>u.tag===x&&u.sea).length,E=[...new Set(bs.flatMap(b=>N_(b).war))].filter(e=>e!==a&&alive(e)&&atWar(me,e));
+  ask(me,al?'盟友又遭到進攻':'受保證的國家又遭到進攻',`${nm(a)}也向${bs.map(nm).join('、')}宣戰了。我國已經在和${E.slice(0,3).map(nm).join('、')}作戰,要不要再多打一個國家,由我國決定。\n\n・${nm(a)}有 ${dv(a)} 個師,我國有 ${dv(me)} 個師${sea(me)?`(其中 ${sea(me)} 個在海上)`:''}。\n・不參戰:不算毀約,沒有代價。之後想加入,可以到外交頁對${nm(a)}宣戰。\n・參戰:立刻和${nm(a)}進入戰爭。`,[
     ['不參戰',()=>log(`我國沒有對${nm(a)}宣戰,繼續原本的戰爭。`,'')],
     [`對${nm(a)}宣戰`,()=>{const b=bs.find(b=>alive(b)&&atWar(a,b));if(alive(a)&&b&&!atWar(me,a)&&!allied(me,a)&&acPair(me,[a]).length)acTell(b,[me],[a])}]],0)}
 function moreFlush(){const Q=_mfQ;_mfQ=null;for(const x of Q||[])moreAsk(x.a,x.b,x.al)}

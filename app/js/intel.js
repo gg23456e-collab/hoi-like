@@ -33,7 +33,7 @@ function resFloor(i){const q=S.prov[i],core=P[i].tag,C=N_(q.c);const f=RES_FLOOR
 // 需要守備的佔領省份:後方(不接戰線)、抵抗 ≥50%(在 60% 切斷之前先派);抵抗高、勝利點高的優先
 /* 隔著海的佔領地、原主國已經不存在(例如義屬東非):守軍一直留著。原本抵抗一降下來就調回本土,之後抵抗再升高,本土的師卻派不過去(所有國家相同;CAPT=oldogs 恢復) */
 function occStay(tag,i){return !(typeof window!=='undefined'&&window.CAPT==='oldogs')&&!alive(P[i].tag)&&colonial(tag,i)}
-/* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&((R[i]||0)>OCC_KEEP_R+.001||occStay(tag,i))))||!occupiedForeign(i)||hostileAdj(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
+/* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&((R[i]||0)>OCC_KEEP_R+.001||occStay(tag,i))))||!occupiedForeign(i)||hostileAdj(tag,i)||skipDef(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計達 occNeed 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
 function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null){gqOld(u);u.army=null}}else u.hg=p};

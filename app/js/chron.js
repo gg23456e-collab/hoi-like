@@ -50,9 +50,9 @@ function chronPeace(a,b){if(!chronOn()||a!==S.player&&b!==S.player)return;const 
 function chronPeaceFill(){if(S.chPk)return;S.chPk=1;const me=S.player,by={};for(const k in S.peaceT||{}){const x=k.split('-');if(!x.includes(me))continue;const t=x[0]===me?x[1]:x[0],d=S.peaceT[k];if(d<=0||d>=S.day||!N_(t)||N_(t).over||!((S.warStart||{})[k]<d)||(S.caps||[]).some(c=>c.d===d))continue;(by[d]=by[d]||[]).push(t)}
   const C=S.chron=S.chron||[];for(const d in by)if(!C.some(x=>x.d===+d&&/停戰。$/.test(x.msg)))C.push({d:+d,msg:`我國與${by[d].map(nm).join('、')}停戰。`,k:'dip'});C.sort((a,b)=>a.d-b.d)}
 function chronDaily(){if(!chronOn())return;chronPeaceFill();const me=S.player,M=N_(me);const W=S.chronW=S.chronW||{c:{},a:{}};
-  if(M.alive)for(let i=0;i<NL;i++){if(P[i].tag!==me||PV[i]<CHRON_CITY_PV)continue;const ok=chronCtl(i,me);const was=W.c[i];if(was==null){W.c[i]=ok?1:0;continue}
-    if(was&&!ok){W.c[i]=0;chron(chronHow(i)?`${pname(i)}轉由${nm(S.prov[i].c)}控制。`:`${pname(i)}失守(被${nm(S.prov[i].c)}佔領)。`,'loss')}else if(!was&&ok){W.c[i]=1;chron(`收復${pname(i)}。`,'win')}}
-  /* 外國的重要城市(勝利點 5 以上,首都另外記):攻下、被奪回。第一次看到只記現況 */const F=W.f=W.f||{};const Fp=W.fp=W.fp||{};/* 不在我國手上時記下誰控制 */if(M.alive)for(let i=0;i<NL;i++){if(P[i].tag===me||PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,mine=c===me;const fp=Fp[i];if(mine)delete Fp[i];else Fp[i]=c;const was=F[i];if(was==null){F[i]=mine?1:0;continue}
+  if(M.alive)for(let i=0;i<NL;i++){const hc=i===M.cap0;if(!hc&&(P[i].tag!==me||PV[i]<CHRON_CITY_PV))continue;const ok=chronCtl(i,me),cn=hc?'首都':'';const was=W.c[i];if(was==null){W.c[i]=ok?1:0;continue}
+    if(was&&!ok){W.c[i]=0;chron(chronHow(i)?`${cn}${pname(i)}轉由${nm(S.prov[i].c)}控制。`:`${cn}${pname(i)}失守(被${nm(S.prov[i].c)}佔領)。`,'loss')}else if(!was&&ok){W.c[i]=1;chron(`收復${cn}${pname(i)}。`,'win')}}
+  /* 外國的重要城市(勝利點 5 以上,首都另外記):攻下、被奪回。第一次看到只記現況 */const F=W.f=W.f||{};const Fp=W.fp=W.fp||{};/* 不在我國手上時記下誰控制 */if(M.alive)for(let i=0;i<NL;i++){if(P[i].tag===me||i===M.cap0||PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,mine=c===me;const fp=Fp[i];if(mine)delete Fp[i];else Fp[i]=c;const was=F[i];if(was==null){F[i]=mine?1:0;continue}
     if(mine&&!was){F[i]=1;if(!(N_(P[i].tag)&&N_(P[i].tag).cap0===i&&alive(P[i].tag)&&M.war.includes(P[i].tag)))/* 交戰中敵國的首都由下面另外記;對方已投降(例如波蘭)時,首都失而復得照一般城市記 */chron(S.prov[i].o===me&&!M.war.includes(P[i].tag)?`取得${pname(i)}(${nm(P[i].tag)})。`:`我軍攻佔${pname(i)}(${cityWas(i,fp||(S.prov[i].o!==me?S.prov[i].o:null))})。`,'win')/* 和平併入、割讓或和會得到的寫「取得」 */}else if(!mine&&was){F[i]=0;{const h=chronHow(i);chron(h?(P[i].tag===c?`${pname(i)}交還${nm(c)}。`:`${pname(i)}轉由${nm(c)}控制。`):`${pname(i)}被${nm(c)}奪回。`,h?'dip':'loss')}}}
   /* 已不再交戰的國家,首都的紀錄要清掉:否則對方復國再參戰時沿用舊紀錄,收復首都不會寫進大事記 */for(const k of Object.keys(W.c))if(k[0]==='e'&&!M.war.includes(k.slice(1)))delete W.c[k];
   for(const t of M.war){const E=N_(t);if(!E||!E.alive||E.cap0==null)continue;const i=E.cap0;const k='e'+t;const mine=S.prov[i].c===me;if(W.c[k]==null){W.c[k]=mine?1:0;continue}/* 第一次看到(開戰當下、讀舊存檔):只記下現況,不寫成剛攻佔 */if(mine&&!W.c[k]){W.c[k]=1;chron(`我軍攻佔${nm(t)}的首都${pname(i)}。`,'win')}else if(!mine&&W.c[k])W.c[k]=0}
@@ -88,13 +88,13 @@ function chronFoldBig(L){const R=chronReps();if(!R.length)return L;const hit=new
 function chronX(){const W=S.chronW=S.chronW||{c:{},a:{}};return W.x=W.x||{own:{},flip:{},lost:0,kill:0,gens:0,hold:null}}
 function chronFlips(){const me=S.player,X=chronX();for(let i=0;i<NL;i++){if(PV[i]<CHRON_CITY_PV)continue;const c=S.prov[i].c,o=X.own[i];if(o==null){X.own[i]=c;continue}
   if(o!==c){X.own[i]=c;if(o===me||c===me||allied(me,o)||allied(me,c))X.flip[i]=(X.flip[i]||0)+1}}}
-function chronEndText(){const C=S.chron||[],X=chronX(),me=S.player,L=[];if(!C.length)return '';
+function chronEndText(){const C=S.chron||[],X0=chronX(),X={...X0},me=S.player,L=[];/* 投降當天的結局視窗比當天的殲滅紀錄早開:還沒記進去的先加上 */for(const q of Object.values(S.annQ||{})){const n=Object.values(q.n).reduce((a,b)=>a+b,0);if(q.mine)X.lost+=n;else if(q.en)X.kill+=n}if(!C.length)return '';
   /* 開局就在打的戰爭(例如義大利與衣索比亞)沒有宣戰紀錄,從 warStart 找;取最早的 */const ws=Object.entries(S.warStart||{}).filter(([k])=>k.split('-').includes(me)).map(([,d])=>d);const w1=C.find(l=>l.k==='war');const w=w1||ws.length?{d:Math.min(w1?w1.d:1e9,...ws)}:null;if(w){const m=Math.max(0,Math.round((S.day-w.d)/30.44));L.push(`從${dstr(w.d)}的第一場戰爭算起,過了 ${m>=12?Math.floor(m/12)+' 年'+(m%12?` ${m%12} 個月`:''):m+' 個月'}。`)}
   const fl=Object.entries(X.flip).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,2);if(fl.length)L.push(`${fl.map(([p,n])=>`${pname(+p)}易手 ${n} 次`).join(',')}。`);
   if(X.lost||X.kill)L.push(`${X.lost?`我國有 ${X.lost} 個師被殲滅,再也沒有回來`:'我國沒有整師被殲滅'}${X.kill?`;我軍殲滅敵軍 ${X.kill} 個師`:''}。`);
   if(X.gens)L.push(`${X.gens} 位將領離開後沒有再回來。`);
   if(X.hold&&X.hold.d>=180)L.push(`守得最久的是${pname(X.hold.p)}:${X.hold.a||'我軍'}在那裡擋了 ${X.hold.d>=365?(X.hold.d/365).toFixed(1)+' 年':X.hold.d+' 天'}。`);
-  /* 援助過誰:送得最多的兩國 */{const O=(S.aidOut||{})[me]||{},A=Object.entries(S.aidBy||{}).sort((a,b)=>((O[b[0]]||{}).ic||0)-((O[a[0]]||{}).ic||0)).slice(0,2);if(A.length)L.push(`我國援助過${A.map(([t,d])=>`${nm(t)}(${dstr(d)}起)`).join('、')}。`)}
+  /* 援助過誰:送得最多的兩國 */{const O=(S.aidOut||{})[me]||{},A=Object.entries(S.aidBy||{}).sort((a,b)=>((O[b[0]]||{}).ic||0)-((O[a[0]]||{}).ic||0)).slice(0,2);if(A.length)L.push(`我國援助過${A.map(([t,d])=>`${nm0(t)}(${dstr(d)}起)`).join('、')}。`)}
   if(S.cpP)L.push(`${dstr(S.cpP.d)},政府垮台${S.cpP.bk?`,擴軍的帳單欠了 ${S.cpP.bk} 點`:''}。`);
   L.push(`還記得${dstr(C[0].d)}嗎?回憶錄的第一頁寫著:${C[0].msg}`);return L.join('\n')}
 /* 每月 1 日從上個月的紀錄挑一件最重要的事,放在戰報最上面(只顯示,不跳視窗)。先看和我國有關的,沒有才看世界大事 */
