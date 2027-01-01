@@ -92,6 +92,15 @@ function wntAirNear(tag,p){const mo=dateOf(S.day).m;if(!(mo===12||mo<=2))return 
 function airMod(tag,other){const O=N_(other);return O?zoneMod(tag,O.capital,1):1}
 function computeAir(){S.air={};for(const N of Object.values(S.nations)){if(!N.alive)continue;S.air[N.tag]=(N.stock.ftr||0)*airQ(N)}
   if(!S.zair)airDay(true)}
+/* 0.99 海軍轟炸機的防空損失(所有國家相同):防空值 × .03,每片海每天最多 0.7%(原本每支艦隊各算一次、最多 2%)。CAPT=oldnvl 恢復 */
+const NV_AA=.007,nvOld=()=>!S.exp||window.CAPT==='oldnvl',fleetAA=g=>g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5,nvAA=(n,aa)=>Math.min(n*NV_AA,aa*.03);
+/* 派 n 架海軍轟炸機去空域 z,每天划不划算:打掉的船(打沉的算造價,打傷的算修理費)減去損失的飛機(防空和敵方戰鬥機),單位是造價。大於 0 才值得去 */
+function navWorth(N,z,n){const sup=supAt(N.tag,z),m=mods(N),k=n*m.navb*sup*.012,pc=EQ.nav.cost;let v=0,hit=false;
+  for(const s of AZ[z].seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;hit=true;let aa=0;const d=k/en.length*(MED_SEAS.has(s)?1+(m.medTorp||0):1);
+    for(const g of en){const hp=fleetHP(g);if(!(hp>0))continue;const cn=mods(N_(g.tag)).coastNav||0;let ic=0;for(const q of SHIP_KEYS)ic+=g.ships[q]*SHIPS[q].cost;aa+=fleetAA(g);v+=Math.min(hp,cn&&homeZone(g.tag,z)?d*(1-cn):d)*ic/hp*(SHP.SINK+(1-SHP.SINK)*SHP.COST)}
+    v-=nvAA(n,aa)*pc}
+  if(!hit)return 0;let e=0,o=0;for(const X of Object.values(S.nations)){const w=X.alive&&X.wing&&X.wing[z];if(!w||!(w.ftr>0))continue;const q=w.ftr*airQ(X);if(atWar(N.tag,X.tag))e+=q;else if(allied(N.tag,X.tag))o+=q}
+  return v-(e>0?n*.009*e/(e+o)*pc:0)}
 function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.alive&&n.wing);
   const loss=[];
   for(const N of NS)for(const[z,w]of Object.entries(N.wing)){const r=S.zair[z]||(S.zair[z]={F:{},C:{},T:[]});
@@ -117,9 +126,10 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
             const bv=S.exp?bombVs(N,B,z):0;B.bombDmg=Math.min(.35,B.bombDmg+Math.min(.006,w.bmb*(bq+bv)*sup/(aa*120+500)*.008*(f/all))*(has(B,'disp')?.7:1)*(has(B,'nf1')?.8:1)*(1-(mods(B).bombRed||0)))}
           let bi=0;if(S.exp)for(const t in fac){const v=mods(N_(t)).bmbInt||0;if(v>bi&&homeZone(t,z))bi=v}/* 日本「本土防空」:攔截來襲轟炸機 */
           loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)*(1+bi)*(S.exp?Math.max(.2,1+(mods(N).bmbLoss||0)):1)/* 區域轟炸、第八航空軍 */])}}
-      if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;
+      if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;const a0=new Map(en.map(g=>[g,fleetAA(g)]));
           const dmg=w.nav*mods(N).navb*sup*.012/en.length*(S.exp&&MED_SEAS.has(s)?1+(mods(N).medTorp||0):1);/* 國策「魚雷轟炸」 */for(const g of en){const s0=N.tag===S.player?{...g.ships}:null;const cn=S.exp?(mods(N_(g.tag)).coastNav||0):0;applyNavDmg(g,cn&&homeZone(g.tag,z)?dmg*(1-cn):dmg,N.tag);/* 義大利「本土防空」:本國沿岸艦隊 */
-            const aaS=g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5;loss.push([N,zs,'nav',Math.min(w.nav*.02,aaS*.03),null,1]);if(s0)nvHit(s,s0,g)}}}
+            if(nvOld())loss.push([N,zs,'nav',Math.min(w.nav*.02,a0.get(g)*.03),null,1]);if(s0)nvHit(s,s0,g)}
+          /* 0.99:防空損失每片海只算一次(不管敵方分成幾支艦隊),每天最多 NV_AA */if(!nvOld())loss.push([N,zs,'nav',nvAA(w.nav,[...a0.values()].reduce((a,b)=>a+b,0)),null,1])}}
       if(w.cas>0&&N.war.length){// 近接支援只在有戰鬥時承受防空損失
         let aa=0,bt=0;for(const b of (S.battles||[]))if(PAZ[b.E]===z&&(allied(N.tag,b.at)||allied(N.tag,b.dt))){bt++;aa+=S.prov[b.E].aa||0}
         if(bt)loss.push([N,zs,'cas',w.cas*(.0012+.0005*aa/bt)])}}}
@@ -197,8 +207,9 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   if(S.exp&&window.CAPT!=='oldfw'&&N.war.length){const cz=airCoreZ(tag);for(const z in front){const w=why[z],f=airBatF(N,z),k=cz.has(+z)?1.5:1;if(f*k===1)continue;front[z]*=f*k;if(w){w.fb=f;w.core=k>1}}}
   const alF={};/* 只有盟軍在守的前線 */for(const z in front){const w=why[z];if(front[z]>=1&&w&&!w.own&&w.bat&&S.exp&&window.CAPT!=='oldmain'&&window.CAPT!=='oldftr'&&!airMain(tag,z)){w.sup=1;alF[z]=front[z];continue}/* 只影響戰鬥機;支援機、轟炸機照舊跟著部隊 */if(front[z]<1||w&&!w.own&&!w.bat){if(front[z]>=1)alF[z]=front[z];delete front[z]}}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
-  N.airWhy=why;
-  if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z)&&(window.CAPT==='oldnvz'||supAt(tag,z)>=.4)/* 0.97:和戰略轟炸相同,制空權不到 40% 的空域不去 */)naval[z]=(naval[z]||0)+navStr(f)}
+  N.airWhy=why;const nvJ=S.exp&&window.CAPT!=='oldnvj'&&!nvOld();
+  if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z)&&(nvJ||window.CAPT==='oldnvz'||supAt(tag,z)>=.4))naval[z]=(naval[z]||0)+navStr(f)}
+  /* 0.99:自己算划不划算(取代 0.97 的制空權 40%),划算的空域依好處分配。電腦和玩家的自動部署相同;CAPT=oldnvj 恢復 */if(nvJ){const n=(N.stock.nav||0)/Math.max(1,Math.min(3,Object.keys(naval).length));for(const z in naval){const v=n>=1?navWorth(N,+z,n):0;if(v>0)naval[z]=v;else delete naval[z]}}
   /* 玩家手動調整過的空域鎖定:自動部署不改動那裡的飛機,也不把那些飛機算進可分配的數量 */
   /* 設成 0 架的空域沒有飛機紀錄(clipWings 會刪掉),一樣算鎖定 */const LK={};for(const z in (N.airLock||{}))LK[z]=N.wing&&N.wing[z]||{ftr:0,cas:0,bmb:0,nav:0,trp:0};
   const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0&&!LK[k])r[k]=v;return r};
