@@ -12,4 +12,9 @@ console.log(await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 '
  const o=supAt;supAt=()=>.95;mk(big);const hi=navWorth(N,z,200);supAt=()=>.1;const lo=navWorth(N,z,200);ok('制空權高才值得炸大艦隊',hi>0&&lo<0,[hi,lo]);
  N.airAuto=true;N.airLock={};N.stock.nav=200;const at=()=>{aiAir(N);return (N.wing[z]||{}).nav||0};const hmz=new Set(S.prov.map((x,i)=>x.c==='ENG'?PAZ[i]:-1));supAt=()=>.95;const n1=at();supAt=()=>.1;const n2=at();ok('自動部署:划算才去',n1===200&&(n2<200),[n1,n2,hmz.has(z)]);mk({ss:20});supAt=()=>.3;ok('制空權 30% 也去炸潛艇',at()===200);supAt=o;
  N.stock.nav=0;let e='';try{aiAir(N)}catch(x){e=x.message}ok('沒有飛機不出錯',!e,e);
+
+ {/* 電腦的潛艇躲飛機 */const T=N_('GER');T.ai=true;const tz=new Set();S.prov.forEach((q,i)=>{if(atWar('GER',q.c))for(const y of P[i].s)tz.add(y)});const d0=navBmbDay,en0=seaControl;
+ const go=(bad)=>{const s=[...tz].find(y=>y!==T.homeZone&&seaNb(y,'GER').some(w=>tz.has(w)));S.fleets=[{...G,id:900100,z:s,path:[],ships:{dd:0,cl:0,bb:0,cv:0,ss:20},dmg:{dd:0,cl:0,bb:0,cv:0,ss:0}}];navBmbDay=(t,y)=>bad(y,s)?50:0;aiNavy(T);navBmbDay=d0;const f=S.fleets[0];return{s,to:f.path.length?f.path[f.path.length-1]:f.z}};
+ let q=go(()=>false);ok('沒有敵機就留著',q.to===q.s,q);q=go((y,s)=>y===s);ok('敵機多就換一片敵國沿海',q.to!==q.s&&tz.has(q.to),q);q=go(()=>true);ok('到處都有敵機就回母港',q.to===T.homeZone,[q,T.homeZone]);
+ window.CAPT='oldsubair';q=go(()=>true);ok('開關關掉就不躲',q.to===q.s,q);window.CAPT=undefined}
  return R.join('\n')}));if(er.length)console.log('ERR',er.slice(0,4));await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,900));process.exit(1)})

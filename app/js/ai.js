@@ -1147,6 +1147,9 @@ function detSend(f,z){const need=Math.max(detEn(f.tag,z),seaControl(f.tag,z).en,
 /* 小隊停著的時候:眼前的敵艦打得贏就打完,否則回主力那裡。回傳 true = 這一天處理完了 */
 function detDay(N,f){const en=detEn(f.tag,f.z);if(en>0&&navStr(f)>en*1.3)return true;f.det=-1;/* 任務結束,只剩歸隊 */
   const m=S.fleets.find(x=>x.id===N._hMain),to=m&&!m.path.length?m.z:N.homeZone;if(to==null)return false;if(f.z===to)return en<=0;return fleetGoBack(f,to)}
+/* 0.99 電腦的潛艇也看敵機(所有國家相同;CAPT=oldsubair 關閉):照目前的敵機,停在 z 30 天內會損失兩成以上就不去;和 fleetAirDanger 同一個標準,同海域的友軍艦隊一起分攤 */
+function subAirOn(){return !nvOld()&&window.CAPT!=='oldsubair'}
+function subAirBad(f,z){if(!subAirOn())return false;const d=navBmbDay(f.tag,z);if(!(d>0))return false;const hp=fleetHP(f),n=S.fleets.filter(g=>g!==f&&g.z===z&&allied(f.tag,g.tag)).length+1;return hp>0&&d/n*30>=hp*.2}
 function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
   {let m=null,mv=0;for(const f of fl)if(!isSubFleet(f)){const v=surfStr(f);if(v>mv){mv=v;m=f}}N._hMain=m?m.id:null;if(m&&homeThreat(N))for(const f of fl)f._inv=0}
   for(const f of fl){if(f.path.length){/* 主力航行途中,家裡變得守不住:掉頭 */if(S.exp&&N.war.length&&N._hMain===f.id&&N.homeZone!=null&&f.path[f.path.length-1]!==N.homeZone&&!homeCovered(N,f,f.path[f.path.length-1])&&fleetGoBack(f,N.homeZone))f._inv=0;continue}
@@ -1156,10 +1159,10 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
         if(f.z===N.homeZone&&f.ships.ss<AI_SUB_GROUP){if(f.hold==null)f.hold=S.day;if(S.day-f.hold<AI_SUB_WAIT)continue}f.hold=null;
         const tz=new Set();S.prov.forEach((q,i)=>{if(atWar(tag,q.c))for(const z of P[i].s)tz.add(z)});
         /* 潛艇破交避開敵方主力(所有國家相同):目標海域的敵方水面艦隊(相鄰海域算四成)比這支潛艇艦隊強時不去;已經在這種海域就換一個目標,沒有就回母港。史實的 U 艇去大西洋打商船,不闖進敵方艦隊的錨地 */
-        const safe=z=>!navSafeOn()||seaControl(tag,z).en<=navStr(f);
+        const air=new Map(),safe=z=>{if(navSafeOn()&&seaControl(tag,z).en>navStr(f))return false;if(!air.has(z))air.set(z,subAirBad(f,z));return !air.get(z)};
         if(tz.has(f.z)&&safe(f.z))continue;const prev=new Map([[f.z,-1]]);const q=[f.z];let hit=-1;
         for(let i=0;i<q.length&&hit<0;i++){for(const y of seaNb(q[i],tag))if(!prev.has(y)){prev.set(y,q[i]);q.push(y);if(tz.has(y)&&safe(y)){hit=y;break}}}
-        if(hit>=0)orderFleet(f,hit);else if(navSafeOn()&&!safe(f.z)&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone);continue}
+        if(hit>=0)orderFleet(f,hit);else if((navSafeOn()||subAirOn())&&!safe(f.z)&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone);continue}
       if(f.det!=null){if(N._hMain===f.id||!detOn())delete f.det;/* 主力沒了:自己就是主力 */else if(detDay(N,f))continue}
       const my=navStr(f);let cand=[f.z,...seaNb(f.z,tag)];
       /* 活動範圍:離我國控制的港口(我國沿海省份旁的海域)3 個海域以內(盟國港口不算:法國投降後德國控制大西洋沿岸,義大利艦隊就能一路開到英國);範圍外的不追,已經在範圍外就回母港(史實義大利艦隊不出地中海) */
