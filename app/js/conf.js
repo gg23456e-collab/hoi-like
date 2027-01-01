@@ -164,7 +164,7 @@ function confFreeDo(t,F){const N=N_(t),D=NATION_DEF[t],foe=new Set(pupFoes(t)),L
 /* 沒有別的土地要分:不開和會,裝備交給貢獻最多的國家 */
 function confFreeOnly(t,wars,pot,F){const c=confBuild(t,wars,pot),n0=nm(t),out=[];const el=c&&c.lots.find(L=>L.kind==='eq'),top=Object.keys(F.pts).filter(alive).sort((a,b)=>F.pts[b]-F.pts[a])[0];
   if(el&&top){const W=N_(top);for(const k in el.amt){if(el.ga&&el.ga[k]&&isGenEq(k))genAddArr(W,k,el.ga[k].map(x=>x*el.amt[k]));else W.stock[k]=(W.stock[k]||0)+el.amt[k]}out.push(`${nm(top)}得到裝備一批(貢獻最多)`)}
-  out.unshift(confFreeDo(t,F));if(S.ctb)delete S.ctb[t];(S.confs=S.confs||[]).push({d:S.day,t,parts:Object.keys(F.pts),pts:F.pts,lots:[],deals:[],out,free:1});S.dirtyMap=true;
+  out.unshift(confFreeDo(t,F));typeof bondKeep==='function'&&bondKeep(t);if(S.ctb)delete S.ctb[t];(S.confs=S.confs||[]).push({d:S.day,t,parts:Object.keys(F.pts),pts:F.pts,lots:[],deals:[],out,free:1});S.dirtyMap=true;
   const me=S.player,seen=F.pts[me]!=null||allied(me,F.lib);log(`${n0}被推翻:${out.join(';')}。`,seen?'big':'');
   if(F.pts[me]!=null&&typeof showEvent==='function')showEvent(null,`${nm(t)}恢復了`,`${n0}已經投降。它是和會扶植的傀儡政府,本土不分配,交還給原本的國家。\n`+out.map(x=>'・'+x).join('\n'),[['了解',()=>{}]])}
 function confStart(t,wars,pot,main){{const F=confFree(t,wars.filter(x=>alive(x)&&x!==t&&(S.ctb&&S.ctb[t]&&S.ctb[t][x]&&S.ctb[t][x].some(v=>v>0)||pot.some(i=>{const h=confHS(i,t);return h&&h[x]>0}))),pot);
@@ -262,7 +262,7 @@ function confApply(c){if(c.neg)return confApplyNeg(c);const t=c.t,N=N_(t),pup0=!
   const rl=c.lots.find(L=>L.kind==='res');if(rl&&rl.win&&alive(rl.win)&&alive(t)){(S.resSup=S.resSup||[]).push({from:t,to:rl.win,k:rl.k,amt:rl.amt,until:S.day+CONF_RES_D});out.push(`${nm(rl.win)}得到${rl.n}(每天 ${rl.amt})`)}
   for(const L of c.lots)if(!L.win&&L.kind!=='land')out.push(`${L.n}流標`);
   c.out=out;(S.confs=S.confs||[]).push({d:S.day,t,parts:c.parts,pts:c.pts0,lots:c.lots.map(L=>({n:L.n,kind:L.kind,win:L.win,price:L.price,base:L.base})),deals:(c.deals||[]).map(d=>`${d.a}→${d.b}:${c.lots[d.l].n}${d.s!=null?'⇄'+c.lots[d.s].n:' '+d.p}`),out});
-  if(S.ctb)delete S.ctb[t];
+  typeof bondKeep==='function'&&bondKeep(t);/* 一起打過的仗要留著 */if(S.ctb)delete S.ctb[t];
   refreshAll();S.dirtyMap=true;
   const seen=c.parts.includes(S.player)||allied(S.player,c.parts[0]);log(`${c.free?n0:nm(t)}的和平會議結束:${out.join(';')}。`,seen?'big':'');
   if(gw&&!c.vic&&alive(t)&&N_(t).over===gw){pupMark(t,pup0,ov0);N_(t).pup=gw;S.dirtyMap=true}/* 寫完紀錄才換名字 */
@@ -299,7 +299,7 @@ function confApplyNeg(c){const L=c.t,g=c.neg;const out=[];S.conf=null;const sw=n
   const rl=c.lots.find(x=>x.kind==='res');if(rl&&rl.win&&alive(rl.win)&&alive(L)){(S.resSup=S.resSup||[]).push({from:L,to:rl.win,k:rl.k,amt:rl.amt,until:S.day+CONF_RES_D});out.push(`${nm(rl.win)}得到${rl.n}(每天 ${rl.amt})`)}
   if(alive(g.a)&&alive(g.b))makePeace(g.a,g.b);
   c.out=out;(S.confs=S.confs||[]).push({d:S.day,t:L,neg:1,parts:c.parts,pts:c.pts0,lots:c.lots.map(x=>({n:x.n,kind:x.kind,win:x.win,price:x.price,base:x.base})),deals:(c.deals||[]).map(d=>`${d.a}→${d.b}:${c.lots[d.l].n}${d.s!=null?'⇄'+c.lots[d.s].n:' '+d.p}`),out});
-  if(S.ctb&&S.ctb[L])for(const x of c.parts)delete S.ctb[L][x];
+  typeof bondKeep==='function'&&bondKeep(L,c.parts);if(S.ctb&&S.ctb[L])for(const x of c.parts)delete S.ctb[L][x];
   refreshAll();S.dirtyMap=true;const seen=[g.a,g.b,...c.parts].includes(S.player);
   log(`${nm(g.a)}與${nm(g.b)}和談:${out.length?out.join(';'):'雙方回到戰前邊界'}。`,seen?'big':'');
   if(seen&&!c.parts.includes(S.player)&&typeof showEvent==='function')showEvent(null,`${nm(L)}的和談`,`${nm(c.neg.W)}在和談中佔了上風。\n`+(out.length?out.map(x=>'・'+x).join('\n'):'雙方回到戰前邊界。'),[['了解',()=>{}]]);

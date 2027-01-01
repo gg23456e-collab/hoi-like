@@ -1,0 +1,18 @@
+// 0.95.3 和會、談和以後,一起打過的仗要留著。SAVE=1945 年底的舊存檔(可省略)
+const {open}=require(process.env.H);let bad=0;const ok=(c,m,x)=>{console.log((c?'對 ':'錯 ')+m+' '+JSON.stringify(x??''));if(!c)bad++};
+(async()=>{const{b,p}=await open(953);const er=[];p.on('pageerror',e=>er.push(e.message));const r=await p.evaluate(()=>{const o={};window.ask=()=>{};window.showEvent=()=>{};
+ const ini=()=>{newGame('CHI',{exp:true});UI.started=true;UI.evq=[];for(const t of['CHI',...BOND_T]){if(!N_(t).fac)joinFaction(t,'CN');if(!N_(t).war.includes('JAP'))N_(t).war.push('JAP');if(!N_('JAP').war.includes(t))N_('JAP').war.push(t)}S.ctb={};S.bond={};S.aidOut={};S.confs=[];S.warStart={};S.bondV=1;rebuildIndex();refreshAll();computeSupply();computeAir()};
+ const dd=()=>{const x=bondOf('PRC').L.find(x=>/師·月/.test(x[0]));return x?+x[0].match(/\d+/)[0]:0};
+ ini();ctbAdd('JAP','PRC',CTB_DD,300);ctbAdd('JAP','CHI',CTB_DD,10);o.a=[dd()];bondKeep('JAP');delete S.ctb.JAP;o.a.push(dd());ctbAdd('JAP','PRC',CTB_DD,50);ctbAdd('JAP','CHI',CTB_DD,1);o.a.push(dd());bondKeep('JAP');delete S.ctb.JAP;o.a.push(dd());
+ /* 一個一個清(單獨談和),先後順序都一樣 */o.b=[['CHI','PRC'],['PRC','CHI']].map(L=>{ini();ctbAdd('JAP','PRC',CTB_DD,300);ctbAdd('JAP','CHI',CTB_DD,10);for(const x of L){bondKeep('JAP',[x]);delete S.ctb.JAP[x]}return[dd(),Object.keys(S.bond.PRC.o||{}).length]});
+ /* 我方先停戰、延安繼續打:之後的不算一起 */ini();ctbAdd('JAP','PRC',CTB_DD,300);ctbAdd('JAP','CHI',CTB_DD,10);bondKeep('JAP',['CHI']);delete S.ctb.JAP.CHI;ctbAdd('JAP','PRC',CTB_DD,90);o.c=dd();
+ ini();ctbAdd('JAP','PRC',CTB_DD,300);bondKeep('JAP');o.alone=[dd(),JSON.stringify(S.bond)];ini();ctbAdd('CHI','PRC',CTB_DD,300);ctbAdd('CHI','CHI',CTB_DD,300);bondKeep('CHI');o.civil=JSON.stringify(S.bond);
+ /* 真的談和 */ini();S.warStart['CHI-JAP']=S.warStart['JAP-PRC']=S.day;ctbAdd('JAP','PRC',CTB_DD,300);ctbAdd('JAP','CHI',CTB_DD,10);pnDo('CHI','JAP','keep');o.pn=[atWar('CHI','JAP'),dd(),!!(S.ctb.JAP&&S.ctb.JAP.CHI)];
+ /* 真的開和會 */ini();N_('CHI').ai=true;S.player='SWI';ctbAdd('JAP','PRC',CTB_DD,300);ctbAdd('JAP','CHI',CTB_DD,900);ctbAdd('JAP','CHI',CTB_DMG,50);capitulate('JAP');for(let i=0;i<12;i++)step();o.conf=[!!S.ctb.JAP,dd(),(S.confs||[]).map(c=>c.t)];
+ /* 舊存檔 */ini();delete S.bondV;S.day=3205;S.warStart={'CHI-JAP':553,'JAP-PRC':553};S.confs=[{d:3205,t:'JAP',parts:['CHI','PRC']}];o.old=[bondOf('PRC'),bondOf('PRC').v,bondOf('SHX').v,S.bondV];
+ const s=serialize();applySaveText(typeof s==='string'?s:JSON.stringify(s));o.sv=bondOf('PRC').v;ini();delete S.bondV;o.fresh=[bondOf('PRC').v,S.bondV];return o});
+ const e=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ ok(e(r.a,[300,300,350,350]),'清帳前後不變、不重複算、再開戰會累加',r.a);ok(e(r.b,[[300,0],[300,0]]),'一國一國清,順序不影響',r.b);ok(r.c===300,'我方停戰後他自己打的不算',r.c);ok(r.alone[0]===0&&r.alone[1]==='{}'&&r.civil==='{}','沒有一起打、內戰不記',[r.alone,r.civil]);
+ ok(!r.pn[0]&&r.pn[1]===300&&!r.pn[2],'單獨談和後留著',r.pn);ok(!r.conf[0]&&r.conf[1]>=300&&r.conf[2].includes('JAP'),'和會後留著',r.conf);ok(r.old[1]===8.8&&/約 44/.test(r.old[0].L[0][0])&&r.old[2]===0&&r.old[3]===1,'舊存檔補回',r.old);ok(r.sv===8.8,'補過再存讀檔不變',r.sv);ok(r.fresh[0]===0&&r.fresh[1]===1,'沒打過仗的不補',r.fresh);
+ if(process.env.SAVE){const x=await p.evaluate(t=>{const o={};const s=JSON.parse(t);applySaveText(typeof s.data==='string'?s.data:JSON.stringify(s.data||s));UI.started=true;UI.evq=[];o.v=bondOf('PRC');window.ask=(t,ti,tx,op)=>{if(/桌子/.test(ti))o.ask=op.map(x=>x[0])};for(let i=0;i<4;i++)step();return o},require('fs').readFileSync(process.env.SAVE,'utf8'));ok(x.v.v>=8&&x.ask&&x.ask.some(n=>/聯合政府/.test(n)),'她的存檔談得成聯合政府',x)}
+ ok(!er.length,'沒有錯誤',er.slice(0,2));await b.close();process.exit(bad?1:0)})().catch(e=>{console.log('錯 '+e.message.slice(0,500));process.exit(1)});

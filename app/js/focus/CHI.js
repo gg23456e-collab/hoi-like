@@ -129,6 +129,8 @@ function warlordEval(C,T){let s=.35+((C.stab||0)-.5)+((T.stab!=null?.5-T.stab:0)
   const tl=T.vpLost/Math.max(1,T.vpOwn);if(tl>=.3)s+=.3;else if(T.war.length&&tl>0)s+=.15;else why.push(wlNear(T)?'敵軍已經到對方旁邊,但對方還沒有丟掉城市':'對方沒有受到戰火威脅');
   if(S.exp&&C.war.length){const si=surrenderInfo(C);if(si.total/si.thr>.6){s-=.2;why.push('我方戰況危急')}}
   const dv=t=>S.units.filter(u=>u.tag===t).length;if(dv(C.tag)>=3*Math.max(1,dv(T.tag)))s+=.1;else why.push('我方師團不到對方的 3 倍');
+  if(typeof bondOf==='function'){const b=bondOf(T.tag).v;s+=b/100;if(b<0)why.push('一起打過的仗讓對方吃了虧')}/* 一起打過的仗(bond.js) */
+  if(T.tag==='PRC'&&typeof yanEval==='function'){const y=yanEval();if((T.ideo==='com')!==(C.ideo==='com'))s+=y[0];s+=y[1];if(y[2])why.push(y[2])}/* 戰後談一次(yan.js) */
   return{s,ok:s>=.5,why}}
 function warlordScore(C,T){return warlordEval(C,T).s}
 /* 地方軍的意願從「不會接受」變成「會接受」時提醒玩家(同一個地方軍 WL_GAP 天內只提醒一次);還沒解鎖「邀請加入國民政府」時不提 */
@@ -222,9 +224,9 @@ FOCUS2.CHI=()=>[
 
 // ---------- 決議 ----------
 Object.assign(DECISIONS,{
-  chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,note:(t,N)=>{const T=N_(t);if(!T)return'';const e=warlordEval(N,T);return e.ok?'目前的意願:會接受':`目前的意願:不會接受(${e.why.join('、')||'整體條件不足'})`},
-    d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。\n對方正在和某國作戰、而我國沒有和那國交戰時(例如我國已經和日本停戰,對方還在抗日),不能邀請。\n和「盟友」的差別:加入統一戰線的地方軍是你的盟友,會自動一起對日作戰,但部隊由電腦指揮、工廠也不歸你;併入後領土、部隊、工廠都由你直接指揮,代價是穩定度與派系懲罰。',
-    cat:'pol',cost:50,cd:180,noT:'沒有可以邀請的地方軍系(都已併入、滅亡,正在和我國交戰,或正在和我國沒有交戰的國家作戰)。',targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)&&annexOK(N.tag,t)),
+  chi_invite:{n:t=>`邀請${nm(t)}加入國民政府`,note:(t,N)=>{const T=N_(t);if(!T)return'';const e=warlordEval(N,T),b=typeof bondTxt==='function'?bondTxt(t):'',p=Math.round(e.s*100),q=`${p<0?'−':''}${Math.abs(!e.ok&&p>=50?49:p)} 分,要 50 分`;return(e.ok?`目前的意願:會接受(${q})`:`目前的意願:不會接受(${q};${e.why.join('、')||'整體條件不足'})`)+(b?'。'+b:'')},
+    d:'對方以事件決定是否接受;下方顯示對方目前的意願與原因(穩定度、戰況、兵力比、一起打過的仗都會影響)。接受:領土、部隊、工廠併入;穩定度一次下降 5~10%;「派系林立」暫時加重 20%,180 天消退;併入的軍工廠 180 天內從 50% 恢復到 100%。\n對方正在和某國作戰、而我國沒有和那國交戰時(例如我國已經和日本停戰,對方還在抗日),不能邀請。\n和「盟友」的差別:加入統一戰線的地方軍是你的盟友,會自動一起對日作戰,但部隊由電腦指揮、工廠也不歸你;併入後領土、部隊、工廠都由你直接指揮,代價是穩定度與派系懲罰。',
+    cat:'pol',cost:50,cd:180,noT:'沒有可以邀請的地方軍系(都已併入、滅亡,正在和我國交戰、正在和我國沒有交戰的國家作戰,或還在戰後談好的互不侵犯期間)。',targets:N=>['SHX','GXC','YUN','XSM','PRC'].filter(t=>alive(t)&&!atWar(N.tag,t)&&annexOK(N.tag,t)&&!(t==='PRC'&&S.yan&&S.yan.k==='split'&&hasNap(N.tag,t))),
     fx:t=>[['fn',`事件:${nm(t)}決定是否接受`,N=>inviteWarlord(N,t)]],ai:(N,t)=>t!=='PRC'&&warlordScore(N,N_(t))>=.5},
   chi_relief:{n:'賑濟委員會',d:'戰亂與水旱災造成大量難民,由中央設立賑濟委員會統籌救濟,安定後方。180 天內穩定度目標值 +5%,但民生消費占比 +3%(救濟要花錢,可用於建造的民用工廠變少);期間再執行只會重設期限,不會疊加。穩定度越高,地方軍系越願意接受中央的邀請。',
     cat:'pol',cost:35,cd:180,open:true,vis:{f:N=>N.tag==='CHI',t:'中華民國'},avail:{f:N=>(N.stab||0)<.8,t:'穩定度低於 80%'},

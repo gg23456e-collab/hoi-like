@@ -1139,7 +1139,7 @@ function capNews(p,tag,old){const bt=typeof BT!=='undefined'&&BT.get(p),c={};let
 function ownBack(p,tag){const q=S.prov[p],k=P[p].tag;if(!S.exp||window.CAPT==='oldown'||q.o===tag||S.scw&&(tag==='SPA'||tag==='NSP')||alive(q.o)&&!atWar(tag,q.o))return false;
   return k===tag||!alive(k)&&(CHN_SET.has(k)&&CHN_SET.has(tag)||!!(N_(k)&&N_(k).anx===tag))}
 function capture(p,tag){const q=S.prov[p];if(q.c===tag)return;if(!atWar(tag,q.c))return;
-  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;if(q.c===tag&&ownBack(p,tag)){q.o=tag;if(P[p].tag!==tag)q.an=tag;delete q.hs}q.occK=null;q.capD=S.day;q.capBy=tag;{const W=N_(tag);if(W){(W._gain||(W._gain={}))[old]=S.day;if(P[p].tag===old&&old!==tag)(W.inv||(W.inv={}))[old]=S.day/* 打進過它的本土(戰後來訪的信用) */}}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;delete q.adm;/* 暫管地被打下來,原本的暫管約定就作廢 */q.lost=old;ctbCapture(p,old);
+  const old=q.c;q.c=(alive(q.o)&&allied(tag,q.o))?q.o:tag;if(q.c===tag&&ownBack(p,tag)){q.o=tag;if(P[p].tag!==tag)q.an=tag;delete q.hs}q.occK=null;q.capD=S.day;q.capBy=tag;{const W=N_(tag);if(W){(W._gain||(W._gain={}))[old]=S.day;if(P[p].tag===old&&old!==tag)(W.inv||(W.inv={}))[old]=S.day/* 打進過它的本土(戰後來訪的信用) */}}/* 戰線僵局判定:最後一次打下這個敵國省份的日子 */delete q.trt;delete q.adm;/* 暫管地被打下來,原本的暫管約定就作廢 */q.lost=old;if(typeof bondCity==='function')bondCity(p,tag,old);ctbCapture(p,old);
   // 國策「焦土」:本國核心省份失守時,工廠全部被破壞
   if(S.exp&&P[p].tag===old&&N_(old)&&mods(N_(old)).scorch&&(q.civ||q.mil)){q.civ=0;q.mil=0;if(old===S.player||tag===S.player)log(`${pname(p)}的工廠在撤退前被破壞(焦土命令)。`,'warn')}
   // 被佔領省份的建造工程取消
@@ -1468,7 +1468,7 @@ function retreat(d,by){if(d.rtd===S.day)return;const again=d.rtd!=null&&S.day-d.
   else if(p2Dunkirk(d)){}
   else if(S.exp&&breakout(d,by)){}
   else if(seaEvac(d)){}
-  else{d.dead=true;if(d.vol)volLost(d);if(typeof hmLoss==='function')hmLoss(d);if(typeof farLoss==='function')farLoss(d,by);p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;/* 協助殲滅(只是統計):被殲滅時,部隊就在隔壁圍著的其他交戰國 */{const h=new Set();for(const q of NB[d.p])if(q<NL)for(const v of S.at[q]||[])if(!v.sea&&v.tag!==by&&atWar(v.tag,d.tag))h.add(v.tag);for(const t of h)N_(t).stat.asKill=(N_(t).stat.asKill||0)+1}
+  else{d.dead=true;if(d.vol)volLost(d);if(typeof hmLoss==='function')hmLoss(d);if(typeof farLoss==='function')farLoss(d,by);if(typeof bondLoss==='function')bondLoss(d);p2UnitDead(d);{const X=S.deadAt=S.deadAt||{};X[d.id]={p:d.p,d:S.day};for(const k in X)if(S.day-X[k].d>90)delete X[k]}/* 戰報用:記下在哪裡被殲滅 */S.units=S.units.filter(x=>x!==d);S.at[d.p]=(S.at[d.p]||[]).filter(x=>x!==d);N_(d.tag).stat.lostDiv++;{const DN=N_(d.tag);DN.stat.mpLoss=(DN.stat.mpLoss||0)+UT(d).mp*d.str/* 統計:被消滅時剩下的兵力 */}if(N_(by))N_(by).stat.killDiv++;/* 協助殲滅(只是統計):被殲滅時,部隊就在隔壁圍著的其他交戰國 */{const h=new Set();for(const q of NB[d.p])if(q<NL)for(const v of S.at[q]||[])if(!v.sea&&v.tag!==by&&atWar(v.tag,d.tag))h.add(v.tag);for(const t of h)N_(t).stat.asKill=(N_(t).stat.asKill||0)+1}
     if(d.tag===S.player||by===S.player){S.annQ=S.annQ||{};const k=(d.tag===S.player?'L':'K')+d.p+':'+d.tag;const q=S.annQ[k]=S.annQ[k]||{p:d.p,tag:d.tag,mine:d.tag===S.player,n:{}};if(by===S.player&&q.cr==null&&typeof p2Credit==='function')q.cr=p2Credit(by,d.p);if(by===S.player&&typeof p2Rec==='function')p2Rec(by,d.p,'k');const nn=d.tag===S.player?UT(d).n:TPL[d.type].n;q.n[nn]=(q.n[nn]||0)+1}}}
 // 同一天、同一省的殲滅合併成一則戰報(列出師種與數量),避免洗版
 function flushAnnih(){if(S.brkQ){for(const q of Object.values(S.brkQ)){const me=q.t===S.player,N=q.n>1?q.n+' 個師':'一個師';
@@ -2201,7 +2201,7 @@ function mobInfo(N,extra){const pop=mobPop(N),sol=mobSoldiers(N)+(extra||0),r=po
 function mobMult(N){if(!S.exp||(typeof window!=='undefined'&&(window.CAPT==='nomob'||window.CAPT==='oldtrain')))return 1;if(N._mobD===S.day)return N._mobM;N._mobD=S.day;return N._mobM=mobInfo(N).mult}
 /* 和平併入的限制(0.44,所有國家相同):b 正在交戰的對象,a 也要在和它交戰,才能把 b 併進來;否則一併入戰爭就憑空消失,對方佔著的省份變成和平狀態下的佔領區(例如日中停戰後,仍在抗日的山西併入國民政府)。一起對同一個敵人作戰時不受限。CAPT=oldanx 關閉 */
 function annexOK(a,b){return !S.exp||typeof window!=='undefined'&&window.CAPT==='oldanx'||N_(b).war.every(x=>!alive(x)||atWar(a,x))}
-/* 滅亡當下的盟友與保證國:之後和談時會替它要求復國 */function revMark(t){N_(t).revBy=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&(allied(t,X.tag)||(X.guar||[]).includes(t))).map(X=>X.tag)}
+/* 滅亡當下的盟友與保證國:之後和談時會替它要求復國 */function revMark(t){N_(t).revBy=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&(allied(t,X.tag)||(X.guar||[]).includes(t))).map(X=>X.tag);/* 為什麼會開口(使者視窗的說明用):ov 附屬國、al 同陣營、gu 保證過獨立 */const w=N_(t).revWhy={};for(const x of N_(t).revBy)w[x]=N_(t).over===x?'ov':allied(t,x)?'al':'gu'}
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;revMark(b);
   S.prov.forEach(q=>{if(q.o===b){q.o=a;q.an=a/* 和平吞併:當地人口可以徵兵(投降後的佔領區不行) */}if(q.c===b)q.c=a});
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
