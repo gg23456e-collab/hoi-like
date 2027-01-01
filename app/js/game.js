@@ -263,9 +263,9 @@ function autoLines(N){const m=availMil(N);const w={inf:.38,mot:has(N,'mot1')?.05
      步兵裝備也缺時,只在兩者原本合計的工廠裡分(其他產線不動):先給步兵裝備留現有部隊的份(庫存要撐得過 180 天的消耗,撐不過就先保留補得上的工廠),再給坦克補現有裝甲師的份,剩下的留給步兵裝備;坦克不會比原本的比例少;步兵裝備不缺時可以從所有產線調,兩者合計最多占 75%。CAPT=oldtkw 恢復。
      最後看對手:比原本多出來的部分 × (交戰敵國的裝甲師總數 ÷ 自己的裝甲師數,最多 1);對手沒有坦克就照原本的產線。 */
   if(infDyn&&w.tank&&window.CAPT!=='oldtkw'&&typeof tkOn==='function'&&tkOn()&&N._tkU){
-    if(N._tkTd==null||S.day-N._tkTd>=20){N._tkTd=S.day;let tn=0;if(N.war.length&&m>0){const T=tankTpl(N),g=tankGap(N),U=N._tkU,room=N._infS?0:tankRoom(N)/* 步兵裝備不夠時不為新裝甲師加開 */;let short=0,pr=0,f=0;
+    if(N._tkTd==null||S.day-N._tkTd>=20){N._tkTd=S.day;let tn=0;N._tkS=0;/* 戰車不夠用(補火砲時看這個,arty.js) */if(N.war.length&&m>0){const T=tankTpl(N),g=tankGap(N),U=N._tkU,room=N._infS?0:tankRoom(N)/* 步兵裝備不夠時不為新裝甲師加開 */;let short=0,pr=0,f=0;
         for(const k in TANK_EQ){const p=U.p[k]||0;pr+=p;for(const l of N.lines)if(l.eq===k)f+=l.f;short+=Math.max(0,(U.u[k]||0)*60+(g[k]+(T[k]||0)*room)/3-(N.stock[k]||0)-p*60)}
-        if(short>0){const mn=Object.keys(T).sort((a,b)=>T[b]-T[a])[0]||'tank',perF=f>0&&pr>0?pr/f:.5/eqCost(N,mn);tn=Math.min(.75,(f+short/60/perF)/m)}}
+        if(short>0){N._tkS=1;const mn=Object.keys(T).sort((a,b)=>T[b]-T[a])[0]||'tank',perF=f>0&&pr>0?pr/f:.5/eqCost(N,mn);tn=Math.min(.75,(f+short/60/perF)/m)}}
       N._tkT=((N._tkT||0)+tn)/2;N._tkK=tankFoe(N)}
     const tw0=Object.values(w).reduce((a,b)=>a+b,0),t0=w.tank/tw0,i0=w.inf/tw0,tt=t0+Math.max(0,(N._tkT||0)-t0)*(N._tkK??1),it=N._infT||0;
     if(tt>t0){if(it>.05){const pool=i0+t0,t=Math.max(t0,Math.min(tt,pool-(N._infN||0)));w.tank=t*tw0;w.inf=(pool-t)*tw0}
