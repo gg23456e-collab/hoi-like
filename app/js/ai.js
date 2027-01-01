@@ -1265,7 +1265,7 @@ function aiInvade(N){if(typeof window!=='undefined'&&window.CAPT==='oldinv')retu
       if(near.length<3){if(better(t,val,needNear)&&portNear(t,dz))needNear={t,val,dz,nr:nearP(t)};continue}
       near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t,tag);if(!rt||rt.length>lim)continue;
       if(!invOff){if(convoyOld()){if(rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue}
-        else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||val>blocked.val)blocked={z:bz,val};continue}}}
+        else{const rw=routeWorst(tag,rt);/* 估計途中損失超過 37.5% 就不去(等於原本的 1.5 倍) */if(rw.ls>.375+1e-9){const bz=rw.z;if(!blocked||val>blocked.val)blocked={z:bz,val};continue}}}
       /* 只在估計打得下的目標裡挑(否則每次都挑價值最高、守軍最多的目標,算完打不過就整次放棄) */if(S.exp&&window.CAPT!=='invbest'&&ds>0){const ap8=near.map(([u])=>unitPow(u,t,true)).sort((a,b)=>b-a).slice(0,8).reduce((a,b)=>a+b,0)*.5;if(ap8<=ds*1.1)continue}
       if(!best||val>best.val)best={t,ds,val,us:near.map(x=>x[0]),from:near[0][0].p,rt,x}}}
   if(best){const cand=best.us;cand.sort((a,b)=>unitPow(b,best.t,true)-unitPow(a,best.t,true));let ap=0;const go=[];
@@ -1314,9 +1314,9 @@ function aiInvadeOld(N){if(!N.major||!N.war.length||S.day<(N._invT||0))return;N.
       if(near.length<3)continue;near.sort((a,b)=>a[1]-b[1]);const rt=seaRoute(near[0][0].p,t,tag);
       // 測試版:航線最多 6 個海域(原本 9,可以繞過半個非洲登陸開普敦);沿途每個海域敵方艦隊都不能比我方強(原本只看登陸海域)
       if(!rt||rt.length>lim)continue;
-      // 新規則:敵方比護航強 1.5 倍以內的航線可以接受(運輸途中損失 25~37%,和玩家同一套規則);被擋下時記住航線上最危險的海域,之後派主力艦隊去清場
+      // 新規則:估計途中損失 37.5% 以內的航線可以接受(和玩家同一條算式);被擋下時記住航線上最危險的海域,之後派主力艦隊去清場
       if(!invOff){if(convoyOld()){if(rt.some(zz=>{const c=seaControl(tag,zz);return c.en>c.mine}))continue}
-        else{const th=routeThreat(tag,rt);if(th>1.5){let bz=rt[0],bv=-1;for(const zz of rt){const v=seaThreat(tag,zz);if(v>bv){bv=v;bz=zz}}if(!blocked||ds<blocked.ds)blocked={z:bz,ds};continue}}}const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0]),from:near[0][0].p,rt}}
+        else{const rw=routeWorst(tag,rt);/* 估計途中損失超過 37.5% 就不去(等於原本的 1.5 倍) */if(rw.ls>.375+1e-9){const bz=rw.z;if(!blocked||ds<blocked.ds)blocked={z:bz,ds};continue}}}const sc=ds-PV[t]*.5;if(!best||sc<best.sc)best={t,ds,sc,us:near.map(x=>x[0]),from:near[0][0].p,rt}}
     if(!best){// 派主力艦隊去目標附近海域
       const f=fleets.sort((a,b)=>navStr(b)-navStr(a))[0];if(f.path.length)continue;
       // 打得贏才去清航線;打不贏就照舊去登陸點附近建立制海權(原本打不贏就整支艦隊留在母港不動)
