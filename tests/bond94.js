@@ -1,0 +1,23 @@
+// 0.94 一起打過的仗
+const {open}=require(process.env.H);let bad=0;const ok=(c,m,x)=>{console.log((c?'對 ':'錯 ')+m+' '+JSON.stringify(x??''));if(!c)bad++};
+(async()=>{const{b,p}=await open(94);const er=[];p.on('pageerror',e=>er.push(e.message));const r=await p.evaluate(()=>{const o={};window.ask=()=>{};window.showEvent=()=>{};
+ const ini=()=>{newGame('CHI',{exp:true});UI.started=true;UI.evq=[];rebuildIndex();refreshAll();computeSupply();computeAir();
+  S.fac.CN=S.fac.CN||{n:'中國統一戰線',leader:'CHI',m:[],c:'#5a7fc0'};for(const t of['CHI',...BOND_T])if(!N_(t).fac)joinFaction(t,'CN');for(const t of['CHI',...BOND_T]){if(!N_(t).war.includes('JAP'))N_(t).war.push('JAP');if(!N_('JAP').war.includes(t))N_('JAP').war.push(t)}S.ctb={};S.bond={};S.aidOut={}};
+ ini();const C=N_('CHI'),ev=t=>warlordEval(C,N_(t)).s;o.zero=BOND_T.map(t=>bondOf(t).v);const s0=ev('PRC');
+ ctbAdd('JAP','PRC',CTB_DD,673);o.alone=bondOf('PRC').v;ctbAdd('JAP','CHI',CTB_DD,10);o.dd=bondOf('PRC').v;o.ds=ev('PRC')-s0;ctbAdd('JAP','SHX',CTB_DD,100);o.shx=bondOf('SHX').v;
+ ctbAdd('CHI','PRC',CTB_DD,900);ctbAdd('CHI','CHI',CTB_DD,900);o.civil=bondOf('PRC').v;
+ /* 收復城市 */const sh=provByCity('上海'),hi=provByCity('廣島'),cap=(p,who,D)=>{S.prov[p].c='JAP';S.pdmg={[p]:D};capture(p,who)};
+ cap(sh,'PRC',{PRC:1});o.solo=bondRec('PRC').c.length;cap(sh,'CHI',{CHI:1,PRC:1});cap(sh,'PRC',{CHI:1});o.both=bondRec('PRC').c.slice();o.other=bondRec('SHX').c.length;cap(hi,'CHI',{CHI:1,PRC:1});o.abroad=bondRec('PRC').c.length;
+ /* 援助 */aidTrack('CHI','PRC',1000,500);o.aid=bondOf('PRC').L.find(x=>/援助/.test(x[0]));
+ /* 渡海 */S.prov[hi].c='CHI';S.prov[hi].o='JAP';const us=S.units.filter(u=>u.tag==='PRC').slice(0,3),cs=S.units.filter(u=>u.tag==='CHI').slice(0,2);us[0].p=hi;rebuildIndex();S.day=Math.ceil(S.day/5)*5+5;bondDay();o.sea1=bondRec('PRC').s;cs[0].p=hi;rebuildIndex();bondDay();o.sea2=bondRec('PRC').s>0;
+ /* 損失 */const v0=bondOf('PRC').v;us[1].p=sh;bondLoss(us[1]);o.home=bondRec('PRC').l.length;bondLoss(us[0]);const v1=bondOf('PRC').L.at(-1);bondLoss(cs[0]);const v2=bondOf('PRC').L.at(-1);us[2].p=hi;bondLoss(us[2]);const v3=bondOf('PRC').L.at(-1);S.day+=60;bondLoss(us[2]);o.loss=[v1,v2,v3,bondOf('PRC').L.at(-1)];
+ o.txt=bondTxt('PRC');o.note=DECISIONS.chi_invite.note('PRC',C);
+ bondRec('PRC').c=[sh,sh,sh,sh,sh,sh,sh];aidTrack('CHI','PRC',99999,0);o.max=bondOf('PRC').v;S.ctb={};S.aidOut={};S.bond.PRC={c:[],s:0,l:Array.from({length:40},()=>[hi,1,0])};o.min=bondOf('PRC').v;o.why=warlordEval(C,N_('PRC')).why;
+ window.CAPT='oldbond';o.off=[bondOf('PRC').v,bondTxt('PRC')];window.CAPT=undefined;
+ o.max90=(()=>{S.ctb={JAP:{PRC:[0,0,9999,0,0,0],CHI:[0,0,1,0,0,0]}};S.bond.PRC={c:[sh,sh,sh,sh,sh],s:1,l:[]};C.stab=.92;N_('PRC').stab=.6;N_('PRC').vpLost=0;C.war=[];if(!C.focus.done.includes('chi_council'))C.focus.done.push('chi_council');const r=[];for(let i=0;S.units.filter(u=>u.tag==='CHI').length<3*S.units.filter(u=>u.tag==='PRC').length&&i<400;i++)S.units.push({...cs[1],id:9e6+i});r.push(ev('PRC'));S.bond.PRC.l=Array.from({length:10},()=>[hi,1,0]);r.push(ev('PRC'));return r})();
+ ini();for(let i=0;i<20;i++)step();const sv=JSON.stringify(S);applySaveText(sv);o.save=bondTxt('PRC');return o});
+ ok(r.zero.every(x=>x===0),'開局沒有分數',r.zero);ok(r.alone===0,'我方沒打就不算一起',r.alone);ok(r.dd===10&&Math.abs(r.ds-.1)<1e-9,'前線兵力 +10 並算進意願',[r.dd,r.ds]);ok(r.shx===2,'山西同一套',r.shx);ok(r.civil===10,'內戰不算',r.civil);
+ ok(r.solo===0&&r.both.length===1&&r.other===0,'一起收復才算、同城一次',[r.solo,r.both,r.other]);ok(r.abroad===1,'中國以外的城市不算收復',r.abroad);ok(r.aid&&r.aid[1]===3,'援助',r.aid);ok(r.sea1===0&&r.sea2,'渡海要一起',[r.sea1,r.sea2]);
+ ok(r.home===0,'在中國的損失不扣',r.home);ok(r.loss[0][1]===-1&&r.loss[1][1]===-.5&&r.loss[2][1]===-1&&r.loss[3][1]===-2,'損失扣分',r.loss);ok(/分,要 50 分/.test(r.note)&&/一起打過的仗/.test(r.note),'面板',r.note);
+ ok(r.max===20&&r.min===-10,'上下限',[r.max,r.min]);ok(r.why.some(x=>/吃了虧/.test(x)),'扣分寫進原因',r.why);ok(r.off[0]===0&&r.off[1]==='','關閉',r.off);ok(r.max90[0]>=.5&&r.max90[1]<.5,'加滿才夠到門檻',r.max90);ok(/一起打過的仗/.test(r.save),'存讀檔',r.save);ok(!er.length,'沒有錯誤',er.slice(0,2));
+ await b.close();process.exit(bad?1:0)})().catch(e=>{console.log('錯 '+e.message.slice(0,500));process.exit(1)});
