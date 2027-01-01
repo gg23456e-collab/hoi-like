@@ -9,7 +9,7 @@ const R=await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 ')+n+
  const pick=(q,n)=>{const o=q.op.find(o=>o[0].startsWith(n));if(!o)throw new Error('沒有選項 '+n+':'+q.op.map(o=>o[0]).join('|'));o[1]()};
  const ctx=(P0,g,h,me)=>({n:1,P:P0,h,me,pers:{},used:0,g,mine:null});
  /* 開會條件 */
- nw('GER');only('GER');ok('一國不開',!rdtOpen());only('GER','SOV');ok('兩國就開',(rdtOpen()||[]).length===2);N_('GER').lastWar=N_('SOV').lastWar=S.day-179;ok('停戰不到半年不開',!rdtOpen());N_('GER').lastWar=S.day-180;ok('半年後開',!!rdtOpen());
+ nw('GER');only('GER');ok('一國不開',!rdtOpen());only('GER','SOV');ok('兩國就開',(rdtOpen()||[]).length===2);N_('GER').lastWar=N_('SOV').lastWar=S.day-179;ok('停戰不到半年不開',!rdtOpen());N_('GER').lastWar=S.day-180;ok('只有一國滿半年,另一國還不能坐',!rdtOpen());N_('SOV').lastWar=S.day-180;ok('半年後開',!!rdtOpen());
  S.warStart={};ok('沒和大國打過仗不開',!rdtOpen());window.CAPT='notable';S.warStart['GER-SOV']=1;ok('可以關掉',!rdtOpen());window.CAPT='';
  {/* 一年一次、輪流出題 */nw('GER');only('GER','SOV','USA');const H=[];const d0=S.day;for(let i=0;i<1200;i++){S.day++;rdtDay();for(const q of Q)if(q.op){H.push([S.day-d0,S.rdt.h]);const o=q.op.find(o=>o[0]==='反對'||o[0]==='不還')||q.op[0];o[1]()}Q=Q.filter(q=>0)}const n=S.rdt.n;ok('三年多開四次',n===4,[n,H]);ok('輪流',new Set(S.rdt.L.slice(0,3).map(z=>z.h)).size===3,S.rdt.L.map(z=>[z.h,z.t,z.yes.join(),z.ok]))}
  {/* 調停 */nw('SWI');war('ENG','JAP',1100);S.rdt=null;only('GER','SOV','USA','ENG','JAP');const g=rdtTopics(['GER','SOV','USA']).find(g=>g.k==='med');ok('有調停題目',!!g,g&&[g.a,g.b,g.d0]);const b0=pnSum(pnBase('ENG','JAP',{})),k0=pnSum(pnBase('GER','SOV',{}));
