@@ -458,8 +458,8 @@ function seaRoute(from,to,tag){const A=P[from].s,B=new Set(P[to].s);if(!A.length
 // 每個海域到目標省份沿岸海域的距離(格數;0 = 目標沿岸海域本身)
 function seaDistTo(to,tag){const d=new Map();const q=[];for(const z of P[to].s){d.set(z,0);q.push(z)}
   for(let i=0;i<q.length;i++){const z=q[i],v=d.get(z);for(const y of seaNb(z,tag))if(!d.has(y)){d.set(y,v+1);q.push(y)}}return d}
-function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow*shipMul(f,k);return s*m.nav*p2MedNav(f)}
-function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow*shipMul(f,k);return s*m.nav*p2MedNav(f)}
+function navStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)s+=f.ships[k]*SHIPS[k].pow*shipMul(f,k);return s*m.nav*p2MedNav(f)*fleetOil(N_(f.tag))}
+function surfStr(f){const m=mods(N_(f.tag)||{done:[]});let s=0;for(const k of SHIP_KEYS)if(k!=='ss')s+=f.ships[k]*SHIPS[k].pow*shipMul(f,k);return s*m.nav*p2MedNav(f)*fleetOil(N_(f.tag))}
 /* 制海權不足的原因:雙方戰力(相鄰海域的艦隊算四成)與敵艦在哪片海域 */function seaCtlTxt(tag,z){const c=seaControl(tag,z),at={};for(const f of S.fleets)if(atWar(tag,f.tag)&&(f.z===z||SEA(z).n.includes(f.z))&&surfStr(f)>0)at[f.z]=(at[f.z]||0)+surfStr(f)*(f.z===z?1:.4);
   const L=Object.keys(at).sort((a,b)=>at[b]-at[a]).slice(0,3).map(x=>SEA(+x).name);return `我方戰力 ${Math.round(c.mine)}、敵方 ${Math.round(c.en)}${L.length?`(敵艦在${L.join('、')})`:''}${c.mine<=0?',要先派水面艦隊過去':',要不低於敵方'};旁邊海域的艦隊算四成`}
 function seaControl(tag,z){let mine=0,en=0;for(const f of S.fleets){const w=f.z===z?1:SEA(z).n.includes(f.z)?.4:0;if(!w)continue;const s=surfStr(f)*w;if(allied(tag,f.tag))mine+=s;else if(atWar(tag,f.tag))en+=s}return{mine,en}}

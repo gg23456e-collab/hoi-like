@@ -66,6 +66,9 @@ function resTick(){const NS=Object.values(S.nations).filter(n=>n.alive);
 function lineResMult(N,eq){const nd=RES_NEED[eq];if(!nd||!N.rr)return 1;let r=1;for(const k in nd)r=Math.min(r,N.rr[k]);const rp=mods(N).resPen||0;if(rp)r=1-(1-r)*(1-Math.min(1,rp));/* resPen:缺資源懲罰減輕 */return .3+.7*r}
 function dockResMult(N){if(!N.rr)return 1;let r=1;for(const k in DOCK_NEED)r=Math.min(r,N.rr[k]);return .3+.7*r}
 function fuelMult(N){if(!N||!N.rr)return 1;return .75+.25*N.rr.oil}
+/* 艦隊缺油(0.93):跟裝甲師、飛機同一條規則,完全沒有石油時戰力剩 75%。所有國家相同。CAPT=oldfoil 關閉 */
+const fleetOil=N=>S.exp&&window.CAPT!=='oldfoil'?fuelMult(N):1;
+function fleetOilTxt(f){const k=fleetOil(N_(f.tag));return k<.995?`缺油(戰力少 ${Math.round((1-k)*100)}%)`:''}
 // 可出口量
 function surplus(N,k){if(!N.rp)return 0;return N.rp[k]-N.rd[k]-((N.rx&&N.rx[k])||0)}
 function bestSeller(N,k,amt){let bu=0,best=null,bv=(amt||TRADE_UNIT)-.01;for(const X of Object.values(S.nations)){if(!X.alive||X.tag===N.tag||atWar(N.tag,X.tag))continue;if(window.CAPT==='oldally'?X.fac&&N.fac&&X.fac!==N.fac&&N.war.some(e=>allied(X.tag,e)):tradeFoe(N.tag,X.tag))continue;if(embargoed(X.tag,N.tag))continue;const s=surplus(X,k);if(grvOn()){/* 先找最便宜的,一樣便宜再找餘量多的 */if(s<=(amt||TRADE_UNIT)-.01||sellRoom(X.tag,N,k)<(amt||TRADE_UNIT)-.01)continue;const u=tradeUp(N,X.tag);if(!best||u<bu-1e-9||Math.abs(u-bu)<=1e-9&&s>bv){best=X;bu=u;bv=s}continue}if(s>bv){bv=s;best=X}}return best}
