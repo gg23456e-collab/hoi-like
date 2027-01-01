@@ -118,15 +118,22 @@ function airDay(noLoss){S.zair={};const NS=Object.values(S.nations).filter(n=>n.
           let bi=0;if(S.exp)for(const t in fac){const v=mods(N_(t)).bmbInt||0;if(v>bi&&homeZone(t,z))bi=v}/* 日本「本土防空」:攔截來襲轟炸機 */
           loss.push([N,zs,'bmb',w.bmb*(.0006*aa+.0005)*(1+bi)*(S.exp?Math.max(.2,1+(mods(N).bmbLoss||0)):1)/* 區域轟炸、第八航空軍 */])}}
       if(w.nav>0&&N.war.length){for(const s of A.seas){const en=S.fleets.filter(f=>f.z===s&&atWar(N.tag,f.tag));if(!en.length)continue;
-          const dmg=w.nav*mods(N).navb*sup*.012/en.length*(S.exp&&MED_SEAS.has(s)?1+(mods(N).medTorp||0):1);/* 國策「魚雷轟炸」 */for(const g of en){const cn=S.exp?(mods(N_(g.tag)).coastNav||0):0;applyNavDmg(g,cn&&homeZone(g.tag,z)?dmg*(1-cn):dmg,N.tag);/* 義大利「本土防空」:本國沿岸艦隊 */
-            const aaS=g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5;loss.push([N,zs,'nav',Math.min(w.nav*.02,aaS*.03)])}}}
+          const dmg=w.nav*mods(N).navb*sup*.012/en.length*(S.exp&&MED_SEAS.has(s)?1+(mods(N).medTorp||0):1);/* 國策「魚雷轟炸」 */for(const g of en){const s0=N.tag===S.player?{...g.ships}:null;const cn=S.exp?(mods(N_(g.tag)).coastNav||0):0;applyNavDmg(g,cn&&homeZone(g.tag,z)?dmg*(1-cn):dmg,N.tag);/* 義大利「本土防空」:本國沿岸艦隊 */
+            const aaS=g.ships.cv*6+g.ships.bb*2+g.ships.cl+g.ships.dd*.5;loss.push([N,zs,'nav',Math.min(w.nav*.02,aaS*.03),null,1]);if(s0)nvHit(s,s0,g)}}}
       if(w.cas>0&&N.war.length){// 近接支援只在有戰鬥時承受防空損失
         let aa=0,bt=0;for(const b of (S.battles||[]))if(PAZ[b.E]===z&&(allied(N.tag,b.at)||allied(N.tag,b.dt))){bt++;aa+=S.prov[b.E].aa||0}
         if(bt)loss.push([N,zs,'cas',w.cas*(.0012+.0005*aa/bt)])}}}
-  for(const[N,z,k,l,kil]of loss){if(!(l>0))continue;const w=N.wing[z];if(!w)continue;const v=Math.min(w[k],l);if(kil)for(const[u,f]of kil)ctbAdd(N.tag,u,CTB_AIR,v*f);w[k]-=v;if(w[k]<1)w[k]=0;N.stock[k]=Math.max(0,N.stock[k]-v);if(N.rcv)aidUse(N,k,v);N.stat.lostAir=(N.stat.lostAir||0)+v}
+  for(const[N,z,k,l,kil,fl]of loss){if(!(l>0))continue;const w=N.wing[z];if(!w)continue;const v=Math.min(w[k],l);if(k==='nav'&&N.tag===S.player)nvLoss(v,fl);if(kil)for(const[u,f]of kil)ctbAdd(N.tag,u,CTB_AIR,v*f);w[k]-=v;if(w[k]<1)w[k]=0;N.stock[k]=Math.max(0,N.stock[k]-v);if(N.rcv)aidUse(N,k,v);N.stat.lostAir=(N.stat.lostAir||0)+v}
   {const w={};for(const f of S.fleets)if(!SHIP_KEYS.some(k=>f.ships[k]>0)&&f.tag===S.player)(w[f.z]=w[f.z]||[]).push(f);for(const z in w)log(wipeSmall(w[z],+z,true)||`我方${w[z].length>1?w[z].length+' 支艦隊':'一支艦隊'}在${SEA(+z).name}遭敵機擊沉,全軍覆沒!${wipeTxt(w[z])}`,'bad')}
   S.fleets=S.fleets.filter(f=>SHIP_KEYS.some(k=>f.ships[k]>0));
 }
+/* 玩家的海軍轟炸機:每月一則,寫出炸了哪裡的艦隊、擊沉什麼、損失多少和原因(只記錄,不影響結算) */
+const nvR=()=>S.nvb=S.nvb||{z:{},s:{},a:0,f:0};
+function nvHit(z,s0,g){const R=nvR();R.z[z]=(R.z[z]||0)+1;for(const k of SHIP_KEYS){const d=(s0[k]||0)-(g.ships[k]||0);if(d>0)R.s[k]=(R.s[k]||0)+d}}
+function nvLoss(v,fl){const R=nvR();if(fl)R.a+=v;else R.f+=v}
+function nvMonth(){const R=S.nvb;if(!R||dateOf(S.day).d!==1)return;delete S.nvb;const zs=Object.entries(R.z).sort((a,b)=>b[1]-a[1]).map(x=>SEA(+x[0]).name),a=Math.round(R.a),f=Math.round(R.f);if(!zs.length&&a+f<5)return;
+  const sk=SHIP_KEYS.filter(k=>R.s[k]).map(k=>`${SHIPS[k].n} ${R.s[k]} 艘`).join('、'),ls=[a&&`敵艦防空 ${a} 架`,f&&`敵方戰鬥機 ${f} 架`].filter(Boolean).join('、');
+  log(`海軍轟炸機上個月${zs.length?`攻擊${zs.slice(0,3).join('、')}${zs.length>3?` 等 ${zs.length} 片海域`:''}的敵艦,${sk?`擊沉${sk}`:'沒有擊沉敵艦'}`:'沒有找到敵艦'}。損失:${ls||'沒有'}。`,'','mil')}
 // ---------- 空降 ----------
 /* 0.44.2:運輸機要載得動才能跳。每師要 PARA_TR 架,損失 PARA_LOSS 架,其餘 PARA_BUSY 天後才能再出動;同一個師 PARA_REST 天內不能再跳。
    原本每師只用掉 8 架、沒有載運量:376 架一次空降 39 個師,跳完馬上又能再跳,可以一路跳過整條戰線。N.paraOut=[{z:空域,n:架數,d:回來的日子}] */
@@ -191,7 +198,7 @@ function aiAir(N){if(!AIR_KEYS.some(k=>(N.stock[k]||0)>=1)){N.wing={};return}
   const alF={};/* 只有盟軍在守的前線 */for(const z in front){const w=why[z];if(front[z]>=1&&w&&!w.own&&w.bat&&S.exp&&window.CAPT!=='oldmain'&&window.CAPT!=='oldftr'&&!airMain(tag,z)){w.sup=1;alF[z]=front[z];continue}/* 只影響戰鬥機;支援機、轟炸機照舊跟著部隊 */if(front[z]<1||w&&!w.own&&!w.bat){if(front[z]>=1)alF[z]=front[z];delete front[z]}}
   for(const[z,v]of Object.entries(home)){const w=why[z]||(why[z]={en:0,bat:0,div:0,own:true});const cap=PAZ[N.capital]===+z;w.home=1;w.fac=Math.round(v-(cap?3:0));w.cap=cap}
   N.airWhy=why;
-  if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z))naval[z]=(naval[z]||0)+navStr(f)}
+  if(N.war.length)for(const f of S.fleets){if(!atWar(tag,f.tag))continue;const z=SAZ[f.z-NL];if(z>=0&&reach.has(z)&&(window.CAPT==='oldnvz'||supAt(tag,z)>=.4)/* 0.97:和戰略轟炸相同,制空權不到 40% 的空域不去 */)naval[z]=(naval[z]||0)+navStr(f)}
   /* 玩家手動調整過的空域鎖定:自動部署不改動那裡的飛機,也不把那些飛機算進可分配的數量 */
   /* 設成 0 架的空域沒有飛機紀錄(clipWings 會刪掉),一樣算鎖定 */const LK={};for(const z in (N.airLock||{}))LK[z]=N.wing&&N.wing[z]||{ftr:0,cas:0,bmb:0,nav:0,trp:0};
   const filt=o=>{const r={};for(const[k,v]of Object.entries(o))if(reach.has(+k)&&v>0&&!LK[k])r[k]=v;return r};

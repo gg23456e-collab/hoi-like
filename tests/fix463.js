@@ -3,10 +3,10 @@ const {open}=require(process.env.H),fs=require('fs');(async()=>{const {b,p}=awai
 console.log(await p.evaluate(async()=>{const out=[],ok=(c,t)=>out.push((c?'過 ':'錯 ')+t);window.ask=()=>{};const wait=()=>new Promise(r=>setTimeout(r,30));
  const ng=t=>{newGame(t,{exp:true});UI.started=true;UI.evq=[];UI.evOpen=false;rebuildIndex();refreshAll();computeSupply();computeAir()};
  // 結束畫面與回憶錄
- ng('JAP');for(const N of Object.values(S.nations))N.war=[];const wh=provByCity('武漢'),nj=provByCity('南京');for(const i of[wh,nj])S.prov[i].c='JAP';for(const i of[wh,nj])addUnit('JAP','inf',i,1,1);S.units.filter(u=>u.tag==='JAP'&&u.p===nj).forEach(u=>u.gar=true);rebuildIndex();
- const B=epiBare(epiAway()).map(pname);ok(B.includes('武漢')&&!B.includes('南京'),'會沒有守軍的省份:'+B.join('、'));
+ ng('JAP');for(const N of Object.values(S.nations))N.war=[];const wh=provByCity('武漢'),nj=provByCity('南京');for(const i of[wh,nj])S.prov[i].c='JAP';for(const i of[wh,wh,nj])addUnit('JAP','inf',i,1,1);S.units.filter(u=>u.tag==='JAP'&&u.p===nj).forEach(u=>u.gar=true);rebuildIndex();
+ /* 0.97.0 起會變空的省各留一個師 */const A0=epiAway(),B=epiBare(A0);ok(!B.length&&A0.left.length===1&&A0.left[0].p===wh&&A0.go.some(u=>u.p===wh),'會變空的省留一個師:'+A0.left.map(u=>pname(u.p)).join('、'));
  epiShow({d:S.day,h:'測試',s:'測試',n:['一','二','三']},true);let bs=[...document.querySelectorAll('#modal .btns button')];ok(/讓部隊回家/.test(bs[0].textContent)&&bs[0].classList.contains('pri')&&bs.length===4,bs.map(x=>x.textContent).join(' | '));
- bs[0].click();await wait();const tx=document.getElementById('modal').textContent;ok(/沒有守軍.*武漢/.test(tx),'確認視窗列出省份');UI.evOpen=false;UI.evq=[];
+ bs[0].click();await wait();const tx=document.getElementById('modal').textContent;ok(/1 個省會變成沒有守軍,各留一個師/.test(tx),'確認視窗寫出留下的師');UI.evOpen=false;UI.evq=[];
  chron('測試','mail');__ui.showMemoir(0);ok(parseInt(getComputedStyle(document.getElementById('memo')).paddingLeft)>=16,'回憶錄有留白');document.querySelector('#modal [data-close]').click();
  // 柿子
  const q=epiLetters({cap:N_('JAP').capital,own:[],hasCap:true,s:S.day,lost:0,gens:0,hold:null})[2];const E=epiS(),n=()=>S.chron.filter(c=>/柿子/.test(c.msg)).length;const at=(y,m,d)=>{S.day=dayOf(y,m,d);E.q=[{...q,d:0}];UI.evOpen=false;UI.evq=[];if(S.ltr)S.ltr.last=0;epiMail();return n()};

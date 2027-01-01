@@ -9,8 +9,7 @@ const afS=N=>N.af=N.af||{last:null,v:{}};
 const afP=(me,t)=>{const N=N_(me);return N&&N.af&&N.af.v[t]||null};
 const afSub=(me,t)=>alive(t)&&N_(t).over===me;
 /* 我國手上屬於對方的土地(同一個國家的不同政府、中國各勢力之間不算;東北對中國各勢力是收復的本土,滿洲國不派代表來要) */
-const afCn=(me,t)=>CHN_SET.has(me)&&(CHN_SET.has(t)||t==='MAN');
-function afLand(me,t){return afCn(me,t)||OCC_SAME[t]===me?[]:retList(me,t)}
+function afLand(me,t){return cnHome(me,t)||OCC_SAME[t]===me?[]:retList(me,t)}
 /* 談得成的對象:附屬國,或有土地在我國手上的國家;已經滅亡的要連首都都在我國手上才能復國 */
 function afCan(me,t){return t!==me&&(afSub(me,t)||(alive(t)?afLand(me,t).length>0:afLand(me,t).length>0&&retDead(me).includes(t)))}
 function afList(me){const L=Object.values(S.nations).filter(X=>X.alive&&afCan(me,X.tag)).map(X=>X.tag);for(const t of retDead(me))if(!L.includes(t)&&afCan(me,t))L.push(t);return L}

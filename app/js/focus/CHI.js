@@ -146,7 +146,9 @@ const WL_SAY={SHX:['太原的倉庫,鑰匙有兩把。一把先給你,另一把�
   PRC:['行李很少,書比較多。搬進去以前,先借一張桌子開會。','仗一起打,窯洞還是我們自己住。','上次說的還算數。茶可以再喝一杯。','您上次問的時候,窯洞還有空房。現在住滿了。','您上次問的時候,窯洞還有空房。現在住滿了。','茶是剛泡的,您先喝。那件事,等您喝完我們再不答應一次。'/* 第二次、第三次、第四次、第五次以後的婉拒 */]};
 /* 玩家是國民政府、對方由電腦決定:視窗寫出對方的話和實際結果(數字取併入前後的差,不另外算) */
 /* 第幾次婉拒:S.wlNo[t] = 之前婉拒過幾次(0.84.1 以前的存檔只知道有沒有婉拒過) */
-function wlNo(t){const M=S.wlNo=S.wlNo||{},n=M[t]!=null?M[t]:S.ltr&&S.ltr.m&&S.ltr.m['annex:'+t]?1:0;M[t]=n+1;return WL_SAY[t][Math.min(1+n,WL_SAY[t].length-1)]}
+/* 聯合政府守滿一年以後,延安換一句話(和「茶是剛泡的」輪流) */const WL_HELD='窯洞的鑰匙,您也有一把。開會我們過去,睡覺還是回來睡。';
+function wlNo(t){if(t==='PRC'&&S.yan&&S.yan.k==='held'){const n=S.yan.no=(S.yan.no||0)+1;wlNo0(t);return n%2?WL_HELD:WL_SAY.PRC[WL_SAY.PRC.length-1]}return wlNo0(t)}
+function wlNo0(t){const M=S.wlNo=S.wlNo||{},n=M[t]!=null?M[t]:S.ltr&&S.ltr.m&&S.ltr.m['annex:'+t]?1:0;M[t]=n+1;return WL_SAY[t][Math.min(1+n,WL_SAY[t].length-1)]}
 function wlReply(C,t,ev){const T=N_(t),n=nm(t),q=`${T.leader||n}回覆:「${ev.ok?WL_SAY[t][0]:wlNo(t)}」`,cnt=()=>{const o={p:0,civ:0,mil:0,dock:0,u:0};for(let i=0;i<NL;i++){const x=S.prov[i];if(x.c===C.tag){o.p++;o.civ+=x.civ;o.mil+=x.mil;o.dock+=x.dock}}for(const u of S.units)if(u.tag===C.tag&&!u.dead)o.u++;return o};
   const out=(ti,h,L)=>{log(`${h}${q}`,ev.ok?'good':'warn','dip');if(typeof showEvent==='function')showEvent(null,ti,`${h}\n\n${q}\n\n${L.map(x=>'・'+x).join('\n')}`,[['了解',()=>{}]])};
   if(!ev.ok){ltrMark('annex',t);const cd=(C.decCd||{})['chi_invite:'+t]-S.day,dd=DECISIONS.chi_invite.cd;out(`${n}的回覆`,`${n}婉拒了國民政府的邀請。`,[`主要原因:${ev.why.join('、')||'整體條件不足'}。`,'領土、部隊、工廠都沒有變化。',`${cd>0?cd:dd} 天後可以再邀請;原因沒有改變的話,再次邀請也會被婉拒。`]);return}

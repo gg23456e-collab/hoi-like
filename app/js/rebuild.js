@@ -15,10 +15,13 @@ function rbTxt(N,k){const w=N.rb&&N.rb[k];if(!w)return '';return `正在${k==='c
 /* 先找和首都連在一起的港口,沒有才用海外的(荷蘭的機器原本在巴達維亞卸船) */
 function rbPort(t){const cap=N_(t).capital,H=new Set();if(cap!=null&&cap>=0){H.add(cap);for(const i of H)for(const q of NB[i])if(q<NL&&P[q].tag===t)H.add(q)}
   let b=-1;const v=i=>(H.has(i)?1e4:0)+PV[i];for(let i=0;i<NL;i++)if(P[i].tag===t&&S.prov[i].c===t&&P[i].s.length&&!hostileAdj(t,i)&&(b<0||v(i)>v(b)))b=i;return b}
+/* 兩國首都之間有走得到的陸路(只走兩國和同盟的地方):坐火車,到首都;不然在對方的港口卸船 */
+function rbLand(a,b){const A=N_(a).capital,B=N_(b).capital;if(A==null||B==null||A<0||B<0)return false;const H=new Set([A]);for(const i of H){if(i===B)return true;for(const q of NB[i])if(q<NL&&!H.has(q)){const c=S.prov[q].c;if(c===a||c===b||allied(a,c)||allied(b,c))H.add(q)}}return false}
+function rbAt(a,t){const c=N_(t).capital;if(rbLand(a,t))return `在${pname(c)}到站`;const h=rbPort(t);return h>=0?`在${pname(h)}卸船`:`運到${pname(c)}`}
 function rbSay(N,m){if(N.tag!==S.player)return;log(m,'good');if(typeof chron==='function')chron(m,'aid')}
 function rbDoneCity(N,p){const q=S.prov[p];if(q.civ+q.mil+q.dock>=q.sl)q.sl++;q.civ++;const one=!N.rbN&&pname(p)!=='南京';N.rbN=(N.rbN||0)+1;rbSay(N,`${pname(p)}的重建完工了。${one?'工廠的煙囪又開始冒煙。':''}`)}
-function rbDoneAid(N,t){postBuild(N_(t),1);N.aidB=N.aidB||{};if(N.aidB[t]==null)N.aidB[t]=S.day;const h=rbPort(t);
-  rbSay(N,`我國援助${nm(t)}重建,第一批機器${h>=0?`在${pname(h)}卸船`:`運到${pname(N_(t).capital)}`}。`);if(t===S.player){const m=`${nm(N.tag)}援助我國重建,第一批機器${h>=0?`在${pname(h)}卸船`:`運到${pname(N_(t).capital)}`}。`;log(m,'good');if(typeof chron==='function')chron(m,'aid')}}
+function rbDoneAid(N,t){postBuild(N_(t),1);N.aidB=N.aidB||{};if(N.aidB[t]==null)N.aidB[t]=S.day;const at=rbAt(N.tag,t);
+  rbSay(N,`我國援助${nm(t)}重建,第一批機器${at}。`);if(t===S.player){const m=`${nm(N.tag)}援助我國重建,第一批機器${at}。`;log(m,'good');if(typeof chron==='function')chron(m,'aid')}}
 /* 沒有戰爭時已經不可能完工(城市割讓、對方滅亡或成為敵人):取消,點數退回,次數也還回來 */
 function rbCancel(N,k,key,why){delete N.rb[k];N.pp=(N.pp||0)+RB_PP;N.decDone=(N.decDone||[]).filter(x=>x!==key);if(N.decDoneD)delete N.decDoneD[key];if(N.tag===S.player)log(`${why},重建取消,退回 ${RB_PP} 政治點數。`,'warn')}
 function rbDay(){if(!rbOn())return;for(const N of Object.values(S.nations)){const R=N.rb;if(!R||!N.alive||N.war.length)continue;let ch=false;

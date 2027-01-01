@@ -91,6 +91,7 @@ function chronFlips(){const me=S.player,X=chronX();for(let i=0;i<NL;i++){if(PV[i
 function chronEndText(){const C=S.chron||[],X0=chronX(),X={...X0},me=S.player,L=[];/* 投降當天的結局視窗比當天的殲滅紀錄早開:還沒記進去的先加上 */for(const q of Object.values(S.annQ||{})){const n=Object.values(q.n).reduce((a,b)=>a+b,0);if(q.mine)X.lost+=n;else if(q.en)X.kill+=n}if(!C.length)return '';
   /* 開局就在打的戰爭(例如義大利與衣索比亞)沒有宣戰紀錄,從 warStart 找;取最早的 */const ws=Object.entries(S.warStart||{}).filter(([k])=>k.split('-').includes(me)).map(([,d])=>d);const w1=C.find(l=>l.k==='war');const w=w1||ws.length?{d:Math.min(w1?w1.d:1e9,...ws)}:null;if(w){const m=Math.max(0,Math.round((S.day-w.d)/30.44));L.push(`從${dstr(w.d)}的第一場戰爭算起,過了 ${m>=12?Math.floor(m/12)+' 年'+(m%12?` ${m%12} 個月`:''):m+' 個月'}。`)}
   const fl=Object.entries(X.flip).filter(([,n])=>n>=2).sort((a,b)=>b[1]-a[1]).slice(0,2);if(fl.length)L.push(`${fl.map(([p,n])=>`${pname(+p)}易手 ${n} 次`).join(',')}。`);
+  if(S.yan&&S.yan.k==='held'&&['CHI','PRC'].includes(me))L.push('兩邊借了一張桌子,坐滿了一年。');
   if(X.lost||X.kill)L.push(`${X.lost?`我國有 ${X.lost} 個師被殲滅,再也沒有回來`:'我國沒有整師被殲滅'}${X.kill?`;我軍殲滅敵軍 ${X.kill} 個師`:''}。`);
   if(X.gens)L.push(`${X.gens} 位將領離開後沒有再回來。`);
   if(X.hold&&X.hold.d>=180)L.push(`守得最久的是${pname(X.hold.p)}:${X.hold.a||'我軍'}在那裡擋了 ${X.hold.d>=365?(X.hold.d/365).toFixed(1)+' 年':X.hold.d+' 天'}。`);

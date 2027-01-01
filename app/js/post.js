@@ -87,10 +87,12 @@ function envOk(a,b){const A=N_(a),B=N_(b);if(!A||!B||!A.alive||!B.alive||A.over|
   return!Object.values(S.nations).some(M=>M.alive&&M.war.length&&(M.tag!==a&&allied(M.tag,a)&&atWar(M.tag,b)||M.tag!==b&&allied(M.tag,b)&&atWar(M.tag,a)))}
 /* 停戰那天,對方是不是跟著宗主國和我國交戰的附屬國(它後來獨立,原本的開戰紀錄已經清掉):回傳宗主國 */
 function envWas(t,k){const d=S.peaceT[k];if((S.warStart||{})[k]!=null)return null;const c=(S.confs||[]).filter(c=>c.t===t&&c.d<d).pop(),g=c&&(c.lots||[]).find(L=>L.kind==='gov'&&L.win);return g&&(S.caps||[]).some(x=>x.t===g.win&&x.d===d)?g.win:null}
+const ENV_SAY=['他說,這次不是來談停戰的。','他帶了兩枝筆,一枝備用。他說,這種事不能因為沒有墨水再等一年。','條約只有兩頁。他說,停戰的那一份比較厚。','他說邊界的檢查站還在,只是這次有人幫他提行李。','他把條約放在桌上,先問附近有沒有郵局。他想寄一張明信片回家。'];
+/* 輪著用,全部說過才會重複 */const envSay=()=>{const n=S.envS==null?(S.seed>>>0)%ENV_SAY.length:S.envS+1;S.envS=n;return ENV_SAY[n%ENV_SAY.length]};
 function envWeek(){if(!S.exp||window.CAPT==='noenvoy'||S.day%7||S.conf)return;const E=S.env=S.env||{};let me=0;
   for(const k in S.peaceT||{}){if(E[k]!=null||S.day-S.peaceT[k]<ENV_DAYS)continue;const[a,b]=k.split('-');if(!envOk(a,b))continue;
     if(a!==S.player&&b!==S.player){E[k]=S.day;addNap(a,b,ENV_NAP);continue}
     if(me||S.envD!=null&&S.day-S.envD<ENV_GAP)continue;me=1;E[k]=S.day;S.envD=S.day;const t=a===S.player?b:a,P0=S.player,y=Math.floor((S.day-S.peaceT[k])/365),was=envWas(t,k);
-    ask(P0,'舊敵人的使者',`${nm(t)}的使者到了。停戰已經 ${y} 年,他帶來一份互不侵犯條約。\n\n${was?`那時${nm(t)}是${(NATION_DEF[was]||[was])[0]}的附屬國,跟著它和我國交戰。他說,那場仗不是他們選的,條約是。`:'他說,這次不是來談停戰的。'}\n\n・期限五年,期間${nm(t)}不會主動攻擊我國\n・我國對${nm(t)}宣戰會撕毀條約\n・盟友和${nm(t)}開戰時,我國不會自動參戰\n・這位使者只會來一次`,[
+    ask(P0,'舊敵人的使者',`${nm(t)}的使者到了。停戰已經 ${y} 年,他帶來一份互不侵犯條約。\n\n${was?`那時${nm(t)}是${(NATION_DEF[was]||[was])[0]}的附屬國,跟著它和我國交戰。${(S.envW=(S.envW||0)+1)%2?'他說,那場仗不是他們選的,條約是。':'他說,這次的文件上只有他們自己的名字。'}`:envSay()}\n\n・期限五年,期間${nm(t)}不會主動攻擊我國\n・我國對${nm(t)}宣戰會撕毀條約\n・盟友和${nm(t)}開戰時,我國不會自動參戰\n・這位使者只會來一次`,[
       ['簽下條約',()=>{if(!envOk(P0,t))return;addNap(P0,t,ENV_NAP);log(`我國與${nm(t)}簽訂互不侵犯條約,為期五年。`,'good','dip');if(typeof chron==='function')chron(`和以前的敵人${nm(t)}簽訂互不侵犯條約。`,'dip')}],
       ['請他把條約帶回去',()=>{log(`我國沒有簽${nm(t)}的互不侵犯條約。使者把它收回公事包,當天就離開了。`,'','dip')}]],0)}}

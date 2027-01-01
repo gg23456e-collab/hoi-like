@@ -8,8 +8,8 @@ Object.assign(SPIRITS,{rdt_arm:{n:'一起裁軍',d:'兵營的燈一間一間關�
 const rdtS=()=>S.rdt=S.rdt||{n:0,last:null,h:null,med:[],ref:[],brk:{},arm:null,L:[],U:{}};
 const rdtDiv=t=>S.units.reduce((n,u)=>n+(u.tag===t?1:0),0);
 const rdtJ=L=>L.map(afNm).join('、');
-/* 出席:沒有戰爭的大國(附屬國除外);至少兩國,而且至少一國和大國打過仗、停戰滿半年 */
-function rdtSeats(){return RDT_SEAT.filter(t=>{const N=N_(t);return N&&N.alive&&N.major&&!N.war.length&&!(N.over&&alive(N.over))})}
+/* 出席:沒有戰爭的大國(附屬國除外),打過仗的要自己停戰滿半年(0.97);至少兩國,而且至少一國和大國打過仗 */
+function rdtSeats(){return RDT_SEAT.filter(t=>{const N=N_(t);return N&&N.alive&&N.major&&!N.war.length&&!(N.over&&alive(N.over))&&(window.CAPT==='oldseat'||(d=>d==null||S.day-d>=AF.PEACE)(postLastWar(N)))})}
 function rdtOpen(){if(!rdtOn()||S.conf)return null;const P0=rdtSeats();return P0.length>=2&&P0.some(t=>afOpen(N_(t)))?P0:null}
 /* ---------- 題目 ---------- */
 /* 還在打的大國戰爭:同一對陣營算一場 */

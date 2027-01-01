@@ -5,7 +5,7 @@ const OCC_POL={soft:{n:'寬容',d:'抵抗增長 ×0.6,工廠產出 60%;有守軍
 const OCC_SAME={SPA:'NSP',NSP:'SPA',FRA:'VIC',VIC:'FRA'};
 function resArr(){if(!S.resist||S.resist.length!==NL)S.resist=new Array(NL).fill(0);return S.resist}
 // 外國本土被佔領(含已併吞)的省份
-function occupiedForeign(i){const q=S.prov[i],core=P[i].tag;if(!NATION_DEF[core]||core===q.c)return false;if(allied(core,q.c))return false;const C=N_(q.c);if(C&&C.over===core)return false;if(colonial(core,i)&&!alive(core))return false;if(CHN_SET.has(core)&&CHN_SET.has(q.c))return false;if(core==='AUS'&&q.c==='GER')return false;if(OCC_SAME[core]===q.c)return false;return true}
+function occupiedForeign(i){const q=S.prov[i],core=P[i].tag;if(!NATION_DEF[core]||core===q.c)return false;if(allied(core,q.c))return false;const C=N_(q.c);if(C&&C.over===core)return false;if(colonial(core,i)&&!alive(core))return false;if(CHN_SET.has(core)&&CHN_SET.has(q.c)||core==='MAN'&&cnHome(q.c,core)&&!(typeof window!=='undefined'&&window.CAPT==='oldne'))return false;if(core==='AUS'&&q.c==='GER')return false;if(OCC_SAME[core]===q.c)return false;return true}
 // 只對某些地區有效的佔領政策(國家精神的 occA:{tags,out,res}):萊茵蘭、巴爾幹、以戰養戰
 function occArea(C,i,k){if(!C||!C.spirits)return 0;let v=0;for(const s of C.spirits){const D=SPIRITS[s.id];const A=D&&D.occA;if(A&&A.tags.includes(P[i].tag))v+=A[k]||0}return v}
 // 戰爭賠償:佔領的外國省份,每省拆走 1/3 工廠(捨去),一半在本國重建,被拆的省份抵抗 +0.3
@@ -36,8 +36,11 @@ function occStay(tag,i){return !(typeof window!=='undefined'&&window.CAPT==='old
 /* 已經有守軍的省份待到抵抗降到 40% 才調走(新規則) */function occGuardList(tag){const R=S.resist||[];const L=[];const held=new Set();if(resOn())for(const u of S.units)if(u.tag===tag&&u.og!=null&&!u.ogk)held.add(u.og);for(let i=0;i<NL;i++){if(S.prov[i].c!==tag||((R[i]||0)<OCC_GUARD_R&&!(held.has(i)&&((R[i]||0)>OCC_KEEP_R+.001||occStay(tag,i))))||!occupiedForeign(i)||hostileAdj(tag,i)||skipDef(tag,i))continue;L.push(i)}return L.sort((a,b)=>(R[b]-R[a])||(PV[b]-PV[a]))}
 // 派佔領區守軍(電腦與玩家的自動防禦共用):每省派到兵力合計達 occNeed 以上,優先派兵力低、距離近的步兵師;守軍總數最多 cap 個。回傳新派出的 [師, 省份]
 // 守軍標記 u.og = 省份;電腦另外設 u.hg(不參與前線分配),玩家設 u.gar(駐守)
+/* 0.97:抵抗降到門檻以下以後,那裡沒有別的我國部隊就先留著(原本馬上解除,守軍走了抵抗又升回來)。所有國家相同;CAPT=oldogk 恢復 */
+function ogStay(u,tag){const p=u.og;return resOn()&&!(typeof window!=='undefined'&&window.CAPT==='oldogk')&&u.p===p&&!u.sea&&S.prov[p].c===tag&&occupiedForeign(p)&&!hostileAdj(tag,p)&&!S.units.some(x=>x!==u&&x.tag===tag&&x.p===p&&!x.sea&&!x.path.length&&x.att==null&&x.og!==p)}
 function occGuardAssign(tag,pool,cap,player){if(!S.exp)return[];const L=occGuardList(tag);const need=new Set(L);const mark=(u,p)=>{u.og=p;u.ogk=null;if(player){u.gar=p!=null;if(p!=null){gqOld(u);u.army=null}}else u.hg=p};
-  let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null||u.ogk)continue;/* 留守港口與首都的師由 playerPortGuard、playerCapGuard 管 */if(!need.has(u.og)||S.prov[u.og].c!==tag)mark(u,null);else n++}
+  const stay={};let n=0;for(const u of S.units){if(u.tag!==tag||u.og==null||u.ogk)continue;/* 留守港口與首都的師由 playerPortGuard、playerCapGuard 管 */if(!need.has(u.og)||S.prov[u.og].c!==tag){if(ogStay(u,tag)&&!stay[u.og]){stay[u.og]=u;n++}else mark(u,null)}else n++}
+  /* 抵抗已經降下來、只是先留著的守軍:超過上限,或別的地方更需要時,先從抵抗最低的調走 */{const K=Object.keys(stay).sort((a,b)=>(S.resist[a]||0)-(S.resist[b]||0));let want=0;if(K.length)for(const p of L){let g=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null))g+=u.str;if(g<occNeed(p))want+=Math.ceil((occNeed(p)-g)/.7)}while(K.length&&n+want>cap){mark(stay[K.shift()],null);n--}}
   /* 超過守備上限:從抵抗最低的佔領區開始,把守軍調回(只有電腦;玩家的自動防禦不收回已經派出的師) */if(!player&&typeof guardOn==='function'&&guardOn()&&n>cap)for(let k=L.length-1;k>=0&&n>cap;k--)for(const u of S.units)if(n>cap&&u.tag===tag&&u.og===L[k]&&!u.ogk){mark(u,null);n--}
   const got=[];const used=new Set();
   for(const p of L){if(n>=cap)break;let g=0;for(const u of S.units)if(u.tag===tag&&!u.sea&&(u.og===p||u.p===p&&!u.path.length&&u.att==null))g+=u.str;

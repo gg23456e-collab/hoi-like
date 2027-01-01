@@ -114,18 +114,20 @@ function epiMail(){const E=epiS();if(!E.q.length)return;if(N_(S.player).war.some
   const ti=`${q.w}來信`;mailAdd(S.player,ti,q.x,null);chron(`${ti}:${q.x}`,'mail');log(`${ti}:${q.x}`,'');if(typeof window!=='undefined'&&window.ltrShow)window.ltrShow(S.player,ti,q.x)}
 
 // ---------- 讓部隊回家 ----------
-/* 站在外國原有領土上的師算在海外;玩家指定駐守的、還需要壓制抵抗的留下 */
-function epiAway(){const me=S.player,by={},go=[],keep=[];
-  for(const u of S.units){if(u.tag!==me||u.sea||u.dead||P[u.p].tag===me)continue;(by[u.p]=by[u.p]||[]).push(u)}
+/* 站在外國原有領土上的師算在海外(中國各勢力:東北和其他地方勢力的地方不算);玩家指定駐守的、還需要壓制抵抗的留下;會變成沒有守軍的佔領省份各留一個(left) */
+function epiAway(){const me=S.player,by={},go=[],keep=[],left=[];
+  for(const u of S.units){if(u.tag!==me||u.sea||u.dead||P[u.p].tag===me||S.prov[u.p].c===me&&cnHome(me,P[u.p].tag))continue;(by[u.p]=by[u.p]||[]).push(u)}
   for(const k in by){const p=+k,us=by[k];let need=S.prov[p].c===me&&occupiedForeign(p)&&((S.resist&&S.resist[p]||0)>=EPI_KEEP||occStay(me,p))?occNeed(p):0;
     us.sort((a,b)=>(b.gar?1:0)-(a.gar?1:0)||(a.type==='inf'?0:1)-(b.type==='inf'?0:1)||a.str-b.str);
-    for(const u of us){if(u.gar||u.kp!=null){keep.push(u);need-=u.str}else if(need>.01){keep.push(u);need-=u.str}else go.push(u)}}
-  return{go,keep}}
+    const g0=go.length,k0=keep.length;for(const u of us){if(u.gar||u.kp!=null){keep.push(u);need-=u.str}else if(need>.01){keep.push(u);need-=u.str}else go.push(u)}
+    if(keep.length===k0&&go.length>g0&&S.prov[p].c===me&&occupiedForeign(p)){const u=go.splice(g0,1)[0];keep.push(u);left.push(u)}}
+  return{go,keep,left}}
 /* 部隊回家之後,會沒有我國部隊的佔領省份(重要的在前) */
 function epiBare(A){const me=S.player,K=new Set(A.keep.map(u=>u.p));return[...new Set(A.go.map(u=>u.p))].filter(p=>!K.has(p)&&S.prov[p].c===me&&occupiedForeign(p)).sort((a,b)=>PV[b]-PV[a])}
-function epiHome(){const E=epiS(),me=S.player,N=N_(me);if(N.war.length)return{ok:false,why:'我國還在打仗,部隊不能回家。'};const{go,keep}=epiAway();if(!go.length)return{ok:false,why:'沒有需要回國的師。'};
+function epiHome(){const E=epiS(),me=S.player,N=N_(me);if(N.war.length)return{ok:false,why:'我國還在打仗,部隊不能回家。'};const{go,keep,left}=epiAway();if(!go.length)return{ok:false,why:'沒有需要回國的師。'};
   /* 大半要回國的集團軍解除前線和目標,不然會自己又走回去;只有少數師要回國的,那幾個師先離開集團軍 */
   const S1=new Set(go);for(const A of N.armies||[]){const us=armyUnits(N,A),g=us.filter(u=>S1.has(u));if(!g.length)continue;if(g.length*2>=us.length){A.front=null;A.obj=null;A.hold=false;A.manFront=false;A.reserve=true}else if(A.front||A.obj!=null||A.hold)for(const u of g)u.army=null}
+  for(const u of left){kpDrop(u);u.put=1;u.man=true;u.manK='put';u.manAtk=null;u.mDst=null;u.path=[];u.att=null}/* 停在原地,集團軍和自動防禦都不會調走 */
   for(const u of go){u.man=false;u.eh=1;u.path=[];delete u.ths}
   E.home={d:S.day,n:go.length,k:keep.length};log(`復員:${go.length} 個海外的師開始分批回國${keep.length?`,${keep.length} 個師留下駐守`:''}。`,'','mil');epiHomeDay();return{ok:true,n:go.length,k:keep.length}}
 function epiHomeStop(why){for(const u of S.units){delete u.eh;delete u.ehT;delete u.ehD}epiS().home=null;if(why)log(why,'','mil')}
