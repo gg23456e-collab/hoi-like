@@ -19,7 +19,7 @@ console.log(await p.evaluate(()=>{const R=[],ok=(c,t)=>R.push((c?'過 ':'錯 ')+
  ok(!retList('ENG','GER').length,'第三國的省份不列');
  ng('GER');for(const i of core('POL').slice(0,9))S.prov[i].o=S.prov[i].c='GER';refreshAll();UI.dipSel='POL';for(let i=0;i<3;i++)step();return R.join('\n')}));
 await p.evaluate(()=>{document.querySelector('[data-tab="dip"]').click()});await p.waitForTimeout(200);await p.evaluate(()=>{UI.dipSel='POL';document.querySelector('[data-act="retland"]').click()});await p.waitForTimeout(200);
-await p.click('[data-rp]');if(process.argv[2])await p.screenshot({path:process.argv[2]});
+/* 0.96.1 起已經擁有的省預設不勾:先全選 */await p.click('[data-rall="1"]');await p.click('[data-rp]');if(process.argv[2])await p.screenshot({path:process.argv[2]});
 console.log(await p.evaluate(()=>{const t=document.getElementById('retsum').textContent;return(/歸還 8 \/ 9 省/.test(t)&&/−4/.test(t)?'過 ':'錯 ')+t.replace(/\n/g,' ')}));await p.click('[data-rgo]');
 console.log(await p.evaluate(()=>(retList('GER','POL').length===1&&!UI.evOpen?'過 ':'錯 ')+'按下歸還,剩 1 省'));
 console.log('errs',JSON.stringify(er));await b.close()})().catch(e=>{console.log('ERR',e.message.slice(0,900));process.exit(1)});

@@ -33,7 +33,7 @@ const GQ_PV=10,GQ_HOME=5/* 收復本國城市的門檻 */,GQ_AGAIN=180/* 同一�
 function gqSit(p,tag,old,bt){const s=new Set(['base']),O=N_(old),home=P[p].tag===tag&&!colonial(tag,p);
   if(O&&(O.cap0===p||O.capFell&&O.capFell.p===p))s.add('cap');if(P[p].tag===tag)s.add('own');if(!home&&P[p].tag!==tag)s.add('abroad');if(PT[p]==='desert')s.add('desert');if(PT[p]==='jungle'||PT[p]==='mountain')s.add('jungle');
   {const m=dateOf(S.day).m;if((m===12||m<=2)&&P[p].lat>40)s.add('winter')}
-  if(!bt)s.add('empty');else{const d=S.day-bt.d0;if(d>=GQ_SIEGE)s.add('siege');if(d<=GQ_FAST)s.add('fast');let a=0,b=0;const now={};for(const u of S.units)now[u.id]=u.str;for(const[id,x]of bt.a){a+=x;b+=Math.min(x,now[id]||0)}if(a>0&&(a-b)/a>=GQ_LOSS)s.add('loss')}
+  /* 空降、登陸打下的沒有陸戰紀錄:看那裡當時有沒有守軍 */if(!bt){const c=_seaCap;if(!(c&&c.p===p&&c.tag===tag&&c.d===S.day&&c.m))s.add('empty')}else{const d=S.day-bt.d0;if(d>=GQ_SIEGE)s.add('siege');if(d<=GQ_FAST)s.add('fast');let a=0,b=0;const now={};for(const u of S.units)now[u.id]=u.str;for(const[id,x]of bt.a){a+=x;b+=Math.min(x,now[id]||0)}if(a>0&&(a-b)/a>=GQ_LOSS)s.add('loss')}
   return s}
 function gqLines(g){if(!g)return null;return GQ[g.tag+':'+g.n]||GQ['*:'+g.n]||null}
 function gqSay(p,tag,old){if(!S.exp||tag!==S.player||PV[p]<(P[p].tag===tag&&!colonial(tag,p)?GQ_HOME:GQ_PV)||S.prov[p].c!==tag||typeof p2CreditA!=='function')return null;

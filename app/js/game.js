@@ -2239,7 +2239,7 @@ function rvDay(){const M=S.rvN,me=S.player;if(!M||!me||!alive(me))return;for(con
 function retLand(me,t,list){const w=retWhy(me,t);if(w)return{ok:false,why:w};const can=new Set(retList(me,t)),L=[...new Set(list)].filter(i=>can.has(i));if(!L.length)return{ok:false,why:'沒有選擇省份'};
   const dead=!alive(t);if(dead&&!L.includes(MAP.caps[t]))return{ok:false,why:`要連原本的首都${pname(MAP.caps[t])}一起歸還,${nm(t)}才能復國`};
   if(dead){for(const i of L){const q=S.prov[i];delete q.hs;delete q.adm}const f=N_(me).fac;reviveNation(t,L,null,null,f);if(S.rvN&&me===S.player)delete S.rvN[t];/* 自己挑過要還哪些,不再提醒 */log(`${nm(t)}復國${f?`,加入${S.fac[f].n}`:''}。`,'big')}
-  const N=N_(me),T=N_(t),set=new Set(L);for(const i of L){const q=S.prov[i];q.o=t;q.c=t}
+  const N=N_(me),T=N_(t),set=new Set(L);for(const i of L){const q=S.prov[i];q.o=t;q.c=t;delete q.adm;/* 已經還了,暫管的約定結束 */}
   N.cons=(N.cons||[]).filter(c=>!set.has(c.p));
   /* 部隊:對方是盟友(或附屬國)就留在原地,其他撤到最近的本國省份(有補給空位的優先) */const cnt={};for(const u of S.units)if(!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;const to={},cache={};let mv=0;
   for(const u of S.units){if(u.sea||!set.has(u.p)||u.tag===t||friendly(u.tag,u.p)||atWar(u.tag,t))continue;const k=u.tag+'|'+u.p;

@@ -161,7 +161,9 @@ function pnDo0(a,b,kind,pick,bl0,name){/* name:條件的名稱(重慶和談「�
     for(const N of Object.values(S.nations))if((N.cons||[]).some(c=>set.has(c.p)))N.cons=N.cons.filter(c=>!set.has(c.p));reviveNation(r.t,r.ps,null,null,null);out.push(`${nm(r.t)}復國,保持中立`);if(S.player&&[a,b].includes(S.player)&&typeof chron==='function')chron(`${nm(r.t)}依照和約復國。`,'dip')}
   if(bl1.rev)rebuildIndex();nearSweep();S.dirtyMap=true;refreshAll();S.pnN=(S.pnN||0)+1;
   const jf=pnIn(a)&&N_(a).fac&&S.fac[N_(a).fac]?S.fac[N_(a).fac].n:'',msg=`${jf?`${jf}一起和${nm(b)}停戰`:`${nm(a)}與${nm(b)}談和`}(${name||{restore:'各自歸還',keep:'照現在的戰線',pick:'逐塊決定'}[kind]})${out.length?':'+out.join(';'):''}。`;
-  log(msg,name||[a,b].includes(S.player)||pnIn(S.player)||pals.length?'big':'');if(pals.length)apAlly(msg)}
+  log(msg,name||[a,b].includes(S.player)||pnIn(S.player)||pals.length?'big':'');if(pals.length)apAlly(msg);else pnCoTell(a,b,A,B,msg)}
+/* 不在同一陣營、但打同一個敵人的國家一起停戰:玩家還在打,也要知道(跳視窗並暫停) */
+function pnCoTell(a,b,A,B,msg){const me=S.player;if(!me||!alive(me)||A.includes(me)||B.includes(me))return;const y=atWar(me,b)&&A.length>1?b:atWar(me,a)&&B.length>1?a:null;if(!y)return;const w=Object.values(S.nations).filter(X=>X.alive&&X.tag!==me&&atWar(X.tag,y)).map(X=>nm(X.tag));apAlly(`${msg}\n\n我國和${nm(y)}的戰爭還在繼續。${w.length?`還在和${nm(y)}作戰的:${w.slice(0,6).join('、')}${w.length>6?` 等 ${w.length} 國`:''}。`:`現在只剩我國還在和${nm(y)}作戰。`}`)}
 // 每週:更新僵持天數;電腦主動提議
 function pnTick(){const T={},st=pnS().st,seen={};for(let i=0;i<NL;i++){const q=S.prov[i];if(q.o!==q.c){const k=q.o+'|'+q.c;T[k]=(T[k]||0)+PV[i]}}
   for(const N of Object.values(S.nations))if(N.alive)for(const e of N.war){if(!(N.tag<e)||!alive(e))continue;const k=pnKey(N.tag,e);seen[k]=1;
