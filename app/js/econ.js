@@ -36,7 +36,7 @@ function resProd(N,raw){const o={};for(const k of RES_KEYS)o[k]=0;
   {const m=mods(N);for(const k of RES_KEYS){const v=m['add_'+k];if(v)o[k]=v<0&&window.CAPT!=='oldpay'?Math.max(Math.min(o[k],0),o[k]+v):o[k]+v}}/* 國家精神給的資源;要交出去的(例如用鎢砂還貸款)最多交到產量歸零。CAPT=oldpay 恢復 */
   if(!raw&&typeof tribRes==='function')tribRes(N,o);/* 傀儡國的徵收 */
   return o}
-function fuelNeed(N){let arm=0;for(const u of S.units)if(u.tag===N.tag&&u.type==='arm')arm++;let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k);let nv=0;for(const f of S.fleets)if(f.tag===N.tag)nv+=navStr(f);
+function fuelNeed(N){let arm=0;for(const u of S.units)if(u.tag===N.tag&&u.type==='arm')arm++;let pl=0;for(const k of AIR_KEYS)pl+=deployed(N,k);let nv=0;for(const f of S.fleets)if(f.tag===N.tag)nv+=navStr(f);nv/=fleetOil(N);/* 用油照船的數量算,不因為缺油變弱就少用(否則越缺油用得越少,需求會來回跳) */
   return (arm*.12*(has(N,'rel1')?.8:1)+pl/300+nv/250)*(has(N,'fuel')?.85:1)/* 燃料效率 */}
 function resDemand(N){const o={};for(const k of RES_KEYS)o[k]=0;
   for(const l of N.lines){const nd=RES_NEED[l.eq];if(!nd||!l.f)continue;for(const k in nd)o[k]+=nd[k]*l.f}
