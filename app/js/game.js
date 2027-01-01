@@ -2201,7 +2201,7 @@ function mobInfo(N,extra){const pop=mobPop(N),sol=mobSoldiers(N)+(extra||0),r=po
 function mobMult(N){if(!S.exp||(typeof window!=='undefined'&&(window.CAPT==='nomob'||window.CAPT==='oldtrain')))return 1;if(N._mobD===S.day)return N._mobM;N._mobD=S.day;return N._mobM=mobInfo(N).mult}
 /* 和平併入的限制(0.44,所有國家相同):b 正在交戰的對象,a 也要在和它交戰,才能把 b 併進來;否則一併入戰爭就憑空消失,對方佔著的省份變成和平狀態下的佔領區(例如日中停戰後,仍在抗日的山西併入國民政府)。一起對同一個敵人作戰時不受限。CAPT=oldanx 關閉 */
 function annexOK(a,b){return !S.exp||typeof window!=='undefined'&&window.CAPT==='oldanx'||N_(b).war.every(x=>!alive(x)||atWar(a,x))}
-/* 滅亡當下的盟友與保證國:之後和談時會替它要求復國 */function revMark(t){N_(t).revBy=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&(allied(t,X.tag)||(X.guar||[]).includes(t))).map(X=>X.tag)}
+/* 滅亡當下的盟友與保證國:之後和談時會替它要求復國 */function revMark(t){N_(t).revBy=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&(allied(t,X.tag)||(X.guar||[]).includes(t))).map(X=>X.tag);/* 為什麼會開口(使者視窗的說明用):ov 附屬國、al 同陣營、gu 保證過獨立 */const w=N_(t).revWhy={};for(const x of N_(t).revBy)w[x]=N_(t).over===x?'ov':allied(t,x)?'al':'gu'}
 function annex(a,b,why){const B=N_(b);if(!B||!B.alive)return;revMark(b);
   S.prov.forEach(q=>{if(q.o===b){q.o=a;q.an=a/* 和平吞併:當地人口可以徵兵(投降後的佔領區不行) */}if(q.c===b)q.c=a});
   for(const u of S.units)if(u.tag===b){u.tag=a;u.path=[];u.att=null}
