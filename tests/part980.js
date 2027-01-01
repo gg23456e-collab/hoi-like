@@ -13,5 +13,5 @@ console.log(await p.evaluate(()=>{const R=[],ok=(n,c,x)=>R.push((c?'過 ':'錯 '
  {const r=go({dd:1});ok('1 艘:結算等於預估',near(r[0],r[1])&&r[0]<.05&&!r[2],r);ok('戰報',S.log.some(l=>/遭到敵方艦隊攻擊.*敵艦不多/.test(l.msg)),S.log.map(l=>l.msg).slice(0,2))}
  {const r=go({dd:60});ok('60 艘:少一半',near(r[0],r[1])&&r[0]>.3,r)}
  {const r=go({dd:60},true);ok('大艦隊逼登陸折返',r[2],S.log.map(l=>l.msg).slice(0,2))}
- /* 有護航時照比例 */S.fleets.push({...G,id:999999,tag:'ENG',ships:{dd:2,cl:0,bb:0,cv:0,ss:0},dmg:{dd:0,cl:0,bb:0,cv:0,ss:0},z,path:[]});set({dd:5});const w=routeWorst('ENG',rt);ok('有護航也照比例',w.ls>0&&w.ls<.1,w);set({dd:1});ok('護航比較強就沒有損失',routeLoss('ENG',rt)===0);
+ /* 有護航時照比例 */S.fleets.push({...G,id:999999,tag:'ENG',ships:{dd:2,cl:0,bb:0,cv:0,ss:0},dmg:{dd:0,cl:0,bb:0,cv:0,ss:0},z,path:[]});set({dd:5});const w=routeWorst('ENG',rt);ok('有護航也照比例',w.ls>0&&w.ls<.2&&near(w.ls,(.25+.25*Math.min(1,w.r-1))*Math.min(1,seaEnemyAt('ENG',w.z)/30)),w);set({dd:1});ok('護航比較強就沒有損失',routeLoss('ENG',rt)===0);
  return R.join('\n')}));if(er.length)console.log('ERR',er.slice(0,4));await b.close()})().catch(e=>{console.log('ERR',(e.stack||e.message).slice(0,900));process.exit(1)})
