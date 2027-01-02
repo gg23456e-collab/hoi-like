@@ -65,7 +65,7 @@ function cvRear(u,t){if(cvWhy(u,t||'arm')||u.hg!=null||u.og!=null||u.gar||u.vol|
   for(const q of NB[u.p])if(q<NL)for(const r of NB[q])if(r<NL&&(atWar(u.tag,S.prov[r].c)||hostileUnits(u.tag,r).length))return false;return true}
 /* 步兵師改成山地師、工兵師:想要幾成照練新師的同一個判斷(aiWantMtn、aiWantEng),已經有的不夠時,把後方的步兵師改過去。只在戰時;首都受威脅時全部停下,本土危急時不開始新的 */
 function aiCvInf(N){if(!N.war.length)return;const us=S.units.filter(u=>u.tag===N.tag&&(UT(u),true));if(capThreat(N)){for(const u of us)if(u.cv)cvCancel(N,u);return}
-  if(homeDanger(N)||aiUnderstrength(N))return;const want=[[aiWantMtn,'p_mtn'],[aiWantEng,'p_eng']];if(!want.some(([f])=>f(N,us.length)))return;
+  if(homeDanger(N)||aiUnderstrength(N))return;const want=[[aiWantAt,'p_at'],[aiWantMtn,'p_mtn'],[aiWantEng,'p_eng']];if(!want.some(([f])=>f(N,us.length)))return;
   const gap={};for(const u of us)if(!u.sea&&u.str<1){const e=UT(u).eq;for(const k in e)gap[k]=(gap[k]||0)+e[k]*(1-u.str)}
   let left=Math.max(1,Math.round(us.length*CV_R));const L=us.filter(u=>u.tp==='inf'&&cvRear(u,'p_mtn')).sort((a,b)=>a.str-b.str||a.id-b.id),W=N._cvN=N._cvN||{i:0,t:0};
   for(const[f,t]of want)for(const u of L){if(left<=0||!f(N,us.length))break;if(u.cv||!tplCanUse(N,N.tpl[t]))continue;const d=cvDiff(N,u,t,1);if(d.mp>0&&N.mp<d.mp+5)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)<d.need[k]+(gap[k]||0)))continue;
@@ -78,6 +78,6 @@ function aiConvert(N){if(!cvOn()||!S.exp||window.CAPT==='nocv'||N._cvd!=null&&S.
   const arm=us.filter(u=>u.type==='arm'||u.cv&&u.cv.t==='arm').length,room=Math.floor(us.length/5)-arm-N.train.filter(t=>isArmT(t.t)).length,full=mobInfo(N,tp.mp).pen>(N.war.length?AI_MOB_WAR:0);
   let left=Math.max(1,Math.round(us.length*CV_R));const go=(L,keep)=>{let n=0;for(const u of L){if(left<=0)break;if(keep&&tankCarry(N,'arm')<arm+N.train.filter(t=>isArmT(t.t)).length+n+1)break;const d=cvDiff(N,u,'arm',1);if(d.mp>0&&N.mp<d.mp+5)continue;if(Object.keys(d.need).some(k=>!OPT_EQ[k]&&(N.stock[k]||0)<d.need[k]+(gap[k]||0)))continue;const m=cvStart(N,[u],'arm');n+=m;left-=m}return n};
   const W=N._cvN=N._cvN||{i:0,t:0};const main=u=>{const e=UT(u).eq;return Object.keys(TANK_EQ).filter(k=>e[k]).sort((a,b)=>e[b]-e[a])[0]};
-  if(full&&N.war.length&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id);W.i+=go(L,true)}
+  if(full&&N.war.length&&!homeDanger(N)){const L=us.filter(u=>u.type==='inf'&&u.tp!=='p_mtn'&&u.tp!=='p_eng'&&u.tp!=='p_at'&&cvRear(u)).sort((a,b)=>a.str-b.str||a.id-b.id);W.i+=go(L,true)}
   /* 新裝甲師優先:還練得出新裝甲師時,坦克先留給新師,舊的不換 */if(left>0&&(room<=0||full&&N.war.length))W.t+=go(us.filter(u=>u.type==='arm'&&u.tp!=='arm'&&main(u)!==mn&&cvRear(u)).sort((a,b)=>b.str-a.str||a.id-b.id),false)}
 if(typeof window!=='undefined')Object.assign(window,{cvOn,cvAll,cvBar,cvNo,aiCvInf,aiConvert,cvRear,cvShare,cvDays,cvWhy,cvDiff,cvPlan,cvStart,cvCancel,cvHold,cvTick,cvTxt,cvPaused});

@@ -374,7 +374,7 @@ function aiTrain(N){const war=N.war.length>0;let guard=0;if(aiUnderstrength(N))r
   let cap=Math.max(5,Math.round(N.mp/45+N.cMil*1.25));if(N.ideo==='dem'&&!war)cap=Math.round(cap*.7);
   while(N.train.filter(t=>!t.paid).length<1&&(mob||N.train.length<maxQ&&divs+N.train.length<cap+(war?Math.round(cap*.5):0))&&guard++<3){
     const arms=S.units.filter(u=>u.tag===N.tag&&(u.type==='arm'||u.cv&&u.cv.t==='arm')).length;
-    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?armPick(N)||'inf':'inf';if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
+    const tk=S.exp?Object.keys(tplStats(N,'arm').eq).find(k=>TANK_EQ[k])||'tank':'tank';let t=(has(N,'arm1')&&(N.stock[tk]||0)>=70&&arms<divs/5)?armPick(N)||'inf':'inf';if(t==='inf'&&aiWantAt(N))t='p_at';else if(t==='inf'&&aiWantMtn(N,divs))t='p_mtn';else if(t==='inf'&&aiWantEng(N,divs))t='p_eng';const tp=tplStats(N,t);
     if(confCapped(N))break;if(N.mp<tp.mp+5)break;if(!canPay(N,tp,1))break;
     if(mob&&mobInfo(N,tp.mp).pen>(war&&!mobOld()&&(homeDanger(N)||capThreat(N))?AI_MOB_CRISIS:war?AI_MOB_WAR:0))break;
     N.train.push({t,days:tp.days,paid:false})}}
@@ -392,6 +392,23 @@ function aiEngShare(N){if(N._enS&&S.day-N._enS.d<30)return N._enS.v;let n=0,m=0;
 function aiWantEng(N,divs){if(!engFortOn()||window.CAPT==='noengai'||N.tag===S.player||!N.war.length)return false;
   const sh=Math.min(.3,aiEngShare(N));if(sh<.05)return false;N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_eng)N.tpl.p_eng={n:'步兵師(工兵)',b:Object.assign({},tplOf(N,'inf').b,{eng:1})};
   const cur=S.units.filter(u=>u.tag===N.tag&&(u.cv?u.cv.t:u.tp)==='p_eng').length+N.train.filter(x=>x.t==='p_eng').length;return cur<sh*divs}
+/* 電腦的反戰車步兵師(0.105.0,所有電腦國家相同;CAPT=noatai 關閉)。原本每一國都研究到反戰車砲,卻沒有一個師使用。
+   只看得到的敵軍:前線隔壁省份的裝甲師(後面一排算 NEAR_K)。不寫死比例,每個前線省份各自算:
+   要幾個 = 排得上戰線的步兵師 × 讓平均穿甲追上對面裝甲需要的比例 × 對面戰線有多少是裝甲師;盟友在同一省的反戰車師先扣掉。
+   總數決定新練和改編多少師(和山地師、工兵師同一個流程);派往前線時,反戰車師先去還缺的省份 */
+const AT_D=new Map(),atIs=u=>(u.cv?u.cv.t:u.tp)==='p_at';
+const atAiOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='noatai');
+function atFront(N){const tag=N.tag,o=AT_D.get(tag);if(o&&o.S===S&&o.d===S.day)return o;const R={S,d:S.day,sum:0,need:{}};AT_D.set(tag,R);
+  N.tpl=N.tpl||defaultTpls();if(!N.tpl.p_at)N.tpl.p_at={n:'反戰車步兵師',b:{inf:6,art:1,at:1}};if(!tplCanUse(N,N.tpl.p_at))return R;
+  const a0=tplStats(N,'inf').ap,a1=tplStats(N,'p_at').ap,mine={};if(a1<=a0)return R;
+  for(const u of S.units){if(u.sea||u.tag!==tag||UT(u).cat!=='inf')continue;const p=u.path.length?u.path[u.path.length-1]:u.p;const m=mine[p]=mine[p]||{n:0,at:0};m.n++;if(atIs(u))m.at++}
+  for(const k in mine){const p=+k,wd=WIDTH[PT[p]]||8;let w=0,al=0;const r1=new Set(NB[p]),r2=new Set(),add=(q,f)=>{for(const u of S.at[q]||[])if(!u.sea&&u.org>.3&&atWar(tag,u.tag)){const t=UT(u);if(t.cat!=='arm')continue;w+=t.w*f;al+=(t.arml||6)*t.w*f}};
+    for(const q of NB[p]){if(q>=NL||!atWar(tag,S.prov[q].c))continue;add(q,1);for(const y of NB[q])if(y<NL&&y!==p&&!r1.has(y)&&atWar(tag,S.prov[y].c))r2.add(y)}for(const y of r2)add(y,NEAR_K);
+    if(!w)continue;const sh=Math.min(1,Math.max(0,(al/w-a0)/(a1-a0)));let ally=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag!==tag&&withus(tag,u.tag)&&UT(u).cat==='inf'&&atIs(u))ally++;
+    const n=Math.max(0,Math.ceil(Math.min(mine[k].n,wd)*sh*Math.min(1,w/(wd*13))-.25)-ally);if(!n)continue;R.sum+=n;if(n>mine[k].at)R.need[p]=n-mine[k].at}
+  return R}
+function aiWantAt(N){if(!atAiOn()||N.tag===S.player||!N.war.length||!has(N,'at1'))return false;const t=atFront(N).sum;if(!t)return false;
+  return S.units.filter(u=>u.tag===N.tag&&atIs(u)).length+N.train.filter(x=>x.t==='p_at').length<t}
 const AI_MOB_CRISIS=.2;/* 本土危急或首都受威脅:電腦也會超量動員,但只到產出 −20%(約超過門檻 8 點);玩家用同一套代價 */
 const AI_MOB_WAR=0;/* 電腦戰時也是一有動員懲罰就停止訓練(B 方案,24 局測試通過);這是電腦的判斷習慣,不是規則 */
 function enemyPowerAt(tag,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&atWar(tag,u.tag))s+=unitPow(u,p,false);return s}
@@ -875,10 +892,10 @@ function aiArmy(N){const tag=N.tag;const pt=planTarget(N);if(S.exp)stallClean(N)
       if(weak(u))continue;/* 殘兵先補充 */
       const out=outQ(u.p);if(!own.length&&totA>=usable&&!out)continue;
       if(moved>40)break;
-      const dU=bfsHops(tag,[u.p],y=>friendly(tag,y));let best=-1,bs=-1e9;
+      const dU=bfsHops(tag,[u.p],y=>friendly(tag,y)),atN=atAiOn()&&tag!==S.player&&atIs(u)?atFront(N).need:null;/* 反戰車師先去對面有裝甲師、還缺反戰車師的省份 */let best=-1,bs=-1e9;
       // 只送往還有空位的前線;全部滿了就留在後方當預備隊
-      for(const p of fr){if(dU[p]<0||desired[p]-assigned[p]<.5)continue;if(remote(p)&&rA>=rCap)continue;if(kinFront(tag,p)&&!kinFront(tag,u.p)&&!((N._kinLeft||0)>=1))continue;/* 同陣營中國勢力前線的上限(逐省取整會超過) */const sc=(desired[p]-assigned[p])-dU[p]*.12;if(sc>bs){bs=sc;best=p}}
-      if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;mvNote(u,'af','分配前線');u._wt=null;if(SV&&homeD[u.p]>=0)SV.take(best);assigned[best]++;if(!out)totA++;moved++;if(kinFront(tag,best)&&!kinFront(tag,u.p))N._kinLeft--;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
+      for(const p of fr){if(dU[p]<0||desired[p]-assigned[p]<.5)continue;if(remote(p)&&rA>=rCap)continue;if(kinFront(tag,p)&&!kinFront(tag,u.p)&&!((N._kinLeft||0)>=1))continue;/* 同陣營中國勢力前線的上限(逐省取整會超過) */const sc=(desired[p]-assigned[p])-dU[p]*.12+(atN&&atN[p]||0);if(sc>bs){bs=sc;best=p}}
+      if(best>=0){const path=findPath(tag,u.p,best,u.type,true);if(path){u.path=path;mvNote(u,'af',atN&&atN[best]?'擋裝甲師':'分配前線');if(atN&&atN[best])atN[best]--;u._wt=null;if(SV&&homeD[u.p]>=0)SV.take(best);assigned[best]++;if(!out)totA++;moved++;if(kinFront(tag,best)&&!kinFront(tag,u.p))N._kinLeft--;if(remote(best))rA++;if(homeD[u.p]>=0&&homeD[best]<0)homeN--;continue}}
       /* 在海外等待的師:未滿 60 天留在原地;滿了就改派到其他有空位的前線,內陸的先走到最近的港口 */
       if(SV&&!(homeD[u.p]>=0)&&SV.comp[u.p]>=0/* 附近有前線才要等;所在地區沒有前線的師照舊馬上調走 */){if(u._wt==null||u._wp!==SV.comp[u.p]){u._wt=S.day;u._wp=SV.comp[u.p]}if(S.day-u._wt<SEA_WAIT){thR(u);continue}
         if(!P[u.p].s.length){if(!SV.v.some((x,k)=>x>=.5&&k!==SV.comp[u.p]))continue;let g=-1,gd=1e9;for(let i=0;i<NL;i++)if(dU[i]>0&&dU[i]<gd&&P[i].s.length&&S.sup[tag]&&S.sup[tag][i]&&!hostileAdj(tag,i)){gd=dU[i];g=i}
