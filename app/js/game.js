@@ -2079,7 +2079,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=confBackTo(t,i,main);if(X){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
   if(t==='NSP'&&S.scw&&alive('SPA'))S.prov.forEach((q,i)=>{if(q.o===t&&P[i].tag==='SPA'&&!atWar('SPA',q.c===t?main:q.c)){q.o='SPA';q.c='SPA';delete q.hs}});
   S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
-  if(typeof cpxFlag==='function')cpxFlag(t);S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
+  if(typeof plCross==='function')plCross(t);if(typeof cpxFlag==='function')cpxFlag(t);S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
   /* 投降國的戰鬥當下就從清單拿掉(原本要到隔天,開和會時首都還顯示交戰中) */if(S.battles)S.battles=S.battles.filter(b=>b.at!==t&&!(b.ds&&b.ds.length&&b.ds.every(d=>d.tag===t)));
   for(const e of N.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==t)}N.war=[];
   leaveFaction(t,false,true);N._capN=S.day;N.alive=false;

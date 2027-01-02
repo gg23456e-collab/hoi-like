@@ -51,7 +51,7 @@ function condFids(c,o){if(!c)return o;if(c.fid)o.push(c.fid);if(c.cs)for(const x
 function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCUS2C[tag]&&FOCUS2C[tag].sig===sig)return FOCUS2C[tag];const src=FOCUS2[tag];if(!src)return null;
   const NB2=FOCUS2NEED[tag]={};
   const L=src().map(f=>{if(f.late&&f.avail)for(const id of condFids(f.avail,[]))(NB2[id]=NB2[id]||[]).push(f.n);const req=[...(f.req||[])];if(f.reqAny&&f.reqAny.length)req.push(f.reqAny);
-    const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,post:f.post?1:0,route:f.route||null,rcond:f.rcond||null,rwent:f.rwent||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null,now:f.now||null};
+    const o={days:(f.late?TIER_DAYS_L:TIER_DAYS)[f.tier||'m'],tier:f.tier||'m',late:f.late?1:0,post:f.post?1:0,route:f.route||null,rcond:f.rcond||null,rwent:f.rwent||null,branch:f.branch,flavor:f.d||'',ai:f.ai,line:f.line,theater:f.theater||null,now:f.now||null,inst:f.inst?1:0/* 當天生效,不占正在做的國策(0.116.0) */};
     if(f.avail){o.cond=()=>condOK(f.avail,N_(tag));Object.defineProperty(o,'cx',{value:f.avail,configurable:true,enumerable:false});Object.defineProperty(o,'ct',{get:()=>condText(f.avail,N_(tag)),configurable:true,enumerable:false})}
     if(f.bypass){o.bypass=()=>condOK(f.bypass,N_(tag));o.bt=f.bypass.t}
     if(FOC_VS[f.id]&&(f.excl||[]).every(x=>FOC_VS[x])/* 互斥的另一項也針對同一個敵國時,一起收起 */)o.vs=FOC_VS[f.id];
@@ -60,7 +60,7 @@ function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCU
     return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
   L.sig=sig;return FOCUS2C[tag]=L}
 /* 小國的專屬國策(0.115.0):首都丟了、戰後兩組照樣適用;舊存檔已經在走通用國策的,照舊走完 */
-const SMALL_TREE={CZE:'nocze'};
+const SMALL_TREE={CZE:'nocze',POL:'nopol'};
 function smallOld(tag){const k=SMALL_TREE[tag];if(!k)return false;if(typeof window!=='undefined'&&window.CAPT===k)return true;const F=S.nations&&S.nations[tag]&&S.nations[tag].focus;return !!F&&(/^n_/.test(F.cur||'')||(F.done||[]).some(x=>/^n_/.test(x)))}
 function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])&&!smallOld(tag)}
 const bigFocus2=tag=>hasFocus2(tag)&&!SMALL_TREE[tag];

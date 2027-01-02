@@ -28,7 +28,7 @@ const FX={
   claim(N,t){if(alive(t)&&!allied(N.tag,t)&&!atWar(N.tag,t)){const o=justOld(N,t);N.justDone={tgt:t,until:S.day+365};if(N.tag===S.player)log(`國策帶來對${nm(t)}的戰爭藉口,一年內可以宣戰。${o?`原本對${nm(o)}的戰爭藉口作廢。`:''}`,'good')}},
   fort(N,nb,lv){const ps=[];S.prov.forEach((q,i)=>{if(i<NL&&q.c===N.tag&&!colonial(N.tag,i)&&NB[i].some(x=>x<NL&&nb.includes(S.prov[x].c)))ps.push(i)});focusQueueForts(N,ps,lv,'邊境要塞')},/* 排工程,不直接變出要塞;只算本土 */
   join(N,fk){if(S.fac[fk]&&N.fac!==fk&&!N.war.some(e=>S.fac[fk].m.some(m=>allied(m,e)&&false)))joinFaction(N.tag,fk)},
-  guar(N,t){if(alive(t)&&guarSubj(t)){if(N.tag===S.player)log(guarWhy(N,t)+'。','warn');return}const nw=alive(t)&&!N.guar.includes(t);if(nw)N.guar.push(t);if(N.guarB)delete N.guarB[t];if(nw&&N.tag===S.player&&!atWar(N.tag,t))guarMail(t,!!(N.guarBrkT&&N.guarBrkT[t]));/* 國策給的保證不扣點 */},
+  guar(N,t){if(typeof plNoGuar==='function'&&plNoGuar(N.tag,t))return;if(alive(t)&&guarSubj(t)){if(N.tag===S.player)log(guarWhy(N,t)+'。','warn');return}const nw=alive(t)&&!N.guar.includes(t);if(nw)N.guar.push(t);if(N.guarB)delete N.guarB[t];if(nw&&N.tag===S.player&&!atWar(N.tag,t))guarMail(t,!!(N.guarBrkT&&N.guarBrkT[t]));/* 國策給的保證不扣點 */},
   lend(N,t,v,lab){if(!alive(t))return;if(N&&hasSpirit(N,'usa_neutral')){if(N.tag===S.player)log(`中立法生效中:不能援助${nm(t)}。`,'warn');return}if(N&&lendFoe(N.tag,t)){if(N.tag===S.player)log(`${nm(t)}現在是${nm(N_(t).over)}的附屬國,取消這項援助。`,'warn');return}N_(t).lend+=v;
     /* 援助方用自己的軍工廠生產援助物資(所有國家同一規則,扣援助量的一半、最少 1 座):記在 lendOut,受援國投降後自動停止扣除 */
     const cost=aidCost(v);if(N&&N.tag!==t){N.lendOut=N.lendOut||{};N.lendOut[t]=(N.lendOut[t]||0)+cost}
@@ -315,7 +315,7 @@ function focusById(t,id){return focusList(t).find(f=>f[0]===id)}
 function focusOpt(f){return f[8]||{}}
 // 天數;新版國策的軍事方向(line)不是主力時 ×1.5
 /* 剩餘天數:國策速度加成(focusSpd)算進去,和 focusDay 每天的進度一致 */function focusRate(N){return Math.max(.2,1+(mods(N).focusSpd||0))}
-function focusDays(f,N,raw){const o=focusOpt(f);let d=o.days||FOCUS_DAYS;if(o.line&&N&&N.mainForce&&o.line!==N.mainForce||o.theater&&N&&N.theaterPri&&o.theater!==N.theaterPri)d=Math.round(d*1.5);/* 非主力方向,或美國另一個戰區(優先國策完成後):×1.5;兩種都符合時也只算一次 */if(N&&N.fdm&&N.fdm[f[0]])d=Math.round(d*N.fdm[f[0]]);
+function focusDays(f,N,raw){const o=focusOpt(f);if(o.inst)return 0;let d=o.days||FOCUS_DAYS;if(o.line&&N&&N.mainForce&&o.line!==N.mainForce||o.theater&&N&&N.theaterPri&&o.theater!==N.theaterPri)d=Math.round(d*1.5);/* 非主力方向,或美國另一個戰區(優先國策完成後):×1.5;兩種都符合時也只算一次 */if(N&&N.fdm&&N.fdm[f[0]])d=Math.round(d*N.fdm[f[0]]);
   // 測試版:人物的天數增減(相加,最多 −50%);進行中的國策用開始時鎖定的天數
   if(N&&S.exp&&!raw){if(N.focus&&N.focus.cur===f[0]&&N.focus.lockD)return N.focus.lockD;const pm=p2FocusMod(N,f).pct;if(pm)d=Math.max(1,Math.round(d*(1+pm)))}
   return d}
@@ -330,7 +330,7 @@ function focusUnlockCheck(N){if(!N||!N.focus)return;const ok=new Set();
   const isLate=id=>{const f=focusById(N.tag,id);return !!(f&&focusOpt(f).late)};const nmOf=id=>(focusById(N.tag,id)||[0,id])[1];const isPost=id=>{const f=focusById(N.tag,id);return !!(f&&focusOpt(f).post)};const nE=nw.filter(id=>!isLate(id)&&!isPost(id)).map(nmOf),nL=nw.filter(isLate).map(nmOf),nP=nw.filter(isPost).map(nmOf);if(nP.length)N.focus.newP=1;if(nL.length)N.focus.newL=1;if(nE.length)N.focus.newE=1;
   const names=[...nE,...nL,...nP].join('、');log(`新的國策條件達成,可以開始:${[nE.length?nE.join('、')+(focusList(N.tag).some(f=>focusOpt(f).late)?'(在國策樹的「前期」分頁)':''):'',nL.length?nL.join('、')+'(在國策樹的「中後期」分頁)':'',nP.length?nP.join('、')+'(在國策樹的「戰後」分頁)':''].filter(Boolean).join(';')}。${exc?'其中有些彼此互斥,只能選其中一項。':''}`,'good');
   if(typeof toast==='function')toast(`可以開始新的國策:${names}`,'good')}
-function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f)||N.focus.cur)return false;N.focus.cur=id;N.focus.lockD=null;if(S.exp)N.focus.lockD=focusDays(f,N);
+function startFocus(N,id){N.focus=N.focus||{cur:null,prog:0,done:[]};const f=focusById(N.tag,id);if(!f||!focusAvail(N,f))return false;if(focusOpt(f).inst){const F=N.focus;F.done.push(id);(F.doneD=F.doneD||{})[id]=S.day;try{f[7](N)}catch(e){console.error(e)}if(N.tag===S.player)log(`國策生效:${f[1]}(${f[2]})`,'good');return true}if(N.focus.cur)return false;N.focus.cur=id;N.focus.lockD=null;if(S.exp)N.focus.lockD=focusDays(f,N);
   const sv=N.focus.saved;N.focus.prog=sv&&sv[id]||0;if(sv)delete sv[id];return true}
 // 取消目前的國策:進度保留在該國策上,之後再選會接著做
 function cancelFocus(N){const F=N.focus;if(!F||!F.cur)return false;F.lockD=null;if(F.prog>0){F.saved=F.saved||{};F.saved[F.cur]=F.prog}F.cur=null;F.prog=0;return true}
@@ -342,7 +342,7 @@ function aiPri(f){const o=focusOpt(f);return o.ai!=null?o.ai:f[4]}
 function aiFocusPri(N,f,lw){let p=aiPri(f);if(!S.exp||!T_ON('afoc'))return p;const o=focusOpt(f);
   if(o.line&&N.mainForce&&o.line!==N.mainForce||o.theater&&N.theaterPri&&o.theater!==N.theaterPri)p+=10;/* 非主力方向:天數 ×1.5 */
   if(o.line==='navy'&&N.cDock<8)p+=10;if(o.line==='army'&&lw)p-=8;return p}
-function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(N.focus.cur)return;const lw=S.exp&&landWar(N);/* 測試用:window.ALTF=國家代號 時,該國電腦會走非歷史國策(而且優先),用來測非歷史路線的強度 */const alt=window.ALTF===N.tag;const ap=x=>aiFocusPri(N,x,lw)-(alt&&focusOpt(x).alt?50:0);const f=focusList(N.tag).filter(x=>(alt||!focusOpt(x).alt)&&focusAvail(N,x)).sort((a,b)=>ap(a)-ap(b))[0];if(f)startFocus(N,f[0])}
+function aiFocus(N){N.focus=N.focus||{cur:null,prog:0,done:[]};if(SMALL_TREE[N.tag])for(const x of focusList(N.tag))if(focusOpt(x).inst&&focusAvail(N,x))startFocus(N,x[0]);if(N.focus.cur)return;const lw=S.exp&&landWar(N);/* 測試用:window.ALTF=國家代號 時,該國電腦會走非歷史國策(而且優先),用來測非歷史路線的強度 */const alt=window.ALTF===N.tag;const ap=x=>aiFocusPri(N,x,lw)-(alt&&focusOpt(x).alt?50:0);const f=focusList(N.tag).filter(x=>(alt||!focusOpt(x).alt)&&focusAvail(N,x)).sort((a,b)=>ap(a)-ap(b))[0];if(f)startFocus(N,f[0])}
 // ---------- 西班牙內戰 ----------
 function nationalistSide(i){const q=P[i];if(q.lat<36.1||q.lon<-9.5||q.lat<30)return true;// 摩洛哥、加那利等
   if(q.lon>.3)return false;// 加泰隆尼亞

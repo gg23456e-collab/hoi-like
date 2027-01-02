@@ -176,7 +176,7 @@ Object.assign(EVX,{
     if(N_('SOV').molotov){go();return}
     ask('SOV','德蘇互不侵犯條約','德國提議簽署互不侵犯條約並劃分東歐勢力範圍。',[['簽署',go],['拒絕',()=>log('蘇聯拒絕了德國的提議。','big')]],0,'GER')}},
   // 白色方案:電腦操控的德國先在波蘭邊境集結(全軍四成或準備滿 60 天),最早 1939/8/25
-  weiss:{early:[1939,6,1],byFocus:true,trig:()=>{const r=gPlan('POL',.4,60);return gHist(1939,9,24)&&r},lapse:()=>!alive('POL')||everWar('GER','POL')},
+  weiss:{early:[1939,6,1],byFocus:true,trig:()=>{const r=gPlan('POL',.4,60);return gHist(1939,9,24)&&r&&!hasNap('GER','POL')},lapse:()=>!alive('POL')||everWar('GER','POL')},
   sovpol:{trig:()=>dw('GER','POL')>=14,lapse:()=>!alive('POL')},
   weser:{trig:()=>Math.max(dw('GER','ENG'),dw('GER','FRA'))>=210,lapse:()=>!alive('NOR')},
   // 黃色方案:對法開戰滿 180 天。電腦操控的德國只在 4~9 月發動(避開冬季),並先在比利時邊境集結至少 30 天

@@ -8,18 +8,18 @@ const TEL_ENT=['CZE','ROM','YUG'];
 const telEnt=(b,t)=>TEL_ENT.includes(b)&&TEL_ENT.includes(t)&&[b,t].some(x=>N_(x).focus&&N_(x).focus.done.includes('cz_entente'));
 const telYes=(a,b)=>S.tel&&S.tel.a===a&&S.tel.b===b?S.tel.yes.filter(t=>alive(t)&&!atWar(t,b)&&!allied(t,a)):[];
 /* 開戰的話,馬上一起打的大國 */
-const telGreat=(a,b)=>[...new Set(callPlan(a,b).now)].filter(t=>alive(t)&&t!==a&&t!==b&&N_(t).major&&!allied(t,a));
+const telGreat=(a,b)=>[...new Set(callPlan(a,b).now)].filter(t=>alive(t)&&t!==a&&t!==b&&N_(t).major&&!allied(t,a)).concat(atWar(a,b)&&typeof plPal==='function'?plPal(b,a).filter(t=>N_(t).major):[]/* 已經開戰才打電話的(波蘭):正在一起打的大國 */);
 /* 對方肯不肯:逐項列出 */
 function telRows(a,b,t){const r=[],Y=telYes(a,b).filter(x=>x!==t),G=telGreat(a,b),T=N_(t);
-  if(G.length)r.push([`${G.slice(0,2).map(nm).join('、')}會一起打`,TELX.GREAT]);if(telEnt(b,t))r.push(['小協約國',TELX.ENT]);if(N_(b).czTrain===t)r.push(['收過那列火車',TELX.TRAIN]);
+  if(G.length)r.push([`${G.slice(0,2).map(nm).join('、')}會一起打`,TELX.GREAT]);if(telEnt(b,t))r.push(['小協約國',TELX.ENT]);if(N_(b).czTrain===t)r.push(['收過那列火車',TELX.TRAIN]);if(N_(b).plBr&&t==='ROM')r.push(['橋上的燈留著',PLX.TEL]);if(N_(b).plCz)r.push(['記得切欣的事',PLX.TESCH]);
   if([b,...Y].some(x=>borders(x,t)))r.push(['部隊走得到',TELX.WALK]);if((S.aidLog||[]).some(x=>x.f===b&&x.t===t&&S.day-x.d<=TELX.AIDD))r.push(['兩年內援助過它',TELX.AID]);if(Y.length)r.push([`${Y.map(nm).join('、')}已經答應`,TELX.TOO]);
   const us=new Set([b,t,...Y,...G]);let o=0;for(const x of us)o+=bkArmy(x);if(bkArmy(a)>o)r.push([`${nm(a)}的兵力比我們全部加起來還多`,TELX.STRONG]);if((T.stab||0)<TELX.STAB)r.push(['它國內不穩',TELX.UNST]);return r}
 const telSum=(a,b,t)=>telRows(a,b,t).reduce((s,x)=>s+x[1],0);
 /* 可以打給誰:沒有陣營、不是大國和附屬國、沒在打仗,而且接壤、送過援助或是小協約國 */
 function telList(a,b){const G=new Set(telGreat(a,b));return Object.values(S.nations).filter(X=>X.alive&&X.tag!==a&&X.tag!==b&&!X.major&&!X.fac&&!(X.over&&alive(X.over))&&!X.war.length&&!G.has(X.tag)&&!atWar(X.tag,b)&&!hasNap(X.tag,a)
-  &&(borders(b,X.tag)||telEnt(b,X.tag)||N_(b).czTrain===X.tag||TEL_ENT.includes(b)&&TEL_ENT.includes(X.tag)||(S.aidLog||[]).some(x=>x.f===b&&x.t===X.tag&&S.day-x.d<=TELX.AIDD))).map(X=>({t:X.tag,v:telSum(a,b,X.tag)})).sort((x,y)=>(TEL_ENT.includes(b)?(TEL_ENT.includes(y.t)?1:0)-(TEL_ENT.includes(x.t)?1:0):0)/* 小協約國的國家排前面 */||y.v-x.v||(x.t<y.t?-1:1)).slice(0,TELX.MAX)}
+  &&(borders(b,X.tag)||telEnt(b,X.tag)||N_(b).czTrain===X.tag||TEL_ENT.includes(b)&&TEL_ENT.includes(X.tag)||(S.aidLog||[]).some(x=>x.f===b&&x.t===X.tag&&S.day-x.d<=TELX.AIDD))).map(X=>({t:X.tag,v:telSum(a,b,X.tag)})).sort((x,y)=>(TEL_ENT.includes(b)?(TEL_ENT.includes(y.t)?1:0)-(TEL_ENT.includes(x.t)?1:0):0)/* 小協約國的國家排前面 */||y.v-x.v||bkDv(y.t)-bkDv(x.t)||(x.t<y.t?-1:1)).slice(0,TELX.MAX)}
 const TEL_SAY={ROM:['「他聽完,只問了一句:科希策的鐵軌,和我們的一樣寬嗎?」','「線路很清楚。對方說,線路不好,聽不清楚。」'],YUG:['「我們離得遠,會晚一點到。先不要關燈。」','「電話響了很久。接的人說,能決定的人都出去了。」']};
-const telSay=(t,ok)=>(TEL_SAY[t]&&TEL_SAY[t][ok?0:1])||(ok?'「我們會來。」':'「線路很清楚。對方說,線路不好,聽不清楚。」');
+const telSay=(t,ok,b)=>(b!=='POL'&&TEL_SAY[t]&&TEL_SAY[t][ok?0:1])||(ok?'「我們會來。」':'「線路很清楚。對方說,線路不好,聽不清楚。」');
 /* 南邊的鄰國參戰,可能把別的大國也引過來:接壤、和提出要求的國家同陣營的大國 */
 const telRisk=(a,t)=>Object.values(S.nations).filter(X=>X.alive&&X.major&&X.tag!==a&&allied(X.tag,a)&&borders(X.tag,t)).map(X=>X.tag);
 /* 說「不」以後:答應的國家一起參戰 */
