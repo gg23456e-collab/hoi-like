@@ -1407,7 +1407,7 @@ const EVENTS=[
    for(const t of['EST','LAT','LIT'])if(alive(t)&&!N_(t).fac&&!N_(t).war.length&&!atWar('SOV',t))ask('SOV',`兼併${nm(t)}`,`依照勢力範圍劃分,要求${nm(t)}併入蘇聯?`,[['提出要求',()=>ultGo('SOV',t)],['不要',()=>{}]],0)}},
  {id:'bess',d:[1940,6,28],cond:()=>S.fired.pactOK&&alive('SOV')&&alive('ROM')&&!atWar('SOV','ROM')&&!allied('ROM','GER'),run(){
    const l=[];for(let i=0;i<NL;i++)if(S.prov[i].o==='ROM'&&((P[i].lon>27.4&&P[i].lat>45.6)||(P[i].lat>47.6&&P[i].lon>25.2)))l.push(i);/* 比薩拉比亞在多瑙河口以北:加拉茨、康斯坦察是羅馬尼亞本土 */
-   ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒','蘇聯要求割讓比薩拉比亞與北布科維納。',[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM')]],0)],['不要',()=>{}]],0)}},
+   ask('SOV','比薩拉比亞','要求羅馬尼亞割讓比薩拉比亞與北布科維納?',[['提出要求',()=>ask('ROM','蘇聯的最後通牒',bessTxt(l),[['接受',()=>{cede(l,'SOV');log('羅馬尼亞割讓比薩拉比亞給蘇聯。','big')}],['拒絕',()=>declareWar('SOV','ROM')]],0)],['不要',()=>{}]],0)}},
  {id:'yugo',d:[1941,4,6],cond:()=>alive('GER')&&alive('YUG')&&!atWar('GER','YUG')&&!everWar('GER','YUG')&&N_('GER').war.length>0&&alive('ITA')&&allied('ITA','GER')/* 巴爾幹戰役是為了救援義大利:義大利和德國同陣營才觸發 */,run(){
    ask('GER','進攻南斯拉夫','南斯拉夫發生反德政變。要進攻南斯拉夫(並支援義大利對希臘的作戰)嗎?'+warWho('GER','YUG','GRE'),[['進攻',()=>{declareWar('GER','YUG',{call:true});if(alive('GRE')&&!atWar('GER','GRE'))declareWar('GER','GRE',{call:'nb'})}],['不要',()=>{}]],0)}},
  {id:'barbarossa',d:[1941,6,22],cond:()=>alive('GER')&&alive('SOV')&&!atWar('GER','SOV')&&!everWar('GER','SOV'),run(){
@@ -1418,6 +1418,9 @@ const EVENTS=[
 /* 德國對美國宣戰後,德國陣營裡已經和同盟國交戰的大國也要各自表態(史實:義大利同一天對美宣戰)。日本自己開戰,不問(0.47;CAPT=oldusa2 恢復) */
 function axisUsaAsk(){if(window.CAPT==='oldusa2'||!alive('USA')||!atWar('GER','USA'))return;const f=factionOf('GER');if(!f)return;for(const t of f.m.slice()){const X=N_(t);if(t==='GER'||t==='JAP'||!X||!X.alive||!X.major||X.over||atWar(t,'USA')||allied(t,'USA')||!X.war.length)continue;
   ask(t,'對美宣戰',`德國已經對美國宣戰。${nm(t)}要跟著對美國宣戰嗎?\n\n宣戰:美國成為敵國,可能在我國的戰場登陸。\n不要:和美國維持和平,德國不會追究。`,[['宣戰',()=>declareWar(t,'USA')],['不要',()=>{}]],0,'GER')}}
+/* 比薩拉比亞的最後通牒:寫清楚要交出哪些省份、接受和拒絕各會怎樣 */
+function bessTxt(l){const f=l.reduce((a,i)=>a+S.prov[i].civ+S.prov[i].mil+S.prov[i].dock,0),n=S.units.filter(u=>u.tag==='ROM'&&!u.sea&&l.includes(u.p)).length,w=l.filter(i=>S.prov[i].fort>0).length;
+  return `蘇聯要求割讓比薩拉比亞與北布科維納。\n\n・要交出的省份:${l.slice().sort((a,b)=>PV[b]-PV[a]).map(pname).join('、')}(${l.length} 省,勝利點 ${l.reduce((a,i)=>a+PV[i],0)}${f?`,工廠 ${f} 座`:''}${w?`,${w} 省有要塞`:''})。\n・接受:這些省份立刻歸蘇聯,工廠和要塞一起交出去${n?`;駐在那裡的 ${n} 個師撤回國內`:''}。\n・拒絕:蘇聯立刻向我國宣戰。`+ultNote('SOV','ROM')}
 // 兩國曾經交戰過(例如波蘭投降後被扶植成傀儡,又「活」了過來):開戰類事件不再觸發
 const everWar=(a,b)=>!!(S.warStart&&S.warStart[[a,b].sort().join('-')]!=null);
 // 慕尼黑協定割讓的範圍:波希米亞北部邊境(庫特納霍拉)與北摩拉維亞(俄斯特拉發)。布拉格、布爾諾留給捷克(史實 1939/3 才被佔領)

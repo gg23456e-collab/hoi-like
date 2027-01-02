@@ -48,11 +48,14 @@ function crOrderTxt(us,r,days,late){if(typeof window!=='undefined'&&window.CAPT=
     +(!E.length?`附近 ${CRNEAR} 省內看不到能來增援的敵軍。`:`${w}有 ${E.length} 個敵軍師能來增援,最快 ${E[0]} 天到,${!k?`${v}前趕不到`:k===E.length?`${v}前${k>1?'都':''}趕得到`:`其中 ${k} 個${v}前趕得到`}(會不會來看不出來)。`)}
 // ---------- 句子 ----------
 /* 打完(或打下當天)寫一句;沒有明顯作用就回傳 ''。won:攻方打贏 */
+/* 我國被打不穿的裝甲師突破:提醒可以改編成反戰車步兵師(0.104.1)。同一天的不同視窗都寫,之後 180 天內不再寫;已經有打得穿的步兵師就不寫 */
+function crAtTip(t){const me=S.player,N=me&&N_(me);if(!N||t.dt!==me||N.ai)return'';if(S.atTip!=null&&S.day!==S.atTip&&S.day-S.atTip<180)return'';if(S.units.some(u=>u.tag===me&&!u.dead&&UT(u).cat==='inf'&&UT(u).ap>=5))return'';S.atTip=S.day;
+  return has(N,'at1')?'(可以在陸軍頁把步兵師改編成「反戰車步兵師」,不用另外的裝備種類)':'(研究「反戰車砲 I」以後,可以把步兵師改編成「反戰車步兵師」)'}
 function crTxt(t,won){const c=t&&t.cr;if(!c||!crOn()||c.n<CRO.DAYS||PV[t.E]<CRO.PV&&t.maxA+t.maxD<CRO.BIG||!(c.x>0))return'';
   const me=S.player,mine=g=>g===me||allied(me,g),atk=mine(t.at),n=c.n,out=[],Q=x=>(+x).toFixed(2),R=Math.exp(c.r/n);
   /* 裝甲師:攻方打贏、多半日子有裝甲師上場,而且沒有它們要花 1.5 倍以上的時間 */
   if(won&&c.k>=n*CRO.ARMD&&c.x>=c.t*CRO.ARM){const g=Object.keys(c.g).sort((a,b)=>c.g[b]-c.g[a])[0];
-    out.push(`${g===me?'我軍':t.nm&&t.nm[g]||nm(g)} ${c.m[g]} 個裝甲師突破了防線${c.ap<=c.al*.75?',守軍的火力打不穿它們':''}`)}
+    out.push(`${g===me?'我軍':t.nm&&t.nm[g]||nm(g)} ${c.m[g]} 個裝甲師突破了防線${c.ap<=c.al*.75?',守軍的火力打不穿它們'+crAtTip(t):''}`)}
   /* 飛機:攻方打贏時換算成天數;沒打贏時只寫戰力比 */
   /* 兩邊的飛機都有明顯作用時,先寫我方的 */
   if(won){const dd=n-n*c.x/Math.max(c.x,c.d),da=c.a>0?n*c.x/c.a-n:99,D=Math.floor(dd),A=Math.floor(da),/* 真的拿掉飛機重跑時,相差的天數多半比這個估計多,所以無條件捨去,寫「至少」 */o1=dd>=CRO.AIR,o2=da>=CRO.AIR;

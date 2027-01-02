@@ -66,7 +66,8 @@ function qtSee(k){return N=>{const t=k.slice(2),me=N.tag===S.player;if(k[0]==='c
 
 // ---------- 邀請以前的敵人來訪 ----------
 const qtFought=(a,b)=>(S.warStart||{})[[a,b].sort().join('-')]!=null;
-function qtGuests(N){if(!qtOn())return[];const D=new Set(N.decDone||[]);return Object.values(S.nations).filter(X=>X.alive&&X.tag!==N.tag&&qtFought(N.tag,X.tag)&&!X.war.some(x=>x===N.tag||allied(N.tag,x))&&!D.has('qt_guest:'+X.tag)).sort((a,b)=>(b.major?1:0)-(a.major?1:0)).map(X=>X.tag)}
+/* 還佔著我國本土(不含殖民地)的國家:不能邀請來訪 */function qtHolds(me,x){for(let i=0;i<NL;i++)if(P[i].tag===me&&(S.prov[i].c===x||S.prov[i].o===x)&&!colonial(me,i))return true;return false}
+function qtGuests(N){if(!qtOn())return[];const D=new Set(N.decDone||[]);return Object.values(S.nations).filter(X=>X.alive&&X.tag!==N.tag&&qtFought(N.tag,X.tag)&&!X.war.some(x=>x===N.tag||allied(N.tag,x))&&!D.has('qt_guest:'+X.tag)&&!qtHolds(N.tag,X.tag)).sort((a,b)=>(b.major?1:0)-(a.major?1:0)).map(X=>X.tag)}
 function qtGuest(t){return N=>{(N.oldB=N.oldB||{})[t]=S.day;S.wt=Math.max(0,S.wt-QT_GWT);if(N.tag!==S.player)return;
   const g=(a,b)=>{const G=N_(a).inv;return!!(G&&G[b]!=null)},old=!S.invR&&(postHurt(N.tag)||postHurt(t))/* 舊存檔沒有紀錄:本土被佔領過就用安靜的句子 */,L=g(t,N.tag)?['gi',QT.guestIn]:g(N.tag,t)||old?['go',QT.guestOut]:['g',QT.guest];qtMail(N.tag,'外交部來信',qtPick(L[0],L[1]),`我國邀請${nm(t)}的代表來訪。`)}}
 const qtSame=(N,t)=>allied(N.tag,t)||N_(t).over===N.tag;
@@ -81,7 +82,7 @@ Object.assign(DECISIONS,{
     vis:qtVis(qtSees,'沒有戰爭,而且完成過「重建城市」或「援助重建」'),avail:L_POST,targets:qtSees,note:(t,N)=>t&&t[0]==='n'&&qtSame(N,t.slice(2))?`${nm(t.slice(2))}已經和我國在一起,只會收到信`:'',
     fx:t=>[['fn',t&&t[0]==='n'?`收到一封信;${nm(t.slice(2))}加入我國陣營的意願 +${INV_W.vis}`:'收到一封信',qtSee(t)]],
     ai:(N,t)=>(N.pp||0)>=QT_AI&&t[0]==='n'&&!qtSame(N,t.slice(2))},
-  qt_guest:{n:t=>t?`邀請以前的敵人來訪:${nm(t)}`:'邀請以前的敵人來訪',d:`請曾經交戰的國家派人來。我國沒有戰爭滿一年才能邀請,每國一次。`,cat:'dip',cost:QT_GPP,once:true,open:true,
+  qt_guest:{n:t=>t?`邀請以前的敵人來訪:${nm(t)}`:'邀請以前的敵人來訪',d:`請曾經交戰的國家派人來。我國沒有戰爭滿一年才能邀請,每國一次。還佔著我國本土的國家不能邀請。`,cat:'dip',cost:QT_GPP,once:true,open:true,
     vis:qtVis(qtGuests,'沒有戰爭,而且有以前交戰過的國家'),avail:{f:N=>{const d=postLastWar(N);return postOpen(N)&&d!=null&&S.day-d>=QT_GDAYS},t:`沒有任何戰爭滿 ${QT_GDAYS} 天`,v:L_POST.v},targets:qtGuests,note:(t,N)=>t&&qtSame(N,t)?`${nm(t)}已經和我國在一起,加入意願不會再有作用`:'',
     fx:t=>[['fn',`收到一封信;${t?nm(t):'對方'}加入我國陣營的意願 +${INV_W.old};世界緊張度 −${QT_GWT}`,qtGuest(t)]],
     ai:(N,t)=>(N.pp||0)>=QT_AI&&!qtSame(N,t)},
