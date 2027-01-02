@@ -2177,9 +2177,13 @@ window.showGameOver=function(msg,o){o=o||{};S.ov={m:msg,o};/* 按播放時照這
 window.epiShow=function(p,first){if(!UI.started||!p)return;if(S.speed)setSpeed(0);const A=N_(S.player).war.length||epiS().home?null:epiAway();const x=dateOf(p.d);
   const html=`<div class="epi"><div class="epi-m"><span>號 外</span><span>${esc(nm(S.player))} · ${x.y}年${x.m}月${x.d}日</span></div><div class="epi-h">${esc(p.h)}</div><p class="epi-s">${esc(p.s)}</p><div class="epi-n">${p.n.map(t=>`<p>${esc(t)}</p>`).join('')}</div></div>`;
   showEvent(null,first?'戰爭結束了':'戰後號外','',[...(A&&A.go.length?[[`讓部隊回家(${A.go.length} 個師)`,()=>epiAsk()]]:[]),['翻閱回憶錄',()=>{UI.epiBack=[p,first];showMemoir(0)}],['看結算',()=>{UI.epiBack=[p,first];showReport()}],...rosBtn([p,first]),[first?'繼續':'關閉',()=>{}]],{html})};
+/* 這個世界後來的樣子(afterx.js)。next:結局之前先看這一頁,關掉就接著結局 */
+window.aftShow=function(p,next){if(!UI.started||!p)return;if(S.speed)setSpeed(0);const x=dateOf(p.d),bk={aft:p,next};
+  const html=`<div class="epi"><div class="epi-m"><span>後 來</span><span>${esc(nm(S.player))} · ${x.y}年${x.m}月${x.d}日</span></div><div class="epi-h">${esc(p.h)}</div><div class="epi-n">${p.n.map(t=>`<p>${esc(t)}</p>`).join('')}</div><p class="epi-s" style="border-top:1px solid #23211b;padding-top:12px;margin:8px 0 0;font-weight:700">${esc(p.z)}</p></div>`;
+  showEvent(null,p.h,'',[...((S.chron||[]).length?[['翻閱回憶錄',()=>{UI.epiBack=bk;showMemoir(0)}]]:[]),[next?'看結局':'關閉',()=>{if(next)next()}]],{html})};
 /* 師的名冊(roster.js) */function showRoster(b){try{rosDay()}catch(e){}UI.epiBack=b;showEvent(null,'師的名冊','',[['關閉',()=>{epiReturn()}]],{html:rosHTML(),w:680})}
 const rosBtn=b=>typeof rosList==='function'&&(()=>{try{rosDay()}catch(e){}return rosList().length})()?[['師的名冊',()=>showRoster(b)]]:[];
-/* 從號外或結局畫面打開的回憶錄、結算、信箱,關掉後回到原本的畫面 */function epiReturn(){const b=UI.epiBack;if(!b)return false;UI.epiBack=null;if(b==='over'){if(!S.over)return false;overAgain();return true}window.epiShow(b[0],b[1]);return true}
+/* 從號外或結局畫面打開的回憶錄、結算、信箱,關掉後回到原本的畫面 */function epiReturn(){const b=UI.epiBack;if(!b)return false;UI.epiBack=null;if(b==='over'){if(!S.over)return false;overAgain();return true}if(b.aft){window.aftShow(b.aft,b.next);return true}window.epiShow(b[0],b[1]);return true}
 function epiAsk(){const A=epiAway(),B=epiBare(A);showEvent(null,'讓部隊回家',`${A.go.length} 個在海外的師會分批回到本土,離海遠的先走到港口上船。${A.keep.length?`\n${A.keep.length} 個師會留下:你指定駐守的、還需要壓制抵抗的${A.left.length?`,還有 ${A.left.length} 個省會變成沒有守軍,各留一個師`:''}。`:''}${B.length?`\n撤走後有 ${B.length} 個佔領的省份沒有守軍,抵抗會慢慢升高:${B.slice(0,8).map(pname).join('、')}${B.length>8?' 等':''}。想留守軍的話,先按「再等等」,把要留下的師設成駐守。`:''}\n大半部隊要回國的集團軍會解除前線與目標,改成預備隊。途中又開戰的話,還沒上船的會停下來。`,[['讓他們回家',()=>{const r=epiHome();toast(r.ok?`${r.n} 個師開始分批回國。`:r.why,r.ok?'good':'warn')}],['再等等',()=>{}]])}
 window.onLog=function(msg,kind,c,ak){if(!UI.started)return;if(c==='intel'&&kind!=='big')return;/* 一般情報只寫進戰報 */if(c==='ppl'){if(kind&&kind!=='lead'&&!window._pModal)pplToast(msg,kind);return}/* 人物:自己一張卡片 */if(kind==='big'||kind==='good'||kind==='bad'||kind==='warn')toastQ(msg,kind,c,ak)};
 // 通知:同一批(同一次推進)的訊息合併成一張卡片,相同訊息合併計數;
@@ -2361,7 +2365,7 @@ const repLeg=t=>{const n0=nm0(t),n1=nm(t);if(n1===n0)return esc(n0);const c=(S.c
 const repOld=t=>{const n0=nm0(t);if(nm(t)===n0)return'';const c=(S.caps||[]).filter(c=>c.t===t).pop(),x=c?dateOf(c.d):null;return `<br><span class="small mut">原本是${esc(n0)}${x?`,${x.y}/${x.m} 投降`:''}</span>`};
 const REP_M=[['軍工廠',0],['師團',1],['勝利點',2],['飛機',3]];
 function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];const mi=REP_M[UI.repM][1];
-  let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2>${S.epi&&S.epi.P&&S.epi.P.length?'<button data-epi="1">戰後號外</button>':''}<button data-close="1">關閉</button></div>`;
+  let h=`<div class="card" id="rep" role="dialog" aria-modal="true"><div class="row" style="border:0"><h2 class="grow">戰爭報告${S.gseed!=null?` <span class="small mut" title="開新局時輸入這個種子,開局的隨機結果會相同">種子 ${S.gseed}</span>`:''} <span class="small mut" style="font:400 13px sans-serif">${dstr(S.day)}</span></h2>${S.epi&&S.epi.P&&S.epi.P.length?'<button data-epi="1">戰後號外</button>':''}${S.aft&&S.aft.P.length?`<button data-aft="1">${S.aft.P[S.aft.P.length-1].g?'沒有我們的地圖':'後來的樣子'}</button>`:''}<button data-close="1">關閉</button></div>`;
   h+=repSumHTML();
   h+=`<div class="btns" role="group" aria-label="指標">${REP_M.map(([n],i)=>`<button class="sm${i===UI.repM?' pri':''}" data-rm="${i}">${n}</button>`).join('')}</div>`;
   if(H.length<2)h+=`<p class="mut">每月 1 日記錄一次各大國的數據,遊戲進行一個月後就會出現圖表。</p>`;
@@ -2400,6 +2404,7 @@ function showReport(){const m=$('modal');UI.repM=UI.repM||0;const H=S.hist||[];c
     hit.onmouseleave=()=>{tip.style.display='none';xl.setAttribute('visibility','hidden')}}
   m.onclick=e=>{if(e.target.closest('[data-close]')){m.hidden=true;UI.evOpen=false;m.onclick=null;renderPane(true);if(epiReturn())return;if(UI.evq.length)nextEvent();return}
     if(e.target.closest('[data-memo]')){showMemoir(1);return}if(e.target.closest('[data-mail]')){showMail(1);return}if(e.target.closest('[data-covp]')){showMail(1,1);return}
+    if(e.target.closest('[data-aft]')){UI.epiBack=null;m.hidden=true;UI.evOpen=false;m.onclick=null;window.aftShow(S.aft.P[S.aft.P.length-1]);return}
     if(e.target.closest('[data-epi]')){UI.epiBack=null;m.hidden=true;UI.evOpen=false;m.onclick=null;window.epiShow(S.epi.P[S.epi.P.length-1]);return}
     const b=e.target.closest('[data-rm]');if(b){UI.repM=+b.dataset.rm;showReport()}}}
 // ---------- 戰爭回憶錄:把我國編年史按年份翻閱(只讀紀錄,不影響遊戲) ----------

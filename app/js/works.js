@@ -47,7 +47,7 @@ function bwCancel(N,why){const w=N.bw;if(!w)return;delete N.bw;N.pp=(N.pp||0)+BW
 /* 還能不能繼續:地方不在我國手上、對方不在了或成了敵人就取消 */
 function bwLost(N,w){if(w.k==='dam')return bwMine(N.tag,w.a)?'':`${pname(w.a)}已經不在我國手上`;if(w.k==='rail'){const i=w.ps.find(i=>!bwMine(N.tag,i));return i==null?'':`${pname(i)}已經不在我國手上`}if(w.k==='x')return !alive(w.a)?`${(NATION_DEF[w.a]||[w.a])[0]}已經不存在`:!borders(N.tag,w.a)?`我國和${nm(w.a)}不再接壤`:'';return ''}
 function bwDone(N){const w=N.bw,me=N.tag===S.player,nmw=bwName(w);delete N.bw;let m='',city=w.a;
-  if(w.k==='dam'){const q=S.prov[w.a];q.dam=1;q.sl+=BW.DAM_SL;m=`${nmw}完工。建築格 +${BW.DAM_SL},每天鋼鐵 +${BW.DAM_ST}。`}
+  if(w.k==='dam'){const q=S.prov[w.a];q.dam=1;q.damD=S.day;q.sl+=BW.DAM_SL;m=`${nmw}完工。建築格 +${BW.DAM_SL},每天鋼鐵 +${BW.DAM_ST}。`}
   else if(w.k==='rail'){for(const i of w.ps)S.prov[i].rl=1;m=`${nmw}通車。沿線 ${w.ps.length} 省補給上限 +${BW.CAP},本國部隊行軍 +${BW.SPD*100}%。`}
   else if(w.k==='school'){const s=(N.spirits||[]).find(x=>x.id==='bw_school');if(s){s.lv++;N._m=null}else addSpirit(N,'bw_school',0,1);city=N.capital;m='學校和醫院完工。穩定度 +3%,每月人力 +5%。'}
   else{(S.bwx=S.bwx||[]).push({a:N.tag,b:w.a,ps:bwXPs(N.tag,w.a),d:S.day});bwXSync(N.tag);bwXSync(w.a);m=`${nmw}通車。兩國穩定度 +1%,邊境兩側補給上限 +${BW.CAP},${nm(w.a)}的加入意願 +${BW.XINV}。`;if(w.a===S.player)log(`${nm(N.tag)}和我國之間的鐵路通車了。兩國穩定度 +1%,邊境兩側補給上限 +${BW.CAP}。`,'good')}
