@@ -2061,7 +2061,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   if(!main){return}
   const allyMsg=S.player&&t!==S.player&&(allied(S.player,t)||typeof coBell==='function'&&coBell(S.player,t))?allyExitNote(t,`向${nm(main)}投降,退出戰爭`):null;
   N.capFr=Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&allied(t,X.tag)).map(X=>X.tag);revMark(t);/* 投降當下的盟友:和會用 */
-  evacAllies(t);
+  {const c=evacAllies(t);if(typeof pwMark==='function')pwMark(t,main,c)}
   // 海外殖民地:維琪法國或交給盟友
   let colTo=null,colAl=[];
   if(t==='FRA'&&(factionOf(main)===S.fac.AX||main==='GER'||main==='ITA')){makeNation('VIC');colTo='VIC';
@@ -2155,7 +2155,7 @@ function evacAllies(t){const inT=i=>S.prov[i].o===t||S.prov[i].c===t;const out={
     S.units.splice(S.units.indexOf(u),1);r.lost++;X.stat.capt=(X.stat.capt||0)+1}
   for(const[k,r]of Object.entries(out)){const me=k===S.player||allied(S.player,k);
     log(`${nm(t)}投降:${nm(k)}在當地的部隊${r.land?`退回己方戰線 ${r.land} 師、`:''}${r.sea?`從海上撤回本國 ${r.sea} 師(重裝備丟失,兵力剩一半)、`:''}被俘 ${r.lost} 師。`,me?'big':'')}
-  rebuildIndex()}
+  rebuildIndex();return out}
 // ---------- 每月人力:只有自己控制的本土(和和平吞併的地區)能徵兵 ----------
 // 每個省份的人口權重 = 一半看勝利點、一半看省份數(遊戲沒有人口資料;大城市人多,但內陸省份也有人口)
 // 被敵軍佔領的本土不能徵兵,投降後的佔領區也不行;和平吞併(德奧合併等)的地區照原本國家的人力算給吞併國
