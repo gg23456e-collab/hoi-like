@@ -62,8 +62,8 @@ const EV={
 };
 const EV_END=.85,EV_UP=1.5,EV_LONG=730,EV_NEW=120,EV_OTH=365;
 // 這次的條件換算成省數(以我國這一邊的角度)
-function evTerm(me,x,bl,k){const M=new Set(pnSide(me));let a=0,b=0;const A={};for(const l of bl)if(M.has(l.c)){a+=l.ps.length;A[l.c]=(A[l.c]||0)+l.ps.length}else b+=l.ps.length;return{d:S.day,k,a,b,A}}
-function evTermTxt(me,t,o){const r=[],v=t.k==='restore'?'歸還':'留下',L=pnTagL(me,t.A);for(const[x,n]of L.slice(0,3))r.push(`${x===me?'我國':nm(x)}${v} ${n} 省`);if(L.length>3)r.push(`其他 ${L.length-3} 個盟友${v} ${L.slice(3).reduce((s,x)=>s+x[1],0)} 省`);if(t.b)r.push(`${o?nm(o):'對方'}${v} ${t.b} 省`);
+function evTerm(me,x,bl,k){const M=new Set(pnSide(me));let a=0,b=0,g=0;const A={};for(const l of bl)if(l.cd)g+=M.has(l.c)?1:-1;else if(M.has(l.c)){a+=l.ps.length;A[l.c]=(A[l.c]||0)+l.ps.length}else b+=l.ps.length;return{d:S.day,k,a,b,A,...(g?{g}:{})}}
+function evTermTxt(me,t,o){const r=[],v=t.k==='restore'?'歸還':'留下',L=pnTagL(me,t.A);for(const[x,n]of L.slice(0,3))r.push(`${x===me?'我國':nm(x)}${v} ${n} 省`);if(L.length>3)r.push(`其他 ${L.length-3} 個盟友${v} ${L.slice(3).reduce((s,x)=>s+x[1],0)} 省`);if(t.b)r.push(`${o?nm(o):'對方'}${v} ${t.b} 省`);if(t.g)r.push(`${t.g>0?o?nm(o):'對方':'我國'}割讓 ${Math.abs(t.g)} 省`);
   return `${t.k==='restore'?'各自歸還':'照現在的戰線'}${r.length?`(${r.join('、')})`:''}`}
 // 對 me 提議時的開場白與「上次的條件」。同一場戰爭說過的句子不重複,全部說完才從頭輪
 function evSay(x,me,bl,k){const X=N_(x),ws=(S.warStart||{})[pnKey(x,me)],R=S.evL=S.evL||{};let r=R[x];if(!r||r.ws!==(ws??null))r=R[x]={ws:ws??null,n:0,u:{},last:null};
