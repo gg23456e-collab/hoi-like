@@ -15,7 +15,7 @@ function plFar(N){const F=[];for(let j=0;j<NL;j++)if(['GER','SOV'].includes(S.pr
 function plCop(N){const i=plFar(N);if(i<0){FX.build(N,'civ',1);FX.build(N,'mil',1);return}const q=S.prov[i];q.civ++;q.mil++;if(q.civ+q.mil+q.dock>q.sl)q.sl=q.civ+q.mil+q.dock;refreshAll();if(N.tag===S.player)log(`中央工業區在${pname(i)}開工:民用工廠 +1、軍工廠 +1。`,'good')}
 /* 切欣:向捷克斯洛伐克要俄斯特拉發 */
 const plTp=()=>provByCity('俄斯特拉發');
-const PL_TC={f:N=>{const p=plTp();return alive('CZE')&&!atWar(N.tag,'CZE')&&!allied(N.tag,'CZE')&&p>=0&&S.prov[p].c==='CZE'&&S.prov[p].o==='CZE'},t:'捷克斯洛伐克還在、不是盟友,而且控制俄斯特拉發'};
+const PL_TC={f:N=>{const p=plTp();return !(S.czK&&N.ai)&&alive('CZE')&&!atWar(N.tag,'CZE')&&!allied(N.tag,'CZE')&&p>=0&&S.prov[p].c==='CZE'&&S.prov[p].o==='CZE'},t:'捷克斯洛伐克還在、不是盟友,而且控制俄斯特拉發'};
 function plTesch(N){const t=N.tag,p=plTp();if(!PL_TC.f(N))return;N.plCz=S.day;const q=S.prov[p],w=`民用工廠 ${q.civ}、軍工廠 ${q.mil}`;
   telAsk(t,'CZE',`${nm(t)}要俄斯特拉發`,`${nm(t)}趁我國剛割讓蘇台德,要求割讓俄斯特拉發(${w})。\n\n接受:失去俄斯特拉發。\n拒絕並抵抗:${nm(t)}立刻宣戰。`,[
     ['接受',()=>{cede([p],t);plLog('tesch');log(`捷克斯洛伐克把俄斯特拉發割讓給${nm(t)}。`,'big')}],
@@ -48,6 +48,9 @@ function plPhone(){const N=N_('POL');if(S.player!=='POL'||!N||!N.alive||N.ai||!t
   const show=()=>{const L=left();if(!L.length){telJoin(a,'POL');return}const row=x=>`・${nm(x.t)}(${bkDv(x.t)} 個師):${telRows(a,'POL',x.t).map(r=>`${r[0]} ${r[1]>0?'+':'−'}${Math.abs(r[1])}`).join('、')||'沒有特別的理由'} → 合計 ${x.v}${(k=>k.length?`。它參戰的話,${k.map(nm).join('、')}可能也會打過來`:'')(telRisk(a,x.t))}`;
     ask('POL','打電話',`${nm(a)}打過來了。電話還通。滿 ${TELX.NEED} 分的國家會來。\n\n${L.map(row).join('\n')}\n\n答應的國家,掛上電話後馬上參戰,部隊可以互相進出;一年內雙方都不能單獨談和。${S.tel.yes.length?`\n\n已經答應:${S.tel.yes.map(nm).join('、')}。`:''}`,[...L.map(x=>[`打給${nm(x.t)}`,()=>call(x.t)]),['放下電話',()=>telJoin(a,'POL')]],0)};
   const call=t=>{const ok=telSum(a,'POL',t)>=TELX.NEED;(ok?S.tel.yes:S.tel.no).push(t);ask('POL',nm(t),`${telSay(t,ok,'POL')}\n\n${nm(t)}${ok?'答應了':'沒有答應'}。`,[['放下電話',show]],0)};show()}
+/* 往西邊靠:德國答應以後才給但澤 */
+const PL_NCOM={f:N=>N.ideo!=='com',t:'我國不是共產政體'};
+function plWest(N){const f=alive('GER')&&N_('GER').fac;if(!f)return;joinAsk(N.tag,f,()=>{if(N.fac!==f)return;const D=N_('DAN');if(alive('DAN')&&D.ai&&!D.over&&!atWar('GER','DAN'))annex('GER','DAN','波蘭和德國站到同一邊。');FX.joinWars(N)})}
 /* 聖誕節的旗 */
 function plXmas(){const N=N_('POL');if(S.player!=='POL'||S.plX||!N||!N.alive||S.day!==dayOf(1939,12,25))return;const w=provByCity('華沙');if(!N.war.length||w<0||S.prov[w].c!=='POL')return;S.plX=1;smMail('POL','聖誕節的信','旗還在。有人說風很大,我們說沒關係。','1939 年的聖誕節,華沙還在我國手上。','華沙')}
 function plDay(){if(!plOn())return;plCount();plDanzig();plPhone();plXmas()}
@@ -75,12 +78,14 @@ FOCUS2.POL=()=>[
   {id:'pl_bridge',n:'布加勒斯特的橋',branch:'dip',tier:'m',x:6,y:0,excl:['pl_loan','pl_alone'],hist:false,ai:4.6,d:'橋很窄,一次只能過一輛車。他們說,燈會留著。',fx:[['fn',`打電話給羅馬尼亞時,評估 +${PLX.TEL};我國投降時,在羅馬尼亞邊境的師過橋,換上盟友的旗繼續作戰(羅馬尼亞還在、沒有和我國的敵人同陣營)`,N=>{N.plBr=S.day}]]},
   {id:'pl_alone',n:'誰都不靠',branch:'mil',tier:'m',x:7,y:0,excl:['pl_loan','pl_bridge'],hist:false,ai:4.7,d:'兩邊都寫信來,兩封都沒有回。',fx:[['fort',['GER','SOV'],1]]},
   {id:'pl_tesch',n:'切欣',branch:'dip',tier:'s',x:5,y:1,excl:['pl_lamp'],avail:CND.all(plMun(),CND.peace(),PL_TC),ai:0,d:'隔壁家裡有人哭的時候,我們去把籬笆往前移了一點。',fx:[['fn',`向捷克斯洛伐克要俄斯特拉發;對方拒絕就開戰。之後小國接我國電話,評估 −${-PLX.TESCH}`,plTesch]]},
-  {id:'pl_lamp',n:'門口的燈',branch:'dip',tier:'s',x:6,y:1,excl:['pl_tesch'],avail:CND.all(plMun(),CND.peace(),CND.alive('CZE')),hist:false,ai:.5,d:'我們什麼都沒有拿。他們記得。',fx:[['guar','CZE'],['stab',.05]]},
-  {id:'pl_button',n:'一顆鈕扣也不給',branch:'pol',tier:'s',x:4,y:2,avail:plAfter(1939,4,1),ai:0,d:'有人問,那可以給什麼。會議室裡沒有人笑。',fx:[['ws',.05]]},
-  {id:'pl_crop',n:'先收割',branch:'pol',tier:'s',x:4,y:3,avail:plAfter(1939,6,1),ai:0,d:'今年收得比較早。沒有人說是為什麼。',fx:[['mp',50]]},
+  {id:'pl_lamp',n:'門口的燈',branch:'dip',tier:'s',x:6,y:1,excl:['pl_tesch'],avail:CND.all(plMun(),CND.peace(),CND.alive('CZE')),hist:false,aiAlt:()=>!!S.czK,ai:.5,d:'我們什麼都沒有拿。他們記得。',fx:[['guar','CZE'],['stab',.05]]},
+  {id:'pl_west2',n:'往西邊靠',branch:'dip',tier:'s',x:6,y:2,excl:['pl_east2'],hist:false,avail:CND.all(plAfter(1937,1,1),turnC('GER'),PL_NCOM),ai:4.8,d:'火車往西開。沒有人問,回程票買了沒有。',fx:[['fn','但澤併入德國,我國加入德國的陣營,馬上參加它正在打的戰爭(之後任何成員遭到攻擊,其他成員都會參戰)',plWest]]},
+  {id:'pl_east2',n:'往東邊靠',branch:'dip',tier:'s',x:7,y:2,excl:['pl_west2'],hist:false,avail:CND.all(plAfter(1937,1,1),turnC('SOV',1)),ai:4.9,d:'代表團帶了三頂帽子。到了那邊,只有一頂夠暖。',fx:[['fn',turnEastTxt,turnEast]]},
+  {id:'pl_button',n:'一顆鈕扣也不給',branch:'pol',tier:'s',x:6,y:3,avail:plAfter(1939,4,1),ai:0,d:'有人問,那可以給什麼。會議室裡沒有人笑。',fx:[['ws',.05]]},
+  {id:'pl_crop',n:'先收割',branch:'pol',tier:'s',x:7,y:3,avail:plAfter(1939,6,1),ai:0,d:'今年收得比較早。沒有人說是為什麼。',fx:[['mp',50]]},
   {id:'pl_tree',n:'今年的聖誕樹',branch:'pol',tier:'s',x:5,y:2,avail:CND.all(plAfter(1939,12,1),CND.peace()),ai:20,d:'今年的樹比去年高。沒有人說為什麼要買高一點的。',fx:[['stab',.1]]},
   {id:'pl_twice',n:'播音員唸了兩次',branch:'pol',tier:'s',inst:1,x:0,y:5,avail:CND.atWar(),ai:0,d:'他唸了我國的名字,唸了兩次。',fx:[['stab',.05],['ws',.1]]},
   {id:'pl_out',n:'往東邊退',branch:'mil',tier:'s',inst:1,x:1,y:5,avail:CND.atWar(),ai:0,d:'路上的人都往同一個方向走。沒有人問還有多遠。',fx:[['spirit','pl_east',PLX.EAST]]},
-  {id:'pl_parcel',n:'給倫敦和巴黎的包裹',branch:'dip',tier:'s',inst:1,x:2,y:5,req:['pl_math'],avail:CND.atWar(),ai:0,d:'裡面是一台機器,和三個人寫的筆記。',fx:[['fn','英國和法國各得特工 +1(沒有和我國交戰的才給)',N=>{for(const t of['ENG','FRA'])if(t!==N.tag&&alive(t)&&!atWar(t,N.tag))FX.spy(N_(t))}]]},
-  {id:'pl_sky',n:'飛去英國',branch:'mil',tier:'s',inst:1,x:3,y:5,avail:CND.all(PL_LOST,PL_ENG),ai:0,d:'地圖是借來的。油剛好夠。',fx:[['fn',`英國獲得精神「波蘭中隊」:空軍品質 +${PLX.FLY*100}%,直到英國和德國停戰`,()=>{if(alive('ENG'))addSpirit(N_('ENG'),'pl_fly')}]]},
+  {id:'pl_parcel',n:'給倫敦和巴黎的包裹',branch:'dip',tier:'s',inst:1,x:4,y:5,req:['pl_math'],avail:CND.atWar(),ai:0,d:'裡面是一台機器,和三個人寫的筆記。',fx:[['fn','英國和法國各得特工 +1(沒有和我國交戰的才給)',N=>{for(const t of['ENG','FRA'])if(t!==N.tag&&alive(t)&&!atWar(t,N.tag))FX.spy(N_(t))}]]},
+  {id:'pl_sky',n:'飛去英國',branch:'mil',tier:'s',inst:1,x:2,y:5,avail:CND.all(PL_LOST,PL_ENG),ai:0,d:'地圖是借來的。油剛好夠。',fx:[['fn',`英國獲得精神「波蘭中隊」:空軍品質 +${PLX.FLY*100}%,直到英國和德國停戰`,()=>{if(alive('ENG'))addSpirit(N_('ENG'),'pl_fly')}]]},
 ];

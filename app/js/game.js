@@ -1064,7 +1064,7 @@ function playerRetake(N){const tag=N.tag,{Ar,avail,mine}=rtPool(N);
 function dockIdle(N,n0){if(N.tag!==S.player)return;const idle=N.cDock-N.ships.reduce((a,s)=>a+Math.min(10,s.d||5),0);if(!(N.cDock>0&&idle>0)){N.dockD=null;return}if(N.dockD==null)N.dockD=S.day;
   if(n0>0&&!N.ships.length)log(`造艦佇列空了,${N.cDock} 座造船廠停工。要繼續造艦,請到生產頁排入新的艦艇,或按「自動分配」。`,'warn','eco')}
 // 走進下一省:每天的進度(marchRate)與需要天數的倍率(marchTm);moveUnits 和「進佔中」的天數顯示共用
-function marchRate(u,nx){return armMoveMult(u,nx)*(typeof bwSpd==='function'?bwSpd(u,nx):1)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1)}/* 國策「內線機動」、「沙漠機動」(北非沙漠) */
+function marchRate(u,nx){return armMoveMult(u,nx)*(typeof bwSpd==='function'?bwSpd(u,nx):1)*(inSupply(u)?1:.6)*(supProv(u.tag,u.p)<.3?.75:1)*wxMove(nx)*(S.prov[nx].flood>S.day?.4:1)/* 黃河決堤 */*(S.czB&&typeof czBrSpd==='function'?czBrSpd(u,nx):1)*p2GenSpd(u)*(S.exp&&P[nx].tag===u.tag&&P[u.p].tag===u.tag?1+(mods(N_(u.tag)).homeMove||0):1)*(S.exp&&PT[nx]==='desert'&&P[nx].lat>15&&P[nx].lat<38&&P[nx].lon>-18&&P[nx].lon<36?1+(mods(N_(u.tag)).desertMove||0):1)}/* 國策「內線機動」、「沙漠機動」(北非沙漠) */
 function marchTm(u,nx){const qn=S.prov[nx];let tm=1;if(atWar(u.tag,qn.c)){tm=1.5;
       // 孤軍深入敵國本土:民兵與游擊抵抗,推進緩慢
       if(P[nx].tag===qn.c&&(S.at[u.p]||[]).filter(x=>allied(x.tag,u.tag)).length<=2)tm=4}
