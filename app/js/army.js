@@ -173,9 +173,10 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
         else if(tag===S.player){/* 原地固守:同一省 90 天只說一次(原本每 10 天重複,例如摩加迪休的 1 個師講了兩個月) */A._holdL=A._holdL||{};if(!(S.day-(A._holdL[p]??-999)<90)){A._holdL[p]=S.day;say(p,`${A.n}:${pname(p)}已被包圍,突圍勝算不足(估計戰力比 ${(ap/Math.max(1,dp)).toFixed(2)}),部隊原地固守。`)}}}}}
   /* 正在前往前線的師,目的地已被敵軍奪回:改派到現在的前線(原本會照舊路線走到旁邊直接進攻) */if(window.CAPT!=='oldrdd')for(const u of us){if(u.man||u.att!=null||u.rd!==A.id||!u.path.length||u._rdP!==u.path)continue;const d=u.path[u.path.length-1];if(friendly(tag,d))continue;u.path=[];u.rd=null;if(d in have)have[d]--}
   // 已在前線上的師:原地多出 1 師以上、目的地缺 1 師以上才調動,且調動後 10 天內不再調(不在前線上的師照常補位)
-  for(const u of us){if(u.man||!idle(u)||moved>12||!acFree(tag,u))continue;const on=Fs.has(u.p);if(on&&(have[u.p]<=want[u.p]+1||(u.reT!=null&&S.day-u.reT<10)))continue;
+  /* 補前線先派休息夠的師(0.100.1);還很累的(組織度低於 RL_OUT)留在後面恢復,除非要去的那一省沒有我軍。CAPT=oldtire 恢復 */const tire=window.CAPT!=='oldtire',usQ=tire?us.filter(u=>u.org>=RL_IN).concat(us.filter(u=>u.org<RL_IN).sort((a,b)=>b.org-a.org)):us;
+  for(const u of usQ){if(u.man||!idle(u)||moved>12||!acFree(tag,u))continue;const on=Fs.has(u.p);if(on&&(have[u.p]<=want[u.p]+1||(u.reT!=null&&S.day-u.reT<10)))continue;
     let best=-1,bs=-1e9;for(const p of F){const sc=(want[p]-have[p])-km(u.p,p)/600;if(sc>bs){bs=sc;best=p}}
-    if(best<0||best===u.p||(on&&want[best]-have[best]<1)||(S.exp&&want[best]-have[best]<.5))continue;/* 前線全滿時留在後方當預備隊 */
+    if(best<0||best===u.p||(on&&want[best]-have[best]<1)||(S.exp&&want[best]-have[best]<.5))continue;/* 前線全滿時留在後方當預備隊 */if(tire&&!on&&u.org<RL_OUT&&have[best]>=1)continue;
     const path=findPath(tag,u.p,best,u.type,true);if(path&&path.length){u.path=path;u.rd=A.id;{const ad=A.obj==null&&!A.manFront&&!!A._fBy;mvNote(u,ad?'ad':'fr',A.obj!=null?`${A.n}:目標${pname(A.obj)}`:ad?A._fBy:(A.n+(A.front&&A.front.tgt?':'+nm(A.front.tgt)+(A.front.border?'邊境':'方向'):'')))}Object.defineProperty(u,'_rdP',{value:path,writable:true,configurable:true,enumerable:false});u.reT=S.day;if(on)have[u.p]--;have[best]++;moved++}}
   /* 介面用:前線省份都滿了(補給上限)而留在後方待命的師數 */A._rear=us.filter(u=>idle(u)&&!Fs.has(u.p)).length;
   if(A.obj==null){A._why=null;return}
