@@ -1,6 +1,6 @@
 // 0.46.4 的修正:H=tests/sim/h.js APP=app node tests/fix464.js
 const {open}=require(process.env.H);(async()=>{const {b,p}=await open(7);const er=[];p.on('pageerror',e=>er.push(e.message.slice(0,200)));
-console.log(await p.evaluate(async()=>{const out=[],ok=(c,t)=>out.push((c?'過 ':'錯 ')+t);window.ask=()=>{};const ev=[];window.showEvent=(a,t,x)=>ev.push(t+':'+x);
+console.log(await p.evaluate(async()=>{const out=[],ok=(c,t)=>out.push((c?'過 ':'錯 ')+t);window.ask=(t,h,x,o,d)=>{if(N_(t)&&N_(t).ai)(o[d||0]||o[0])[1]()};/* 電腦照預設回答,玩家的視窗不回答 */const ev=[];window.showEvent=(a,t,x)=>ev.push(t+':'+x);
  const ng=t=>{newGame(t,{exp:true});UI.started=true;UI.evq=[];UI.evOpen=false;rebuildIndex();refreshAll();computeSupply();computeAir();ev.length=0};const ch=()=>(S.chron||[]).map(c=>c.msg).join(' / ');
  // 空域鎖定
  ng('SOV');const N=N_('SOV');N.stock.ftr=500;aiAir(N);const n=z=>Math.floor((N.wing[z]||{}).ftr||0),z=Object.keys(N.wing).sort((a,b)=>n(b)-n(a))[0],n0=n(z);wingOf(N,z).ftr=0;(N.airLock={})[z]=true;clipWings(N);aiAir(N);ok(n0>0&&n(z)===0,`鎖定 0 架:${n0} → ${n(z)}`);ok(deployed(N,'ftr')>0,'其他空域照常分配');
