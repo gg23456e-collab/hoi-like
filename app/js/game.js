@@ -668,7 +668,7 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   if(attack&&t.eng&&engFortOn()&&S.prov[E].fort){const L=S.prov[E].fort;v*=(1+.22*L)/(1+.22*L*(1-ENG_FORT))}/* 工兵破要塞:要塞對有工兵的進攻師效果減半(以攻方倍率抵消) */
   if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
   if(!inSupply(u)){const ns=p2NoSup(u);v*=!attack&&S.exp&&m.nosupDef?1-(1-ns)*(1-m.nosupDef):ns/* 衡陽保衛戰 */}else v*=supMult(u);
-  if(!attack&&S.exp){if(m.hillDefHome&&P[E].tag===u.tag&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.hillDefHome;/* 古斯塔夫防線 */if(m.cityDef&&PV[E]>=3)v*=1+m.cityDef;/* 城市防禦戰術 */}
+  if(!attack&&S.exp){if(m.hillDefHome&&P[E].tag===u.tag&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.hillDefHome;/* 古斯塔夫防線 */if(m.wildDef&&P[E].tag===u.tag&&cpxWild(E))v*=1+m.wildDef;/* 上山 */if(m.cityDef&&PV[E]>=3)v*=1+m.cityDef;/* 城市防禦戰術 */}
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */
   if(attack&&S.exp){if(m.atkGerCore&&P[E].tag==='GER')v*=1+m.atkGerCore;/* 萊茵攻勢 */if(m.atkChina&&CHINA_AIR.has(P[E].tag))v*=1+m.atkChina;/* 一號作戰 */
     if(m.atkWinter||m.atkSummer){const mo=dateOf(S.day).m;if(m.atkWinter&&(mo===12||mo<=2))v*=1+m.atkWinter;if(m.atkSummer&&mo>=6&&mo<=8)v*=1+m.atkSummer}}/* 守望萊茵、巴格拉季昂 */
@@ -1952,7 +1952,7 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
   const ab=f.m.filter(m=>N_(m).aidB&&N_(m).aidB[t]!=null);if(ab.length)parts.push([`${ab.slice(0,2).map(nm).join('、')}援助過它的重建`,INV_W.aid]);
   for(const [k,x,w] of [['trialB','公開審判過它',INV_W.trial],['mercyB','不再追究它的戰爭責任',INV_W.mercy],['visB','派人看過它的重建',INV_W.vis],['oldB','停戰後邀請過它來訪',INV_W.old]]){const l=f.m.filter(m=>N_(m)[k]&&N_(m)[k][t]!=null);if(l.length)parts.push([l.slice(0,2).map(nm).join('、')+x,w])}
   if(typeof d8Visit==='function'){const l=f.m.filter(m=>d8Visit(m,t));if(l.length)parts.push([`${l.slice(0,2).map(nm).join('、')}的國事訪問`,INV_W.sv])}
-  if(typeof takInv==='function')parts.push(...takInv(t,f));
+  if(typeof takInv==='function')parts.push(...takInv(t,f));if(typeof cpxInv==='function')parts.push(...cpxInv(t,f));
   if(TRAD_NEUTRAL.has(t)&&!N.war.length)parts.push(['傳統中立國',INV_W.neu]);
   const raw=parts.reduce((a,x)=>a+x[1],0);return{s:Math.floor(raw+1e-9),ok:raw>=INV_NEED-1e-9,parts}}
 /* 保證獨立(0.45,所有國家相同):自己按的保證每天扣 GUAR_PP 政治點數(N.guarB 記下日期),國策和事件給的不扣。
@@ -2079,7 +2079,7 @@ function capitulate(t){const N=N_(t);if(!N.alive)return;/* 衣索比亞向義大
   let pot=null;if(useConf){pot=[];S.prov.forEach((q,i)=>{if(q.o!==t)return;const X=confBackTo(t,i,main);if(X){q.o=X;q.c=X;delete q.hs;return}pot.push(i)})}
   if(t==='NSP'&&S.scw&&alive('SPA'))S.prov.forEach((q,i)=>{if(q.o===t&&P[i].tag==='SPA'&&!atWar('SPA',q.c===t?main:q.c)){q.o='SPA';q.c='SPA';delete q.hs}});
   S.prov.forEach((q,i)=>{if(q.o===t){if(useConf)return;if(q.c===t)q.c=main;q.o=allied(t,q.c)&&q.c!==t?q.c:q.c}else if(q.c===t){q.c=alive(q.o)?q.o:main}});
-  S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
+  if(typeof cpxFlag==='function')cpxFlag(t);S.units=S.units.filter(u=>u.tag!==t);S.fleets=S.fleets.filter(f=>f.tag!==t);
   /* 投降國的戰鬥當下就從清單拿掉(原本要到隔天,開和會時首都還顯示交戰中) */if(S.battles)S.battles=S.battles.filter(b=>b.at!==t&&!(b.ds&&b.ds.length&&b.ds.every(d=>d.tag===t)));
   for(const e of N.war){const E=N_(e);if(E)E.war=E.war.filter(x=>x!==t)}N.war=[];
   leaveFaction(t,false,true);N._capN=S.day;N.alive=false;
