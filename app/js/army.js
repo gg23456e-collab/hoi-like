@@ -141,7 +141,7 @@ function armyPlanTick(N,A){if(A.preObj!=null&&A.obj==null&&atWar(N.tag,S.prov[A.
   const want={};for(const p of F)want[p]=us.length*thr[p]/tt;
   /* 有進攻目標:要打的省份旁邊至少分到全軍 60%(原本只是威脅 ×3,前線一長,旁邊只剩 1/3 兵力,戰力比一直不夠、整個月都不進攻) */if(foc&&window.CAPT!=='oldplan'){let fs=0,os=0;for(const p of F)if(foc.has(p))fs+=want[p];else os+=want[p];const tg=us.length*.6;if(fs>0&&fs<tg&&os>0){const kf=tg/fs,ko=(us.length-tg)/os;for(const p of F)want[p]*=foc.has(p)?kf:ko}}
   // 測試版:每省不超過補給上限(扣掉其他集團軍與盟軍已在或正前往該省的師),多出來的分到其他省份
-  if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!allied(tag,u.tag))continue;if(u.tag!==tag&&(u.str<.3||u.org<.2))continue;/* 盟軍殘兵(兵力 30% 或組織度 20% 以下)不算佔位,免得要塞被殘兵佔住、我軍不進去 */const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
+  if(S.exp){const oth={};for(const p of F)oth[p]=0;for(const u of S.units){if(u.sea||u.army===A.id&&u.tag===tag)continue;if(u.tag!==tag&&!withus(tag,u.tag))continue;if(u.tag!==tag&&(u.str<.3||u.org<.2))continue;/* 盟軍殘兵(兵力 30% 或組織度 20% 以下)不算佔位,免得要塞被殘兵佔住、我軍不進去 */const d=u.path.length?u.path[u.path.length-1]:u.p;if(d in oth)oth[d]++}
     /* 和電腦相同的規則:只剩 1 個友軍鄰省的前線省份(包圍圈快合攏)只留約一個戰場寬度,完全被包圍的不再送兵 */
     const enN=p=>NB[p].some(q=>q<NL&&(atWar(tag,S.prov[q].c)||hostileAt(tag,q)))/* 旁邊有交戰中的敵方:只有一條通道但旁邊沒有敵人(和平時期、鄰國中立)不算瓶頸 */,fnb=p=>NB[p].filter(q=>q<NL&&friendly(tag,q)&&!hostileAt(tag,q)).length,keepN=p=>Math.max(2,Math.round((WIDTH[PT[p]]||8)*.8));
     /* 海上灘頭(和電腦相同):別國領土上的沿海據點(登陸場),有港口、有補給、我方或盟友有水面艦隊時不算口袋或瓶頸;在本國或盟國原有領土上被包圍照一般口袋處理。CAPT=oldbh 恢復 */const navyS=S.exp&&window.CAPT!=='oldbh'&&S.fleets.some(f=>(f.tag===tag||allied(tag,f.tag))&&(f.ships.bb+f.ships.cl+f.ships.dd+f.ships.cv)>0);const fnbB=p=>{const n=fnb(p);return n<=1&&navyS&&P[p].s.length>0&&!(P[p].tag===tag||allied(tag,P[p].tag))&&S.sup&&S.sup[tag]&&S.sup[tag][p]>0?99:n};
@@ -225,7 +225,7 @@ function foreignPowerAt(t,p){let s=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag
 // 已經在進攻同一省份的我方與盟軍師團也算進去;還在路上的師團假設抵達時狀態不變
 function attackPreview(tag,us,E){const land=us.filter(u=>!u.sea&&u.tag===tag);if(!land.length||E>=NL)return null;
   const D=(S.at[E]||[]).filter(d=>!d.sea&&atWar(tag,d.tag));if(!D.length)return null;
-  const ex=S.units.filter(u=>(u.att===E||u.path.includes(E))&&!u.sea&&!land.includes(u)&&(u.tag===tag||allied(tag,u.tag)));const A=land.concat(ex);
+  const ex=S.units.filter(u=>(u.att===E||u.path.includes(E))&&!u.sea&&!land.includes(u)&&(u.tag===tag||withus(tag,u.tag)));const A=land.concat(ex);
   const near=land.filter(u=>NB[u.p].includes(E)).length;
   const dirs=Math.max(1,new Set(A.filter(u=>NB[u.p].includes(E)).map(u=>u.p)).size);
   const wd=WIDTH[PT[E]]||8;const wA=Math.round(wd*flankMult(tag,dirs,E)),wD=wd;
@@ -261,7 +261,7 @@ function eliteSwap(N){if(!S.exp||window.CAPT==='noswap')return;const tag=N.tag;l
   for(const A of N.armies||[]){if(A.obj==null||A.hold||!A._focP||!A._focP.length||!(A._rear>0))continue;const E=A.obj;const q=u=>unitPow(u,E,true)/Math.max(1,UT(u).w||1);
     const free=u=>!u.sea&&!u.man&&!u.gar&&u.hg==null&&u.og==null&&!u.path.length&&u.att==null&&u.org>.5&&u.str>.6;
     const rear=armyUnits(N,A).filter(u=>free(u)&&!A._focP.includes(u.p)).map(u=>[u,q(u)]).sort((a,b)=>b[1]-a[1]);if(!rear.length)continue;let n=0;
-    for(const p of A._focP){const occ=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))).length+S.units.filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.path[u.path.length-1]===p).length;if(occ<provCap(p))continue;
+    for(const p of A._focP){const occ=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||withus(tag,u.tag))).length+S.units.filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.path[u.path.length-1]===p).length;if(occ<provCap(p))continue;
       const weak=(S.at[p]||[]).filter(u=>u.tag===tag&&u.army!==A.id&&free(u)&&(u.reT==null||S.day-u.reT>=10)).map(u=>[u,q(u)]).sort((a,b)=>a[1]-b[1]);
       while(rear.length&&weak.length&&sw<8){const [e,qe]=rear[0],[o,qo]=weak[0];if(qe<qo*1.25)break;
         const back=NB[p].filter(x=>x<NL&&friendly(tag,x)&&!hostileAt(tag,x)&&!NB[x].some(y=>y<NL&&atWar(tag,S.prov[y].c))&&(S.at[x]||[]).filter(u=>!u.sea).length<provCap(x)).sort((a,b)=>km(a,e.p)-km(b,e.p))[0];const dO=back!=null?back:e.p;

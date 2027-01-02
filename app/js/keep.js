@@ -39,7 +39,7 @@ function cityKeep(N){if(N.tag!==S.player||!S.exp)return;const tag=N.tag,on=N.aut
   for(const u of S.units)if(u.tag===tag&&u.ck!=null&&(u.kp!=null||u.sea||u.p!==u.ck||u.path.length||u.att!=null||S.prov[u.ck].c!==tag))ckFree(u);
   for(let i=0;i<NL;i++)if(PV[i]>=CK_PV&&S.prov[i].c===tag&&justTook(tag,i)&&!K[i])K[i]=1;
   for(const k in K){const p=+k;if(S.prov[p].c!==tag){delete K[k];continue}
-    const H=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));
+    const H=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||withus(tag,u.tag)));
     const can=u=>{const A=Ar[u.army];return u.tag===tag&&A&&A.obj==null&&!A.hold&&!A.manFront&&!u.path.length&&u.att==null&&u.kp==null&&!u.put&&!u.gar&&!u.eh&&u.hg==null&&u.og==null&&u.spA==null&&(!u.man||u.ck===p)&&u.str>.3};
     const L=H.filter(can),dv=u=>unitPow(u,p,false);L.sort((a,b)=>(b.ck===p?1.15:1)*dv(b)-(a.ck===p?1.15:1)*dv(a)||a.id-b.id);
     for(const u of H)if(u.ck===p&&!L.includes(u))ckFree(u);const fixed=H.filter(u=>!L.includes(u)&&!u.path.length&&u.att==null),n=ckNeed(tag,p,fixed,L);

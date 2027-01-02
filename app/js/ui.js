@@ -383,7 +383,7 @@ function orderGo(r,keep,opt){const cv=UI.units.filter(u=>u.cv);if(cv.length&&!(o
 function markManual(us){const N=N_(S.player);markManual._og=0;for(const u of us){if(u.tag!==S.player||!u.path.length&&u.att==null)continue;if(u.spA!=null)spoFree(N,u,true);/* 玩家另外下令:退出集中攻勢 */kpDrop(u);const A=u.army!=null?(N.armies||[]).find(a=>a.id===u.army):null;/* 自動防禦派去佔領區駐守的師:玩家另外下令就解除這項守備任務,否則抵達後會被送回原守備省份 */if(u.og!=null){u.og=null;u.ogk=null;u.gar=false;markManual._og=(markManual._og||0)+1}u.man=true;u.manK=A?(A.front?(A.front.tgt||'')+(A.front.border?'b':''):'-')+'|'+A.obj:null;{const d=u.att!=null?u.att:u.path[u.path.length-1];u.mDst=d!=null?d:null;/* 玩家命令的目的地:抵達前,自動編組、集團軍換前線或目標都不會改派 */u.manAtk=d!=null&&d<NL&&atWar(S.player,S.prov[d].c)?d:null/* 手動進攻:打完自動交還 */}}if(markManual._og){const fr=occGuardPool(N).filter(u=>u.type==='inf'&&u.og==null).length;log(`${markManual._og} 個原本派去佔領區或港口駐守的師改聽你的命令,守備任務已解除。`+(N.autoDef?(fr?`自動防禦會從可調的師(預備隊、未編組的師、沒有前線的集團軍、前線補給已滿而在後方待命的師,目前 ${fr} 個步兵師)另派。`:'目前沒有可調的師(自動防禦只從預備隊、未編組的師、沒有前線的集團軍、前線補給已滿而在後方待命的師調兵),那裡暫時會沒有守軍;要補上請把一些師移出集團軍或設成預備隊。'):'沒有開「持續自動防禦」,不會自動另派。'),'','mil')}}
 // 下令成功的回饋:提示訊息 + 目標省份閃爍標記
 function orderFeedback(us,r,res){if(!res.ok)return;
-  if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||allied(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c){let na=0;for(const u of S.units){if(u.sea||u.tag===S.player||!allied(S.player,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)na++}toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師${na?`(其中盟軍 ${na} 師,我們調不動)`:''}(超出時全省部隊的組織度恢復變慢)。`,'warn')}}
+  if(S.exp&&friendly(S.player,r)){const c=provCap(r);let n=0;for(const u of S.units){if(u.sea||!(u.tag===S.player||withus(S.player,u.tag)))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)n++}if(n>c){let na=0;for(const u of S.units){if(u.sea||u.tag===S.player||!withus(S.player,u.tag))continue;const d=u.path.length?u.path[u.path.length-1]:u.p;if(d===r)na++}toast(`${pname(r)}的補給上限是 ${c} 個師,抵達後會有 ${n} 個師${na?`(其中盟軍 ${na} 師,我們調不動)`:''}(超出時全省部隊的組織度恢復變慢)。`,'warn')}}
   const sea=us.filter(u=>u.sea&&u.sea.dst===r),land=res.ok-sea.length,enemy=atWar(S.player,S.prov[r].c);
   const wr=[],rw=[];/* rw:路線提醒,排在最前面 */
   /* 目的地在盟友的土地上,旁邊就是我國的敵人,但盟友沒有參戰:下令時就說不能從那裡進攻 */
@@ -401,7 +401,7 @@ function orderFeedback(us,r,res){if(!res.ok)return;
       wr.push(`抵達時間不同:${nF} 個師約 ${first} 天後先到、會先開打,另外 ${late.length} 個師要再晚 ${late[0]===late[late.length-1]?late[0]-first:`${late[0]-first}~${late[late.length-1]-first}`} 天。先到的部隊會單獨作戰,可以晚一點再讓先到的部隊出發。`)}}}
   // 調走後會沒有守軍的重要省份(勝利點 3 以上、首都,或沿海的灘頭):旁邊有敵軍時警告
   {const N=N_(S.player);const out=new Map();for(const u of us)if(!u.sea&&u.path.length&&u.path[0]!==u.p)out.set(u.p,(out.get(u.p)||0)+1);const bad=[];
-    for(const[p,n]of out){if(!friendly(S.player,p))continue;const stay=(S.at[p]||[]).filter(x=>!x.sea&&(x.tag===S.player||allied(S.player,x.tag))&&!us.includes(x)).length;if(stay)continue;
+    for(const[p,n]of out){if(!friendly(S.player,p))continue;const stay=(S.at[p]||[]).filter(x=>!x.sea&&(x.tag===S.player||withus(S.player,x.tag))&&!us.includes(x)).length;if(stay)continue;
       if(!(PV[p]>=3||p===N.capital||P[p].s.length&&P[p].tag!==S.player))continue;let en=0;for(const q of NB[p])if(q<NL)for(const x of S.at[q]||[])if(!x.sea&&atWar(S.player,x.tag))en++;const enC=NB[p].some(q=>q<NL&&atWar(S.player,S.prov[q].c));if(!en&&!enC)continue;bad.push(`${pname(p)}${en?`(旁邊有敵軍 ${en} 師)`:'(和敵方領土相鄰)'}`)}
     if(bad.length)wr.push(`調走後沒有守軍:${bad.slice(0,3).join('、')}${bad.length>3?' 等':''}。敵軍可以直接開進來佔領;想守住請至少留 1 個師(下次可以先按選取列的「留下守軍」)。`)}
   // 路線途中要先打下的敵方省份:部隊會在那裡先開打,勝算另外算
@@ -772,13 +772,13 @@ function unguarded(N){if(!N.war.length)return[];const tag=N.tag;
   const navy=rz.size>0;const out=[];
   for(let i=0;i<NL;i++){if(S.prov[i].c!==tag)continue;const cap=i===N.capital;if(PV[i]<3&&!cap&&!((S.prov[i].fort||0)>=2))continue;/* 2 級以上要塞的省份也算重要:丟了要塞線就難收回 */
     /* 有效守軍:兵力 30% 以上而且組織度 20% 以上;只剩殘兵(例如兵力、組織度都是 0 的盟軍師)時照樣列為沒有守軍 */
-    if((S.at[i]||[]).some(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))&&u.str>=.3&&u.org>=.2))continue;
+    if((S.at[i]||[]).some(u=>!u.sea&&(u.tag===tag||withus(tag,u.tag))&&u.str>=.3&&u.org>=.2))continue;
     const front=NB[i].some(q=>q<NL&&atWar(tag,S.prov[q].c));const coast=navy&&P[i].s.some(z=>rz.has(z))&&(PV[i]>=8||cap);
     if(front||coast)out.push(i)}
   return out.sort((a,b)=>PV[b]-PV[a])}
 // 提早提醒:重要城市(勝利點 3 以上或首都)沒有守軍,敵軍師團只隔 1 個省份,而且中間那個省份沒有守軍、或敵軍戰力超過守軍防禦的 1.5 倍(前線守得穩的不列,避免後方城市一直跳提醒);已有師正在前往的也不列。
 // g = 已經列為「沒有守軍」的省份,不重複
-function soonWhy(N,i){const tag=N.tag,own=u=>!u.sea&&(u.tag===tag||allied(tag,u.tag))&&u.str>=.3&&u.org>=.2;
+function soonWhy(N,i){const tag=N.tag,own=u=>!u.sea&&(u.tag===tag||withus(tag,u.tag))&&u.str>=.3&&u.org>=.2;
   if(S.prov[i].c!==tag||PV[i]<3&&i!==N.capital||(S.at[i]||[]).some(own))return null;
   let b=null;for(const q of NB[i]){if(q>=NL||!friendly(tag,q))continue;const E=[];for(const r of NB[q])if(r<NL&&r!==i)for(const u of S.at[r]||[])if(!u.sea&&u.str>=.3&&atWar(tag,u.tag))E.push(u);if(!E.length)continue;
     const D=(S.at[q]||[]).filter(own);if(!D.length){b={r:99,why:`中間的${pname(q)}也沒有守軍`};break}
@@ -790,7 +790,7 @@ window.soonEmpty=soonEmpty;/* 測試用 */
 // 或敵方有艦隊時,不在陸上前線、守軍不到 2 個師的沿海大城(勝利點 8 以上或首都),可能遭到登陸
 function weakGarrison(N){if(!N.war.length)return[];const tag=N.tag;const navy=S.fleets.some(f=>atWar(tag,f.tag));const out=[];
   for(let i=0;i<NL;i++){if(S.prov[i].c!==tag)continue;const cap=i===N.capital;if(PV[i]<5&&!cap)continue;
-    const D=(S.at[i]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));if(!D.length)continue;
+    const D=(S.at[i]||[]).filter(u=>!u.sea&&(u.tag===tag||withus(tag,u.tag)));if(!D.length)continue;
     const E=[];for(const q of NB[i])if(q<NL)for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))E.push(u);
     const w=(WIDTH[PT[i]]||8)*13;
     if(E.length){const r=widthPow(E,i,true,w*1.5)/Math.max(1,widthPow(D,i,false,w));if(r>1.5)out.push({p:i,v:PV[i]*r,why:`鄰近敵軍約為守軍的 ${r.toFixed(1)} 倍`})}
@@ -798,7 +798,7 @@ function weakGarrison(N){if(!N.war.length)return[];const tag=N.tag;const navy=S.
   return out.sort((a,b)=>b.v-a.v)}
 // 可以按「派兵增援」的省份:守軍不足的重要城市,或完全沒有守軍、會被直接走進去的城市(勝利點 3 以上或首都,旁邊有敵軍控制區,或沿海而敵方有艦隊)
 function weakAt(N,p){if(S.prov[p].c!==N.tag||!N.war.length||skipDef(N.tag,p))return null;const w=weakGarrison(N).find(x=>x.p===p);if(w)return w;if(PV[p]<3&&p!==N.capital)return null;
-  if((S.at[p]||[]).some(u=>!u.sea&&(u.tag===N.tag||allied(N.tag,u.tag))&&u.str>=.3&&u.org>=.2))return null;
+  if((S.at[p]||[]).some(u=>!u.sea&&(u.tag===N.tag||withus(N.tag,u.tag))&&u.str>=.3&&u.org>=.2))return null;
   const front=NB[p].some(q=>q<NL&&atWar(N.tag,S.prov[q].c)),coast=P[p].s.length&&S.fleets.some(f=>atWar(N.tag,f.tag));if(front||coast)return{p,v:PV[p],why:'沒有守軍,敵軍可以直接開進來'};const s=soonWhy(N,p);return s?{p,v:PV[p],why:`城裡沒有守軍,敵軍只隔 1 個省份(${s.why})`}:null}
 // 提醒的識別碼:種類 + 去掉數字的文字(數字變動仍算同一項;省份或內容不同就算新的提醒)
 /* 艦隊危險警告的「撤回」:確認後把那片海域的我方艦隊開到最近的安全海域 */
@@ -1964,7 +1964,7 @@ function btDirs(p){const m={};for(const u of S.units)if(u.tag===S.player&&!u.sea
 function btOff(p,q){let n=0;for(const u of S.units)if(u.tag===S.player&&!u.sea&&!u.dead&&u.att===p&&u.p===q){if(u.spA!=null)spoFree(N_(S.player),u,true);if(u.og!=null){u.og=null;u.ogk=null}u.gar=false;if(u.kp!=null)delete u.kp;delete u.ck;u.put=1;u.man=true;u.manK='put';u.manAtk=null;u.mDst=null;u.path=[];u.att=null;n++}return n}
 function btDirHTML(p){const L=btDirs(p);return L.length<2?'':`<div class="small" style="margin-top:4px">我軍的進攻方向</div>${L.map(([q,n])=>`<div class="row small"><span class="grow">${esc(pname(q))} ${n} 師</span><button class="sm ghost" data-act="btoff" data-k="${q}" data-v="${p}">只停這一路</button></div>`).join('')}`}
 function battleHTML(p){const b=(S.battles||[]).find(x=>x.E===p);if(!b)return '';
-  {const c=S.prov[p].c;if(c===b.at||allied(b.at,c))return !BT.has(p)&&lastBattle(p,b.at)?'':`<div class="battle"><b>戰鬥結束</b><div class="small">${esc(nm(b.at))}的進攻成功,${esc(pname(p))}今天已經攻下。</div></div>`}
+  {const c=S.prov[p].c;if(c===b.at||withus(b.at,c))return !BT.has(p)&&lastBattle(p,b.at)?'':`<div class="battle"><b>戰鬥結束</b><div class="small">${esc(nm(b.at))}的進攻成功,${esc(pname(p))}今天已經攻下。</div></div>`}
   // 參戰部隊取自戰鬥結算時的名單(結算後組織過低的攻方會停止進攻,不能再用「正在進攻」篩選)
   const A=(b.us||[]).filter(u=>!u.dead),D=(b.ds||[]).filter(d=>!d.dead&&d.p===p);const stopped=!A.some(u=>u.att===p);
   const avg=(l,f)=>l.length?l.reduce((s,u)=>s+f(u),0)/l.length:0;
@@ -2078,7 +2078,7 @@ function renderPinfo(){const el=$('pinfo');const p=UI.prov;if(p<0||!UI.started){
   ${(()=>{const l=shortLinks(p);return l.length?`<span>狹窄相鄰</span><span>${l.map(x=>esc(pname(x.to))).join('、')}<br><span class="small mut">只碰到一小段省界(地圖上的橘線),部隊照樣能通過、進攻、突圍</span></span>`:''})()}
   <span>部隊</span><span>${tags.length?tags.map(t=>`${flagHTML(t,'s')} ${us.filter(u=>u.tag===t).length}`).join(' '):'無'}${(()=>{const mine=us.filter(u=>u.tag===S.player);if(!mine.length)return'';const N=N_(S.player);const g={};
     for(const u of mine){const A=u.army!=null&&(N.armies||[]).find(a=>a.id===u.army);const k=u.gar?'守備部隊':A?A.n:'未編入集團軍';g[k]=(g[k]||0)+1}
-    return `<br><span class="small mut">${Object.entries(g).map(([k,n])=>`${esc(k)} ${n} 師`).join('、')}</span>`})()}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||allied(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
+    return `<br><span class="small mut">${Object.entries(g).map(([k,n])=>`${esc(k)} ${n} 師`).join('、')}</span>`})()}</span>${S.exp?(()=>{const c=provCap(p);const side=S.player&&(friendly(S.player,p)||us.some(u=>u.tag===S.player||withus(S.player,u.tag)))?S.player:q.c;const n=sideCount(side,p);return `<span>補給上限</span><span style="${n>c?'color:#e07a6a':''}">${c} 個師(${side===S.player?'我方陣營':esc(nm(side))+'陣營'}目前 ${n}${n>c?`,超出:組織度恢復 ×${Math.max(.7,c/n).toFixed(2)}`:''})</span>`})():''}</div>
   ${walkInHTML(p)}${battleHTML(p)||lastBattleHTML(p)}${skipHTML(p)}${cityHTML(p)}
   ${q.c!==S.player?`<div class="btns"><button class="sm" data-act="dipgo" data-k="${q.c}">外交:${esc(nm(q.c))}</button></div>`:''}${(()=>{if(!S.player||q.c!==S.player)return'';const w=weakAt(N_(S.player),p);return w?`<div class="small" style="color:#e8a07a;margin-top:6px">守軍不足:${esc(w.why)}</div><div class="btns"><button class="sm pri" data-act="reinf">派兵增援</button></div>`:''})()}`;el.hidden=false}
 
@@ -2108,7 +2108,7 @@ window.movePicker=movePicker;
 // 派兵增援:守軍不足的城市,從附近找閒置的師(組織度 50% 以上、30 天內走得到),補到足以應付鄰近敵軍(沿海城市補到 2 個師)
 // 不調走前線或重要城市的最後 1 個師;先列出要調哪些師、多久到,確認後才出發
 function reinfPlan(p){const N=N_(S.player),tag=S.player;const w=weakAt(N,p);if(!w)return null;
-  const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||allied(tag,u.tag)));const inc=S.units.filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.path[u.path.length-1]===p);
+  const D=(S.at[p]||[]).filter(u=>!u.sea&&(u.tag===tag||withus(tag,u.tag)));const inc=S.units.filter(u=>u.tag===tag&&!u.sea&&u.path.length&&u.path[u.path.length-1]===p);
   const E=[];for(const q of NB[p])if(q<NL)for(const u of S.at[q]||[])if(!u.sea&&atWar(tag,u.tag))E.push(u);const wd=(WIDTH[PT[p]]||8)*13;
   const room=Math.max(0,(S.exp?provCap(p):99)-D.length-inc.length);const front=q=>NB[q].some(x=>x<NL&&atWar(tag,S.prov[x].c));
   const cnt={};for(const u of S.units)if(u.tag===tag&&!u.sea)cnt[u.p]=(cnt[u.p]||0)+1;
@@ -2222,7 +2222,7 @@ function overseasInfo(N){const tag=N.tag,seen=new Uint8Array(NL),out=[];const mi
   const st0=ovHome(N);
   if(st0!=null&&mine(st0)){const q=[st0],s2=new Uint8Array(NL);s2[st0]=1;for(let j=0;j<q.length;j++)for(const y of NB[q[j]])if(y<NL&&!s2[y]&&friendly(tag,y)){s2[y]=1;q.push(y)}for(const y of q)if(mine(y))seen[y]=1}
   for(let i=0;i<NL;i++){if(seen[i]||!mine(i))continue;const c=comp(i);const set=new Set(c);let my=0,al=0,en=0,war=false;const adj=new Set();
-    for(const p of c){for(const u of S.at[p]||[]){if(u.sea)continue;if(u.tag===tag)my++;else if(allied(tag,u.tag))al++}for(const y of NB[p])if(y<NL&&!set.has(y))adj.add(y)}
+    for(const p of c){for(const u of S.at[p]||[]){if(u.sea)continue;if(u.tag===tag)my++;else if(withus(tag,u.tag))al++}for(const y of NB[p])if(y<NL&&!set.has(y))adj.add(y)}
     for(const y of adj)for(const u of S.at[y]||[])if(!u.sea&&atWar(tag,u.tag))en++;
     for(const b of S.battles||[])if(set.has(b.E)||b.from&&b.from.some(f=>set.has(f)))war=true;
     const vp=c.reduce((a,p)=>a+PV[p],0);if(!vp&&!my&&!en)continue;const top=c.slice().sort((a,b)=>PV[b]-PV[a])[0];

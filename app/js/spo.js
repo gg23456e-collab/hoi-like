@@ -39,7 +39,7 @@ function spoPlan(N,A,e,lend){const tag=N.tag,key=[S.day,A.id,e,lend.join('.'),S.
   for(const p in from){let n=0;for(const u of S.at[p]||[])if(!u.sea&&u.tag===tag)n++;let en=0;for(const q of NB[p])if(q<NL)for(const d of S.at[q]||[])if(!d.sea&&atWar(tag,d.tag))en++;from[p].left=n-from[p].n;from[p].en=en}
   const v={stage,pick,from,r:o.r,rNow:on.r,nNow:now.length,o,wfull:w>=wA*1.3,sfull:full,eta:Math.ceil(eta),dirs,dH};
   Object.assign(spoPlan,{_k:key,_s:S,_v:v});return v}
-function friendlyU(tag,u){return u.tag===tag||allied(tag,u.tag)}
+function friendlyU(tag,u){return u.tag===tag||withus(tag,u.tag)}
 /* 為什麼還不夠、怎麼補 */
 function spoLack(v){if(v.r>=SPO_OK)return'';if(!v.pick.length)return'沒有調得動的師:勾選可以借的集團軍,或先解除固守、手動指揮的師。';
   if(v.wfull)return`戰場寬度已經用滿,再調更多師也幫助不大。可以先取得制空權、打下旁邊的省份增加進攻方向(目前 ${v.dirs} 個方向),或換一個目標。`;

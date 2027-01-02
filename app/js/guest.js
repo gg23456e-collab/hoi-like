@@ -2,7 +2,7 @@
 'use strict';
 const NTR_WARN=30,NTR_DAYS=60;
 /* 這支部隊是不是被「沒有和它交戰的國家」圍住:在盟友的土地上、和有補給的地方完全斷開;會進攻這塊地的國家都沒有和它交戰。回傳圍城的國家,不成立回傳 null */
-function ntrFoes(u,C){if(u.sea||u.dead)return null;const c=S.prov[u.p].c,t=u.tag;if(c===t||!allied(c,t)||inSupply(u))return null;
+function ntrFoes(u,C){if(u.sea||u.dead)return null;const c=S.prov[u.p].c,t=u.tag;if(c===t||!withus(c,t)||inSupply(u))return null;
   const K=C[t]=C[t]||{LD:friendComp(t),m:{}},k=K.LD[u.p];if(K.m[k]===undefined){const s=S.sup&&S.sup[t],E=new Set();let sup=false;for(let i=0;i<NL&&!sup;i++){if(K.LD[i]!==k)continue;if(s&&s[i]>0)sup=true;const h=S.prov[i].c;for(const q of NB[i])if(q<NL&&K.LD[q]!==k&&atWar(h,S.prov[q].c))E.add(S.prov[q].c)}K.m[k]=sup||!E.size||[...E].some(e=>atWar(t,e))?null:[...E]}
   return K.m[k]}
 function ntrDay(){if(!S.exp||window.CAPT==='nointern')return;const C={},out={},warn={};
