@@ -126,10 +126,16 @@ Object.assign(DECISIONS,{
 // ---------- 事件 ----------
 // 停戰:與大國交戰、首都失守、投降進度達到門檻的 60%
 function fraArmisticeReady(){const F=N_('FRA');if(!F||!F.alive||!F.war.some(e=>N_(e)&&N_(e).major))return false;const si=surrenderInfo(F);return si.capLost&&si.total>=si.thr*.6}
+/* 電腦法國要不要請求停戰:用各國共用的和談分數(peace.js pnBase:離投降多近、盟友還在不在打、兵力比、僵持、戰爭支持),對佔著首都的大國(沒有就對兵力最多的交戰大國),滿 PN.OK 才停戰;不滿就在本土繼續打,每 30 天再看一次。玩家照舊自己選。CAPT=oldarm 恢復成一到條件就停戰 */
+const FRA_ARM_D=30;
+function fraPeaceScore(){const F=N_('FRA'),E=F.war.filter(e=>alive(e)&&N_(e).major),c=S.prov[F.capital]&&S.prov[F.capital].c,C={},y=E.includes(c)?c:E.slice().sort((a,b)=>pnForce(b,'FRA',C)-pnForce(a,'FRA',C)||(a<b?-1:1))[0];if(!y)return null;const rows=pnBase('FRA',y);return{y,rows,tot:pnSum(rows)}}
+function fraAskPeace(){const F=N_('FRA');if(!F.ai||typeof pnBase!=='function'||typeof window!=='undefined'&&window.CAPT==='oldarm')return true;const A=S.fraArm;if(A&&S.day-A.d<FRA_ARM_D)return false;const s=fraPeaceScore();if(!s||s.tot>=PN.OK)return true;
+  if(!A){const m='首都失守,法國政府決定不請求停戰,退到南方繼續作戰。';log(m,'big');if(S.player&&(atWar(S.player,'FRA')||allied(S.player,'FRA'))&&typeof chron==='function')chron(m,'dip')}
+  S.fraArm={d:S.day,n:(A?A.n:0)+1,s:s.tot,r:(A&&A.r||[]).concat([[S.day,s.tot]])};return false}
 Object.assign(EVX,{
   blum:{byFocus:true,lapse:()=>!alive('FRA')},
   dala:{byFocus:true,lapse:()=>!alive('FRA')},
-  armistice:{trig:fraArmisticeReady,lapse:()=>!alive('FRA')},
+  armistice:{trig:()=>fraArmisticeReady()&&fraAskPeace(),lapse:()=>!alive('FRA')},
 });
 EXP_EVENTS.push(
   {id:'armistice',cond:()=>alive('FRA'),run(){const F=N_('FRA');const si=surrenderInfo(F);
