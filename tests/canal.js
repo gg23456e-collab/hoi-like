@@ -4,7 +4,7 @@ console.log(await p.evaluate(()=>{const out=[],ok=(c,t)=>out.push((c?'過 ':'錯
  const ng=t=>{newGame(t,{exp:true});UI.started=true;rebuildIndex();refreshAll();computeSupply();computeAir()};const zi=n=>Z.findIndex(z=>z.name===n)+NL;
  const A=zi('東地中海(東)'),B=zi('紅海(北)'),C=zi('加勒比海(西)'),D=zi('巴拿馬灣(東)'),X=zi('斯卡格拉克海峽'),Y=zi('波羅的海(西)');
  ng('ITA');ok(straitInfo().slice(0,3).map(T=>T.n+':'+T.ps.map(pname)).join(' ')==='丹麥海峽:'+straitInfo()[0].ps.map(pname)+' 蘇伊士運河:開羅 巴拿馬運河:巴拿馬城',straitInfo().map(T=>T.n+':'+T.ps.map(pname)).join(' '));
- ok(seaNb(A,'ITA').includes(B)&&!straitTxt('ITA'),'和平:義大利可以通過');
+ ok(seaNb(A,'ITA').includes(B)&&!straitTxt('ITA',straitShut('ITA').filter(T=>!T.ntr)),'和平:義大利可以通過');
  const rm=provByCity('拿坡里'),er2=[...Array(NL).keys()].find(i=>P[i].tag==='ITA'&&P[i].s.includes(zi('紅海(南)')));const r0=seaRoute(rm,er2,'ITA');
  const f=S.fleets.find(f=>f.tag==='ITA');f.z=A;orderFleet(f,B);S.log=[];
  declareWar('ITA','ENG');ok(!seaNb(A,'ITA').includes(B)&&seaNb(A,'ENG').includes(B),'英義開戰:義大利不能通過,英國可以');const r1=seaRoute(rm,er2,'ITA');ok(r0&&r1&&r1.length>r0.length,`拿坡里到${pname(er2)}:${r0.length} 片 → 繞路 ${r1&&r1.length} 片`);
