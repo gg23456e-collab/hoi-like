@@ -1588,7 +1588,7 @@ function paneDip(){const N=N_(S.player);let h=`<div class="btns"><button class="
       else h+=allyWarFoes(N).includes(t)?`<button data-act="justify" title="同陣營盟友正在和${esc(nm(t))}作戰,準備 7 天後可以宣戰">加入盟友對${esc(nm(t))}的戰爭(準備 7 天)</button>`:`<button data-act="justify">製造戰爭藉口</button>`;
       h+=N.guar.includes(t)?`<button data-act="unguar" title="${guarPaid(N,t)?`維持中:每天 −${GUAR_PP} 政治點數。`:'國策或事件給的保證,不扣政治點數。'}取消要付代價,按下後會先說明">取消保證</button>`:guarWhy(N,t)?`<button disabled title="${esc(guarWhy(N,t))}">保證獨立</button><div class="small mut" style="flex-basis:100%">不能保證獨立:${esc(guarWhy(N,t))}</div>`:`<button data-act="guar" title="它第一次被攻擊時,我國一定參戰。按下後會先列出誰會一起參戰與代價">保證獨立</button>`;
       h+=sellDip(N,t);
-      if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length;h+=`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}h+=volHTML(t);
+      if(T.war.length&&!N.war.length){const sent=S.units.filter(u=>u.vol===S.player).length+volWait(S.player).length,vr=volRouteOn()?aidRoute(S.player,t):{days:1};h+=!vr.days?`<button disabled title="${esc(vr.why)}">派遣志願軍</button><div class="small mut" style="flex-basis:100%">志願軍到不了${esc(nm(t))}:${esc(vr.why)}</div>`:`<button data-act="vol" title="派出最多 ${VOL_MAX} 個師參戰,不必宣戰;戰爭結束後回國">派遣志願軍(${sent}/${VOL_MAX})</button>`}h+=volHTML(t);
       if(N.fac&&S.fac[N.fac].leader===S.player&&!T.fac){const c=inviteCost(t,N.fac),iw=inviteWhy(t,N.fac);h+=`<button data-act="invite" title="花費政治點數 ${c}(25 + 對方的師數;已有共同敵人的國家只要 25)、世界緊張度 +2%;按下後會先顯示對方會不會接受與後果">邀請加入${esc(S.fac[N.fac].n)}(${c})</button><div class="small mut" style="flex-basis:100%">${iw?`不會接受邀請:${esc(iw)}`:'會接受邀請'}</div>`}
       if(T.fac&&N.fac!==T.fac){const L=S.fac[T.fac].leader,why=joinWhy(S.player,T.fac),lead=L!==t?`(領袖:${esc(nm(L))})`:'';
         h+=why?`<button disabled title="${esc(why)}">申請加入${esc(f.n)}${lead}</button><div class="small mut" style="flex-basis:100%">無法加入:${esc(why)}</div>`:`<button data-act="join">申請加入${esc(f.n)}${lead}</button>`}}
@@ -1732,7 +1732,7 @@ function paneClick(e){const b=e.target.closest('[data-act]');if(!b||!S.player)re
     case'spyop':{const r=startOp(N,UI.dipSel,k);if(r!==true)toast(r,'warn');else toast('特工已出發:'+SPY_OPS[k].n,'good');break}
     case'occpol':N.occPol=k;refreshAll();break;
     case'seldip':UI.scr=UI.scr||{};UI.scr[UI.tab]=$('pane').scrollTop;UI.dipSel=k;UI.tab='dip';$('pane').scrollTop=0;renderPane(true);break;
-    case'vol':{const t=UI.dipSel;const sent=S.units.filter(u=>u.vol===S.player).length;askYes(`向${nm(t)}派出最多 2 個師的志願軍(目前已派 ${sent}/${VOL_MAX})?\n\n志願軍交由${nm(t)}指揮,不必宣戰;戰爭結束後回國。作戰中的損失由我國承擔,派出的師在回國前不能調回。`).then(ok=>{if(!ok)return;const r=volunteers(S.player,t,2);if(r!==true)toast(r,'warn');renderPane(true)});break}
+    case'vol':{const t=UI.dipSel;const sent=S.units.filter(u=>u.vol===S.player).length+volWait(S.player).length,vr=volRouteOn()?aidRoute(S.player,t):null;askYes(`向${nm(t)}派出最多 2 個師的志願軍(目前已派 ${sent}/${VOL_MAX})?\n\n志願軍交由${nm(t)}指揮,不必宣戰;戰爭結束後回國。作戰中的損失由我國承擔,派出的師在回國前不能調回。${vr&&vr.days?`\n\n${volWay(vr)},約 ${vr.days} 天後抵達。抵達前先留在國內;到時候路不通、${nm(t)}已經停戰,或我國自己參戰,就不會成行。`:''}`).then(ok=>{if(!ok)return;const r=volunteers(S.player,t,2);if(r!==true)toast(r,'warn');renderPane(true)});break}
     case'para':UI.para=!UI.para;UI.paraS=UI.units.slice();renderSel();return;
     case'airauto':N.airAuto=!N.airAuto;if(N.airAuto)aiAir(N);break;
     case'wingapply':{const el=$('pane').querySelector(`[data-wingn="${k}"]`);if(el)el.dispatchEvent(new Event('change',{bubbles:true}));return}

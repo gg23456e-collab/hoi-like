@@ -10,9 +10,21 @@ function skipHTML(p){const N=S.player&&N_(S.player),q=S.prov[p];if(!N||!N.alive|
   return`<div class="btns"><button class="sm" data-act="pskip" title="自動防禦不派兵到這裡、不留守,失守也不自動收復。你自己下的命令照常。隨時可以改回來">${on?'恢復防守':'這個省不要了'}</button></div>${on?'<div class="small mut">自動防禦不派兵守這裡。</div>':''}`}
 /* ---------- 志願軍:在哪裡、剩多少兵力、損失幾個師 ---------- */
 function volLost(d){const M=S.volL=S.volL||{},k=d.vol+'>'+d.tag;M[k]=(M[k]||0)+1;if(d.vol===S.player)log(`派往${nm(d.tag)}的志願軍有一個師在${pname(d.p)}被殲滅。`,'bad','mil')}
-function volHTML(t){const me=S.player,us=S.units.filter(u=>u.vol===me&&u.tag===t),l=(S.volL||{})[me+'>'+t]||0;if(!us.length&&!l)return'';const by={};for(const u of us){const k=u.sea?-1:u.p;(by[k]=by[k]||[]).push(u)}
+/* 路線和送裝備同一套(aidRoute)。出發到抵達之間先算在本國;抵達那天路斷了、對方已經停戰,就留在國內 */
+const volRouteOn=()=>!!S.exp&&window.CAPT!=='oldvolrt';
+function volWait(f,t){return S.units.filter(u=>u.volGo&&!u.dead&&u.tag===f&&(!t||u.volGo.t===t))}
+function volWay(r){return r.land?'走陸路':r.via!=null?`先坐船到${pname(r.via)},再走陸路`:'走海路'}
+function volGoDay(){const by={};for(const u of S.units)if(u.volGo&&u.volGo.arr<=S.day)(by[u.tag+'|'+u.volGo.t]=by[u.tag+'|'+u.volGo.t]||[]).push(u);
+  for(const k in by){const[f,t]=k.split('|'),us=by[k].filter(u=>!u.dead),N=N_(f);for(const u of by[k])delete u.volGo;if(!us.length||!N||!N.alive)continue;const see=f===S.player||t===S.player;
+    const r=alive(t)?aidRoute(f,t):null,p=alive(t)?deployProv(N_(t)):-1,why=!alive(t)||!N_(t).war.length?`${nm(t)}已經不在作戰`:atWar(f,t)?'兩國已經開戰':N.war.length&&!S.scw?`${nm(f)}自己已經參戰`:!r.days?r.why:p<0?'目的地無法部署':'';
+    if(why){if(see)log(`${nm(f)}派往${nm(t)}的 ${us.length} 個師志願軍沒有成行,留在國內:${why}。`,f===S.player?'warn':'','mil');continue}
+    for(const u of us){if(u.cv)cvCancel(N,u);u.vol=f;u.tag=t;u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null;u.hg=u.og=null}rebuildIndex();
+    log(`${nm(f)}的 ${us.length} 個師志願軍抵達${nm(t)},部署在${pname(p)}。`,see?'good':'',see?'mil':undefined)}}
+{const o=window.step;window.step=function(){const r=o.apply(this,arguments);try{volGoDay()}catch(e){if(!window._volErr){window._volErr=1;console.error(e)}}return r}}
+Object.assign(window,{volGoDay,volWait,volRouteOn});
+function volHTML(t){const me=S.player,us=S.units.filter(u=>u.vol===me&&u.tag===t),l=(S.volL||{})[me+'>'+t]||0;const w=volWait(me,t);if(!us.length&&!l&&!w.length)return'';const by={};for(const u of us){const k=u.sea?-1:u.p;(by[k]=by[k]||[]).push(u)}
   const L=Object.entries(by).map(([p,a])=>`${+p<0?'海上':pname(+p)} ${a.length} 個師(兵力 ${Math.round(a.reduce((s,u)=>s+u.str,0)/a.length*100)}%)`);
-  return`<div class="small mut" style="flex-basis:100%">我國的志願軍:${L.length?L.join('、'):'已經沒有部隊在這裡'}${l?`;被殲滅 ${l} 個師`:''}</div>`}
+  return`<div class="small mut" style="flex-basis:100%">我國的志願軍:${L.length?L.join('、'):w.length?'':'已經沒有部隊在這裡'}${w.length?`${L.length?';':''}${w.length} 個師在路上,約 ${Math.max(1,Math.min(...w.map(u=>u.volGo.arr))-S.day)} 天後抵達`:''}${l?`;被殲滅 ${l} 個師`:''}</div>`}
 /* ---------- 最後通牒:開戰的話誰會一起打(和宣戰時同一套規則) ---------- */
 function ultNote(a,b){if(b!==S.player)return'';const p=callPlan(a,b),L=[...new Set(p.now.concat(p.es.filter(t=>atWar(t,a))))].filter(t=>t!==a&&t!==b&&alive(t)&&!allied(t,a));
   const o=p.opt.filter(t=>!L.includes(t));return`\n\n${L.length?`開戰的話,${L.slice(0,4).map(nm).join('、')}${L.length>4?` 等 ${L.length} 國`:''}會一起打${nm(a)}。`:`開戰的話,目前沒有國家會和我國一起打${nm(a)}。`}${o.length?`${o.slice(0,3).map(nm).join('、')}可能之後才參戰。`:''}`}

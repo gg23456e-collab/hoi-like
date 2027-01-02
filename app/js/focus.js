@@ -366,9 +366,11 @@ function spanishCivilWar(){if(!alive('SPA')||N_('SPA').war.length)return;const R
   log('西班牙內戰爆發!佛朗哥領導的國民軍起兵反抗共和政府。各國可以派遣志願軍。','big')}
 const VOL_MAX=4;
 function volunteers(from,to,n){const N=N_(from);if(!N||!alive(to)||atWar(from,to)||N.war.length&&!S.scw)return '目前無法派遣志願軍。';
-  const sent=S.units.filter(u=>u.vol===from).length;if(sent>=VOL_MAX)return `志願軍已達上限(${VOL_MAX} 個師)。`;
-  const us=S.units.filter(u=>u.tag===from&&!u.sea&&u.att==null&&!hostileAdj(from,u.p)).sort((a,b)=>(a.type==='arm')-(b.type==='arm')).slice(0,Math.min(n,VOL_MAX-sent));
+  const sent=S.units.filter(u=>u.vol===from).length+volWait(from).length;if(sent>=VOL_MAX)return `志願軍已達上限(${VOL_MAX} 個師)。`;
+  /* 路線和送裝備相同(0.103.0):路不通就不能派,走同樣的天數。CAPT=oldvolrt 恢復成當天到 */const rt=volRouteOn()?aidRoute(from,to):null;if(rt&&!rt.days)return `志願軍到不了${nm(to)}:${rt.why}。`;
+  const us=S.units.filter(u=>u.tag===from&&!u.volGo&&!u.sea&&u.att==null&&!hostileAdj(from,u.p)).sort((a,b)=>(a.type==='arm')-(b.type==='arm')).slice(0,Math.min(n,VOL_MAX-sent));
   if(!us.length)return '沒有可派遣的師團。';const p=deployProv(N_(to));if(p<0)return '目的地無法部署。';
+  if(rt){for(const u of us)u.volGo={t:to,arr:S.day+rt.days};log(`${nm(from)}派往${nm(to)}的 ${us.length} 個師志願軍出發${volWay(rt)},約 ${rt.days} 天後抵達。`,(from===S.player||to===S.player)?'good':'');return true}
   for(const u of us){u.vol=from;u.tag=to;u.army=null;u.p=p;u.path=[];u.att=null}
   log(`${nm(from)}向${nm(to)}派出 ${us.length} 個師的志願軍。`,(from===S.player||to===S.player)?'good':'');return true}
 function returnVolunteers(host,why,from){const back={};for(const u of S.units){if(u.vol&&u.tag===host&&(!from||u.vol===from)){const H=N_(u.vol);if(!H||!H.alive){u.vol=null;continue}const p=deployProv(H);if(p<0)continue;const R=back[u.vol]=back[u.vol]||{n:0,v:0,p};R.n++;u.tag=u.vol;u.vol=null;if(u.ctv){u.ctv=null;u.elite=true;u.nm='西班牙老兵';R.v++}/* 義大利「援助佛朗哥」 */u.army=null;u.p=p;u.path=[];u.att=null;u.sea=null}}
