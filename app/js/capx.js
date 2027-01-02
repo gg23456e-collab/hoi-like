@@ -15,7 +15,7 @@ const CPX_K={
   stand:{n:'這裡也是首都',fx:'90 天內投降門檻 +20,全軍防守 +5%',ct:'這 90 天不能談和,期滿戰爭支持 −10%'},
   ask:{n:'先問對方要什麼',fx:'180 天內談和比較容易成功(對方評估 +15 分)',ct:'戰爭支持 −10%,現在的盟友三年內加入我國陣營的意願 −10'}};
 const cpxLost=N=>{const q=N.capital!=null&&S.prov[N.capital];return !!q&&q.c!==N.tag&&!allied(N.tag,q.c)};
-const cpxFor=N=>!hasFocus2(N.tag)&&!CAP2[N.tag]&&!subjBound(N);
+const cpxFor=N=>!bigFocus2(N.tag)&&!CAP2[N.tag]&&!subjBound(N);
 /* 還在打同一個敵人、首都還在的同陣營盟友 */
 const cpxAlly=N=>Object.values(S.nations).filter(X=>X.alive&&X.tag!==N.tag&&N.fac&&X.fac===N.fac&&X.capital!=null&&S.prov[X.capital].c===X.tag&&X.war.some(e=>N.war.includes(e))).map(X=>X.tag);
 function cpxCan(N,k){const c=N.cpx;if(!cpxOn()||!c||c.k||!cpxLost(N))return '現在不能選。';if(k==='away'&&!cpxAlly(N).length)return '沒有首都還在、也在打同一場仗的盟友。';if(k==='ask'&&N.over&&alive(N.over))return '附屬國不能自己談和。';return ''}

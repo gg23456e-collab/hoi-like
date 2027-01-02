@@ -3,7 +3,7 @@
 const SMX={PEACE:30,FADE:1095/* 停戰後丟地的穩定度懲罰幾天退完 */,FAST:3/* 「剩下的也是家」退得快幾倍 */,LOST:.1,HOME_ST:.05,GROW:1.25,RETAKE:.1,INV:-15,
   CIV:10/* 可用工廠幾座以上才開口 */,HELP:180,USE:3,GIVE:3,DEBT:365,NEED:20,RICH:25,FAR:5000,ASKD:60/* 請玩家幫忙:所有國家合計隔幾天 */,CONS:.15,OWN:365,ALONE_ST:.1,ALONE_PP:50,ALONE_D:730,PACT:2};
 const smxOn=()=>!!S&&!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nosmx');
-const smxFor=t=>smxOn()&&!hasFocus2(t);
+const smxFor=t=>smxOn()&&!bigFocus2(t);
 function smxLog(t,k){(S.smxL=S.smxL||[]).push([S.day,t,k])}
 /* 規則一:丟地的穩定度懲罰,停戰後 3 年內退完;再開戰恢復。N.smF = 已經退了幾天份 */
 const smxFade=N=>smxOn()&&N.smF>0&&!N.war.length?Math.max(0,1-N.smF/SMX.FADE):1;

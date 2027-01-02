@@ -44,11 +44,11 @@ function bkAsk(a,b,ans){if(!backOn())return ans();const C=bkCand(a,b);if(!C.leng
   next()}
 /* ---------- 各個最後通牒的答覆(事件和一年後再提共用) ---------- */
 const ULT={
-  'GER-AUS':()=>ask('AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・武力抵抗:立刻和德國開戰。'+ultNote('GER','AUS'),[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0,S.exp?'GER':undefined),
-  'GER-CZE':()=>ask('CZE','德國的最後通牒','德國要求接管捷克斯洛伐克剩餘領土。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和德國開戰。'+ultNote('GER','CZE'),[['屈服',()=>{annex('GER','CZE','德國佔領了捷克斯洛伐克。');if(window.CAPT!=='oldczmp')for(let i=0;i<NL;i++)if(P[i].tag==='CZE'&&S.prov[i].o==='GER'&&!SUDETEN.includes(pname(i)))S.prov[i].nd=1/* 史實:保護國的捷克人和斯洛伐克人不編入德軍。CAPT=oldczmp 恢復 */}],['抵抗',()=>declareWar('GER','CZE')]],0),
-  'ITA-ALB':()=>ask('ALB','義大利的最後通牒','義大利要求接管阿爾巴尼亞。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和義大利開戰。'+ultNote('ITA','ALB'),[['屈服',()=>annex('ITA','ALB','義大利吞併了阿爾巴尼亞。')],['抵抗',()=>declareWar('ITA','ALB')]],0),
+  'GER-AUS':()=>telAsk('GER','AUS','德國的最後通牒','德國要求奧地利併入德國。你要接受,還是抵抗?\n\n・接受併入:你的國家不再存在,這局遊戲到此結束。\n・武力抵抗:立刻和德國開戰。'+ultNote('GER','AUS'),[['接受併入',()=>annex('GER','AUS','德奧合併:奧地利併入德國。')],['武力抵抗',()=>declareWar('GER','AUS')]],0,S.exp?'GER':undefined),
+  'GER-CZE':()=>telAsk('GER','CZE','德國的最後通牒','德國要求接管捷克斯洛伐克剩餘領土。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和德國開戰。'+ultNote('GER','CZE'),[['屈服',()=>{annex('GER','CZE','德國佔領了捷克斯洛伐克。');if(window.CAPT!=='oldczmp')for(let i=0;i<NL;i++)if(P[i].tag==='CZE'&&S.prov[i].o==='GER'&&!SUDETEN.includes(pname(i)))S.prov[i].nd=1/* 史實:保護國的捷克人和斯洛伐克人不編入德軍。CAPT=oldczmp 恢復 */}],['抵抗',()=>declareWar('GER','CZE')]],0),
+  'ITA-ALB':()=>telAsk('ITA','ALB','義大利的最後通牒','義大利要求接管阿爾巴尼亞。\n\n・屈服:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和義大利開戰。'+ultNote('ITA','ALB'),[['屈服',()=>annex('ITA','ALB','義大利吞併了阿爾巴尼亞。')],['抵抗',()=>declareWar('ITA','ALB')]],0),
 };
-for(const t of['EST','LAT','LIT'])ULT['SOV-'+t]=()=>ask(t,'蘇聯的最後通牒','蘇聯要求你併入蘇聯。\n\n・接受:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和蘇聯開戰。'+ultNote('SOV',t),[['接受',()=>annex('SOV',t,`${nm(t)}併入蘇聯。`)],['抵抗',()=>declareWar('SOV',t)]],0);
+for(const t of['EST','LAT','LIT'])ULT['SOV-'+t]=()=>telAsk('SOV',t,'蘇聯的最後通牒','蘇聯要求你併入蘇聯。\n\n・接受:你的國家不再存在,這局遊戲到此結束。\n・抵抗:立刻和蘇聯開戰。'+ultNote('SOV',t),[['接受',()=>annex('SOV',t,`${nm(t)}併入蘇聯。`)],['抵抗',()=>declareWar('SOV',t)]],0);
 function ultGo(a,b){return bkAsk(a,b,ULT[bkKey(a,b)])}
 /* 退讓滿一年:可以再提一次。電腦先看勝算,沒把握就過一陣子再看 */
 function bkDay(){if(!S.bk)return;for(const k in S.bk){if(S.day<S.bk[k])continue;const[a,b]=k.split('-');if(!alive(a)||!alive(b)||atWar(a,b)||allied(a,b)||hasNap(a,b)||N_(b).over||!ULT[k]){delete S.bk[k];continue}

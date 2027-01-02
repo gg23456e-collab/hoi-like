@@ -212,11 +212,11 @@ function pnOffer(x,me,k,bl0,J){const jn=J?S.fac[J.f].n:'',W=f=>()=>pnJ(J,f),J2=!
     ['除非你們願意讓地,否則不必再來',W(()=>{pnRefuse(x,me,pnCost(me,x,bl,k));pnOnlySet(x,me,true);log(`我國拒絕了${nm(x)}的和談提議,並告訴使者:除非願意讓地,否則不必再來。`)})]];
   /* 「提出我們的條件」沒談成:回到原本的提議,不算拒絕 */const show=W(()=>{if(typeof window!=='undefined'&&window.pnView&&window.showEvent)showEvent(x,`${nm(x)}提議和談`,text,opts,window.pnView(me,x,bl,k,foot,J||1));else ask(me,`${nm(x)}提議和談`,text+'\n\n'+foot,opts,1)});show()}
 // 中止談判:雙方在 days 天內都不能和談(陶德曼調停的「不以國民政府為對手」)。回傳還剩幾天
-const pnBar=(a,b)=>Math.max(cpxShut(a,b),((pnS().bar||{})[pnKey(a,b)]||0)-S.day);
+const pnBar=(a,b)=>Math.max(cpxShut(a,b),telShut(a,b),((pnS().bar||{})[pnKey(a,b)]||0)-S.day);
 const pnShut=(a,b,days)=>{const p=pnS();(p.bar=p.bar||{})[pnKey(a,b)]=S.day+days};
 // 玩家提議前擋下的原因
 function pnWhy(me,t){const T=N_(t),M=N_(me);if(T.over&&alive(T.over)&&atWar(me,T.over))return `${nm(t)}是${nm(T.over)}的附屬國,要和${nm(T.over)}談。`;
-  {const a=cpxShut(me,me),b=cpxShut(t,t);if(a||b)return `${a>=b?'我國':nm(t)}正在「這裡也是首都」期間,還要 ${Math.max(a,b)} 天才能談和。`}{const w=pnBar(me,t);if(w)return `和${nm(t)}的談判已經中止,還要 ${w} 天才能再談。`}
+  {const a=cpxShut(me,me),b=cpxShut(t,t);if(a||b)return `${a>=b?'我國':nm(t)}正在「這裡也是首都」期間,還要 ${Math.max(a,b)} 天才能談和。`}{const d=telShut(me,t);if(d)return `說好一起打的國家還在作戰,還要 ${d} 天才能單獨談和。`}{const w=pnBar(me,t);if(w)return `和${nm(t)}的談判已經中止,還要 ${w} 天才能再談。`}
   if(M.over&&alive(M.over)&&atWar(M.over,t))return `我國是${nm(M.over)}的附屬國,要由${nm(M.over)}談和。`;if(S.conf)return '和平會議進行中,結束後再提。';
   return ''}
 // ---------- 陶德曼調停(0.46):德國替日本傳話,中國用同一套分數回答。談成才有代價,談不成就不影響戰局。CAPT=oldtr 關閉 ----------

@@ -666,7 +666,7 @@ function unitPow(u,E,attack){const N=N_(u.tag),m=mods(N),t=UT(u);let v=(attack?t
   v*=attack?m.allAtk*barMult(u.p,E):m.allDef;/* 天險 */if(attack&&m.artDivAtk&&t.eq&&t.eq.art)v*=1+m.artDivAtk*(window.CAPT==='ayfree'?1:ayG(u));/* 火力計畫 */
   if(attack&&u.type==='arm'&&S.exp&&S.prov[E].fort&&!(typeof window!=='undefined'&&window.CAPT==='oldfa'))v*=1-.1*S.prov[E].fort*(t.eng?.5:1);/* 裝甲打要塞:每級要塞攻擊 −10%,有工兵只扣一半 */
   if(attack&&t.eng&&engFortOn()&&S.prov[E].fort){const L=S.prov[E].fort;v*=(1+.22*L)/(1+.22*L*(1-ENG_FORT))}/* 工兵破要塞:要塞對有工兵的進攻師效果減半(以攻方倍率抵消) */
-  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E)}
+  if(!attack){v*=TERRAIN[PT[E]].def*(1+.25*u.entr)*(1+.22*(S.prov[E].fort||0)*(1+(m.fortDef||0)));if(P[E].tag===u.tag)v*=u.tag==='SOV'&&!S.exp?1.15:1;v*=p2ProvDef(u,E);if(S.exp)v*=czGate(u,E)}
   if(!inSupply(u)){const ns=p2NoSup(u);v*=!attack&&S.exp&&m.nosupDef?1-(1-ns)*(1-m.nosupDef):ns/* 衡陽保衛戰 */}else v*=supMult(u);
   if(!attack&&S.exp){if(m.hillDefHome&&P[E].tag===u.tag&&(PT[E]==='mountain'||PT[E]==='hills'))v*=1+m.hillDefHome;/* 古斯塔夫防線 */if(m.wildDef&&P[E].tag===u.tag&&cpxWild(E))v*=1+m.wildDef;/* 上山 */if(m.cityDef&&PV[E]>=3)v*=1+m.cityDef;/* 城市防禦戰術 */}
   if(attack&&m.retake&&S.prov[E].o===u.tag)v*=1+m.retake;/* 收復本國領土 */

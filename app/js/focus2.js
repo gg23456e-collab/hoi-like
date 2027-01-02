@@ -59,7 +59,11 @@ function compileFocus2(tag){const sig=FOCUS2SIG[tag]?FOCUS2SIG[tag]():'';if(FOCU
     o.tg=(f.fx||[]).filter(x=>x[0]==='claim'||x[0]==='guar').map(x=>[x[0],x[1]]);
     return [f.id,f.n,fxText(f.fx||[]),f.x,f.y,req,f.excl||[],N=>fxRun(N,f.fx||[]),o]});
   L.sig=sig;return FOCUS2C[tag]=L}
-function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])}
+/* 小國的專屬國策(0.115.0):首都丟了、戰後兩組照樣適用;舊存檔已經在走通用國策的,照舊走完 */
+const SMALL_TREE={CZE:'nocze'};
+function smallOld(tag){const k=SMALL_TREE[tag];if(!k)return false;if(typeof window!=='undefined'&&window.CAPT===k)return true;const F=S.nations&&S.nations[tag]&&S.nations[tag].focus;return !!F&&(/^n_/.test(F.cur||'')||(F.done||[]).some(x=>/^n_/.test(x)))}
+function hasFocus2(tag){return !!(S&&S.exp&&FOCUS2[tag])&&!smallOld(tag)}
+const bigFocus2=tag=>hasFocus2(tag)&&!SMALL_TREE[tag];
 /* 針對特定敵國的國策:這些國家都投降或停戰後自動收起(算完成、沒有效果,後面的國策不會卡住;進行中的:都投降時讓它做完,有停戰的就一起收起,0.52.2)。所有國家相同;有互斥的不收(收起會鎖掉另一條路)。CAPT=oldvs 關閉 */
 const FOC_VS={};for(const [t,ids] of [
   [['JAP'],'chi_yangtze chi_survival chi_cq chi_nanjing chi_guerrilla chi_league chi_sov chi_usaid chi_lend cl_guerrilla cl_burma cl_trucks cl_xy u_tigers'],
