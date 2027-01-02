@@ -225,7 +225,7 @@ function aidCost(v){return Math.max(1,Math.floor(v/2))}
 function lendOutOf(N){let s=0;for(const t in N.lendOut||{})if(alive(t))s+=N.lendOut[t];return s}
 function availMil(N){return N.cMil+lendOf(N)}
 // 可用於建造的民用工廠數(扣除貿易、消費品,受穩定度影響)
-function consCiv(N){const v=Math.floor((N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0))*stabMult(N));return N.bw&&typeof bwUse==='function'?v-bwUse(N,v):v/* 大工程占用的工廠 */}
+function consCiv(N){const x=N.cCiv*(.88-(mods(N).consumer||0))-(N.tradeCiv||0)+(N.exportCiv||0),v=smxCiv(N,x,Math.floor(x*stabMult(N)));return N.bw&&typeof bwUse==='function'?v-bwUse(N,v):v/* 大工程占用的工廠 */}
 // 沒有分配到建造項目的民用工廠(每個項目最多 10 座)
 function idleCiv(N){let c=consCiv(N);for(const x of N.cons){if(c<=0)break;c-=Math.min(10,c)}return Math.max(0,c)}
 /* 對手的坦克多不多:正在交戰的敵國裝甲師總數 ÷ 自己的裝甲師數,最多 1(電腦決定坦克工廠用,所有國家相同) */
@@ -1952,7 +1952,7 @@ function inviteScore(t,fk){const N=N_(t),f=S.fac[fk],L=N_(f.leader);const parts=
   const ab=f.m.filter(m=>N_(m).aidB&&N_(m).aidB[t]!=null);if(ab.length)parts.push([`${ab.slice(0,2).map(nm).join('、')}援助過它的重建`,INV_W.aid]);
   for(const [k,x,w] of [['trialB','公開審判過它',INV_W.trial],['mercyB','不再追究它的戰爭責任',INV_W.mercy],['visB','派人看過它的重建',INV_W.vis],['oldB','停戰後邀請過它來訪',INV_W.old]]){const l=f.m.filter(m=>N_(m)[k]&&N_(m)[k][t]!=null);if(l.length)parts.push([l.slice(0,2).map(nm).join('、')+x,w])}
   if(typeof d8Visit==='function'){const l=f.m.filter(m=>d8Visit(m,t));if(l.length)parts.push([`${l.slice(0,2).map(nm).join('、')}的國事訪問`,INV_W.sv])}
-  if(typeof takInv==='function')parts.push(...takInv(t,f));if(typeof cpxInv==='function')parts.push(...cpxInv(t,f));
+  if(typeof takInv==='function')parts.push(...takInv(t,f));if(typeof cpxInv==='function')parts.push(...cpxInv(t,f));if(typeof smxInv==='function')parts.push(...smxInv(t,f));
   if(TRAD_NEUTRAL.has(t)&&!N.war.length)parts.push(['傳統中立國',INV_W.neu]);
   const raw=parts.reduce((a,x)=>a+x[1],0);return{s:Math.floor(raw+1e-9),ok:raw>=INV_NEED-1e-9,parts}}
 /* 保證獨立(0.45,所有國家相同):自己按的保證每天扣 GUAR_PP 政治點數(N.guarB 記下日期),國策和事件給的不扣。
@@ -2009,7 +2009,7 @@ function aiAcceptInvite(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!f||N.fac||N.wa
 const INVITE_PP=25;
 function inviteCost(t,fk){const f=S.fac[fk];if(!S.exp||window.CAPT==='oldinv'||!f||N_(t).war.some(e=>f.m.some(m=>atWar(m,e))))return INVITE_PP;return INVITE_PP+S.units.filter(u=>u.tag===t).length}
 // 對方不接受的原因(空字串 = 會接受)
-function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;{const d=exitLock(t);if(d)return `${nm(t)}剛單獨停戰、退出陣營,還要 ${d} 天才能再加入陣營`}
+function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣營不存在';if(N.fac)return `${nm(t)}已經在${S.fac[N.fac].n}裡`;{const d=smxShut(t);if(d)return `${nm(t)}決定誰也不靠,還要 ${d} 天才會考慮加入陣營`}{const d=exitLock(t);if(d)return `${nm(t)}剛單獨停戰、退出陣營,還要 ${d} 天才能再加入陣營`}
   if(facLock(N))return `${noDecN(N)}期間不能主動宣戰,也不能加入陣營`;const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `正在和陣營成員${ew.map(nm).join('、')}交戰`;const L=N_(f.leader);
   if(N.ideo==='com'&&L.ideo==='fas'||N.ideo==='fas'&&L.ideo==='com')return '共產與法西斯互不結盟';
   const fought=f.m.filter(m=>foughtWith(t,m));if(fought.length)return `曾經和${fought.map(nm).join('、')}交戰`;
@@ -2018,7 +2018,7 @@ function inviteWhy(t,fk,apply){const N=N_(t),f=S.fac[fk];if(!N||!f)return '陣�
   if(!apply&&S.exp&&window.CAPT!=='oldinv')return `還沒有感到足夠的威脅。${invScoreText(inviteScore(t,fk))}。和我方有共同的敵人時會直接答應`;
   return `意識形態不同(${IDEO[N.ideo]}／${IDEO[L.ideo]}),沒有共同的敵人,也不符合「受威脅」條件(與交戰中的不同意識形態大國接壤、世界緊張度 40% 以上,且雙方都不是共產主義)`}
 function payInvite(N,t){N.pp=(N.pp||0)-inviteCost(t,N.fac);S.wt=Math.min(100,S.wt+2)}
-function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;{const d=exitLock(t);if(d)return `我國剛單獨停戰、退出陣營,還要 ${d} 天才能再加入陣營。`}
+function joinWhy(t,fk){const N=N_(t),f=S.fac[fk];if(!f)return '這個陣營已不存在。';if(N.fac)return `你已經在${S.fac[N.fac].n}裡,要先退出。`;{const d=smxShut(t);if(d)return `我國選了「這次誰也不靠」,還要 ${d} 天才能加入陣營。`}{const d=exitLock(t);if(d)return `我國剛單獨停戰、退出陣營,還要 ${d} 天才能再加入陣營。`}
   const ew=N.war.filter(e=>f.m.includes(e));if(ew.length)return `你正在和陣營成員${ew.map(nm).join('、')}交戰。`;if(facLock(N))return `${noDecN(N)}期間不能主動宣戰,也不能自己加入陣營。`;const w=inviteWhy(t,fk,true);if(!w)return '';
   return `${nm(f.leader)}(陣營領袖)不接受:${w}。`}
 function borders(a,b){for(let i=0;i<NL;i++){if(S.prov[i].c!==a)continue;for(const q of NB[i])if(S.prov[q].c===b)return true}return false}
