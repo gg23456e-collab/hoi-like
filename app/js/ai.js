@@ -1166,6 +1166,17 @@ function detDay(N,f){const en=detEn(f.tag,f.z);if(en>0&&navStr(f)>en*1.3)return 
   const m=S.fleets.find(x=>x.id===N._hMain),to=m&&!m.path.length?m.z:N.homeZone;if(to==null)return false;if(f.z===to)return en<=0;return fleetGoBack(f,to)}
 /* 0.99 電腦的潛艇也看敵機(所有國家相同;CAPT=oldsubair 關閉):照目前的敵機,停在 z 30 天內會損失兩成以上就不去;和 fleetAirDanger 同一個標準,同海域的友軍艦隊一起分攤 */
 function subAirOn(){return !nvOld()&&window.CAPT!=='oldsubair'}
+/* 潛艇挑哪一片(0.108.0,所有電腦國家相同;CAPT=oldsubz 恢復成最近的):先找最近的安全敵國沿海,決定要打哪一國的商船;
+   再從同一國的安全沿海裡,挑 30 天預估損失最少的(對商船的作用只看那一國沿海總共有幾艘潛艇,停在哪片都一樣)。
+   損失 = 敵機的傷害 ÷ 自己的血量,加上敵方水面艦隊的壓力(兩者都除以各自「不去」的標準);路上經過的海域也算。
+   已經在安全的海域時:換過去 30 天內至少少沉一艘才換 */
+const subPickOn=()=>!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='oldsubz');
+function subLoss(f,z,C){if(C.has(z))return C.get(z);const hp=fleetHP(f),n=S.fleets.filter(g=>g!==f&&g.z===z&&allied(f.tag,g.tag)).length+1,v=(hp>0?navBmbDay(f.tag,z)/n*30/(hp*.2):0)+Math.max(0,seaControl(f.tag,z).en)/Math.max(.1,navStr(f));C.set(z,v);return v}
+function subPick(N,f,tz,safe){const tag=f.tag,here=tz.has(f.z)&&safe(f.z),D=new Map([[f.z,0]]),pv=new Map(),q=[f.z],L=[];let hit=here?f.z:-1;if(here)L.push(f.z);
+  for(let i=0;i<q.length;i++)for(const y of seaNb(q[i],tag))if(!D.has(y)){D.set(y,D.get(q[i])+1);pv.set(y,q[i]);q.push(y);if(tz.has(y)&&safe(y)){if(hit<0)hit=y;L.push(y)}}
+  if(hit<0)return -1;const own=z=>new Set(SEA(z).p.map(p=>S.prov[p].c).filter(c=>atWar(tag,c))),x0=[...own(hit)].sort((a,b)=>(N_(b).vp||0)-(N_(a).vp||0)||(a<b?-1:1))[0],C=new Map(),cost=z=>{let v=subLoss(f,z,C);for(let y=pv.get(z);y!=null&&y!==f.z;y=pv.get(y))v+=subLoss(f,y,C)*1.6/30;return v};
+  let b=hit,bv=cost(hit);for(const z of L)if(z!==hit&&own(z).has(x0)){const v=cost(z);if(v<bv-1e-9){b=z;bv=v}}
+  if(here&&b!==f.z&&(cost(f.z)-bv)*.2*f.ships.ss<1)return f.z;return b}
 function subAirBad(f,z){if(!subAirOn())return false;const d=navBmbDay(f.tag,z);if(!(d>0))return false;const hp=fleetHP(f),n=S.fleets.filter(g=>g!==f&&g.z===z&&allied(f.tag,g.tag)).length+1;return hp>0&&d/n*30>=hp*.2}
 function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f=>f.tag===tag);if(!fl.length)return;
   {let m=null,mv=0;for(const f of fl)if(!isSubFleet(f)){const v=surfStr(f);if(v>mv){mv=v;m=f}}N._hMain=m?m.id:null;if(m&&homeThreat(N))for(const f of fl)f._inv=0}
@@ -1177,6 +1188,7 @@ function aiNavy(N){const tag=N.tag;aiMergeFleets(tag);const fl=S.fleets.filter(f
         const tz=new Set();S.prov.forEach((q,i)=>{if(atWar(tag,q.c))for(const z of P[i].s)tz.add(z)});
         /* 潛艇破交避開敵方主力(所有國家相同):目標海域的敵方水面艦隊(相鄰海域算四成)比這支潛艇艦隊強時不去;已經在這種海域就換一個目標,沒有就回母港。史實的 U 艇去大西洋打商船,不闖進敵方艦隊的錨地 */
         const air=new Map(),safe=z=>{if(navSafeOn()&&seaControl(tag,z).en>navStr(f))return false;if(!air.has(z))air.set(z,subAirBad(f,z));return !air.get(z)};
+        if(subPickOn()){const t=subPick(N,f,tz,safe);if(t===f.z)continue;if(t>=0){orderFleet(f,t);continue}if(!safe(f.z)&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone);continue}
         if(tz.has(f.z)&&safe(f.z))continue;const prev=new Map([[f.z,-1]]);const q=[f.z];let hit=-1;
         for(let i=0;i<q.length&&hit<0;i++){for(const y of seaNb(q[i],tag))if(!prev.has(y)){prev.set(y,q[i]);q.push(y);if(tz.has(y)&&safe(y)){hit=y;break}}}
         if(hit>=0)orderFleet(f,hit);else if((navSafeOn()||subAirOn())&&!safe(f.z)&&N.homeZone!=null&&f.z!==N.homeZone)orderFleet(f,N.homeZone);continue}
