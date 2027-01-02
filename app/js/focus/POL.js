@@ -5,7 +5,8 @@ const plOn=()=>!!S&&!!S.exp&&!(typeof window!=='undefined'&&window.CAPT==='nopol
 const plLog=(...a)=>{(S.plL=S.plL||[]).push([S.day,...a])};
 const plDid=(N,id)=>!!(N&&N.focus&&(N.focus.done||[]).includes(id));
 const plAfter=(y,m,d)=>({f:()=>S.day>=dayOf(y,m,d),t:`${y} 年 ${m} 月${d>1?` ${d} 日`:''}起`});
-const plMun=()=>({f:()=>!!S.fired.munichOK,t:'慕尼黑協定之後'});
+/* 一年內:免得 1943 年復國的捷克還被問(0.116.0 試跑種子 473) */
+const plMun=()=>({f:()=>!!S.fired.munichOK&&S.day-((S.firedD||{}).munich??S.day)<=365,t:'慕尼黑協定之後一年內'});
 Object.assign(SPIRITS,{
   pl_east:{n:'往東邊退',d:'路上的人都往同一個方向走。沒有人問還有多遠。',m:{homeMove:.25},end:N=>!N.war.length,endTxt:'停戰'},
   pl_fly:{n:'波蘭中隊',d:'地圖是借來的。油剛好夠。',m:{air:PLX.FLY},end:N=>!N.war.includes('GER'),endTxt:'和德國停戰'},
@@ -23,7 +24,7 @@ function plTesch(N){const t=N.tag,p=plTp();if(!PL_TC.f(N))return;N.plCz=S.day;co
 /* 一起打的國家:和我國打同一個敵人,而且同陣營、一起守,或保證過我國 */
 const plPal=(t,e)=>Object.values(S.nations).filter(X=>X.alive&&X.tag!==t&&X.tag!==e&&atWar(X.tag,e)&&!atWar(X.tag,t)&&(allied(t,X.tag)||X.guar.includes(t)||withus(X.tag,t))).map(X=>X.tag);
 /* 數日子(巴黎的借款):盟友每開始一次進攻,我國穩定度和戰爭支持增加;開戰滿 15 天沒有人動,戰爭支持減少。一場戰爭算一次 */
-function plCount(){for(const N of Object.values(S.nations)){if(!N.alive||!plDid(N,'pl_loan')){continue}if(!N.war.length){if(N.plW)delete N.plW;continue}
+function plCount(){for(const N of Object.values(S.nations)){if(!N.alive||N.over/* 別國的附屬國不算 */||!plDid(N,'pl_loan')){if(N.plW)delete N.plW;continue}if(!N.war.length){if(N.plW)delete N.plW;continue}
   const W=N.plW=N.plW||{d:S.day,n:0,on:[]},E=new Set(N.war),pals=new Set(N.war.flatMap(e=>plPal(N.tag,e))),on=[];
   for(const b of S.battles||[]){if(!pals.has(b.at)||!E.has(b.dt))continue;const k=b.at+b.E;if(on.includes(k))continue;on.push(k);if(W.on.includes(k)||W.n>=PLX.SAWN)continue;W.n++;plLog('saw',b.at,b.E);FX.stab(N,PLX.SAW);FX.ws(N,PLX.SAW);
     if(N.tag===S.player)log(`數日子:${nm(b.at)}開始進攻${pname(b.E)}。我國穩定度 +3%、戰爭支持 +3%(第 ${W.n} 次,最多 ${PLX.SAWN} 次)。`,'good','dip')}
