@@ -347,7 +347,7 @@ function aiBuild(N){if(N.cCiv<3)return;let guard=0;
     if(N.major&&N.cDock>=6&&rh('bdk',N.tag,S.day,guard)<.18)b='dock';
     const cand=[];S.prov.forEach((q,i)=>{if(q.o===N.tag&&q.c===N.tag&&q.civ+q.mil+q.dock+N.cons.filter(c=>c.p===i).length<q.sl&&!hostileAdj(N.tag,i)&&(b!=='dock'||P[i].s.length))cand.push(i)});
     if(!cand.length)break;{const K=new Map(cand.map(i=>[i,PV[i]+(rh('bp',N.tag,S.day,guard,i)-.5)*6-aiSiteCost(N,i)]));cand.sort((a,b)=>K.get(b)-K.get(a))}N.cons.push({b,p:cand[0],prog:0,f:0})}}
-function aiShips(N){if(N.cDock<=0||N.ships.length)return;const can=k=>has(N,SHIPS[k].tech);
+function aiShips(N){if(ydOn())return aiYard(N);if(N.cDock<=0||N.ships.length)return;const can=k=>has(N,SHIPS[k].tech);
   const opts=N.major?['dd','ss','cl','dd',N.cDock>=12?'bb':'cl',N.tag==='ENG'?'cv':'ss']:['dd','ss'];
   const k=opts.filter(can);if(!k.length)return;N.ships.push({t:k[(rh('sh',N.tag,S.day,N.ships.length)*k.length)|0],prog:0,d:Math.min(10,N.cDock),rep:true})}
 // 戰時缺員:全軍平均兵力低於 85%,而且庫存補不滿現有部隊時,AI 先補現有師團、不訓練新師團(所有 AI 國家適用)

@@ -303,7 +303,7 @@ function dayProduction(N){const m=mods(N);let avail=availMil(N);let tot=lineFact
       // 沒有安全的本國海域時,完工的船留在港內,等到有安全海域才下水(這段期間這條船台不再累積進度)
       if(S.exp&&launchZone(N).danger){s.prog=SHIPS[s.t].cost;if(!s.hold&&N.tag===S.player)log(`新的${SHIPS[s.t].n}已完工,但附近海域都由較強的敵方艦隊控制,先留在港內,等有安全的海域再下水。`,'warn');s.hold=1;continue}
       if(s.hold&&N.tag===S.player)log(`留在港內的${SHIPS[s.t].n}可以下水了。`,'good');s.hold=0;
-      s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}}}
+      s.prog-=SHIPS[s.t].cost;launchShip(N,s.t);if(!s.rep){s.done=true}else ydNext(N,s)}}
   {const n0=N.ships.length;N.ships=N.ships.filter(s=>!s.done);dockIdle(N,n0)}
   // 建造
   let civ=consCiv(N);for(const c of N.cons)c.f=0;
